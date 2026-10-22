@@ -35,6 +35,9 @@ SD_RANDOM_512_MS = 0.889
 SD_ENGRAM_H8_RANDOM_MS = 6.93
 SD_ENGRAM_H8_CLUSTERED_MS = 0.98
 SD_PI_STALL_MS_PER_LOOKUP = 6.93 / 8
+# 8.070 ms hw_run_engram_v2 proxy, KEPT so the frozen v3 predictions (2026-10-19) reproduce exactly (test locks). Superseded for new
+# evaluations: Engram v2 real compute MEASURED-PHYS 6.674 / 6.685 ms (SOL11, 2026-10-21_sol11_engram_real_physical_results_v1.md),
+# compute lane, hidden under PI on PI-bound shapes; recalibrated_simulator_v2.py uses 6.68. A versioned calibration is still owed here.
 ENGRAM_E2E_MS = 8.070
 # Router GEMV: scalar C CPU GEMV MEASURED-PHYS 4.3 MMAC/s INT8 (ROM 2 v4, 2026-10-19_probe_rom2_physical_results_v1.md);
 # top-k comparisons stay an 11 Mop/s ANALYTIC-SCENARIO.

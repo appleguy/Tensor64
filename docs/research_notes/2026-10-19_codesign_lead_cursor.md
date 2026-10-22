@@ -116,7 +116,7 @@ NEXT (order):
      DISPATCHED 23:07 task 977bb44 -> zd 20261021-230704-232a (GPT-6 High, chat 6ad9a80f-f858-83e8-a643-9bfc7e70dcd5).
   3. Job C (co-use study, owner 12:1x) when a ChatGPT slot frees.
   4. wrx-lead asked (23:0x): t64_19 + t64_20 on DS V4.1 Flash, plain prompt, cap >= 32k; save from engine stream. Score on landing.
-  5. SIM engram constant 8.070 -> 6.68: agy-flash 23:1x (task tmp/t64-codesign/task_sim_engram_recal_v1.md, bg zd wait -> wait_engram_recal.json); review diff, commit -- paths.
+  5. SIM engram constant: DONE 23:1x (agy-flash zd 789d did the spec exactly; my spec missed capacity_candidates_v1.py:38's own copy). recalibrated_simulator_v2 = 6.68; capacity tool KEEPS 8.070 because frozen v3 predictions are test-locked (comment added). OWED: versioned calibration in capacity_candidates_v1 (new rows 6.68, frozen rows 8.070) + backlog "+~23 ms" anchors + BRAM lesson term + ledger row.
   5-11 = #87 NEXT 3-9 unchanged: SIM recalibration (engram 8.070 -> 6.68 ms, test_capacity_candidates_v1.py:162, BRAM lesson,
      ledger row; candidate for agy Gemini Flash); verifier window-edge fix (agy Gemini Flash candidate); graphics interleave SIM
      (feeds from job B); SIM co-utilization sweep (owner 12:1x; job C); DMA_FF verdicts -> next long run (never restart CDB3 long run);

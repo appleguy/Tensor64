@@ -261,8 +261,9 @@ def simulate_latency(cfg: ArchitectureConfig) -> LatencyBreakdown:
 
     # 10. Engram v2 Compute & Prefetch (if active)
     if cfg.use_engram:
-        # Engram v2 measured 8.07 ms in hw_run_engram_v2 (hashing, fetch, WK/WV GEMVs, gate)
-        engram_ms = 8.070
+        # Engram v2 real compute MEASURED-PHYS 6.674 ms (g3l2) / 6.685 ms (g5l2): GEMV 4.373 + CPU epilogue 1.600 + quant 0.531 + decode 0.171
+        # (note 2026-10-21_sol11_engram_real_physical_results_v1.md, ledger 2026-10-21 13:3x); compute lane, hidden under PI on PI-bound shapes.
+        engram_ms = 6.68
     else:
         engram_ms = 0.0
 
