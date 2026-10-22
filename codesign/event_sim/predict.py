@@ -11,8 +11,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
-import sys
 
 from .calibration import calibrate
 from .capacity import (ROM_CAP, USB_START, USB_END, STRICT, STRETCH,
@@ -23,17 +21,22 @@ from .freeze_pifast import scaled
 from .resim import TokenSim
 from .router_extension import RouterPlacement, router_calibration
 from .sweep_capacity import moe_layout, moe_params
+from .engram_capacity import (layout as engram_layout, validate_shape as validate_engram,
+    DEFAULT_ROWS, DEFAULT_ORDERS, DEFAULT_HEADS, DEFAULT_DHEAD, DEFAULT_BITS, SD_CAP)
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 FROZEN = HERE / "frozen"
 FIELDS = ("groups", "layers_per_group", "loops", "ffn", "moe_shared",
           "experts", "expert_ffn", "top_k", "engram_reads", "sd_policy",
-          "pi", "engram_implementation", "router_placement")
+          "pi", "engram_implementation", "router_placement",
+          "engram_rows", "engram_orders", "engram_heads", "engram_dhead", "engram_bits")
 DEFAULTS = dict(groups=5, layers_per_group=2, loops=2, ffn=1344,
                 moe_shared=None, experts=None, expert_ffn=None, top_k=None,
                 engram_reads=8, sd_policy="hold", pi="ctrl",
-                engram_implementation="real", router_placement="defer")
+                engram_implementation="real", router_placement="defer",
+                engram_rows=DEFAULT_ROWS,engram_orders=DEFAULT_ORDERS,
+                engram_heads=DEFAULT_HEADS,engram_dhead=DEFAULT_DHEAD,engram_bits=DEFAULT_BITS)
 PIFAST = "heldout_pifast_v2_g5l2_prediction.json"
 SHAPE = "heldout_shape_g4l3_vs_g5l2_prediction.json"
 A2 = "heldout_c_a2_router_prediction.json"
@@ -70,6 +73,7 @@ class VerifiedInputs:
             **self.c["allowlisted_inputs_only"]["input_sha256"],
         }
         self.checked = set()
+        self.registry = load_registry()
     def get(self, case, pool="B"):
         if case not in ("p5_steady", "p5_sd8_hold_steady"):
             raise ValueError("only steady/hold calibration may be used")
@@ -90,6 +94,42 @@ class VerifiedInputs:
         return self.cache[k]
 
 
+def load_registry():
+    path=HERE/"heldout_registry.json"
+    data=json.loads(path.read_text())
+    for ent in data["entries"]:
+        if ent["status"] not in ("PASS","FAIL","PENDING"):
+            raise ValueError("invalid held-out registry status: "+str(ent["status"]))
+        # SHA against bundled immutable freezes; external main freezes are
+        # explicitly optional for git-archive exports.
+        f=ent["freeze"]
+        if "/" not in f:
+            sha=hashlib.sha256((FROZEN/f).read_bytes()).hexdigest()
+            if sha!=ent["sha256"]:raise ValueError("registry freeze SHA mismatch "+f)
+    return data
+
+
+def registry_evidence(c,case,moe,inputs):
+    """Most specific domain must match; a pending test cannot be promoted."""
+    candidates=[]
+    for ent in inputs.registry["entries"]:
+        dom=ent["domain"]
+        if (dom["kind"]=="moe")!=moe or case not in ent["cases"]:continue
+        if any(c.get(k)!=v for k,v in dom.items() if k!="kind"):continue
+        if c["router_placement"]!="defer" and ent["id"] in ("C","a2_pifast_v1"):
+            # C still tested P1G/block/defer, so its ctrl domain permits
+            # all three explicitly, unlike A2-fast deferred-only freeze.
+            if ent["id"]=="a2_pifast_v1":continue
+        candidates.append(ent)
+    if not candidates:return None
+    ent=max(candidates,key=lambda z:len(z["domain"]))
+    if ent["status"]=="PASS":
+        return "HELD-OUT-VALIDATED",f"held-out {ent['id']} PASS: {ent['score_path']} ({ent['score_note']})"
+    if ent["status"]=="FAIL":
+        return "EXTRAPOLATED",f"held-out {ent['id']} FAIL: {ent['score_path']} ({ent['score_note']}); invalidated in-domain forecast"
+    return "EXTRAPOLATED",f"held-out {ent['id']} PENDING: {ent['score_note']}"
+
+
 def policy_case(policy):
     return ("p5_steady" if policy == "none" else
             "p5_sd8_hold_steady" if policy=="hold" else "p5_sd8_sched_steady")
@@ -99,9 +139,15 @@ def valid_config(raw):
     c = dict(DEFAULTS)
     c.update({k:v for k,v in raw.items() if k in FIELDS and v not in ("",None)})
     c["stage_check"]=bool(raw.get("stage_check",False))
+    for k in ("engram_rows","engram_orders"):
+        if isinstance(c[k],str):
+            try:c[k]=tuple(int(x.strip()) for x in c[k].split(","))
+            except ValueError:c[k]=()
+        else:c[k]=tuple(c[k])
     errors=[]
     for key in ("groups","layers_per_group","loops","ffn","moe_shared",
-                "experts","expert_ffn","top_k","engram_reads"):
+                "experts","expert_ffn","top_k","engram_reads",
+                "engram_heads","engram_dhead","engram_bits"):
         if c.get(key) is not None:
             try:c[key]=int(c[key])
             except (ValueError,TypeError): errors.append(key+" requires an integer")
@@ -115,6 +161,7 @@ def valid_config(raw):
     for width in ("ffn","moe_shared","expert_ffn"):
         if isinstance(c.get(width),int) and c[width]%64:
             errors.append(width+" must be a multiple of 64 (32-column CPU tail forbidden)")
+    if not errors:errors.extend(validate_engram(c))
     if c["engram_reads"] not in (0,8):
         errors.append("engram_reads must be 0 or 8")
     if c["sd_policy"] not in ("hold","sched"):
@@ -190,26 +237,34 @@ def moe_cases(config,inputs):
         return {}, "variable expert width/count/top-k unmodeled; C supports only Fs704,E10,Fe640,top1"
     if config["engram_implementation"]!="standin" or config["engram_reads"]!=8:
         return {}, "real Engram+MoE combined runtime unavailable; C validates stand-in Engram SD8 only"
-    if config["pi"]!="ctrl":
-        return {}, "MoE A2 router with fast PI unverified and unmodeled"
+    if config["pi"]=="fast" and config["router_placement"]!="defer":
+        return {}, "A2 fast PI freeze covers deferred router only"
     if config["sd_policy"]!="hold":
-        return {}, "MoE A2 C calibrated only for hold SD policy"
-    c=inputs.get("p5_sd8_hold_steady","P1")
-    p2=inputs.get("p5_sd8_hold_steady","P2")
-    router=router_calibration(c,p2)
-    mode=config["router_placement"]
-    ext=RouterPlacement(router,{"none":"block","block":"block","defer":"defer"}[mode]) if mode!="none" else None
-    m=TokenSim(c,"hold",stage_check=False,extension=ext)
-    p=m.run()
-    return {"p5_sd8_hold_steady":metrics_from_run(p,m)},None
+        return {}, "MoE A2 C and A2-fast only calibrated for hold SD policy"
+    rate=(1. if config["pi"]=="ctrl" else
+          inputs.v2["PI_ratio_source"]["empirical_fast_to_ctrl"])
+    timings={}
+    for case,mode in (("p5_steady","none"),("p5_sd8_hold_steady","hold")):
+        c=inputs.get(case,"P1")
+        p2=inputs.get(case,"P2")
+        router=router_calibration(c,p2)
+        ext=RouterPlacement(router,config["router_placement"]) if config["router_placement"]!="none" else None
+        cal=scaled(c,rate) if rate!=1. else c
+        m=TokenSim(cal,mode,stage_check=False,extension=ext)
+        p=m.run()
+        timings[case]=metrics_from_run(p,m)
+    return timings,None
 
 
-def expected_evidence(config,case,moe,unmodeled):
+def expected_evidence(config,case,moe,unmodeled,inputs=None):
     if unmodeled:
         return "ANALYTIC-ONLY",unmodeled
+    if inputs is not None:
+        found=registry_evidence(config,case,moe,inputs)
+        if found:return found
     g,r,f=config["groups"],config["loops"],config["ffn"]
     if moe:
-        return "HELD-OUT-VALIDATED", "held-out C: A2 P1G/P2G/P3p stand-in Engram, G5R2 E10 Fs704 Fe640 top1; physical delta C P3p +0.108ms"
+        return "EXTRAPOLATED", "MoE timing not in a PASS held-out registry domain (C permits hold only, A2-fast pending)"
     if config.get("stage_check",False):
         return ("HELD-OUT-VALIDATED" if g==5 and r==2 and f==1344
                 and config["pi"]=="ctrl" else "EXTRAPOLATED",
@@ -217,9 +272,9 @@ def expected_evidence(config,case,moe,unmodeled):
     exact=g==5 and r==2 and f==1344
     shape=g==4 and r==3 and f==1344
     if exact and config["pi"]=="ctrl":
-        return "HELD-OUT-VALIDATED","B real-Engram CDB3 hold/sched and g5l2 shape control"
+        return "EXTRAPOLATED","CDB3 near B, but case/config not in PASS registry domain"
     if shape and config["pi"]=="ctrl":
-        return "HELD-OUT-VALIDATED","g4l3 held-out shape, provisional n2 strict-paired (physical held-out ±2.6%)"
+        return "EXTRAPOLATED","g4l3 near shape validation, but case/config not in PASS registry domain"
     if exact and config["pi"]=="fast":
         return "EXTRAPOLATED","v2/v3 fast PI held-out freeze, pending owner v3 verdict; valid fast-v1 SD check ~0.8ms absolute; p5 fast-v1 INVALID"
     dimensions=[]
@@ -269,8 +324,12 @@ def predict_one(user,index,inputs):
         if geo["cart_bytes"]>ROM_CAP: problems.append("cart bytes exceed 64 MiB minus 128 KiB save")
         if geo["rdram_high_water_bytes"]>STRETCH: problems.append("RDRAM high-water above 8,357,228 stretch")
         if not geo["usb_safety"]: problems.append("unsafe ROM USB debug window; "+geo["usb_reason"])
-        sd_bytes=c["engram_reads"]*512*128
-        if sd_bytes>512*1024*1024:problems.append("SD bytes exceed 512 MB budget")
+        table=engram_layout(c)
+        if table["SD_required_bytes"]>SD_CAP:
+            problems.append("Engram SD tables plus reserved prefix exceed 512 MB budget")
+        # Layout changes alone (row count) preserve valid timing. If heads/
+        # orders/dhead/bits changed, no measured CPU/SD schedule can be reused.
+
         analytic="ANALYTIC-ONLY"
         source=geo["model"]
         result["constraints"]={
@@ -283,11 +342,16 @@ def predict_one(user,index,inputs):
           "RDRAM_stretch_pass":geo["rdram_high_water_bytes"]<=STRETCH,
           "USB_debug_window_safe_estimate":geo["usb_safety"],
           "USB_debug_window_reason":geo["usb_reason"],
-          "SD_bytes_128_tokens":number(sd_bytes,analytic,
-                                    "engram_reads × 512 B per row × 128 tokens"),
-          "SD_limit_bytes":number(512*1024*1024,analytic,"owner 512 MB budget"),
-          "unique_parameters":number(geo["unique_params"],analytic,source),
-          "active_parameters_per_token":number(geo["active_params"],analytic,source),
+          "SD_table_image_bytes":number(table["table_image_bytes"],analytic,table["layout_source"]),
+          "SD_prefix_reserve_bytes":number(table["prefix_reserve_bytes"],analytic,"SD card reserved first 8192 LBAs (4 MiB)"),
+          "SD_required_bytes":number(table["SD_required_bytes"],analytic,table["layout_source"]),
+          "SD_bytes_read_per_token":number(table["SD_bytes_read_per_token"],analytic,"one 512B sector per Engram lookup"),
+          "SD_limit_bytes":number(SD_CAP,analytic,"512 MiB card"),
+          "engram_parameters":number(table["engram_parameters"],analytic,"sum(rows per order × heads × dhead)"),
+          "trunk_unique_parameters":number(geo["unique_params"],analytic,source),
+          "trunk_active_parameters":number(geo["active_params"],analytic,source),
+          "unique_parameters":number(geo["unique_params"]+table["engram_parameters"],analytic,source+" + Engram rows"),
+          "active_parameters_per_token":number(geo["active_params"]+table["SD_reads_per_token"]*table["dhead"],analytic,"trunk active + fetched Engram vectors"),
         }
     if problems:
         result["status"]="REFUSED"
@@ -296,7 +360,7 @@ def predict_one(user,index,inputs):
         # hardware bound is explicitly labelled REFUSED for each metric.
         limits=(("cart_bytes",ROM_CAP,"ROM/save"),
                 ("RDRAM_high_water_bytes",STRETCH,"RDRAM stretch"),
-                ("SD_bytes_128_tokens",512*1024*1024,"SD budget"))
+                ("SD_required_bytes",SD_CAP,"SD capacity"))
         for field,limit,kind in limits:
             metric=result["constraints"].get(field)
             if metric is not None and metric["value"]>limit:
@@ -304,7 +368,10 @@ def predict_one(user,index,inputs):
                 metric["source_or_reason"]+=("; exceeds "+kind+" hardware limit")
         return result
     all_cases=("p5_steady","p5_sd8_hold_steady","p5_sd8_sched_steady") if c["engram_reads"]==8 else ("p5_steady",)
-    if moe:
+    if not table["timing_class_unchanged_by_rows_only"] and c["engram_reads"]:
+        timings={}
+        unmodeled="Engram order/head/dhead/bit configuration changes compute/lookup layout; event timing unavailable"
+    elif moe:
         timings,unmodeled=moe_cases(c,inputs)
     else:
         unmodeled=None
@@ -314,7 +381,9 @@ def predict_one(user,index,inputs):
     selected=("p5_sd8_"+c["sd_policy"]+"_steady" if c["engram_reads"]==8
               else "p5_steady")
     for case in all_cases:
-        label,source=expected_evidence(c,case,moe,unmodeled)
+        label,source=expected_evidence(c,case,moe,unmodeled,inputs)
+        if c["engram_rows"]!=DEFAULT_ROWS and not unmodeled:
+            source+="; capacity ANALYTIC-ONLY: Engram table row count changed but 8 sector reads/token unchanged"
         t=timings.get(case)
         if t is None:
             reason=source if unmodeled else "no MoE A2 p5 or sched timing calibration for this case; hold-only event model"
@@ -328,10 +397,13 @@ def predict_one(user,index,inputs):
         elif not moe and (c["groups"],c["loops"],c["ffn"])==(5,2,1344) and c["pi"]=="fast":
             low,high=fastbands[case]["fast_wall_ms_per_token"]
             bandwhy="frozen v2 fast PI empirical/sweep sensitivity (not CI)"
+        elif moe and c["pi"]=="fast":
+            low,high=wall-.213259-.01*wall,wall+.213259+.01*wall
+            bandwhy="A2-fast PI 1% RDRAM/layout envelope, not CI"
         elif moe:
             cc=inputs.c["prediction"]
             aa,bb=cc["P1G_hold_sensitivity_band_ms"]
-            low,high=(aa-0.103,bb+0.103) if c["router_placement"]=="defer" else (aa-0.4,bb+0.4)
+            low,high=(aa-0.103,bb+0.103) if c["router_placement"]=="defer" else (aa-0.4,bb+13.9)
             bandwhy="frozen held-out C P1G and router session dispersion, not CI"
         else:
             uncertainty=0.213259+wall*(.03 if c["ffn"]!=1344 else 0.)+wall*(.02 if c["groups"]==6 else 0.)
@@ -353,7 +425,7 @@ def predict_one(user,index,inputs):
         result["binding_resource"]=binding
     result["selected_case"]=selected
     result["status"]="ANALYTIC-ONLY" if unmodeled else ("EXTRAPOLATED" if
-               expected_evidence(c,selected,moe,unmodeled)[0]=="EXTRAPOLATED"
+               expected_evidence(c,selected,moe,unmodeled,inputs)[0]=="EXTRAPOLATED"
                else "HELD-OUT-VALIDATED")
     if unmodeled:result["issues"]=[unmodeled]
     return result
@@ -371,11 +443,12 @@ def summary(result):
             t=values["tokens_per_second"]["value"]
             cases.append(f"{name}={value['value']:.3f}ms [{lo:.2f},{hi:.2f}] {t:.3f}tok/s {value['evidence']}")
     geo=result["constraints"]
-    sizes=("; cart={:,}/{:,} RDRAM={:,} ({:,} strict/{:,} stretch) SD={:,}/{:,} params={:,} active={:,}".format(
+    sizes=("; cart={:,}/{:,} RDRAM={:,} ({:,} strict/{:,} stretch) SD table+reserve={:,}/{:,} SDread/tok={:,} trunk={:,} engram={:,} unique={:,} active={:,}".format(
          geo["cart_bytes"]["value"],geo["cart_limit_bytes"]["value"],
          geo["RDRAM_high_water_bytes"]["value"],geo["RDRAM_strict_bytes"]["value"],
-         geo["RDRAM_stretch_bytes"]["value"],geo["SD_bytes_128_tokens"]["value"],
-         geo["SD_limit_bytes"]["value"],geo["unique_parameters"]["value"],
+         geo["RDRAM_stretch_bytes"]["value"],geo["SD_required_bytes"]["value"],
+         geo["SD_limit_bytes"]["value"],geo["SD_bytes_read_per_token"]["value"],
+         geo["trunk_unique_parameters"]["value"],geo["engram_parameters"]["value"],geo["unique_parameters"]["value"],
          geo["active_parameters_per_token"]["value"]) if geo else "")
     busy=""
     selected=result["cases"].get(result.get("selected_case"),{})
@@ -385,7 +458,7 @@ def summary(result):
              "SD_busy_ms","PI_fence_wait_ms","RSP_exposed_wait_ms")])
     return (f"#{result['index']} {prefix} {result['status']} "
             + ("; ".join(cases) if cases else "NO TIMING")
-            + f" bottleneck={result['binding_resource'] or 'unmodeled'}"+busy+sizes
+            + f" bottleneck={result['binding_resource'] or 'unmodeled'}"+busy+sizes+" [capacity: ANALYTIC-ONLY]"
             + (" WHY: "+"; ".join(result["issues"]) if result["issues"] else ""))
 
 
@@ -406,8 +479,11 @@ def parser():
     p.add_argument("--shapes",type=Path,help="CSV of proposal shapes; column names match CLI flag names")
     p.add_argument("--out",required=True,help="private output folder for this panelist")
     for key in ("groups","layers-per-group","loops","ffn","moe-shared",
-                "experts","expert-ffn","top-k","engram-reads"):
+                "experts","expert-ffn","top-k","engram-reads",
+                "engram-heads","engram-dhead","engram-bits"):
         p.add_argument("--"+key,type=int,default=None)
+    p.add_argument("--engram-rows",help="comma list of row counts per Engram order, default 98317,163841")
+    p.add_argument("--engram-orders",help="comma list of orders, default 2,3")
     p.add_argument("--sd-policy",choices=("hold","sched"))
     p.add_argument("--pi",choices=("ctrl","fast"))
     p.add_argument("--engram-implementation",choices=("real","standin"))
@@ -426,9 +502,12 @@ def main(argv=None):
         with args.shapes.open(newline="") as f:
             reader=csv.DictReader(f)
             if not reader.fieldnames:raise ValueError("CSV requires header")
-            if set(reader.fieldnames)-set(FIELDS)-{"name","stage_check"}:
-                raise ValueError("unknown CSV columns: "+str(set(reader.fieldnames)-set(FIELDS)-{"name","stage_check"}))
-            proposals=[{**base,**{k:v for k,v in line.items() if v not in (None,"")}}
+            normalized=[k.replace("-","_") for k in reader.fieldnames]
+            if len(set(normalized))!=len(normalized):
+                raise ValueError("duplicate CSV columns after hyphen/underscore normalization")
+            if set(normalized)-set(FIELDS)-{"name","stage_check"}:
+                raise ValueError("unknown CSV columns: "+str(set(normalized)-set(FIELDS)-{"name","stage_check"}))
+            proposals=[{**base,**{k.replace("-","_"):v for k,v in line.items() if v not in (None,"")}}
                        for line in reader]
         if not proposals:raise ValueError("empty shape CSV")
     else:proposals=[base]
@@ -458,7 +537,8 @@ def main(argv=None):
                  "band_low_ms","band_high_ms","tok_s","label",
                  "binding_resource","PI_busy_ms","PI_idle_ms","CPU_busy_ms",
                  "RSP_busy_ms","SD_busy_ms","PI_fence_wait_ms","RSP_exposed_wait_ms",
-                 "unique_params","active_params","cart_bytes","rdram_bytes","sd_bytes","capacity_evidence"]
+                 "unique_params","active_params","trunk_params","engram_params","cart_bytes","rdram_bytes",
+                 "SD_table_bytes","SD_required_bytes","SD_bytes_read_per_token","SD_budget_bytes","capacity_evidence"]
         w.writerow(headers)
         for rec in done:
             for case,item in (rec["cases"].items() if rec["cases"] else [(None,{})]):
@@ -474,7 +554,10 @@ def main(argv=None):
                    ("PI_busy_ms","PI_idle_ms","CPU_busy_ms","RSP_busy_ms",
                     "SD_busy_ms","PI_fence_wait_ms","RSP_exposed_wait_ms")],
                  m("unique_parameters"),m("active_parameters_per_token"),
-                 m("cart_bytes"),m("RDRAM_high_water_bytes"),m("SD_bytes_128_tokens"),"ANALYTIC-ONLY"])
+                 m("trunk_unique_parameters"),m("engram_parameters"),
+                 m("cart_bytes"),m("RDRAM_high_water_bytes"),
+                 m("SD_table_image_bytes"),m("SD_required_bytes"),m("SD_bytes_read_per_token"),
+                 m("SD_limit_bytes"),"ANALYTIC-ONLY"])
         atomic(output/"predictions.csv",f.getvalue())
     for entry in done:print(summary(entry))
     return 0
