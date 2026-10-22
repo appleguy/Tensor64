@@ -1,0 +1,442 @@
+{
+  "abs_delta_error_ms_token": 0.02835200000004079,
+  "aggregation": "MEASURED-PHYS session wall from mean 1->2 and 2->3 TOKEN_BEG periods; median paired deltas across 3 strict-PASS sessions; operation medians from 6 individual steady periods, independently",
+  "branch_all_tokens": true,
+  "evidence_label": "MEASURED-PHYS post-freeze heldout B score vs frozen SIM",
+  "frozen_commit": "105399844b7bae3bcccaaf2f8cb33eb0ed2f4a50",
+  "frozen_commit_time": "2026-10-22T11:32:56-07:00",
+  "frozen_sha256": "f5ebce13eca085fe9e5ec7a6a3868a8080ca7d564702cc288c215897d212287d",
+  "limits": "Physical PI_COMPLETE is completion observation; callback-minus-PI proximity supports branch; measured stage wall contains SD service so cannot be added as independent CPU compute",
+  "pass_0p15_ms_branch_every_token": true,
+  "pass_strict_10pct_delta_0p049_ms": true,
+  "phys_sched_minus_hold_median_ms_token": -0.485493333333352,
+  "phys_sched_wall_median_ms_token": 950.494016,
+  "physical_operation_displacements_medians": {
+    "fence": {
+      "delta_ms": -0.5658666666666647,
+      "hold_med_ms": 114.899392,
+      "sched_med_ms": 114.33352533333334
+    },
+    "fence_index_0": {
+      "delta_ms": -0.00019199999999999946,
+      "hold_med_ms": 0.008469333333333334,
+      "sched_med_ms": 0.008277333333333334
+    },
+    "fence_index_1": {
+      "delta_ms": 0.0001706666666666662,
+      "hold_med_ms": 0.007818666666666666,
+      "sched_med_ms": 0.007989333333333333
+    },
+    "fence_index_2": {
+      "delta_ms": 0.00037333333333333316,
+      "hold_med_ms": 0.008352,
+      "sched_med_ms": 0.008725333333333333
+    },
+    "fence_index_3": {
+      "delta_ms": -0.46037333333333663,
+      "hold_med_ms": 23.192064000000002,
+      "sched_med_ms": 22.731690666666665
+    },
+    "fence_index_4": {
+      "delta_ms": 0.00023466666666666774,
+      "hold_med_ms": 0.008426666666666666,
+      "sched_med_ms": 0.008661333333333333
+    },
+    "fence_index_5": {
+      "delta_ms": -0.0516693333333329,
+      "hold_med_ms": 30.519722666666667,
+      "sched_med_ms": 30.468053333333334
+    },
+    "fence_index_6": {
+      "delta_ms": 0.0005119999999999986,
+      "hold_med_ms": 0.008448,
+      "sched_med_ms": 0.00896
+    },
+    "fence_index_7": {
+      "delta_ms": 0.009599999999998943,
+      "hold_med_ms": 30.58663466666667,
+      "sched_med_ms": 30.596234666666668
+    },
+    "fence_index_8": {
+      "delta_ms": 0.00020266666666666697,
+      "hold_med_ms": 0.008458666666666666,
+      "sched_med_ms": 0.008661333333333333
+    },
+    "fence_index_9": {
+      "delta_ms": -0.10516266666666496,
+      "hold_med_ms": 30.58768,
+      "sched_med_ms": 30.482517333333334
+    },
+    "next_pi_issue": {
+      "delta_ms": -0.48130133333333447,
+      "hold_med_ms": 47.726304,
+      "sched_med_ms": 47.245002666666664
+    },
+    "postjob_to_pi_issue": {
+      "delta_ms": 0.0010133333333333348,
+      "hold_med_ms": 0.017674666666666665,
+      "sched_med_ms": 0.018688
+    },
+    "rsp_wait": {
+      "delta_ms": -0.019242666666627883,
+      "hold_med_ms": 470.937376,
+      "sched_med_ms": 470.91813333333334
+    },
+    "sd_job": {
+      "delta_ms": -0.001450666666666045,
+      "hold_med_ms": 6.705973333333334,
+      "sched_med_ms": 6.7045226666666675
+    },
+    "sdend": {
+      "delta_ms": -0.4818773333333368,
+      "hold_med_ms": 47.708629333333334,
+      "sched_med_ms": 47.226752
+    },
+    "sdstart": {
+      "delta_ms": -0.49472000000000094,
+      "hold_med_ms": 41.008757333333335,
+      "sched_med_ms": 40.514037333333334
+    }
+  },
+  "reason_codes_all_sessions": true,
+  "sessions": [
+    {
+      "captures": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_hold_steady.csv",
+          "sha256": "fff2982995db91157687f9e1c4a926b9100857a0a65908154fa388703587349e"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_sched_steady.csv",
+          "sha256": "829da7df9a7da1b9efdf55444e4dd4fa272841ae34f2baa3e6c306ba9c24d788"
+        }
+      },
+      "cases": {
+        "hold": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.767936,
+              "job_reason_code": 3,
+              "job_start_ms": 0.03456,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.64992,
+              "job_reason_code": 2,
+              "job_start_ms": 40.993024,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -39241,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.823061333333335,
+              "job_reason_code": 2,
+              "job_start_ms": 41.02308266666667,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -34474,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 48.029397333333335,
+              "job_reason_code": 2,
+              "job_start_ms": 41.153408,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -30435,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 950.983104
+        },
+        "sched": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.754730666666667,
+              "job_reason_code": 3,
+              "job_start_ms": 0.034624,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.16213333333334,
+              "job_reason_code": 1,
+              "job_start_ms": 40.49828266666667,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -42061,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.367552,
+              "job_reason_code": 1,
+              "job_start_ms": 40.569237333333334,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -39012,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.571221333333334,
+              "job_reason_code": 1,
+              "job_start_ms": 40.711424,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -26814,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 950.5449066666666
+        }
+      },
+      "sched_minus_hold_ms": -0.4381973333333917,
+      "session": "20261022T104303Z_g5l2_real_s1",
+      "strict_pass": true
+    },
+    {
+      "captures": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_hold_steady.csv",
+          "sha256": "2409a3279ea5fd998935986c90e616e07b56c126133e1153dcec875b89123519"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_sched_steady.csv",
+          "sha256": "58bfd87625ac1eb02856bc0fd00a0c03df8a819cc6b011eaa1619bbeb7c06334"
+        }
+      },
+      "cases": {
+        "hold": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.7219413333333335,
+              "job_reason_code": 3,
+              "job_start_ms": 0.03426133333333333,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.638933333333334,
+              "job_reason_code": 2,
+              "job_start_ms": 41.00008533333333,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -38397,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.778112,
+              "job_reason_code": 2,
+              "job_start_ms": 41.030869333333335,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -32813,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 48.08324266666666,
+              "job_reason_code": 2,
+              "job_start_ms": 41.153088,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -29282,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 950.9795093333333
+        },
+        "sched": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.754112,
+              "job_reason_code": 3,
+              "job_start_ms": 0.034432,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.20123733333333,
+              "job_reason_code": 1,
+              "job_start_ms": 40.507221333333334,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -42661,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.285845333333334,
+              "job_reason_code": 1,
+              "job_start_ms": 40.52046933333333,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -41400,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.600512,
+              "job_reason_code": 1,
+              "job_start_ms": 40.70609066666667,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -27627,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 950.494016
+        }
+      },
+      "sched_minus_hold_ms": -0.485493333333352,
+      "session": "20261022T105934Z_g5l2_real_s3",
+      "strict_pass": true
+    },
+    {
+      "captures": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_hold_steady.csv",
+          "sha256": "a10c91a9bfcc1883317420b6086cbd6263466473872dc5c5815cac2b033b66ed"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_sched_steady.csv",
+          "sha256": "5ca80cf98efdb43951fde6ed3c07c2db1e49cfc9e752bb11425ed2941d2ac483"
+        }
+      },
+      "cases": {
+        "hold": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.808256,
+              "job_reason_code": 3,
+              "job_start_ms": 0.034304,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.699072,
+              "job_reason_code": 2,
+              "job_start_ms": 41.01742933333333,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -39835,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.71818666666667,
+              "job_reason_code": 2,
+              "job_start_ms": 40.987882666666664,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -36951,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 48.040384,
+              "job_reason_code": 2,
+              "job_start_ms": 41.150528,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -26311,
+              "sd_deadline_hits": 1,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 951.010656
+        },
+        "sched": {
+          "per_token": [
+            {
+              "branch": "token_start_idle",
+              "job_end_ms": 6.753856,
+              "job_reason_code": 3,
+              "job_start_ms": 0.03456,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 0
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.23086933333333,
+              "job_reason_code": 1,
+              "job_start_ms": 40.55025066666666,
+              "racing_callback_arg": 126,
+              "racing_callback_minus_pi_completion_ticks": -39311,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 1
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.222634666666664,
+              "job_reason_code": 1,
+              "job_start_ms": 40.50760533333333,
+              "racing_callback_arg": 247,
+              "racing_callback_minus_pi_completion_ticks": -41080,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 2
+            },
+            {
+              "branch": "late",
+              "job_end_ms": 47.60477866666667,
+              "job_reason_code": 1,
+              "job_start_ms": 40.70020266666667,
+              "racing_callback_arg": 368,
+              "racing_callback_minus_pi_completion_ticks": -30736,
+              "sd_deadline_hits": 0,
+              "sd_pi_overlap_reads": 0,
+              "token": 3
+            }
+          ],
+          "steady_ms_token": 950.425888
+        }
+      },
+      "sched_minus_hold_ms": -0.5847680000000537,
+      "session": "20261022T110609Z_g5l2_real_s4",
+      "strict_pass": true
+    }
+  ],
+  "signed_sim_minus_phys_delta_error_ms_token": 0.02835200000004079,
+  "sim_sched_minus_hold_ms_token": -0.4571413333333112,
+  "sim_sched_wall_ms_token": 950.6453653333333,
+  "zero_SD_PI_overlaps": true,
+  "zero_deadline_hits": true
+}
