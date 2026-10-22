@@ -51,6 +51,7 @@ RDRAM_LIMIT = 8_357_228              # owner stretch tier
 RDRAM_STRICT = 7_597_480             # strict tier; overshoot is reported, not failed
 BUILDS = {                           # name -> (groups G, loops per group R)
     "g3l2": (3, 2), "g4l2": (4, 2), "g3l3": (3, 3), "g5l2": (5, 2),
+    "g4l3": (4, 3),                  # event-sim shape held-out (acceptance 5): compute-bound, 8 loads/24 passes
 }
 V5_GROUPS, V5_LOOPS, V5_LAYERS, V5_STEPS = 3, 2, 6, 12
 # v5 F1344 host oracle at positions 124..127 (build_r3/f1344/expected.json); g3l2 must reproduce it exactly.
