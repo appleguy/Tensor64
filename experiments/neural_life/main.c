@@ -12,6 +12,9 @@
 #include <stdlib.h>
 #include "weights.h"
 #include "fine_world.h"
+#if LIFE_RSP_FINE
+#include "rsp_fine.h"
+#endif
 #include "../../benchmarks/n64/crash_recovery.h"
 #include "../../benchmarks/n64/sc64aux.h"
 
@@ -83,6 +86,15 @@
 #endif
 #ifndef LIFE_FINE_WORLD
 #define LIFE_FINE_WORLD 0
+#endif
+#ifndef LIFE_RSP_FINE
+#define LIFE_RSP_FINE 0
+#endif
+#ifndef LIFE_RSP_VALIDATE
+#define LIFE_RSP_VALIDATE 0
+#endif
+#if LIFE_RSP_FINE && (!LIFE_FINE_WORLD || LIFE_FINE_BANDS != 5)
+#error "RSP fine tile prototype requires five bands of 24 rows each"
 #endif
 #ifndef LIFE_FINE_BANDS
 #define LIFE_FINE_BANDS 2
@@ -211,6 +223,14 @@ static uint8_t macro_driver[CELLS], macro_light[CELLS];
 static uint8_t fine_driver_snapshot[CELLS],fine_light_snapshot[CELLS];
 static uint8_t fine_energy[TEX_CELLS];
 static uint32_t fine_generation;
+#if LIFE_RSP_FINE
+static life_rsp_input_t rsp_stage[2] __attribute__((aligned(16)));
+static life_rsp_output_t rsp_result[2] __attribute__((aligned(16)));
+#if LIFE_RSP_VALIDATE
+static life_rsp_output_t rsp_expected __attribute__((aligned(16)));
+static unsigned rsp_validation_tiles;
+#endif
+#endif
 #endif
 
 static unsigned index_of(int x,int y) {
@@ -462,6 +482,50 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
     }
     /* CPU makes and consumes this texture; no RDP/PI/SP DMA reader.
        Avoid redundant cache writeback of its 15 KiB live working set. */
+}
+#endif
+#if LIFE_RSP_FINE
+/* Single RSPQ task outstanding; CPU packs the NEXT 64x8 tile while
+   RSP computes the CURRENT one. Each tile returns 512 phase and 512
+   afterglow bytes. We scatter only after SP DMA completion/invalidate;
+   old phase stays immutable until the final band is fully computed. */
+static bool life_rsp_step_band(int first,int rows){
+    if((first%LIFE_RSP_H)||(rows%LIFE_RSP_H))return false;
+    int count=(rows/LIFE_RSP_H)*2;
+    const uint8_t *oldphase=micro_phase[micro_current];
+    uint8_t *newphase=micro_phase[micro_current^1];
+    life_rsp_pack_tile(&rsp_stage[0],oldphase,fine_energy,
+        fine_driver_snapshot,fine_generation,0,first);
+    for(int i=0;i<count;i++){
+        int slot=i&1;
+        if(!life_rsp_submit(&rsp_stage[slot],&rsp_result[slot]))return false;
+        if(i+1<count){
+            int next=i+1;
+            life_rsp_pack_tile(&rsp_stage[next&1],oldphase,fine_energy,
+                fine_driver_snapshot,fine_generation,(next&1)*LIFE_RSP_W,
+                first+(next/2)*LIFE_RSP_H);
+        }
+        if(!life_rsp_wait(&rsp_result[slot]))return false;
+#if LIFE_RSP_VALIDATE
+        if(fine_generation<2){
+            life_rsp_ref_tile(&rsp_stage[slot],&rsp_expected);
+            for(int k=0;k<LIFE_RSP_CELLS;k++){
+                if(rsp_result[slot].phase[k]!=rsp_expected.phase[k] ||
+                   rsp_result[slot].energy[k]!=rsp_expected.energy[k]){
+                    debugf("LIFE,RSP_NUMERIC_FAIL,gen=%lu,band_first=%d,tile=%d,cell=%d,phase=%u/%u,energy=%u/%u\n",
+                        (unsigned long)fine_generation,first,i,k,
+                        rsp_result[slot].phase[k],rsp_expected.phase[k],
+                        rsp_result[slot].energy[k],rsp_expected.energy[k]);
+                    return false;
+                }
+            }
+            rsp_validation_tiles++;
+        }
+#endif
+        life_rsp_scatter_tile(&rsp_result[slot],newphase,fine_energy,
+            (i&1)*LIFE_RSP_W,first+(i/2)*LIFE_RSP_H);
+    }
+    return true;
 }
 #endif
 static void write_texture(void) {
@@ -774,6 +838,9 @@ static void cpu_draw_life(surface_t *visible) {
 #endif
 }
 static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
+#if LIFE_RSP_FINE
+    life_rsp_init();
+#endif
 #if LIFE_VERSION_TAG && LIFE_VERSION_CELLS
     init_version_cells();
 #endif
@@ -788,10 +855,13 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     debugf("LIFE,BUILD,v=%d,filaments=%d,texture=%dx%d,cell_tag=%d\n",
         LIFE_VERSION_TAG,LIFE_FILAMENTS,TEX_W,TEX_H,LIFE_VERSION_CELLS);
 #if LIFE_FINE_WORLD
-    debugf("LIFE,FINE,bands=%d,rows_per_band=%d,simulation_cells=%d,phase_bytes=%d,energy_bytes=%d,screen_bytes=%d,dirty_bytes_per_frame=%d,wait_ms=%d,cpu=1,rsp=0,rdp=0\n",
+    debugf("LIFE,FINE,bands=%d,rows_per_band=%d,simulation_cells=%d,phase_bytes=%d,energy_bytes=%d,screen_bytes=%d,dirty_bytes_per_frame=%d,wait_ms=%d,cpu=1,rsp=%d,rdp=0\n",
         LIFE_FINE_BANDS,TEX_H/LIFE_FINE_BANDS,TEX_CELLS,
         2*TEX_CELLS,TEX_CELLS,LIFE_SCREEN_W*LIFE_SCREEN_H*2,
-        (LIFE_SCREEN_W*LIFE_SCREEN_H*2)/LIFE_FINE_BANDS,LIFE_WAIT_MS);
+        (LIFE_SCREEN_W*LIFE_SCREEN_H*2)/LIFE_FINE_BANDS,LIFE_WAIT_MS,LIFE_RSP_FINE);
+#if LIFE_RSP_FINE
+    debugf("LIFE,RSP_ENABLED,tiles_per_generation=30,tiles_per_band=6,phase_bytes=512,energy_bytes=512,cpu_pack_overlap=1,verified_physical=0\n");
+#endif
     uint32_t profile_macro=0,profile_fine=0,profile_tex=0,profile_paint=0;
 #endif
     for(frame=1;;frame++){
@@ -822,9 +892,18 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             memcpy(fine_light_snapshot,macro_light,sizeof(macro_light));
         }
         uint32_t t1=TICKS_READ();
+#if LIFE_RSP_FINE
+        if(!life_rsp_step_band(first,rows)){
+            debugf("LIFE,RSP_FAILURE,frame=%lu,band=%d\n",
+                   (unsigned long)frame,band);
+            /* Cannot safely reuse DMA buffers after a timeout. */
+            for(;;)wait_ms(250);
+        }
+#else
         life_fine_step_band(micro_phase[micro_current],
             micro_phase[micro_current^1],fine_energy,fine_driver_snapshot,
             first,rows,fine_generation);
+#endif
         uint32_t t2=TICKS_READ();
         write_fine_texture_band(micro_phase[micro_current^1],first,rows);
         if(band==0)update_palette();
@@ -838,7 +917,18 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             (uint8_t*)visible->buffer+(first*2)*visible->stride,
             (size_t)(rows*2)*visible->stride);
         uint32_t t4=TICKS_READ();
-        if(band==LIFE_FINE_BANDS-1){micro_current^=1;fine_generation++;}
+        if(band==LIFE_FINE_BANDS-1){
+            micro_current^=1;
+#if LIFE_RSP_FINE && LIFE_RSP_VALIDATE
+            if(fine_generation<2){
+                debugf("LIFE,RSP_CHECK,gen=%lu,tiles=%u,cells=%u,errors=0\n",
+                    (unsigned long)fine_generation,rsp_validation_tiles,
+                    rsp_validation_tiles*LIFE_RSP_CELLS);
+                rsp_validation_tiles=0;
+            }
+#endif
+            fine_generation++;
+        }
 #if LIFE_PROFILE
         profile_macro+=t1-t0;
         profile_fine+=t2-t1;

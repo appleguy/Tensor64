@@ -89,7 +89,10 @@ def main() -> int:
                     log.write(dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")+" "+line)
                     log.flush()
                     if "LIFE,PIX,row=" not in line: print(line,end="",flush=True)
-                    if "LIFE,PIX_CAPTURE_DONE" in line: break
+                    if "LIFE,PIX_CAPTURE_DONE" in line or "LIFE_RSP,PASS" in line:
+                        # Stop as soon as complete numerical evidence exists,
+                        # then return the shared console to the other lanes.
+                        break
                     if "T64BENCH,CRASH" in line or "LIFE,ERROR" in line:
                         meta["status"]="crashed"
                         break
@@ -108,6 +111,16 @@ def main() -> int:
                         # the requested observation window expires.
                         progress=[int(v) for v in re.findall(r"SOL5,p=\d+,prefill=(\d+)/",usb)]
                         meta["status"]="captured" if len(progress)>=3 and all(b>a for a,b in zip(progress,progress[1:])) else "incomplete"
+                    elif "LIFE_RSP,CASE" in usb or "LIFE_RSP,PASS" in usb:
+                        # Standalone RSP numerical guest: sixteen distinct
+                        # true DMA+microcode executions, every output checked.
+                        # Do not call it passed based on mere guest startup.
+                        cases=re.findall(r"LIFE_RSP,CASE,index=(\d+),[^\n]*errors=(\d+)",usb)
+                        ids=[int(i) for i,_ in cases]
+                        good=(len(cases)==16 and ids==list(range(16)) and
+                              all(int(err)==0 for _,err in cases) and
+                              "LIFE_RSP,PASS" in usb and "LIFE_RSP,FAIL" not in usb)
+                        meta["status"]="captured" if good else "incomplete"
                     elif "LIFE,VI_HEARTBEAT" in usb:
                         # CPU/VI proof emits no RDP frame markers by design.
                         heartbeat=[int(v) for v in re.findall(r"LIFE,VI_HEARTBEAT,tick=(\d+)",usb)]
