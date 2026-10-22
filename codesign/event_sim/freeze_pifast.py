@@ -31,7 +31,11 @@ def scaled(c, r):
 
 
 def run(c, case, r):
-    p = TokenSim(scaled(c, r) if r != 1.0 else c, CASES[case], stage_check=False).run()
+    # Historical frozen 4b85a25b behavior: intentionally preserve its old
+    # missing token-boundary hold for checksum/regression only; the v2 model
+    # uses the corrected default TokenSim without this compatibility flag.
+    p = TokenSim(scaled(c, r) if r != 1.0 else c, CASES[case],
+                 stage_check=False, legacy_sd_boundary=True).run()
     busy = [sum(max(0, min(e, p.token_starts[t + 1]) - max(s, p.token_starts[t]))
                 for kind, s, e, _ in p.operation_spans if kind == "pi") for t in (1, 2)]
     walls = [p.token_starts[t + 1] - p.token_starts[t] for t in (1, 2)]

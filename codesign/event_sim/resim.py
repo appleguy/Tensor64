@@ -51,7 +51,7 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2, legacy_sd_boundary=False):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
@@ -59,6 +59,7 @@ class TokenSim:
         if c.case=="p5_sd8_hold_steady" and policy=="none":
             raise ResimError("SD program requires a service policy")
         self.c=c; self.policy=policy; self.stage_check=stage_check; self.extension=extension
+        self.legacy_sd_boundary=legacy_sd_boundary
         self.groups=groups; self.loops=loops; self.loads=2*groups
         self.first_load=124*self.loads; self.passes_per_token=self.loads*loops
         self.env=simpy.Environment()
@@ -275,6 +276,12 @@ class TokenSim:
                     if self.policy!="none":
                         self.sd_pending=True
                         self.held=True
+                        # ROM sd_token_start polls PI *before* executing the
+                        # first pass. When previous token's held final DMA has
+                        # already completed, it services SD immediately
+                        # (reason 3), then permits next-token PI issue.
+                        if not self.legacy_sd_boundary and self.pi_active is None:
+                            yield from self._service("token_start_idle")
                     elif arg==0:
                         self._initial_baseline_pi()
                 elif k=="SD_JOB_BEG":
@@ -316,6 +323,14 @@ class TokenSim:
                         if active not in self.ready:
                             raise ResimError(f"pass {arg} consumed unREADY load {active}")
                     self.pass_started=arg
+                elif k=="PASS_END":
+                    # stream_token_end() executes after the last layer pass,
+                    # before final norm/head and TOKEN_END trace. It asserts
+                    # chain.sd_hold before retiring the last ring layer. This
+                    # prevents an early-completed fast PI from starting the
+                    # following token's preload before sd_token_start().
+                    if not self.legacy_sd_boundary and self.policy!="none" and arg==self.passes_per_token-1:
+                        self.held=True
                 elif k=="TOKEN_END":
                     if self.extension is not None:
                         yield from self.extension.before_token_end(self,arg)
