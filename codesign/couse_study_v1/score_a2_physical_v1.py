@@ -18,14 +18,48 @@ import score_sol10_v3_predictions_v1 as S  # noqa: E402
 
 STRETCH = 8_357_228
 ROMS = {"P1": "db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a",
-        "P2": "346d77602a3bb3e7e900588b4ca89373d62d206b0f32d2f2a49943e63d090218",
+        # P2 = quantized-x FP32 router (cd04cb5). The raw-x P2 ROM 346d7760 failed strict (decode_mismatch) and is not scored.
+        "P2": "f0df2f4832a79de347a2dc857286dc9cce97be05ce90145553c286516243b348",
         "D": "fab2144e8a5d5e0dd15a8622c2c98569ec21674601e27f5a3077aca7c10faf4c"}
 # SIM, frozen 8dffd75 (A2 spec table; hold rows equal frozen_probes.json 4cfe72b)
 FROZEN = {("P1", "p5_steady"): (935.94, [934.97, 938.94]), ("P1", "p5_sd8_hold_steady"): (956.52, [955.32, 958.52]),
           ("P2", "p5_steady"): (939.51, [936.70, 945.08]), ("P2", "p5_sd8_hold_steady"): (958.90, [957.02, 962.61])}
 # SIM paired deltas on the hold case (frozen_probes sim_delta_vs_dense; P2-P1 = difference of the frozen points)
 DELTAS = {("P1", "D"): 2.56, ("P2", "D"): 4.94, ("P2", "P1"): 958.898 - 956.516}
+# Secondary SIM, frozen cd04cb5 06:53 PDT before the first quantized-P2 session: 8dffd75 P2 + uncalibrated 64-cycle x quantization
+# (codesign/a2_p2_quant_router_v1/p2_quant_router_sim_frozen_v1.json, sha256 c6666c09...). Reported beside, never instead of, FROZEN.
+SECONDARY = {("P2", "p5_sd8_hold_steady"): (959.247525, [957.023, 962.961525])}
 CASES = ("p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady")
+P2_BUILD = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_quant_r2/g5l2")  # host oracle routes
+
+
+def _route_rows(text: str, marker: str) -> list[tuple[dict, list[int], list[int]]]:
+    """Parse '<marker>,k=v,...,routes=a,b,..,margin_units=c,d,..' lines (A2 FP32 router builds only)."""
+    rows = []
+    for line in text.splitlines():
+        if marker not in line:
+            continue
+        head, _, rest = line.partition(",routes=")
+        routes, _, margins = rest.partition(",margin_units=")
+        kv = dict(f.split("=", 1) for f in head.split(",") if "=" in f)
+        rows.append((kv, [int(v) for v in routes.split(",")], [int(v) for v in margins.strip().split(",")]))
+    return rows
+
+
+def route_check(capture: Path, build: Path) -> dict:
+    """Guest T64BENCH,X5_A2_ROUTE vs host oracle HOST,X5_A2_ROUTE by (position, layer)."""
+    import hashlib
+    if hashlib.sha256((build / "x5v6_g5l2.z64").read_bytes()).hexdigest() != ROMS["P2"]:
+        raise SystemExit(f"{build}: ROM is not P2 {ROMS['P2'][:12]}")
+    host = {int(kv["pos"]): (r, m) for kv, r, m in
+            _route_rows((build / "oracle" / "host_route_diagnostics.txt").read_text(), "HOST,X5_A2_ROUTE,")}
+    guest = _route_rows((capture / "guest_usb.log").read_text(errors="replace"), "T64BENCH,X5_A2_ROUTE,")
+    bad = [(kv.get("case"), kv.get("rep"), int(kv["pos"]), layer) for kv, r, m in guest
+           for layer, e in enumerate(r) if host[int(kv["pos"])][0][layer] != e]
+    margins = [x for _, (r, m) in host.items() for x in m]
+    return {"guest_lines": len(guest), "host_positions": sorted(host), "route_mismatches": bad[:20], "n_mismatches": len(bad),
+            "margin_mismatch_lines": sum(m != host[int(kv["pos"])][1] for kv, r, m in guest),
+            "host_min_margin_units": min(margins) if margins else None}
 
 
 def main() -> int:
@@ -41,6 +75,8 @@ def main() -> int:
             raise SystemExit(f"{cap}: ROM {m['rom_sha256'][:12]} is not {var}")
         strict = json.loads((Path(cap) / "strict.json").read_text())
         row = {"variant": var, "round": rnd, "capture": cap, "cases": {}}
+        if var == "P2":
+            row["route_check"] = route_check(Path(cap), P2_BUILD)
         for c in CASES:
             mc = m["cases"][c]
             row["cases"][c] = {"trace_wall_ms": mc["wall_ms"], "sram_ms_per_token": strict["cases"][c]["ms_per_decoded_token"],
@@ -71,6 +107,13 @@ def main() -> int:
                 out["absolute"][f"{var}.{c}"] = {"measured_median": med, "sim_point": point, "sim_band": band,
                                                  "residual": med - point, "verdict": "HIT" if band[0] <= med <= band[1] else "MISS",
                                                  "per_session_hits": sum(band[0] <= r["cases"][c]["trace_wall_ms"] <= band[1] for r in rows)}
+            if (var, c) in SECONDARY:
+                point, band = SECONDARY[(var, c)]
+                med = pv[c]["trace_wall_median"]
+                out["absolute"][f"{var}.{c}.secondary_c6666c09"] = {
+                    "measured_median": med, "sim_point": point, "sim_band": band, "residual": med - point,
+                    "verdict": "HIT" if band[0] <= med <= band[1] else "MISS",
+                    "per_session_hits": sum(band[0] <= r["cases"][c]["trace_wall_ms"] <= band[1] for r in rows)}
     rounds = sorted({s["round"] for s in sessions})
     for (x, y), sim in DELTAS.items():
         ds = []
@@ -86,7 +129,7 @@ def main() -> int:
     if a.out:
         a.out.write_text(text + "\n")
     for k, v in out["absolute"].items():
-        print(f"{k:24s} median {v['measured_median']:.3f} SIM {v['sim_point']:.2f} {v['sim_band']} -> {v['verdict']} "
+        print(f"{k:42s} median {v['measured_median']:.3f} SIM {v['sim_point']:.2f} {v['sim_band']} -> {v['verdict']} "
               f"(residual {v['residual']:+.3f}; {v['per_session_hits']} session hits)")
     for k, v in out["paired"].items():
         print(f"{k:6s} hold per round {[round(d, 3) for d in v['per_round']]} median {v['median']:+.3f} vs SIM {v['sim']:+.2f} "
