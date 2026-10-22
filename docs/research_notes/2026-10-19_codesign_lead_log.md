@@ -44,3 +44,4 @@ Earlier entries (10-19 .. 10-21 17:2x) are in the cursor's archive/ (moved verba
 - 16:3x-17:2x 10-21 session #84/#85: R-P3 goal re-verified; MoE scored f0590cb; BRAM 3 runs, 2 ROM fixes (4aebea3, e8f6c31), results 0eb5a87; MOE8 lost (t64-lead) -> long-run spec is NEXT 1; handoff #85.
 - 17:1x-17:3x 10-21 restart #86: long-run spec d870ef9 -> t64-lead; console releases #9 (RSP numerical, PASS) + #10 (V18 timing/VI pair) to Neural Life.
 - 19:3x 10-21: cursor compacted per z-agent-lead (owner 'Shrink restart reads'); log split out to this file.
+- 19:5x 10-21: owner compile ask (via zagent-lead): ROMs -O2 vr4300 (fast-math off); -O3 fails the I-cache alias guard (attention 2,988 B overlaps lrintf); PI-bound anyway; SIM Python 12.1 s/20k designs; status lines in cursor; bc6ba00 adds --opt. Peers renamed (t64-training, zagent-lead, wrx-lead, mac-lead).
