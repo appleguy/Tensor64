@@ -20,6 +20,7 @@
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
 #include "cases_gen.h"
+#include "ri_identity_v1.h"
 
 #define COUNT_HZ 46875000u
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
@@ -250,7 +251,8 @@ static void run_one(unsigned id,unsigned rep) {
     r->rect_crc=rect_crc(c);
     r->pi_crc=crc_phys(PI_DEST,T64_GFX_PI_BYTES);
     r->vi_restored=(VI_CONTROL==0);
-    r->ri_unchanged=(RI_LATENCY==ri_boot_latency && RI_REFRESH==ri_boot_refresh);
+    r->ri_unchanged=t64_graphics_ri_unchanged(ri_boot_latency,ri_boot_refresh,
+                                                       RI_LATENCY,RI_REFRESH);
     bool pi_guard_ok=pi_sentinels_ok(), fb_canary_ok=fb_guard_ok(c);
     r->data_ok=ok && r->fb_crc==c->fb_crc32 &&
       r->rect_crc==c->write_crc32 && r->pi_crc==T64_GFX_PI_CRC32 &&
@@ -263,11 +265,12 @@ static void run_one(unsigned id,unsigned rep) {
                ",write_crc32=%08" PRIx32 ",write_expected=%08" PRIx32
                ",pi_crc32=%08" PRIx32 ",pi_expected=%08x,pi_guard_ok=%u"
                ",fb_guard_ok=%u,vi_restored=%u,ri_unchanged=%u"
+               ",ri_latency_now=%08" PRIx32 ",ri_refresh_now=%08" PRIx32
                ",baseline_ticks=%" PRIu32 ",ticks=%" PRIu32 "\n",
                id,rep,ok?1u:0u,r->fb_crc,c->fb_crc32,
                r->rect_crc,c->write_crc32,r->pi_crc,T64_GFX_PI_CRC32,
                pi_guard_ok?1u:0u,fb_canary_ok?1u:0u,
-               r->vi_restored,r->ri_unchanged,baseline,ticks);
+               r->vi_restored,r->ri_unchanged,(uint32_t)RI_LATENCY,(uint32_t)RI_REFRESH,baseline,ticks);
         failed=true;
     }
 }

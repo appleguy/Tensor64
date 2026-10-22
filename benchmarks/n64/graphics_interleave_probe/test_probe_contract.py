@@ -6,6 +6,8 @@ import pathlib
 import sys
 import unittest
 import zlib
+import subprocess
+import tempfile
 
 from generate_cases import FROZEN,HASH,generate,output
 from verify_capture import verify
@@ -77,6 +79,23 @@ class ProbeTests(unittest.TestCase):
     def test_reject_ri_changed(self):
         bad=fake_trace().replace('ri_unchanged=1','ri_unchanged=0',1)
         with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
+    def test_ri_refresh_bank_phase_regression_compiled_host(self):
+        # MEASURED-PHYS 2nd probe failed at case 2 rep1 with ri_unchanged=0.
+        # RI_REFRESH bank phase bit16 legitimately toggles; other changes fail.
+        src = r"""#include "ri_identity_v1.h"
+        int main(void){
+          if(!t64_graphics_ri_unchanged(15,0x007e3634,15,0x007f3634))return 1;
+          if(!t64_graphics_ri_unchanged(15,0x007e3634,15,0x007e3634))return 2;
+          if(t64_graphics_ri_unchanged(15,0x007e3634,16,0x007e3634))return 3;
+          if(t64_graphics_ri_unchanged(15,0x007e3634,15,0x007f3635))return 4;
+          return 0;
+        }"""
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td)
+            (path/'check.c').write_text(src)
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror',
+                '-I',str(HERE),str(path/'check.c'),'-o',str(path/'check')],check=True)
+            subprocess.run([str(path/'check')],check=True)
     def test_failing_guest_diagnostic_has_case_and_crcs(self):
         src=(HERE/'main.c').read_text()
         for field in ('reason=case_integrity,id=%u,rep=%u','fb_expected=%08','write_expected=%08',

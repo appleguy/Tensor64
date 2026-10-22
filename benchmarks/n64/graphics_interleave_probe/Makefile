@@ -17,7 +17,7 @@ $(BUILD_DIR)/t64_graphics_interleave.dfs: $(BUILD_DIR)/fsroot/gfx_pi.bin
 $(BUILD_DIR)/fsroot/gfx_pi.bin:
 	@mkdir -p $(dir $@)
 	python3 -c "from pathlib import Path;Path('$@').write_bytes(b'\x5a' * (256*1024))"
-$(BUILD_DIR)/main.o: main.c cases_gen.h ../crash_recovery.h ../sc64aux.h
+$(BUILD_DIR)/main.o: main.c cases_gen.h ri_identity_v1.h ../crash_recovery.h ../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
