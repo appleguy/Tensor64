@@ -13,3 +13,27 @@
 | 09:2x 10-22 | "How far have we gotten understanding the potential of using extra FPGA space on the SC64?" | chat answer 09:2x (survey 2026-10-21_sc64_fpga_datamover_survey_v1.md, BRAM physical 0eb5a87, t64_19 unanswered) | **ANSWERED** ANSWERED in chat; follow-up = short-DMA BRAM variant idea (below A2 in priority) |
 | 09:3x 10-22 | "You can proceed with the rule change, just stay on top of consolidating worktrees (maybe this should be the responsibility of the cheaper training lead agent)" (= zagent-lead A73 step 4) | relayed verbatim zagent-lead e50ceb04 + t64-training 10b758cf | **DONE** DONE 1719cba (lease guard + AGENTS.md + REPOSITORY_WORKFLOW.md; zagent-lead 3c346a4e, t64-training 2ffb96e0); consolidation owner = t64-training (spec §6) |
 | 09:4x 10-22 | "SOL10 is done with its turn. It sounds like it would value the event-based simulator as well!" | HANDOFF #109 NEXT 5; task spec step 3 | **ANSWERED** ANSWERED: SOL10 merged 53fe4b5 (-7.976 ms/token MEASURED-PHYS, SIM MISS +3.67); that residual = event sim's first held-out target |
+
+## HANDOFF #109 (09:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal (goals/t64-codesign.txt), KEPT 09:28 (log). #108 detail: git show be9b000.
+DONE #109: scorer refuses non-"64DD mode: Disabled" sessions fdf2d6f; SOL10 stage checkpoint reviewed, re-scored with canonical
+session_metrics (-7.941/-7.985/-7.976, SIM e1956fb9 frozen 08:44 < s1 08:54), 94/94 tests, merged 53fe4b5, worktree+branch retired,
+zd cdf3 closed (live ChatGPT threads now: Neural Life e3fe only = 1 of 2); ledger b03c180; SimPy re-verified + event-sim task spec
+ba78816 (sent to wrx80-lead -> forwarded to WRX-native wrx-lead; blocker: WRX cannot see Mac traces -> copy them or a Mac-side
+client via ssh -L :19201; GLM asks go to wrx-lead); A73 step 4 leased-worktree guard 1719cba (28 tests bash+zsh; zagent-lead +
+t64-training told). Memory feedback-no-tracked-edits-during-console updated (my log append stopped v7 before P2gap_r2).
+A2 RESULT so far (MEASURED-PHYS strict): P1G r1 = P1 (layout neutral); P2G r1/r2 hold 969.603/969.585 vs SIM 958.90 MISS +10.7;
+P2G-P1G +13.2 vs SIM +2.38. ROOT CAUSE (code read): staged e2e_core.c:306 computes ALL 10 layers' routes (51,200 FP32 MAC at the
+MEASURED 4.3 MMAC/s = 11.9 ms) in ONE block at g0 r0 l0 of each token, while the SIM (cdb3_moe_predict_v1.py:55) spreads it over
+the 2GR passes under PI waits. The ring stalls behind that block. CPU has ~105 ms/token of ring fence wait (SOL10 stats).
+LIVE: batch v7b (tab wA:t32, same index t64codesign_batch_v7.jsonl): P2gap_r2 PASS, P1gap_r2 running 09:43, then P1gap_r3, P2gap_r3.
+At restart: re-arm ONE background wait `while pgrep -f a2_batch_v7.py >/dev/null; do sleep 30; done`.
+NEXT: (1) v7b done -> score P1G x3 + P2G x3 (+ P1/D n=3: r1_p1_attempt2, 20261022T142103Z_r2_P1, 20261022T143348Z_r3_P1,
+20261022T133421Z_r1_D, 20261022T141438Z_r2_D, 20261022T142723Z_r3_D) -> REWRITE 2026-10-22_a2_cdb3moe_physical_results_v1.md
+(P1/D/P1G/P2G n=3, P2 root cause USB window 0x3800000 + gap fix c5c6746, router exposure root cause above) + ledger + n64-research
+cart_sdram_map 'pending' -> result; tell owner (gates A2 MoE design for training: router must be scheduled into fence waits or
+moved to RSP; quality side unchanged). (2) P3 ROM: route computation split per layer and run inside the CPU fence-wait loop
+(poll PI between experts); builder flag default off; then 3 sessions. NO new freeze: score vs the already-frozen 8dffd75 P2 row 958.90 [957.02,962.61] (cdb3_moe_predict_v1.py spreads the router over the 2GR passes = P3's schedule; no refit). Alternative P4:
+router rows on the RSP (INT8). (3) wrx-lead event-sim reply -> arrange trace copy; review diffs. (4) ares RSP profiler (patch corpus
+ares a776c509 n64/rsp/rsp.hpp Pipeline: stall/dual-issue per PC; validate vs 3-4 console kernels; label EMULATOR).
+(5) owner 09:4x "SOL10 ... would value the event-based simulator as well" -> SOL10's +3.67 ms residual is the event sim's first held-out target (task step 3). Cursor > 40 KB: close rows next handoff.
