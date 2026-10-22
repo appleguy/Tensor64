@@ -95,7 +95,7 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 Goal (carried, KEEP): A2 ROM reviewed evidence or committed rejection + job C tradeoffs in my reply (phase1_report.md:62-69 @4cfe72b,
 review e58aad0: 6 conflicts, none an owner choice). Branch agent/a2-cdb3moe (worktree AI_Agent_Runtime/worktrees/Tensor64-a2-cdb3moe-20261022),
 rebased by fbea: f72a687 (= cd04cb5, turn 5) on d933a33 (= a99c62e). cd04cb5 REVIEWED OK: quantized-x FP32 router exact
-(|w_int|<=512, |q|<=63, sum<2^24); my R3 rerun on cd04cb5 5/5 PASS (scratchpad r3_cd04cb5.py; Private a2_r3_compare/cdz_*; 66-74 B
+(|w_int|<=512, |q|<=63, sum<2^24); my R3 rerun on cd04cb5 5/5 PASS (Private heldout_x5_v6_a2moe/r3_cd04cb5.py; Private a2_r3_compare/cdz_*; 66-74 B
 path/build-id, expected identical); P2 ROM f0df2f48 (build_p2_quant_r2) sources == cd04cb5; secondary SIM c6666c09 frozen 06:53:56.
 Console (all sc64_session, strict re-verified by me with main's verifier; Private heldout_x5_v6_a2moe/captures/):
 - P1 n=3 PASS: r1_p1_attempt2, 20261022T142103Z_r2_P1, 20261022T143348Z_r3_P1. D n=3 PASS: 20261022T133421Z_r1_D, 20261022T141438Z_r2_D,
@@ -107,7 +107,7 @@ Console (all sc64_session, strict re-verified by me with main's verifier; Privat
 - Infra FAILs kept (guard re-runs mid-session: memory + skill cc4705f): 20261022T134209Z_r2_D, r2_P1/r2_P2 setup refusals.
 Ruled out: libdragon ISR FPU clobber (lazy save $f0-$f19+FCSR, n64-research a586d19); FMA (host oracle already -ffp-contract=off).
 fbea turn 6 DELIVERED 07:41 (zd said send_failed: false; fbea active 07:51): diag build X5V6_A2_DIAG (per-layer/stage x CRCs, KSEG1 slot CRCs,
-ring_steady no-ISR case), P1-diag + P2-diag ROMs, no fix yet. Prompt: scratchpad of session 4fbe40e6 fbea_turn6.md.
+ring_steady no-ISR case), P1-diag + P2-diag ROMs, no fix yet. Prompt: Private heldout_x5_v6_a2moe/fbea_turn6.md.
 NEXT: (1) bg wait on state/zd/20261022-030800-fbea/turn-6.result.md (one wait). (2) review diag commit(s): A2-only, rerun R3 (copy
 r3_cd04cb5.py, change commit id). (3) commit+push everything, NO tracked edits during sessions; batch v5 from captures/a2_batch_v4.py
 (both-tree clean check) with the diag builds; compare guest vs host per-layer CRCs -> root cause -> fix turn (tell fbea: ISR FPU ruled out)
