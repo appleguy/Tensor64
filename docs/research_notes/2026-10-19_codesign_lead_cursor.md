@@ -100,6 +100,6 @@ its host tests 41 pass). zd driver turn 2 TIMED OUT (no driver process): complet
 turn-2.result.md (atomic rename), not result.json. Console lock touched 23:43:17 (check captures on wake). 232a: phase 1 done,
 waits for my verification + phase-2 followup (after ae20 merge: one agent-branch slot).
 NEXT: (1) on turn-2.result.md: review diff vs eef4c54 main, merge, retire branch + worktree, grade fresh3 t64_18, CDB3 cost/SIM
-update. (2) 232a verify now (SHA256SUMS order/mtimes, rerun its tests). (3) job C (co-use study + A2 ROM 8dffd75) when a ChatGPT
+update. (2) 232a phase 1 VERIFIED 23:5x: SHA256SUMS 9/9 OK, 23/23 tests (my scratch copy, python -I), regen = frozen predictions byte-identical (a90e5385), calibrate() train-only; held-out order shown only by mtimes (decl 23:27:50 < predictions 23:34:56; SHA256SUMS rewritten 23:39:50) -> phase 2 must commit the predictions sha before console. Phase-2 followup after ae20 retire. (3) job C (co-use study + A2 ROM 8dffd75) when a ChatGPT
 slot frees. (4) #88 leftovers: backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash); DMA_FF verdicts
 -> next long run; CDB3 10B verdict -> export final.pt via g5l2 + strict console.
