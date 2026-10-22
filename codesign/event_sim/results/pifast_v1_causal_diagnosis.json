@@ -1,0 +1,883 @@
+{
+  "cases": {
+    "p5_sd8_hold_steady": {
+      "miss_fixed_ms": 0.8171093333334056,
+      "miss_old_ms": 28.38161066666669,
+      "models": {
+        "ctrl": {
+          "model": "SIM corrected source schedule",
+          "tokens": [
+            {
+              "PI_busy_ms": 932.89728,
+              "PI_idle_ms": 18.194794666666667,
+              "SD_reason_codes": [
+                2
+              ],
+              "SD_start_offsets_ms": [
+                41.016298666666664
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 115.26353066666667,
+              "pi_ms": 932.89728,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 951.0920746666667
+            },
+            {
+              "PI_busy_ms": 932.9616,
+              "PI_idle_ms": 18.151338666666675,
+              "SD_reason_codes": [
+                2
+              ],
+              "SD_start_offsets_ms": [
+                40.998741333333335
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 114.79016533333333,
+              "pi_ms": 932.9616,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 951.1129386666667
+            }
+          ],
+          "wall_ms_per_token": 951.1025066666666
+        },
+        "fast_fixed": {
+          "model": "SIM corrected source schedule",
+          "tokens": [
+            {
+              "PI_busy_ms": 710.061824,
+              "PI_idle_ms": 125.93388800000002,
+              "SD_reason_codes": [
+                3
+              ],
+              "SD_start_offsets_ms": [
+                0.0
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.061824,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 835.995712
+            },
+            {
+              "PI_busy_ms": 710.061824,
+              "PI_idle_ms": 126.42811733333338,
+              "SD_reason_codes": [
+                3
+              ],
+              "SD_start_offsets_ms": [
+                0.0
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.061824,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 836.4899413333334
+            }
+          ],
+          "wall_ms_per_token": 836.2428266666667
+        },
+        "fast_legacy": {
+          "model": "SIM legacy (old freeze)",
+          "tokens": [
+            {
+              "PI_busy_ms": 710.0609493333334,
+              "PI_idle_ms": 153.490048,
+              "SD_reason_codes": [
+                2
+              ],
+              "SD_start_offsets_ms": [
+                68.571584
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.0609493333334,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 27.597077333333335,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 863.5509973333334
+            },
+            {
+              "PI_busy_ms": 710.1025066666666,
+              "PI_idle_ms": 153.96115200000008,
+              "SD_reason_codes": [
+                2
+              ],
+              "SD_start_offsets_ms": [
+                68.57245866666666
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.1025066666666,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 27.615509333333332,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 864.0636586666667
+            }
+          ],
+          "wall_ms_per_token": 863.807328
+        }
+      },
+      "physical_medians": {
+        "ctrl": {
+          "PI_busy_ms": 932.924448,
+          "PI_idle_ms": 17.716138666666666,
+          "SD_PI_WAIT_span_ms": 0.0,
+          "cache_cpu_CPU_work_ms": 7.131829333333333,
+          "cpu_unattributed_gaps_CPU_work_ms": 16.672117333333333,
+          "fence_wait_total_ms": 115.65465599999999,
+          "isr_ms": 0.3311786666666666,
+          "rsp_wait_ms": 470.62440533333336,
+          "sd_job_ms": 6.701482666666667,
+          "stage_cpu_CPU_work_ms": 333.7924586666667,
+          "stage_wall_ms": 807.1006826666667,
+          "wall_ms": 950.611936
+        },
+        "fast": {
+          "PI_busy_ms": 713.100608,
+          "PI_idle_ms": 122.33037866666672,
+          "SD_PI_WAIT_span_ms": 0.0,
+          "cache_cpu_CPU_work_ms": 7.166346666666667,
+          "cpu_unattributed_gaps_CPU_work_ms": 16.698517333333335,
+          "fence_wait_total_ms": 0.08813866666666667,
+          "isr_ms": 0.28014933333333336,
+          "rsp_wait_ms": 470.5726613333334,
+          "sd_job_ms": 6.719104,
+          "stage_cpu_CPU_work_ms": 334.04269866666664,
+          "stage_wall_ms": 807.4402133333333,
+          "wall_ms": 835.4257173333333
+        }
+      },
+      "removed_false_wait_ms": 27.606293333333333,
+      "sessions": {
+        "ctrl": [
+          {
+            "session": "20261022T201925Z_ctrl_r1",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.934784,
+                "PI_idle_ms": 17.579968000000008,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.921152
+                ],
+                "cache_cpu_CPU_work_ms": 7.1244586666666665,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.667562666666665,
+                "fence_wait_total_ms": 116.008064,
+                "isr_ms": 0.3626453333333333,
+                "rsp_wait_ms": 470.585856,
+                "sd_job_ms": 6.604309333333333,
+                "stage_cpu_CPU_work_ms": 333.47012266666667,
+                "stage_wall_ms": 806.737664,
+                "token": 1,
+                "wall_ms": 950.514752
+              },
+              {
+                "PI_busy_ms": 933.0080853333334,
+                "PI_idle_ms": 17.798634666666658,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.919701333333336
+                ],
+                "cache_cpu_CPU_work_ms": 7.163690666666667,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.677589333333334,
+                "fence_wait_total_ms": 115.393856,
+                "isr_ms": 0.2709546666666667,
+                "rsp_wait_ms": 470.67432533333334,
+                "sd_job_ms": 6.775104,
+                "stage_cpu_CPU_work_ms": 334.068096,
+                "stage_wall_ms": 807.4595413333333,
+                "token": 2,
+                "wall_ms": 950.80672
+              }
+            ],
+            "trace_sha256": "a6ad281b237ce6b3b3c83aa2206bfa768ab692f5348aa33d7a65df8f33faeaab"
+          },
+          {
+            "session": "20261022T204540Z_ctrl_r2",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.7897386666667,
+                "PI_idle_ms": 17.70412799999997,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.91936
+                ],
+                "cache_cpu_CPU_work_ms": 7.104106666666667,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.656213333333334,
+                "fence_wait_total_ms": 115.93186133333333,
+                "isr_ms": 0.24155733333333335,
+                "rsp_wait_ms": 470.591808,
+                "sd_job_ms": 6.672042666666667,
+                "stage_cpu_CPU_work_ms": 333.48096,
+                "stage_wall_ms": 806.7374506666666,
+                "token": 1,
+                "wall_ms": 950.4938666666667
+              },
+              {
+                "PI_busy_ms": 933.017536,
+                "PI_idle_ms": 17.728149333333363,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.91908266666667
+                ],
+                "cache_cpu_CPU_work_ms": 7.1392,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.676672,
+                "fence_wait_total_ms": 115.41518933333333,
+                "isr_ms": 0.32970666666666665,
+                "rsp_wait_ms": 470.6625066666667,
+                "sd_job_ms": 6.730922666666666,
+                "stage_cpu_CPU_work_ms": 334.0659626666667,
+                "stage_wall_ms": 807.421376,
+                "token": 2,
+                "wall_ms": 950.7456853333333
+              }
+            ],
+            "trace_sha256": "de3bd682a45f3fc0f13f28be01f32ef9c05709f3bd66f45fe56a677dc40f5ab3"
+          },
+          {
+            "session": "20261022T205321Z_ctrl_r3",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.8834986666667,
+                "PI_idle_ms": 17.67349333333334,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.95195733333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.109696,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.658944,
+                "fence_wait_total_ms": 115.88164266666666,
+                "isr_ms": 0.333312,
+                "rsp_wait_ms": 470.636288,
+                "sd_job_ms": 6.638101333333333,
+                "stage_cpu_CPU_work_ms": 333.5751466666667,
+                "stage_wall_ms": 806.883328,
+                "token": 1,
+                "wall_ms": 950.556992
+              },
+              {
+                "PI_busy_ms": 932.914112,
+                "PI_idle_ms": 17.752767999999946,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  2
+                ],
+                "SD_start_offsets_ms": [
+                  40.908757333333334
+                ],
+                "cache_cpu_CPU_work_ms": 7.142848,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.678677333333333,
+                "fence_wait_total_ms": 115.42766933333333,
+                "isr_ms": 0.33265066666666665,
+                "rsp_wait_ms": 470.6125226666667,
+                "sd_job_ms": 6.740181333333333,
+                "stage_cpu_CPU_work_ms": 334.00977066666667,
+                "stage_wall_ms": 807.3180373333333,
+                "token": 2,
+                "wall_ms": 950.66688
+              }
+            ],
+            "trace_sha256": "9d56201cfccb4e3ab6209cf57706e087adc3e09668d3281d518af70f952fc8af"
+          }
+        ],
+        "fast": [
+          {
+            "session": "20261022T203021Z_fast_r1",
+            "tokens": [
+              {
+                "PI_busy_ms": 713.0644906666666,
+                "PI_idle_ms": 122.11490133333336,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.04017066666666667
+                ],
+                "cache_cpu_CPU_work_ms": 7.150442666666667,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.696597333333333,
+                "fence_wait_total_ms": 0.08832,
+                "isr_ms": 0.28049066666666667,
+                "rsp_wait_ms": 470.56904533333335,
+                "sd_job_ms": 6.659072,
+                "stage_cpu_CPU_work_ms": 333.8483626666667,
+                "stage_wall_ms": 807.2298666666667,
+                "token": 1,
+                "wall_ms": 835.179392
+              },
+              {
+                "PI_busy_ms": 713.130688,
+                "PI_idle_ms": 122.60270933333334,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.04059733333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.148224,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.703573333333335,
+                "fence_wait_total_ms": 0.08795733333333333,
+                "isr_ms": 0.2781013333333333,
+                "rsp_wait_ms": 470.57627733333334,
+                "sd_job_ms": 6.778048,
+                "stage_cpu_CPU_work_ms": 334.2758826666667,
+                "stage_wall_ms": 807.65056,
+                "token": 2,
+                "wall_ms": 835.7333973333333
+              }
+            ],
+            "trace_sha256": "de1e6f3d595cad546d68378fd86274fab1765fc8d509dfc2b40bd6d6b73b942c"
+          },
+          {
+            "session": "20261022T203801Z_fast_r2",
+            "tokens": [
+              {
+                "PI_busy_ms": 713.0750293333333,
+                "PI_idle_ms": 122.08844800000008,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.040042666666666664
+                ],
+                "cache_cpu_CPU_work_ms": 7.19072,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.700437333333333,
+                "fence_wait_total_ms": 0.08667733333333333,
+                "isr_ms": 0.2852266666666667,
+                "rsp_wait_ms": 470.51229866666665,
+                "sd_job_ms": 6.707328,
+                "stage_cpu_CPU_work_ms": 333.79842133333335,
+                "stage_wall_ms": 807.16288,
+                "token": 1,
+                "wall_ms": 835.1634773333334
+              },
+              {
+                "PI_busy_ms": 713.1261866666666,
+                "PI_idle_ms": 122.54585600000007,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.03976533333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.182250666666667,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.68802133333333,
+                "fence_wait_total_ms": 0.08855466666666667,
+                "isr_ms": 0.279808,
+                "rsp_wait_ms": 470.58013866666664,
+                "sd_job_ms": 6.73088,
+                "stage_cpu_CPU_work_ms": 334.23703466666666,
+                "stage_wall_ms": 807.6522666666667,
+                "token": 2,
+                "wall_ms": 835.6720426666667
+              }
+            ],
+            "trace_sha256": "7f17b18d36e81eded2bd5dbede183af56cd1ddf84f71660cde614607da8b5e60"
+          }
+        ]
+      }
+    },
+    "p5_sd8_sched_steady": {
+      "miss_fixed_ms": 0.7471360000000686,
+      "miss_old_ms": 28.31163733333335,
+      "models": {
+        "ctrl": {
+          "model": "SIM corrected source schedule",
+          "tokens": [
+            {
+              "PI_busy_ms": 932.89728,
+              "PI_idle_ms": 17.734378666666657,
+              "SD_reason_codes": [
+                1
+              ],
+              "SD_start_offsets_ms": [
+                40.55588266666667
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 114.80311466666667,
+              "pi_ms": 932.89728,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 950.6316586666667
+            },
+            {
+              "PI_busy_ms": 932.9616,
+              "PI_idle_ms": 17.69747200000006,
+              "SD_reason_codes": [
+                1
+              ],
+              "SD_start_offsets_ms": [
+                40.544874666666665
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 114.33629866666666,
+              "pi_ms": 932.9616,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 950.659072
+            }
+          ],
+          "wall_ms_per_token": 950.6453653333333
+        },
+        "fast_fixed": {
+          "model": "SIM corrected source schedule",
+          "tokens": [
+            {
+              "PI_busy_ms": 710.061824,
+              "PI_idle_ms": 125.93388800000002,
+              "SD_reason_codes": [
+                3
+              ],
+              "SD_start_offsets_ms": [
+                0.0
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.061824,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 835.995712
+            },
+            {
+              "PI_busy_ms": 710.061824,
+              "PI_idle_ms": 126.42811733333338,
+              "SD_reason_codes": [
+                3
+              ],
+              "SD_start_offsets_ms": [
+                0.0
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.061824,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 0.0,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 836.4899413333334
+            }
+          ],
+          "wall_ms_per_token": 836.2428266666667
+        },
+        "fast_legacy": {
+          "model": "SIM legacy (old freeze)",
+          "tokens": [
+            {
+              "PI_busy_ms": 710.0609493333334,
+              "PI_idle_ms": 153.490048,
+              "SD_reason_codes": [
+                1
+              ],
+              "SD_start_offsets_ms": [
+                68.571584
+              ],
+              "cache_cpu_CPU_work_ms": 7.109248,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.560213333333333,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.0609493333334,
+              "rsp_ms": 471.61472,
+              "rsp_wait_ms": 470.97504,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 27.597077333333335,
+              "stage_cpu_CPU_work_ms": 334.2778026666667,
+              "token": 1,
+              "wall_ms": 863.5509973333334
+            },
+            {
+              "PI_busy_ms": 710.1025066666666,
+              "PI_idle_ms": 153.96115200000008,
+              "SD_reason_codes": [
+                1
+              ],
+              "SD_start_offsets_ms": [
+                68.57245866666666
+              ],
+              "cache_cpu_CPU_work_ms": 7.140693333333333,
+              "cpu_unattributed_gaps_CPU_work_ms": 16.594496,
+              "fence_poll_ms": 0.08234666666666667,
+              "isr_ms": 0.41792,
+              "pi_fence_ms": 0.0,
+              "pi_ms": 710.1025066666666,
+              "rsp_ms": 471.5591253333333,
+              "rsp_wait_ms": 470.93207466666667,
+              "sd_ms": 6.740309333333333,
+              "sd_pi_wait_ms": 27.615509333333332,
+              "stage_cpu_CPU_work_ms": 334.74926933333336,
+              "token": 2,
+              "wall_ms": 864.0636586666667
+            }
+          ],
+          "wall_ms_per_token": 863.807328
+        }
+      },
+      "physical_medians": {
+        "ctrl": {
+          "PI_busy_ms": 932.9703893333333,
+          "PI_idle_ms": 17.25036799999998,
+          "SD_PI_WAIT_span_ms": 0.0,
+          "cache_cpu_CPU_work_ms": 7.143413333333333,
+          "cpu_unattributed_gaps_CPU_work_ms": 16.625834666666666,
+          "fence_wait_total_ms": 115.19528533333335,
+          "isr_ms": 0.34829866666666665,
+          "rsp_wait_ms": 470.581536,
+          "sd_job_ms": 6.698112,
+          "stage_cpu_CPU_work_ms": 333.8977493333333,
+          "stage_wall_ms": 813.869824,
+          "wall_ms": 950.2377066666667
+        },
+        "fast": {
+          "PI_busy_ms": 713.099136,
+          "PI_idle_ms": 122.38535466666667,
+          "SD_PI_WAIT_span_ms": 0.0,
+          "cache_cpu_CPU_work_ms": 7.158773333333333,
+          "cpu_unattributed_gaps_CPU_work_ms": 16.694549333333335,
+          "fence_wait_total_ms": 0.087744,
+          "isr_ms": 0.27834666666666663,
+          "rsp_wait_ms": 470.57655466666665,
+          "sd_job_ms": 6.711914666666667,
+          "stage_cpu_CPU_work_ms": 334.10840533333334,
+          "stage_wall_ms": 807.48912,
+          "wall_ms": 835.4956906666666
+        }
+      },
+      "removed_false_wait_ms": 27.606293333333333,
+      "sessions": {
+        "ctrl": [
+          {
+            "session": "20261022T201925Z_ctrl_r1",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.8543573333334,
+                "PI_idle_ms": 17.148586666666574,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.449472
+                ],
+                "cache_cpu_CPU_work_ms": 7.136768,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.639637333333333,
+                "fence_wait_total_ms": 115.346624,
+                "isr_ms": 0.30088533333333334,
+                "rsp_wait_ms": 470.5604266666667,
+                "sd_job_ms": 6.625130666666666,
+                "stage_cpu_CPU_work_ms": 333.638912,
+                "stage_wall_ms": 813.5074346666667,
+                "token": 1,
+                "wall_ms": 950.002944
+              },
+              {
+                "PI_busy_ms": 933.0582826666666,
+                "PI_idle_ms": 17.282602666666662,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.433877333333335
+                ],
+                "cache_cpu_CPU_work_ms": 7.137792,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.622677333333332,
+                "fence_wait_total_ms": 115.04394666666667,
+                "isr_ms": 0.33344,
+                "rsp_wait_ms": 470.5845546666667,
+                "sd_job_ms": 6.766336,
+                "stage_cpu_CPU_work_ms": 334.12992,
+                "stage_wall_ms": 814.1645226666667,
+                "token": 2,
+                "wall_ms": 950.3408853333333
+              }
+            ],
+            "trace_sha256": "6b466836d69e8b016b12db7b7d1927f7b8bf92a22e00aa262a740a19bcc84734"
+          },
+          {
+            "session": "20261022T204540Z_ctrl_r2",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.9461973333333,
+                "PI_idle_ms": 17.20817066666666,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.469226666666664
+                ],
+                "cache_cpu_CPU_work_ms": 7.167850666666666,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.604842666666666,
+                "fence_wait_total_ms": 115.46391466666667,
+                "isr_ms": 0.334464,
+                "rsp_wait_ms": 470.5785173333333,
+                "sd_job_ms": 6.677973333333333,
+                "stage_cpu_CPU_work_ms": 333.602816,
+                "stage_wall_ms": 813.5751253333333,
+                "token": 1,
+                "wall_ms": 950.154368
+              },
+              {
+                "PI_busy_ms": 933.0116906666667,
+                "PI_idle_ms": 17.379135999999903,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.47029333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.148842666666667,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.628992,
+                "fence_wait_total_ms": 115.02293333333333,
+                "isr_ms": 0.36256,
+                "rsp_wait_ms": 470.595264,
+                "sd_job_ms": 6.7422933333333335,
+                "stage_cpu_CPU_work_ms": 334.19650133333334,
+                "stage_wall_ms": 814.225792,
+                "token": 2,
+                "wall_ms": 950.3908266666666
+              }
+            ],
+            "trace_sha256": "0dc1d700efa925855aed7a01a6164186b1fb8177c906eaaa329ba72781c8040f"
+          },
+          {
+            "session": "20261022T205321Z_ctrl_r3",
+            "tokens": [
+              {
+                "PI_busy_ms": 932.8806186666667,
+                "PI_idle_ms": 17.2181333333333,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.49333333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.143018666666666,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.596565333333334,
+                "fence_wait_total_ms": 115.46555733333334,
+                "isr_ms": 0.3621333333333333,
+                "rsp_wait_ms": 470.51562666666666,
+                "sd_job_ms": 6.655082666666667,
+                "stage_cpu_CPU_work_ms": 333.66557866666665,
+                "stage_wall_ms": 813.524288,
+                "token": 1,
+                "wall_ms": 950.098752
+              },
+              {
+                "PI_busy_ms": 932.9945813333334,
+                "PI_idle_ms": 17.326463999999987,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  1
+                ],
+                "SD_start_offsets_ms": [
+                  40.487274666666664
+                ],
+                "cache_cpu_CPU_work_ms": 7.143808,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.664661333333335,
+                "fence_wait_total_ms": 114.92817066666667,
+                "isr_ms": 0.36452266666666666,
+                "rsp_wait_ms": 470.613376,
+                "sd_job_ms": 6.718250666666667,
+                "stage_cpu_CPU_work_ms": 334.1977386666667,
+                "stage_wall_ms": 814.2194773333333,
+                "token": 2,
+                "wall_ms": 950.3210453333334
+              }
+            ],
+            "trace_sha256": "074bb71f1891da2a6b9c6aae724c87739b3f9274fb79a3c33378a8adabcbf5e0"
+          }
+        ],
+        "fast": [
+          {
+            "session": "20261022T203021Z_fast_r1",
+            "tokens": [
+              {
+                "PI_busy_ms": 713.0314666666667,
+                "PI_idle_ms": 122.20044799999994,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.03944533333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.145877333333333,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.692330666666667,
+                "fence_wait_total_ms": 0.088768,
+                "isr_ms": 0.2793173333333333,
+                "rsp_wait_ms": 470.496576,
+                "sd_job_ms": 6.6934613333333335,
+                "stage_cpu_CPU_work_ms": 333.92516266666667,
+                "stage_wall_ms": 807.2541866666667,
+                "token": 1,
+                "wall_ms": 835.2319146666666
+              },
+              {
+                "PI_busy_ms": 713.1508266666667,
+                "PI_idle_ms": 122.56612266666662,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.04049066666666667
+                ],
+                "cache_cpu_CPU_work_ms": 7.163477333333334,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.707008,
+                "fence_wait_total_ms": 0.086784,
+                "isr_ms": 0.276224,
+                "rsp_wait_ms": 470.58318933333334,
+                "sd_job_ms": 6.721856,
+                "stage_cpu_CPU_work_ms": 334.291648,
+                "stage_wall_ms": 807.6940373333333,
+                "token": 2,
+                "wall_ms": 835.7169493333333
+              }
+            ],
+            "trace_sha256": "d767f35d0964a20e6db25d32f3cbe56fe596725455b6b0dc4cd7c075505f5a6d"
+          },
+          {
+            "session": "20261022T203801Z_fast_r2",
+            "tokens": [
+              {
+                "PI_busy_ms": 713.0698453333333,
+                "PI_idle_ms": 122.20458666666673,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.03944533333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.154069333333333,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.696768,
+                "fence_wait_total_ms": 0.08840533333333334,
+                "isr_ms": 0.2818773333333333,
+                "rsp_wait_ms": 470.571968,
+                "sd_job_ms": 6.701973333333333,
+                "stage_cpu_CPU_work_ms": 333.89380266666666,
+                "stage_wall_ms": 807.2842026666667,
+                "token": 1,
+                "wall_ms": 835.274432
+              },
+              {
+                "PI_busy_ms": 713.1284266666667,
+                "PI_idle_ms": 122.6287573333334,
+                "SD_PI_WAIT_span_ms": 0.0,
+                "SD_reason_codes": [
+                  3
+                ],
+                "SD_start_offsets_ms": [
+                  0.04059733333333333
+                ],
+                "cache_cpu_CPU_work_ms": 7.170581333333334,
+                "cpu_unattributed_gaps_CPU_work_ms": 16.671061333333334,
+                "fence_wait_total_ms": 0.08708266666666667,
+                "isr_ms": 0.277376,
+                "rsp_wait_ms": 470.58114133333333,
+                "sd_job_ms": 6.737962666666666,
+                "stage_cpu_CPU_work_ms": 334.344704,
+                "stage_wall_ms": 807.753344,
+                "token": 2,
+                "wall_ms": 835.757184
+              }
+            ],
+            "trace_sha256": "4ffcf9a131b31d1728bc8b4efc51d68bed5ee4a687e63ffee2a2d6a420e1f02e"
+          }
+        ]
+      }
+    }
+  },
+  "kind": "MEASURED-PHYS v1 valid SD case vs simulated old/fixed PI rate"
+}
