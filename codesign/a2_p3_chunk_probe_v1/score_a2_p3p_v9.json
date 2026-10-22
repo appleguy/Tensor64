@@ -1,0 +1,1300 @@
+{
+  "schema": "t64_a2_physical_score_v1",
+  "metric": "trace wall = mean TOKEN_BEG periods 1-2 (MEASURED-PHYS)",
+  "frozen_source": "8dffd75 A2 spec table; codesign/couse_study_v1/frozen_probes.json (4cfe72b)",
+  "sessions": [
+    {
+      "variant": "P3p",
+      "round": "r1",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173854Z_P3p_r1",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.7942186666667,
+          "sram_ms_per_token": 933.9751253333334,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.5134826666666,
+          "sram_ms_per_token": 953.5642026666667,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.796544,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.5150186666667,
+          "sram_ms_per_token": 943.7691946666666,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.803712,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    },
+    {
+      "variant": "P3p",
+      "round": "r2",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T174612Z_P3p_r2",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.7807573333333,
+          "sram_ms_per_token": 934.0156373333333,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.4990933333333,
+          "sram_ms_per_token": 953.605056,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.803637333333333,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.6553066666667,
+          "sram_ms_per_token": 943.7053013333333,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.8096,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    },
+    {
+      "variant": "P3p",
+      "round": "r3",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T175331Z_P3p_r3",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.804608,
+          "sram_ms_per_token": 934.0843946666666,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.4444693333334,
+          "sram_ms_per_token": 953.636928,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.766592,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.5378666666667,
+          "sram_ms_per_token": 943.8278826666667,
+          "rdram_highwater_bytes": 8152736,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.831296,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    },
+    {
+      "variant": "P1G",
+      "round": "r1",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.1278613333334,
+          "sram_ms_per_token": 933.4279466666667,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.384544,
+          "sram_ms_per_token": 953.65824,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.418528,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.4265066666667,
+          "sram_ms_per_token": 943.860096,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.396917333333333,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      }
+    },
+    {
+      "variant": "P1G",
+      "round": "r2",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.165152,
+          "sram_ms_per_token": 933.39616,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.3911466666667,
+          "sram_ms_per_token": 953.542336,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.484522666666667,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.5235306666667,
+          "sram_ms_per_token": 943.726016,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.4032746666666664,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      }
+    },
+    {
+      "variant": "P1G",
+      "round": "r3",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.043232,
+          "sram_ms_per_token": 933.302656,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.395648,
+          "sram_ms_per_token": 953.540736,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.418464,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.5596693333333,
+          "sram_ms_per_token": 943.7620053333334,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.441184,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      }
+    },
+    {
+      "variant": "P1G",
+      "round": "r4",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.164576,
+          "sram_ms_per_token": 933.425472,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.368608,
+          "sram_ms_per_token": 953.647616,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.4163733333333335,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.550592,
+          "sram_ms_per_token": 943.6943146666666,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.413109333333333,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      }
+    },
+    {
+      "variant": "P1G",
+      "round": "r5",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 936.1147093333333,
+          "sram_ms_per_token": 933.4022826666667,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 956.381152,
+          "sram_ms_per_token": 953.6085973333334,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.427786666666666,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 946.6072853333334,
+          "sram_ms_per_token": 943.7485866666667,
+          "rdram_highwater_bytes": 7924104,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.475829333333333,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      }
+    },
+    {
+      "variant": "P2G",
+      "round": "r1",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 950.1088746666667,
+          "sram_ms_per_token": 947.3891626666667,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 969.6034986666666,
+          "sram_ms_per_token": 966.753152,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.834282666666667,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 959.8359893333334,
+          "sram_ms_per_token": 957.0572586666667,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.7731200000000005,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      }
+    },
+    {
+      "variant": "P2G",
+      "round": "r2",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 950.09712,
+          "sram_ms_per_token": 947.4603946666666,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 969.565536,
+          "sram_ms_per_token": 966.7169493333333,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.831573333333333,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 959.8687786666667,
+          "sram_ms_per_token": 956.994688,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.7811520000000005,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      }
+    },
+    {
+      "variant": "P2G",
+      "round": "r3",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 950.1018453333334,
+          "sram_ms_per_token": 947.4220586666667,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 969.6354346666667,
+          "sram_ms_per_token": 966.8186026666667,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.882378666666666,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 959.877184,
+          "sram_ms_per_token": 957.0015146666667,
+          "rdram_highwater_bytes": 8133808,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.7968,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      }
+    },
+    {
+      "variant": "P3",
+      "round": "r1",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T170934Z_P3_r1",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 945.4759146666667,
+          "sram_ms_per_token": 942.7317973333334,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 962.464448,
+          "sram_ms_per_token": 959.278528,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.9934080000000005,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 955.564,
+          "sram_ms_per_token": 952.9193173333333,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.968256,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    },
+    {
+      "variant": "P3",
+      "round": "r2",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T171653Z_P3_r2",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 945.4803733333333,
+          "sram_ms_per_token": 942.6548266666666,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 962.4193706666666,
+          "sram_ms_per_token": 959.6146346666667,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.006069333333333,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 955.7373333333334,
+          "sram_ms_per_token": 952.9265706666666,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 7.0344853333333335,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    },
+    {
+      "variant": "P3",
+      "round": "r3",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T172412Z_P3_r3",
+      "cases": {
+        "p5_steady": {
+          "trace_wall_ms": 945.42992,
+          "sram_ms_per_token": 942.610496,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true
+        },
+        "p5_sd8_hold_steady": {
+          "trace_wall_ms": 962.36832,
+          "sram_ms_per_token": 959.41952,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.93328,
+          "job_reasons": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "deadline_hits": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sd_pi_overlaps": 0
+        },
+        "p5_sd8_sched_steady": {
+          "trace_wall_ms": 955.6664853333333,
+          "sram_ms_per_token": 952.7455786666667,
+          "rdram_highwater_bytes": 8140448,
+          "rdram_under_stretch": true,
+          "sd_job_ms": 6.951936,
+          "job_reasons": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "deadline_hits": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sd_pi_overlaps": 0
+        }
+      },
+      "route_check": {
+        "guest_lines": 12,
+        "host_positions": [
+          124,
+          125,
+          126,
+          127
+        ],
+        "route_mismatches": [],
+        "n_mismatches": 0,
+        "margin_mismatch_lines": 0,
+        "host_min_margin_units": 319
+      },
+      "router_defer": {
+        "p5_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_hold_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        },
+        "p5_sd8_sched_steady": {
+          "tokens": 128,
+          "chunks_per_token": 400,
+          "wait_chunks": 51200,
+          "forced_chunks": 0,
+          "forced_ms_total": 0.0
+        }
+      }
+    }
+  ],
+  "absolute": {
+    "P1G.p5_steady": {
+      "measured_median": 936.1278613333334,
+      "sim_point": 935.94,
+      "sim_band": [
+        934.97,
+        938.94
+      ],
+      "residual": 0.18786133333333055,
+      "verdict": "HIT",
+      "per_session_hits": 5
+    },
+    "P1G.p5_sd8_hold_steady": {
+      "measured_median": 956.384544,
+      "sim_point": 956.52,
+      "sim_band": [
+        955.32,
+        958.52
+      ],
+      "residual": -0.13545599999997648,
+      "verdict": "HIT",
+      "per_session_hits": 5
+    },
+    "P2G.p5_steady": {
+      "measured_median": 950.1018453333334,
+      "sim_point": 939.51,
+      "sim_band": [
+        936.7,
+        945.08
+      ],
+      "residual": 10.591845333333367,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    },
+    "P2G.p5_sd8_hold_steady": {
+      "measured_median": 969.6034986666666,
+      "sim_point": 958.9,
+      "sim_band": [
+        957.02,
+        962.61
+      ],
+      "residual": 10.703498666666633,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    },
+    "P2G.p5_sd8_hold_steady.secondary_c6666c09": {
+      "measured_median": 969.6034986666666,
+      "sim_point": 959.247525,
+      "sim_band": [
+        957.023,
+        962.961525
+      ],
+      "residual": 10.355973666666614,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    },
+    "P3.p5_steady": {
+      "measured_median": 945.4759146666667,
+      "sim_point": 939.51,
+      "sim_band": [
+        936.7,
+        945.08
+      ],
+      "residual": 5.965914666666663,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    },
+    "P3.p5_sd8_hold_steady": {
+      "measured_median": 962.4193706666666,
+      "sim_point": 958.9,
+      "sim_band": [
+        957.02,
+        962.61
+      ],
+      "residual": 3.5193706666666458,
+      "verdict": "HIT",
+      "per_session_hits": 3
+    },
+    "P3.p5_sd8_hold_steady.secondary_c6666c09": {
+      "measured_median": 962.4193706666666,
+      "sim_point": 959.247525,
+      "sim_band": [
+        957.023,
+        962.961525
+      ],
+      "residual": 3.171845666666627,
+      "verdict": "HIT",
+      "per_session_hits": 3
+    },
+    "P3p.p5_steady": {
+      "measured_median": 936.7942186666667,
+      "sim_point": 939.51,
+      "sim_band": [
+        936.7,
+        945.08
+      ],
+      "residual": -2.715781333333325,
+      "verdict": "HIT",
+      "per_session_hits": 3
+    },
+    "P3p.p5_sd8_hold_steady": {
+      "measured_median": 956.4990933333333,
+      "sim_point": 958.9,
+      "sim_band": [
+        957.02,
+        962.61
+      ],
+      "residual": -2.4009066666666286,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    },
+    "P3p.p5_sd8_hold_steady.secondary_c6666c09": {
+      "measured_median": 956.4990933333333,
+      "sim_point": 959.247525,
+      "sim_band": [
+        957.023,
+        962.961525
+      ],
+      "residual": -2.7484316666666473,
+      "verdict": "MISS",
+      "per_session_hits": 0
+    }
+  },
+  "paired": {
+    "P2G-P1G": {
+      "per_round": [
+        13.218954666666605,
+        13.174389333333238,
+        13.239786666666646
+      ],
+      "median": 13.218954666666605,
+      "sim": 2.382000000000062,
+      "residual": 10.836954666666543,
+      "label": "ANALYTIC difference of MEASURED-PHYS"
+    },
+    "P3-P1G": {
+      "per_round": [
+        6.079903999999942,
+        6.028223999999909,
+        5.972671999999989
+      ],
+      "median": 6.028223999999909,
+      "sim": 2.382000000000062,
+      "residual": 3.6462239999998474,
+      "label": "ANALYTIC difference of MEASURED-PHYS"
+    },
+    "P3p-P1G": {
+      "per_round": [
+        0.12893866666661324,
+        0.10794666666663488,
+        0.04882133333330785
+      ],
+      "median": 0.10794666666663488,
+      "sim": 2.382000000000062,
+      "residual": -2.274053333333427,
+      "label": "ANALYTIC difference of MEASURED-PHYS"
+    },
+    "P3-P3p": {
+      "per_round": [
+        5.950965333333329,
+        5.920277333333274,
+        5.923850666666681
+      ],
+      "median": 5.923850666666681,
+      "sim": 0.0,
+      "residual": 5.923850666666681,
+      "label": "ANALYTIC difference of MEASURED-PHYS"
+    },
+    "P2G-P3": {
+      "per_round": [
+        7.139050666666662,
+        7.146165333333329,
+        7.267114666666657
+      ],
+      "median": 7.146165333333329,
+      "sim": 0.0,
+      "residual": 7.146165333333329,
+      "label": "ANALYTIC difference of MEASURED-PHYS"
+    }
+  },
+  "per_variant": {
+    "P1G": {
+      "p5_steady": {
+        "n": 5,
+        "trace_wall_median": 936.1278613333334,
+        "range": 0.12192000000004555,
+        "sram_median": 933.4022826666667,
+        "rdram_highwater_max": 7924104
+      },
+      "p5_sd8_hold_steady": {
+        "n": 5,
+        "trace_wall_median": 956.384544,
+        "range": 0.027040000000056352,
+        "sram_median": 953.6085973333334,
+        "rdram_highwater_max": 7924104
+      },
+      "p5_sd8_sched_steady": {
+        "n": 5,
+        "trace_wall_median": 946.550592,
+        "range": 0.18077866666669706,
+        "sram_median": 943.7485866666667,
+        "rdram_highwater_max": 7924104
+      },
+      "sched_minus_hold_per_session": [
+        -9.958037333333323,
+        -9.867615999999998,
+        -9.835978666666733,
+        -9.818015999999943,
+        -9.773866666666663
+      ]
+    },
+    "P2G": {
+      "p5_steady": {
+        "n": 3,
+        "trace_wall_median": 950.1018453333334,
+        "range": 0.011754666666661251,
+        "sram_median": 947.4220586666667,
+        "rdram_highwater_max": 8133808
+      },
+      "p5_sd8_hold_steady": {
+        "n": 3,
+        "trace_wall_median": 969.6034986666666,
+        "range": 0.06989866666674516,
+        "sram_median": 966.753152,
+        "rdram_highwater_max": 8133808
+      },
+      "p5_sd8_sched_steady": {
+        "n": 3,
+        "trace_wall_median": 959.8687786666667,
+        "range": 0.04119466666668359,
+        "sram_median": 957.0015146666667,
+        "rdram_highwater_max": 8133808
+      },
+      "sched_minus_hold_per_session": [
+        -9.767509333333237,
+        -9.696757333333267,
+        -9.75825066666664
+      ]
+    },
+    "P3": {
+      "p5_steady": {
+        "n": 3,
+        "trace_wall_median": 945.4759146666667,
+        "range": 0.05045333333328017,
+        "sram_median": 942.6548266666666,
+        "rdram_highwater_max": 8140448
+      },
+      "p5_sd8_hold_steady": {
+        "n": 3,
+        "trace_wall_median": 962.4193706666666,
+        "range": 0.09612799999990784,
+        "sram_median": 959.41952,
+        "rdram_highwater_max": 8140448
+      },
+      "p5_sd8_sched_steady": {
+        "n": 3,
+        "trace_wall_median": 955.6664853333333,
+        "range": 0.17333333333340306,
+        "sram_median": 952.9193173333333,
+        "rdram_highwater_max": 8140448
+      },
+      "sched_minus_hold_per_session": [
+        -6.900447999999983,
+        -6.6820373333332554,
+        -6.701834666666741
+      ]
+    },
+    "P3p": {
+      "p5_steady": {
+        "n": 3,
+        "trace_wall_median": 936.7942186666667,
+        "range": 0.023850666666703546,
+        "sram_median": 934.0156373333333,
+        "rdram_highwater_max": 8152736
+      },
+      "p5_sd8_hold_steady": {
+        "n": 3,
+        "trace_wall_median": 956.4990933333333,
+        "range": 0.06901333333325965,
+        "sram_median": 953.605056,
+        "rdram_highwater_max": 8152736
+      },
+      "p5_sd8_sched_steady": {
+        "n": 3,
+        "trace_wall_median": 946.5378666666667,
+        "range": 0.14028799999994135,
+        "sram_median": 943.7691946666666,
+        "rdram_highwater_max": 8152736
+      },
+      "sched_minus_hold_per_session": [
+        -9.998463999999899,
+        -9.843786666666688,
+        -9.906602666666686
+      ]
+    }
+  }
+}
