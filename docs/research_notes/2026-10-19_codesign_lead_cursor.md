@@ -87,32 +87,23 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 
 | ~11:1x 10-22 (owner direct to wrx-lead, relayed verbatim 10:4x machine clock) | "Tell the t64-codesign path to use ChatGPT Web instead, along with its own direct effort steering the event-based simulator as a top priority." | this row; task 7791819; zd 20261022-103816-0ef0 (chat 6ada4a11); leased worktree agent/codesign-eventsim | TOP PRIORITY, IN PROGRESS: ChatGPT Web writes increments 1-4 (one per turn, same thread); I review every diff, steer, run console checks; wrx-lead stopped the GLM job |
 
-## HANDOFF #111 (10:4x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 10:17 (log). #110 detail: git show 2b09c53:docs/research_notes/2026-10-19_codesign_lead_cursor.md.
-DONE #111 (leased worktree /Volumes/NVM/AI Agent Runtime/worktrees/Tensor64-codesign-a2p3-20261022, branch agent/codesign-a2p3, pushed,
-lease to 17:51 PDT): P3 n=3 scored (MEASURED-PHYS): hold 962.419 HIT band, P3-P1G +6.028 (6.080/6.028/5.973) vs SIM +2.38; 400/400
-chunks in fence waits, 0 forced. ROOT CAUSE (trace tools 4882267 codesign/couse_study_v1/trace_mechanism_v1/): PI busy 933.3-933.7 in
-P1G/P2G/P3; the whole delta = one PI idle gap/token at the token boundary (ring full, PI idle until pass 2 ends): hold P1G 23.0, P2G 36.2,
-P3 28.6. P3 quant stage +1.0 ms in EVERY pass (also after the router ends; P2G -0.05) = t64_quantize_act loop on lrintf I-cache lines
-0x43-0x47 because main.o grew +0xA80 and moved the 4 KiB-aligned e2e_core kernels +4 KiB (ANALYTIC from ELFs). Fix: builder --text-pad
-(54c32a9, bbfc2dc: never-executed .text after main.o, kept by --undefined) + alias guard now attention/quantize_act/norm_quant/kv_store
-vs lrintf (swiglu left out: function-level overlap but act time equal P1G vs P3). P3p ROM 560002b6 = P3 + pad 12288: all e2e_core kernels
-at P2G I-cache indices, expected == P3. Frozen prediction v2 2aba27b (sha 8369bbdf): SIM +2.38 vs ANALYTIC +0.3 [-0.5,1.0], quant/pass
-back to P1G, boundary gap ~23.3. P3c32 (504ab29 --a2-router-chunk, d621df8e, frozen v1 fc1164c) NOT run: same alias. Scorer has P3c32/P3p.
-LIVE: batch v8 last session P1gap_r4 (tab wA:t33); batch v9 (tab wA:t34, Private captures/a2_batch_v9.py, index t64codesign_batch_v9.jsonl):
-P3p_r1..r3 + P1gap_r5, prewait yields to v8. At restart: ONE background wait `while pgrep -f a2_batch_v9.py >/dev/null; do sleep 30; done`.
-RULE: canonical tracked edits only as write+commit in one command while a batch runs (the batch STOPs on a dirty tree).
-NEXT: (1) v9 done -> in the worktree: score_a2_physical_v1.py --session P3p:r1..r3 + P1G:r1..r5 (r4 v8, r5 v9) + P3:r1..r3 (v8 jsonl); run
-trace_mechanism_v1 quant_by_pass/pi_gaps P1G vs P3p; grade v2 decision rule -> fill the results note 20d69a2 (P3 + P3p rows, alias
-mechanism) -> rebase on origin/main, rerun the 5 x5v6 test files, ff main, push, scripts/retire_agent_worktree.sh, ledger entry, then tell
-owner (as results): A2 router cost result + "a 4 KiB code shift can cost 6 ms/token via I-cache alias; builder now guards it" + the
-unsent 13:5x 10-21 graphics result (row 76). SIM: add router-in-wait ~0 + layout term = guard. Also check every other current CDB3 ROM
-for the 4 guarded pairs (loop_alias.py) -> free ms if any alias. (2) Event sim (row 87): zagent-lead 10:5x: ChatGPT cap 1/2 live, slot
-FREE (`zd hold-chatgpt`, close with `zd followup ID --close`); write the ChatGPT Web repo-work task from spec ba78816 (+ held-out C = A2
-P1G/P2G/P3/P3p traces: router block, I-cache alias, boundary gap) and dispatch `zd send --new chatgpt --chatgpt-class repo-work
---chatgpt-decision ...`; one deliverable per turn, same thread. GLM tester/auditor: NOT yet (GLM :19201 = chat only; zagent-lead adds
-OpenCode provider wrx80-glm, mac-lead restarts OpenCode, zagent-lead messages when true, ~1 h); until then GLM prompts with files inlined
-<10k tok. WRX file paths fixed (Mac /Volumes/NVM/X = N:\X; Tensor64-Private = V:\Agentic\Tensor64). Pointer note
-/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/wrx-lead_eventsim_note_20261022.md unsent (superseded by ChatGPT-first; drop unless GLM
-review needs WRX). (3) ares RSP profiler (full a776c509 clone + build at a visible NVM path; per-PC = block counts x executions; label
-EMULATOR). (4) Short-DMA BRAM variant idea (09:2x).
+## HANDOFF #112 (11:2x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 10:36 (log). #111 detail: git show e12b036:docs/research_notes/2026-10-19_codesign_lead_cursor.md.
+DONE #112: A2 P3p n=3 MEASURED-PHYS: P3p-P1G +0.108 ms/token (frozen v2 ANALYTIC +0.3 HIT, SIM +2.38 MISS), quant/pass and boundary
+gap back to P1G, P1G n=5 no drift -> A2 keeps the CPU router; merged 2d58dcc (results note filled), ledger ec301dc, backlog d97cccd
+(no rows), t64-training told (msg caa2bb4f); worktree a2p3 retired. swiglu alias exemption has a control (act 74.72 alias vs 75.26
+no-alias). ares RSP profiler 8ca8f2d (third-party/ares branch t64-rsp-profiler 58368258; build_t64): SOL7-A RSP-only -4.65..-5.07%
+vs MEASURED-PHYS 5/5 shapes; SOL7-A 0.54 VU ops/cycle, stalls 14.6%, dual 4.5%; SOL5 v7 has no ISViewer output (USB only).
+Event sim (owner TOP PRIORITY, row ~11:1x): ChatGPT zd 20261022-103816-0ef0, leased worktree agent/codesign-eventsim (lease to
+10-23 10:37). Increment 1 1ec0baa ACCEPTED (20 tests; self-replay exact by construction; 8 trace ambiguities in its results note).
+Turn 2 SENT ~11:0x (scratch eventsim_turn2.md): re-simulation from calibrated durations + dependencies, RSP per-kind durations
+from waited instances, in-sample gate <=0.5% on hold + p5_steady, then frozen sched prediction committed BEFORE opening sched CSVs.
+NEXT: (1) turn-2 result (state/zd/<id>/turn-2.result.md): check in-sample gate numbers, frozen-commit time < scoring commit, error vs
+-7.976 (target <=0.8), displaced ops named; then turn 3 = held-out B (spec acceptance 4), turn 4 = held-out C: calibrate on P1G
+traces (+ router chunk/block durations from P2G), predict P3p-P1G (+0.108) and P2G-P1G (+13.2) MEASURED-PHYS; P3 = layout-perturbed
+case (quant +1.0 ms/pass) only if the model takes per-stage durations from that ROM. (2) ares x5v6 kernels: default-OFF `X5V6_EMU`
+(skip cart_init check, run only the non-SD case, debug_init_isviewer) via the X5V6_VI_OFF plumbing (scripts/build_heldout_x5_v6.py +
+benchmarks/n64/heldout_x5_v6/Makefile) in a leased worktree; ares run -> per-PC stalls of rsp_scaled_i4 / rsp_attention_kv and
+per-run cycles vs console RSP_SUBMIT->WAIT_END of waited commands (EMULATOR vs MEASURED-PHYS) -> RSP durations for the event sim.
+(3) Short-DMA BRAM variant idea (09:2x). Lesson: `pgrep -f a2_batch_v9.py` matched my own wait shell; use `pgrep -f '[a]2_batch'`.
+Waits (O-061): one foreground blocking command <=10 min; longer = ONE background command for everything awaited.
