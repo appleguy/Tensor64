@@ -166,6 +166,11 @@ RUNNING: BRAM ROM rebuilt from main (main_f0590cb/g5l2, ROM 5333766a, expected.j
   FROZEN 06adb1b 16:42; visible Herdr run "T64 BRAM console run" (tab wA:t2M) -> done file tmp/t64-codesign/sd_bram.done, log
   sd_bram_wait_run.log, captures heldout_x5_v6_bram/captures/bram_<stamp>/. NEXT: score B1-B4 (B3 = bram - control wall, same
   session; B4 = median pi_transfer_ticks per case), results note + ledger row, tell owner; grades t64_19 H5.
+BRAM 17:0x: run 1 bram_20261021-164318 (5333766a): control done, BRAM case silent fail prefill tok 2 + free(-1) crash in fail path
+  (steady_logits uninit). 4aebea3 logging + init fix -> run 2 bram_20261021-165148 (c29dc515): bram_gap why=3 tok=3 j=0 gap=1 =
+  deadline drain released sd_hold so gap-0 issue skipped. FIX e8f6c31 (re-take hold after drain; loud gap0 check). Run 3 (9b605638,
+  carry-over frozen 3dd8448) RUNNING tab wA:t2P "T64 BRAM console run 3". Side obs: PI_STATUS read 0x4 (error bit) at the run-2 fail.
+  Score B1 = MISS for runs 1-2 regardless of run 3.
 
 ## HANDOFF #83 (16:2x PDT 2026-10-21, self-clear at ~280k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: R-P3 goal MET (re-verified #82); goal file moved to goals/t64-codesign.met-rp3-20261021.txt so relaunch should not re-set it; I ran
