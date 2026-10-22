@@ -373,7 +373,7 @@
   {
    "rank": 4,
    "id": "DMA_FF_m1p1g0k0",
-   "status": "ready",
+   "status": "running",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -476,7 +476,7 @@
   {
    "rank": 5,
    "id": "DMA_FF_m1p0g0k1",
-   "status": "ready",
+   "status": "running",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -579,7 +579,7 @@
   {
    "rank": 6,
    "id": "DMA_FF_m0p1g0k1",
-   "status": "ready",
+   "status": "running",
    "arch": {
     "core_resident": false,
     "d_model": 512,
