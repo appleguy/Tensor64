@@ -1,0 +1,286 @@
+{
+  "ROMs": {
+    "ctrl": {
+      "PI_fast": false,
+      "manifest_sha256": "85af5d99a431cb5844e5bf2f4a81f929c4a81db463b30154a5dad0b02dbbe194",
+      "rom_sha256": "f5f65346387b9e1b8cea3b49a172679f977f0e0f84f40c9569897a84aacfa326"
+    },
+    "fast": {
+      "PI_fast": true,
+      "manifest_sha256": "8fdf1c5445c8cb3b421825897792086f6843d03dec8fdf2b0a5402f54b4a90eb",
+      "rom_sha256": "accaf1876ea87f1caf979344b403f02853ddf205744fb76b0f62335b837f534d"
+    }
+  },
+  "band_method": "15 P1G x P2G session combinations min/max; ctrl expanded by the largest P1G in-sample residual, fast and delta also by 1% of the fast wall (RDRAM contention/layout guard, as in v2). Descriptive, not a CI.",
+  "bands": {
+    "p5_sd8_hold_steady": {
+      "ctrl_wall_ms_per_token": [
+        956.2829333333334,
+        956.5787946666667
+      ],
+      "delta_ms_per_token": [
+        -54.24214229333335,
+        -35.66995370666667
+      ],
+      "fast_wall_ms_per_token": [
+        902.1592123733334,
+        920.79322496
+      ]
+    },
+    "p5_steady": {
+      "ctrl_wall_ms_per_token": [
+        936.035488,
+        936.3644586666667
+      ],
+      "delta_ms_per_token": [
+        -50.034118399999905,
+        -31.79953493333334
+      ],
+      "fast_wall_ms_per_token": [
+        886.1035456000001,
+        904.4627477333333
+      ]
+    }
+  },
+  "event_sim_export_commit": "d3eaa629",
+  "forecast": {
+    "p5_sd8_hold_steady": {
+      "ctrl": {
+        "PI_busy_ms_per_token": 933.2917546666666,
+        "PI_idle_ms_per_token": 23.093685333333383,
+        "fence_block_ms_per_token": 100.96312533333334,
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 1,
+              "start_from_token_ms": 38.43618133333333,
+              "started_by_token": 0,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 30.882197333333334,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.944725333333334,
+              "started_by_token": 2,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 31.101525333333335,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 2532512,
+          "router_forced_ticks": 0
+        },
+        "wall_ms_per_token": 956.38544
+      },
+      "fast": {
+        "PI_busy_ms_per_token": 712.9816106666667,
+        "PI_idle_ms_per_token": 198.1460373333333,
+        "fence_block_ms_per_token": 48.874496,
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 400,
+              "next_route_token": 1,
+              "start_from_token_ms": 38.43618133333333,
+              "started_by_token": 0,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 109.02261333333334,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 400,
+              "next_route_token": 3,
+              "start_from_token_ms": 38.31761066666667,
+              "started_by_token": 2,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 109.21597866666667,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 1265608,
+          "router_forced_ticks": 1265608
+        },
+        "wall_ms_per_token": 911.127648
+      },
+      "fast_minus_ctrl_ms_per_token": -45.257791999999995
+    },
+    "p5_steady": {
+      "ctrl": {
+        "PI_busy_ms_per_token": 933.311936,
+        "PI_idle_ms_per_token": 2.833461333333389,
+        "fence_block_ms_per_token": 90.878016,
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 1,
+              "start_from_token_ms": 30.916821333333335,
+              "started_by_token": 0,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 30.96699733333333,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.902485333333335,
+              "started_by_token": 2,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 30.999594666666667,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 2554912,
+          "router_forced_ticks": 0
+        },
+        "wall_ms_per_token": 936.1453973333333
+      },
+      "fast": {
+        "PI_busy_ms_per_token": 713.0196906666666,
+        "PI_idle_ms_per_token": 182.07979733333332,
+        "fence_block_ms_per_token": 42.95989333333333,
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 400,
+              "next_route_token": 1,
+              "start_from_token_ms": 30.916821333333335,
+              "started_by_token": 0,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 87.062976,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 400,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.874666666666666,
+              "started_by_token": 2,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 87.04411733333333,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 1275500,
+          "router_forced_ticks": 1275500
+        },
+        "wall_ms_per_token": 895.099488
+      },
+      "fast_minus_ctrl_ms_per_token": -41.045909333333384
+    }
+  },
+  "frozen_v2_rate_source": {
+    "empirical_fast_to_ctrl": 0.7640554533489015,
+    "path": "/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/heldout_pifast_v2_g5l2_prediction.json",
+    "sha256": "5d450d4baa3557e809849e0c6d879bfc3399e579e81a7c7bd9f0237629da5fda"
+  },
+  "input_sha256": {
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_sd8_hold_steady.csv": "60352207736b9502622cf1a724df0be8feb13a569046ada23e292ff1eec21635",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_steady.csv": "8a1812c87f0045335bcba033bc8fa227a48f57ac6cfbe0ef4a719c7b7900c2d6",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_sd8_hold_steady.csv": "82fbed95b379c40d7fb9ea3a9f01da9f43160e2c62285c61b247040a51d71fa2",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_steady.csv": "297b65bc0cd1127c17f5f4fb167bee3e091820ee77249852403d258c9b3bde09",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_sd8_hold_steady.csv": "3bfaf843fdfe2ae38558517ad3969bb5c8e7e6e49d7c6b6ab0d72c833a7a12b3",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_steady.csv": "0d4352ad9dae9751119934869e5247fdfe5bc8af2790d13292000cd3bc6b25a8",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_sd8_hold_steady.csv": "69d49e856df65df341bbaccf0b026a4f6d75a4f5d31df1b03ebf948e439f55ea",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_steady.csv": "1838638d47314404fac34441ba7c77cc15132e4593972c6e6f84bc3ebbd42ac0",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_sd8_hold_steady.csv": "1f383422b0fd7c026c9a0bdbe956d34ffa6ca9b782fdcc50ebf0b7a83876e971",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_steady.csv": "a7a1b7a4f3da672d0691efd04dc97fc3363cea4a8777a2139ce17023c60b8736",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_sd8_hold_steady.csv": "d906a62cc5a7b24946920879c40b76efe7ee8d0d10ec74424e27c49e7458b2fa",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_steady.csv": "a70d20bb4f0a8c2e1bc82f83d9707cff82ee4a235674e340c6def1f471312f1f",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4/trace/p5_sd8_hold_steady.csv": "205f78c102b4b024f83f4e34ade352c15482075140c5a446a8ecf5a7fe2d9e5a",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4/trace/p5_steady.csv": "45b1d5f6ab790f4b82bf25e6db1b0340ea36d34c26f32c591dc84cf2c2731ade",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5/trace/p5_sd8_hold_steady.csv": "bf0a4dda215cadacc789c0e9ec862c36184d25ad867353ddae233eb6b51a79e6",
+    "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5/trace/p5_steady.csv": "5271ba3f38e3cf8a34e1603605ba3b9f086967c8939f83aee626c7a6df9ad439"
+  },
+  "kind": "Tensor64 event-SIM A2 P3p fast-PI held-out freeze v1",
+  "limits": [
+    "No I-cache/layout model (P3p text pad 12288 assumed alias-free, as measured for P3p v1)",
+    "CPU/RSP overlap not modelled (x5v6 runs them serially)",
+    "steady (no SD) router calibration is the C steady cross-check, not used in the C freeze"
+  ],
+  "model": "C model (P1G non-router durations, P2G-P1G router block split into 400 128-element chunks run in PI fence polls while held, forced remainder at token end) with every PI DMA duration scaled by the v2 rate",
+  "no_leak": "No capture of f5f65346 or accaf187 opened; no P3p v1 capture or results note read.",
+  "status": "SIM PRE-CAPTURE, DO NOT revise after physical scoring"
+}
