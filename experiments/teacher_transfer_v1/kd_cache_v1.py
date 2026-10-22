@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Offline top-k KD cache from an UNTOUCHED teacher on our 8K segmentation (plan B v2).
+
+Input: a window record written by `train_t64cs.py --kd-record DIR` (x.npy, y_len.npy, sha.npy). For every student window the
+teacher sees [bos] + teacher_ids(window) (SubsetMap: exact ids 1:1, other byte-level student tokens replaced by the teacher's
+pieces of the same bytes, specials dropped), and at each student-token boundary its next-token distribution is restricted to the
+exact-mapped slice, renormalised, and cut to the top-K, stored as student ids + fp16 log-probs (see kd_loss_v1.py for the layout).
+Positions after a dropped student token get valid=0.  Teacher gradients never exist (no_grad); nothing is trained.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from subset_exact_scorer import SubsetMap, build_map  # noqa: E402
+from tt_common import load_tokenizer, sha256_file  # noqa: E402
+
+
+class Tables:
+    """Vectorised SubsetMap: counts[s] teacher tokens per student id, flat/offs expansion table, slice <-> student ids."""
+
+    def __init__(self, m: SubsetMap):
+        n = m.vocab_size
+        self.counts = np.zeros(n, dtype=np.int64)
+        pieces = []
+        for i in range(n):
+            t = m.exact[i]
+            if t >= 0:
+                p = [t]
+            elif i in m.expansion:
+                p = list(m.expansion[i])
+            else:
+                p = []
+            self.counts[i] = len(p)
+            pieces.append(p)
+        self.offs = np.concatenate([[0], np.cumsum(self.counts)[:-1]])
+        self.flat = np.array([t for p in pieces for t in p], dtype=np.int64)
+        ex = [(i, t) for i, t in enumerate(m.exact) if t >= 0]
+        if len({t for _, t in ex}) != len(ex):
+            raise ValueError("two student ids map to one teacher id; the slice -> student inverse is ambiguous")
+        ex.sort(key=lambda p: p[1])
+        self.slice_teacher = np.array([t for _, t in ex], dtype=np.int64)     # sorted teacher ids (== m.mapped_teacher_ids)
+        self.slice_student = np.array([i for i, _ in ex], dtype=np.int64)
+
+    def expand(self, x: np.ndarray):
+        """student ids [n] -> (teacher ids [T], bound [n]) with bound[j] = teacher tokens consumed after student token j."""
+        c = self.counts[x]
+        cum = np.cumsum(c)
+        total = int(cum[-1]) if len(cum) else 0
+        if total:
+            first = np.repeat(self.offs[x] - (cum - c), c)
+            tids = self.flat[first + np.arange(total)]
+        else:
+            tids = np.zeros(0, dtype=np.int64)
+        return tids, cum
+
+
+@torch.no_grad()
+def teacher_topk(model, tab: Tables, windows: list[np.ndarray], bos_id: int, k: int, device="cpu"):
+    """windows: list of student-id arrays. Returns list of (topi uint16 [n,k], topl float16 [n,k], valid bool [n])."""
+    exp = [tab.expand(w.astype(np.int64)) for w in windows]
+    tmax = max(len(t) for t, _ in exp)
+    ids = torch.full((len(windows), 1 + tmax), bos_id, dtype=torch.long)
+    for r, (t, _) in enumerate(exp):
+        ids[r, 1:1 + len(t)] = torch.from_numpy(t)
+    logits = model(input_ids=ids.to(device)).logits
+    sl_t = torch.from_numpy(tab.slice_teacher).to(device)
+    sl_s = torch.from_numpy(tab.slice_student).to(device)
+    out = []
+    for r, (t, bound) in enumerate(exp):
+        w = windows[r]
+        rows = logits[r, torch.from_numpy(bound).to(device)].float()          # logits index == teacher tokens consumed
+        lp = torch.log_softmax(rows[:, sl_t], dim=-1)                          # restricted to the exact-mapped slice
+        kk = min(k, lp.shape[1])
+        top = torch.topk(lp, kk, dim=-1)
+        topi = sl_s[top.indices]
+        valid = torch.from_numpy(tab.counts[w] > 0).to(device)
+        if kk < k:
+            pad = k - kk
+            topi = torch.cat([topi, topi[:, -1:].expand(-1, pad)], -1)
+            topl = torch.cat([top.values, torch.full((top.values.shape[0], pad), -1e4, device=device)], -1)
+        else:
+            topl = top.values
+        out.append((topi.cpu().numpy().astype(np.uint16), topl.clamp(min=-1e4).half().cpu().numpy(), valid.cpu().numpy()))
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--record", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--model-dir", required=True)
+    ap.add_argument("--student-tokenizer", required=True)
+    ap.add_argument("--k", type=int, default=32)
+    ap.add_argument("--rows-per-batch", type=int, default=16)
+    ap.add_argument("--max-micro", type=int, default=0, help="only the first N micro-batches (rate measurement); 0 = all")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--dtype", default="bf16", choices=["fp32", "bf16", "fp16"])
+    a = ap.parse_args()
+    import teacher_bpb
+    tj = Path(a.model_dir) / "tokenizer.json"
+    ttok = load_tokenizer(tj)
+    m = build_map(a.student_tokenizer, tj, ttok)
+    tab = Tables(m)
+    bos = ttok.token_to_id("<|endoftext|>")
+    model = teacher_bpb.load_hf_causal_lm(a.model_dir, a.dtype, a.device)
+    x = np.load(a.record / "x.npy", mmap_mode="r")
+    lens = np.load(a.record / "y_len.npy")
+    sha = np.load(a.record / "sha.npy")
+    nm = x.shape[0] if not a.max_micro else min(a.max_micro, x.shape[0])
+    B, S = x.shape[1], x.shape[2]
+    a.out.mkdir(parents=True, exist_ok=True)
+    topi = np.lib.format.open_memmap(a.out / "topi.npy", mode="w+", dtype=np.uint16, shape=(nm, B, S, a.k))
+    topl = np.lib.format.open_memmap(a.out / "topl.npy", mode="w+", dtype=np.float16, shape=(nm, B, S, a.k))
+    valid = np.lib.format.open_memmap(a.out / "valid.npy", mode="w+", dtype=np.uint8, shape=(nm, B, S))
+    np.save(a.out / "sha.npy", sha[:nm])
+    t0, ntok = time.time(), 0
+    for i in range(nm):
+        rows = [(r, int(lens[i, r])) for r in range(B) if lens[i, r] > 1]
+        for j in range(0, len(rows), a.rows_per_batch):
+            part = rows[j:j + a.rows_per_batch]
+            res = teacher_topk(model, tab, [np.asarray(x[i, r, :n]) for r, n in part], bos, a.k, a.device)
+            for (r, n), (ti, tl, v) in zip(part, res):
+                topi[i, r, :n], topl[i, r, :n], valid[i, r, :n] = ti, tl, v
+                ntok += n
+        if (i + 1) % 50 == 0:
+            print(f"[kd-cache] {i + 1}/{nm} micro-batches, {ntok / (time.time() - t0):,.0f} student tok/s", flush=True)
+    for arr in (topi, topl, valid):
+        arr.flush()
+    meta = {"B": B, "S": S, "K": a.k, "n_micro": nm, "teacher_dir": str(a.model_dir), "teacher_tokenizer_sha256": sha256_file(tj),
+            "student_tokenizer": str(a.student_tokenizer), "record": str(a.record), "vocab_coverage": m.vocab_coverage(),
+            "student_tok_s": ntok / max(time.time() - t0, 1e-9)}
+    (a.out / "meta.json").write_text(json.dumps(meta, indent=1))
+    print(json.dumps(meta, indent=1))
+
+
+if __name__ == "__main__":
+    main()
