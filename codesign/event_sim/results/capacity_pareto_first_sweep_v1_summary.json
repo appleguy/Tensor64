@@ -1,0 +1,60 @@
+{
+  "artifact_kind": "Tensor64 first capacity what-if sweep, not frozen ROM predictions",
+  "calibration": "g5l2 real F1344 strict-PASS B baseline/hold, no PI-fast captures read",
+  "dense_feasible_hold_target_rows": 7,
+  "dense_rows": 18,
+  "fast_PI_bound_count": 0,
+  "fast_any_PI_fence_wait_count": 0,
+  "major_blocker": "No PI-bound row at PI=0.76111 in the requested G4-6,R2,F1344/1600/1792 grid. Cannot freeze one compute and one PI bound without expanding shapes, loops or width. MoE real Engram/top-2 and variable widths are not buildable with existing builder/runtime. Do not pretend --moe-* flags work.",
+  "moe_analytic_only_rows": 64,
+  "near_target_fast_dense": [
+    {
+      "F": 1344,
+      "G": 4,
+      "PI_busy_ms": 568.114389,
+      "PI_idle_ms": 139.552896,
+      "hold_ms": 707.667285,
+      "rdram_stretch": true
+    },
+    {
+      "F": 1600,
+      "G": 4,
+      "PI_busy_ms": 649.813045,
+      "PI_idle_ms": 130.749013,
+      "hold_ms": 780.562059,
+      "rdram_stretch": true
+    },
+    {
+      "F": 1792,
+      "G": 4,
+      "PI_busy_ms": 711.050848,
+      "PI_idle_ms": 84.031509,
+      "hold_ms": 795.082357,
+      "rdram_stretch": false
+    },
+    {
+      "F": 1344,
+      "G": 5,
+      "PI_busy_ms": 710.081728,
+      "PI_idle_ms": 153.7256,
+      "hold_ms": 863.807328,
+      "rdram_stretch": true
+    },
+    {
+      "F": 1600,
+      "G": 5,
+      "PI_busy_ms": 812.146485,
+      "PI_idle_ms": 140.984661,
+      "hold_ms": 953.131147,
+      "rdram_stretch": true
+    },
+    {
+      "F": 1792,
+      "G": 5,
+      "PI_busy_ms": 888.683616,
+      "PI_idle_ms": 91.277173,
+      "hold_ms": 979.960789,
+      "rdram_stretch": false
+    }
+  ]
+}
