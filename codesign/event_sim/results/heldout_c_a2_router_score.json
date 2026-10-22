@@ -1,0 +1,316 @@
+{
+  "all_judged_hold_walls_pass_0p5pct": true,
+  "capture_inputs": {
+    "P1G": [
+      {
+        "case": "P1G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.913578666666666,
+          22.999253333333332
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T162608Z_P1gap_r1",
+        "sha256": "82fbed95b379c40d7fb9ea3a9f01da9f43160e2c62285c61b247040a51d71fa2",
+        "sim_independent_measured_phys_hold_ms": 956.384544,
+        "strict_pass": true,
+        "strict_sha256": "3d8f7f4d5ab908036fb144ac3db22138ad224b9b9e23d44f2232761500f574a3"
+      },
+      {
+        "case": "P1G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.926997333333333,
+          23.072938666666666
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T164259Z_P1gap_r2",
+        "sha256": "69d49e856df65df341bbaccf0b026a4f6d75a4f5d31df1b03ebf948e439f55ea",
+        "sim_independent_measured_phys_hold_ms": 956.3911466666667,
+        "strict_pass": true,
+        "strict_sha256": "6bab4173c7a46de7daff69288b956f7c941d7d595d0a5dcc70bcc08744156270"
+      },
+      {
+        "case": "P1G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.897237333333333,
+          23.12416
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T165018Z_P1gap_r3",
+        "sha256": "1f383422b0fd7c026c9a0bdbe956d34ffa6ca9b782fdcc50ebf0b7a83876e971",
+        "sim_independent_measured_phys_hold_ms": 956.395648,
+        "strict_pass": true,
+        "strict_sha256": "df9bb137d75cabd146d5b63de0304be95f9389a548e22bea8a12addb615f380f"
+      },
+      {
+        "case": "P1G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.79072,
+          23.120981333333333
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T173131Z_P1gap_r4",
+        "sha256": "205f78c102b4b024f83f4e34ade352c15482075140c5a446a8ecf5a7fe2d9e5a",
+        "sim_independent_measured_phys_hold_ms": 956.368608,
+        "strict_pass": true,
+        "strict_sha256": "2e2c19687a3e20df971d44f9641594f4120af0fadf0c8325ef8a225c7f84210a"
+      },
+      {
+        "case": "P1G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.843882666666666,
+          23.120128
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T180050Z_P1gap_r5",
+        "sha256": "bf0a4dda215cadacc789c0e9ec862c36184d25ad867353ddae233eb6b51a79e6",
+        "sim_independent_measured_phys_hold_ms": 956.381152,
+        "strict_pass": true,
+        "strict_sha256": "90e4e29e4513e525ba563fea3416995bfd297b4278654033a9d88cca073e2273"
+      }
+    ],
+    "P2G": [
+      {
+        "case": "P2G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          35.935488,
+          36.234816
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T161845Z_P2gap_r1",
+        "sha256": "60352207736b9502622cf1a724df0be8feb13a569046ada23e292ff1eec21635",
+        "sim_independent_measured_phys_hold_ms": 969.6034986666666,
+        "strict_pass": true,
+        "strict_sha256": "a788d22f5118529fd5356aecb7b2f374721251f266880fac16908198af5260c4"
+      },
+      {
+        "case": "P2G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          35.920213333333336,
+          36.213546666666666
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T163536Z_P2gap_r2",
+        "sha256": "3bfaf843fdfe2ae38558517ad3969bb5c8e7e6e49d7c6b6ab0d72c833a7a12b3",
+        "sim_independent_measured_phys_hold_ms": 969.565536,
+        "strict_pass": true,
+        "strict_sha256": "862d029f56b5590ccb321b9a7665ae5af3d4786e5f7c2bd170e283031c34b143"
+      },
+      {
+        "case": "P2G",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          35.920426666666664,
+          36.315221333333334
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T165736Z_P2gap_r3",
+        "sha256": "d906a62cc5a7b24946920879c40b76efe7ee8d0d10ec74424e27c49e7458b2fa",
+        "sim_independent_measured_phys_hold_ms": 969.6354346666667,
+        "strict_pass": true,
+        "strict_sha256": "7f59c2189e5897019e914ad715f21f505930be62bd4569e399195fb4524401ef"
+      }
+    ],
+    "P3": [
+      {
+        "case": "P3",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          28.608576,
+          28.541632
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T170934Z_P3_r1/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T170934Z_P3_r1",
+        "sha256": "06962a3821af30e3ba81369633978f6cef55728ac5fb3f70edc51cb64903869f",
+        "sim_independent_measured_phys_hold_ms": 962.464448,
+        "strict_pass": true,
+        "strict_sha256": "e04ddaa2a28c69b3e872133c8ae6f368ce70f2d2a88131881d644ed8bb93131b"
+      },
+      {
+        "case": "P3",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          28.50176,
+          28.516373333333334
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T171653Z_P3_r2/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T171653Z_P3_r2",
+        "sha256": "e954dd3a3284b293eb01dc2b7c28e0c07261b08241e29fc4f1dbfeb63b36220a",
+        "sim_independent_measured_phys_hold_ms": 962.4193706666666,
+        "strict_pass": true,
+        "strict_sha256": "916507baf3ded9cc4886bc97e93b5e83c3283b72d547c1f4c5cd1fafa4e7965b"
+      },
+      {
+        "case": "P3",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          28.426944,
+          28.563008
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T172412Z_P3_r3/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T172412Z_P3_r3",
+        "sha256": "208357d6d01ec39d48cd70616d9dff549ebffed53ab4edb6ecba30eb62e9aa3c",
+        "sim_independent_measured_phys_hold_ms": 962.36832,
+        "strict_pass": true,
+        "strict_sha256": "973c4d429c46f695362768c90c11a9087e9a85916ed9085d84f13e0f871f3301"
+      }
+    ],
+    "P3p": [
+      {
+        "case": "P3p",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.788224,
+          23.133952
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173854Z_P3p_r1/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T173854Z_P3p_r1",
+        "sha256": "cc2b3934589eab8ef99395f0d2542825945121c4969228358c912870bd362a4b",
+        "sim_independent_measured_phys_hold_ms": 956.5134826666666,
+        "strict_pass": true,
+        "strict_sha256": "4bb8f97b86b16ae731308c927e34aa516ed572451819f98795dffdc0f5c61f49"
+      },
+      {
+        "case": "P3p",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.847296,
+          23.032789333333334
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T174612Z_P3p_r2/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T174612Z_P3p_r2",
+        "sha256": "9b93a4e5b3734f82b10285409780f799aa37898c35fd0132c791d29cb5e93954",
+        "sim_independent_measured_phys_hold_ms": 956.4990933333333,
+        "strict_pass": true,
+        "strict_sha256": "91acd1b76874dfe2ee83f7c52f1d63befa921c78bfdff04c8e03787a10250db7"
+      },
+      {
+        "case": "P3p",
+        "measured_phys_boundary_gap_per_steady_token_ms": [
+          22.871338666666666,
+          22.976938666666666
+        ],
+        "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T175331Z_P3p_r3/trace/p5_sd8_hold_steady.csv",
+        "session": "20261022T175331Z_P3p_r3",
+        "sha256": "ee7df4c4f5ae2d0b306ab36629f2c20eb7a3bb3a10acfaf561c5aeeee5a4b54e",
+        "sim_independent_measured_phys_hold_ms": 956.4444693333334,
+        "strict_pass": true,
+        "strict_sha256": "97b6037a2be846a5d2a4bddcb1e6080f881b6610efaeb5c5bf18451cdd750a10"
+      }
+    ]
+  },
+  "evidence_label": "MEASURED-PHYS post-freeze C scoring + explicitly RETRO quant substitution",
+  "frozen_commit": "42117c1970f83ec4630f290d9b12e3055b7af317",
+  "frozen_commit_time": "2026-10-22T11:58:04-07:00",
+  "frozen_sha256": "2bf8510edcc6fc3b7703f7f266c5b8e66ab0a8eb82461584fb54d02d47b2a86c",
+  "judged_primary": {
+    "P2G_vs_P1G": {
+      "abs_error_ms": 0.28086400000006506,
+      "allowed_error_ms": 1.3218954666666605,
+      "pass_10pct_delta": true,
+      "physical_paired_median_delta_ms": 13.218954666666605,
+      "signed_sim_minus_phys_ms": 0.28086400000006506,
+      "sim_delta_ms": 13.49981866666667
+    },
+    "P3_vs_P1G": {
+      "label": "NO-LAYOUT-MODEL, report only, not judged",
+      "physical_paired_median_delta_ms": 6.028223999999909,
+      "sim_delta_ms": 0.0
+    },
+    "P3p_vs_P1G": {
+      "abs_error_ms": 0.10794666666663488,
+      "allowed_error_ms": 0.25,
+      "pass_abs_0p25_ms": true,
+      "pass_stricter_10pct": false,
+      "physical_paired_median_delta_ms": 0.10794666666663488,
+      "signed_sim_minus_phys_ms": -0.10794666666663488,
+      "sim_delta_ms": 0.0,
+      "stricter_ten_percent_allowance_ms": 0.01079466666666349
+    }
+  },
+  "physical_hold_medians_ms": {
+    "P1G": 956.384544,
+    "P2G": 969.6034986666666,
+    "P3": 962.4193706666666,
+    "P3p": 956.4990933333333
+  },
+  "physical_paired_deltas": {
+    "P2G": {
+      "median_ms": 13.218954666666605,
+      "per_paired_round_ms": [
+        13.218954666666605,
+        13.174389333333238,
+        13.239786666666646
+      ]
+    },
+    "P3": {
+      "median_ms": 6.028223999999909,
+      "per_paired_round_ms": [
+        6.079903999999942,
+        6.028223999999909,
+        5.972671999999989
+      ]
+    },
+    "P3p": {
+      "median_ms": 0.10794666666663488,
+      "per_paired_round_ms": [
+        0.12893866666661324,
+        0.10794666666663488,
+        0.04882133333330785
+      ]
+    }
+  },
+  "retro": {
+    "changed_CPU_operations": "240 STAGE_END(2,quant) per-static-instruction medians aligned by token and quant occurrence, not absolute hold-vs-steady instruction indices",
+    "explanation": "quant-stage CPU expansion is mostly hidden by PI; only ~4ms becomes exposed in simulated L1-to-L2 gap, vs ~5.6ms physical gap expansion. Model does not reproduce full P3-P3p 5.9ms effect.",
+    "label": "RETRO, never used to freeze any P3 or P3p prediction",
+    "physical_P3_minus_P3p_paired_median_ms": 5.923850666666681,
+    "physical_pi_idle_gap_medians_ms": {
+      "P1G": 22.96312533333333,
+      "P2G": 36.07451733333333,
+      "P3": 28.529002666666667,
+      "P3p": 22.924138666666664
+    },
+    "quant_extra_CPU_ms_per_token_from_P3_vs_P1_steady": 19.83195733333333,
+    "quant_input_case": "P3 p5_steady only",
+    "reproduces_magnitude_within_0p25ms": false,
+    "residual_signed_sim_minus_phys_ms": -1.9601066666666611,
+    "sim_P3_quant_only_hold_ms": 960.349184,
+    "sim_P3_quant_only_minus_P3p_ms": 3.9637440000000197,
+    "sim_quant_retro_pi_idle_gap_ms": [
+      26.702506666666668,
+      26.886656
+    ],
+    "sim_router_forced_chunks": 0,
+    "sim_router_wait_chunks": 1600
+  },
+  "score_method": "strict-PASS raw CSV TOKEN_BEG 1->2 and 2->3 mean per capture; physical paired rounds r1-r3; P1G n5 median for hold",
+  "sim_hold_absolute_errors": {
+    "P1G": {
+      "absolute_relative_error_pct": 9.368616479978939e-05,
+      "judge": "judged",
+      "pass_0p5pct": true,
+      "physical_hold_median_ms": 956.384544,
+      "signed_sim_minus_phys_ms": 0.0008960000000115542,
+      "sim_hold_ms": 956.38544
+    },
+    "P2G": {
+      "absolute_relative_error_pct": 0.029059301084158006,
+      "judge": "judged",
+      "pass_0p5pct": true,
+      "physical_hold_median_ms": 969.6034986666666,
+      "signed_sim_minus_phys_ms": 0.2817600000000766,
+      "sim_hold_ms": 969.8852586666667
+    },
+    "P3": {
+      "absolute_relative_error_pct": 0.6269544078780241,
+      "judge": "reported_only_no_layout_input",
+      "pass_0p5pct": false,
+      "physical_hold_median_ms": 962.4193706666666,
+      "signed_sim_minus_phys_ms": -6.033930666666606,
+      "sim_hold_ms": 956.38544
+    },
+    "P3p": {
+      "absolute_relative_error_pct": 0.011882220707314818,
+      "judge": "judged",
+      "pass_0p5pct": true,
+      "physical_hold_median_ms": 956.4990933333333,
+      "signed_sim_minus_phys_ms": -0.11365333333333183,
+      "sim_hold_ms": 956.38544
+    }
+  },
+  "source_note": "Original a2 physical results research note was stale (first physical session only) when accessed after freeze; captures are primary authority"
+}
