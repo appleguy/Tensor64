@@ -210,6 +210,10 @@ def make_group_blob(sections: dict[str, bytes], group: int, loops: int) -> bytes
     return bytes(header + body)
 
 
+# --moe-gap: group -> zero bytes before that group's layer-1 shared record (moe.make_group gap); empty = legacy bytes.
+MOE_GAPS: dict[int, int] = {}
+
+
 def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
                     moe_shared: int = 672, moe_expert: int = 672) -> dict[str, Any]:
     legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
@@ -227,7 +231,8 @@ def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_
         else:
             experts = moe.synth_experts_aligned(seed, layers, moe_e, moe_expert)
     shared = [make_group_blob(x5, g, loops) for g in range(groups)]
-    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert) for g, blob in enumerate(shared)] if moe_e else shared
+    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert, MOE_GAPS.get(g, 0))
+             for g, blob in enumerate(shared)] if moe_e else shared
     return {"moe_experts": moe.make_oracle_bank(experts, moe_e, moe_expert) if moe_e else None,
             "x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
             "x5_cores": cores,
@@ -513,6 +518,18 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if audit.returncode:
         raise RuntimeError("I-cache hot-set audit failed:\n" + audit.stdout + audit.stderr)
     layout = w7.find_asset_layout(bytes(image), assets)
+    read = {f"x5v6_core_{g}.bin": moe.read_ranges(assets[f"x5v6_core_{g}.bin"], moe_e, moe_expert)
+            for g in range(groups)} if moe_e else {}
+    cart_bad = moe.cart_window_violations(layout, read)
+    if cart_bad:
+        hint, usb_end = [], moe.USB_DEBUG_ROM_OFF + moe.USB_DEBUG_RESERVE
+        for name, rr in read.items():  # fixable by a gap: layer 0 ends before the window, layer 1 overlaps it
+            at = layout[name]["rom_offset"]
+            if at + rr[1][1] <= moe.USB_DEBUG_ROM_OFF and at + rr[2][0] < usb_end and at + rr[2][1] > moe.USB_DEBUG_ROM_OFF:
+                g = int(name[len("x5v6_core_"):-len(".bin")])
+                hint.append(f"--moe-gap {g}:{MOE_GAPS.get(g, 0) + base.align(usb_end - at - rr[2][0])}")
+        raise ValueError("runtime-read cart bytes in a reserved window:\n" + "\n".join(cart_bad)
+                         + (f"\nrebuild with {' '.join(hint)}" if hint else ""))
     geometry = layer_geometry(assets, groups, loops, moe_e, moe_expert)
     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
@@ -578,6 +595,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     manifest["rom_sha256"] = w7.zhash(final_rom)
     manifest["rom_file"], manifest["elf_file"] = final_rom.name, final_elf.name
     manifest["build_inputs_sha256"] = w7.sha256(json.dumps(hashes, sort_keys=True).encode())
+    manifest["cart_windows"] = {"check": "pass", "usb_debug_rom_off": moe.USB_DEBUG_ROM_OFF,
+                                "usb_debug_reserve": moe.USB_DEBUG_RESERVE, "save_rom_off": moe.SAVE_ROM_OFF,
+                                "moe_gaps": {str(g): n for g, n in sorted(MOE_GAPS.items())},
+                                "read_ranges": {k: v for k, v in sorted(read.items())}}
     w7.json_write(out / "manifest.json", manifest)
     shutil.copyfile(prompts_src, out / "source_prompts.json")
     if real:
@@ -610,7 +631,17 @@ def main() -> None:
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
     ap.add_argument("--opt", default="", help="extra ROM compiler flags appended last, e.g. '-O3' (default: none = -O2 build)")
     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
+    ap.add_argument("--moe-gap", action="append", default=[], metavar="G:BYTES",
+                    help="zero gap before MoE group G's layer-1 record (move it past the USB debug window); "
+                         "the post-build cart-window check prints the value to use")
     a = ap.parse_args()
+    for spec in a.moe_gap:
+        g, n = (int(x) for x in spec.split(":"))
+        if not a.moe_e or g in MOE_GAPS or n <= 0 or n % 64:
+            raise ValueError(f"--moe-gap {spec}: MoE builds only, one per group, positive multiple of 64")
+        if any(g >= BUILDS[b][0] for b in a.builds):
+            raise ValueError(f"--moe-gap {spec}: group out of range for {a.builds}")
+        MOE_GAPS[g] = n
     if a.moe_e == 10 and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
         raise ValueError("MoE FFN widths must be positive multiples of 64")
     if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):

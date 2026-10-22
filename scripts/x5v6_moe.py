@@ -18,6 +18,13 @@ SOURCE_F = 704
 MAGIC = b"T64MOE01"
 ORACLE_MAGIC = b"T64MOEH1"
 FFN_MATS = ("wg", "wu", "wd")
+# Cart bytes the guest must never read weights from (ROM offsets, cart = 0x10000000 + offset):
+# libdragon usb_sc64_write DMAs every USB debug write to DEBUG_ADDRESS = 64 MiB - 8 MiB
+# (n64-reference libdragon src/usb.c:28, include/usb.h:13); stderr is line-buffered (BUFSIZ 1024),
+# so one write is ~1 KiB; reserve 1 MiB. SC64 SRAM save (our telemetry) is the last 128 KiB.
+USB_DEBUG_ROM_OFF = 0x3800000
+USB_DEBUG_RESERVE = 1 << 20
+SAVE_ROM_OFF = 0x3FE0000
 
 
 def code_bytes(rows: int, cols: int) -> int:
@@ -115,14 +122,20 @@ def expert_size(width: int = F) -> int:
     return base.align(o)
 
 
-def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:
+def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int, width: int = F,
+               gap: int = 0) -> bytes:
+    """gap = zero bytes between layer 0's pool and layer 1's shared record (never read; e.g. the USB window)."""
     if len(bank) != 2 or shared_group[:8] != b"T64X5G02":
         raise ValueError("expected 2-layer shared group")
+    if gap < 0 or gap % 64:
+        raise ValueError("MoE gap must be a non-negative multiple of 64")
     result = bytearray(b"\0" * 64)
     fields = []
     for local in range(2):
         shared_off, shared_len = struct.unpack_from(">II", shared_group, 16 + 8 * local)
         assert shared_off % 64 == 0 and shared_len % 64 == 0
+        if local:
+            result.extend(b"\0" * gap)
         off = base.align(len(result))
         result.extend(b"\0" * (off - len(result)))
         result.extend(shared_group[shared_off:shared_off + shared_len])
@@ -153,11 +166,32 @@ def validate_group(blob: bytes, count: int, width: int = F) -> list[dict[str, in
         if eo + count * en > len(blob):
             raise ValueError("expert pool exceeds group")
         result.append(dict(shared_off=off, shared_bytes=n, expert_off=eo, expert_bytes=en))
-    if result[1]["shared_off"] != result[0]["expert_off"] + count * result[0]["expert_bytes"]:
+    if result[1]["shared_off"] < result[0]["expert_off"] + count * result[0]["expert_bytes"]:
         raise ValueError("MoE layer pools overlap")
     if result[-1]["expert_off"] + count * result[-1]["expert_bytes"] != len(blob):
         raise ValueError("unexpected MoE trailing bytes")
     return result
+
+
+def read_ranges(blob: bytes, count: int, width: int = F) -> list[tuple[int, int]]:
+    """Byte ranges of a group the guest reads: header, then per layer shared record + expert pool."""
+    return [(0, 64)] + [(v["shared_off"], v["expert_off"] + count * v["expert_bytes"])
+                        for v in validate_group(blob, count, width)]
+
+
+def cart_window_violations(layout: Mapping[str, Mapping[str, int]],
+                           ranges: Mapping[str, list[tuple[int, int]]]) -> list[str]:
+    """Runtime-read ROM bytes inside the USB debug window or the save area (empty = OK)."""
+    bad = []
+    usb = (USB_DEBUG_ROM_OFF, USB_DEBUG_ROM_OFF + USB_DEBUG_RESERVE)
+    for name, where in sorted(layout.items()):
+        for lo, hi in ranges.get(name, [(0, where["bytes"])]):
+            a, b = where["rom_offset"] + lo, where["rom_offset"] + hi
+            if a < usb[1] and b > usb[0]:
+                bad.append(f"{name}[{lo:#x},{hi:#x}) = ROM [{a:#x},{b:#x}) overlaps USB debug window [{usb[0]:#x},{usb[1]:#x})")
+            if b > SAVE_ROM_OFF:
+                bad.append(f"{name}[{lo:#x},{hi:#x}) = ROM [{a:#x},{b:#x}) reaches the SC64 save area at {SAVE_ROM_OFF:#x}")
+    return bad
 
 
 def make_oracle_bank(experts: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:

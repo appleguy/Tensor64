@@ -86,3 +86,44 @@ def test_moe_route_matches_independent_reference(tmp_path: Path, experts: int) -
         z ^= z >> 16
         want.append(z % experts)
     assert got == want
+
+
+def _shared_src(shared_size: int = 64 * 101) -> bytes:
+    src = bytearray(b"T64X5G02" + struct.pack(">II", 2, 0) + b"\0" * 16)
+    src += b"\0" * (64 - len(src))
+    struct.pack_into(">IIII", src, 16, 64, shared_size, 64 + shared_size, shared_size)
+    src.extend(b"A" * shared_size + b"B" * shared_size)
+    return bytes(src)
+
+
+def test_gap_moves_layer1_past_hole_and_keeps_contents() -> None:
+    bank = [[fixture_expert()] * 8, [fixture_expert()] * 8]
+    plain = m.make_group(_shared_src(), bank, 8)
+    gapped = m.make_group(_shared_src(), bank, 8, gap=64 * 1000)
+    e0, e1 = m.validate_group(plain, 8), m.validate_group(gapped, 8)
+    assert e1[0] == e0[0] and len(gapped) == len(plain) + 64 * 1000
+    assert e1[1]["shared_off"] == e0[1]["shared_off"] + 64 * 1000 and e1[1]["expert_off"] == e1[1]["shared_off"] + e1[1]["shared_bytes"]
+    pool0_end = e0[0]["expert_off"] + 8 * e0[0]["expert_bytes"]
+    assert gapped[pool0_end:pool0_end + 64 * 1000] == b"\0" * (64 * 1000)
+    assert gapped[e1[1]["shared_off"]:] == plain[e0[1]["shared_off"]:]
+    assert m.read_ranges(gapped, 8) == [(0, 64), (e1[0]["shared_off"], pool0_end),
+                                        (e1[1]["shared_off"], len(gapped))]
+    with pytest.raises(ValueError):
+        m.make_group(_shared_src(), bank, 8, gap=32)
+    bad = bytearray(plain)  # layer 1 starting inside layer 0's pool still fails
+    struct.pack_into(">II", bad, 32, e0[1]["shared_off"] - 64, e0[1]["shared_bytes"])
+    with pytest.raises(ValueError):
+        m.validate_group(bytes(bad), 8)
+
+
+def test_cart_window_violations() -> None:
+    usb, end = m.USB_DEBUG_ROM_OFF, m.USB_DEBUG_ROM_OFF + m.USB_DEBUG_RESERVE
+    assert m.cart_window_violations({"a.bin": {"rom_offset": usb - 4096, "bytes": 4096}}, {}) == []
+    assert len(m.cart_window_violations({"a.bin": {"rom_offset": usb - 4096, "bytes": 4097}}, {})) == 1
+    assert len(m.cart_window_violations({"a.bin": {"rom_offset": end - 1, "bytes": 64}}, {})) == 1
+    assert m.cart_window_violations({"a.bin": {"rom_offset": end, "bytes": 64}}, {}) == []
+    # a never-read gap may span the window; read ranges on both sides are fine
+    core = {"c.bin": {"rom_offset": usb - 128, "bytes": 2 * m.USB_DEBUG_RESERVE}}
+    assert m.cart_window_violations(core, {"c.bin": [(0, 64), (64, 128), (128 + m.USB_DEBUG_RESERVE, 2 * m.USB_DEBUG_RESERVE)]}) == []
+    assert len(m.cart_window_violations(core, {"c.bin": [(0, 129)]})) == 1
+    assert len(m.cart_window_violations({"s.bin": {"rom_offset": m.SAVE_ROM_OFF - 64, "bytes": 128}}, {})) == 1
