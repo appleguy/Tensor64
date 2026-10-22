@@ -13,7 +13,8 @@ Use when a Tensor64 task needs machine-learning papers, model reports/cards, mem
 2. Use /Volumes/NVM/t64-ml-research/INDEX.md and RESEARCH_MAP.md to find focused notes.
 3. Check SOURCES.json for exact source URLs, versions, retrieval dates, and SHA-256 values.
 4. Read COVERAGE.md and UNANSWERED_QUESTIONS.md before extending a topic.
-5. For Tensor64 decisions, also read this checkout's docs/research_notes/ASSUMPTIONS_REGISTER.md, ULTRA_DECISION_LEDGER.md, and current research-lead cursor.
+5. For our own results, recipes and N64 shape limits, read `.agents/skills/t64-training-knowledge/SKILL.md` first.
+6. For Tensor64 decisions, also read this checkout's docs/research_notes/ASSUMPTIONS_REGISTER.md, ULTRA_DECISION_LEDGER.md, and current research-lead cursor.
 
 ## Evidence and limits
 

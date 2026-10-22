@@ -1,0 +1,33 @@
+---
+name: t64-training-knowledge
+description: Use before advising on, planning or reviewing Tensor64 model training (MoE, Engram tables, distillation, NorMuon, INT4 QAT, data mix, long runs). Gives our measured results, current recipes, the N64 limits a trained shape must meet, and where the plans and surveys live.
+---
+# Tensor64 training knowledge
+
+Tensor64 trains small LMs whose shape is fixed by a physical N64 inference engine (target 1.0-1.5 tok/s). Start here, then
+open only the drill-down you need. Labels: MEASURED-PHYS (console), MEASURED-HOST-GPU (WRX80 training), SIM, ANALYTIC,
+REPORTED (literature), HYPOTHESIS. Numbers below are as of 2026-10-22 13:3x PDT; newer verdicts are appended to
+`docs/research_notes/ULTRA_DECISION_LEDGER.md` (search the arm id).
+
+## Key facts
+- Base pick CDB3: d_model 512, 5 groups x 2 unique layers x 2 tied loops, GQA 8Q/2KV, SwiGLU FFN 1344, ctx 128, 8K tokenizer,
+  INT4 64-wide tiles, Engram v2 on SD. Console: 950.99 ms/token (MEASURED-PHYS).
+- Unique layers win, extra loops do not (650M tokens): 4th group -0.026, 5th -0.052 (2 seeds), 3rd loop +0.002.
+- MoE beats its equal-base dense control (-0.026..-0.034) but every MoE row so far ran on the 3-group base, so it lost to
+  5-group CDB3. The equal-base CDB3-MoE vs CDB3 pair at 3B tokens (A2) is the decisive test; verdict pending.
+- Engram table size helps: 12x rows vs 1.5x rows -0.033 at 650M (one seed). Real Engram compute is hidden on the console.
+- NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput.
+- Active compute per token is about fixed; capacity grows through memory: experts in 64 MiB cart SDRAM, Engram on 512 MB SD.
+- Data: G2 train view 38.0B tokens; the 10B run sees general text 0.25 epochs, facts ~3.2, simplewiki ~2.9 epochs.
+- Instrument: fixed G2-val (seed 1996, n1024) general NLL via `experiments/t64_quality/val_rescore_g2_v1.py`; decision
+  margin f = 0.0079 NLL; MC600 is too noisy for these deltas.
+
+## Drill-down
+- `results.md`: every training verdict with NLL, delta, throughput and ledger pointer.
+- `recipes.md`: current settings, trainer flags, MoE/Engram/KD/upcycle code paths.
+- `n64_limits.md`: what a trained shape must satisfy to run on the console (widths, routing, memory, vocab).
+- `sources.md`: plans, pre-registrations, literature surveys, the private ML library.
+
+## Rules
+Compare arms at equal base and equal tokens, each with its own WSD schedule; pre-register the rule in the ledger before the
+run. Never cite a 650M result as a long-horizon result. Do not copy the private ML library or Tensor64-Private files here.
