@@ -1,0 +1,14 @@
+{
+  "base_sha": "b5b389bce9ad3e01139aaa69ca6b539f224bd65d",
+  "changed_files": [
+    "scripts/x5v6_moe.py",
+    "scripts/build_heldout_x5_v6.py",
+    "scripts/x5v6_moe_core_patch.py",
+    "benchmarks/n64/heldout_x5_v6/x5v6_main.c",
+    "benchmarks/n64/heldout_x5_v6/host_oracle.c",
+    "benchmarks/n64/heldout_x5_v6/Makefile",
+    "benchmarks/n64/heldout_x5_v6/x5v6_moe.h"
+  ],
+  "status": "UNBUILT/UNTESTED; phase2 host oracle and legacy byte-identical gates mandatory",
+  "router_note": "FP32 weights add 204800 B to RDRAM, not the 51200 B INT8 router estimate"
+}

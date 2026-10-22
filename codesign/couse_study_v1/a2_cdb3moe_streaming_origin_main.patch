@@ -1,0 +1,368 @@
+--- a/scripts/x5v6_moe.py
++++ b/scripts/x5v6_moe.py
+@@ -76,6 +76,26 @@
+     return result
+ 
+ 
++def synth_experts_aligned(seed: int, layers: int, count: int, width: int) -> list[list[dict[str, bytes]]]:
++    """Exact full 64-column RSP tiles, no legacy F672 compaction/tail."""
++    if count < 1 or count > 32 or width < 64 or width % 64:
++        raise ValueError("expert count or width")
++    rng = np.random.default_rng(seed + 3001)
++    result = []
++    for _ in range(layers):
++        bank = []
++        for _ in range(count):
++            mats = {}
++            for name in FFN_MATS:
++                rows, cols = (width, 512) if name != "wd" else (512, width)
++                codes, scales = base.rand_mat(rng, rows, cols, 0.5 / np.sqrt(cols))
++                mats[name + ".codes"] = codes
++                mats[name + ".scales"] = scales
++            bank.append(mats)
++        result.append(bank)
++    return result
++
++
+ def pack_expert(mats: Mapping[str, bytes]) -> bytes:
+     record = bytearray()
+     for name in FFN_MATS:
+@@ -86,16 +106,16 @@
+     return bytes(record)
+ 
+ 
+-def expert_size() -> int:
++def expert_size(width: int = F) -> int:
+     o = 0
+     for name in FFN_MATS:
+-        rows, cols = (F, 512) if name != "wd" else (512, F)
++        rows, cols = (width, 512) if name != "wd" else (512, width)
+         for size in (code_bytes(rows, cols), scale_bytes(rows, cols)):
+             o = base.align(o) + size
+     return base.align(o)
+ 
+ 
+-def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int) -> bytes:
++def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:
+     if len(bank) != 2 or shared_group[:8] != b"T64X5G02":
+         raise ValueError("expected 2-layer shared group")
+     result = bytearray(b"\0" * 64)
+@@ -108,7 +128,7 @@
+         result.extend(shared_group[shared_off:shared_off + shared_len])
+         exp_off = base.align(len(result))
+         result.extend(b"\0" * (exp_off - len(result)))
+-        exp_size = expert_size()
++        exp_size = expert_size(width)
+         for mats in bank[local]:
+             record = pack_expert(mats)
+             if len(record) != exp_size:
+@@ -118,17 +138,17 @@
+     result[0:16] = MAGIC + struct.pack(">II", 2, count)
+     for i, row in enumerate(fields):
+         struct.pack_into(">IIII", result, 16 + i * 16, *row)
+-    validate_group(bytes(result), count)
++    validate_group(bytes(result), count, width)
+     return bytes(result)
+ 
+ 
+-def validate_group(blob: bytes, count: int) -> list[dict[str, int]]:
++def validate_group(blob: bytes, count: int, width: int = F) -> list[dict[str, int]]:
+     if blob[:8] != MAGIC or len(blob) < 64 or struct.unpack_from(">II", blob, 8) != (2, count):
+         raise ValueError("bad MoE group header")
+     result = []
+     for l in range(2):
+         off, n, eo, en = struct.unpack_from(">IIII", blob, 16 + 16 * l)
+-        if (off | n | eo | en) & 63 or en != expert_size() or off < 64 or eo != off + n:
++        if (off | n | eo | en) & 63 or en != expert_size(width) or off < 64 or eo != off + n:
+             raise ValueError("MoE layout alignment/size mismatch")
+         if eo + count * en > len(blob):
+             raise ValueError("expert pool exceeds group")
+@@ -140,9 +160,11 @@
+     return result
+ 
+ 
+-def make_oracle_bank(experts: list[list[dict[str, bytes]]], count: int) -> bytes:
++def make_oracle_bank(experts: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:
+     out = bytearray(ORACLE_MAGIC + struct.pack(">II", len(experts), count))
+     for bank in experts:
+         for expert in bank:
+             out.extend(pack_expert(expert))
++    if expert_size(width) != len(pack_expert(experts[0][0])):
++        raise ValueError("expert oracle width mismatch")
+     return bytes(out)
+--- a/scripts/build_heldout_x5_v6.py
++++ b/scripts/build_heldout_x5_v6.py
+@@ -210,20 +210,25 @@
+     return bytes(header + body)
+ 
+ 
+-def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
++def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
++                    moe_shared: int = 672, moe_expert: int = 672) -> dict[str, Any]:
++    legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
+     if moe_e:
+-        set_ffn_width(704)  # generate complete source tiles before lossless 32-column compaction
++        set_ffn_width(704 if legacy_moe else moe_shared)
+     v5 = base.generate_inputs(seed, prompts_path)            # uses base.MAT_SHAPE: set_ffn_width() first
+     x5 = extend_sections(v5["sections"]["x5"], seed, groups, loops)
+     layers = 2 * groups
+     experts = None
+     if moe_e:
+-        x5 = moe.compact_shared(x5, layers)
+-        set_ffn_width(672)
+-        experts = moe.synth_experts(seed, layers, moe_e)
++        if legacy_moe:
++            x5 = moe.compact_shared(x5, layers)
++            set_ffn_width(672)
++            experts = moe.synth_experts(seed, layers, moe_e)
++        else:
++            experts = moe.synth_experts_aligned(seed, layers, moe_e, moe_expert)
+     shared = [make_group_blob(x5, g, loops) for g in range(groups)]
+-    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e) for g, blob in enumerate(shared)] if moe_e else shared
+-    return {"moe_experts": moe.make_oracle_bank(experts, moe_e) if moe_e else None,
++    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert) for g, blob in enumerate(shared)] if moe_e else shared
++    return {"moe_experts": moe.make_oracle_bank(experts, moe_e, moe_expert) if moe_e else None,
+             "x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
+             "x5_cores": cores,
+             "prompts": v5["prompts"], "prompt_ids": v5["prompt_ids"], "sections": x5}
+@@ -275,13 +280,14 @@
+     return hashes
+ 
+ 
+-def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0) -> Path:
++def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0,
++                   moe_expert: int = 672, moe_router_gemv: bool = False) -> Path:
+     cc = shutil.which("cc") or shutil.which("gcc")
+     if not cc:
+         raise RuntimeError("host C compiler is unavailable")
+     cdir = source / CORE
+     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
+-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
++    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}",
+                     "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
+                    check=True, cwd=ROOT)
+     return out
+@@ -345,13 +351,13 @@
+     return w7.sha256(data.encode())
+ 
+ 
+-def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
++def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int = 0, moe_expert: int = 672) -> dict[str, Any]:
+     layers = []
+     for g in range(groups):
+         blob = assets[f"x5v6_core_{g}.bin"]
+         if moe_e:
+             layers.extend((v["shared_off"], v["shared_bytes"] + v["expert_bytes"])
+-                          for v in moe.validate_group(blob, moe_e))
++                          for v in moe.validate_group(blob, moe_e, moe_expert))
+         else:
+             layers.extend(struct.unpack_from(">II", blob, 16 + i * 8) for i in range(2))
+     sizes = [length for _, length in layers]
+@@ -383,8 +389,9 @@
+ 
+ 
+ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
+-              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "") -> dict[str, Any]:
+-    groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
++              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
++              moe_shared: int = 672, moe_expert: int = 672, moe_router_gemv: bool = False) -> dict[str, Any]:
++    groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
+     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
+     real = engram == "real"
+     cfg = {"limit": RDRAM_LIMIT}
+@@ -408,7 +415,7 @@
+     cdir = source / CORE
+     (cdir / "main.c").write_bytes((ROOT / OWN / "x5v6_main.c").read_bytes())
+     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
+-    oracle = compile_oracle(source, work, f, groups, loops, moe_e)
++    oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
+     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
+     expected = {}
+     for case in cases:
+@@ -438,7 +445,7 @@
+     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
+     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
+-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
++           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
+     subprocess.run(cmd, cwd=work, env=env, check=True)
+     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
+     if not rom_path.is_file() or not elf_path.is_file():
+@@ -465,7 +472,7 @@
+     if audit.returncode:
+         raise RuntimeError("I-cache hot-set audit failed:\n" + audit.stdout + audit.stderr)
+     layout = w7.find_asset_layout(bytes(image), assets)
+-    geometry = layer_geometry(assets, groups, loops, moe_e)
++    geometry = layer_geometry(assets, groups, loops, moe_e, moe_expert)
+     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
+     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
+     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
+@@ -478,7 +485,8 @@
+                       "pi_bytes": geometry["layer_bytes_sum_per_token"] * len(inputs["prompt_ids"]), "max_dma_in_flight": 1}
+     manifest = {
+         "schema": "tensor64-x5v6-build-v1", "ffn": f, "moe_e": moe_e, "moe_route_source": "prev_token_early" if moe_e else None,
+-        "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0,
++        "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0, "moe_shared": moe_shared if moe_e else 0,
++        "moe_expert": moe_expert if moe_e else 0, "moe_router_gemv": bool(moe_router_gemv),
+         "moe_cart_bytes": geometry["cart_core_bytes"] if moe_e else 0,
+         "moe_sdram_bytes_used": len(image) if moe_e else 0, "moe_sdram_bytes_available": 64 * 1024 * 1024, "build": build, "groups": groups, "layers_per_group": 2,
+         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
+@@ -544,7 +552,10 @@
+     ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
+     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
+     ap.add_argument("--seed", type=int, default=20261019)
+-    ap.add_argument("--moe-e", type=int, choices=(0, 8, 14), default=0, help="0=dense byte-identical expected; 8 or 14=synthetic top-1 MoE")
++    ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 14), default=0, help="0=dense; 8/14 legacy, 10=A2")
++    ap.add_argument("--moe-shared", type=int, default=672)
++    ap.add_argument("--moe-expert", type=int, default=672)
++    ap.add_argument("--moe-router-gemv", action="store_true")
+     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
+     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
+                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
+@@ -552,6 +563,12 @@
+     ap.add_argument("--opt", default="", help="extra ROM compiler flags appended last, e.g. '-O3' (default: none = -O2 build)")
+     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
+     a = ap.parse_args()
++    if a.moe_e and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
++        raise ValueError("MoE FFN widths must be positive multiples of 64")
++    if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):
++        raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
++    if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
++        raise ValueError("legacy MoE-8/14 widths frozen at F672")
+     if not a.allow_dirty:
+         dirty = subprocess.check_output(["git", "status", "--porcelain", "--", OWN] + SCRIPT_FILES, cwd=ROOT, text=True).strip()
+         if dirty:
+@@ -566,12 +583,12 @@
+     builder_hashes = {"builder_script": w7.sha256(Path(__file__).read_bytes())}
+     for rel in SCRIPT_FILES[1:]:
+         builder_hashes[rel] = w7.sha256((ROOT / rel).read_bytes()) if (ROOT / rel).exists() else "absent"
+-    set_ffn_width(FFN if not a.moe_e else 704)
++    set_ffn_width(FFN if not a.moe_e else (704 if a.moe_e in (8,14) else a.moe_shared))
+     results = {}
+     for b in a.builds:
+         groups, loops = BUILDS[b]
+-        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e)
+-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt)
++        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
++        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.moe_shared, a.moe_expert, a.moe_router_gemv)
+     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
+                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
+                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
+--- a/scripts/x5v6_moe_core_patch.py
++++ b/scripts/x5v6_moe_core_patch.py
+@@ -46,7 +46,7 @@
+             const e_mat *EX = m->moe_w[layer];
+             if (!gemv_with_quant(s, be, &EX[0], &s->quant, s->gate) ||
+                 !gemv_with_quant(s, be, &EX[1], &s->quant, s->up)) return -1;
+-            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, E_F, s->ff));
++            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));
+             if (!linear(s, be, &EX[2], s->ff, s->down)) return -1;
+             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));"""
+     core = replace_one(core, marker, extra)
+--- a/benchmarks/n64/heldout_x5_v6/x5v6_main.c
++++ b/benchmarks/n64/heldout_x5_v6/x5v6_main.c
+@@ -402,7 +402,7 @@
+         const uint8_t *expert = p + layer_bytes, *e = expert;
+         for (unsigned i = 0; i < 3; ++i) {
+             e_mat *w = &m->moe_w[global_layer][i];
+-            w->rows = i < 2 ? E_F : E_D; w->cols = i < 2 ? E_D : E_F;
++            w->rows = i < 2 ? X5V6_MOE_EXPERT : E_D; w->cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+             e = expert + align64((size_t)(e - expert));
+             w->codes = e; e += (size_t)w->rows * w->cols / 2;
+             e = expert + align64((size_t)(e - expert));
+--- a/benchmarks/n64/heldout_x5_v6/host_oracle.c
++++ b/benchmarks/n64/heldout_x5_v6/host_oracle.c
+@@ -33,7 +33,7 @@
+     const uint8_t *p = moe_bank + 16 + ((size_t)layer * X5V6_MOE_E + e) * moe_record;
+     size_t o = 0;
+     for (unsigned i = 0; i < 3; ++i) {
+-        unsigned rows = i < 2 ? E_F : E_D, cols = i < 2 ? E_D : E_F;
++        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+         e_mat *w = &m->moe_w[layer][i];
+         w->rows = rows; w->cols = cols;
+         o = align64(o);
+@@ -50,7 +50,7 @@
+         return false;
+     size_t off = 0;
+     for (unsigned i = 0; i < 3; ++i) {
+-        unsigned rows = i < 2 ? E_F : E_D, cols = i < 2 ? E_D : E_F;
++        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+         off = align64(off) + (size_t)rows * cols / 2;
+         off = align64(off) + (rows / 8) * ((cols + 63) / 64) * 2;
+     }
+--- a/benchmarks/n64/heldout_x5_v6/Makefile
++++ b/benchmarks/n64/heldout_x5_v6/Makefile
+@@ -8,6 +8,8 @@
+ X5V6_R ?= 2
+ X5V6_ENGRAM_REAL ?= 0
+ X5V6_MOE_E ?= 0
++X5V6_MOE_EXPERT ?= 672
++X5V6_MOE_ROUTER_GEMV ?= 0
+ X5V6_SD_BRAM ?= 0
+ # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
+ X5V6_OPT ?=
+@@ -18,7 +20,7 @@
+ ROM_BUILD_ID ?= missing
+ N64_ROM_ELFCOMPRESS = 0
+ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
+-CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=$(X5V6_F) -DE_LOOPS_CFG=4 -DX5V6_G=$(X5V6_G) -DX5V6_R=$(X5V6_R) -DX5V6_ENGRAM_REAL=$(X5V6_ENGRAM_REAL) -DX5V6_MOE_E=$(X5V6_MOE_E) -DX5V6_SD_BRAM=$(X5V6_SD_BRAM) -DX5V6_RDRAM_LIMIT=$(X5V6_RDRAM_LIMIT) -DW7_LATCH_IN_WINDOW_ERRORS=1
++CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=$(X5V6_F) -DE_LOOPS_CFG=4 -DX5V6_G=$(X5V6_G) -DX5V6_R=$(X5V6_R) -DX5V6_ENGRAM_REAL=$(X5V6_ENGRAM_REAL) -DX5V6_MOE_E=$(X5V6_MOE_E) -DX5V6_MOE_EXPERT=$(X5V6_MOE_EXPERT) -DX5V6_MOE_ROUTER_GEMV=$(X5V6_MOE_ROUTER_GEMV) -DX5V6_SD_BRAM=$(X5V6_SD_BRAM) -DX5V6_RDRAM_LIMIT=$(X5V6_RDRAM_LIMIT) -DW7_LATCH_IN_WINDOW_ERRORS=1
+ include $(N64_INST)/include/n64.mk
+ LDFLAGS += --wrap=debug_assert_func_f
+ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off $(X5V6_OPT)
+--- a/benchmarks/n64/heldout_x5_v6/x5v6_moe.h
++++ b/benchmarks/n64/heldout_x5_v6/x5v6_moe.h
+@@ -13,11 +13,51 @@
+ #define X5V6_MOE_E 0
+ #endif
+ 
+-#if X5V6_MOE_E != 0 && X5V6_MOE_E != 8 && X5V6_MOE_E != 14
+-#error "X5V6_MOE_E must be 0, 8, or 14"
++#if X5V6_MOE_E != 0 && X5V6_MOE_E != 8 && X5V6_MOE_E != 10 && X5V6_MOE_E != 14
++#error "X5V6_MOE_E must be 0, 8, 10, or 14"
+ #endif
+ 
++#ifndef X5V6_MOE_EXPERT
++#define X5V6_MOE_EXPERT E_F
++#endif
++#ifndef X5V6_MOE_ROUTER_GEMV
++#define X5V6_MOE_ROUTER_GEMV 0
++#endif
++#ifndef X5V6_G
++#define X5V6_G 3
++#endif
++#if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
++/* Real FP32 512xE GEMV, synthetic deterministic weights. No quality claim.
++ * Resident .bss = 2G x E x 512 x sizeof(float), NOT INT8 router storage. */
++static float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512];
++static int x5v6_router_initialized;
++static void x5v6_router_init(void) {
++    if (x5v6_router_initialized) return;
++    for (unsigned l=0; l<2*X5V6_G; ++l)
++        for (unsigned e=0; e<X5V6_MOE_E; ++e)
++            for (unsigned d=0; d<512; ++d) {
++                uint32_t z=(l+1u)*0x9e3779b9u^(e+1u)*0x7feb352du^(d+1u)*0x846ca68bu;
++                z^=z>>16; z*=0x7feb352du; z^=z>>15;
++                x5v6_router_weight[l][e][d]=(float)((int)(z&1023u)-512) / 16384.0f;
++            }
++    x5v6_router_initialized=1;
++}
++#endif
+ static inline void x5v6_moe_routes(const float *x, unsigned layers, unsigned experts, uint8_t *routes) {
++#if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
++    x5v6_router_init();
++    if (layers > 2*X5V6_G || experts > X5V6_MOE_E) return;
++    for (unsigned l=0; l<layers; ++l) {
++        float best=-3.402823466e38f; unsigned arg=0;
++        for (unsigned e=0; e<experts; ++e) {
++            float sum=0.0f;
++            for (unsigned d=0; d<512; ++d) sum+=x5v6_router_weight[l][e][d]*x[d];
++            if (sum > best) { best=sum; arg=e; }
++        }
++        routes[l]=(uint8_t)arg;
++    }
++    return;
++#endif
+     /* Integer quantization of a sparse source-state projection deliberately
+      * avoids hashing raw FP32 mantissas, which would amplify sub-ULP drift. */
+     uint32_t h = 0x811c9dc5u;

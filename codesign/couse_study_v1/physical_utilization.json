@@ -1,0 +1,242 @@
+{
+  "label": "MEASURED-PHYS",
+  "note": "4-token engine-interval windows; busy percentages can overlap and must NOT be added",
+  "captures": [
+    {
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures_sol11_g5l2/20261021-131408_s1_real_g5l2/strict.json",
+      "sha256": "d72468743019a800096e2aa7446dbf0fe403fc08f84c9a94937e7f0fe2db75b1",
+      "p5_sd8_hold_steady": {
+        "window_ms": 3793.172,
+        "wall_ms_per_token": 948.501824,
+        "rdram_highwater_bytes": 8117872,
+        "engine_busy_ms_per_token": {
+          "CPU": 357.657,
+          "ISR": 0.303,
+          "PI": 886.323,
+          "RSP": 471.7,
+          "SD": 6.736
+        },
+        "engine_busy_pct_window": {
+          "CPU": 37.72,
+          "ISR": 0.03,
+          "PI": 93.47,
+          "RSP": 49.74,
+          "SD": 0.71
+        },
+        "engine_idle_ms_per_token": {
+          "CPU": 590.636,
+          "ISR": 947.99,
+          "PI": 61.97,
+          "RSP": 476.593,
+          "SD": 941.557
+        },
+        "max_pi_in_flight": 1,
+        "sd": {
+          "deadline_hits": 1,
+          "engram_ms": 26.740416,
+          "forced_jobs": 1,
+          "job_ms": 6.889834666666666,
+          "job_start_after_token_start_ms": 41.083477333333335,
+          "read_ms": [
+            1.0371413333333332,
+            0.913024,
+            0.8256853333333334,
+            0.8257066666666667,
+            0.8264106666666666,
+            0.8363093333333333,
+            0.7896106666666667,
+            0.7914026666666667
+          ],
+          "read_p50_ms": 0.8260586666666667,
+          "real": {
+            "replay": [
+              {
+                "id": 1127,
+                "k_q6_crc": "ac80f216",
+                "logits_crc": "08457e11",
+                "scales_rewritten": 5,
+                "v_q6_crc": "94b87d89",
+                "x_after_crc": "385c8b8b",
+                "x_before_crc": "b5332b97"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "1f475d6b",
+                "logits_crc": "4516cde5",
+                "scales_rewritten": 6,
+                "v_q6_crc": "9aa31a36",
+                "x_after_crc": "24ee1151",
+                "x_before_crc": "260fd327"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "8fe3c981",
+                "logits_crc": "e26f9a47",
+                "scales_rewritten": 7,
+                "v_q6_crc": "ec1f7879",
+                "x_after_crc": "7c4c3456",
+                "x_before_crc": "8c5bb3cd"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "26fa70b2",
+                "logits_crc": "ac12e994",
+                "scales_rewritten": 8,
+                "v_q6_crc": "ee06b7e6",
+                "x_after_crc": "6e47c426",
+                "x_before_crc": "f748839a"
+              }
+            ]
+          },
+          "sd_pi_wait_ms": 0.0
+        }
+      },
+      "p5_steady": {
+        "window_ms": 3725.712,
+        "wall_ms_per_token": 930.4176213333334,
+        "rdram_highwater_bytes": 8117872,
+        "engine_busy_ms_per_token": {
+          "CPU": 354.619,
+          "ISR": 0.317,
+          "PI": 886.303,
+          "RSP": 467.772,
+          "SD": 0.0
+        },
+        "engine_busy_pct_window": {
+          "CPU": 38.07,
+          "ISR": 0.03,
+          "PI": 95.16,
+          "RSP": 50.22,
+          "SD": 0.0
+        },
+        "engine_idle_ms_per_token": {
+          "CPU": 576.809,
+          "ISR": 931.111,
+          "PI": 45.125,
+          "RSP": 463.656,
+          "SD": 931.428
+        },
+        "max_pi_in_flight": 1,
+        "sd": {}
+      }
+    },
+    {
+      "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures_sol11_g5l2/20261021-132451_s2_real_g5l2/strict.json",
+      "sha256": "7fb073c49906ec10cb0992c59719994cf0ac4adb9a304504a7c3e476dd3a5b9d",
+      "p5_sd8_hold_steady": {
+        "window_ms": 3792.947,
+        "wall_ms_per_token": 948.403328,
+        "rdram_highwater_bytes": 8117872,
+        "engine_busy_ms_per_token": {
+          "CPU": 357.621,
+          "ISR": 0.252,
+          "PI": 886.297,
+          "RSP": 471.675,
+          "SD": 6.739
+        },
+        "engine_busy_pct_window": {
+          "CPU": 37.71,
+          "ISR": 0.03,
+          "PI": 93.47,
+          "RSP": 49.74,
+          "SD": 0.71
+        },
+        "engine_idle_ms_per_token": {
+          "CPU": 590.616,
+          "ISR": 947.985,
+          "PI": 61.94,
+          "RSP": 476.562,
+          "SD": 941.498
+        },
+        "max_pi_in_flight": 1,
+        "sd": {
+          "deadline_hits": 1,
+          "engram_ms": 26.735189333333334,
+          "forced_jobs": 1,
+          "job_ms": 6.874773333333334,
+          "job_start_after_token_start_ms": 41.11816533333333,
+          "read_ms": [
+            1.0320213333333332,
+            0.9001173333333333,
+            0.825664,
+            0.825664,
+            0.8263466666666667,
+            0.8358186666666667,
+            0.7933866666666667,
+            0.79136
+          ],
+          "read_p50_ms": 0.8260053333333334,
+          "real": {
+            "replay": [
+              {
+                "id": 1127,
+                "k_q6_crc": "ac80f216",
+                "logits_crc": "08457e11",
+                "scales_rewritten": 5,
+                "v_q6_crc": "94b87d89",
+                "x_after_crc": "385c8b8b",
+                "x_before_crc": "b5332b97"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "1f475d6b",
+                "logits_crc": "4516cde5",
+                "scales_rewritten": 6,
+                "v_q6_crc": "9aa31a36",
+                "x_after_crc": "24ee1151",
+                "x_before_crc": "260fd327"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "8fe3c981",
+                "logits_crc": "e26f9a47",
+                "scales_rewritten": 7,
+                "v_q6_crc": "ec1f7879",
+                "x_after_crc": "7c4c3456",
+                "x_before_crc": "8c5bb3cd"
+              },
+              {
+                "id": 4682,
+                "k_q6_crc": "26fa70b2",
+                "logits_crc": "ac12e994",
+                "scales_rewritten": 8,
+                "v_q6_crc": "ee06b7e6",
+                "x_after_crc": "6e47c426",
+                "x_before_crc": "f748839a"
+              }
+            ]
+          },
+          "sd_pi_wait_ms": 0.0
+        }
+      },
+      "p5_steady": {
+        "window_ms": 3725.583,
+        "wall_ms_per_token": 930.4300586666667,
+        "rdram_highwater_bytes": 8117872,
+        "engine_busy_ms_per_token": {
+          "CPU": 354.559,
+          "ISR": 0.306,
+          "PI": 886.279,
+          "RSP": 467.76,
+          "SD": 0.0
+        },
+        "engine_busy_pct_window": {
+          "CPU": 38.07,
+          "ISR": 0.03,
+          "PI": 95.16,
+          "RSP": 50.22,
+          "SD": 0.0
+        },
+        "engine_idle_ms_per_token": {
+          "CPU": 576.837,
+          "ISR": 931.09,
+          "PI": 45.116,
+          "RSP": 463.636,
+          "SD": 931.396
+        },
+        "max_pi_in_flight": 1,
+        "sd": {}
+      }
+    }
+  ]
+}

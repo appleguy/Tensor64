@@ -1,0 +1,72 @@
+{
+  "evidence": "SIM pre-physical",
+  "origin_main": "b5b389bce9ad3e01139aaa69ca6b539f224bd65d",
+  "probes": [
+    {
+      "case": "p5_sd8_hold_steady",
+      "prediction": {
+        "cpu_busy_ms_token_sim": "SIM gap: cpu_pass includes RSP wait, not exclusive CPU activity",
+        "pi_busy_ms_token_sim": 934.678,
+        "router_cpu_ms_token_analytic": 0,
+        "rsp_busy_ms_token_sim": "SIM gap: stage-level RSP dispatch/microcode timing needed",
+        "sd_busy_ms_token_sim": "SIM gap: policy schedules 8 SD reads, use 6.8-6.9 ms MEASURED-PHYS proxy",
+        "sd_policy": "p5_sd8_hold",
+        "sim_delta_vs_dense_ms": 2.56,
+        "sim_model": "x5v6_phase_model_v3 + cdb3_moe_predict_v1 H-CALLS/H-DMA2/H-ROUTER",
+        "sim_ms_token": 956.516,
+        "sim_uncertainty_band_ms": [
+          955.316,
+          958.516
+        ]
+      },
+      "probe": "P1_A2_top1_synthetic_router",
+      "strict": "PASS, 2 transfers per load, max one PI DMA, image <=64MiB"
+    },
+    {
+      "case": "p5_sd8_hold_steady",
+      "prediction": {
+        "cpu_busy_ms_token_sim": "SIM gap: cpu_pass includes RSP wait, not exclusive CPU activity",
+        "pi_busy_ms_token_sim": 934.678,
+        "router_cpu_ms_token_analytic": 11.907,
+        "rsp_busy_ms_token_sim": "SIM gap: stage-level RSP dispatch/microcode timing needed",
+        "sd_busy_ms_token_sim": "SIM gap: policy schedules 8 SD reads, use 6.8-6.9 ms MEASURED-PHYS proxy",
+        "sd_policy": "p5_sd8_hold",
+        "sim_delta_vs_dense_ms": 4.941,
+        "sim_model": "x5v6_phase_model_v3 + cdb3_moe_predict_v1 H-CALLS/H-DMA2/H-ROUTER",
+        "sim_ms_token": 958.898,
+        "sim_uncertainty_band_ms": [
+          957.023,
+          962.612
+        ]
+      },
+      "probe": "P2_A2_top1_cpu_router",
+      "strict": "PASS, host oracle checks all 4 timed tokens"
+    },
+    {
+      "case": "p5_sd8_hold_steady",
+      "prediction": {
+        "cpu_busy_ms_token_sim": "SIM gap: cpu_pass includes RSP wait, not exclusive CPU activity",
+        "pi_busy_ms_token_sim": 935.377,
+        "router_cpu_ms_token_analytic": 23.814,
+        "rsp_busy_ms_token_sim": "SIM gap: stage-level RSP dispatch/microcode timing needed",
+        "sd_busy_ms_token_sim": "SIM gap: policy schedules 8 SD reads, use 6.8-6.9 ms MEASURED-PHYS proxy",
+        "sd_policy": "p5_sd8_hold",
+        "sim_delta_vs_dense_ms": 9.882,
+        "sim_model": "x5v6_phase_model_v3 + cdb3_moe_predict_v1 H-CALLS/H-DMA2/H-ROUTER",
+        "sim_ms_token": 963.839,
+        "sim_uncertainty_band_ms": [
+          960.089,
+          971.268
+        ]
+      },
+      "probe": "P3_A2_top2_s704_F320_E20",
+      "strict": "Design-only probe until top-2 runtime/oracle exists"
+    }
+  ],
+  "schema": "t64-couse-frozen-probes-v1",
+  "simulator_sha256": {
+    "codesign/tools/cdb3_moe_predict_v1.py": "dbf24032226587406bc63252c0e886c0033be90eadafa2edf03d108ee8234343",
+    "codesign/tools/resource_codesign_sweep_v1.py": "714614497ca9b0282d84708abcb4b5b735ba097ad19f5383b07c71acd5478bc7",
+    "codesign/tools/x5v6_phase_model_v3.py": "c5984abf5e3d1a0165b8cc48e86ea7ce61d6d5ad12e455f13c77a3ccf0a67de1"
+  }
+}

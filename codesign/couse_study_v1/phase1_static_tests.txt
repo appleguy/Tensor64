@@ -1,0 +1,13 @@
+PHASE 1 STATIC SMOKE (HOST, no N64 build, no console)
+- origin/main pinned base: see patch_manifest.json
+- patch --batch --forward -p1 -d a2_patch_staged --input a2_cdb3moe_streaming_origin_main.patch : PASS (7 paths)
+- ast.parse applied scripts/x5v6_moe.py : PASS
+- ast.parse applied scripts/build_heldout_x5_v6.py : PASS
+- ast.parse applied scripts/x5v6_moe_core_patch.py : PASS
+- imported applied x5v6_moe.py, synth_experts_aligned(20261019,2,10,640): PASS
+- 20 expert records exactly 495,360 B, tile aligned: PASS
+- make_group and validate_group two-layer E10 F640: PASS, group size 9,920,192 B
+- make_oracle_bank E10 F640: PASS, oracle-bank size 9,907,216 B
+- cc -O2 -ffp-contract=off -DX5V6_MOE_E=10 -DX5V6_G=5 -DX5V6_MOE_ROUTER_GEMV=1: PASS
+- executable CPU-router smoke: PASS first=4, all 10 route indices <10
+NOT TESTED: built N64 ROM, full four-token oracle, strict verifier, legacy E8/E14 byte-identical images, true RDRAM linker allocations, A2 physical speed, g5 SD scheduled ROM.
