@@ -291,7 +291,7 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, mo
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}",
+    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}",
                     "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
                    check=True, cwd=ROOT)
     return out

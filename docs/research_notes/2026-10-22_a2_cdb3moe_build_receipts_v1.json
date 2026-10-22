@@ -4,6 +4,37 @@
   "analytic_image_e11_delta": 4953600,
   "frozen_probe_commit": "4cfe72b",
   "frozen_table_commit": "8dffd75",
+  "latest_r3_host_builds": [
+    {
+      "evidence_class": "HOST-BUILD (NOT MEASURED-PHYS)",
+      "expected_sha256": "eb6aa14443b5c927ff858f7d3f4abce70e5ff32b57987e9312eb2c5aa54bf428",
+      "host_four_token_oracle_pass": true,
+      "icache_alias_pass": true,
+      "icache_hotset_pass": true,
+      "locator": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_r3fixed/g5l2",
+      "name": "P1 synthetic top1",
+      "physical_sessions": 0,
+      "rdram_build_estimate_bytes": 7274592,
+      "rdram_build_estimate_margin_bytes": 1082636,
+      "rom_bytes": 60997632,
+      "rom_sha256": "db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a"
+    },
+    {
+      "evidence_class": "HOST-BUILD (NOT MEASURED-PHYS)",
+      "expected_sha256": "30ee436f0b4ee2cda75c6fa003e675eb1819e37f0c2260c20e3f075b6944acf8",
+      "host_four_token_oracle_pass": true,
+      "icache_alias_pass": true,
+      "icache_hotset_pass": true,
+      "locator": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_r3fixed/g5l2",
+      "name": "P2 FP32 router top1",
+      "physical_sessions": 0,
+      "rdram_build_estimate_bytes": 7479392,
+      "rdram_build_estimate_margin_bytes": 877836,
+      "rom_bytes": 60997632,
+      "rom_sha256": "346d77602a3bb3e7e900588b4ca89373d62d206b0f32d2f2a49943e63d090218"
+    }
+  ],
+  "legacy_r3_gate_path": "docs/research_notes/2026-10-22_a2_cdb3moe_r3_legacy_compare_v1.json",
   "records": [
     {
       "evidence": "HOST-BUILD (NOT MEASURED-PHYS)",
@@ -128,5 +159,5 @@
   ],
   "schema": "tensor64-a2-cdb3moe-prephysical-builds-v1",
   "source_worktree": "agent/a2-cdb3moe",
-  "state": "prephysical-r3-blocked"
+  "state": "r3_pass_final_a2_builds_host_only"
 }

@@ -32,3 +32,15 @@ For `p5_sd8_hold_steady`, P1 **956.52 ms/token** SIM band [955.32, 958.52] and P
 R3 passed against current main. Rebuild both variants at final source SHA, run 3 strict `sc64_session` sessions per variant under `sc64_reserve --who chatgpt-fbea`, keep all failed runs, park/release, score without refitting. All raw captures must go under `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/`.
 
 **No A2 physical session or physical score exists yet.**
+
+
+## R3 accepted increment: final A2 host-build receipts (HOST-BUILD)
+
+Against the clean isolated worktree after the R3 fix, final P1 and P2 generated full four-token oracles and passed the I-cache alias/hotset gates. The reference and modified legacy builders were compared with equal-length absolute paths and classify_binary_rom; **all five expected.json byte-identical and all five ROMs strictly classified**.
+
+| Variant | HOST-BUILD ROM SHA-256 | Image B | RDRAM conservative receipt estimate B |
+|---|---|---:|---:|
+| P1 synthetic E10 | `db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a` | 60,997,632 | 7,274,592 |
+| P2 FP32 E10 | `346d77602a3bb3e7e900588b4ca89373d62d206b0f32d2f2a49943e63d090218` | 60,997,632 | 7,479,392 |
+
+The 8,357,228 B memory cutoff must be applied to **MEASURED-PHYS** `strict.json` case high-water during each physical run; these build estimates alone cannot establish physical RAM feasibility. The frozen P1/P2 SIM times remain unchanged. **There are zero physical sessions and no physical performance scores** in this increment. Next work is the reserved 3+3 strict physical sessions, followed by per-session RAM/high-water, timing and frozen-table scoring, with parked and released SC64.
