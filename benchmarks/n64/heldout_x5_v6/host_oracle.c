@@ -24,6 +24,18 @@ static uint8_t *read_file(const char *path, size_t *n) {
 #if X5V6_MOE_E
 static uint8_t *moe_bank;
 static size_t moe_bytes, moe_record;
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+static uint8_t host_routes[E_CTX][2 * X5V6_G];
+static int32_t host_margins[E_CTX][2 * X5V6_G];
+static void host_routes_ready(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n) {
+    (void)ctx;
+    if (next_pos >= E_CTX || n != 2 * X5V6_G) return;
+    for (unsigned layer=0; layer<n; ++layer) {
+        host_routes[next_pos][layer]=routes[layer];
+        host_margins[next_pos][layer]=x5v6_router_margin_units[layer];
+    }
+}
+#endif
 static size_t align64(size_t n) { return (n + 63u) & ~(size_t)63u; }
 static bool select_expert(void *unused, e_model *m, void *vs, unsigned layer) {
     e_state *s = vs;
@@ -70,6 +82,9 @@ int main(int argc, char **argv) {
     if (!load_experts(argv[3], m.n_layers)) return 8;
     e_backend be = e_cpu_backend;
     be.moe_select = select_expert;
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+    be.moe_routes_ready = host_routes_ready;
+#endif
 #else
     const e_backend be = e_cpu_backend;
 #endif
@@ -86,6 +101,15 @@ int main(int argc, char **argv) {
     /* Timed steady-state window positions 124..127 with logits */
     for (unsigned i = 124; i < 128; ++i) {
         unsigned id = ((unsigned)ids[2*i] << 8) | ids[2*i+1];
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+        fprintf(stderr,"HOST,X5_A2_ROUTE,pos=%u,routes=",i);
+        for (unsigned layer=0;layer<2*X5V6_G;++layer)
+            fprintf(stderr,layer?",%u":"%u",(unsigned)host_routes[i][layer]);
+        fprintf(stderr,",margin_units=");
+        for (unsigned layer=0;layer<2*X5V6_G;++layer)
+            fprintf(stderr,layer?",%ld":"%ld",(long)host_margins[i][layer]);
+        fprintf(stderr,"\n");
+#endif
         token = e_step(&m, &s, &be, id, true);
         if (token < 0) return 6;
         printf("%u %08x\n", (unsigned)token, e_crc32_be_floats(s.logits, E_VOCAB));

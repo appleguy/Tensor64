@@ -1,0 +1,31 @@
+{
+  "assumed_cpu_clock_hz": 93750000,
+  "assumed_cycles_per_quantized_input": 64,
+  "assumed_exposed_wall_fraction": 1.0,
+  "evidence_class": "SIM/ANALYTIC sensitivity ONLY (not MEASURED-PHYS)",
+  "extra_cpu_ms_token_analytic": 0.349525,
+  "important_warning": "64 cycles/quantization is an uncalibrated ANALYTIC assumption, not a measured VR4300 bound; the original frozen P2 SIM is retained unchanged. Added work could be hidden by PI or exceed this assumed delay. Do not refit from existing captures.",
+  "new_cpu_route_work": "one clamped lrintf/float conversion per 512-component x before 10xE router FP32 GEMV, then top-two margins",
+  "new_frozen_p2_sim_ms_token": 959.247525,
+  "new_host_rom_sha256": "f0df2f4832a79de347a2dc857286dc9cce97be05ce90145553c286516243b348",
+  "new_uncertainty_band_ms_token": [
+    957.023,
+    962.961525
+  ],
+  "no_physical_run_performed": true,
+  "original_frozen_probe": "codesign/couse_study_v1/frozen_probes.json P2_A2_top1_cpu_router",
+  "original_frozen_probe_sha256": "75c67fdce27998ffa96ab5ba7ed09ab10104119383c884fc8a4792b5f66b0c13",
+  "original_source_sim_8dffd75_point_ms_token": 958.898,
+  "original_source_sim_band_ms_token": [
+    957.023,
+    962.612
+  ],
+  "quantized_inputs_per_token": 512,
+  "schema": "tensor64-a2-p2-quant-router-sim-freeze-v1",
+  "sensitivity_extra_cpu_ms_token_16_64_128cycles": [
+    0.087381,
+    0.349525,
+    0.699051
+  ],
+  "status": "pre-repeat-P2 physical, uncalibrated"
+}

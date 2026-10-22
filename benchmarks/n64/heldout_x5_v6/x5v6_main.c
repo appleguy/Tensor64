@@ -80,6 +80,9 @@ typedef struct {
     volatile uint8_t route_ready[E_CTX];
     uint8_t slot_route[RING_SLOTS];
 #endif
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+    int32_t route_margin_units[E_CTX][LOADS_PER_STEP];
+#endif
     sched_policy policy;
     size_t slot_bytes, cpu_off;
     ring_sched ring;                       /* RING control only; P5 uses chain.ring */
@@ -1134,6 +1137,10 @@ static void moe_routes_ready(void *ctx, unsigned next_pos, const uint8_t *routes
     for (unsigned i = 0; i < n; ++i) s->routes[next_pos][i] = routes[i];
     s->route_ready[next_pos] = 1;
     enable_interrupts();
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+    for (unsigned i=0; i<n; ++i)
+        s->route_margin_units[next_pos][i] = x5v6_router_margin_units[i];
+#endif
 }
 #endif
 static e_backend rsp_backend = {
@@ -1407,6 +1414,26 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         tok_crc[j] = e_crc32_be_floats(lptr, E_VOCAB);
     }
 
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+    /* Guest USB evidence after all four timed windows, before the failure gate.
+     * Even a decode_mismatch preserves its per-layer route and margin receipts. */
+    for (unsigned j = 0; j < num_timed; ++j) {
+        unsigned pos = first_timed_pos + j;
+        char route_line[480];
+        int n=snprintf(route_line,sizeof(route_line),
+                       "T64BENCH,X5_A2_ROUTE,case=%s,rep=%u,j=%u,pos=%u,routes=",
+                       name,rep,j,pos);
+        for (unsigned layer=0; layer<LOADS_PER_STEP; ++layer)
+            n+=snprintf(route_line+n,sizeof(route_line)-(size_t)n,
+                        layer?",%u":"%u",(unsigned)stream.routes[pos][layer]);
+        n+=snprintf(route_line+n,sizeof(route_line)-(size_t)n,",margin_units=");
+        for (unsigned layer=0; layer<LOADS_PER_STEP; ++layer)
+            n+=snprintf(route_line+n,sizeof(route_line)-(size_t)n,
+                        layer?",%ld":"%ld",(long)stream.route_margin_units[pos][layer]);
+        if (n>0 && (size_t)n+2<=sizeof(route_line))
+            debugf("%s\n",route_line);
+    }
+#endif
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned exp_id = 0; uint32_t exp_crc = 0;
         if (X5V6_ENGRAM_REAL && sd) {   /* card-dependent: ids and logits CRCs go to the log (E2E_TOK); the host replay judges them */

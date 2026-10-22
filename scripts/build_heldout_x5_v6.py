@@ -316,6 +316,8 @@ def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: 
     if moe_bank is not None:
         bp = d / "moe_experts.bin"; bp.write_bytes(moe_bank); argv.append(str(bp))
     cp = subprocess.run(argv, check=True, capture_output=True, text=True)
+    if cp.stderr and moe_bank is not None:
+        (d / "host_route_diagnostics.txt").write_text(cp.stderr)
     lines = [line.strip().split() for line in cp.stdout.strip().splitlines() if line.strip()]
     if len(lines) != 4:
         raise ValueError(f"host oracle returned {len(lines)} lines, expected 4: {cp.stdout!r}")
@@ -403,9 +405,9 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False) -> bytes:
     if vi_off:
         return raw.encode()
     if not a2:
-        out_a2, n_a2 = re.subn(r"(?m)^#if X5V6_A2\n.*?^#endif\n", "", raw, flags=re.DOTALL|re.MULTILINE)
-        if n_a2 != 2:
-            raise ValueError(f"expected exactly two opt-in A2 regions, found {n_a2}")
+        out_a2, n_a2 = re.subn(r"(?m)^#if X5V6_A2(?: && X5V6_MOE_ROUTER_GEMV)?\n.*?^#endif\n", "", raw, flags=re.DOTALL|re.MULTILINE)
+        if n_a2 != 5:
+            raise ValueError(f"expected exactly five opt-in A2 regions, found {n_a2}")
         raw=out_a2
     pat=r"(?m)^#if X5V6_VI_OFF\n.*?^#endif\n"
     out,n=re.subn(pat,"",raw,flags=re.DOTALL|re.MULTILINE)

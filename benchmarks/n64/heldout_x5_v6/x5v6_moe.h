@@ -35,6 +35,12 @@
  * Resident .bss = 2G x E x 512 x sizeof(float), NOT INT8 router storage. */
 extern float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512];
 extern int x5v6_router_initialized;
+extern int32_t x5v6_router_margin_units[2 * X5V6_G];
+/* Bin = 1/16 of a hidden-state unit. Bound |q| <= 63 guarantees every
+ * FP32 multiply/add is exact: |sum numerator| <= 512*512*63 < 2^24.
+ * Weights are exact integer / 16384. No FMA, no host/guest accumulation drift. */
+#define X5V6_ROUTER_Q_SCALE 16.0f
+#define X5V6_ROUTER_Q_BOUND 63
 static void x5v6_router_init(void) {
     if (x5v6_router_initialized) return;
     for (unsigned l=0; l<2*X5V6_G; ++l)
@@ -53,14 +59,26 @@ static inline void x5v6_router_init(void) {}
 static inline bool x5v6_moe_routes(const float *x, unsigned layers, unsigned experts, uint8_t *routes) {
 #if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
     if (!x5v6_router_initialized || layers > 2*X5V6_G || experts != X5V6_MOE_E || !routes || !x) return false;
+    float qx[512];
+    for (unsigned d=0; d<512; ++d) {
+        if (!isfinite(x[d])) return false;
+        float scaled=x[d] * X5V6_ROUTER_Q_SCALE;
+        long q=scaled >= X5V6_ROUTER_Q_BOUND ? X5V6_ROUTER_Q_BOUND
+               : scaled <= -X5V6_ROUTER_Q_BOUND ? -X5V6_ROUTER_Q_BOUND
+               : lrintf(scaled); /* clamp BEFORE conversion: long is 32-bit on N64 */
+        qx[d]=(float)q;
+    }
     for (unsigned l=0; l<layers; ++l) {
-        float best=-3.402823466e38f; unsigned arg=0;
+        float best=-3.402823466e38f, second=-3.402823466e38f;
+        unsigned arg=0;
         for (unsigned e=0; e<experts; ++e) {
             float sum=0.0f;
-            for (unsigned d=0; d<512; ++d) sum+=x5v6_router_weight[l][e][d]*x[d];
-            if (sum > best) { best=sum; arg=e; }
+            for (unsigned d=0; d<512; ++d) sum+=x5v6_router_weight[l][e][d]*qx[d];
+            if (sum > best) { second=best; best=sum; arg=e; }
+            else if (sum > second) second=sum;
         }
         routes[l]=(uint8_t)arg;
+        x5v6_router_margin_units[l]=experts>=2 ? (int32_t)lrintf((best-second)*16384.0f) : 0;
     }
     return true;
 #endif

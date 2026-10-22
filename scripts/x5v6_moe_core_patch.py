@@ -23,7 +23,8 @@ def patch(header: str, core: str, a2: bool = False) -> tuple[str, str]:
                            '#if X5V6_MOE_E == 10 && X5V6_MOE_ROUTER_GEMV\n'
                            'float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512];\n'
                            'int x5v6_router_initialized;\n'
-                           '#endif')
+                       'int32_t x5v6_router_margin_units[2 * X5V6_G];\n'
+                       '#endif')
     core = replace_one(core,
                        "sz[e + 1] != w->rows * w->cols / 256",
                        "sz[e + 1] != (w->rows / 8) * ((w->cols + 63) / 64) * 2")
