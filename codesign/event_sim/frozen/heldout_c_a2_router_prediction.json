@@ -1,0 +1,535 @@
+{
+  "allowlisted_inputs_only": {
+    "P1G_sessions": [
+      "20261022T162608Z_P1gap_r1",
+      "20261022T164259Z_P1gap_r2",
+      "20261022T165018Z_P1gap_r3",
+      "20261022T173131Z_P1gap_r4",
+      "20261022T180050Z_P1gap_r5"
+    ],
+    "P2G_sessions": [
+      "20261022T161845Z_P2gap_r1",
+      "20261022T163536Z_P2gap_r2",
+      "20261022T165736Z_P2gap_r3"
+    ],
+    "cases": [
+      "p5_steady",
+      "p5_sd8_hold_steady"
+    ],
+    "input_sha256": {
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_sd8_hold_steady.csv": "60352207736b9502622cf1a724df0be8feb13a569046ada23e292ff1eec21635",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_steady.csv": "8a1812c87f0045335bcba033bc8fa227a48f57ac6cfbe0ef4a719c7b7900c2d6",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_sd8_hold_steady.csv": "82fbed95b379c40d7fb9ea3a9f01da9f43160e2c62285c61b247040a51d71fa2",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_steady.csv": "297b65bc0cd1127c17f5f4fb167bee3e091820ee77249852403d258c9b3bde09",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_sd8_hold_steady.csv": "3bfaf843fdfe2ae38558517ad3969bb5c8e7e6e49d7c6b6ab0d72c833a7a12b3",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_steady.csv": "0d4352ad9dae9751119934869e5247fdfe5bc8af2790d13292000cd3bc6b25a8",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_sd8_hold_steady.csv": "69d49e856df65df341bbaccf0b026a4f6d75a4f5d31df1b03ebf948e439f55ea",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_steady.csv": "1838638d47314404fac34441ba7c77cc15132e4593972c6e6f84bc3ebbd42ac0",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_sd8_hold_steady.csv": "1f383422b0fd7c026c9a0bdbe956d34ffa6ca9b782fdcc50ebf0b7a83876e971",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_steady.csv": "a7a1b7a4f3da672d0691efd04dc97fc3363cea4a8777a2139ce17023c60b8736",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_sd8_hold_steady.csv": "d906a62cc5a7b24946920879c40b76efe7ee8d0d10ec74424e27c49e7458b2fa",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_steady.csv": "a70d20bb4f0a8c2e1bc82f83d9707cff82ee4a235674e340c6def1f471312f1f",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4/trace/p5_sd8_hold_steady.csv": "205f78c102b4b024f83f4e34ade352c15482075140c5a446a8ecf5a7fe2d9e5a",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173131Z_P1gap_r4/trace/p5_steady.csv": "45b1d5f6ab790f4b82bf25e6db1b0340ea36d34c26f32c591dc84cf2c2731ade",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5/trace/p5_sd8_hold_steady.csv": "bf0a4dda215cadacc789c0e9ec862c36184d25ad867353ddae233eb6b51a79e6",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T180050Z_P1gap_r5/trace/p5_steady.csv": "5271ba3f38e3cf8a34e1603605ba3b9f086967c8939f83aee626c7a6df9ad439"
+    }
+  },
+  "calibration_mode": "P1G hold/steady r1-r5 for all non-router durations; P2G hold/steady r1-r3 only for 4 program-order router block increments; hold-specific median calibrated for hold prediction",
+  "in_sample_gate": {
+    "p5_sd8_hold_steady": {
+      "max_relative_error": 1.7611062004361844e-05,
+      "measured_phys_ms": [
+        956.3845546666666,
+        956.3911466666667,
+        956.395648,
+        956.3685973333334,
+        956.3811413333333
+      ],
+      "pass_le_0p5pct": true,
+      "sim_ms": 956.38544
+    },
+    "p5_steady": {
+      "max_relative_error": 0.00010915735264280071,
+      "measured_phys_ms": [
+        936.127872,
+        936.1651626666667,
+        936.0432213333333,
+        936.1645653333334,
+        936.1147093333333
+      ],
+      "pass_le_0p5pct": true,
+      "sim_ms": 936.1453973333333
+    }
+  },
+  "kind": "tensor64:event_sim:v1:heldout_C_source_calibrated_frozen",
+  "label": "SIM PRE-REGISTERED, before reading P3/P3p captures or physical results note",
+  "limits": [
+    "P2G block scalar calibrated from hold-case per-token stage seam; no directly observed individual 128-element chunk durations",
+    "PI idle reported as held load L1 completion to load L2 issue after the token-boundary preload, not last-load-to-next-load tiny ISR gap",
+    "No I-cache/layout input; P3 and P3p must freeze identical predictions",
+    "No P3 or P3p trace or measured-result note read during freeze",
+    "Simulated router work occurring under a PI fence may consume ISR preemptions but cannot reduce PI busy time"
+  ],
+  "model_commit_before_freeze": "3f6a2ffd6728ac82b29db18e21eea6433ef098c0",
+  "policy_model": "P2G one FP32 512x10 CPU router block at g0r0l0; P3/P3p 400 128-element chunks during PI fence poll while held, per-layer 40-chunk route issuance gate, token_end forced remainder; P3p text pad differs from P3 code layout",
+  "prediction": {
+    "P1G_hold_ms": 956.38544,
+    "P1G_hold_sensitivity_band_ms": [
+      956.2829333333334,
+      956.5787946666667
+    ],
+    "P2G_delta_sensitivity_band_ms": [
+      13.393440000000055,
+      13.606581333333338
+    ],
+    "P2G_hold_ms": 969.8852586666667,
+    "P2G_minus_P1G_ms_SEMI_HELD_OUT": 13.49981866666667,
+    "P3_hold_ms_NO_LAYOUT_MODEL": 956.38544,
+    "P3_minus_P1G_ms_NO_LAYOUT_MODEL": 0.0,
+    "P3p_delta_sensitivity_band_ms": [
+      -0.10217599999998583,
+      0.10217599999998583
+    ],
+    "P3p_hold_ms": 956.38544,
+    "P3p_minus_P1G_ms_HELD_OUT": 0.0,
+    "band_method": "15 P1G/P2G calibration-session combinations min/max, expanded by largest P1G in-sample SIM wall residual. Not a statistical CI.",
+    "cases": {
+      "P1G": {
+        "pi_idle_gap_mean_ms": 22.844853333333333,
+        "pi_idle_token_boundary_gap_ms": [
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.731861333333335,
+            "held_l1_pi_done_relative_token_ms": 26.779925333333335,
+            "l2_pi_issue_relative_token_ms": 49.511786666666666,
+            "token": 1
+          },
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.957845333333335,
+            "held_l1_pi_done_relative_token_ms": 26.613184,
+            "l2_pi_issue_relative_token_ms": 49.571029333333335,
+            "token": 2
+          }
+        ],
+        "router": null,
+        "sim_hold_ms": 956.38544
+      },
+      "P2G": {
+        "pi_idle_gap_mean_ms": 36.344672,
+        "pi_idle_token_boundary_gap_ms": [
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 36.23168,
+            "held_l1_pi_done_relative_token_ms": 26.779925333333335,
+            "l2_pi_issue_relative_token_ms": 63.011605333333335,
+            "token": 1
+          },
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 36.457664,
+            "held_l1_pi_done_relative_token_ms": 26.613184,
+            "l2_pi_issue_relative_token_ms": 63.070848,
+            "token": 2
+          }
+        ],
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 1,
+              "start_from_token_ms": 31.035648,
+              "started_by_token": 0,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 30.882197333333334,
+              "started_by_token": 1,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.944725333333334,
+              "started_by_token": 2,
+              "wait_chunks": 0
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 31.101525333333335,
+              "started_by_token": 3,
+              "wait_chunks": 0
+            }
+          ],
+          "placement": "block",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [
+            [
+              0,
+              1454796,
+              2087600
+            ],
+            [
+              1,
+              46906638,
+              47539442
+            ],
+            [
+              2,
+              92369018,
+              93001822
+            ],
+            [
+              3,
+              137843662,
+              138476466
+            ]
+          ],
+          "router_fence_wait_ticks": 0,
+          "router_forced_ticks": 0
+        },
+        "sim_hold_ms": 969.8852586666667
+      },
+      "P3": {
+        "layout_effect": "UNMODELED: same prediction and router event placement as P3p",
+        "pi_idle_gap_mean_ms": 22.844853333333333,
+        "pi_idle_token_boundary_gap_ms": [
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.731861333333335,
+            "held_l1_pi_done_relative_token_ms": 26.779925333333335,
+            "l2_pi_issue_relative_token_ms": 49.511786666666666,
+            "token": 1
+          },
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.957845333333335,
+            "held_l1_pi_done_relative_token_ms": 26.613184,
+            "l2_pi_issue_relative_token_ms": 49.571029333333335,
+            "token": 2
+          }
+        ],
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 1,
+              "start_from_token_ms": 31.035648,
+              "started_by_token": 0,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 30.882197333333334,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.944725333333334,
+              "started_by_token": 2,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 31.101525333333335,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 2531216,
+          "router_forced_ticks": 0
+        },
+        "sim_hold_ms": 956.38544
+      },
+      "P3p": {
+        "pi_idle_gap_mean_ms": 22.844853333333333,
+        "pi_idle_token_boundary_gap_ms": [
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.731861333333335,
+            "held_l1_pi_done_relative_token_ms": 26.779925333333335,
+            "l2_pi_issue_relative_token_ms": 49.511786666666666,
+            "token": 1
+          },
+          {
+            "held_l1_done_to_l2_issue_pi_idle_ms": 22.957845333333335,
+            "held_l1_pi_done_relative_token_ms": 26.613184,
+            "l2_pi_issue_relative_token_ms": 49.571029333333335,
+            "token": 2
+          }
+        ],
+        "router": {
+          "chunks_per_layer": 40,
+          "chunks_per_token": 400,
+          "jobs_started": 4,
+          "per_token_chunks": [
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 1,
+              "start_from_token_ms": 31.035648,
+              "started_by_token": 0,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 2,
+              "start_from_token_ms": 30.882197333333334,
+              "started_by_token": 1,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 3,
+              "start_from_token_ms": 30.944725333333334,
+              "started_by_token": 2,
+              "wait_chunks": 400
+            },
+            {
+              "completed_chunks": 400,
+              "forced_chunks": 0,
+              "next_route_token": 4,
+              "start_from_token_ms": 31.101525333333335,
+              "started_by_token": 3,
+              "wait_chunks": 400
+            }
+          ],
+          "placement": "defer",
+          "route_issue_gate": "next_token load group*2+layer cannot issue before its 40 chunk layer route finalizes",
+          "router_block_spans_ticks": [],
+          "router_fence_wait_ticks": 2531216,
+          "router_forced_ticks": 0
+        },
+        "sim_hold_ms": 956.38544
+      }
+    }
+  },
+  "router_calibration": {
+    "hold": {
+      "anchor_indices": [
+        151,
+        3664,
+        7177,
+        10690
+      ],
+      "chunk_count": 400,
+      "chunk_remainder_ticks": 4,
+      "chunk_rule": "400 equal-sized FP32 dot-product chunks; distribute measured P2G-P1G CPU-block ticks uniformly with integer remainder (includes non-dot setup, not individually observable)",
+      "chunk_ticks": 1582,
+      "per_layer_chunks": 40,
+      "per_token_extra_ticks": [
+        632412,
+        632452,
+        633155,
+        634533
+      ],
+      "router_ticks_median": 632804
+    },
+    "steady_cross_check": {
+      "anchor_indices": [
+        151,
+        3650,
+        7149,
+        10648
+      ],
+      "chunk_count": 400,
+      "chunk_remainder_ticks": 150,
+      "chunk_rule": "400 equal-sized FP32 dot-product chunks; distribute measured P2G-P1G CPU-block ticks uniformly with integer remainder (includes non-dot setup, not individually observable)",
+      "chunk_ticks": 1594,
+      "per_layer_chunks": 40,
+      "per_token_extra_ticks": [
+        636198,
+        637942,
+        637558,
+        639788
+      ],
+      "router_ticks_median": 637750
+    },
+    "weight_placement_assumption": "P2G-P1G excess CPU block is divided equally by 400 fixed 128-element dot chunks, with exact integer remainder; setup+per-layer overhead is not separately observable in allowed traces. No case-specific timing knobs."
+  },
+  "source_snapshots": {
+    "P1G": {
+      "build_flags": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_gap_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_gap_v1/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2moe10f704098ef6df4c878b9ea0",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=0",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=0",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "all",
+        "-O2",
+        "-fno-fast-math",
+        "-ffp-contract=off",
+        "N64_ROM_ELFCOMPRESS=0",
+        "-DE_F_CFG=704",
+        "-DE_LOOPS_CFG=4",
+        "-DX5V6_G=5",
+        "-DX5V6_R=2",
+        "-DX5V6_MOE_E=10",
+        "-DX5V6_RDRAM_LIMIT=8357228",
+        "-DX5V6_SD_BRAM=0"
+      ],
+      "main_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_gap_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/x5v6_main.c",
+      "main_sha256": "96bf1133283211ad6ccc16135e7c84f1c768061f3f50f58ab63b88ce7166153f",
+      "manifest_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_gap_v1/g5l2/manifest.json",
+      "manifest_sha256": "ac3d857e2c195a777bf22c4ca6ae5c7f629788c6f377ee748249e281c1219b21",
+      "rom_sha256": "55bc4288818002b843ec1851b15fccfeae02bc1100448b0c83e83e9b8d54b2f3",
+      "router_header_sha256": null
+    },
+    "P2G": {
+      "build_flags": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_gap_v2/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_gap_v2/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2moe10f7046acf70ebcb58a784b3",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=0",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=1",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "all",
+        "-O2",
+        "-fno-fast-math",
+        "-ffp-contract=off",
+        "N64_ROM_ELFCOMPRESS=0",
+        "-DE_F_CFG=704",
+        "-DE_LOOPS_CFG=4",
+        "-DX5V6_G=5",
+        "-DX5V6_R=2",
+        "-DX5V6_MOE_E=10",
+        "-DX5V6_RDRAM_LIMIT=8357228",
+        "-DX5V6_SD_BRAM=0"
+      ],
+      "main_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_gap_v2/g5l2/source/benchmarks/n64/e2e_decoder_v1/x5v6_main.c",
+      "main_sha256": "96bf1133283211ad6ccc16135e7c84f1c768061f3f50f58ab63b88ce7166153f",
+      "manifest_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_gap_v2/g5l2/manifest.json",
+      "manifest_sha256": "928685d39fa419192d5ad7d070a08f8e5e6aa8d41bd42ec5ecb4977fb27a940a",
+      "rom_sha256": "100c0a3f2a7adb2529e97532aaf1f64961a5ced55e5a8cfc7b13890226e6b3ea",
+      "router_header_sha256": null
+    },
+    "P3": {
+      "build_flags": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3_defer_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3_defer_v1/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2moe10f70457c88e63fef23da19c",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=0",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=1",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "X5V6_A2_ROUTER_DEFER=1",
+        "all",
+        "-O2",
+        "-fno-fast-math",
+        "-ffp-contract=off",
+        "N64_ROM_ELFCOMPRESS=0",
+        "-DE_F_CFG=704",
+        "-DE_LOOPS_CFG=4",
+        "-DX5V6_G=5",
+        "-DX5V6_R=2",
+        "-DX5V6_MOE_E=10",
+        "-DX5V6_RDRAM_LIMIT=8357228",
+        "-DX5V6_SD_BRAM=0"
+      ],
+      "main_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3_defer_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/x5v6_main.c",
+      "main_sha256": "25725e2e88fe648377c4d805f05652b42f535f0f4f3592eaa8531e91b18acae6",
+      "manifest_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3_defer_v1/g5l2/manifest.json",
+      "manifest_sha256": "55befc922f6e0e8daea52cf6f7373ee3cd5441c96a256180e8125f53635dae6e",
+      "rom_sha256": "b173a03489fd20b5a7c455a589dbf39a08e1346802b1de0803399f5ab5689707",
+      "router_header_sha256": "8a90f672e2c279a4c89a2985747ac526ffbc674e1fe31d056784514ac91bbfad"
+    },
+    "P3p": {
+      "build_flags": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3p_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3p_v1/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2moe10f704bffcfdd388e816603f",
+        "X5V6_F=704",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=0",
+        "X5V6_MOE_E=10",
+        "X5V6_MOE_EXPERT=640",
+        "X5V6_MOE_ROUTER_GEMV=1",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_A2=1",
+        "X5V6_TEXT_PAD=12288",
+        "X5V6_A2_ROUTER_DEFER=1",
+        "all",
+        "-O2",
+        "-fno-fast-math",
+        "-ffp-contract=off",
+        "N64_ROM_ELFCOMPRESS=0",
+        "-DE_F_CFG=704",
+        "-DE_LOOPS_CFG=4",
+        "-DX5V6_G=5",
+        "-DX5V6_R=2",
+        "-DX5V6_MOE_E=10",
+        "-DX5V6_RDRAM_LIMIT=8357228",
+        "-DX5V6_SD_BRAM=0"
+      ],
+      "main_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3p_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/x5v6_main.c",
+      "main_sha256": "25725e2e88fe648377c4d805f05652b42f535f0f4f3592eaa8531e91b18acae6",
+      "manifest_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p3p_v1/g5l2/manifest.json",
+      "manifest_sha256": "e6ccda7683e9201a74e6b2ad294b0f76be2b313788c3fc8aea5daa1f04ba2dcd",
+      "rom_sha256": "560002b622904b7d70f75fa217c0fd7494da30f17186d393e586a7b349cf8aca",
+      "router_header_sha256": "0400d7791a5872f005765d8d495c68f044172339ff925083fceb9f73e42357f5"
+    }
+  }
+}
