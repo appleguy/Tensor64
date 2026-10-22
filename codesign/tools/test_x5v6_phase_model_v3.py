@@ -240,3 +240,18 @@ def test_sd_check_g5_real_knife_edge_and_stage_rule_removes_it():
     cb2, st2 = (_sched(5, sd_check_rule=r, **early)["wall_period_ms"] for r in ("rsp_callbacks", "stage_boundaries"))
     assert abs(cb2 - st2) < 0.6
     assert t["rsp_callbacks_ms"][-1] < t["pass0_end_ms"]
+
+
+def test_sd_check_cpu_scale_explains_g5_late_branch_and_keeps_g3_g4():
+    # RETRO (mechanism found in the same CDB3 g5l2 traces, no parameter refit): check points are CPU events. Mapped by
+    # SIM/measured pass-0 end, the late check lands 0.43 ms before the forced pass-0-end job, as measured (40.567 vs 40.995).
+    # MEASURED-PHYS sched - hold from wall medians: -0.489 ms (n=3 strict, 2026-10-22_cdb3_g5l2_sched_physical_results_v1.md).
+    late = {"sd_job_ms": 6.741, "l1_shift_ms": 1.194}
+    hold = M.simulate(W, "p5_sd8_hold", "steady", {"steady_gap_ms": M.STEADY_GAP_MS, "sd_job_ms": 6.741}, None, 5, 2)["wall_period_ms"]
+    cpu = _sched(5, sd_check_rule="rsp_callbacks", sd_check_map="cpu_scale", **late)["wall_period_ms"]
+    old = _sched(5, sd_check_rule="rsp_callbacks", **late)["wall_period_ms"]
+    assert abs((cpu - hold) - (-0.489)) < 0.1 and (old - hold) < -1.5
+    for g, name in ((3, "g3l2"), (4, "g4l2")):
+        job = M.sd_check_table(name)["hold_job_ms"]["median"]
+        a, b = (_sched(g, sd_check_rule="rsp_callbacks", sd_job_ms=job, sd_check_map=m)["wall_period_ms"] for m in ("l1_shift", "cpu_scale"))
+        assert abs(a - b) < 0.05

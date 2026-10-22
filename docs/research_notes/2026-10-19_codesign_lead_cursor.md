@@ -105,7 +105,7 @@ Goal (232a phase 2 + job C review + x5v6 SIM recal) KEPT at #97. Status of its 3
     g5l2 VI-off sessions scored vs cdb3_vi_blank_prediction. WAIT on state/zd/20261021-230704-232a/turn-7.result.md (one bg wait).
 NEXT: (a) on turn-7 result: review new commits, check strict.json PASS files + scores vs a90e5385, results note on the branch, then
 merge agent/graphics-interleave into main (rebase/ff), `git worktree remove` + delete branch -> goal item 1; (b) send job C phase 2
--> goal item 2 complete; (c) SIM: apply tmp/t64-codesign/simfix_cpumap/cpu_scale.diff as opt-in `sd_check_map='cpu_scale'`
+-> goal item 2 complete; (c) DONE 04:5x (commit below, 60/60 tests): opt-in `sd_check_map='cpu_scale'`
 (check points = CPU events mapped by SIM/measured pass-0 end; l1_shift delays only the held PI completion) + tests; retro g5l2
 late sched-hold -0.454 SIM vs -0.489 MEASURED-PHYS (was -2.084 / frozen point -1.459); g3l2/g4l2 unchanged; label RETRO;
 (d) zd followup reported send_failed falsely on turns 6 + 7 (page user count stuck at 5): tell zagent-lead in the next batched note;

@@ -530,6 +530,9 @@ DEFAULT_OPT = {
     "sd_check_rule": "v3_fixed",   # p5_sd8_sched: 'v3_fixed' (frozen d6bc9b1), 'rsp_callbacks', 'stage_boundaries'
     "sd_check_table": None,    # check-point table name (default SD_CHECK_TABLE_BY_G[G])
     "l1_shift_ms": 0.0,        # move the check points earlier by this much = the held PI completion later (knife-edge sweep)
+    "sd_check_map": "l1_shift",  # 'l1_shift' (02bf3f1): checks at TOKEN_BEG + c - l1_shift. 'cpu_scale' (CDB3 g5l2 console
+                                 # 2026-10-22): checks are CPU events, mapped onto the SIM pass-0 CPU timeline by SIM/measured
+                                 # pass-0 end; l1_shift delays only the held PI completion the job waits for
     "sd_job_ms": None,         # override every SD job reason with this time (same build's hold-trace median)
 }
 
@@ -581,6 +584,7 @@ class Sim:
         if self.o["sd_check_rule"] != "v3_fixed":
             tab = sd_check_table(self.o["sd_check_table"] or SD_CHECK_TABLE_BY_G[groups])
             self.checks = tab[{"rsp_callbacks": "rsp_callbacks_ms", "stage_boundaries": "stage_boundaries_ms"}[self.o["sd_check_rule"]]]
+            self.check_pass0_end = tab["pass0_end_ms"]
         self.post_poll = {"p5": K["post_poll_p5"], "p5_sd8_deferred": K["post_poll_deferred"],
                           "p5_sd8_hold": K["post_poll_deferred"], "p5_sd8_sched": K["post_poll_deferred"], "p5_sd8_tokstart": K["post_poll_tokstart"]}[policy] \
             * self.o["post_poll_scale"]
@@ -757,15 +761,18 @@ class Sim:
                 # First pass-0 check point at which the held load has completed runs the job (reason 1); later points
                 # and the pass-1 deadline are unchanged. Check points are MEASURED-PHYS offsets from TOKEN_BEG.
                 left = cpu_dur
+                cpu_map = self.o["sd_check_map"] == "cpu_scale"
+                scale = (self.t + cpu_dur - rec["t0"]) / self.check_pass0_end if cpu_map else 1.0
                 for c in self.checks:
-                    at = rec["t0"] + c - self.o["l1_shift_ms"]
+                    at = rec["t0"] + c * scale - (0.0 if cpu_map else self.o["l1_shift_ms"])
                     if at - self.t > left:
                         break
                     step = max(0.0, at - self.t)
                     self.run_cpu(step)
                     left -= step
                     self.sync()
-                    if self.sd_pending and self.inflight is None and self.hold:
+                    held_done = not cpu_map or (self.complete and max(self.complete.values()) + self.o["l1_shift_ms"] <= self.t)
+                    if self.sd_pending and self.inflight is None and self.hold and held_done:
                         self.run_job(1)
                         break
                 self.run_cpu(left)
