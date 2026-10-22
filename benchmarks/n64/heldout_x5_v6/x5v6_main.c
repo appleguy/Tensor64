@@ -22,6 +22,13 @@
 #ifndef X5V6_SD_BRAM
 #define X5V6_SD_BRAM 0
 #endif
+/* Opt-in only: legacy ROMs compile with identical code when this is zero. */
+#ifndef X5V6_VI_OFF
+#define X5V6_VI_OFF 0
+#endif
+#if X5V6_VI_OFF
+static volatile uint32_t *const x5v6_vi_ctrl = (volatile uint32_t *)(uintptr_t)0xA4400000u;
+#endif
 #ifndef X5V6_ENGRAM_REAL
 #define X5V6_ENGRAM_REAL 0   /* 0 = stand-in (today's behavior), 1 = SOL11 real Engram v2 compute */
 #endif
@@ -1205,6 +1212,10 @@ typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;
 static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len) {
     const char *name = cfg->name;
     bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
+#if X5V6_VI_OFF
+    uint32_t vi_restore = 0u;
+    bool vi_blanked = false;
+#endif
     void *resident = NULL; size_t resident_n = 0;
     float *steady_logits[3] = {NULL, NULL, NULL};   /* before the first goto fail: the fail path frees these */
     heap_peak = rdram_peak = heap_samples = 0; w7_window_prints = 0;
@@ -1317,6 +1328,13 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); x5t_reset();
     stream.engram_ticks = 0;
 
+#if X5V6_VI_OFF
+    /* Keep prefill and the existing display live; isolate only the 4-token
+       matched steady decode period. Do not allocate a second framebuffer. */
+    vi_restore = *x5v6_vi_ctrl;
+    vi_blanked = true;
+    *x5v6_vi_ctrl = 0u;
+#endif
     e_stage_hook = stage_hook;
     x5t_on = 1;
     eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
@@ -1356,6 +1374,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         traffic_steps++;
     }
 
+#if X5V6_VI_OFF
+    *x5v6_vi_ctrl = vi_restore;
+    vi_blanked = false;
+    w7_log("T64BENCH,X5_VI,case=%s,rep=%u,mode=off_during_timed,restore=%08x\n",name,rep,(unsigned)*x5v6_vi_ctrl);
+#endif
     x5t_on = 0; e_stage_hook = NULL;
     stream.trace_decode_boundaries = false;
     eng_timed = false; eng_apply = false;
@@ -1548,6 +1571,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     free_case_memory(&resident);
     return CASE_OK;
 fail:
+#if X5V6_VI_OFF
+    if (vi_blanked) *x5v6_vi_ctrl = vi_restore;
+#endif
     w7_in_window = 0; x5t_on = 0; e_stage_hook = NULL;
     if (irq) p5_stop();
     for (unsigned k = 0; k < 3; ++k) {

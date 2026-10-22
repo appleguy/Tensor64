@@ -9,6 +9,10 @@ X5V6_R ?= 2
 X5V6_ENGRAM_REAL ?= 0
 X5V6_MOE_E ?= 0
 X5V6_SD_BRAM ?= 0
+# Opt-in CDB3 timed-window VI blanking. No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_VI_OFF),1)
+CFLAGS += -DX5V6_VI_OFF=1
+endif
 # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
 X5V6_OPT ?=
 .DEFAULT_GOAL := all
