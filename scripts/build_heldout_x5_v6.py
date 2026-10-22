@@ -382,6 +382,27 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
     return 60.0 + ncases * (128 * tok_ms * 1.05 / 1000.0 + 15.0)
 
 
+def staged_main_bytes(*, vi_off: bool) -> bytes:
+    """Default-off compiles *exact* legacy source, including __LINE__ locations.
+
+    #if-disabled blocks otherwise perturb libdragon assert/debug line literals
+    and relocations even though no opt-in execution path is reachable.
+    """
+    import re
+    raw=(ROOT / OWN / "x5v6_main.c").read_text()
+    if vi_off:
+        return raw.encode()
+    pat=r"(?m)^#if X5V6_VI_OFF\n.*?^#endif\n"
+    out,n=re.subn(pat,"",raw,flags=re.DOTALL|re.MULTILINE)
+    if n!=5:
+        raise ValueError(f"default-off source no longer has exactly five guarded regions: {n}")
+    marker=("/* Opt-in only: legacy ROMs compile with identical code when this is zero. */\n"
+            "#ifndef X5V6_VI_OFF\n#define X5V6_VI_OFF 0\n#endif\n")
+    if out.count(marker)!=1:
+        raise ValueError("default-off macro declaration drift")
+    return out.replace(marker,"").encode()
+
+
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "", vi_off: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
@@ -408,7 +429,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     hashes = dict(source_hashes)
     hashes.update(staged_source(source, moe_e))
     cdir = source / CORE
-    (cdir / "main.c").write_bytes((ROOT / OWN / "x5v6_main.c").read_bytes())
+    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
