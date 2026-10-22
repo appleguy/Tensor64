@@ -28,6 +28,15 @@
 #define VI_ORIGIN REG32(0xA4400004u)
 #define VI_WIDTH REG32(0xA4400008u)
 #define VI_X_SCALE REG32(0xA4400030u)
+#define VI_Y_INTR REG32(0xA440000Cu)
+#define VI_V_CURRENT REG32(0xA4400010u)
+#define VI_BURST REG32(0xA4400014u)
+#define VI_V_SYNC REG32(0xA4400018u)
+#define VI_H_SYNC REG32(0xA440001Cu)
+#define VI_H_SYNC_LEAP REG32(0xA4400020u)
+#define VI_H_VIDEO REG32(0xA4400024u)
+#define VI_V_VIDEO REG32(0xA4400028u)
+#define VI_V_BURST REG32(0xA440002Cu)
 #define VI_Y_SCALE REG32(0xA4400034u)
 #define RI_REFRESH REG32(0xA4700010u)
 #define RI_LATENCY REG32(0xA4700014u)
@@ -83,6 +92,39 @@ static bool wait_pi(uint32_t limit_ticks) {
     uint32_t t=C0_COUNT();
     while(GFX_PI_STATUS&PI_BUSY) if((uint32_t)(C0_COUNT()-t)>limit_ticks)return false;
     return true;
+}
+/* Exact 240p NTSC preset in installed libdragon.a (display_init path).
+ * Compared against libdragon trunk src/vi.h vi_ntsc_p AND archive bytes.
+ * The historical hand-copy in build_sol5_pipeline_v1.py (35..515) is STALE:
+ * installed libdragon.a has VI_V_VIDEO=0x002501ff (37..511), not 0x00230203.
+ * No framebuffer allocation or VI handler is installed by this probe. */
+static void vi_install_cdb3_timing(void) {
+    VI_CONTROL=0;
+    VI_Y_INTR=2u;
+    VI_BURST=0x03E52239u;
+    VI_V_SYNC=0x0000020Du;
+    VI_H_SYNC=0x00000C15u;
+    VI_H_SYNC_LEAP=0x0C150C15u;
+    VI_H_VIDEO=0x006C02ECu;
+    VI_V_VIDEO=0x002501FFu;
+    VI_V_BURST=0x000E0204u;
+    VI_ORIGIN=0x00100000u;
+    VI_WIDTH=256u;
+    VI_X_SCALE=410u; /* (1024*256+320)/640 */
+    VI_Y_SCALE=1024u; /* (1024*240+120)/240 */
+    VI_CONTROL=0x00003202u;
+}
+static void vi_log_cdb3_timing(void) {
+    debugf("T64GFX,VI,control=%08" PRIx32 ",origin=%08" PRIx32
+       ",width=%08" PRIx32 ",v_intr=%08" PRIx32 ",v_current=%08" PRIx32
+       ",burst=%08" PRIx32 ",v_sync=%08" PRIx32 ",h_sync=%08" PRIx32
+       ",h_sync_leap=%08" PRIx32 ",h_video=%08" PRIx32 ",v_video=%08" PRIx32
+       ",v_burst=%08" PRIx32 ",x_scale=%08" PRIx32 ",y_scale=%08" PRIx32 "\n",
+       (uint32_t)VI_CONTROL,(uint32_t)VI_ORIGIN,(uint32_t)VI_WIDTH,
+       (uint32_t)VI_Y_INTR,(uint32_t)VI_V_CURRENT,(uint32_t)VI_BURST,
+       (uint32_t)VI_V_SYNC,(uint32_t)VI_H_SYNC,(uint32_t)VI_H_SYNC_LEAP,
+       (uint32_t)VI_H_VIDEO,(uint32_t)VI_V_VIDEO,(uint32_t)VI_V_BURST,
+       (uint32_t)VI_X_SCALE,(uint32_t)VI_Y_SCALE);
 }
 static void vi_configure(const gfx_case_t *c) {
     VI_CONTROL=0;
@@ -246,6 +288,9 @@ int main(void) {
     if(!init_pi())fail("pi_source_missing");
     if(!wait_pi(COUNT_HZ))fail("pi_initial_busy");
     ri_boot_latency=RI_LATENCY;ri_boot_refresh=RI_REFRESH;
+    vi_install_cdb3_timing();
+    vi_log_cdb3_timing();
+    VI_CONTROL=0;
     debugf("T64GFX,START,schema=t64_graphics_v1,cases=%u,reps=%u,count_hz=%u,freeze=%s,ri_latency=%08" PRIx32 ",ri_refresh=%08" PRIx32 "\n",
            T64_GFX_CASE_COUNT,T64_GFX_REPS,COUNT_HZ,FROZEN_SHORT,ri_boot_latency,ri_boot_refresh);
     for(unsigned i=0;i<T64_GFX_CASE_COUNT;i++) {

@@ -371,5 +371,22 @@
   "pixel_fill_rgba5551": "ffff",
   "pixel_init_rgba5551": "0001",
   "reps": 5,
-  "schema": "t64_graphics_exact_expected_v1"
+  "schema": "t64_graphics_exact_expected_v1",
+  "vi_ntsc_240p_expected": {
+    "burst": "03e52239",
+    "control": "00003202",
+    "h_sync": "00000c15",
+    "h_sync_leap": "0c150c15",
+    "h_video": "006c02ec",
+    "origin": "00100000",
+    "v_burst": "000e0204",
+    "v_intr": "00000002",
+    "v_sync": "0000020d",
+    "v_video": "002501ff",
+    "width": "00000100",
+    "x_scale": "0000019a",
+    "y_scale": "00000400"
+  },
+  "vi_preset_source": "installed n64-toolchain/mips64-elf/lib/libdragon.a vi_ntsc_p; differs from historical build_sol5_pipeline_v1.py hand-copy",
+  "vi_v_current_rule": "hex u32 with 0 <= current <= 0x20d (read-only, frame-phase dependent)"
 }

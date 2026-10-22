@@ -77,6 +77,9 @@ def output():
     hdr+=['};','#endif','']
     (ROOT/'cases_gen.h').write_text('\n'.join(hdr))
     oracle={'schema':'t64_graphics_exact_expected_v1','frozen_sim_sha256':HASH,
+            'vi_ntsc_240p_expected': {'control':'00003202','origin':'00100000','width':'00000100','v_intr':'00000002','burst':'03e52239','v_sync':'0000020d','h_sync':'00000c15','h_sync_leap':'0c150c15','h_video':'006c02ec','v_video':'002501ff','v_burst':'000e0204','x_scale':'0000019a','y_scale':'00000400'},
+            'vi_v_current_rule':'hex u32 with 0 <= current <= 0x20d (read-only, frame-phase dependent)',
+            'vi_preset_source':'installed n64-toolchain/mips64-elf/lib/libdragon.a vi_ntsc_p; differs from historical build_sol5_pipeline_v1.py hand-copy',
             'pixel_init_rgba5551':f'{PIXEL_BG:04x}','pixel_fill_rgba5551':f'{PIXEL_FG:04x}',
             'fb_max_bytes':MAX_FB,'pi_bytes':PI_BYTES,'pi_fill_byte':'5a',
             'pi_crc32':f'{PI_CRC:08x}','case_count':len(cases),'reps':5,'cases':cases,

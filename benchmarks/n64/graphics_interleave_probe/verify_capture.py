@@ -33,6 +33,7 @@ def verify(text:str,expected:dict,predictions:dict) -> dict:
     start=None
     pi_meta=None
     memory_map=None
+    vi_meta=None
     for line in text.splitlines():
         if not line.startswith('T64GFX,'):continue
         typ=line.split(',',2)[1]
@@ -48,6 +49,9 @@ def verify(text:str,expected:dict,predictions:dict) -> dict:
         elif typ=='MAP':
             if memory_map is not None:raise ValueError('duplicate MAP')
             memory_map=props
+        elif typ=='VI':
+            if vi_meta is not None:raise ValueError('duplicate VI snapshot')
+            vi_meta=props
         elif typ=='PI_SOURCE':
             if pi_meta is not None:raise ValueError('duplicate PI_SOURCE')
             pi_meta=props
@@ -60,6 +64,15 @@ def verify(text:str,expected:dict,predictions:dict) -> dict:
             if i!=e['id'] or e['variant']!=props['variant'] or e['placement']!=props['placement']:
                 raise ValueError('frozen case mismatch')
             records[(i,rep)]=props
+    if vi_meta is None:raise ValueError('missing complete VI timing snapshot')
+    if set(vi_meta)!=set(expected['vi_ntsc_240p_expected'])|{'v_current'}:
+        raise ValueError('incomplete/unexpected VI register set')
+    for k,v in expected['vi_ntsc_240p_expected'].items():
+        if vi_meta.get(k,'').lower()!=v:
+            raise ValueError('VI %s differs from installed-libdragon CDB3 preset: got %r wanted %r'%(k,vi_meta.get(k),v))
+    current=vi_meta['v_current']
+    if not re.fullmatch('[0-9a-fA-F]{8}',current) or int(current,16)>0x20d:
+        raise ValueError('VI V_CURRENT outside NTSC progressive half-line range')
     if start is None or start.get('freeze')!='a90e5385':
         raise ValueError('START freeze ID missing/wrong')
     if pi_meta is None or pi_meta.get('expected_crc32','').lower()!=expected['pi_crc32']:
@@ -72,6 +85,7 @@ def verify(text:str,expected:dict,predictions:dict) -> dict:
     if not(heap<0x80000 and stack>=0x7e0000):
         raise ValueError('unsafe RDRAM memory map')
     if len(records)!=90:raise ValueError('incomplete exact records')
+    base['vi_registers']='PASS (13 fixed + dynamic v_current)'
     base['pixel_oracle']='PASS'
     base['pi_oracle']='PASS'
     base['expected_source']='generated expected_data.json; immutable frozen a90e5385'

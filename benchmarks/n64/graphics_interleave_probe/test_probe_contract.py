@@ -19,6 +19,8 @@ def fake_trace():
     lines=[]
     lines.append('T64GFX,MAP,heap=00040000,stack=007ffff0,pi_dst=00600000,fb_onboard=00100000,fb_pak=00500000\n')
     lines.append('T64GFX,PI_SOURCE,base=01200000,source=01200000,bytes=131072,expected_crc32=d090d3be\n')
+    vi=EXPECTED['vi_ntsc_240p_expected']
+    lines.append('T64GFX,VI,'+','.join(f'{k}={v}' for k,v in vi.items())+',v_current=00000004\n')
     lines.append('T64GFX,START,schema=t64_graphics_v1,cases=18,reps=5,count_hz=46875000,freeze=a90e5385,ri_latency=0000000f,ri_refresh=007f3634\n')
     crc=0
     for e in EXPECTED['cases']:
@@ -56,6 +58,15 @@ class ProbeTests(unittest.TestCase):
         self.assertNotEqual(cp['cases'],generate())
     def test_reject_lost_record(self):
         bad=fake_trace().replace('T64GFX,CASE,id=0,rep=0','DROP,CASE,id=0,rep=0',1)
+        with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
+    def test_reject_missing_vi(self):
+        bad=fake_trace().replace('T64GFX,VI,','SKIP,VI,',1)
+        with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
+    def test_reject_wrong_vi_video(self):
+        bad=fake_trace().replace('v_video=002501ff','v_video=00230203',1)
+        with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
+    def test_reject_vi_snapshot_current_out_of_range(self):
+        bad=fake_trace().replace('v_current=00000004','v_current=000003ff',1)
         with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
     def test_reject_bad_map(self):
         bad=fake_trace().replace('heap=00040000','heap=00140000',1)
