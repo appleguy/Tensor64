@@ -51,14 +51,14 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold", *, stage_check=True):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
             raise ResimError("non-SD program cannot execute SD")
         if c.case=="p5_sd8_hold_steady" and policy=="none":
             raise ResimError("SD program requires a service policy")
-        self.c=c; self.policy=policy; self.stage_check=stage_check
+        self.c=c; self.policy=policy; self.stage_check=stage_check; self.extension=extension
         self.env=simpy.Environment()
         self.cpu=self.env.process(self._cpu())
         self.rsp=simpy.Resource(self.env,capacity=1)
@@ -90,6 +90,8 @@ class TokenSim:
         self.pi_completion_ticks={}
         self.rsp_callback_ticks=defaultdict(list)
         self.sd_service_records=[]
+        if self.extension is not None:
+            self.extension.attach(self)
 
     def _log(self,thing):self.events.append((self.env.now,thing))
 
@@ -123,6 +125,8 @@ class TokenSim:
 
     def _wait(self,event,name):
         start=self.env.now
+        if name=="pi_fence" and self.extension is not None:
+            yield from self.extension.during_fence(self,event)
         while True:
             try:
                 yield event
@@ -134,7 +138,8 @@ class TokenSim:
 
     def _eligible(self,k):
         owner=self.occupants.get(k%3)
-        return owner is None or owner==k
+        ring_free=owner is None or owner==k
+        return ring_free and (self.extension is None or self.extension.may_issue(self,k))
 
     def _try_issue(self):
         if self.held or self.sd_busy or self.pi_active is not None:
@@ -258,6 +263,8 @@ class TokenSim:
                 if ins.delay:
                     yield from self._work(f"{ins.category}:{ins.kind}",ins.delay)
                     self.count[ins.category+"_ticks"]+=ins.delay
+                if self.extension is not None:
+                    yield from self.extension.before_instruction(self,ins)
                 k,arg=ins.kind,ins.arg
                 if k=="TOKEN_BEG":
                     self.current_token=arg
@@ -308,6 +315,8 @@ class TokenSim:
                             raise ResimError(f"pass {arg} consumed unREADY load {active}")
                     self.pass_started=arg
                 elif k=="TOKEN_END":
+                    if self.extension is not None:
+                        yield from self.extension.before_token_end(self,arg)
                     if self.sd_pending:raise ResimError(f"token {arg} SD not serviced")
                     self._release_last()
                     self.token_ends.append(self.env.now)
