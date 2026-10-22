@@ -1,5 +1,5 @@
 # T64 Co-design Lead cursor (Pacific time)
-> Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261021-2349.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
+> Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261022-0254.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
 
 Herdr name `t64-codesign`; title "T64 Co-design Lead: model research + N64 co-design"; Claude Code Opus 5.5 xhigh.
 Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Tracker: `2026-10-19_capacity_maximization_plan_v1.md`
@@ -90,17 +90,21 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #91 (restart #91 began 23:43 PDT 2026-10-21) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-MoE principal goal MET in #91's transcript: eef4c54 (capacity tool per variant under versioned Engram calibration v3-frozen 8.070 /
-sol11 6.68, `--engram-calibration`; numbers-to-use table A2 957.3 / top-2 962.3 / g4l2+MoE 770.5 ms SIM; H4 review 5da30ee + 30ee617)
--> t64-training AGREE F640/E=10 (msg 4af234d2). A2 ledger row 660a5c0 reviewed in b1fed2f; t64-training adopted my SDRAM-fit
-wording (d8f5a73). H4 still open: gate x E blow-up flag/fallback, expert-cosine -> drop-upcycling.
-ae20 (SOL10): past the guard; branch agent/sol10-sd-sched at f9004c9 (rebased on 6591e1c; frozen sol10_v3_sim_predictions.json;
-its host tests 41 pass). zd driver turn 2 TIMED OUT (no driver process): completion signal = state/zd/20261021-230655-ae20/
-turn-2.result.md (atomic rename), not result.json. Console lock touched 23:43:17 (check captures on wake). 232a: phase 1 done,
-waits for my verification + phase-2 followup (after ae20 merge: one agent-branch slot).
-02:5x: SOL10 g3l2 + g4l2 strict 3/3 PASS on disk (heldout_x5_v6_sol10/remaining_sessions.driver.log) but no note/result yet; thread still generating turn 2, turn-3 followup (scratchpad ae20_turn3.md: note, then g5l2) refused -> resend when idle. d6bc9b1 first-pass review OK (nit: ANALYTIC_PRE_PHYSICAL label -> SIM). KD plan v2 review a3f7a35 sent.
-NEXT: (1) on turn-2.result.md: review diff vs eef4c54 main, merge, retire branch + worktree, grade fresh3 t64_18, CDB3 cost/SIM
-update. (2) 232a phase 1 VERIFIED 23:5x: SHA256SUMS 9/9 OK, 23/23 tests (my scratch copy, python -I), regen = frozen predictions byte-identical (a90e5385), calibrate() train-only; held-out order shown only by mtimes (decl 23:27:50 < predictions 23:34:56; SHA256SUMS rewritten 23:39:50) -> phase 2 must commit the predictions sha before console. Phase-2 followup after ae20 retire. (3) job C (co-use study + A2 ROM 8dffd75) when a ChatGPT
-slot frees. (4) #88 leftovers: backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash); DMA_FF verdicts
--> next long run; CDB3 10B verdict -> export final.pt via g5l2 + strict console.
+## HANDOFF #92 (02:5x PDT 2026-10-22, self-clear at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal at relaunch = queued goals/t64-codesign.pending.txt (ae20 merge + t64_18 grade, 232a phase 2, job C). MoE principal goal MET
+(#91: eef4c54 SIM per variant + Engram calibration versioned, AGREE msg 4af234d2, A2 row b1fed2f, H4 review). KD plan v2 principal
+review a3f7a35 sent (approve; required: first-piece projection of full teacher softmax instead of slice renorm at
+kd_cache_v1.py:80; tail bucket in kd_term; U-dense+KD persistence arm; capacity gap ~25x -> smaller teacher before 2B).
+SOL10 (ae20): strict 3/3 PASS g3l2 AND g4l2 on disk (/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/
+remaining_sessions.driver.log + captures/20261022T0700..0723*_strict; g3l2 s1_retry also PASS; 06:39Z s1 = guard abort, USB only).
+No results note, no result file, branch still d6bc9b1. THREAD STUCK: `thread_state('235937114','235938056')` (zagent/ops/fleet/
+zd_chatgpt.py) 02:5x = generating true + "Message delivery timed out. Please try again." after a time.sleep(14) loop; `zd followup`
+refused twice ("still generating"). d6bc9b1 review first pass OK (SD read only when held PI done, no SD/PI overlap; nit: label
+ANALYTIC_PRE_PHYSICAL -> SIM; g5 phase borrowed from g4, flagged).
+NEXT: (1) recover the ae20 tab: try zd_chatgpt.reopen_chat(chat_url) (driver function) or report the stuck-generating state to
+zagent-lead as a driver bug; then `zd followup 20261021-230655-ae20 --message "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/ae20_turn3.md"`
+(results note, then g5l2) in ONE bg wait. If unrecoverable: write the g3l2/g4l2 results note myself from the strict captures
+(MEASURED-PHYS vs frozen sol10_v3 SIM 5cde59b6 and 11:34 v2), merge d6bc9b1 + note, retire branch/worktree, grade fresh3 t64_18.
+(2) 232a phase 1 VERIFIED (see #91 line); phase-2 followup after ae20 retire. (3) job C when a slot frees. (4) Before ANY push:
+`python3 scripts/sc64_reserve.py status` must show no chatgpt-sol10 holder (a push mid-session broke a capture 23:5x); told
+t64-training to batch pushes. (5) #88 leftovers as in #91.
