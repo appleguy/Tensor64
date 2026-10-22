@@ -542,8 +542,73 @@ def count_calibration_artifact(
     return artifact
 
 
+# Pin at session start (owner selector 2026-10-22): the full repo guard runs once per process; helper scripts then
+# run from byte copies taken at that moment, and pin_record() goes into the capture. Later commits or edits elsewhere
+# in the checkout can neither change a running session's code nor discard it. Multi-session processes call repin().
+PIN_HELPERS = (EXTRACTOR,)
+_PIN: dict[str, object] | None = None
+
+
+def _repo_modules() -> dict[str, str]:
+    out = {}
+    for mod in list(sys.modules.values()):
+        f = getattr(mod, "__file__", None)
+        if not f or not f.endswith(".py"):
+            continue
+        try:
+            out[str(Path(f).resolve().relative_to(ROOT))] = mod.__name__
+        except ValueError:
+            pass
+    return out
+
+
 def guard() -> None:
-    subprocess.run(["zsh", str(GUARD)], cwd=ROOT, check=True)
+    global _PIN
+    if _PIN is not None:
+        return
+    try:
+        cp = subprocess.run(["zsh", str(GUARD)], cwd=ROOT, check=True, text=True, capture_output=True)
+    except subprocess.CalledProcessError as exc:  # the guard's own reason (dirty files, origin, branch) must reach the operator
+        sys.stderr.write((exc.stdout or "") + (exc.stderr or ""))
+        raise
+    sys.stdout.write(cp.stdout); sys.stderr.write(cp.stderr)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, text=True, capture_output=True).stdout.strip()
+    _PIN = {"commit": head, "guard": (cp.stdout + cp.stderr).strip(),
+            "pinned_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "modules_at_pin": sorted(_repo_modules()),
+            "helpers": {str(h.relative_to(ROOT)): h.read_bytes() for h in PIN_HELPERS}}
+
+
+def repin() -> None:
+    """Drop the pin so the next guard() re-checks the repo (call at each new session in a long-lived process)."""
+    global _PIN
+    _PIN = None
+
+
+def pinned_helper(path: Path, out_dir: Path) -> Path:
+    """Write the session-start copy of a helper into the capture and return its path."""
+    guard()
+    data = _PIN["helpers"][str(path.relative_to(ROOT))]
+    copy = out_dir / "pinned" / path.name
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_bytes(data)
+    return copy
+
+
+def pin_record() -> dict[str, object]:
+    """Provenance: pinned commit, helper hashes, and each loaded repo module vs its blob at that commit."""
+    guard()
+    commit = _PIN["commit"]
+    modules = {}
+    for rel in sorted(_repo_modules()):  # imported before the clean-tree guard = the pinned bytes by construction
+        after = rel not in _PIN["modules_at_pin"]
+        same = not after or (
+            subprocess.run(["git", "ls-files", "--error-unmatch", "--", rel], cwd=ROOT, capture_output=True).returncode == 0
+            and subprocess.run(["git", "diff", "--quiet", commit, "--", rel], cwd=ROOT).returncode == 0)
+        modules[rel] = {"matches_pinned_commit": same, "loaded_after_pin": after}
+    return {"schema": "tensor64-sc64-pin-v1", "commit": commit, "guard": _PIN["guard"], "pinned_utc": _PIN["pinned_utc"],
+            "helpers_sha256": {k: hashlib.sha256(v).hexdigest() for k, v in _PIN["helpers"].items()},
+            "modules": modules, "all_modules_match": all(v["matches_pinned_commit"] for v in modules.values())}
 
 
 def guard_repo_path(path: Path) -> None:
@@ -725,7 +790,7 @@ def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
     ex = subprocess.run(
         [
             sys.executable,
-            str(EXTRACTOR),
+            str(pinned_helper(EXTRACTOR, out_dir)),
             str(save),
             "--allow-partial",
             "-o",

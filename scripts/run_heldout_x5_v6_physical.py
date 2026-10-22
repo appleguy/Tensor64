@@ -155,7 +155,13 @@ def main() -> None:
             proj = (build / "engram_proj.bin").read_bytes() if (build / "engram_proj.bin").exists() else None
             ok, errors, extras = validate_capture(meta, telemetry_text, usb_text, proj, load_prompt_ids(build), out, build)
             ok, errors = apply_guest_errors(ok, errors, fatal)
-            strict = {"schema": "tensor64-x5v6-capture-v1", "passed": ok, "errors": errors, "sram_meta": sram_meta, **extras}
+            pin = live.pin_record()
+            (out / "pin.json").write_text(json.dumps(pin, indent=2, sort_keys=True) + "\n")
+            if not pin["all_modules_match"]:  # a module imported after the pin differs from the pinned commit
+                ok = False
+                errors = [*errors, "pin drift: " + ",".join(k for k, v in pin["modules"].items() if not v["matches_pinned_commit"])]
+            strict = {"schema": "tensor64-x5v6-capture-v1", "passed": ok, "errors": errors, "sram_meta": sram_meta,
+                      "pin": {"commit": pin["commit"], "all_modules_match": pin["all_modules_match"]}, **extras}
             (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")
             if not ok:
                 raise RuntimeError("X5 v6 capture failed: " + "; ".join(errors))
