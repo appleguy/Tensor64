@@ -92,21 +92,29 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | ~14:0x 10-22 (owner at console, via Neural Life) | release SC64 for a 3-5 min Neural Life V23 upload + USB smoke; may leave visual ROM up | chat RELEASE 14:0x | DONE: lock free; my batch v3 gated (Private captures/gate_after_neural_life.sh: waits for NL, then 120 s quiet) in wA:t37 |
 | ~14:0x 10-22 | "Since we have to wait until results around 4:30PM to best-inform the model architect pass (a top priority to get that prompt right, let me know when the report is ready to review), maybe focusing on tuning the event-based simulator until then makes sense, so we can direct the models that they can use the simulator during their runs. If so, make sure they each can use different instances / worktrees, so they don't collide." | this row; turn 7 (Private heldout_x5_v6_pifast/eventsim_turn7_v2.md, zd 0ef0) | OPEN: turn 7 = fast-PI miss fix + freeze v2 prediction; turn 8 = panelist front door (predict CLI, evidence labels, --out isolation); one leased worktree per panelist (wt new) at dispatch; tell owner when the panel report is updated after A2 (~4:30) |
 
-## HANDOFF #117 (14:1x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS (#116 in archive/...-handoff116-20261022.md)
-Live /goal = owner's general goal, KEPT 13:48. PIFAST ROOT CAUSE (MEASURED-PHYS trace + ares n64/pi/io.cpp:89-90): DOM1 write dropped
-while the p5 chain's DMA was in flight; fix 608f8b9f on agent/codesign-pifast (IRQ-masked PI-idle wait, readback, held check,
-X5_PI_FAST_SET line); ROMs Private heldout_x5_v6_pifast/builds_fast_v2 (50d8c135) + builds_ctrl_v2 (df9be62b, .text == ctrl v1).
-v1 batch: 5/5 strict PASS; SD cases valid fast: hold delta -115.2 vs frozen SIM -87.3 (MISS +27.9); p5 fast v1 INVALID.
-NEXT: (1) batch v3 (wA:t37; gate waits for Neural Life V23 then 120 s quiet): fv2_r1, cv2_r1, cv2_r2, fv2_r2, fv2_r3, cv2_r3,
-then shape g4l3_r3. Score: `python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_pifast/captures/
-pifast_batch_v1.jsonl --a cv2 --b fv2 --frozen <eventsim wt>/codesign/event_sim/frozen/<v2 file from turn 7 + 4b85a25b> --kind pifast`;
-check X5_PI_FAST_SET held_at_end=1. Merge pifast after fv2 strict PASS + p5 fast. Shape r3: --a ctrl --b g4l3 (shape index).
-(2) Event sim turn 7 sent 14:02 (eventsim_turn7_v2.md; bg task b97i3mq2k = zd followup wait): review, verify the freeze commit
-predates fv2 data, then give it fv2/cv2 captures for scoring. Turn 8 = panelist front door: `predict` CLI (dense G/L/loops/F,
-MoE shared+E x F_e top-k, Engram SD reads, PI ctrl/fast) -> ms/token band, RDRAM/SDRAM fit vs n64_limits, evidence label per
-output (HELD-OUT-VALIDATED / EXTRAPOLATED / ANALYTIC-ONLY), all writes under --out; README for panelists. Turn 9 = CPU/RSP overlap
-(old draft eventsim_turn7_draft.md). (3) Panel: one leased worktree per panelist at dispatch (wt new; GLM Full, Argon High, Codex
-Sol 6.1 High, ChatGPT Web Sol 6.1 High = zd repo-work worktree); freeze brief after A2 verdict (~4:10-4:30 PM); update report
-t64-training-panel-draft-20261022 with a simulator-access section, then tell owner it is ready to review. (4) Overlap ROM task
-(untracked docs/research_notes/2026-10-22_chatgpt_task_x5v6_cpu_rsp_overlap_v1.md) after pifast merges.
+## HANDOFF #118 (14:4x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 13:48. Owner asks this session: rows ~14:0x above (sim status ANSWERED; Neural Life
+RELEASE DONE; sim tuning + per-panelist worktrees OPEN; "let me know when the report is ready to review" OPEN).
+DONE: pifast root cause (DOM1 write dropped while PI busy; ares n64/pi/io.cpp:89-90) -> v2 608f8b9f (idle wait+readback) ->
+fv2_r1 p5 fast 819.3 MEASURED but strict FAIL (pre-window ISR traced) -> v3 d53a6e25 (set before x5t_on), ROM fast v3 7bbe398a,
+ctrl v2 df9be62b (.text == v1). Event sim turn 7 ACCEPTED (fix 87042eba; freeze 4071e21e 14:11:22 < first v2 session 14:12:41;
+frozen/heldout_pifast_v2_g5l2_prediction.json sha 5d450d4b: p5 fast 822.460 [813.3,833.3], hold/sched 836.201 [826.9,847.3],
+ctrl 933.398/951.103/950.645; 41 tests). Ledger 8df0abfc + 9265f10c; n64_limits row updated. Shared venv
+/Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv (py3.15). Panel report sim-access section added (NOT yet announced).
+A2 P3p fast v3 ROM accaf187 (Private heldout_x5_v6_a2moe/build_p3p_fast_v3; ctrl f5f65346 .text == P3p v1).
+NEXT: (1) Batch v4 wA:t38 (fv3_r1, cv3_r1, cv3_r2, fv3_r2, fv3_r3, cv3_r3, then g4l3_r3; ends ~15:25): score
+`python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl --a cv3
+--b fv3 --frozen /Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/
+heldout_pifast_v2_g5l2_prediction.json --kind pifast` (check the v2 file has forecast[case][ctrl|fast].wall_ms_per_token; adapt
+scorer if not); require strict PASS + X5_PI_FAST_SET held_at_end=1; ledger; then integrate agent/codesign-pifast
+(`python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/wt.py integrate`). Shape r3: --a ctrl --b g4l3 on the shape index.
+(2) Turn 8 (panel front door) sent ~14:3x to zd 0ef0 (result -> state/zd/20261022-103816-0ef0/turn-8.result.md; due ~4:15 PM):
+review predict CLI, isolation test, README; then integrate agent/codesign-eventsim or base panel worktrees on its HEAD.
+(3) Panel: one worktree per panelist: `wt.py new --repo <Tensor64> --owner panel --task <glm|argon|codexsol|chatgptsol> --by
+<model> --lead codesign --base <eventsim HEAD or main> --ttl-hours 12` (caps 2/lane, 6/repo: check `wt.py list`; ChatGPT repo-work
+gets its own via zd). A2 verdict ~4:10-4:30 (t64-training, ledger) -> fill + freeze brief (Private training_panel/REPORT.md),
+republish slug t64-training-panel-draft-20261022, TELL OWNER IT IS READY TO REVIEW (selector), then dispatch per selector
+descriptions (re-read verbatim before paid runs). (4) A2 at fast PI: freeze SIM via predict (accaf187 vs f5f65346) before console.
+(5) G6 dense at fast PI is a 1.0 tok/s candidate (old SIM 1019.9; re-run with the SD fix); builder lacks g6l2/--ffn.
+(6) Overlap ROM task (untracked docs/research_notes/2026-10-22_chatgpt_task_x5v6_cpu_rsp_overlap_v1.md) after pifast merges.
 Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002 NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
