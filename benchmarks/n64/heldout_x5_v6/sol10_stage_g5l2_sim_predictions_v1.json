@@ -1,0 +1,48 @@
+{
+  "evidence_class": "SIM_PRE_PHYSICAL; stage-boundary arm already frozen in source; no new-ROM physical data",
+  "generator": "codesign/tools/freeze_sol10_stage_boundary_v1.py",
+  "interval80_caveat": "Engineering predictive interval, not calibrated 80% coverage. Before testing, avoid comparing absolute build-dependent offsets across different ROM identities; prefer within-ROM paired hold control.",
+  "model_assumption": "Main-thread STAGE_BEG checkpoint checks pending && sd_hold && !PI pending; early SD service without overlap.",
+  "predictions": {
+    "g5l2": {
+      "build": "g5l2",
+      "deadline_hits_timed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "engram": "real",
+      "policy": "p5_sd8_sched_steady",
+      "sched_minus_hold_ms": {
+        "interval80": [
+          -12.45,
+          -10.842
+        ],
+        "point": -11.646
+      },
+      "sd_job_reasons_timed": [
+        3,
+        1,
+        1,
+        1
+      ],
+      "sd_pi_overlap_events": 0,
+      "wall_ms_token": {
+        "interval80": [
+          937.54,
+          941.148
+        ],
+        "point": 939.344
+      }
+    }
+  },
+  "provenance": "Based solely on previously frozen CDB3 v4 SIM stage arm. Existing 3 strict-pass old-schedule traces determine feasibility, not outcome; this target was not fit to any new-stage physical results.",
+  "rom_sha256": "a64a7d2223306da1ba976c58230979d0e579aef04c4db75ebaf7a2e54c5ca2d1",
+  "schema": "tensor64.sol10.stage_boundary_g5l2.sim_frozen.v1",
+  "score_contract": "Wall is mean of TOKEN_BEG periods 1-2 per strict-PASS session. Delta = sched minus hold in the same ROM; score branch and measured events first.",
+  "source_arm": "rules.stage_boundaries.branches.early",
+  "source_sim_path": "benchmarks/n64/heldout_x5_v6/cdb3_g5l2_sched_v4_sim_predictions.json",
+  "source_sim_sha256": "ccf3dffd6283e931433676145124c96bf194b83c98dc7d0ed06254a0835d736b",
+  "stage_arm_probability_early": 1.0
+}
