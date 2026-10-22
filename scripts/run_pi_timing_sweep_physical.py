@@ -143,7 +143,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=False)
 
     shutil.copy2(rom, out / rom.name)
-    elf = rom.parent / f"build_{sweep_set}" / "pi_timing_sweep_probe.elf"
+    elf = rom.parent / f"build_{sweep_set}" / f"pi_timing_sweep_probe_{sweep_set}.elf"
     if elf.is_file():
         shutil.copy2(elf, out / elf.name)
 
