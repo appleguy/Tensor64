@@ -88,25 +88,20 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 
 | ~11:1x 10-22 (owner direct to wrx-lead, relayed verbatim 10:4x machine clock) | "Tell the t64-codesign path to use ChatGPT Web instead, along with its own direct effort steering the event-based simulator as a top priority." | this row; task 7791819; zd 20261022-103816-0ef0 (chat 6ada4a11); leased worktree agent/codesign-eventsim | TOP PRIORITY, IN PROGRESS: A PASS (err 0.020 ms), B PASS (err 0.028 ms); turn 4 held-out C in flight; then acceptance 5 (console) |
 
-## HANDOFF #114 (12:2x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 11:47 (log). No new owner inputs this session.
-DONE #114: event sim held-out C PASS (ledger 661d99d; audit rerun sha 2bf8510e byte-exact, P1G/P2G only). Turn 5 (g4l3 SHAPE held-out,
-scratch eventsim_turn5.md) SENT 12:07:49. PI sweep probe (agy Flash zd b2c7, 11 min) reviewed OK: worktree agent/codesign-pisweep
-(/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-pisweep-20261022, lease 24 h) 2f52e90 + my runner ELF fix 495d602; ROMs
-A f846fa19 / B 03c5d278 / C fcb963ad (set C = PWD 3/2/1, RLS 0, LAT 2); 8 host tests. Note: bare `make roms` leaves the default
-pi_timing_sweep_probe.z64 = set C -> always pass --rom <..._X.z64> --set X.
-NEXT: (1) PI sweep on the console, nothing frozen yet: FIRST commit an ANALYTIC rate table (2 B per (PWD+1)+(RLS+1) cycles at 62.5 MHz x
-0.945 measured PWD5 efficiency: PWD4 ~16.9, PWD3 ~19.7, PWD2 ~23.6 MB/s; errors HYPOTHESIS from SC64 RTL: PWD4/3 clean, PWD2 marginal,
-PWD1 + RLS0 errors), then from the pisweep worktree (guard script there first) run A, B, C in that order: `python3
-scripts/run_pi_timing_sweep_physical.py --rom benchmarks/n64/pi_timing_sweep_probe/pi_timing_sweep_probe_A.z64 --set A` (sc64_reserve
-reserve/release --who t64-codesign around each). Captures Private pi_timing_sweep_probe/captures. Record FIFO flags before/after.
-(2) If PWD 4/3 clean: x5v6 opt-in X5V6_PI_PWD (DOM1 sites x5v6_main.c 713-715, 784, 798-801, 1771-1773; USB log writes go through
-the PI at the active timing: restore control around logs or test PI writes) + frozen event-sim prediction -> console = capacity lever
-(+14/+33% streamed bytes per ms). (3) When turn-5.result.md lands: review generator (g5l2 op-for-op, g3l3/g4l2 order-only), freeze sha,
-frozen before any shape capture; then `captures/shape_batch_v1.py ctrl_r1=<g5l2> g4l3_r1=<g4l3> g4l3_r2=.. ctrl_r2=.. ctrl_r3=.. g4l3_r3=..`
-(build dirs Private heldout_x5_v6_shape/builds_pad8192_v1/{g5l2,g4l3}); score vs turn-5 verdict rules. (4) model_fit note for agy Flash
-(PI sweep: full spec in 11 min, 1 runner nit) -> batch into the next zagent-lead message.
-(5) Carried from #113 (archive 20261022-1214): what-if sweeps (event sim + ares RSP durations for unbuilt shapes: MoE expert width,
-group count, PI rate) -> Pareto rows -> next console proof; short-DMA BRAM idea (09:2x). Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002
-NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
-Wait: b2c7 done; arm ONE bg wait on /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-5.result.md.
+## HANDOFF #115 (12:4x PDT 2026-10-22; in progress) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 12:17 (log). No new owner inputs this session.
+DONE #115: PI DOM1 sweep MEASURED-PHYS (dc2eb8a, note 2026-10-22_pi_timing_sweep_physical_results_v1.md, ledger): (5,4,15,0) byte-exact
+x1.314 (19.46 MB/s) over 128 MiB; PWD3 errors w/o FIFO flag, PWD2/1 all bad, LAT2 1-2 bad words; pisweep merged + retired. Event sim
+turn 5 reviewed OK (f64d99aa freeze, 34 tests). x5v6 --pi-fast opt-in (leased worktree agent/codesign-pifast 2d5d3076; DOM1 fast only in
+the 4 timed decode tokens; OFF strips to exact main source; 57 builder tests) -> ROMs fast be010893 / ctrl 89f38ead (Private
+heldout_x5_v6_pifast; ctrl .text == 38e73a81). SIM freeze 4b85a25b on agent/codesign-eventsim (freeze_pifast.py, sha 7bf125da): fast p5
+822.46 / hold 863.81 vs ctrl 933.40 / 951.10 ms/token (compute-bound when fast).
+RUNNING: shape batch (Private heldout_x5_v6_shape/captures/shape_batch_v1.jsonl; ctrl_r1 PASS) then chained pifast batch (Private
+heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl), one bg task each; canonical tree must stay clean (atomic edit+commit only).
+NEXT: (1) score shape batch vs f64d99aa gates (p5/hold paired delta <=10%, hold wall 1%, ctrl 0.5%; median of 3 rounds,
+`codesign/tools/score_sol10_v3_predictions_v1.py:session_metrics`); ledger; send turn 6 (draft scratch eventsim_turn6_draft.md:
+capacity what-if engine + Pareto sweep, ares RSP durations, PI rate param) via `zd followup 20261022-103816-0ef0`. (2) score pifast
+batch vs 4b85a25b (paired delta <=10%, fast hold 1%); ledger; merge pifast branch if PASS; tell t64-training (capacity: compute now
+binds at fast PI -> MoE/Engram are the levers). (3) model_fit note agy Flash (PI sweep: full spec 11 min, 1 runner nit) -> next
+zagent-lead batch. (4) carried: PI writes/BRAM at fast timing untested (only timed decode uses fast); short-DMA BRAM idea.
+Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002 NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
