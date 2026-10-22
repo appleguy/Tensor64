@@ -20,6 +20,10 @@ endif
 ifeq ($(X5V6_VI_OFF),1)
 CFLAGS += -DX5V6_VI_OFF=1
 endif
+# Opt-in ares emulator build (EMULATOR only). No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_EMU),1)
+CFLAGS += -DX5V6_EMU=1
+endif
 # Opt-in A2 P3: router chunks inside the PI fence waits. No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_A2_ROUTER_DEFER),1)
 CFLAGS += -DX5V6_A2_ROUTER_DEFER=1

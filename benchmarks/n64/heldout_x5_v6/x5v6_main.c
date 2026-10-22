@@ -116,6 +116,10 @@ static e_model model;
 static e_state state;
 static unsigned heap_peak, heap_total, rdram_peak, rdram_global_peak, heap_samples;
 static stream_context stream;
+/* Opt-in ares emulator build (EMULATOR evidence only, never the console); the builder strips it for OFF. */
+#ifndef X5V6_EMU
+#define X5V6_EMU 0
+#endif
 #ifndef X5V6_A2_ROUTER_DEFER
 #define X5V6_A2_ROUTER_DEFER 0
 #endif
@@ -1751,6 +1755,9 @@ fail:
 int main(void) {
     t64_crash_recovery_install();
     debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();
+#if X5V6_EMU
+    debug_init_isviewer();   /* ares prints IS-Viewer output; no SC64 USB */
+#endif
     w7_log("META,schema=heldout_x5_v6\n");
     w7_log("T64BENCH,W7_BUILD,id=%s\n", T64_ROM_BUILD_ID);
     w7_log("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals\n");
@@ -1764,11 +1771,15 @@ int main(void) {
     PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
     if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
     w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
+#if X5V6_EMU
+    w7_log("T64BENCH,X5V6_EMU,cart_init=skipped,cases=p5_steady_rep0\n");
+#else
     int cart_rc = cart_init();
     if (cart_rc != 0 || cart_type != CART_SC) {
         w7_log("ERROR,X5_CART_INIT,rc=%d,type=%d\n", cart_rc, cart_type);
         goto failed;
     }
+#endif
     void *prompts = NULL; size_t prompts_n = 0;
     if (!load_asset("prompts.bin", &prompts, &prompts_n) || prompts_n < 24 || memcmp(prompts, "T64PRM01", 8) ||
         rd32be((uint8_t *)prompts + 8) != 1 || rd32be((uint8_t *)prompts + 12) != 1) goto failed;
@@ -1809,6 +1820,9 @@ int main(void) {
     wait_ms(5000); sample_heap();
     for (unsigned rep = 0; rep < T64_X5V6_REPS; ++rep) for (unsigned c = 0; c < N_CASES; ++c) {
         const case_cfg *cfg = &CASES[c];
+#if X5V6_EMU
+        if (cfg->policy != POL_P5 || rep) continue;   /* no SD card in ares */
+#endif
         sol5_video_progress(c + 1, rep + 1, T64_X5V6_REPS);
         w7_log("T64BENCH,X5_CASE_START,case=%s,rep=%u,policy=%s,cache=cpu_read_ranges,trace=1,steady=%u\n",
                cfg->name, rep, cfg->policy_name, (unsigned)cfg->steady);
