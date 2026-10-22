@@ -257,7 +257,7 @@ def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
-    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core)
+    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10)
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
@@ -266,6 +266,10 @@ def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
         target = source / CORE / name
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
         hashes[OWN + name] = w7.sha256(data)
+    if moe_e in (8, 14):
+        legacy = (ROOT / OWN / "x5v6_moe_legacy.h").read_bytes()
+        (source / CORE / "x5v6_moe.h").write_bytes(legacy)
+        hashes[OWN + "x5v6_moe.h"] = w7.sha256(legacy)
     geo = (ROOT / N64 / "sd_probe_geometry.h").read_bytes()
     (source / N64).mkdir(parents=True, exist_ok=True); (source / N64 / "sd_probe_geometry.h").write_bytes(geo)
     hashes[N64 + "sd_probe_geometry.h"] = w7.sha256(geo)

@@ -18,6 +18,9 @@
 #error "X5V6_MOE_E must be 0, 8, 10, or 14"
 #endif
 
+#ifndef X5V6_A2
+#define X5V6_A2 0
+#endif
 #ifndef X5V6_MOE_EXPERT
 #define X5V6_MOE_EXPERT E_F
 #endif
@@ -46,6 +49,7 @@ static void x5v6_router_init(void) {
 #else
 static inline void x5v6_router_init(void) {}
 #endif
+#if X5V6_A2
 static inline bool x5v6_moe_routes(const float *x, unsigned layers, unsigned experts, uint8_t *routes) {
 #if X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E
     if (!x5v6_router_initialized || layers > 2*X5V6_G || experts != X5V6_MOE_E || !routes || !x) return false;
@@ -77,4 +81,22 @@ static inline bool x5v6_moe_routes(const float *x, unsigned layers, unsigned exp
     }
     return true;
 }
+#else
+static inline void x5v6_moe_routes(const float *x, unsigned layers, unsigned experts, uint8_t *routes) {
+    /* Integer quantization of a sparse source-state projection deliberately
+     * avoids hashing raw FP32 mantissas, which would amplify sub-ULP drift. */
+    uint32_t h = 0x811c9dc5u;
+    for (unsigned i = 0; i < 32; ++i) {
+        int32_t q = (int32_t)lrintf(x[(i * 31u) & 511u] * 64.0f);
+        h = (h ^ (uint32_t)q) * 0x01000193u;
+    }
+    for (unsigned layer = 0; layer < layers; ++layer) {
+        uint32_t z = h ^ (0x9e3779b9u * (layer + 1u));
+        z ^= z >> 16; z *= 0x7feb352du;
+        z ^= z >> 15; z *= 0x846ca68bu;
+        z ^= z >> 16;
+        routes[layer] = (uint8_t)(z % experts);
+    }
+}
+#endif /* X5V6_A2 */
 #endif

@@ -1,0 +1,1302 @@
+{
+  "all_expected_exact": true,
+  "all_rom_classification_pass": true,
+  "revision": "529d2b205910644047e2d533fec960d02bb00e7a",
+  "rows": [
+    {
+      "classification": {
+        "categories_present": [
+          "embedded_path",
+          "rom_build_id"
+        ],
+        "classification_strict_pass": true,
+        "differing_bytes": 50,
+        "differing_ranges": 36,
+        "new_rom_sha256": "ec2ae0211df2ac4a7fd81ac47801f1eb41247510cee4ffafe8dbde15d39ddccc",
+        "old_rom_sha256": "0a61685604941a401154ecf8c13162cca38c09073befd18d652e97359a743b81",
+        "ranges": [
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 10,
+            "end_exclusive": 209991,
+            "start": 209981
+          },
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 6,
+            "end_exclusive": 209999,
+            "start": 209993
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318123,
+            "start": 318122
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318125,
+            "start": 318124
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318262,
+            "start": 318261
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318264,
+            "start": 318263
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318443,
+            "start": 318442
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318445,
+            "start": 318444
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 319560,
+            "start": 319559
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 319562,
+            "start": 319561
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320064,
+            "start": 320063
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320066,
+            "start": 320065
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320596,
+            "start": 320595
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320598,
+            "start": 320597
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321021,
+            "start": 321020
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321023,
+            "start": 321022
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321686,
+            "start": 321685
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321688,
+            "start": 321687
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322108,
+            "start": 322107
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322110,
+            "start": 322109
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322699,
+            "start": 322698
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322701,
+            "start": 322700
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324027,
+            "start": 324026
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324029,
+            "start": 324028
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324584,
+            "start": 324583
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324586,
+            "start": 324585
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324920,
+            "start": 324919
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324922,
+            "start": 324921
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325071,
+            "start": 325070
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325073,
+            "start": 325072
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326064,
+            "start": 326063
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326066,
+            "start": 326065
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326408,
+            "start": 326407
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326410,
+            "start": 326409
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327191,
+            "start": 327190
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327193,
+            "start": 327192
+          }
+        ]
+      },
+      "expected_identical": true,
+      "expected_sha_new": "bfd6c55dc5cc7e72e8cf861511fd7f27ff90199efa113fa0693515c47a4ae978",
+      "expected_sha_ref": "bfd6c55dc5cc7e72e8cf861511fd7f27ff90199efa113fa0693515c47a4ae978",
+      "key": "dense_g3",
+      "new_exit": 0,
+      "new_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/new_dense_g3.log",
+      "ref_exit": 0,
+      "ref_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/ref_dense_g3.log",
+      "source_ref_commit": "529d2b205910644047e2d533fec960d02bb00e7a"
+    },
+    {
+      "classification": {
+        "categories_present": [
+          "embedded_path",
+          "rom_build_id"
+        ],
+        "classification_strict_pass": true,
+        "differing_bytes": 52,
+        "differing_ranges": 35,
+        "new_rom_sha256": "c2af67158cfe2df9cc4217e5074141afe074b20439692ae7ea595323999b5e26",
+        "old_rom_sha256": "8b163a6846c5c548783e1c94b33df78fd6302a6155cac5cd76f4ea9006c80359",
+        "ranges": [
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 18,
+            "end_exclusive": 209999,
+            "start": 209981
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318123,
+            "start": 318122
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318125,
+            "start": 318124
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318262,
+            "start": 318261
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318264,
+            "start": 318263
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318443,
+            "start": 318442
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 318445,
+            "start": 318444
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 319728,
+            "start": 319727
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 319730,
+            "start": 319729
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320165,
+            "start": 320164
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320167,
+            "start": 320166
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320769,
+            "start": 320768
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320771,
+            "start": 320770
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320970,
+            "start": 320969
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 320972,
+            "start": 320971
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321669,
+            "start": 321668
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321671,
+            "start": 321670
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321822,
+            "start": 321821
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 321824,
+            "start": 321823
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322699,
+            "start": 322698
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 322701,
+            "start": 322700
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324027,
+            "start": 324026
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324029,
+            "start": 324028
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324572,
+            "start": 324571
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324574,
+            "start": 324573
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324932,
+            "start": 324931
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 324934,
+            "start": 324933
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325071,
+            "start": 325070
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325073,
+            "start": 325072
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326063,
+            "start": 326062
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326065,
+            "start": 326064
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326398,
+            "start": 326397
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326400,
+            "start": 326399
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327181,
+            "start": 327180
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327183,
+            "start": 327182
+          }
+        ]
+      },
+      "expected_identical": true,
+      "expected_sha_new": "c044027c84ae9343801c488c4f90e36e1a264bc72c3689c441446befad53011d",
+      "expected_sha_ref": "c044027c84ae9343801c488c4f90e36e1a264bc72c3689c441446befad53011d",
+      "key": "dense_g4",
+      "new_exit": 0,
+      "new_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/new_dense_g4.log",
+      "ref_exit": 0,
+      "ref_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/ref_dense_g4.log",
+      "source_ref_commit": "529d2b205910644047e2d533fec960d02bb00e7a"
+    },
+    {
+      "classification": {
+        "categories_present": [
+          "embedded_path",
+          "rom_build_id"
+        ],
+        "classification_strict_pass": true,
+        "differing_bytes": 56,
+        "differing_ranges": 39,
+        "new_rom_sha256": "34f7eedd1207f4eafb9591eb1ba67081ca1b27e81e8de32cc158cc41acfed171",
+        "old_rom_sha256": "cc111e55b4f9f069628e57f67017e84c225e2a951b489eae4c56a5b9a5e5cbad",
+        "ranges": [
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 18,
+            "end_exclusive": 214699,
+            "start": 214681
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323587,
+            "start": 323586
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323589,
+            "start": 323588
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323725,
+            "start": 323724
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323727,
+            "start": 323726
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323905,
+            "start": 323904
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 323907,
+            "start": 323906
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325213,
+            "start": 325212
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325215,
+            "start": 325214
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325828,
+            "start": 325827
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 325830,
+            "start": 325829
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326226,
+            "start": 326225
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326228,
+            "start": 326227
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326363,
+            "start": 326362
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 326365,
+            "start": 326364
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327216,
+            "start": 327215
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327218,
+            "start": 327217
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327470,
+            "start": 327469
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 327472,
+            "start": 327471
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 328202,
+            "start": 328201
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 328204,
+            "start": 328203
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 328785,
+            "start": 328784
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 328787,
+            "start": 328786
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 329562,
+            "start": 329561
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 329564,
+            "start": 329563
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330253,
+            "start": 330252
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330255,
+            "start": 330254
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330416,
+            "start": 330415
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330418,
+            "start": 330417
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330612,
+            "start": 330611
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330614,
+            "start": 330613
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 330998,
+            "start": 330997
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 331000,
+            "start": 330999
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 331594,
+            "start": 331593
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 331596,
+            "start": 331595
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 332191,
+            "start": 332190
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 332193,
+            "start": 332192
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 332917,
+            "start": 332916
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 1,
+            "end_exclusive": 332919,
+            "start": 332918
+          }
+        ]
+      },
+      "expected_identical": true,
+      "expected_sha_new": "559efd8969de7d1a1e4db0060c71f0e25809f8d2559441be0609ff0c4f131b39",
+      "expected_sha_ref": "559efd8969de7d1a1e4db0060c71f0e25809f8d2559441be0609ff0c4f131b39",
+      "key": "real_g5",
+      "new_exit": 0,
+      "new_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/new_real_g5.log",
+      "ref_exit": 0,
+      "ref_log": "/Volumes/NVM/Tensor64-Private/working/a2_r3_compare/ref_real_g5.log",
+      "source_ref_commit": "529d2b205910644047e2d533fec960d02bb00e7a"
+    },
+    {
+      "classification": {
+        "categories_present": [
+          "embedded_path",
+          "rom_build_id"
+        ],
+        "classification_strict_pass": true,
+        "differing_bytes": 72,
+        "differing_ranges": 19,
+        "new_rom_sha256": "fe518f373aa342f26916e246372fc4ad6c317569812ec60fad37f24223d68c9f",
+        "old_rom_sha256": "70118310cf1276a5fbb71cd6a95709c04100382dd853f1a0fb63077a02b61423",
+        "ranges": [
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 18,
+            "end_exclusive": 211018,
+            "start": 211000
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 317933,
+            "start": 317930
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 318071,
+            "start": 318068
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 318251,
+            "start": 318248
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 319559,
+            "start": 319556
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 319810,
+            "start": 319807
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 320325,
+            "start": 320322
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 320774,
+            "start": 320771
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 321601,
+            "start": 321598
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 321833,
+            "start": 321830
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 322468,
+            "start": 322465
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 323240,
+            "start": 323237
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 323833,
+            "start": 323830
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 324485,
+            "start": 324482
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 324892,
+            "start": 324889
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 325107,
+            "start": 325104
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 325950,
+            "start": 325947
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 326333,
+            "start": 326330
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 327147,
+            "start": 327144
+          }
+        ]
+      },
+      "expected_identical": true,
+      "expected_sha_new": "e1e8c50b5ea2652c4053095e85bfdb331f0b0aaa162ffc47980b1eebc40e8241",
+      "expected_sha_ref": "e1e8c50b5ea2652c4053095e85bfdb331f0b0aaa162ffc47980b1eebc40e8241",
+      "key": "moe8_g3"
+    },
+    {
+      "classification": {
+        "categories_present": [
+          "embedded_path",
+          "rom_build_id"
+        ],
+        "classification_strict_pass": true,
+        "differing_bytes": 72,
+        "differing_ranges": 19,
+        "new_rom_sha256": "877debda51d1c2b91d1530521a9aa56b1b3114a63902c2a3f4c0b50fad9197e7",
+        "old_rom_sha256": "da435641b66561a25a06d771e7a279bca06729458ee43bb9bfb877e8d6319559",
+        "ranges": [
+          {
+            "allowed_categories": [
+              "rom_build_id"
+            ],
+            "bytes": 18,
+            "end_exclusive": 211051,
+            "start": 211033
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 317965,
+            "start": 317962
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 318104,
+            "start": 318101
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 318285,
+            "start": 318282
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 319594,
+            "start": 319591
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 319846,
+            "start": 319843
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 320362,
+            "start": 320359
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 320812,
+            "start": 320809
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 321640,
+            "start": 321637
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 321873,
+            "start": 321870
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 322509,
+            "start": 322506
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 323282,
+            "start": 323279
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 323876,
+            "start": 323873
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 324529,
+            "start": 324526
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 324937,
+            "start": 324934
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 325153,
+            "start": 325150
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 325997,
+            "start": 325994
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 326381,
+            "start": 326378
+          },
+          {
+            "allowed_categories": [
+              "embedded_path"
+            ],
+            "bytes": 3,
+            "end_exclusive": 327196,
+            "start": 327193
+          }
+        ]
+      },
+      "expected_identical": true,
+      "expected_sha_new": "f009bd494ce51d2e1314627db6522f6875caf9b8edaec65dac99ea2d56f6e052",
+      "expected_sha_ref": "f009bd494ce51d2e1314627db6522f6875caf9b8edaec65dac99ea2d56f6e052",
+      "key": "moe14_g3"
+    }
+  ],
+  "schema": "t64_a2_current_main_r3_gate_v1"
+}

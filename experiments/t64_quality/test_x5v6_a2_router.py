@@ -31,7 +31,7 @@ int main(void) {
 ''')
     exe = tmp_path / "router"
     subprocess.run(["cc", "-O2", "-ffp-contract=off", "-std=c11",
-        "-DX5V6_G=5", "-DX5V6_MOE_E=10", "-DX5V6_MOE_ROUTER_GEMV=1",
+        "-DX5V6_G=5", "-DX5V6_A2=1", "-DX5V6_MOE_E=10", "-DX5V6_MOE_ROUTER_GEMV=1",
         "-I" + str(ROOT / "benchmarks/n64/heldout_x5_v6"), str(src),
         "-lm", "-o", str(exe)], check=True)
     result = subprocess.run([str(exe)], check=True, text=True,
