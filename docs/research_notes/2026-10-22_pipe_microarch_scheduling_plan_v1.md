@@ -1,10 +1,10 @@
 # Pipe: pipeline and hazard-level scheduling tools for the CPU (VR4300) and RSP (plan v1 + upstream scan)
 
-t64-codesign, 2026-10-22 16:0x PDT. Checked upstream 2026-10-22 (web searches + one page fetch; labels REPORTED until a primary
+t64-codesign, 2026-10-22 15:4x PDT. Checked upstream 2026-10-22 (web searches + one page fetch; labels REPORTED until a primary
 source or our own run confirms). Names: **Tick** = event-based simulator (`codesign.event_sim`); **Sum** = older analytical
 simulator; **Pipe** = this tool (instruction-level pipeline and hazard model plus scheduler).
 
-## Owner ask (verbatim, ~3:5x PM PDT)
+## Owner ask (verbatim, ~3:4x PM PDT)
 "My bet is that from here on out, we should focus exclusively on refining and using the event-based simulator, but I'd be open to
 the idea that the analytical simulator has a continued role. For now though, let's not focus on tuning the analytical accuracy
 further. Instead, in addition to the event-based simulator, we also should work towards systems / tools that help us tightly
