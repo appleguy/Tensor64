@@ -296,6 +296,58 @@ class MixtureSampler:
             yield t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
 
 
+class ReplaySampler:
+    """Corpus-free sampler: replays the windows recorded by --kd-record (x.npy, y.npy, left.npy) in order.
+
+    Draw index i = micro-batch i of the recording (a run resumed at the recorded start step reads from i = 0).
+    Validation windows come from val.npz written by --val-record. 65535 in y marks a masked target (-> -100).
+    """
+
+    def __init__(self, root: Path, batch_size: int):
+        self.root = Path(root)
+        self.xs = np.load(self.root / "x.npy", mmap_mode="r")
+        self.ys = np.load(self.root / "y.npy", mmap_mode="r")
+        lp = self.root / "left.npy"
+        self.lefts = np.load(lp, mmap_mode="r") if lp.exists() else None
+        if self.xs.shape != self.ys.shape or self.xs.shape[1] != batch_size:
+            raise ValueError(f"replay windows {self.xs.shape} do not match --batch-size {batch_size}")
+        self.idx = 0
+        vp = self.root / "val.npz"
+        vz = np.load(vp) if vp.exists() else {}
+        self._val = {k[:-2]: (vz[k], vz[k[:-2] + "_y"], vz[k[:-2] + "_left"] if (k[:-2] + "_left") in vz else None)
+                     for k in vz if k.endswith("_x")}
+        self.val: Dict[str, Any] = {k: True for k in self._val}
+
+    def state(self) -> Dict[str, Any]:
+        return {"replay_idx": self.idx}
+
+    def set_state(self, st: Dict[str, Any]) -> None:
+        # A checkpoint written by a live sampler carries a bit-generator state: ignore it and start at 0.
+        if isinstance(st, dict) and "replay_idx" in st:
+            self.idx = int(st["replay_idx"])
+
+    def batch(self, batch_size: int, device: torch.device, rank: int = 0, world_size: int = 1):
+        if world_size != 1:
+            raise ValueError("--window-replay is single-process")
+        if self.idx >= len(self.xs):
+            raise RuntimeError(f"replay exhausted at micro-batch {self.idx}")
+        i = self.idx
+        self.idx += 1
+        x = torch.from_numpy(np.asarray(self.xs[i], dtype=np.int64))
+        ya = np.asarray(self.ys[i], dtype=np.int64)
+        y = torch.from_numpy(np.where(ya == 65535, -100, ya))
+        left = torch.from_numpy(np.asarray(self.lefts[i], dtype=np.int64)).to(device) if self.lefts is not None else None
+        return x.to(device), y.to(device), left
+
+    def val_batches(self, name: str, n_seqs: int, batch_size: int, device: torch.device):
+        x, y, left = self._val[name]
+        n = min(n_seqs, len(x))
+        for i in range(0, n, batch_size):
+            j = min(i + batch_size, n)
+            yield (torch.from_numpy(x[i:j].astype(np.int64)).to(device), torch.from_numpy(y[i:j].astype(np.int64)).to(device),
+                   torch.from_numpy(left[i:j].astype(np.int64)).to(device) if left is not None else None)
+
+
 def load_locked_eval_exclusions(audit_root: Path, arm: str = "refined", recipe_path: Optional[Path] = None):
     """Same SHA-pinned 9-document locked-eval exclusion the matched trainer applies.
 
@@ -532,6 +584,11 @@ def main() -> None:
     ap.add_argument("--kd-record", type=Path, default=None,
                     help="Record-only mode: replay the training sampler for --steps x --grad-accum micro-batches, save the input windows "
                          "(uint16) + per-micro hashes to this dir for kd_cache_v1.py, run no model step, and exit")
+    ap.add_argument("--window-replay", type=Path, default=None,
+                    help="Corpus-free training: replay the windows recorded by --kd-record (x.npy/y.npy/left.npy) and val.npz from --val-record in this dir; "
+                         "no --v2-corpus-root is needed (cloud pods). Single-process only.")
+    ap.add_argument("--val-record", type=Path, default=None,
+                    help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
     ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - resume step) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly")
     ap.add_argument("--kd-lambda", type=float, default=0.5, help="loss = (1 - lambda) * CE + lambda * KD (with --kd-cache)")
     ap.add_argument("--rewarm-steps", type=int, default=0,
@@ -810,7 +867,11 @@ def main() -> None:
     adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
-    if args.v2_corpus_root is not None:
+    if args.window_replay is not None:
+        if args.v2_corpus_root is not None or is_distributed:
+            ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
+        sampler = ReplaySampler(args.window_replay, args.batch_size)
+    elif args.v2_corpus_root is not None:
         family_roots = {f: v[0] for f, v in extra.items()}
         if args.general_root is not None:
             family_roots["general"] = args.general_root
@@ -946,6 +1007,18 @@ def main() -> None:
                 d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
         return d
 
+    if args.val_record is not None:
+        args.val_record.mkdir(parents=True, exist_ok=True)
+        arrs = {}
+        for name in sampler.val:
+            parts = list(sampler.val_batches(name, args.val_seqs, 16, device))
+            arrs[name + "_x"] = np.concatenate([p[0].cpu().numpy() for p in parts]).astype(np.int64)
+            arrs[name + "_y"] = np.concatenate([p[1].cpu().numpy() for p in parts]).astype(np.int64)
+            if parts[0][2] is not None:
+                arrs[name + "_left"] = np.concatenate([p[2].cpu().numpy() for p in parts]).astype(np.int64)
+        np.savez(args.val_record / "val.npz", **arrs)
+        print(f"[+] val-record done: {sorted(sampler.val)} x {args.val_seqs} seqs in {args.val_record / 'val.npz'}")
+        return
     if args.kd_record is not None:
         if is_distributed or accum_ramp is not None:
             raise ValueError("--kd-record needs a single-process run without --accum-ramp (it may resume: draws then start at the restored sampler state)")
