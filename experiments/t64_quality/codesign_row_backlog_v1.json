@@ -10,7 +10,7 @@
   "Each row is pre-registered here (question, control, metric, verdict rule) before any arm runs; the commit time of this file is the pre-registration time.",
   "Owner 10-21 12:3x ('Do everything but consider how to combine them ...') lifts the 4-row cap for design_moe_attention_v1; t64-lead runs ready rows in rank order, skipping 'blocked' rows."
  ],
- "reviewed_at": "2026-10-21 12:4x PDT (design_moe_attention_v1 pre-registered: 10 rows, ranks 1-11; CDB1_s1997 rank 3; gate rows blocked on the trainer flag)",
+ "reviewed_at": "2026-10-22 05:0x PDT (t64-codesign): NO VALID ROWS, on purpose. Both WRX80 training GPUs run the owner-priority (10-21 23:1x) chain: GPU 1 A2 CDB3-MoE-3B (22,888 steps) then the CDB3-3B dense control; GPU 0 CDB3 10B, then upcycle pair U-MoE/U-dense, then the KD teacher smoke (principal cursor 2026-10-13_principal_architect_cursor.md handoff 01:4x). No row of mine beats them, so none is queued ahead of them.",
  "context": "Architecture base proposal = COMBO_C4 (G2W1_COMBO_C4: 3 groups x 2 physical layers x 2 loops, F1344, Engram v2 [2,3] x 4 heads on SD, INT4). Best quality at 650M and 2.8B (ledger 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD') and MEASURED-PHYS ~606 ms/token (1.65 tok/s), i.e. ~60-400 ms of headroom to the 1.0-1.5 tok/s band. These rows spend that headroom on the two axes that fit RDRAM: more streamed groups (PI-bound) and more loops (compute-bound). Width (F1472+, d576+) breaks the RDRAM ring at +10% stretch in SIM; more Engram rows can grow only ~1.19x before the 512 MB SD target (expected < f at 650M).",
  "considered_not_queued": [
   {
@@ -152,7 +152,8 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 2,
@@ -255,12 +256,13 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 3,
    "id": "CDB1_G4_4x2x2_f1344_s1997",
-   "status": "ready",
+   "status": "stale",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -368,7 +370,9 @@
     "verdict": "CONFIRMED iff Delta_1997 <= -f (-0.0079) AND 2-seed mean <= -2f (-0.0158) AND zero non-finite loss/grad; else NOT CONFIRMED (numbers recorded; t64-codesign re-applies s1_pick_rule). INVALID run != NOT CONFIRMED.",
     "reported_not_verdict": "seed spread |Delta_1997 - Delta_1996|, train tok/s vs A7, peak GB, simplewiki/facts NLL"
    },
-   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound."
+   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
+   "stale_reason": "STALE 2026-10-22 05:0x PDT: S1 pick landed on CDB3 and CDB3 s1997 is CONFIRMED (ledger 10-21 13:4x), so step (d) no longer needs CDB1 at seed 1997.",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 4,
@@ -471,7 +475,8 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 5,
@@ -574,7 +579,8 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 6,
@@ -669,12 +675,13 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 7,
    "id": "DMA_MOE26T2",
-   "status": "ready",
+   "status": "done",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -772,12 +779,14 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "verdict": "ledger 'DMA_MOE26T2 VERDICT' 10-21 23:1x: NLL 3.1204, Delta -0.0307 vs A2",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 8,
    "id": "DMA_FF_m0p0g1k1",
-   "status": "ready",
+   "status": "stale",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -869,12 +878,14 @@
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
    "design": "design_moe_attention_v1",
-   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only).",
+   "stale_reason": "STALE 2026-10-22 05:0x PDT (t64-codesign re-rank): stale_if fired twice: base arch moved C4 -> CDB3 (S1 pick, ledger 'CDB3 SEED 1997 VERDICT' 10-21 13:4x) and base optimizer AdamW -> NorMuon* (ledger 'L18e VERDICT' 10-22 00:3x). Gate rows also never got the attn_headwise_gate trainer flag; owner 10-21 23:1x put MoE+Engram long + distillation above all other goals, so the gate factor is deferred, not dropped.",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 9,
    "id": "DMA_FF_m0p1g1k0",
-   "status": "ready",
+   "status": "stale",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -966,12 +977,14 @@
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
    "design": "design_moe_attention_v1",
-   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only).",
+   "stale_reason": "STALE 2026-10-22 05:0x PDT (t64-codesign re-rank): stale_if fired twice: base arch moved C4 -> CDB3 (S1 pick, ledger 'CDB3 SEED 1997 VERDICT' 10-21 13:4x) and base optimizer AdamW -> NorMuon* (ledger 'L18e VERDICT' 10-22 00:3x). Gate rows also never got the attn_headwise_gate trainer flag; owner 10-21 23:1x put MoE+Engram long + distillation above all other goals, so the gate factor is deferred, not dropped.",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 10,
    "id": "DMA_FF_m1p0g1k0",
-   "status": "ready",
+   "status": "stale",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -1071,12 +1084,14 @@
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
    "design": "design_moe_attention_v1",
-   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only).",
+   "stale_reason": "STALE 2026-10-22 05:0x PDT (t64-codesign re-rank): stale_if fired twice: base arch moved C4 -> CDB3 (S1 pick, ledger 'CDB3 SEED 1997 VERDICT' 10-21 13:4x) and base optimizer AdamW -> NorMuon* (ledger 'L18e VERDICT' 10-22 00:3x). Gate rows also never got the attn_headwise_gate trainer flag; owner 10-21 23:1x put MoE+Engram long + distillation above all other goals, so the gate factor is deferred, not dropped.",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 11,
    "id": "DMA_FF_m1p1g1k1",
-   "status": "ready",
+   "status": "stale",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -1176,7 +1191,9 @@
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
    "design": "design_moe_attention_v1",
-   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only).",
+   "stale_reason": "STALE 2026-10-22 05:0x PDT (t64-codesign re-rank): stale_if fired twice: base arch moved C4 -> CDB3 (S1 pick, ledger 'CDB3 SEED 1997 VERDICT' 10-21 13:4x) and base optimizer AdamW -> NorMuon* (ledger 'L18e VERDICT' 10-22 00:3x). Gate rows also never got the attn_headwise_gate trainer flag; owner 10-21 23:1x put MoE+Engram long + distillation above all other goals, so the gate factor is deferred, not dropped.",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 12,
@@ -1292,7 +1309,8 @@
     "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "status_note": "conditional -> ready 10:4x 10-21: CDB1 Delta -0.0257 <= -f (d5a3a33), stale_if all false; x5 v6 MEASURED 952.4 ms (1.050 tok/s) inside the owner band"
+   "status_note": "conditional -> ready 10:4x 10-21: CDB1 Delta -0.0257 <= -f (d5a3a33), stale_if all false; x5 v6 MEASURED 952.4 ms (1.050 tok/s) inside the owner band",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   },
   {
    "rank": 13,
@@ -1404,7 +1422,8 @@
     "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "started": "2026-10-21 10:34 PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb2_G3L3, marker T:\\z-scratch\\t64q1\\cdb2_DONE.txt"
+   "started": "2026-10-21 10:34 PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb2_G3L3, marker T:\\z-scratch\\t64q1\\cdb2_DONE.txt",
+   "reviewed_at": "2026-10-22 05:0x PDT"
   }
  ],
  "design_moe_attention_v1": {
@@ -1426,5 +1445,12 @@
    "Ranking which helped most: by main effect per SIM ms added (ms from the resource sweep), reported with the aliased interaction pairs."
   ],
   "not_claimed": "No 2.8B or long-run quality; no console ms for any MoE / attention shape (SIM only); one seed per run."
- }
+ },
+ "spare_screen_20261022": {
+  "candidate": "CDB3 + NorMuon + 8Q/4KV (factor D, the only factorial factor with a ~f-size gain on C4: m1p0g0k1 -0.0340 vs MOE14 alone -0.0263)",
+  "sim": "capacity_candidates_v1.py v2.3 sol11 (scratch run, ids dense_g5_f1344_kv2/kv4): PI bytes/token 14,459,520 -> 15,155,840 (+4.8%), ms/token +34.7 SIM (tool overestimates CDB3 absolute: 1106 vs 951 MEASURED-PHYS)",
+  "analytic": "CDB3 PI-bound (PI ~934 of 951 ms MEASURED-PHYS) x 1.048 -> ~996 ms/token ANALYTIC, at the 1.0 tok/s edge",
+  "decision": "not queued: gain ~1 f on C4 (noise-level) for ~45 ms of the ~49 ms headroom; revisit only if A2 MoE loses and attention is the next lever"
+ },
+ "rules_note_20261022": "When a GPU frees with this backlog empty, t64-training pulls the next row of its own owner-priority A/B plan (A2 pair, upcycle pair, KD B1); message t64-codesign only if that plan is also empty."
 }
