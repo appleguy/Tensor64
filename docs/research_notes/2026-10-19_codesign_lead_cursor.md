@@ -90,17 +90,26 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## NOW #97 (04:1x PDT 2026-10-22, restart #97; goal KEPT: 232a phase 2 + job C review + x5v6 SIM recal, proof transcript-visible, only date = the real Fri 04:00 brake)
-Done #97: (3) SIM item proven in-transcript: callback rule code (x5v6_phase_model_v3.py:756-770), 59/59 tests, SOL10 retro
-g3l2 568.156 / g4l2 755.278 SIM vs 568.585 / 755.876 MEASURED-PHYS, frozen g5l2 file ccf3dffd (b862e6f 03:31, before 03:43 s1).
-g5l2 console n=3 strict (s1/s3/s4; s2 USB-truncated FAIL kept): late branch, sched-hold -0.485 MISS +0.97 vs late interval, wall
-950.494 HIT; results note 2026-10-22_cdb3_g5l2_sched_physical_results_v1.md + ledger row. Job C phase 1 review committed
-(codesign/couse_study_v1/review_t64codesign_v1.md: accepted; A2 R1-R4; no owner selector: tradeoffs settle by measurement).
-232a: 8ac8a24 = reviewed 6fd985e (range-diff =); c6a6da0 reviewed: BLOCKING VI timing never programmed/logged (VI-on cases
-inherit prior ROM/IPL3 timing) -> turn 6 (tmp/t64-codesign/chatgpt-232a/turn6.md) = rebase + VI timing fix (= CDB3 display_init
-256x240) + T64GFX,VI line in verifier + VI-off flag (expected.json byte-identical, ROM differs only in build id) + console 3 probe
-+ 3 g5l2 VI-off sessions (frozen: a90e5385 incl cdb3_vi_blank_prediction -0.671 ms SIM).
-NEXT: (1) after turn 6 result: review commits, verify strict PASS + scores vs a90e5385, results note, merge agent/graphics-interleave
-into main, remove worktree; (2) then send job C phase 2 (tmp/t64-codesign/chatgpt-jobc/phase2_followup.md) via zd followup fbea;
-(3) stage-boundary ROM patch after the graphics branch retires (coordinate with A2: one agent branch at a time); (4) do not push
-while 232a is mid-turn (its guard checks ancestry); untracked files are fine.
+## HANDOFF #98 (04:5x PDT 2026-10-22, self-clear at ~251k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal (232a phase 2 + job C review + x5v6 SIM recal) KEPT at #97. Status of its 3 items:
+(3) SIM: DONE in the #97 transcript (callback rule code, 59/59 tests, SOL10 retro, frozen ccf3dffd b862e6f before s1).
+(2) job C: phase 1 review DONE e58aad0 (codesign/couse_study_v1/review_t64codesign_v1.md; no owner selector, tradeoffs settle by
+    measurement). Phase-2 text READY tmp/t64-codesign/chatgpt-jobc/phase2_followup.md (A2 fixes R1-R4) -> send ONLY after the
+    graphics branch retires: `zd followup 20261022-030800-fbea --message <file> --wait 10`, then confirm delivery.
+(1) 232a: turn 6 commits on agent/graphics-interleave (98e6d71, e85e0be, 306d79c VI preset from libdragon.a + 14-reg verifier,
+    e68682f #if-gated VI-off flag, 248cc82 sc64_session runner, 7319189 diagnostics) all REVIEWED + accepted by me. Console: 1 probe
+    session strict FAIL (first_bad_case_or_crc before any CASE; capture graphics_interleave_probe/captures/20261022T113348Z_probe_s1,
+    kept); diagnostic ROM b0dc39c6 unrun. Legacy ROM diff 15.9 M bytes = build-location artifact (I verified: __FILE__ paths embed
+    the outdir, 17 chars longer); expected.json byte-identical 3/3 (the goal's requirement). Turn 7 SENT 04:5x (delivered; thread
+    generating): equal-length-path rebuild + masked byte-range check; console iterate <=6 probe sessions to 3 strict PASS, then 3
+    g5l2 VI-off sessions scored vs cdb3_vi_blank_prediction. WAIT on state/zd/20261021-230704-232a/turn-7.result.md (one bg wait).
+NEXT: (a) on turn-7 result: review new commits, check strict.json PASS files + scores vs a90e5385, results note on the branch, then
+merge agent/graphics-interleave into main (rebase/ff), `git worktree remove` + delete branch -> goal item 1; (b) send job C phase 2
+-> goal item 2 complete; (c) SIM: apply tmp/t64-codesign/simfix_cpumap/cpu_scale.diff as opt-in `sd_check_map='cpu_scale'`
+(check points = CPU events mapped by SIM/measured pass-0 end; l1_shift delays only the held PI completion) + tests; retro g5l2
+late sched-hold -0.454 SIM vs -0.489 MEASURED-PHYS (was -2.084 / frozen point -1.459); g3l2/g4l2 unchanged; label RETRO;
+(d) zd followup reported send_failed falsely on turns 6 + 7 (page user count stuck at 5): tell zagent-lead in the next batched note;
+check delivery with `python3 -c "import zd_chatgpt as z;print(z.thread_state('235937114','235938060'))"` from zagent/ops/fleet;
+(e) stage-boundary ROM patch (SIM -11.646 ms on CDB3) after A2 phase 2 is underway (both edit the builder; A2 thread rebases);
+(f) owner gets a results summary (no selector): g5l2 knife edge -0.485 ms, SIM residual explained, job C tradeoffs, graphics status.
+(g) Do not push while 232a is mid-turn unless needed (it rebases on ancestry failures, told in turns 6 + 7); never leave tracked dirt.
