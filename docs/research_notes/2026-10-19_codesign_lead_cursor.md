@@ -94,7 +94,7 @@ LIVE: (a) A2 fast batch wA:t39 (a2f_r1 started 15:27, 6 sessions, ends ~16:25; s
 (kind pifast, --a a2c --b a2f, frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json
 (sha f14850cc)). (b) overlap batch wA:t3A gated on pid 9139 AND marker file /Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/ovl_freeze_ok
 (touch it ONLY after the SIM overlap freeze is committed; ovl_r1 alone first, rest only if strict PASS; octrl_r1 = same-generation control).
-(c) zd followup 0ef0 turn 10 (bn2iip6hk, sent 15:24, asks: CPU/RSP overlap model + FREEZE by ~4:10 PM for ROM f4803ae9 (told c58671da: same
+(c) zd followup 0ef0 turn 10 (sent 15:24; the bg wait dies at self-clear: do NOT resend, read /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-10.result.md or `zd status 20261022-103816-0ef0`; asks: CPU/RSP overlap model + FREEZE by ~4:10 PM for ROM f4803ae9 (told c58671da: same
 source, trace cap only), `--engram-layout packed15`). (d) agy Flash zd e9f0 (L1 Engram 12x/15-per-sector, task 98caa150, leased worktree
 Tensor64-codesign-engram-rows12-20261022, no push): review diff when result lands (finish line = tests + OFF .text identical + ROWS12 build).
 NEXT: 1) turn 10 result -> verify freeze (committed, sha, before first ovl upload) -> touch ovl_freeze_ok; update registry (shape PASS n=3,
