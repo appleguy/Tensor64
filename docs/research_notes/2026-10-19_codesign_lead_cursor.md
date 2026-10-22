@@ -151,6 +151,31 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 15:3x 10-21 | "Please continue as described, check if zd is ready" (after my ChatGPT plan: a) MoE streaming repo-work, b) SD->BRAM Engram repo-work, c) capacity writeup; earlier the owner REJECTED my RDRAM-next selector without an answer -> do not re-ask it unprompted) | HANDOFF #81 + peer msg to z-agent-lead 15:4x | CHECKED: zd flags live, 0/2 slots, BUT not ready: (1) daily cap counts 40 today -> driver loops on cap refusal; (2) repo-work branch chatgpt/<slug> breaks the T64 main-only guard. Fixes requested from z-agent-lead (detach worktree; cap vs slot refusal + over-cap header). 3 task files committed + staged in queue hold/; START the driver when z-agent-lead confirms. RUNNING 15:3x: z-agent-lead fixed e774e6f (cap counts only class dispatches, detached worktrees); driver started (bg, log tmp/t64-codesign/chatgpt_driver_v2.log; capacity writeup + MoE repo-work first, SD->BRAM next); on finish review diffs, cherry-pick, test, grade |
 | ~16:2x 10-21 (relayed verbatim by z-agent-lead) | "Don't worry about grading every response from ChatGPT, let's do that in a later pass. Leads dispatching to ChatGPT can give you periodic feedback on how useful they are finding the output. The latest BRAM effort from Tensor64 looks very substantive." | this row; z-agent docs/CHATGPT_CHANNEL_POLICY.md cb8020b | STANDING: no per-result grade; send z-agent-lead a short usefulness note by class every so often (first sent 16:2x: repo-work very useful, writeup useful, driver turn-timeout bug) |
 | 16:18 10-21 (Neural Life, owner-requested) | V16 label flicker/artifact diagnosis: release one bounded ~130 s CPU-rendered ROM | cursor SC64 CONSOLE RELEASE #8 (358c447) | DONE: MoE waiter stopped before lock, re-armed behind V16 (300 s idle) |
+| 17:2x 10-21 (owner pasted t64-lead peer msg) | "DMA_MOE8 verdict ... I need the LONG-RUN SPEC ... from you to launch it ... tell me if you disagree [stale_if]" (verbatim in HANDOFF #85) | HANDOFF #85 NEXT 1 | OPEN: long-run spec next session; stale_if: agree (no reply) |
+
+## HANDOFF #85 (17:2x PDT 2026-10-21, self-clear at ~250k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: R-P3 goal MET (proof re-verified #84; owner told onboard vs Pak in chat 16:3x and 17:1x). Ran `herdr-goal clear self` before this
+  clear; z-agent-lead's race fix e2900d0 should stop the relauncher re-setting it. If it is set anyway: verify + clear, do not redo.
+DONE this session: MoE ROMs scored f0590cb (748/758 ms, CPU tail 1.72 MMAC/s); BRAM ROM: 2 ROM bugs fixed (4aebea3, e8f6c31), run 3
+  bit-exact but 1658.7 vs 951.1 ms (SD read outstanding -> 8 MB weight DMA 171.2 vs 93.35 ms), note + ledger 0eb5a87; CDB3 stays on
+  libcart sd8_hold. Console jobs now go through moshi_visible_run.py (bash bg jobs die at self-clear).
+PEER (owner pasted it in my session 17:2x; treat as the owner's ask): t64-lead "DMA_MOE8 verdict (ledger 6b7ff39): NLL 3.1227, Delta
+  -0.0284, loses to CDB3 (needs <= 3.1069). MoE pair closed ... Gate for the long run is satisfied -> CDB3 5x2x2. I need the LONG-RUN
+  SPEC (arch fields are the CDB3 row; steps/token budget/data/optimizer/QAT/checkpoint cadence, which GPU) from you to launch it; until
+  then both 4090s run backlog rows: GPU 0 DMA_FF_m1p1g0k0 then DMA_FF_m0p1g0k1, GPU 1 DMA_FF_m1p0g0k1 ... I read the rows' stale_if
+  'base arch away from COMBO_C4' as NOT fired ... tell me if you disagree and I stop them. ... Both GPUs yield to the long run when you
+  hand me the spec. No reply needed unless you disagree." -> stale_if: I AGREE (fillers, yield to the long run); no reply sent.
+  Consequence: MoE tail-on-RSP ROM NOT built (MOE8 lost).
+NEXT 1 (blocks the long run): write the LONG-RUN SPEC for t64-lead. Owner basis: 12:5x "Should we use 1 4090 card to run a longer,
+  larger training run on our best-believed theoretical model architecture to see how much it helps?" + selectors 09:4x 'After S1 picks
+  size' and 12:3x 'Wait for MoE pair first' (cursor owner-asks rows 122, 139). Inputs to read: CDB3 row in
+  experiments/t64_quality/codesign_ro* (arch fields), ledger 349 (CDB3 verdict) + 353 (seed 1997), 340 + 'G2 2.8B WAVE VERDICT' row
+  (token budget precedent), 336/338/341 (L18d NorMuon: optimizer choice), QAT start convention (0.85, padded-tile quantizer 14:4x),
+  data = G2 mix (Data Lead owns data; ask nothing, use the current G2 train set). One 4090 (owner said 1 card). Freeze the spec +
+  its own pre-registered success rule (NLL vs CDB3 650M at the same fixed G2-val seed 1996 n1024) in a committed note, then herdr
+  prompt to t64-lead with the path (concise, no reply needed). Ledger row.
+NEXT 2: t64_19 (DS) / t64_20 GLM re-run answers -> score vs frozen grading. NEXT 3: verifier window-edge pairing fix (BRAM 25/24);
+  #79 NEXT 5 items.
 
 ## RESTART #84 (16:30 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: relauncher RE-SET the met R-P3 goal a 2nd time (it rewrote goals/t64-codesign.txt at 16:29 although #83 moved it). Review: KEEP,
@@ -2139,3 +2164,4 @@ Facts for picks (kept):
 - 15:2x 10-21: owner selector (RDRAM next) rejected by owner -> stopped, waiting for owner direction; z-agent-lead ChatGPT multi-turn ask answered (row added).
 - 15:3x-15:4x 10-21: owner 'continue, check zd': zd not ready (cap loop + T64 branch guard) -> z-agent-lead; 3 ChatGPT task files committed + staged on hold; handoff #81, self-clear at ~255k.
 - 2026-10-21 15:33-16:30 PDT session #82/#83: R-P3 goal re-verified (met); zd driver ran 3 ChatGPT jobs (all completed); MoE 4ea98c2/4b5f772 + BRAM 796fdec/e813d35 landed; capacity report 204cfa8; MoE predictions 9550d04; console release #8 to Neural Life; MoE-8 ROM on console at handoff; MOE14 GPU verdict logged (loses). Next: HANDOFF #83.
+- 16:3x-17:2x 10-21 session #84/#85: R-P3 goal re-verified; MoE scored f0590cb; BRAM 3 runs, 2 ROM fixes (4aebea3, e8f6c31), results 0eb5a87; MOE8 lost (t64-lead) -> long-run spec is NEXT 1; handoff #85.
