@@ -955,16 +955,27 @@ def main() -> None:
         xs = np.lib.format.open_memmap(args.kd_record / "x.npy", mode="w+", dtype=np.uint16, shape=(n_micro, args.batch_size, args.seq_len))
         lens = np.zeros((n_micro, args.batch_size), dtype=np.uint16)
         shas = np.zeros((n_micro, 8), dtype=np.uint8)
+        # 10-22: also record targets and left context so a corpus-free replay (cloud pod) can train the identical windows
+        ys = np.lib.format.open_memmap(args.kd_record / "y.npy", mode="w+", dtype=np.uint16, shape=(n_micro, args.batch_size, args.seq_len))
+        lefts = None
         for i in range(n_micro):
             x, y, left = sampler.batch(args.batch_size, device)
             xa = x.cpu().numpy().astype(np.uint16)
             ya = y.cpu().numpy()
             xs[i] = xa
+            ys[i] = np.where(ya < 0, 65535, ya).astype(np.uint16)  # -100 mask -> 65535 (vocab 8192)
+            if left is not None:
+                la = left.cpu().numpy() if hasattr(left, "cpu") else np.asarray(left)
+                if lefts is None:
+                    lefts = np.lib.format.open_memmap(args.kd_record / "left.npy", mode="w+", dtype=np.uint16, shape=(n_micro, *la.shape))
+                lefts[i] = la.astype(np.uint16)
             lens[i] = np.array([int(np.nonzero(r != -100)[0].max()) + 1 if (r != -100).any() else 0 for r in ya], dtype=np.uint16)
             shas[i] = np.frombuffer(micro_sha(xa), dtype=np.uint8)
             if (i + 1) % 2000 == 0:
                 print(f"[kd-record] {i + 1}/{n_micro}", flush=True)
-        xs.flush()
+        xs.flush(); ys.flush()
+        if lefts is not None:
+            lefts.flush()
         np.save(args.kd_record / "y_len.npy", lens)
         np.save(args.kd_record / "sha.npy", shas)
         (args.kd_record / "record_meta.json").write_text(json.dumps({
