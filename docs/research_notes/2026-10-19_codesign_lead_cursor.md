@@ -99,6 +99,7 @@ ae20 (SOL10): past the guard; branch agent/sol10-sd-sched at f9004c9 (rebased on
 its host tests 41 pass). zd driver turn 2 TIMED OUT (no driver process): completion signal = state/zd/20261021-230655-ae20/
 turn-2.result.md (atomic rename), not result.json. Console lock touched 23:43:17 (check captures on wake). 232a: phase 1 done,
 waits for my verification + phase-2 followup (after ae20 merge: one agent-branch slot).
+02:5x: SOL10 g3l2 + g4l2 strict 3/3 PASS on disk (heldout_x5_v6_sol10/remaining_sessions.driver.log) but no note/result yet; thread still generating turn 2, turn-3 followup (scratchpad ae20_turn3.md: note, then g5l2) refused -> resend when idle. d6bc9b1 first-pass review OK (nit: ANALYTIC_PRE_PHYSICAL label -> SIM). KD plan v2 review a3f7a35 sent.
 NEXT: (1) on turn-2.result.md: review diff vs eef4c54 main, merge, retire branch + worktree, grade fresh3 t64_18, CDB3 cost/SIM
 update. (2) 232a phase 1 VERIFIED 23:5x: SHA256SUMS 9/9 OK, 23/23 tests (my scratch copy, python -I), regen = frozen predictions byte-identical (a90e5385), calibrate() train-only; held-out order shown only by mtimes (decl 23:27:50 < predictions 23:34:56; SHA256SUMS rewritten 23:39:50) -> phase 2 must commit the predictions sha before console. Phase-2 followup after ae20 retire. (3) job C (co-use study + A2 ROM 8dffd75) when a ChatGPT
 slot frees. (4) #88 leftovers: backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash); DMA_FF verdicts
