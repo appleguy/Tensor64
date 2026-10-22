@@ -51,14 +51,14 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold"):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
             raise ResimError("non-SD program cannot execute SD")
         if c.case=="p5_sd8_hold_steady" and policy=="none":
             raise ResimError("SD program requires a service policy")
-        self.c=c; self.policy=policy
+        self.c=c; self.policy=policy; self.stage_check=stage_check
         self.env=simpy.Environment()
         self.cpu=self.env.process(self._cpu())
         self.rsp=simpy.Resource(self.env,capacity=1)
@@ -87,6 +87,9 @@ class TokenSim:
         self.token_work=defaultdict(int)
         self.stage_stack=[]
         self.irq_total=0
+        self.pi_completion_ticks={}
+        self.rsp_callback_ticks=defaultdict(list)
+        self.sd_service_records=[]
 
     def _log(self,thing):self.events.append((self.env.now,thing))
 
@@ -156,6 +159,7 @@ class TokenSim:
         if self.pi_active!=k:raise ResimError("PI completion misordered")
         self.pi_active=None
         self.loaded.add(k)
+        self.pi_completion_ticks[k]=self.env.now
         ev=self.completions.get(k)
         if ev is not None and not ev.triggered:ev.succeed()
         self._log(f"pi:complete:{k}")
@@ -170,7 +174,9 @@ class TokenSim:
         self.pi_next=1243
         self.pi_active=k
         self.occupants[k%3]=k
-        self.env.process(self._pi(k,initial_pi_residual()))
+        if not self.c.initial_pi_residual_ticks:
+            raise ResimError("missing calibrated warmup PI completion residual")
+        self.env.process(self._pi(k,self.c.initial_pi_residual_ticks))
 
     def _submit_rsp(self,arg):
         if arg in self.rsp_done and not self.rsp_done[arg].triggered:
@@ -225,6 +231,12 @@ class TokenSim:
         self.sd_busy=True
         start=self.env.now
         self._log(f"sd:begin:{reason}:tok{self.current_token}")
+        self.sd_service_records.append({
+            "token":self.current_token,"reason":reason,
+            "job_reason_code":3 if reason=="token_start_idle" else 2 if reason=="hold_deadline" else 1,
+            "start_tick":self.env.now,
+            "had_pi_active_on_entry":False,
+        })
         # This is a synchronous libcart service. The CPU cannot progress and
         # the cart is mutually excluded from weight PI, so PI issue slips.
         yield from self._work_service(self.c.sd_ticks)
@@ -257,10 +269,10 @@ class TokenSim:
                     elif arg==0:
                         self._initial_baseline_pi()
                 elif k=="SD_JOB_BEG":
-                    if self.policy=="hold" or self.current_token==0:
-                        yield from self._service("hold_deadline" if self.current_token else "token_start_idle",True)
+                    if self.sd_pending:
+                        yield from self._service("hold_deadline" if self.policy=="hold" and self.current_token else "pass1_deadline" if self.current_token else "token_start_idle",True)
                 elif k=="STAGE_BEG":
-                    if self.policy=="sched" and self.current_token>0 and self.sd_pending and self.pi_active is None:
+                    if self.stage_check and self.policy=="sched" and self.current_token>0 and self.sd_pending and self.pi_active is None:
                         yield from self._service("stage_checkpoint")
                 elif k=="RSP_SUBMIT":
                     self._submit_rsp(arg)
@@ -268,9 +280,12 @@ class TokenSim:
                     ev=self.rsp_done.get(arg)
                     if ev is None:raise ResimError(f"missing RSP submission for {arg}")
                     yield from self._wait(ev,"rsp_wait")
+                    self.rsp_callback_ticks[self.current_token].append((self.env.now,arg))
                     if self.policy=="sched" and self.sd_pending and self.pi_active is None:
                         yield from self._service("rsp_gap")
                 elif k=="FENCE_BEG":
+                    if self.policy=="sched" and self.sd_pending and self.pi_active is None:
+                        yield from self._service("fence_poll")
                     self.current_fence=arg
                 elif k=="FENCE_END":
                     target=arg

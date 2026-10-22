@@ -60,6 +60,7 @@ class Calibration:
     unattributed_cpu_gap_ticks: int = 0
     stage_cpu_stats: dict = field(default_factory=dict)
     rsp_upper_bound_ids: list[int] = field(default_factory=list)
+    initial_pi_residual_ticks: int = 0
 
 def _read(path):
     with path.open(newline="",encoding="utf8") as fh:
@@ -70,10 +71,10 @@ def _read(path):
              "kind":r["type"],"arg":int(r["arg"]),
              "detail":r["detail"]} for r in rows]
 
-def permitted_rows(case):
+def permitted_rows(case, capture_root=CAP_ROOT, sessions=SESSIONS):
     if case not in ALLOWED:
         raise ValueError("calibration forbids scheduled or A2 captures")
-    paths = [CAP_ROOT / s / "trace" / (case+".csv") for s in SESSIONS]
+    paths = [Path(capture_root) / s / "trace" / (case+".csv") for s in sessions]
     return paths, [_read(p) for p in paths]
 
 def _stat(values):
@@ -192,11 +193,11 @@ def _classify(seq):
     return categories,per_stage
 
 
-def calibrate(case, session_index=None):
-    paths, all_rows=permitted_rows(case)
+def calibrate(case, session_index=None, capture_root=CAP_ROOT, sessions=SESSIONS):
+    paths, all_rows=permitted_rows(case, capture_root, sessions)
     if session_index is not None:
-        if session_index not in (0,1,2):
-            raise ValueError("only three permitted calibration sessions")
+        if session_index not in range(len(sessions)):
+            raise ValueError("session index outside permitted calibration captures")
         paths,all_rows=[paths[session_index]],[all_rows[session_index]]
     skeletons=[_main_sequence(rows) for rows in all_rows]
     seqs=[x[0] for x in skeletons]
@@ -280,4 +281,8 @@ def calibrate(case, session_index=None):
         cpu_cache_work_ticks=sum(x.delay for x in program if x.category=="cache_cpu"),
         unattributed_cpu_gap_ticks=sum(x.delay for x in program if x.category=="cpu_unattributed_gaps"),
         stage_cpu_stats=stage_cpu_stats,
-        rsp_upper_bound_ids=sorted(set(upper_bounds)-set(rsp_by_id)))
+        rsp_upper_bound_ids=sorted(set(upper_bounds)-set(rsp_by_id)),
+        initial_pi_residual_ticks=round(median(
+            next(r["tick"] for r in rows if r["kind"]=="PI_COMPLETE" and r["arg"]==1242)
+            -next(r["tick"] for r in rows if r["kind"]=="TOKEN_BEG")
+            for rows in all_rows)) if case=="p5_steady" else 0)

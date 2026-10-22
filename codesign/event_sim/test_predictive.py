@@ -65,3 +65,20 @@ def test_session_calibration_sensitivity_simulates_without_issue_timestamps():
         sched=TokenSim(c,"sched").run()
         assert sched.steady_ticks<hold.steady_ticks
         assert abs(hold.steady_ticks-c.observed_periods[0])/c.observed_periods[0]<0.005
+
+
+def test_explicit_capture_set_and_stage_off_do_not_use_predicted_case():
+    """Generic source selection and manifest-conditioned stage switch."""
+    from pathlib import Path
+    root=Path('/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real')
+    sessions=('20261022T104303Z_g5l2_real_s1',
+              '20261022T105934Z_g5l2_real_s3',
+              '20261022T110609Z_g5l2_real_s4')
+    baseline=calibrate('p5_steady',capture_root=root,sessions=sessions)
+    hold=calibrate('p5_sd8_hold_steady',capture_root=root,sessions=sessions)
+    pbase=TokenSim(baseline,'none',stage_check=False).run()
+    phold=TokenSim(hold,'hold',stage_check=False).run()
+    assert all(abs(pbase.steady_ticks-v)/v<.005 for v in baseline.observed_periods)
+    assert all(abs(phold.steady_ticks-v)/v<.005 for v in hold.observed_periods)
+    assert baseline.initial_pi_residual_ticks>0
+    assert all('g5l2_real_s2' not in x for x in baseline.input_paths+hold.input_paths)
