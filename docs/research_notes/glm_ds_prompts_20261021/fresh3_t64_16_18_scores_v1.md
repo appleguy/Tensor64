@@ -19,22 +19,29 @@ neither model knew CDB3's NLL, and both predicted (b) better than the 4x2x2 meas
 Both models expected a 3rd loop to help (a < 0); measured it does not. DS's intervals are tighter and closer (mean abs err
 0.0101 vs 0.0211).
 
-## t64_18 SD/PI schedule
-- GLM-5.3 Flash: **NOT GRADABLE**: it hit the 6000-token cap in reasoning, so there is no final JSON line.
-- DS V4.1 Flash: answer `{"c4_ms":[562,558,572],"g4l2_ms":[749,745,760],"format":"INT2.5 mixed (2-bit base + 4-bit residual 25%)",
-  "pi_cut_pct":37.5}`. **NOT GRADABLE YET**: no console measurement of an SD-schedule case on g3l2/g4l2 exists. SOL10 v2
-  (zd 20261021-111515-4c6c) delivered a schedule patch and frozen predictions at 11:34 PDT that were never applied, built or run.
-  The CDB3 SD->BRAM run (ledger 17:1x) is g5l2 and a different schedule. ANALYTIC observation: both of DS's points sit below
-  the bus floor the prompt stated (~567 / ~753.6 ms, from PI loads plus SD bus time), so they need a schedule that also shortens PI.
-  Next: the owner-approved ChatGPT job (23:0x selector) builds and runs SOL10 v2 on g3l2/g4l2 -> grade this row then.
+## t64_18 SD/PI schedule (graded 2026-10-22; truth MEASURED-PHYS, SOL10 sched case strict PASS 3/3 per build)
+Truth per grade_by: the first strict-PASS SD-schedule case on g3l2/g4l2 = `p5_sd8_sched_steady` (SOL10 v2 ported, d6bc9b1), wall
+period median of 3 sessions: C4 **568.585 ms**, 4x2x2 **755.876 ms** (`2026-10-22_sol10_sd_sched_physical_results_v1.md`). Scored by
+`experiments/t64_quality/glm_ds_grading/score_fresh3_t64_18_v1.py`.
+
+| Item | Measured | GLM-5.3 Flash | GLM | DS V4.1 Flash [pt, lo, hi] | DS |
+|---|---|---|---|---|---|
+| c4_ms | 568.585 | no final JSON (6000-token cap) | NOT GRADABLE | 562 [558, 572] | **HIT**, err 6.585 |
+| g4l2_ms | 755.876 | no final JSON | NOT GRADABLE | 749 [745, 760] | **HIT**, err 6.876 |
+| format / pi_cut_pct | ANALYTIC-only in the prompt, not graded | - | - | INT2.5 mixed, 37.5% | - |
+
+DS's points sit 5.4 / 4.9 ms below the bus floor its own prompt stated (~567 / ~753.6, ANALYTIC), so the hits come from its intervals,
+not its points; the measured schedule lands 1.2 / 1.7 ms above that floor.
 
 ## Tally (gradable items only)
 | Model | t64_16 (a, b, pick) | t64_17 (SOL11) | t64_18 | Total |
 |---|---|---|---|---|
 | GLM-5.3 Flash | 0/3 | 3/4 | not gradable (cap) | 3/7 |
-| DS V4.1 Flash | 1/3 | 2/4 | pending console | 3/7 |
+| DS V4.1 Flash | 1/3 | 2/4 | 2/2 | 5/9 |
 
 Provenance: scored in **65b6b6e** (2026-10-21 23:0x PDT) by `score_fresh3_t64_16_18_v1.py` (same commit); prompt file + grade_by
 fields frozen 10:55 PDT (sha256 e5ae5554...d5e6) before any answer. Labels: t64_16 truth values are MEASURED-HOST-GPU (WRX80 training
 NLL, the ledger's label for GPU results, neither MEASURED-PHYS nor SIM); t64_17 truth MEASURED-PHYS (SOL11 console); the bus-floor
 remark on t64_18 is ANALYTIC; all model numbers are the models' own forecasts (pre-13:5x rule prompts), not SIM.
+t64_18 graded 2026-10-22 ~03:2x PDT by `score_fresh3_t64_18_v1.py` against the SOL10 strict-PASS console result (MEASURED-PHYS); grade_by
+and answers unchanged (prompt file sha256 re-checked e5ae5554...d5e6).
