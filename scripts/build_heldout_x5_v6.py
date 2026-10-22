@@ -40,7 +40,7 @@ SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_phy
                 "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py",
                 "experiments/t64_quality/test_heldout_x5_v6_engram_real.py",
                 "experiments/t64_quality/test_x5v6_moe_layout.py", "scripts/x5v6_moe.py", "scripts/x5v6_moe_core_patch.py"]
-CASES = ["p5_steady", "p5_sd8_hold_steady"]
+CASES = ["p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady"]
 FFN = 1344
 RDRAM_LIMIT = 8_357_228              # owner stretch tier
 RDRAM_STRICT = 7_597_480             # strict tier; overshoot is reported, not failed
@@ -50,8 +50,8 @@ BUILDS = {                           # name -> (groups G, loops per group R)
 V5_GROUPS, V5_LOOPS, V5_LAYERS, V5_STEPS = 3, 2, 6, 12
 # v5 F1344 host oracle at positions 124..127 (build_r3/f1344/expected.json); g3l2 must reproduce it exactly.
 V5_F1344_TOKENS = [(3734, "b89f0be9"), (3734, "ec320e91"), (3734, "4110c6bb"), (3734, "474aa5a4")]
-SD_CASES = ["p5_sd8_hold_steady"]
-STEADY_CASES = ["p5_steady", "p5_sd8_hold_steady"]
+SD_CASES = ["p5_sd8_hold_steady", "p5_sd8_sched_steady"]
+STEADY_CASES = ["p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady"]
 PI_MS_PER_LOAD = 93.47               # v5 F1344 measured: 6 loads = 560.8 ms (PI-bound steady wall period)
 CPU_MS_PER_PASS_BOUND = 50.0         # deliberately generous per-pass compute bound for the session-time estimate
 STUB_CASES: list[str] = []
