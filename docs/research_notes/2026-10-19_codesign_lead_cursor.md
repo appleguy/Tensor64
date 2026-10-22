@@ -98,8 +98,12 @@ Event sim (owner TOP PRIORITY, row ~11:1x): ChatGPT zd 20261022-103816-0ef0, lea
 10-23 10:37). Increment 1 1ec0baa ACCEPTED (20 tests; self-replay exact by construction; 8 trace ambiguities in its results note).
 Turn 2 SENT ~11:0x (scratch eventsim_turn2.md): re-simulation from calibrated durations + dependencies, RSP per-kind durations
 from waited instances, in-sample gate <=0.5% on hold + p5_steady, then frozen sched prediction committed BEFORE opening sched CSVs.
-NEXT: (1) turn-2 result (state/zd/<id>/turn-2.result.md): check in-sample gate numbers, frozen-commit time < scoring commit, error vs
--7.976 (target <=0.8), displaced ops named; then turn 3 = held-out B (spec acceptance 4), turn 4 = held-out C: calibrate on P1G
+TURN 2 LANDED 11:21 (turn-2.result.md): HELD-OUT A PASS: frozen SIM sched-hold -7.996 (2899155 11:16:19, sha a7a81fe0) vs
+MEASURED-PHYS -7.976 (n=3) = err 0.020 ms (target 0.8; analytic SIM missed by 3.67); in-sample hold 0.017% / p5 0.021%; score 09f06f9
+11:21:26. My quick check: 27 tests pass, frozen sha matches, frozen file unchanged 2899155..09f06f9, guard OK. Not yet: read resim.py
++ freeze_a.py for calibration leaks (does freeze_a read only p5_steady/hold?), then ledger entry + tell owner (event sim predicts the
+SOL10 stage delta within 0.02 ms).
+NEXT: (1) after that review: turn 3 = held-out B (spec acceptance 4), turn 4 = held-out C: calibrate on P1G
 traces (+ router chunk/block durations from P2G), predict P3p-P1G (+0.108) and P2G-P1G (+13.2) MEASURED-PHYS; P3 = layout-perturbed
 case (quant +1.0 ms/pass) only if the model takes per-stage durations from that ROM. (2) ares x5v6 kernels: default-OFF `X5V6_EMU`
 (skip cart_init check, run only the non-SD case, debug_init_isviewer) via the X5V6_VI_OFF plumbing (scripts/build_heldout_x5_v6.py +
