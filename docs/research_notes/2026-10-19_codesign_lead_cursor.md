@@ -80,21 +80,29 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | ~15:0x 10-22 | "Wouldn't WRX own GLM windows?" | chat | **ANSWERED** (wrx-lead owns WRX80 Flash; Mac windows are mac-lead's; then GLM=Flash) |
 | ~15:0x 10-22 | "Your next reset is going to Sonnet xhigh, do some tough planning work before then. Is the prompt we plan to run around 4:30 ready for my review?" + "Will the event based simulator be ready for that ML architecture audit run to use?" + "As soon as it's ready for my review, even without the final results from that study, give me a working link to it. You can update it based on the study results after 4:30 ish" | plan 9c1aa23e (2026-10-22_capacity_plan_v2_fast_pi.md); link http://scotts-mac-pro.local:18090/t64-training-panel-draft-20261022.html (200 OK 15:04) | DONE link + plan + sim-ready answer. OPEN: after A2 verdict, update the SAME page (fill the VERDICT line), freeze, tell owner |
 
-## HANDOFF #119 (15:0x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 14:31. Next session runs on Sonnet 5.5 xhigh (owner selector; Opus subagent allowed when
-beneficial + >= 1 comparison model per Opus run, rows above). Plan to execute: `2026-10-22_capacity_plan_v2_fast_pi.md` sec. 5.
-DONE this session: cursor 42->30 KB; fv3_r1 HIT (p5 821.92 vs SIM 822.46; hold 835.39 vs 836.20); pifast INTEGRATED 3e1ce996;
-A2 P3p fast-PI SIM FROZEN 14:40:40 (codesign/event_sim_freezes/a2_pifast_v1, sha f14850cc: hold ctrl 956.39 / fast 911.13
-[902.2,920.8], steady 936.15 / 895.10; router +55.6 at fast PI); event-sim turns 8 (predict CLI 6292411e) + 9 (bcfaa4d8: SD
-accounting, registry, A2 fast, 75 tests) reviewed-in-part (turn 9 tests NOT yet rerun by me); panel draft updated + republished
-(GLM Flash; fast-PI table; Engram SD gap); overlap task dispatched + increment 1 DELIVERED (zd 7dac, 1e5d7ba3, not reviewed).
-LIVE: batch v4 wA:t38 (cv3_r1/r2 + fv3_r2 strict PASS, fv3_r3 running 15:02, then cv3_r3, g4l3_r3; ends ~15:30). A2 batch wA:t39
-gated on v4 pid 64546 (labels a2f/a2c x3, Private heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl; ~16:15). ChatGPT live:
-0ef0 (event sim, turn 9 done) + 7dac (overlap, inc 1 done) = fleet cap 2. Neural Life asked a ~90 s release (answered RELEASE after
-fv3_r2; it never reserved; the runner yields to any reservation).
-NEXT: (1) v4 done -> `python3 codesign/tools/score_paired_batch_v1.py --index /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl --a cv3 --b fv3 --frozen /Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/heldout_pifast_v2_g5l2_prediction.json --kind pifast`; check X5_PI_FAST_SET held_at_end=1 in each fv3 telemetry.txt; ledger; set registry pifast_v2 PASS (edit heldout_registry.json in the eventsim worktree via a ChatGPT turn or my own commit there when 0ef0 is idle). Shape r3: same scorer `--a ctrl --b g4l3 --kind shape` on the shape index.
-(2) Review turn 9 (rerun 75 tests with /Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv, PYTHONDONTWRITEBYTECODE=1, from an export) then integrate agent/codesign-eventsim (`wt.py integrate`). Turn 10 = CPU/RSP overlap model (needed to freeze the overlap ROM).
-(3) A2 verdict (t64-training, ledger) -> fill VERDICT_PLACEHOLDER in Private training_panel/REPORT.md, republish same slug, freeze (commit brief text + sha to repo docs/research_notes/2026-10-22_training_panel_brief_v1.md), TELL OWNER, dispatch 4 arms (GLM Flash route above; Argon High via zd/agy (one agy Claude/GPT slot: `zd agy-claude`); Codex Sol 6.1 High `zd send --new codex`; ChatGPT Web High needs a free slot: close 0ef0 or 7dac first) each on its own `git archive` export under /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/; re-read the selector descriptions in rows 12:5x/13:0x verbatim before each paid run.
-(4) Review overlap inc 1 (1e5d7ba3) - concurrency: Opus subagent review + 1 comparison model (log the pair), then 7dac turn 2 (A2 router in RSP waits).
-(5) A2 fast batch -> `--a a2c --b a2f --frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json --kind pifast`; registry a2_pifast_v1; ledger.
-(6) L1 Engram SD repack (15 rows/sector) task: smallest change, biggest params win (plan sec. 3).
+## HANDOFF #120 (15:3x PDT 2026-10-22, Sonnet 5.5 xhigh) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 15:11. Plan: `2026-10-22_capacity_plan_v2_fast_pi.md` sec. 5 (G0-G3). Opus subagent only when beneficial
++ >= 1 comparison model (row 15:0x); I self-reviewed overlap inc 1 (host check bit-exact, sync points ok) and skipped Opus (log).
+DONE since #119: pifast v2 held-out PASS n=3 (fast hold 835.50 vs SIM 836.20, delta errs +0.25/+0.29 ms; ledger e6e73089; registry on
+eventsim 8d405b2b); shape g4l3 held-out PASS n=3 (+81.73 vs +80.13, hold +78.13 vs +76.05; Private heldout_x5_v6_shape/score_v1_r1r3.json;
+ledger 6ec1b5b6; registry NOT yet updated: edit it after turn 10 returns, 0ef0 is mid-turn); turn 9 reviewed (75 tests pass); overlap inc 1
+integrated main ea920ca0 (wt cap 2/lane: eventsim + engram-rows12 now); overlap trace-buffer bug found+fixed b2d22863 (cap 16384 would
+drop ~25k events -> strict FAIL), ovl ROM rebuilt f4803ae9 = Private heldout_x5_v6_overlap/builds_ovl_v2 (host exact 4/4+128/128;
+alias guard clean; OFF control .text fdb5a757 == fv3 7bbe398a; RDRAM est 7,602,848 = stretch tier).
+LIVE: (a) A2 fast batch wA:t39 (a2f_r1 started 15:27, 6 sessions, ends ~16:25; score with
+`python3 codesign/tools/score_paired_batch_v1.py --index /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl`
+(kind pifast, --a a2c --b a2f, frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json
+(sha f14850cc)). (b) overlap batch wA:t3A gated on pid 9139 AND marker file /Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/ovl_freeze_ok
+(touch it ONLY after the SIM overlap freeze is committed; ovl_r1 alone first, rest only if strict PASS; octrl_r1 = same-generation control).
+(c) zd followup 0ef0 turn 10 (bn2iip6hk, sent 15:24, asks: CPU/RSP overlap model + FREEZE by ~4:10 PM for ROM f4803ae9 (told c58671da: same
+source, trace cap only), `--engram-layout packed15`). (d) agy Flash zd e9f0 (L1 Engram 12x/15-per-sector, task 98caa150, leased worktree
+Tensor64-codesign-engram-rows12-20261022, no push): review diff when result lands (finish line = tests + OFF .text identical + ROWS12 build).
+NEXT: 1) turn 10 result -> verify freeze (committed, sha, before first ovl upload) -> touch ovl_freeze_ok; update registry (shape PASS n=3,
+overlap) and `wt.py sync`; 2) A2 fast batch score + registry a2_pifast_v1 + ledger; 3) A2 verdict from t64-training (ledger) -> fill
+VERDICT_PLACEHOLDER in Private training_panel/REPORT.md (also update fast-PI line to n=3 835.50), republish same slug
+(`python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/tools/owner_report.py publish ... --slug t64-training-panel-draft-20261022`), freeze brief
+(commit docs/research_notes/2026-10-22_training_panel_brief_v1.md + sha), TELL OWNER, dispatch 4 arms (GLM Flash local_job.sh route; Argon High
+via agy `zd agy-claude` first; Codex Sol 6.1 High; ChatGPT Web High needs a free slot: 0ef0 is live, 7dac closed with its worktree) each on its own
+`git archive` export under /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/; re-read selector descriptions (rows 12:5x/13:0x) verbatim before
+each paid run; 4) L1 review/integrate (frees a lease slot), then overlap inc 2 (A2 router in RSP waits, 7dac thread: new worktree, ask the thread
+for a fresh task file) if ovl_r1 strict PASS; 5) integrate agent/codesign-eventsim after turn 10 (wt.py integrate with --check 'pytest ...').
