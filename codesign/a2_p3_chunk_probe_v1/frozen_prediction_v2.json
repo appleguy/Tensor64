@@ -1,0 +1,18 @@
+{
+  "schema": "t64_frozen_prediction_v1",
+  "frozen_at": "2026-10-22 10:3x PDT, before any P3p console session",
+  "supersedes": "frozen_prediction_v1.json (P3c32). P3c32 (d621df8e) is NOT run: it carries the same I-cache alias as P3, so its chunk test was confounded.",
+  "probe": "A2 P3p = P3 (97d22ca router in PI fence waits, chunk 128) + --text-pad 12288 (54c32a9/bbfc2dc), ROM 560002b622904b7d70f75fa217c0fd7494da30f17186d393e586a7b349cf8aca; every e2e_core kernel at P2G's I-cache index (attention 0x2000, t64_quantize_act 0x3680, ...)",
+  "finding_behind_it": "P3 r1 (MEASURED-PHYS traces 20261022T170934Z_P3_r1 vs P1G r1 / P2G r1): PI busy 933.3-933.7 ms/token in all three; the whole difference is one PI idle gap per token at the token boundary (hold: P1G 23.0, P2G 36.2, P3 28.6 ms). In P3 every quant stage is +0.26-0.38 ms (+1.0 ms per pass, all 20 passes, also after the router job ends; P2G -0.05): ANALYTIC cause = t64_quantize_act main loop on lrintf's I-cache lines 0x43-0x47 after main.o grew +0xA80 B and moved the 4 KiB-aligned kernels +4 KiB. Fence time fell by the same 19.8 ms, so only the token-boundary window (ring full, PI idle until pass 2 ends) exposes it.",
+  "predictions": {
+    "SIM_official": {"source": "frozen 8dffd75 P2 rows (cdb3_moe_predict_v1 spreads the router over passes = P3 schedule)", "P3p_minus_P1G_hold_ms": 2.382,
+                     "P3p_hold_point_ms": 958.90, "P3p_hold_band": [957.02, 962.61]},
+    "ANALYTIC_mechanism": {"label": "ANALYTIC from MEASURED-PHYS trace components (no LLM estimate)",
+                           "P3p_minus_P1G_hold_ms": {"point": 0.3, "range": [-0.5, 1.0],
+                                                     "basis": "router chunks run only in the 10 fence waits/token (critical token-boundary window has no fence); exposure = chunk overshoot ~10 x 15 us + chunk call overhead"},
+                           "quant_stage_delta_per_pass_ms": {"point": 0.0, "range": [-0.1, 0.1]},
+                           "token_boundary_pi_gap_hold_ms": {"point": 23.3, "range": [22.5, 24.5]}}
+  },
+  "decision_rule": "If P3p-P1G <= 1.0 ms and quant per pass is back to P1G: the CPU FP32 router in fence waits is essentially free; A2 keeps the CPU router, the SIM needs (a) an I-cache layout term = builder guard (now in the builder) and (b) a router-in-wait cost near 0 instead of +2.38. If P3p-P1G is in (1.0, 3.0]: partial; report the residual as router exposure. If > 3.0 or quant is still slow: the alias is not the cause; investigate D-cache/RDRAM interference, router on RSP (P4).",
+  "runs": "batch v9: P3p x3 + P1G drift control x1 under sc64_session, strict verifier"
+}
