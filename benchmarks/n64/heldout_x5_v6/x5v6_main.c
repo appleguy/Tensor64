@@ -1068,7 +1068,7 @@ static bool engram_real(stream_context *s) {
     unsigned j = eng_tok_j < EV_TOKENS ? eng_tok_j : 0, rewritten = 0;
     int32_t *q6 = eng_timed ? eng_q6[j] : eng_q6_pre;
     uint32_t t = TICKS_READ(), t1, t2, t3, t4;
-    for (unsigned r = 0; r < X5E_LOOKUPS; ++r) x5r_decode_row(sd_buf[r] + sd_ent[r] * X5E_ENTRY_BYTES, eng_x + r * X5E_ROW_ELEMS, &rewritten);
+    for (unsigned r = 0; r < X5E_LOOKUPS; ++r) x5r_decode_row(sd_buf[r] + sd_ent[r] * X5R_ENTRY_STRIDE, eng_x + r * X5E_ROW_ELEMS, &rewritten);
     t1 = TICKS_READ();
     t64_quant tq = {eng_q.act, eng_q.sums, 0.0f, X5E_VEC};
     if (!t64_quantize_act(eng_x, X5E_VEC, &tq)) { X5_STEP_FAIL("engram_quantize", "tok=%u", sd_cur_token); return false; }
@@ -1079,7 +1079,7 @@ static bool engram_real(stream_context *s) {
     t3 = TICKS_READ();
     uint32_t ev_snap = 0;
     if (eng_timed) {
-        for (unsigned r = 0; r < X5E_LOOKUPS; ++r) memcpy(eng_rows[j][r], sd_buf[r] + sd_ent[r] * X5E_ENTRY_BYTES, X5R_ROW_BYTES);
+        for (unsigned r = 0; r < X5E_LOOKUPS; ++r) memcpy(eng_rows[j][r], sd_buf[r] + sd_ent[r] * X5R_ENTRY_STRIDE, X5R_ROW_BYTES);
         memcpy(eng_xb[j], state.x, sizeof eng_xb[j]);
         memcpy(eng_lba[j], sd_lba, sizeof eng_lba[j]); memcpy(eng_ent[j], sd_ent, sizeof eng_ent[j]);
         ev_snap = TICKS_READ() - t3;
@@ -1711,7 +1711,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         const unsigned dots_n = 2 * X5E_VEC;
         const int32_t *dev_dots = eng_q6[EV_TOKENS - 1];     /* the last timed token's rows are still in sd_buf */
         unsigned unused_rw = 0;
-        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5r_decode_row(sd_buf[j] + sd_ent[j] * X5E_ENTRY_BYTES, cpu_x + j * X5E_ROW_ELEMS, &unused_rw);
+        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5r_decode_row(sd_buf[j] + sd_ent[j] * X5R_ENTRY_STRIDE, cpu_x + j * X5E_ROW_ELEMS, &unused_rw);
         t64_mat pm = {X5R_KV_ROWS, 512, engram_proj, engram_proj + X5R_KV_CODES};
 #else
         static int32_t cpu_dots[X5E_VEC];

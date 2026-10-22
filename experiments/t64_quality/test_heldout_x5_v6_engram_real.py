@@ -32,6 +32,16 @@ def helper(tmp_path_factory) -> Path:
     return out
 
 
+@pytest.fixture(scope="module")
+def helper_rows12(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("er12") / "helper_rows12"
+    subprocess.run(["cc", "-std=c11", "-O2", "-DX5V6_ENGRAM_ROWS12=1", "-fno-fast-math", "-ffp-contract=off",
+                    "-I" + str(OWN), "-I" + str(K),
+                    str(OWN / "test_x5v6_engram_real.c"), str(K / "gemv_i4.c"), str(K / "norm_quant.c"), str(K / "utils.c"),
+                    "-lm", "-o", str(out)], check=True)
+    return out
+
+
 def run(exe: Path, *args: str, stdin: str | None = None, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run([str(exe), *args], input=stdin, capture_output=True, text=True, check=check)
 
@@ -363,3 +373,240 @@ def test_builder_real_vs_standin_plumbing() -> None:
     assert "#ifndef X5V6_ENGRAM_REAL" in main_c and "X5_ENGRAM_TOK" in main_c and "X5_ENGRAM_ROWS" in main_c
     mk = (OWN / "Makefile").read_text()
     assert "X5V6_ENGRAM_REAL" in mk and "engram_kv_fused.bin" in mk
+
+
+# Pinned 32 golden lines from base commit unmodified code (OFF path)
+GOLDEN_BASE_OFF_32 = [
+    # (j, p2, p1, cur) -> (idx, lba, entry)
+    ((0, 0, 0, 0), (0, 8192, 0)),
+    ((0, 1, 2, 3), (48125, 20223, 1)),
+    ((0, 8192, 8192, 100), (39286, 18013, 2)),
+    ((0, 500, 8192, 4000), (65022, 24447, 2)),
+    ((1, 0, 0, 0), (0, 32772, 0)),
+    ((1, 1, 2, 3), (86221, 54327, 1)),
+    ((1, 8192, 8192, 100), (43116, 43551, 0)),
+    ((1, 500, 8192, 4000), (88781, 54967, 1)),
+    ((2, 0, 0, 0), (0, 57352, 0)),
+    ((2, 1, 2, 3), (48188, 69399, 0)),
+    ((2, 8192, 8192, 100), (21123, 62632, 3)),
+    ((2, 500, 8192, 4000), (68342, 74437, 2)),
+    ((3, 0, 0, 0), (0, 81932, 0)),
+    ((3, 1, 2, 3), (1965, 82423, 1)),
+    ((3, 8192, 8192, 100), (30731, 89614, 3)),
+    ((3, 500, 8192, 4000), (49951, 94419, 3)),
+    ((4, 0, 0, 0), (0, 106512, 0)),
+    ((4, 1, 2, 3), (54370, 120104, 2)),
+    ((4, 8192, 8192, 100), (78269, 126079, 1)),
+    ((4, 500, 8192, 4000), (128477, 138631, 1)),
+    ((5, 0, 0, 0), (0, 147473, 0)),
+    ((5, 1, 2, 3), (58028, 161980, 0)),
+    ((5, 8192, 8192, 100), (69825, 164929, 1)),
+    ((5, 500, 8192, 4000), (87069, 169240, 1)),
+    ((6, 0, 0, 0), (0, 188434, 0)),
+    ((6, 1, 2, 3), (6869, 190151, 1)),
+    ((6, 8192, 8192, 100), (16984, 192680, 0)),
+    ((6, 500, 8192, 4000), (26868, 195151, 0)),
+    ((7, 0, 0, 0), (0, 229395, 0)),
+    ((7, 1, 2, 3), (50401, 241995, 1)),
+    ((7, 8192, 8192, 100), (115884, 258366, 0)),
+    ((7, 500, 8192, 4000), (102338, 254979, 2)),
+]
+
+
+def test_rows12_helper_hash_off_golden_32(helper: Path) -> None:
+    stdin_lines = [f"{inp[0]} {inp[1]} {inp[2]} {inp[3]}" for inp, _ in GOLDEN_BASE_OFF_32]
+    out = run(helper, "hash", stdin="\n".join(stdin_lines) + "\n").stdout.splitlines()
+    assert len(out) == len(GOLDEN_BASE_OFF_32)
+    for line, (_, want) in zip(out, GOLDEN_BASE_OFF_32):
+        idx, lba, ent = map(int, line.split())
+        assert (idx, lba, ent) == want
+
+
+PINNED_ROWS12_16 = [
+    # (j, p2, p1, cur) -> (idx, lba, entry)
+    ((0, 1, 2, 3), (92585, 14364, 5)),
+    ((0, 8192, 8192, 100), (991806, 74312, 6)),
+    ((1, 1, 2, 3), (751323, 136924, 3)),
+    ((1, 8192, 8192, 100), (793854, 139759, 9)),
+    ((2, 1, 2, 3), (784537, 217782, 7)),
+    ((2, 8192, 8192, 100), (769952, 216810, 2)),
+    ((3, 1, 2, 3), (270322, 262145, 7)),
+    ((3, 8192, 8192, 100), (473726, 275705, 11)),
+    ((4, 1, 2, 3), (557113, 359908, 13)),
+    ((4, 8192, 8192, 100), (431763, 351552, 3)),
+    ((5, 1, 2, 3), (565343, 491529, 8)),
+    ((5, 8192, 8192, 100), (911374, 514598, 4)),
+    ((6, 1, 2, 3), (11117, 585653, 2)),
+    ((6, 8192, 8192, 100), (37732, 587427, 7)),
+    ((7, 1, 2, 3), (885050, 774987, 5)),
+    ((7, 8192, 8192, 100), (1757186, 833129, 11)),
+]
+
+
+def _py_contract_rows12_lookup(j: int, p2: int, p1: int, cur: int) -> tuple[int, int, int]:
+    """Pure Python implementation directly from the task contract specification."""
+    order, head = divmod(j, 4)
+    rows = 1179648 if order == 0 else 1966080
+    toks = [p1, cur] if order == 0 else [p2, p1, cur]
+    idx = v.engram_v2_hash(len(toks), head, toks, rows)
+    start = 8192 + (head * 78644 if order == 0 else 4 * 78644 + head * 131072)
+    lba = start + idx // 15
+    ent = idx % 15
+    return idx, lba, ent
+
+
+def test_rows12_pinned_16_lines_and_independent_py_oracle(helper_rows12: Path) -> None:
+    stdin_lines = [f"{inp[0]} {inp[1]} {inp[2]} {inp[3]}" for inp, _ in PINNED_ROWS12_16]
+    out = run(helper_rows12, "hash", stdin="\n".join(stdin_lines) + "\n").stdout.splitlines()
+    assert len(out) == len(PINNED_ROWS12_16)
+    for line, (inp, want) in zip(out, PINNED_ROWS12_16):
+        py_got = _py_contract_rows12_lookup(*inp)
+        assert py_got == want
+        idx, lba, ent = map(int, line.split())
+        assert (idx, lba, ent) == want
+
+
+def test_rows12_mapping_bijection_contiguity_and_range() -> None:
+    X5R_BASE_LBA = 8192
+    X5R_LAST_LBA = 847055
+    current_start = X5R_BASE_LBA
+    for j in range(8):
+        order, head = divmod(j, 4)
+        rows = 1179648 if order == 0 else 1966080
+        sectors = 78644 if order == 0 else 131072
+        assert sectors == (rows + 14) // 15
+        start = X5R_BASE_LBA + (head * 78644 if order == 0 else 4 * 78644 + head * 131072)
+        assert start == current_start
+        for idx in (0, 1, 14, 15, rows - 2, rows - 1):
+            lba = start + idx // 15
+            ent = idx % 15
+            assert 0 <= ent < 15
+            assert start <= lba <= start + sectors - 1
+            assert lba <= X5R_LAST_LBA
+            recovered_idx = (lba - start) * 15 + ent
+            assert recovered_idx == idx
+        current_start += sectors
+
+    assert current_start == X5R_LAST_LBA + 1
+    last_idx = 1966080 - 1
+    t7_start = X5R_BASE_LBA + 4 * 78644 + 3 * 131072
+    last_lba = t7_start + last_idx // 15
+    last_ent = last_idx % 15
+    assert last_lba == X5R_LAST_LBA == 847055
+    assert last_ent == 1966079 % 15 == 14
+
+
+def test_rows12_decode_row_stride34_equals_stride128(helper: Path, tmp_path: Path) -> None:
+    rng = np.random.default_rng(20261022)
+    for slot in range(15):
+        row = bytearray(rng.integers(0, 256, 34, dtype=np.uint8).tobytes())
+        row[32:34] = struct.pack(">e", 0.03125)
+        sec34 = bytearray(rng.integers(0, 256, 512, dtype=np.uint8).tobytes())
+        off34 = slot * 34
+        sec34[off34:off34 + 34] = row
+        p34 = tmp_path / f"sec34_{slot}.bin"
+        p34.write_bytes(sec34)
+
+        sec128 = bytearray(rng.integers(0, 256, 512, dtype=np.uint8).tobytes())
+        off128 = (slot % 4) * 128
+        sec128[off128:off128 + 34] = row
+        p128 = tmp_path / f"sec128_{slot}.bin"
+        p128.write_bytes(sec128)
+
+        out34 = run(helper, "decode", str(p34), str(off34)).stdout.strip().splitlines()
+        out128 = run(helper, "decode", str(p128), str(off128)).stdout.strip().splitlines()
+        assert len(out34) == 64 and out34 == out128
+
+
+def test_rows12_verifier_pass_and_reject_out_of_bounds(staged, inputs, tmp_path: Path) -> None:
+    ids = inputs["prompt_ids"]
+    a = b.engram_real_assets(20261019)
+    build = tmp_path / "build_r12"; (build / "oracle").mkdir(parents=True)
+    (build / "oracle/weights_full.bin").write_bytes(inputs["x5_full"])
+    (build / "oracle/prompts.bin").write_bytes(inputs["prompts"])
+    (build / "engram_kv_fused.bin").write_bytes(a["engram_kv_fused.bin"])
+    (build / "engram_norms.bin").write_bytes(a["engram_norms.bin"])
+    manifest = {
+        "engram": "real",
+        "engram_layout": {
+            "per_sector": 15,
+            "stride": 34,
+            "rows_o2": 1179648,
+            "rows_o3": 1966080,
+            "rows_per_table": [1179648] * 4 + [1966080] * 4,
+            "sectors_needed": 838864,
+            "last_lba": 847055,
+        },
+        "replay": {
+            "exe": str(staged["replay"]),
+            "weights": "oracle/weights_full.bin",
+            "prompts": "oracle/prompts.bin",
+            "fused": "engram_kv_fused.bin",
+            "norms": "engram_norms.bin",
+        },
+    }
+    rng = np.random.default_rng(77)
+    want3 = [v.real_lookup(ids, 127, t, rows=(1179648, 1966080), per_sector=15, sectors=(78644, 131072)) for t in range(8)]
+    rows = _rows_for(ids, 77)
+    secs = []
+    for t, (lba, ent) in enumerate(want3):
+        sec = bytearray(rng.integers(0, 256, 512, dtype=np.uint8).tobytes())
+        sec[ent * 34:ent * 34 + 34] = rows[3][t * 34:(t + 1) * 34]
+        secs.append(bytes(sec))
+    rep = v.run_replay(build, manifest, rows)
+
+    def log_for(rows_rec_mut=None, manifest_dict=manifest):
+        recs, toks, engtok = [], [], []
+        layout = manifest_dict.get("engram_layout", {})
+        per_sector = layout.get("per_sector", 4)
+        r_o2 = layout.get("rows_o2", 98317)
+        r_o3 = layout.get("rows_o3", 163841)
+        s_o2 = (r_o2 + per_sector - 1) // per_sector
+        s_o3 = (r_o3 + per_sector - 1) // per_sector
+        for j in range(4):
+            pos = 124 + j
+            w = [v.real_lookup(ids, pos, t, rows=(r_o2, r_o3), per_sector=per_sector, sectors=(s_o2, s_o3)) for t in range(8)]
+            r = {"case": "c", "rep": "0", "j": str(j), "pos": str(pos), "token": str(ids[pos]),
+                 "lba": ":".join(str(x[0]) for x in w), "entry": ":".join(str(x[1]) for x in w), "rows": rows[j].hex(),
+                 "x_before_crc": rep[j]["x_before_crc"], "k_q6_crc": rep[j]["k_q6_crc"], "v_q6_crc": rep[j]["v_q6_crc"],
+                 "x_after_crc": rep[j]["x_after_crc"]}
+            if rows_rec_mut: rows_rec_mut(j, r)
+            recs.append(r)
+            toks.append({"id": str(rep[j]["id"]), "crc": rep[j]["logits_crc"]})
+            engtok.append({"scales_rewritten": str(rep[j]["scales_rewritten"])})
+        text = "\n".join("T64BENCH,X5_ENGRAM_ROWS," + ",".join(f"{k}={x}" for k, x in r.items()) for r in recs) + "\n"
+        return text, toks, engtok
+
+    # 1. Good ROWS12 log PASSes
+    text, toks, engtok = log_for()
+    errs, _ = v.check_real_engram("c", text, ids, manifest, build, secs, toks, engtok)
+    assert errs == []
+
+    # 2. ROWS12 log with entry 15 FAILs
+    text_bad_ent, toks, engtok = log_for(rows_rec_mut=lambda j, r: r.update(entry="15:" + r["entry"].split(":", 1)[1]) if j == 0 else None)
+    errs_ent, _ = v.check_real_engram("c", text_bad_ent, ids, manifest, build, secs, toks, engtok)
+    assert any("logged entry" in e and "out of range" in e for e in errs_ent)
+
+    # 3. ROWS12 log with lba 847056 FAILs
+    text_bad_lba, toks, engtok = log_for(rows_rec_mut=lambda j, r: r.update(lba="847056:" + r["lba"].split(":", 1)[1]) if j == 0 else None)
+    errs_lba, _ = v.check_real_engram("c", text_bad_lba, ids, manifest, build, secs, toks, engtok)
+    assert any("logged LBA" in e and "out of range" in e for e in errs_lba)
+
+    # 4. OFF log with entry 4 FAILs
+    manifest_off = {
+        "engram": "real",
+        "replay": manifest["replay"],
+    }
+    want3_off = [v.real_lookup(ids, 127, t, rows=(98317, 163841), per_sector=4, sectors=(24580, 40961)) for t in range(8)]
+    secs_off = []
+    for t, (lba, ent) in enumerate(want3_off):
+        sec = bytearray(rng.integers(0, 256, 512, dtype=np.uint8).tobytes())
+        sec[ent * 128:ent * 128 + 34] = rows[3][t * 34:(t + 1) * 34]
+        secs_off.append(bytes(sec))
+    text_off_bad, toks_off, engtok_off = log_for(
+        rows_rec_mut=lambda j, r: r.update(entry="4:" + r["entry"].split(":", 1)[1]) if j == 0 else None,
+        manifest_dict=manifest_off,
+    )
+    errs_off, _ = v.check_real_engram("c", text_off_bad, ids, manifest_off, build, secs_off, toks_off, engtok_off)
+    assert any("logged entry" in e and "out of range" in e for e in errs_off)
+

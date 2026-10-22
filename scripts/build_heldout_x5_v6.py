@@ -345,15 +345,18 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, mo
     return out
 
 
-def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int) -> Path:
+def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int,
+                   engram_rows12: bool = False) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
-    out = work / f"host_engram_replay_f{f}_g{groups}r{loops}"
-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
-                    "-I" + str(cdir), str(cdir / "host_engram_replay.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
-                   check=True, cwd=ROOT)
+    out = work / f"host_engram_replay_f{f}_g{groups}r{loops}{'_rows12' if engram_rows12 else ''}"
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}"]
+    if engram_rows12:
+        cmd.append("-DX5V6_ENGRAM_ROWS12=1")
+    cmd.extend(["-I" + str(cdir), str(cdir / "host_engram_replay.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)])
+    subprocess.run(cmd, check=True, cwd=ROOT)
     return out
 
 
@@ -535,7 +538,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
-              text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False) -> dict[str, Any]:
+              text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False,
+              engram_rows12: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -595,7 +599,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         if host_run.returncode:
             raise RuntimeError(f"host overlap is not bit-exact ({host_run.returncode}):\n"
                                + host_run.stdout + host_run.stderr)
-    replay_exe = compile_replay(source, work, f, groups, loops) if real else None
+    replay_exe = compile_replay(source, work, f, groups, loops, engram_rows12=engram_rows12) if real else None
     for name, data in assets.items():
         hashes[f"asset:{name}"] = w7.sha256(data)
     hashes["source_prompts.json"] = w7.sha256(prompts_src.read_bytes())
@@ -621,6 +625,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
         hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v3_set_before_trace"
+    if engram_rows12:
+        hashes["x5v6_engram_rows12"] = "15_rows_per_sector_v1"
     if overlap:
         hashes["x5v6_overlap"] = "w7_p1_p2_f1344_seven_x_192_rows"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
@@ -656,6 +662,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_EMU=1")
     if pi_fast:
         cmd.insert(-1, "X5V6_PI_FAST=1")
+    if engram_rows12:
+        cmd.insert(-1, "X5V6_ENGRAM_ROWS12=1")
     if overlap:
         cmd.insert(-1, "X5V6_OVERLAP=1")
     if router_defer:
@@ -741,8 +749,18 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                             if sd_bram else None,
         "engram_layout": {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128, "row": "32B INT4 + BE FP16 scale",
                    "start_lba": 8192, "last_lba": 524288, "proj_asset": "engram_proj.bin", "proj_sha256": w7.sha256(assets["engram_proj.bin"])} if not real else
-                         {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128,
-                          "row": "32B INT4 + BE FP16 scale (34 B), scale sanitized on the ROM", "start_lba": 8192, "last_lba": 270355,
+                         {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512,
+                          "entry_bytes": 34 if engram_rows12 else 128,
+                          "per_sector": 15 if engram_rows12 else 4,
+                          "stride": 34 if engram_rows12 else 128,
+                          "rows_per_table": [1179648, 1179648, 1179648, 1179648, 1966080, 1966080, 1966080, 1966080] if engram_rows12 else [98317, 98317, 98317, 98317, 163841, 163841, 163841, 163841],
+                          "rows_o2": 1179648 if engram_rows12 else 98317,
+                          "rows_o3": 1966080 if engram_rows12 else 163841,
+                          "sectors_needed": 4 * 78644 + 4 * 131072 if engram_rows12 else 4 * 24580 + 4 * 40961,
+                          "sectors_o2": 78644 if engram_rows12 else 24580,
+                          "sectors_o3": 131072 if engram_rows12 else 40961,
+                          "row": "32B INT4 + BE FP16 scale (34 B), scale sanitized on the ROM", "start_lba": 8192,
+                          "last_lba": 847055 if engram_rows12 else 270355,
                           "kv_asset": "engram_kv_fused.bin", "kv_sha256": w7.sha256(assets["engram_kv_fused.bin"]),
                           "norms_asset": "engram_norms.bin", "norms_sha256": w7.sha256(assets["engram_norms.bin"]),
                           "gemv": "1024x512 fused K/V INT4 (K = Q6[0..511], V = Q6[512..1023])"},
@@ -840,6 +858,8 @@ def main() -> None:
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
+    ap.add_argument("--engram-rows12", action="store_true",
+                    help="opt-in 12x Engram rows packed 15 rows/sector (needs --engram real); defaults OFF")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
     ap.add_argument("--opt", default="", help="extra ROM compiler flags appended last, e.g. '-O3' (default: none = -O2 build)")
     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
@@ -866,6 +886,8 @@ def main() -> None:
         raise ValueError("--a2-router-chunk needs --a2-router-defer")
     if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
         raise ValueError("legacy MoE-8/14 widths frozen at F672")
+    if a.engram_rows12 and a.engram != "real":
+        raise ValueError("--engram-rows12 needs --engram real")
     if not a.allow_dirty:
         dirty = subprocess.check_output(["git", "status", "--porcelain", "--", OWN] + SCRIPT_FILES, cwd=ROOT, text=True).strip()
         if dirty:
@@ -885,7 +907,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert, a.overlap)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap, a.engram_rows12)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

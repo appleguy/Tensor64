@@ -106,14 +106,17 @@ def engram_v2_hash(n: int, k: int, tokens: list[int], num_rows: int, seed: int =
     return (h & _M32) % num_rows
 
 
-def real_lookup(ids: list[int], i: int, j: int) -> tuple[int, int]:
+def real_lookup(ids: list[int], i: int, j: int, rows: tuple[int, int] = REAL_ROWS,
+                per_sector: int = 4, sectors: tuple[int, int] | None = None) -> tuple[int, int]:
     """(lba, entry) of table j (order 2 heads 0..3, then order 3) for position i."""
     cur = ids[i]; p1 = ids[i - 1] if i >= 1 else REAL_SENTINEL; p2 = ids[i - 2] if i >= 2 else REAL_SENTINEL
     order, head = divmod(j, 4)
     gram = [p1, cur] if order == 0 else [p2, p1, cur]
-    idx = engram_v2_hash(len(gram), head, gram, REAL_ROWS[order])
-    start = REAL_BASE_LBA + (head * REAL_SECTORS[0] if order == 0 else 4 * REAL_SECTORS[0] + head * REAL_SECTORS[1])
-    return start + idx // 4, idx % 4
+    idx = engram_v2_hash(len(gram), head, gram, rows[order])
+    if sectors is None:
+        sectors = tuple((r + per_sector - 1) // per_sector for r in rows)
+    start = REAL_BASE_LBA + (head * sectors[0] if order == 0 else 4 * sectors[0] + head * sectors[1])
+    return start + idx // per_sector, idx % per_sector
 
 
 def run_replay(build: Path, manifest: dict, rows: list[bytes]) -> list[dict]:
@@ -138,6 +141,17 @@ def run_replay(build: Path, manifest: dict, rows: list[bytes]) -> list[dict]:
 def check_real_engram(case: str, log: str, ids: list[int] | None, manifest: dict, build: Path | None, secs_last: list[bytes],
                       tok_rows: list[dict], eng_tok: list[dict]) -> tuple[list[str], dict]:
     errors: list[str] = []; info: dict = {}
+    layout = manifest.get("engram_layout", {}) if manifest else {}
+    per_sector = layout.get("per_sector", 4)
+    stride = layout.get("stride", layout.get("entry_bytes", 128))
+    last_lba = layout.get("last_lba", REAL_LAST_LBA)
+    if "rows_o2" in layout and "rows_o3" in layout:
+        rows = (int(layout["rows_o2"]), int(layout["rows_o3"]))
+    elif "rows_per_table" in layout:
+        rows = (int(layout["rows_per_table"][0]), int(layout["rows_per_table"][4]))
+    else:
+        rows = REAL_ROWS
+    sectors = tuple((r + per_sector - 1) // per_sector for r in rows)
     rows_rec = sorted([r for r in records(log, "T64BENCH,X5_ENGRAM_ROWS,") if r.get("case") == case and r.get("rep") == "0"],
                       key=lambda r: int(r.get("j", "0")))
     if len(rows_rec) != 4: return [f"{case}: expected 4 X5_ENGRAM_ROWS records, saw {len(rows_rec)}"], info
@@ -148,17 +162,25 @@ def check_real_engram(case: str, log: str, ids: list[int] | None, manifest: dict
         hx = r.get("rows", "")
         if len(hx) != 8 * REAL_ROW_BYTES * 2: errors.append(f"{case} tok{j}: rows payload is {len(hx) // 2} B, expected {8 * REAL_ROW_BYTES}"); continue
         row_bytes.append(bytes.fromhex(hx))
+        lbas = [int(x) for x in r["lba"].split(":")]
+        ents = [int(x) for x in r["entry"].split(":")]
+        for l in lbas:
+            if not (REAL_BASE_LBA <= l <= last_lba):
+                errors.append(f"{case} tok{j}: logged LBA {l} out of range [{REAL_BASE_LBA}, {last_lba}]")
+        for e in ents:
+            if not (0 <= e < per_sector):
+                errors.append(f"{case} tok{j}: logged entry {e} out of range [0, {per_sector - 1}]")
         if ids is None:
             errors.append(f"{case} tok{j}: no prompt ids (expected.json) to recompute the real Engram v2 LBAs")
         else:
-            want = [real_lookup(ids, pos, t) for t in range(8)]
-            if [int(x) for x in r["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in r["entry"].split(":")] != [w[1] for w in want]:
+            want = [real_lookup(ids, pos, t, rows=rows, per_sector=per_sector, sectors=sectors) for t in range(8)]
+            if lbas != [w[0] for w in want] or ents != [w[1] for w in want]:
                 errors.append(f"{case} tok{j}: logged LBA/entry differ from the real Engram v2 hash")
             if int(r["pos"]) != pos or int(r["token"]) != ids[pos]: errors.append(f"{case} tok{j}: pos/token differ from the prompt")
     if len(row_bytes) == 4 and len(secs_last) == 8:
         ent = [int(x) for x in rows_rec[3]["entry"].split(":")]
         for t in range(8):
-            if secs_last[t][ent[t] * 128:ent[t] * 128 + REAL_ROW_BYTES] != row_bytes[3][t * REAL_ROW_BYTES:(t + 1) * REAL_ROW_BYTES]:
+            if secs_last[t][ent[t] * stride:ent[t] * stride + REAL_ROW_BYTES] != row_bytes[3][t * REAL_ROW_BYTES:(t + 1) * REAL_ROW_BYTES]:
                 errors.append(f"{case}: logged row {t} differs from the dumped sector bytes")
     if len(row_bytes) == 4 and build is not None and "replay" in manifest:
         try:
@@ -528,6 +550,16 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
     extras: dict = {"cases": {}}
     real = manifest.get("engram") == "real"
     extras["engram"] = "real" if real else "standin"
+    layout = manifest.get("engram_layout", {}) if manifest else {}
+    per_sector = layout.get("per_sector", 4)
+    last_lba = layout.get("last_lba", REAL_LAST_LBA)
+    if "rows_o2" in layout and "rows_o3" in layout:
+        rows = (int(layout["rows_o2"]), int(layout["rows_o3"]))
+    elif "rows_per_table" in layout:
+        rows = (int(layout["rows_per_table"][0]), int(layout["rows_per_table"][4]))
+    else:
+        rows = REAL_ROWS
+    sectors = tuple((r + per_sector - 1) // per_sector for r in rows)
     if manifest.get("schema") != "tensor64-x5v6-build-v1":
         errors.append("wrong manifest schema")
     cases = manifest.get("case_ids", [])
@@ -680,9 +712,18 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                 if s.get("reread_match") != "1": errors.append(f"{case}: SD sectors changed between reads")
                 if int(s.get("window_prints", "-1")) != 0: errors.append(f"{case}: SD record printed in a window")
                 if s["scratch_crc"] != s["cpu_ref_crc"]: errors.append(f"{case}: scratch CRC != CPU reference CRC")
+                lbas = [int(x) for x in s["lba"].split(":")]
+                entries = [int(x) for x in s["entry"].split(":")]
+                if real:
+                    for l in lbas:
+                        if not (REAL_BASE_LBA <= l <= last_lba):
+                            errors.append(f"{case}: logged LBA {l} out of range [{REAL_BASE_LBA}, {last_lba}]")
+                    for e in entries:
+                        if not (0 <= e < per_sector):
+                            errors.append(f"{case}: logged entry {e} out of range [0, {per_sector - 1}]")
                 if ids is not None:
-                    want = [(real_lookup if real else lookup)(ids, PROMPT_LEN - 1, j) for j in range(8)]
-                    if [int(x) for x in s["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in s["entry"].split(":")] != [w[1] for w in want]:
+                    want = [(lambda ids, p, j: real_lookup(ids, p, j, rows=rows, per_sector=per_sector, sectors=sectors) if real else lookup)(ids, PROMPT_LEN - 1, j) for j in range(8)]
+                    if lbas != [w[0] for w in want] or entries != [w[1] for w in want]:
                         errors.append(f"{case}: logged LBAs differ from the host hash")
                 secs = []
                 for j in range(8):

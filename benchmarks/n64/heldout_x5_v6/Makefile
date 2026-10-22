@@ -28,6 +28,10 @@ endif
 ifeq ($(X5V6_PI_FAST),1)
 CFLAGS += -DX5V6_PI_FAST=1
 endif
+# Opt-in 12x Engram rows packed 15 rows/sector. No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_ENGRAM_ROWS12),1)
+CFLAGS += -DX5V6_ENGRAM_ROWS12=1
+endif
 # Opt-in ares emulator build (EMULATOR only). No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_EMU),1)
 CFLAGS += -DX5V6_EMU=1

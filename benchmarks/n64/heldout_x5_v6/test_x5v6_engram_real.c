@@ -35,6 +35,20 @@ int main(int argc, char **argv) {
         while (scanf("%x", &v) == 1) { unsigned rw = 0; uint16_t o = x5r_sanitize_scale((uint16_t)v, &rw); printf("%04x %u\n", o, rw); }
         return 0;
     }
+    if (!strcmp(argv[1], "decode") && argc == 4) {
+        uint8_t *sec = slurp(argv[2], 512);
+        if (!sec) return 3;
+        size_t off = (size_t)atoi(argv[3]);
+        if (off + X5R_ROW_BYTES > 512) { free(sec); return 4; }
+        float out[64]; unsigned rw = 0;
+        x5r_decode_row(sec + off, out, &rw);
+        for (int i = 0; i < 64; ++i) {
+            uint32_t u; memcpy(&u, &out[i], 4);
+            printf("%08x\n", u);
+        }
+        free(sec);
+        return 0;
+    }
     if (!strcmp(argv[1], "fused") && argc == 6) {
         uint8_t *f = slurp(argv[2], X5R_KV_BYTES), *k = slurp(argv[3], 512 * 512 / 2 + 1024), *v = slurp(argv[4], 512 * 512 / 2 + 1024),
                 *m = slurp(argv[5], 512 * 4);

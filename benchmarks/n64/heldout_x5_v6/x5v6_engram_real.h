@@ -12,11 +12,21 @@
 #include "x5v6_engram.h"
 #include "../kernels/t64_kernels.h"
 
-enum { X5R_ROWS_O2 = 98317, X5R_ROWS_O3 = 163841, X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,
-       X5R_SECTORS_O2 = (X5R_ROWS_O2 + 3) / 4, X5R_SECTORS_O3 = (X5R_ROWS_O3 + 3) / 4,
+#if X5V6_ENGRAM_ROWS12
+enum { X5R_ROWS_O2 = 1179648, X5R_ROWS_O3 = 1966080, X5R_PER_SECTOR = 15, X5R_ENTRY_STRIDE = 34,
+       X5R_SECTORS_O2 = (X5R_ROWS_O2 + 14) / 15, X5R_SECTORS_O3 = (X5R_ROWS_O3 + 14) / 15,
+       X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,
        X5R_LAST_LBA = X5R_BASE_LBA + 4 * X5R_SECTORS_O2 + 4 * X5R_SECTORS_O3 - 1,
        X5R_ROW_BYTES = 34, X5R_KV_ROWS = 1024, X5R_KV_CODES = 1024 * 512 / 2, X5R_KV_SCALES = 1024 * 512 / 256,
        X5R_KV_BYTES = X5R_KV_CODES + X5R_KV_SCALES };
+#else
+enum { X5R_ROWS_O2 = 98317, X5R_ROWS_O3 = 163841, X5R_PER_SECTOR = 4, X5R_ENTRY_STRIDE = 128,
+       X5R_SECTORS_O2 = (X5R_ROWS_O2 + 3) / 4, X5R_SECTORS_O3 = (X5R_ROWS_O3 + 3) / 4,
+       X5R_SENTINEL = 8192, X5R_BASE_LBA = 8192,
+       X5R_LAST_LBA = X5R_BASE_LBA + 4 * X5R_SECTORS_O2 + 4 * X5R_SECTORS_O3 - 1,
+       X5R_ROW_BYTES = 34, X5R_KV_ROWS = 1024, X5R_KV_CODES = 1024 * 512 / 2, X5R_KV_SCALES = 1024 * 512 / 256,
+       X5R_KV_BYTES = X5R_KV_CODES + X5R_KV_SCALES };
+#endif
 
 static const uint32_t x5r_mult_o2[4][3] = {
     { 0xF148CE9BU, 0x7CA7FD45U, 0xAFA582FBU }, { 0xEFE97E1BU, 0x0BFEC08DU, 0xB00B7A83U },
@@ -44,8 +54,8 @@ static inline uint32_t x5r_row_index(unsigned j, uint32_t p2, uint32_t p1, uint3
 }
 static inline uint32_t x5r_lba(unsigned j, uint32_t idx, uint32_t *entry) {
     uint32_t start = X5R_BASE_LBA + (j < 4 ? j * (uint32_t)X5R_SECTORS_O2 : 4u * X5R_SECTORS_O2 + (j - 4) * (uint32_t)X5R_SECTORS_O3);
-    if (entry) *entry = idx % 4u;
-    return start + idx / 4u;
+    if (entry) *entry = idx % (uint32_t)X5R_PER_SECTOR;
+    return start + idx / (uint32_t)X5R_PER_SECTOR;
 }
 /* Lookup j for position i of the BE16 id array (same signature as x5e_lookup). */
 static inline uint32_t x5r_lookup(const uint8_t *ids_be16, unsigned i, unsigned j, uint32_t *entry) {
