@@ -171,6 +171,11 @@ BRAM 17:0x: run 1 bram_20261021-164318 (5333766a): control done, BRAM case silen
   deadline drain released sd_hold so gap-0 issue skipped. FIX e8f6c31 (re-take hold after drain; loud gap0 check). Run 3 (9b605638,
   carry-over frozen 3dd8448) RUNNING tab wA:t2P "T64 BRAM console run 3". Side obs: PI_STATUS read 0x4 (error bit) at the run-2 fail.
   Score B1 = MISS for runs 1-2 regardless of run 3.
+DONE 17:1x: run 3 bram_20261021-170316 bit-exact (1016/1016 reread OK) but 1658.7 vs 951.1 ms/token: weight DMA with an SD read
+  outstanding = 171.2 vs 93.35 ms (24/24). Note + ledger 0eb5a87; B2 HIT, B1/B3/B4 MISS. Decision (mine, reversible): CDB3 stays on
+  libcart sd8_hold; split-first-64KiB BRAM variant parked in backlog (best case ~5 ms/token = 0.5%). Verifier window-edge pairing
+  (25/24) not fixed. t64_19 H5 grades against this note.
+NEXT: t64-lead MOE8 GPU verdict (tail-on-RSP ROM only if NLL <= 3.1069); t64_19/t64_20 GLM/DS answers -> score; #79 NEXT 5 items.
 
 ## HANDOFF #83 (16:2x PDT 2026-10-21, self-clear at ~280k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: R-P3 goal MET (re-verified #82); goal file moved to goals/t64-codesign.met-rp3-20261021.txt so relaunch should not re-set it; I ran
