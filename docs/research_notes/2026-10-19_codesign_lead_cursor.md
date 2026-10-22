@@ -1,5 +1,5 @@
 # T64 Co-design Lead cursor (Pacific time)
-> Archive: closed ask rows of 14:40 10-22 in archive/...-20261022-1440.md; rows 09:1x/09:2x 10-22 in archive/...-20261022-1315.md. Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261022-1214.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
+> Archive: handoff #120 in archive/...-20261022-1555.md; closed ask rows of 14:40 10-22 in archive/...-20261022-1440.md; rows 09:1x/09:2x 10-22 in archive/...-20261022-1315.md. Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261022-1214.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
 
 Herdr name `t64-codesign`; title "T64 Co-design Lead: model research + N64 co-design"; Claude Code Opus 5.5 xhigh.
 Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Tracker: `2026-10-19_capacity_maximization_plan_v1.md`
@@ -89,29 +89,24 @@ Simulator names (owner 10-22 15:4x): **Tick** = event-based sim (`codesign.event
 
 | ~15:4x 10-22 | "My bet is that from here on out, we should focus exclusively on refining and using the event-based simulator, but I'd be open to the idea that the analytical simulator has a continued role. For now though, let's not focus on tuning the analytical accuracy further. Instead, in addition to the event-based simulator, we also should work towards systems / tools that help us tightly schedule operations - pipeline and hazard-level optimization in the CPU and RSP microarchitecture - which might be an additional level of fidelity the event-based simulator supports, or if necessary, a separate tool." | `2026-10-22_pipe_microarch_scheduling_plan_v1.md` (upstream scan + WP0-WP4); ledger 15:4x | STANDING: Sum frozen (no accuracy work); Tick is the only simulator I refine. DECIDED: Pipe = separate tool feeding Tick via a per-kernel cycle table. OPEN: WP0 headroom ranking (host-only) next, then WP1 RSP model, delegation within the brake (local / agy Flash / ChatGPT cap 2) |
 
-## HANDOFF #120 (15:3x PDT 2026-10-22, Sonnet 5.5 xhigh) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 15:11. Plan: `2026-10-22_capacity_plan_v2_fast_pi.md` sec. 5 (G0-G3). Opus subagent only when beneficial
-+ >= 1 comparison model (row 15:0x); I self-reviewed overlap inc 1 (host check bit-exact, sync points ok) and skipped Opus (log).
-DONE since #119: pifast v2 held-out PASS n=3 (fast hold 835.50 vs SIM 836.20, delta errs +0.25/+0.29 ms; ledger e6e73089; registry on
-eventsim 8d405b2b); shape g4l3 held-out PASS n=3 (+81.73 vs +80.13, hold +78.13 vs +76.05; Private heldout_x5_v6_shape/score_v1_r1r3.json;
-ledger 6ec1b5b6; registry NOT yet updated: edit it after turn 10 returns, 0ef0 is mid-turn); turn 9 reviewed (75 tests pass); overlap inc 1
-integrated main ea920ca0 (wt cap 2/lane: eventsim + engram-rows12 now); overlap trace-buffer bug found+fixed b2d22863 (cap 16384 would
-drop ~25k events -> strict FAIL), ovl ROM rebuilt f4803ae9 = Private heldout_x5_v6_overlap/builds_ovl_v2 (host exact 4/4+128/128;
-alias guard clean; OFF control .text fdb5a757 == fv3 7bbe398a; RDRAM est 7,602,848 = stretch tier).
-LIVE: (a) A2 fast batch wA:t39 (a2f_r1 started 15:27, 6 sessions, ends ~16:25; score with
-`python3 codesign/tools/score_paired_batch_v1.py --index /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl`
-(kind pifast, --a a2c --b a2f, frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json
-(sha f14850cc)). (b) overlap batch wA:t3A gated on pid 9139 AND marker file /Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/ovl_freeze_ok
-(touch it ONLY after the SIM overlap freeze is committed; ovl_r1 alone first, rest only if strict PASS; octrl_r1 = same-generation control).
-(c) zd followup 0ef0 turn 10 (sent 15:24; the bg wait dies at self-clear: do NOT resend, read /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-10.result.md or `zd status 20261022-103816-0ef0`; asks: CPU/RSP overlap model + FREEZE by ~4:10 PM for ROM f4803ae9 (told c58671da: same
-source, trace cap only), `--engram-layout packed15`). (d) agy Flash zd e9f0 (L1 Engram 12x/15-per-sector, task 98caa150, leased worktree
-Tensor64-codesign-engram-rows12-20261022, no push): review diff when result lands (finish line = tests + OFF .text identical + ROWS12 build).
-NEXT: 1) turn 10 result -> verify freeze (committed, sha, before first ovl upload) -> touch ovl_freeze_ok; update registry (shape PASS n=3,
-overlap) and `wt.py sync`; 2) A2 fast batch score + registry a2_pifast_v1 + ledger; 3) A2 verdict from t64-training (ledger) -> fill
-VERDICT_PLACEHOLDER in Private training_panel/REPORT.md (also update fast-PI line to n=3 835.50), republish same slug
-(`python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/tools/owner_report.py publish ... --slug t64-training-panel-draft-20261022`), freeze brief
-(commit docs/research_notes/2026-10-22_training_panel_brief_v1.md + sha), TELL OWNER, dispatch 4 arms (GLM Flash local_job.sh route; Argon High
-via agy `zd agy-claude` first; Codex Sol 6.1 High; ChatGPT Web High needs a free slot: 0ef0 is live, 7dac closed with its worktree) each on its own
-`git archive` export under /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/; re-read selector descriptions (rows 12:5x/13:0x) verbatim before
-each paid run; 4) L1 review/integrate (frees a lease slot), then overlap inc 2 (A2 router in RSP waits, 7dac thread: new worktree, ask the thread
-for a fresh task file) if ovl_r1 strict PASS; 5) integrate agent/codesign-eventsim after turn 10 (wt.py integrate with --check 'pytest ...').
+## HANDOFF #121 (15:5x PDT 2026-10-22, Sonnet 5.5 xhigh) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 15:29. Use the names Tick (event sim) / Sum (analytical, FROZEN) / Pipe (planned CPU/RSP pipeline tool).
+DONE since #120: brief v2 clean sheet (Private training_panel/PROMPT.v2.md + PROMPT.v2.arm_suffix.md, REPORT.md published at
+http://scotts-mac-pro.local:18090/t64-training-panel-draft-20261022.html 15:4x; old report kept as REPORT.v5pre_v1prompt.md);
+asked t64-training to review v2 (msg 8b9212f5); GLM smoke test prepared (/Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/glm-smoke/
+{TASK.md,repo (git archive of eventsim ac3e16e5),out}; expected CDB3 836.201 / G4 680.061 / A2 911.128 in tmp/t64-codesign/glm_smoke_ref/EXPECTED.md);
+wrx-lead ALREADY QUEUED it (pueue 62, ses_local10221538427423, tab wE:t15, agent qwen, waits behind job 61): DO NOT queue again;
+it sends ONE report (clean / harness-struggling / model-struggling). Names ledger 15:4x + skill 2f3ee706; Pipe plan 27948afa
+(`2026-10-22_pipe_microarch_scheduling_plan_v1.md`: Pipe separate tool feeding Tick a per-kernel cycle table; WP0 headroom ranking first).
+LIVE: (a) A2 fast batch wA:t39 ends ~16:25; score with `python3 codesign/tools/score_paired_batch_v1.py --index /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl` (kind pifast, --a a2c --b a2f, frozen f14850cc).
+(b) overlap batch wA:t3A gated on pid 9139 + marker /Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/ovl_freeze_ok (touch ONLY after verifying the overlap
+freeze: branch agent/codesign-eventsim ac3e16e5 `frozen/heldout_overlap_g5l2_fast_v1_prediction.json` sha cb26f2f3, committed before any ovl upload, and valid for ROM f4803ae9 (same source as c58671da, trace cap only; confirm in turn-10.result.md)).
+(c) zd 0ef0 turn 10 delivered 15:21:16, result not yet written: read /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-10.result.md; do NOT resend.
+(d) L1 (agy Flash e9f0 DONE, commit 521188e3 on agent/codesign-engram-rows12, worktree Tensor64-codesign-engram-rows12-20261022): diff read
+(15x34=510<=512, last_lba 847055, stride 34 in decode paths, verifier bounds) looks right; STILL TO DO: run `pytest experiments/t64_quality/test_heldout_x5_v6_engram_real.py experiments/t64_quality/test_heldout_x5_v6.py` there (claims 50 pass), confirm OFF .text sha fdb5a757 == fv3 and ROWS12 build dc571417, then `wt.py integrate` (frees a lease slot). ROWS12 console run needs a 429.5 MB table image: plan later.
+NEXT: 1) turn-10 result -> freeze check -> marker; registry (shape PASS n=3, overlap) + `wt.py sync`; ask 0ef0 turn 11: Tick naming in headings, replace /tmp examples in codesign/event_sim/README.md with /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/out, G6 + MoE generalisation.
+2) A2 fast batch scoring (~16:25), registry a2_pifast_v1, ledger. 3) A2 verdict from t64-training (ledger) -> fill VERDICT_PLACEHOLDER in PROMPT.v2.md, rebuild REPORT.md
+(python: replace the block between '## Prompt v2 (full text' and '## Added for Argon'), republish same slug, freeze (commit docs/research_notes/2026-10-22_training_panel_brief_v1.md = prompt + suffix, Private-free, + sha), TELL OWNER, then dispatch arms: GLM Flash only after the smoke verdict is clean
+(`ops/fleet/local_job.sh --model wrx80-glm/glm-flash --variant high`, default agent qwen, never lean); Argon High (run `zd agy-claude` first); Codex Sol 6.1 High; ChatGPT Web High (needs a free slot, 0ef0 is live);
+non-GLM arms get the suffix (feedback + may rewrite the brief); each arm gets its own git-archive export of the frozen commit under tmp/t64-panel/<model>/{repo,out}; re-read the selector descriptions (rows 12:5x/13:0x/15:0x) verbatim before each paid run. 4) L1 verify + integrate.
+5) Pipe WP0 (host-only): rank CPU/RSP stages by ms x gap (Tick traces in Private heldout_x5_v6_pifast; objdump of ROM ELFs); then WP1 RSP model; delegate within the brake (local / agy Flash one job / ChatGPT cap 2). 6) Tick only; no Sum work.
