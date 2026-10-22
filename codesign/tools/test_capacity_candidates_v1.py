@@ -368,3 +368,20 @@ def test_in_sample_correction_is_family_specific_and_labelled():
     text = stretch_recovery(g2)
     assert f"RDRAM +{g2['memory']['rdram_overshoot_bytes']:,} B" in text and "detune shared FFN -" in text
     assert "2 layers/group" in text and stretch_recovery(ring) == "none"
+
+
+def test_multi_group_moe_fails_closed():
+    import pytest
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    cfg = _config(use_moe=True, n_groups=5, n_physical_layers=2, loops=2, loops_per_group=[2] * 5, core_resident=False,
+                  shared_ffn_hidden=704, num_experts=10, expert_ffn_hidden=640, top_k=1, route_mode="per_layer",
+                  moe_route_source="prev_token")
+    cand = {"id": "cdb3_moe", "family": "custom", "config": cfg, "extensions": {"engram_storage": "sd"},
+            "weight_formats": {"resident": "INT4", "streamed": "INT4", "experts": "INT4", "lookup": "INT4"}}
+    with pytest.raises(ValueError, match="multi-group MoE"):
+        evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3")
+    cand["extensions"]["sim_gap_ok_multi_group_moe"] = True
+    row = evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3")
+    assert "multi-group MoE" in row["sim_gap"]
+    assert row["memory"]["sc64_payload_components"]["expert_pool"] == 5 * 2 * 10 * 522_240

@@ -39,6 +39,10 @@ SD_PI_STALL_MS_PER_LOOKUP = 6.93 / 8
 # evaluations: Engram v2 real compute MEASURED-PHYS 6.674 / 6.685 ms (SOL11, 2026-10-21_sol11_engram_real_physical_results_v1.md),
 # compute lane, hidden under PI on PI-bound shapes; recalibrated_simulator_v2.py uses 6.68. A versioned calibration is still owed here.
 ENGRAM_E2E_MS = 8.070
+MULTI_GROUP_MOE_GAP = ("multi-group MoE (use_moe with n_groups > 1) is a SIM gap in this tool: the expert fetch count, the v2.3 "
+                       "prefetch schedule and the expert RDRAM banks assume one group, so PI bytes and ms/token come out too low "
+                       "(docs/research_notes/2026-10-21_cdb3_moe_sim_check_v1.md). Use codesign/tools/cdb3_moe_predict_v1.py for "
+                       "ms/token; set extensions.sim_gap_ok_multi_group_moe only to read the SDRAM fields.")
 # Router GEMV: scalar C CPU GEMV MEASURED-PHYS 4.3 MMAC/s INT8 (ROM 2 v4, 2026-10-19_probe_rom2_physical_results_v1.md);
 # top-k comparisons stay an 11 Mop/s ANALYTIC-SCENARIO.
 ROUTER_CPU_GEMV_MMAC_S = 4.3
@@ -1121,6 +1125,9 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
         raise ValueError("sim_version must be v2.2 (frozen predictions) or v2.3")
     v23 = sim_version == "v2.3"
     cfg = candidate["config"]
+    multi_group_moe = bool(cfg.get("use_moe")) and int(cfg.get("n_groups", 1)) > 1
+    if multi_group_moe and not candidate.get("extensions", {}).get("sim_gap_ok_multi_group_moe"):
+        raise ValueError(MULTI_GROUP_MOE_GAP)
     extrap = (int(cfg["d_model"]) != D0 or int(cfg["n_physical_layers"]) != L0
               or int(cfg["loops"]) != LOOPS0 or int(cfg["shared_ffn_hidden"]) != F0
               or bool(candidate.get("scenario")))
@@ -1488,6 +1495,8 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                      "stream_model": "MEASURED-PHYS fitted to video_stream_run3; extrapolated for new shapes",
                      "memory": "ANALYTIC from measured SOL5 high-water and stated 8 MiB SC64 reserve"},
     }
+    if multi_group_moe:
+        result["sim_gap"] = MULTI_GROUP_MOE_GAP
     return result
 
 
