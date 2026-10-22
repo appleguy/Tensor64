@@ -58,3 +58,12 @@ It is a useful skeleton for the RDRAM contention SIM (owner 13:4x/13:5x), not a 
 `calibrate()`, no final JSON line (structure check `answer_structure_v1.py`, text not read). ~1,339 s request at 2.95 tok/s.
 
 ## DeepSeek V4.1 Flash: no answer yet (no run in `answers_t64_20_20261021/`).
+
+## Provenance (added 2026-10-21 23:2x PDT)
+- Scores above (low-effort re-run, medium run, DS no-run) committed in **65b6b6e**; grading file frozen in **508c800** before any
+  answer (SHA256SUMS check OK at scoring time); earlier 8k-cap score in 02ceecd.
+- Labels: every measured reference in G1/G2 is MEASURED-PHYS (B-P2 v2 / R-P3 captures named in the grading file); every model
+  number is SIM (the module's own output); the SDRAM/route remarks are ANALYTIC.
+- "G2 0/6, NOT RUNNABLE" = the goal's "not gradable (unrunnable)" case: the module's own `predict()` raised on every held-out schedule.
+- H7 (SIM 950.99 ms VI-blanked, tax 0.000 ms) was frozen in 65b6b6e before any VI-blanked CDB3 console run; G3 is scored when that
+  run lands (ChatGPT job 232a builds it).

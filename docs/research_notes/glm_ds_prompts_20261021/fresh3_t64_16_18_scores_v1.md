@@ -33,3 +33,8 @@ Both models expected a 3rd loop to help (a < 0); measured it does not. DS's inte
 |---|---|---|---|---|
 | GLM-5.3 Flash | 0/3 | 3/4 | not gradable (cap) | 3/7 |
 | DS V4.1 Flash | 1/3 | 2/4 | pending console | 3/7 |
+
+Provenance: scored in **65b6b6e** (2026-10-21 23:0x PDT) by `score_fresh3_t64_16_18_v1.py` (same commit); prompt file + grade_by
+fields frozen 10:55 PDT (sha256 e5ae5554...d5e6) before any answer. Labels: t64_16 truth values are MEASURED-HOST-GPU (WRX80 training
+NLL, the ledger's label for GPU results, neither MEASURED-PHYS nor SIM); t64_17 truth MEASURED-PHYS (SOL11 console); the bus-floor
+remark on t64_18 is ANALYTIC; all model numbers are the models' own forecasts (pre-13:5x rule prompts), not SIM.
