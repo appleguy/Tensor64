@@ -532,7 +532,7 @@ def main() -> None:
     ap.add_argument("--kd-record", type=Path, default=None,
                     help="Record-only mode: replay the training sampler for --steps x --grad-accum micro-batches, save the input windows "
                          "(uint16) + per-micro hashes to this dir for kd_cache_v1.py, run no model step, and exit")
-    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); fresh runs only (draw index = step * grad_accum + micro)")
+    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - resume step) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly")
     ap.add_argument("--kd-lambda", type=float, default=0.5, help="loss = (1 - lambda) * CE + lambda * KD (with --kd-cache)")
     ap.add_argument("--rewarm-steps", type=int, default=0,
                     help="Multiply the LR by min(1, (step - resume_step + 1) / N) for the first N steps after a resume (default 0 = off)")
@@ -947,11 +947,11 @@ def main() -> None:
         return d
 
     if args.kd_record is not None:
-        if is_distributed or start_step != 0 or accum_ramp is not None:
-            raise ValueError("--kd-record needs a fresh single-process run without --accum-ramp")
+        if is_distributed or accum_ramp is not None:
+            raise ValueError("--kd-record needs a single-process run without --accum-ramp (it may resume: draws then start at the restored sampler state)")
         from experiments.t64_quality.kd_loss_v1 import micro_sha
         args.kd_record.mkdir(parents=True, exist_ok=True)
-        n_micro = args.steps * args.grad_accum
+        n_micro = (args.steps - start_step) * args.grad_accum
         xs = np.lib.format.open_memmap(args.kd_record / "x.npy", mode="w+", dtype=np.uint16, shape=(n_micro, args.batch_size, args.seq_len))
         lens = np.zeros((n_micro, args.batch_size), dtype=np.uint16)
         shas = np.zeros((n_micro, 8), dtype=np.uint8)
@@ -968,7 +968,7 @@ def main() -> None:
         np.save(args.kd_record / "y_len.npy", lens)
         np.save(args.kd_record / "sha.npy", shas)
         (args.kd_record / "record_meta.json").write_text(json.dumps({
-            "n_micro": n_micro, "B": args.batch_size, "S": args.seq_len, "steps": args.steps, "grad_accum": args.grad_accum,
+            "n_micro": n_micro, "start_step": start_step, "B": args.batch_size, "S": args.seq_len, "steps": args.steps, "grad_accum": args.grad_accum,
             "seed": args.seed, "mix": mix,
             "v2_training_contract": json.loads((save / "v2_training_contract.json").read_text()) if (save / "v2_training_contract.json").exists() else None,
             "trainer_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=str(REPO_ROOT)).stdout.strip()}, indent=1))
@@ -980,7 +980,7 @@ def main() -> None:
             raise ValueError("--kd-cache needs a single-process run without --accum-ramp")
         from experiments.t64_quality.kd_loss_v1 import KDCache, kd_term
         kd_cache = KDCache(args.kd_cache, args.batch_size, args.seq_len)
-        if kd_cache.n_micro < args.steps * args.grad_accum:
+        if kd_cache.n_micro < (args.steps - start_step) * args.grad_accum:
             raise ValueError("KD cache is shorter than the run")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
@@ -1030,7 +1030,7 @@ def main() -> None:
                     logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
-                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get(step * eff_accum + micro, x)
+                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
                     kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
                     loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
                 else:
