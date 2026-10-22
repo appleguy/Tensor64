@@ -787,6 +787,9 @@ static bool bram_token_start(unsigned tok) {
     /* Entire next-token prefetch runs during the current token's 10 weight DMAs. */
     disable_interrupts(); chain.sd_hold=1; enable_interrupts();
     if (bram.active && !bram_drain_at_deadline()) return false;
+    /* The drain releases the hold and restarts the chain; re-take it, or the gap-0 issue below is skipped
+     * (bram_gap_service needs sd_hold) and the first completion moves gap to 1 before sector 0 is issued. */
+    disable_interrupts(); chain.sd_hold=1; enable_interrupts();
     uint32_t t=TICKS_READ();
     while (chain.pending) {
         chain_poll_guarded();
@@ -836,6 +839,7 @@ static bool bram_token_start(unsigned tok) {
         data_cache_hit_writeback_invalidate(bram_buf,sizeof bram_buf);
         bram.active=true; bram.gap=0;
         if (!bram_gap_service()) return false;
+        if (!bram.reading) { X5_STEP_FAIL("bram_gap0_not_issued", "tok=%u,hold=%u,pending=%u", tok+1, (unsigned)chain.sd_hold, (unsigned)chain.pending); return false; }
     } else { disable_interrupts(); chain.sd_hold=0; w7_chain_poll(&chain,&chain_hw); enable_interrupts(); }
     return true;
 }
