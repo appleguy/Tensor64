@@ -1,4 +1,5 @@
 # T64 Co-design Lead cursor (Pacific time)
+> Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261022-1214.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
 > Archive: closed ask rows, old handoffs and the compile-status block live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-*.md (latest 20261022-1003). Do not read them at restart; search with rg when a past detail is needed.
 
 Herdr name `t64-codesign`; title "T64 Co-design Lead: model research + N64 co-design"; Claude Code Opus 5.5 xhigh.
@@ -87,31 +88,25 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 
 | ~11:1x 10-22 (owner direct to wrx-lead, relayed verbatim 10:4x machine clock) | "Tell the t64-codesign path to use ChatGPT Web instead, along with its own direct effort steering the event-based simulator as a top priority." | this row; task 7791819; zd 20261022-103816-0ef0 (chat 6ada4a11); leased worktree agent/codesign-eventsim | TOP PRIORITY, IN PROGRESS: A PASS (err 0.020 ms), B PASS (err 0.028 ms); turn 4 held-out C in flight; then acceptance 5 (console) |
 
-## HANDOFF #113 (11:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 11:24 (log). #112 detail: git show b7a459f:docs/research_notes/2026-10-19_codesign_lead_cursor.md.
-DONE #113 (ledger 2764f20): event sim held-out B PASS (zd 0ef0 turn 3; frozen 10539984 11:32:56 sha f5ebce13: SIM -0.457 vs
-MEASURED-PHYS -0.485 ms/token, err +0.028, late branch right on every token; my verify: 28 tests, sha OK, frozen file unchanged
-to a628567a, pre-freeze fix 6275b4ea generic). ares RSP on x5v6 (d570e6c, note 2026-10-22_ares_rsp_x5v6_results_v1.md; builder
---emu = X5V6_EMU, EMU ROMs in Tensor64-Private/working/heldout_x5_v6_emu/): ares -3.0..-4.0% GEMV / -8..-10% attention vs console;
-frozen correction -> A2 P1G per token +0.26%, class worst +2.18% = pre-registered FAIL (next freeze: one GEMV factor ~1.035);
-GEMV hot loop 0.874 VU ops/cycle, stalls 5.3% (RSP scheduling headroom ~4%). SOL10 g5l2 quantize/lrintf overlap = benign
-(prologue; ANALYTIC). Worktree x5v6emu retired. Lesson (memory): `git commit -- <dir>` skips NEW files; git add first.
-IN FLIGHT: event sim turn 4 = held-out C (A2 router placement: calibrate P1G + router work from P2G; freeze P2G/P3p/P3 - P1G;
-PASS P3p |err| <= 0.25 ms, P2G <= 10% of delta, hold walls <= 0.5%; P3 = NO-LAYOUT-MODEL, reported; RETRO P3 with own quant
-durations). Sent ~11:47 (scratch eventsim_turn4.md). The bg wait dies with the self-clear: if
-/Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-4.result.md is absent, ONE bg
-`until [ -f <that path> ]; do sleep 30; done`.
-#114 (11:47-): goal KEPT; turn 4 delivered 11:43:59, bg wait re-armed. Acceptance 5 = SHAPE held-out: g4l3 (4x2x3, 8 loads/24 passes,
-compute-bound) vs same-generation g5l2 control, real Engram, --text-pad 8192 (no-pad/4096 alias quantize/attention:lrintf; kept failed_alias_*);
-builder 8c7ba9c; builds Private heldout_x5_v6_shape/builds_pad8192_v1 (g4l3 596ad1e6, g5l2 38e73a81); runner captures/shape_batch_v1.py;
-turn-5 draft scratch eventsim_turn5_draft.md (generator for any (G,R) from source; g5l2 op-for-op + g3l3/g4l2 10-21 order-only checks; freeze;
-verdicts: delta <= 10% of measured, hold wall 1%, ctrl 0.5%). g4l3 is a sim test, not a candidate (CDB2 g3l3 NO GAIN at 650M).
-PI LEVER (#114): PWD<5 never tested; SC64 RTL says PWD=4/3 plausible (+14/+33% PI, ANALYTIC). Sweep probe task a2dddef -> agy Flash
-zd 20261022-120122-b2c7 in leased worktree agent/codesign-pisweep (24 h lease). Review its diff, run sets A/B/C under sc64_session, then if
-clean: x5v6 g5l2 build flag for PWD + frozen event-sim prediction -> console. One bg wait covers turn 4 OR b2c7.
-DONE #114: held-out C PASS (ledger 661d99d); turn 5 (g4l3) SENT 12:07:49.
-NEXT: (1) review turn 5 freeze (generator checks, sha, frozen before any shape capture), then run captures/shape_batch_v1.py rotated x3. (2) Spec acceptance 5: one NEW placement predicted by the frozen event sim, then 3 console sessions (sc64_session, strict);
-pick the placement that tests the capacity question (e.g. SD job at a different stage, or a 3rd loop on one group) and freeze
-before building. (3) Then what-if sweeps toward the goal: event sim + ares RSP durations for unbuilt shapes (more loops per
-streamed group, MoE expert width, group count) -> Pareto rows -> next console proof. (4) Short-DMA BRAM idea (09:2x).
-Waits (O-061): one foreground blocking command <=10 min; longer = ONE background command for everything awaited.
+## HANDOFF #114 (12:2x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 11:47 (log). No new owner inputs this session.
+DONE #114: event sim held-out C PASS (ledger 661d99d; audit rerun sha 2bf8510e byte-exact, P1G/P2G only). Turn 5 (g4l3 SHAPE held-out,
+scratch eventsim_turn5.md) SENT 12:07:49. PI sweep probe (agy Flash zd b2c7, 11 min) reviewed OK: worktree agent/codesign-pisweep
+(/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-pisweep-20261022, lease 24 h) 2f52e90 + my runner ELF fix 495d602; ROMs
+A f846fa19 / B 03c5d278 / C fcb963ad (set C = PWD 3/2/1, RLS 0, LAT 2); 8 host tests. Note: bare `make roms` leaves the default
+pi_timing_sweep_probe.z64 = set C -> always pass --rom <..._X.z64> --set X.
+NEXT: (1) PI sweep on the console, nothing frozen yet: FIRST commit an ANALYTIC rate table (2 B per (PWD+1)+(RLS+1) cycles at 62.5 MHz x
+0.945 measured PWD5 efficiency: PWD4 ~16.9, PWD3 ~19.7, PWD2 ~23.6 MB/s; errors HYPOTHESIS from SC64 RTL: PWD4/3 clean, PWD2 marginal,
+PWD1 + RLS0 errors), then from the pisweep worktree (guard script there first) run A, B, C in that order: `python3
+scripts/run_pi_timing_sweep_physical.py --rom benchmarks/n64/pi_timing_sweep_probe/pi_timing_sweep_probe_A.z64 --set A` (sc64_reserve
+reserve/release --who t64-codesign around each). Captures Private pi_timing_sweep_probe/captures. Record FIFO flags before/after.
+(2) If PWD 4/3 clean: x5v6 opt-in X5V6_PI_PWD (DOM1 sites x5v6_main.c 713-715, 784, 798-801, 1771-1773; USB log writes go through
+the PI at the active timing: restore control around logs or test PI writes) + frozen event-sim prediction -> console = capacity lever
+(+14/+33% streamed bytes per ms). (3) When turn-5.result.md lands: review generator (g5l2 op-for-op, g3l3/g4l2 order-only), freeze sha,
+frozen before any shape capture; then `captures/shape_batch_v1.py ctrl_r1=<g5l2> g4l3_r1=<g4l3> g4l3_r2=.. ctrl_r2=.. ctrl_r3=.. g4l3_r3=..`
+(build dirs Private heldout_x5_v6_shape/builds_pad8192_v1/{g5l2,g4l3}); score vs turn-5 verdict rules. (4) model_fit note for agy Flash
+(PI sweep: full spec in 11 min, 1 runner nit) -> batch into the next zagent-lead message.
+(5) Carried from #113 (archive 20261022-1214): what-if sweeps (event sim + ares RSP durations for unbuilt shapes: MoE expert width,
+group count, PI rate) -> Pareto rows -> next console proof; short-DMA BRAM idea (09:2x). Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002
+NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
+Wait: b2c7 done; arm ONE bg wait on /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-5.result.md.
