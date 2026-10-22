@@ -7,6 +7,14 @@ This document records the authoritative user and owner requirements for the Tens
 
 ---
 
+## 0. 2026-10-21 owner standing approval for ALL uploads (supersedes any per-upload approval rule)
+
+**Owner, verbatim (2026-10-21):** "Document full standing approval for all uploads"
+
+Meaning, as recorded: the owner gives standing, blanket approval for uploading Tensor64 project data and artifacts (training-data bundles and token slices, packages for rented GPU pods such as RunPod, checkpoints, results, logs and other project files) to any destination the project needs. Agents no longer wait for a per-upload owner approval, and earlier constraints worded "nothing leaves the machine without the owner's approval" are satisfied by this standing approval. This approval grants no new spending authority: renting compute or any paid service still follows the owner's separate spend rules. It does not change what a bundle contains: pre-built pod bundles stay token-only (no text, URLs or per-document metadata) because that is their defined format, and each upload keeps its manifest and SHA-256 verification. Recorded by the Data Lead (t64-data) in this file, in its cursor goal block, and for the fleet (zagent-lead, t64-training).
+
+---
+
 ## 0. 2026-10-13 owner priority: postpone Ultra persona training, use existing general-assistant examples
 
 This supersedes earlier TRAINING priorities only, not Ultra's desired eventual identity or locked persona evaluation. No new Tensor64/Ultra model-training run may mix the authored/synthesized Ultra persona corpus (train_persona.bin, persona=0.02, or other generated persona examples) into pretraining or SFT. Use persona=0. Preserve the character corpus and personality bible for a later stage. The general assistant first needs instruction adherence, fluent long answers, factual correctness and multi-turn competence. Older experiments using persona remain historically valid MIXED-SOURCE controls, never persona-free results. Prevent any already queued mixed-persona run from accidentally launching after the owner instruction.
