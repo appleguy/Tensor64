@@ -1,0 +1,530 @@
+{
+  "cases": [
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_lw_on_d0b0",
+      "metric": "lw_ns",
+      "observed": 371.6,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 1,
+      "device": 0,
+      "id": "v2_lw_on_d0b1",
+      "metric": "lw_ns",
+      "observed": 350.7,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_lw_on_d1",
+      "metric": "lw_ns",
+      "observed": 350.9,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_lw_off_d0b0",
+      "metric": "lw_ns",
+      "observed": 344.0,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 1,
+      "device": 0,
+      "id": "v2_lw_off_d0b1",
+      "metric": "lw_ns",
+      "observed": 344.2,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_lw_off_d1",
+      "metric": "lw_ns",
+      "observed": 344.2,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_row_hit_ns_on_d0",
+      "metric": "row_hit_ns",
+      "observed": 372.3,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_row_hit_ns_off_d0",
+      "metric": "row_hit_ns",
+      "observed": 344.0,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_row_miss_ns_on_d0",
+      "metric": "row_miss_ns",
+      "observed": 433.2,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_row_miss_ns_off_d0",
+      "metric": "row_miss_ns",
+      "observed": 424.2,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_fill_on_d0",
+      "metric": "fill64_ns",
+      "observed": 441.5,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_fill_off_d0",
+      "metric": "fill64_ns",
+      "observed": 413.5,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_fill_on_d1",
+      "metric": "fill64_ns",
+      "observed": 427.3,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_fill_off_d1",
+      "metric": "fill64_ns",
+      "observed": 413.5,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_sp_on_d0",
+      "metric": "sp1k_ticks",
+      "observed": 172.2,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "v2_sp_off_d0",
+      "metric": "sp1k_ticks",
+      "observed": 157.9,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_sp_on_d1",
+      "metric": "sp1k_ticks",
+      "observed": 165.9,
+      "partition": "train",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "v2_sp_off_d1",
+      "metric": "sp1k_ticks",
+      "observed": 157.8,
+      "partition": "heldout",
+      "source": "B-P2 v2",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "off"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_ld_ns_d0",
+      "metric": "ld_ns",
+      "observed": 384.7,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_ld_ns_d1",
+      "metric": "ld_ns",
+      "observed": 369.8,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_ld_ns_d2",
+      "metric": "ld_ns",
+      "observed": 370.1,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_ld_ns_d3",
+      "metric": "ld_ns",
+      "observed": 369.7,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_sw_ns_d0",
+      "metric": "sw_ns",
+      "observed": 123.1,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_sw_ns_d1",
+      "metric": "sw_ns",
+      "observed": 123.1,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_sw_ns_d2",
+      "metric": "sw_ns",
+      "observed": 123.3,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_sw_ns_d3",
+      "metric": "sw_ns",
+      "observed": 111.5,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_fill64_ns_d0",
+      "metric": "fill64_ns",
+      "observed": 441.6,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_fill64_ns_d1",
+      "metric": "fill64_ns",
+      "observed": 426.9,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_fill64_ns_d2",
+      "metric": "fill64_ns",
+      "observed": 427.0,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_fill64_ns_d3",
+      "metric": "fill64_ns",
+      "observed": 426.9,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_fill_stride2k_ns_d0",
+      "metric": "fill_stride2k_ns",
+      "observed": 513.9,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_fill_stride2k_ns_d1",
+      "metric": "fill_stride2k_ns",
+      "observed": 502.0,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_fill_stride2k_ns_d2",
+      "metric": "fill_stride2k_ns",
+      "observed": 501.7,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_fill_stride2k_ns_d3",
+      "metric": "fill_stride2k_ns",
+      "observed": 501.1,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_sp4k_ticks_d0",
+      "metric": "sp4k_ticks",
+      "observed": 568.4,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_sp4k_ticks_d1",
+      "metric": "sp4k_ticks",
+      "observed": 546.5,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_sp4k_ticks_d2",
+      "metric": "sp4k_ticks",
+      "observed": 547.8,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_sp4k_ticks_d3",
+      "metric": "sp4k_ticks",
+      "observed": 547.2,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 0,
+      "id": "s1_sp1k_ticks_d0",
+      "metric": "sp1k_ticks",
+      "observed": 172.6,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_sp1k_ticks_d1",
+      "metric": "sp1k_ticks",
+      "observed": 158.1,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 2,
+      "id": "s1_sp1k_ticks_d2",
+      "metric": "sp1k_ticks",
+      "observed": 166.8,
+      "partition": "train",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 3,
+      "id": "s1_sp1k_ticks_d3",
+      "metric": "sp1k_ticks",
+      "observed": 167.6,
+      "partition": "heldout",
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_sp_pi_same",
+      "metric": "sp_pi_ratio",
+      "observed": 1.059,
+      "partition": "train",
+      "pi_placement": "same_bank",
+      "reported_range": [
+        1.058,
+        1.06
+      ],
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_sp_pi_other",
+      "metric": "sp_pi_ratio",
+      "observed": 1.04,
+      "partition": "train",
+      "pi_placement": "other_device",
+      "reported_range": [
+        1.038,
+        1.042
+      ],
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    },
+    {
+      "bank": 0,
+      "device": 1,
+      "id": "s1_pi_256k",
+      "metric": "pi256k_ticks",
+      "observed": 831954.0,
+      "partition": "train",
+      "reported_range": [
+        831894,
+        832014
+      ],
+      "source": "B-P2 s1",
+      "source_file": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "vi": "active640"
+    }
+  ],
+  "counts": {
+    "all": 45,
+    "heldout": 18,
+    "holdout_fraction": 0.4,
+    "train": 27
+  },
+  "do_not_fit_on": "heldout",
+  "evidence_class": "MEASURED-PHYS inputs, source-reported medians or midpoints of explicitly labeled source ranges",
+  "frozen_before_calibrate": true,
+  "schema": "t64-rdram-calibration-v1",
+  "scope": "Curated 2026-10-20 B-P2 s1/v2 published numerical calibration cases ONLY, not all 152 physical probe assertions. Held-out >=30% of THIS declared numerical fit corpus.",
+  "source_limits": [
+    "B-P2 s1 header failed strict verification (lost START); retained timing case CRC passed lenient reconstruction.",
+    "B-P2 v2 strictly verified; values are published aggregates, not raw per-trial distributions.",
+    "sp_pi_ratio and pi256k_ticks are published range midpoints with reported_range attached; not individual measured medians.",
+    "s1 SP 1KiB windows may vary with VI phase; no per-case uncertainty samples available."
+  ]
+}

@@ -1,0 +1,28 @@
+test_arbiter_priority_simultaneous (test_rdram_contention_sim_v1.ContentionTests.test_arbiter_priority_simultaneous) ... ok
+test_refresh_scheduled_and_accounted (test_rdram_contention_sim_v1.ContentionTests.test_refresh_scheduled_and_accounted) ... ok
+test_ri_nonphysical_sensitivity_exposed (test_rdram_contention_sim_v1.ContentionTests.test_ri_nonphysical_sensitivity_exposed) ... ok
+test_vi_scanout_width_and_off (test_rdram_contention_sim_v1.ContentionTests.test_vi_scanout_width_and_off) ... ok
+test_eight_independent_banks (test_rdram_contention_sim_v1.GeometryTests.test_eight_independent_banks) ... ok
+test_open_row_is_per_bank_per_die (test_rdram_contention_sim_v1.GeometryTests.test_open_row_is_per_bank_per_die) ... ok
+test_request_bounds (test_rdram_contention_sim_v1.GeometryTests.test_request_bounds) ... ok
+test_same_bank_row_miss_fixed_wait (test_rdram_contention_sim_v1.GeometryTests.test_same_bank_row_miss_fixed_wait) ... ok
+test_exact_baseline_and_blanking_direction (test_rdram_contention_sim_v1.GraphicsTests.test_exact_baseline_and_blanking_direction) ... ok
+test_four_loads_three_variants_both_placements (test_rdram_contention_sim_v1.GraphicsTests.test_four_loads_three_variants_both_placements) ... ok
+test_frozen_probe_budget (test_rdram_contention_sim_v1.GraphicsTests.test_frozen_probe_budget) ... ok
+test_pi_hidden_is_explicit_assumption (test_rdram_contention_sim_v1.GraphicsTests.test_pi_hidden_is_explicit_assumption) ... ok
+test_placement_symmetry_is_an_explicit_testable_hypothesis (test_rdram_contention_sim_v1.GraphicsTests.test_placement_symmetry_is_an_explicit_testable_hypothesis) ... ok
+test_single_framebuffer_and_memory_capacity (test_rdram_contention_sim_v1.GraphicsTests.test_single_framebuffer_and_memory_capacity) ... ok
+test_calibration_cannot_read_heldout (test_rdram_contention_sim_v1.SplitTests.test_calibration_cannot_read_heldout) ... ok
+test_fit_and_score_finite (test_rdram_contention_sim_v1.SplitTests.test_fit_and_score_finite) ... ok
+test_split_is_predeclared_and_verified (test_rdram_contention_sim_v1.SplitTests.test_split_is_predeclared_and_verified) ... ok
+test_reject_bad_crc (test_verify_graphics_interleave_capture.StrictVerifier.test_reject_bad_crc) ... ok
+test_reject_duplicate_header (test_verify_graphics_interleave_capture.StrictVerifier.test_reject_duplicate_header) ... ok
+test_reject_lost_case (test_verify_graphics_interleave_capture.StrictVerifier.test_reject_lost_case) ... ok
+test_reject_safety_failure (test_verify_graphics_interleave_capture.StrictVerifier.test_reject_safety_failure) ... ok
+test_reject_wrong_placement (test_verify_graphics_interleave_capture.StrictVerifier.test_reject_wrong_placement) ... ok
+test_valid_synthetic_is_not_a_physical_capture (test_verify_graphics_interleave_capture.StrictVerifier.test_valid_synthetic_is_not_a_physical_capture) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.007s
+
+OK
