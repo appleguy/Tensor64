@@ -114,7 +114,7 @@ NEXT: (1) v7b done -> score P1G x3 + P2G x3 (+ P1/D n=3: r1_p1_attempt2, 2026102
 (P1/D/P1G/P2G n=3, P2 root cause USB window 0x3800000 + gap fix c5c6746, router exposure root cause above) + ledger + n64-research
 cart_sdram_map 'pending' -> result; tell owner (gates A2 MoE design for training: router must be scheduled into fence waits or
 moved to RSP; quality side unchanged). (2) P3 ROM: route computation split per layer and run inside the CPU fence-wait loop
-(poll PI between experts), freeze SIM (expect ~P1 + 2.4) BEFORE build; builder flag default off; then 3 sessions. Alternative P4:
+(poll PI between experts); builder flag default off; then 3 sessions. NO new freeze: score vs the already-frozen 8dffd75 P2 row 958.90 [957.02,962.61] (cdb3_moe_predict_v1.py spreads the router over the 2GR passes = P3's schedule; no refit). Alternative P4:
 router rows on the RSP (INT8). (3) wrx-lead event-sim reply -> arrange trace copy; review diffs. (4) ares RSP profiler (patch corpus
 ares a776c509 n64/rsp/rsp.hpp Pipeline: stall/dual-issue per PC; validate vs 3-4 console kernels; label EMULATOR).
 (5) owner 09:4x "SOL10 ... would value the event-based simulator as well" -> SOL10's +3.67 ms residual is the event sim's first held-out target (task step 3). Cursor > 40 KB: close rows next handoff.
