@@ -51,7 +51,7 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
@@ -59,15 +59,17 @@ class TokenSim:
         if c.case=="p5_sd8_hold_steady" and policy=="none":
             raise ResimError("SD program requires a service policy")
         self.c=c; self.policy=policy; self.stage_check=stage_check; self.extension=extension
+        self.groups=groups; self.loops=loops; self.loads=2*groups
+        self.first_load=124*self.loads; self.passes_per_token=self.loads*loops
         self.env=simpy.Environment()
         self.cpu=self.env.process(self._cpu())
         self.rsp=simpy.Resource(self.env,capacity=1)
         self.completions={}
         self.pi_active=None
-        self.pi_next=1242
-        self.pi_last=1280
-        self.occupants={1240%3:1240,1241%3:1241}
-        self.loaded={1240,1241}  # preload from untimed warm-up
+        self.pi_next=self.first_load+2
+        self.pi_last=self.first_load+4*self.loads
+        self.occupants={self.first_load%3:self.first_load,(self.first_load+1)%3:self.first_load+1}
+        self.loaded={self.first_load,self.first_load+1}  # preload from untimed warm-up
         self.ready=set()       # EV_SLOT READY follows CPU cache invalidation
         self.held=False
         self.sd_pending=False
@@ -152,7 +154,7 @@ class TokenSim:
         self.pi_next+=1
         self.pi_active=k
         self.occupants[k%3]=k
-        duration=self.c.pi_ticks.get(k%10)
+        duration=self.c.pi_ticks.get(k%self.loads)
         if duration is None:raise ResimError(f"PI calibration missing for load {k%10}")
         self.env.process(self._pi(k,duration))
         self._log(f"pi:issue:{k}")
@@ -175,8 +177,8 @@ class TokenSim:
         self._try_issue()
 
     def _initial_baseline_pi(self):
-        k=1242
-        self.pi_next=1243
+        k=self.first_load+2
+        self.pi_next=k+1
         self.pi_active=k
         self.occupants[k%3]=k
         if not self.c.initial_pi_residual_ticks:
@@ -205,9 +207,9 @@ class TokenSim:
     def _release_previous(self,pidx):
         if pidx==0:return
         prev=pidx-1
-        if prev%4 not in (2,3):return
-        # group=prev//4; layer=prev%2 (loop2=layer0, loop3=layer1)
-        old=1240+10*self.current_token+(prev//4)*2+(prev%2)
+        if (prev//2)%self.loops!=self.loops-1:return
+        # A load is retired only on the last loop of its group.
+        old=self.first_load+self.loads*self.current_token+(prev//(2*self.loops))*2+(prev%2)
         slot=old%3
         if self.occupants.get(slot)!=old:
             raise ResimError(f"ring slot ownership mismatch at pass {pidx}: {old}")
@@ -217,7 +219,7 @@ class TokenSim:
 
     def _release_last(self):
         # End of token retires last pass (#19): group4/layer1
-        k=1240+10*self.current_token+9
+        k=self.first_load+self.loads*self.current_token+self.loads-1
         if self.occupants.get(k%3)==k:self.occupants.pop(k%3)
         self._try_issue()
 
@@ -309,8 +311,8 @@ class TokenSim:
                     self.count["fence_poll_overhead_ticks"]+=self.c.fence_overhead
                 elif k=="PASS_BEG":
                     self._release_previous(arg)
-                    if arg%4 in (0,1):
-                        active=1240+10*self.current_token+(arg//4)*2+(arg%2)
+                    if (arg//2)%self.loops==0:
+                        active=self.first_load+self.loads*self.current_token+(arg//(2*self.loops))*2+(arg%2)
                         if active not in self.ready:
                             raise ResimError(f"pass {arg} consumed unREADY load {active}")
                     self.pass_started=arg
@@ -340,7 +342,7 @@ class TokenSim:
         period=(starts[3]-starts[1])/2
         self.count.update({"isr_total_ticks":self.irq_total,
                            "sd_jobs":self.sd_count,
-                           "pi_started":self.pi_next-1242,
+                           "pi_started":self.pi_next-(self.first_load+2),
                            "rsp_submits":sum(s[0]=="rsp" for s in self.spans),
                            "pi_fence_wait_ticks":self.waits["pi_fence"],
                            "rsp_wait_ticks":self.waits["rsp_wait"]})
