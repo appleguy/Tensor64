@@ -91,27 +91,26 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #102 (06:4x PDT 2026-10-22, self-clear at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Goal at restart: pending.txt (A2 ROM reviewed evidence + job C tradeoffs to owner). Tradeoffs DONE (told owner as results #101).
-Old carried goal re-proven in #101 (232a, job C phase 1/2, SIM recal). Branch agent/a2-cdb3moe (worktree AI_Agent_Runtime/worktrees/
-Tensor64-a2-cdb3moe-20261022): ffbdaaa (= reviewed 7fb0957), 74a4dff R3 + 3382ecc host flag REVIEWED OK (my classify rerun 5/5:
-50/52/56/72/72 B path/build-id, expected identical; legacy MoE header == 529d2b2 x5v6_moe.h a26e6303), a99c62e r1 P1 note uses
-window_ms/4 (955.628) = WRONG metric -> correct on merge to session_metrics (TOKEN_BEG periods 1-2).
-Console (all under sc64_session, captures heldout_x5_v6_a2moe/captures/):
-- r1 P1 (r1_p1_attempt2, ROM db77a203) strict PASS (my re-verify PASS): hold 956.401 HIT [955.32,958.52] -0.119; p5_steady 936.136
-  HIT [934.97,938.94]; RDRAM 7,924,104 B; sched-hold -9.82 (MEASURED-PHYS n=1).
-- r1 P2 (20261022T132817Z_r1_P2, ROM 346d7760) strict FAIL decode_mismatch p5_steady j=1 (id ok, logits CRC aeeacd89 vs 1f4f74d9);
-  runner waited for DONE after guest failure, I SIGTERMed it at 06:3x (teardown parked). P2 HELD.
-- Batch v2 RUNNING (visible tab wA:t2V, script captures/a2_batch_v2.py, reservation t64-codesign): r1 D, r2 D, r2 P1, r3 D, r3 P1
-  (D = dense stand-in g5l2 ROM fab2144e, build_d_r3). Index captures/t64codesign_batch_v2.jsonl (5 lines or strict_passed null = done).
-- fbea turn 5 SENT 06:3x: host-only P2 fix (export route indices A2-only, find first differing layer + router margin, quantize x
-  before FP32 GEMV, new frozen SIM point only if cost model changes, rebuild P2). Signal state/zd/20261022-030800-fbea/turn-5.result.md.
-NEXT: re-arm ONE bg wait on both (batch v2 jsonl + turn-5.result.md). Score: python3 codesign/couse_study_v1/score_a2_physical_v1.py
---session P1:r1:<cap> --session D:r1:<cap> ... --out codesign/couse_study_v1/a2_physical_score_v1.json (re-verify strict with
-experiments.t64_quality.verify_heldout_x5_v6 --capture --build). Review turn-5 diff (R3 must stay identical); then P2 x3 (rotated
-with D/P1 if time); merge branch to main (rebase), fix note metric, results + ledger, remove worktree, close fbea (zd followup --close).
-Then: stage-boundary SD ROM (design below, unchanged).
-Stage-boundary design: builder --sd-stage -> -DX5V6_SD_STAGE; case p5_sd8_stage_steady / POL_SD_STAGE (enum + CASES + policy_sd +
-each POL_SD_SCHED test at x5v6_main.c ~227/888/1116); stage_hook(begin) runs sd_service(false) when gap-ready, failure latched and
-returned at the next fence/token end; e_stage_hook only in the timed window (document); SD reason code needs verifier/scorer update.
-Freeze SIM (stage_boundaries rule, built ROM sha) before console. Then graphics SIM VI-pressure ~0 for PI-bound decode.
+## HANDOFF #104 (07:5x PDT 2026-10-22, self-clear at ~251k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal (carried, KEEP): A2 ROM reviewed evidence or committed rejection + job C tradeoffs in my reply (phase1_report.md:62-69 @4cfe72b,
+review e58aad0: 6 conflicts, none an owner choice). Branch agent/a2-cdb3moe (worktree AI_Agent_Runtime/worktrees/Tensor64-a2-cdb3moe-20261022),
+rebased by fbea: f72a687 (= cd04cb5, turn 5) on d933a33 (= a99c62e). cd04cb5 REVIEWED OK: quantized-x FP32 router exact
+(|w_int|<=512, |q|<=63, sum<2^24); my R3 rerun on cd04cb5 5/5 PASS (scratchpad r3_cd04cb5.py; Private a2_r3_compare/cdz_*; 66-74 B
+path/build-id, expected identical); P2 ROM f0df2f48 (build_p2_quant_r2) sources == cd04cb5; secondary SIM c6666c09 frozen 06:53:56.
+Console (all sc64_session, strict re-verified by me with main's verifier; Private heldout_x5_v6_a2moe/captures/):
+- P1 n=3 PASS: r1_p1_attempt2, 20261022T142103Z_r2_P1, 20261022T143348Z_r3_P1. D n=3 PASS: 20261022T133421Z_r1_D, 20261022T141438Z_r2_D,
+  20261022T142723Z_r3_D. Score (MEASURED-PHYS, Private a2_physical_score_p1d_n3.json): P1 hold 956.384 HIT [955.32,958.52] -0.136 3/3;
+  p5_steady 936.096 HIT 3/3; D hold 953.051 (SIM dense 953.956 ANALYTIC = 956.516-2.56); P1-D +3.312 (3.281/3.312/3.398) vs SIM +2.56;
+  sched-hold P1 -9.8, D -11.0 (early branch); RDRAM P1 7,924,104 / D 7,932,624 <= 8,357,228.
+- P2 0 PASS: raw 346d7760 r1 FAIL; quantized f0df2f48 20261022T140022Z_r1_P2 FAIL decode_mismatch p5_steady j=1 (crc 1eb3302a vs aa99d1b3)
+  WITH guest X5_A2_ROUTE == host (40 routes + margins): router exact, bug elsewhere, P2-only, deterministic j=1.
+- Infra FAILs kept (guard re-runs mid-session: memory + skill cc4705f): 20261022T134209Z_r2_D, r2_P1/r2_P2 setup refusals.
+Ruled out: libdragon ISR FPU clobber (lazy save $f0-$f19+FCSR, n64-research a586d19); FMA (host oracle already -ffp-contract=off).
+fbea turn 6 DELIVERED 07:41 (zd said send_failed: false; fbea active 07:51): diag build X5V6_A2_DIAG (per-layer/stage x CRCs, KSEG1 slot CRCs,
+ring_steady no-ISR case), P1-diag + P2-diag ROMs, no fix yet. Prompt: scratchpad of session 4fbe40e6 fbea_turn6.md.
+NEXT: (1) bg wait on state/zd/20261022-030800-fbea/turn-6.result.md (one wait). (2) review diag commit(s): A2-only, rerun R3 (copy
+r3_cd04cb5.py, change commit id). (3) commit+push everything, NO tracked edits during sessions; batch v5 from captures/a2_batch_v4.py
+(both-tree clean check) with the diag builds; compare guest vs host per-layer CRCs -> root cause -> fix turn (tell fbea: ISR FPU ruled out)
+-> P2 x3 strict. If not resolvable: commit P2 rejection (P1 accepted) in the results note. (4) merge: rebase branch on main, ff main,
+rewrite results note (frozen metric session_metrics, P1/D n=3, P2 status, infra FAILs), ledger entry, remove worktree + branch,
+zd followup fbea --close. (5) final reply: tradeoffs 1-6 + commit. Then stage-boundary SD ROM (SIM b862e6f -11.646 frozen).
