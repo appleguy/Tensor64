@@ -458,7 +458,7 @@ def strip_emu_optin(raw: str) -> str:
 
 def strip_pi_fast_optin(raw: str) -> str:
     """Fast DOM1 (5,4,15,0) in the timed decode tokens; every other build compiles the exact pre-PI-fast source."""
-    return strip_flat_optin(raw, "X5V6_PI_FAST", 8,
+    return strip_flat_optin(raw, "X5V6_PI_FAST", 9,
                             "/* Opt-in fast PI DOM1 for the timed decode tokens; the builder strips it for OFF. */\n"
                             "#ifndef X5V6_PI_FAST\n#define X5V6_PI_FAST 0\n#endif\n")
 
@@ -568,7 +568,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if emu:
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
-        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v1"
+        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v2_idle_write_readback"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()

@@ -696,13 +696,26 @@ static bool chain_quiesce(void) {
 static void chain_resume(void) { disable_interrupts(); chain.stopped = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts(); }
 
 #if X5V6_PI_FAST
-/* DOM1 (5,4,15,0) streams cart SDRAM x1.314 byte-exact (MEASURED-PHYS PI sweep 2026-10-22, dc2eb8a). Every mix of PWD 4/5
- * and RLS 0/1 is clean, so switching with a DMA in flight is safe. Only the timed decode tokens run fast; prefill, SD
- * bring-up, the SC64 register aperture (ACS timing) and every USB log keep (5,5,15,1). */
+/* DOM1 (5,4,15,0) streams cart SDRAM x1.314 byte-exact (MEASURED-PHYS PI sweep 2026-10-22, dc2eb8a). Only the timed decode
+ * tokens run fast; prefill, SD bring-up, the SC64 register aperture (ACS timing) and every USB log keep (5,5,15,1).
+ * The PI drops non-status register writes while a DMA or IO is busy (ares n64/pi/io.cpp:89-90, EMULATOR; MEASURED-PHYS
+ * fast v1 2026-10-22: this write landed under the p5 chain's in-flight DMA and p5_steady stayed at 930.6 ms/token). So mask
+ * the chain IRQ, wait for PI idle, write, and read back. */
 static uint32_t x5_dom1_pwd = 5, x5_dom1_rls = 1;
-static void x5_pi_fast_set(bool on) {
+static uint32_t x5_pf_spin_ticks, x5_pf_held;
+static bool x5_dom1_is(uint32_t pwd, uint32_t rls) {
+    return PI_REG_DOM1_LAT == 5 && PI_REG_DOM1_PWD == pwd && PI_REG_DOM1_PGS == 15 && PI_REG_DOM1_RLS == rls;
+}
+static bool x5_pi_fast_set(bool on) {
     x5_dom1_pwd = on ? 4u : 5u; x5_dom1_rls = on ? 0u : 1u;
+    disable_interrupts();
+    uint32_t t0 = TICKS_READ();
+    while ((PI_REG_STATUS & PI_STATUS_BUSY) && !w7_expired(t0, (uint32_t)TICKS_FROM_MS(500))) {}
+    x5_pf_spin_ticks = TICKS_READ() - t0;
     PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = x5_dom1_pwd; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = x5_dom1_rls;
+    bool ok = x5_dom1_is(x5_dom1_pwd, x5_dom1_rls);
+    enable_interrupts();
+    return ok;
 }
 #endif
 /* ---- Engram SD jobs (8 x 512 B reads per token) ---- */
@@ -1500,7 +1513,8 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     x5t_on = 1;
     eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
 #if X5V6_PI_FAST
-    x5_pi_fast_set(true);
+    if (!x5_pi_fast_set(true)) { X5_STEP_FAIL("pi_fast_set", "case=%s,rep=%u,pwd=%u", name, rep, PI_REG_DOM1_PWD); goto fail; }
+    uint32_t pf_on_spin = x5_pf_spin_ticks;
 #endif
 
     for (unsigned j = 0; j < num_timed; ++j) {
@@ -1553,7 +1567,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     stream.trace_decode_boundaries = false;
     eng_timed = false; eng_apply = false;
 #if X5V6_PI_FAST
-    x5_pi_fast_set(false);
+    x5_pf_held = x5_dom1_is(4u, 0u);   /* still fast after the last timed token: no other writer reverted it */
+    if (!x5_pi_fast_set(false)) { X5_STEP_FAIL("pi_fast_clear", "case=%s,rep=%u,pwd=%u", name, rep, PI_REG_DOM1_PWD); goto fail; }
+    if (!x5_pf_held) { X5_STEP_FAIL("pi_fast_held", "case=%s,rep=%u", name, rep); goto fail; }
 #endif
 
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
@@ -1656,6 +1672,10 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     uint32_t cm = trace_crc(&x5t_main), ci = trace_crc(&x5t_isr);
     w7_log("T64BENCH,X5_TRACE,case=%s,rep=%u,main_events=%u,isr_events=%u,dropped=%u,crc_main=%08x,crc_isr=%08x,t0=%u,t1=%u,event_bytes=8,ticks_per_sec=%u\n",
            name, rep, x5t_main.n, x5t_isr.n, x5t_main.dropped + x5t_isr.dropped, cm, ci, trace_t0, trace_t1, (unsigned)TICKS_PER_SECOND);
+#if X5V6_PI_FAST
+    w7_log("T64BENCH,X5_PI_FAST_SET,case=%s,rep=%u,on_readback=1,on_spin_ticks=%u,held_at_end=%u,off_readback=1,off_spin_ticks=%u\n",
+           name, rep, pf_on_spin, x5_pf_held, x5_pf_spin_ticks);
+#endif
     x5_progress(name, rep, traffic_steps);
     trace_dump(name, &x5t_main, 'm'); trace_dump(name, &x5t_isr, 'i');
 
