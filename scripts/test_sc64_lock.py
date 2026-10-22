@@ -125,6 +125,23 @@ class SharedSC64LockTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "sol7"}):
                 sc64_lock.release_sc64_lock(sc64_lock.acquire_sc64_lock("owner", wait_timeout=5.0))
 
+    def test_two_reservations_are_first_come_first_served(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            sc64_lock = self._reload_with_lock(temp)
+            sc64_lock.reserve_console("first", 5)
+            time.sleep(0.01)
+            sc64_lock.reserve_console("second", 5)
+            with mock.patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "first"}):  # older holder does not yield
+                sc64_lock.release_sc64_lock(sc64_lock.acquire_sc64_lock("first", wait_timeout=1.0))
+            with mock.patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "second"}):  # newer holder waits its turn
+                with self.assertRaisesRegex(sc64_lock.SC64LockError, "reservation by first"):
+                    sc64_lock.acquire_sc64_lock("second", wait_timeout=1.0)
+                sc64_lock.release_reservation("first")
+                sc64_lock.release_sc64_lock(sc64_lock.acquire_sc64_lock("second", wait_timeout=1.0))
+            with mock.patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "unreserved"}):  # no reservation: yields to all
+                with self.assertRaisesRegex(sc64_lock.SC64LockError, "reservation by second"):
+                    sc64_lock.acquire_sc64_lock("late", wait_timeout=1.0)
+
     def test_expired_or_invalid_reservations_are_dropped(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             sc64_lock = self._reload_with_lock(temp)

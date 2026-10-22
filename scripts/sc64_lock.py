@@ -287,11 +287,16 @@ def release_reservation(who: str) -> bool:
 
 
 def _blocking_reservation(wait_timeout: float) -> dict | None:
-    """Only waiting acquirers yield; one-shot attempts (wait 0) and the reservation's owner do not."""
+    """Only waiting acquirers yield; one-shot attempts (wait 0) do not. First come, first served (owner selector
+    2026-10-22): a waiting acquirer that holds its own live reservation yields only to reservations made before it,
+    so two reservation holders no longer defer to each other until one expires. Without a reservation it yields to all."""
     if wait_timeout <= 0.0:
         return None
     mine = os.environ.get("T64_SC64_RESERVATION_NAME", "")
-    others = [r for r in live_reservations() if r.get("who") != mine]
+    live = live_reservations()
+    own = next((r for r in live if mine and r.get("who") == mine), None)
+    others = [r for r in live if r.get("who") != mine
+              and (own is None or float(r.get("created", 0.0)) < float(own.get("created", 0.0)))]
     return others[0] if others else None
 
 
