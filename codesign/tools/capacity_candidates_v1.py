@@ -37,8 +37,9 @@ SD_ENGRAM_H8_CLUSTERED_MS = 0.98
 SD_PI_STALL_MS_PER_LOOKUP = 6.93 / 8
 # 8.070 ms hw_run_engram_v2 proxy, KEPT so the frozen v3 predictions (2026-10-19) reproduce exactly (test locks). Superseded for new
 # evaluations: Engram v2 real compute MEASURED-PHYS 6.674 / 6.685 ms (SOL11, 2026-10-21_sol11_engram_real_physical_results_v1.md),
-# compute lane, hidden under PI on PI-bound shapes; recalibrated_simulator_v2.py uses 6.68. A versioned calibration is still owed here.
+# compute lane, hidden under PI on PI-bound shapes; recalibrated_simulator_v2.py uses 6.68. Versioned: --engram-calibration sol11.
 ENGRAM_E2E_MS = 8.070
+ENGRAM_CALIBRATIONS = {"v3-frozen": ENGRAM_E2E_MS, "sol11": 6.68}
 MULTI_GROUP_MOE_GAP = ("multi-group MoE (use_moe with n_groups > 1) is a SIM gap in this tool: the expert fetch count, the v2.3 "
                        "prefetch schedule and the expert RDRAM banks assume one group, so PI bytes and ms/token come out too low "
                        "(docs/research_notes/2026-10-21_cdb3_moe_sim_check_v1.md). Use codesign/tools/cdb3_moe_predict_v1.py for "
@@ -409,7 +410,8 @@ def _int4_kernel_rate(fmt: str) -> float:
     return float(KERNEL_RATES[fmt]["median"])
 
 
-def _stage_for_candidate(candidate: dict[str, Any], calibration: dict[str, Any], context: int) -> tuple[dict[str, float], dict[str, Any]]:
+def _stage_for_candidate(candidate: dict[str, Any], calibration: dict[str, Any], context: int,
+                         engram_ms: float = ENGRAM_E2E_MS) -> tuple[dict[str, float], dict[str, Any]]:
     cfg = candidate["config"]
     co = calibration["coefficients"]
     pred = predict_stages(co, cfg, context)
@@ -423,7 +425,7 @@ def _stage_for_candidate(candidate: dict[str, Any], calibration: dict[str, Any],
         stage["head"] *= scale
     extensions = candidate.get("extensions", {})
     if candidate["config"].get("engram_v2"):
-        stage["engram"] = ENGRAM_E2E_MS
+        stage["engram"] = engram_ms
     # Per-layer token embeddings: row fetch is modeled separately as PI and hidden by the token window.
     if extensions.get("per_layer_embedding_dim"):
         e = int(extensions["per_layer_embedding_dim"])
@@ -1119,8 +1121,9 @@ def _moe_v23_terms(candidate: dict[str, Any], calibration: dict[str, Any], stage
 
 def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], stream_fit: dict[str, Any],
                        context: int = CTX, kernel_override: dict[str, Any] | None = None,
-                       sim_version: str | None = None) -> dict[str, Any]:
+                       sim_version: str | None = None, engram_calibration: str = "v3-frozen") -> dict[str, Any]:
     sim_version = sim_version or SIM_VERSION
+    engram_ms = ENGRAM_CALIBRATIONS[engram_calibration]
     if sim_version not in ("v2.2", "v2.3"):
         raise ValueError("sim_version must be v2.2 (frozen predictions) or v2.3")
     v23 = sim_version == "v2.3"
@@ -1131,7 +1134,7 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
     extrap = (int(cfg["d_model"]) != D0 or int(cfg["n_physical_layers"]) != L0
               or int(cfg["loops"]) != LOOPS0 or int(cfg["shared_ffn_hidden"]) != F0
               or bool(candidate.get("scenario")))
-    stage, counts_info = _stage_for_candidate(candidate, calibration, context)
+    stage, counts_info = _stage_for_candidate(candidate, calibration, context, engram_ms)
     geom = counts_info["geometry"]
     formats = candidate.get("weight_formats", {})
     ext = candidate.get("extensions", {})
@@ -1208,7 +1211,7 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
             stage["sd_random_read"] = sd_random_reads * SD_RANDOM_512_MS
     if engram:
         # E2E lookup cost was physically measured on L110; applying it here is an extrapolated proxy.
-        stage["engram"] = ENGRAM_E2E_MS
+        stage["engram"] = engram_ms
     geom = candidate_geometry(candidate)
     core_pi_bytes = 0
     core_pi_occupancy_ms = 0.0
@@ -1278,8 +1281,12 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
             detail["evidence_label"] = "ANALYTIC-FROZEN-PREDICTION"
             detail["source"] = "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"
         elif key == "engram":
-            detail["evidence_label"] = "SIM-EXTRAP from MEASURED-PHYS L110 Engram E2E"
-            detail["source"] = "docs/research_notes/2026-10-15_engram_e2e_integration_v1.md"
+            if engram_calibration == "sol11":
+                detail["evidence_label"] = "SIM from MEASURED-PHYS SOL11 real Engram v2 compute (6.674 g3l2 / 6.685 g5l2 ms)"
+                detail["source"] = "docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md"
+            else:
+                detail["evidence_label"] = "SIM-EXTRAP from MEASURED-PHYS L110 Engram E2E"
+                detail["source"] = "docs/research_notes/2026-10-15_engram_e2e_integration_v1.md"
         elif key == "sd_random_read":
             detail["evidence_label"] = ("MEASURED-PHYS H=8 unbatched/clustered token-step cost"
                                          if sd_engram else "MEASURED-PHYS 512 B p50 latency; synchronous scenario count")
@@ -1495,6 +1502,7 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                      "stream_model": "MEASURED-PHYS fitted to video_stream_run3; extrapolated for new shapes",
                      "memory": "ANALYTIC from measured SOL5 high-water and stated 8 MiB SC64 reserve"},
     }
+    result["engram_calibration"] = {"version": engram_calibration, "ms": engram_ms}
     if multi_group_moe:
         result["sim_gap"] = MULTI_GROUP_MOE_GAP
     return result
@@ -2131,7 +2139,8 @@ def _write_calibration_if_absent_or_identical(path: Path, content: str) -> str:
 
 
 def run(out_dir: Path, candidate_input: Path | None = None,
-        report_path: Path | None = None, sim_version: str | None = None) -> dict[str, Any]:
+        report_path: Path | None = None, sim_version: str | None = None,
+        engram_calibration: str = "v3-frozen") -> dict[str, Any]:
     sim_version = sim_version or SIM_VERSION
     schema_tag = "v2.3" if sim_version == "v2.3" else "v2.1"
     strict = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/video_cached_wait_run2/strict.json")
@@ -2162,7 +2171,8 @@ def run(out_dir: Path, candidate_input: Path | None = None,
             candidate.setdefault("extensions",{})
             candidate["config"]={**_config(),**candidate["config"]}
     (out_dir/"candidates.json").write_text(json.dumps({"schema":"tensor64-capacity-candidates-"+schema_tag,"label":LABEL,"candidates":candidates},indent=2,sort_keys=True)+"\n")
-    results=[evaluate_candidate(c,calibration,stream_fit,sim_version=sim_version) for c in candidates]
+    results=[evaluate_candidate(c,calibration,stream_fit,sim_version=sim_version,engram_calibration=engram_calibration)
+             for c in candidates]
     base=next((c for c in candidates if c["id"]=="R0"),None)
     scenarios=add_scenario_rows(base,calibration,stream_fit) if base else []
     results.extend(scenarios)
@@ -2172,6 +2182,7 @@ def run(out_dir: Path, candidate_input: Path | None = None,
     speculative=speculative_table(base,calibration,stream_fit) if base else []
     checks = trainer_expressibility_smoke()
     output={"schema":"tensor64-capacity-candidate-results-"+schema_tag,"sim_version":sim_version,"label":LABEL,
+            "engram_calibration":{"version":engram_calibration,"ms":ENGRAM_CALIBRATIONS[engram_calibration]},
             "calibration_path":"codesign/results/e2e-stage-primitives-sol5-v1/calibration.json",
             "stream_fit_path":"codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json",
             "calibration_file_policy":{"calibration":cal_write_status,"stream_fit":fit_write_status,
@@ -2210,8 +2221,10 @@ def main() -> None:
     ap.add_argument("--sim-version",choices=("v2.2","v2.3"),default=SIM_VERSION,
                     help="v2.2 reproduces the frozen pre-2026-10-19 predictions; v2.3 is the default")
     ap.add_argument("--report",type=Path,help="write the candidate report to this path; existing v1 reports are never rewritten implicitly")
+    ap.add_argument("--engram-calibration",choices=sorted(ENGRAM_CALIBRATIONS),default="v3-frozen",
+                    help="v3-frozen = 8.070 ms proxy (reproduces frozen v3 predictions); sol11 = 6.68 ms MEASURED-PHYS real Engram v2")
     a=ap.parse_args()
-    print(json.dumps(run(a.out_dir,a.candidates,a.report,a.sim_version),indent=2))
+    print(json.dumps(run(a.out_dir,a.candidates,a.report,a.sim_version,a.engram_calibration),indent=2))
 
 
 if __name__=="__main__": main()

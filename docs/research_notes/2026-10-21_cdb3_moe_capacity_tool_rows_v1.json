@@ -1,0 +1,136 @@
+{
+ "label": "SIM (capacity_candidates_v1.py, SIM v2.3, run 2026-10-21 23:5x PDT by t64-codesign)",
+ "engram_calibrations": {
+  "v3-frozen": 8.07,
+  "sol11": 6.68
+ },
+ "sim_version": "v2.3",
+ "candidates_sha256": "4da6d5e69e83b07c67524b2aebac4b8392666ccb2b3cefd51c041e2760a0819c",
+ "predictions_sha256": {
+  "v3-frozen": "0cb2d2b18cff929d1890428ed30d87fdc1afa8c6407bd93642398168ed408f87",
+  "sol11": "bf63fffb8770eedd836db5e7c8590131c9211bd115e4371a0c08e3c91f14cf91"
+ },
+ "read_rule": "multi-group MoE rows (sim_gap true): ms_per_token, pi_bytes and rdram_highwater are TOO LOW (one-group expert fetch/bank model); read only sc64_* and expert_pool. ms for MoE = cdb3_moe_predict_v1.py.",
+ "rows": [
+  {
+   "id": "dense_g5_f1344",
+   "ms_v3_frozen_engram_8.070": 1107.7,
+   "ms_sol11_engram_6.68": 1106.4,
+   "lo80_hi80_sol11": [
+    1009,
+    1439
+   ],
+   "pi_bytes_per_token": 14459520,
+   "sc64_total_with_8mib_reserve_bytes": 25355424,
+   "sc64_overshoot_bytes": 0,
+   "expert_pool_bytes": 0,
+   "rdram_highwater_bytes": 7746816,
+   "sim_gap_multi_group_moe": false
+  },
+  {
+   "id": "moe_g5_s704_e10xf640_k1",
+   "ms_v3_frozen_engram_8.070": 886.0,
+   "ms_sol11_engram_6.68": 884.6,
+   "lo80_hi80_sol11": [
+    813,
+    1134
+   ],
+   "pi_bytes_per_token": 10308800,
+   "sc64_total_with_8mib_reserve_bytes": 72384224,
+   "sc64_overshoot_bytes": 5275360,
+   "expert_pool_bytes": 52224000,
+   "rdram_highwater_bytes": 7225056,
+   "sim_gap_multi_group_moe": true
+  },
+  {
+   "id": "moe_g5_s704_e11xf640_k1",
+   "ms_v3_frozen_engram_8.070": 887.2,
+   "ms_sol11_engram_6.68": 885.8,
+   "lo80_hi80_sol11": [
+    814,
+    1135
+   ],
+   "pi_bytes_per_token": 10311520,
+   "sc64_total_with_8mib_reserve_bytes": 77609344,
+   "sc64_overshoot_bytes": 10500480,
+   "expert_pool_bytes": 57446400,
+   "rdram_highwater_bytes": 7225872,
+   "sim_gap_multi_group_moe": true
+  },
+  {
+   "id": "moe_g5_s704_e20xf320_k2",
+   "ms_v3_frozen_engram_8.070": 927.3,
+   "ms_sol11_engram_6.68": 925.9,
+   "lo80_hi80_sol11": [
+    852,
+    1178
+   ],
+   "pi_bytes_per_token": 10336000,
+   "sc64_total_with_8mib_reserve_bytes": 72411424,
+   "sc64_overshoot_bytes": 5302560,
+   "expert_pool_bytes": 52224000,
+   "rdram_highwater_bytes": 7233216,
+   "sim_gap_multi_group_moe": true
+  },
+  {
+   "id": "dense_g4_f1344",
+   "ms_v3_frozen_engram_8.070": 890.0,
+   "ms_sol11_engram_6.68": 888.6,
+   "lo80_hi80_sol11": [
+    812,
+    1167
+   ],
+   "pi_bytes_per_token": 11567616,
+   "sc64_total_with_8mib_reserve_bytes": 22463520,
+   "sc64_overshoot_bytes": 0,
+   "expert_pool_bytes": 0,
+   "rdram_highwater_bytes": 7681280,
+   "sim_gap_multi_group_moe": false
+  },
+  {
+   "id": "moe_g4_s704_e12xf640_k1",
+   "ms_v3_frozen_engram_8.070": 724.1,
+   "ms_sol11_engram_6.68": 722.7,
+   "lo80_hi80_sol11": [
+    665,
+    937
+   ],
+   "pi_bytes_per_token": 8460288,
+   "sc64_total_with_8mib_reserve_bytes": 68446752,
+   "sc64_overshoot_bytes": 1337888,
+   "expert_pool_bytes": 50135040,
+   "rdram_highwater_bytes": 7161152,
+   "sim_gap_multi_group_moe": true
+  },
+  {
+   "id": "moe_g4_s704_e13xf640_k1",
+   "ms_v3_frozen_engram_8.070": 725.0,
+   "ms_sol11_engram_6.68": 723.6,
+   "lo80_hi80_sol11": [
+    666,
+    938
+   ],
+   "pi_bytes_per_token": 8462464,
+   "sc64_total_with_8mib_reserve_bytes": 72626848,
+   "sc64_overshoot_bytes": 5517984,
+   "expert_pool_bytes": 54312960,
+   "rdram_highwater_bytes": 7161968,
+   "sim_gap_multi_group_moe": true
+  },
+  {
+   "id": "moe_g4_s704_e14xf640_k1",
+   "ms_v3_frozen_engram_8.070": 726.0,
+   "ms_sol11_engram_6.68": 724.6,
+   "lo80_hi80_sol11": [
+    667,
+    939
+   ],
+   "pi_bytes_per_token": 8464640,
+   "sc64_total_with_8mib_reserve_bytes": 76806944,
+   "sc64_overshoot_bytes": 9698080,
+   "expert_pool_bytes": 58490880,
+   "rdram_highwater_bytes": 7162784,
+   "sim_gap_multi_group_moe": true
+  }
+ ]
+}

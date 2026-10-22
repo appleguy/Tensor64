@@ -1,0 +1,733 @@
+[
+ {
+  "id": "dense_g5_f1344",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 1344,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  }
+ },
+ {
+  "id": "dense_g4_f1344",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 1344,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  }
+ },
+ {
+  "id": "moe_g5_s704_e8xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 8,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g5_s704_e10xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 10,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g5_s704_e11xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 11,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g5_s704_e12xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 12,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e10xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 10,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e12xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 12,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e13xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 13,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e14xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 14,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e16xf640_k1",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 16,
+   "expert_ffn_hidden": 640,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g5_s704_e20xf320_k2",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 20,
+   "expert_ffn_hidden": 320,
+   "top_k": 2,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g5_s704_e22xf320_k2",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 5,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 22,
+   "expert_ffn_hidden": 320,
+   "top_k": 2,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ },
+ {
+  "id": "moe_g4_s704_e28xf320_k2",
+  "family": "custom",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "n_groups": 4,
+   "loops_per_group": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "core_resident": false,
+   "shared_ffn_hidden": 704,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "use_moe": true,
+   "num_experts": 28,
+   "expert_ffn_hidden": 320,
+   "top_k": 2,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192,
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token",
+   "sim_gap_ok_multi_group_moe": true
+  }
+ }
+]

@@ -385,3 +385,19 @@ def test_multi_group_moe_fails_closed():
     row = evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3")
     assert "multi-group MoE" in row["sim_gap"]
     assert row["memory"]["sc64_payload_components"]["expert_pool"] == 5 * 2 * 10 * 522_240
+
+
+def test_engram_calibration_versioned():
+    import pytest
+    from codesign.tools.capacity_candidates_v1 import ENGRAM_CALIBRATIONS
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    cand = _candidate(generate_candidates(), "A_engram_sd_6x")
+    frozen = evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3")
+    assert frozen == evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3", engram_calibration="v3-frozen")
+    sol11 = evaluate_candidate(cand, calibration, stream_fit, sim_version="v2.3", engram_calibration="sol11")
+    assert frozen["engram_calibration"] == {"version": "v3-frozen", "ms": 8.070}
+    assert sol11["engram_calibration"] == {"version": "sol11", "ms": 6.68} == {"version": "sol11", "ms": ENGRAM_CALIBRATIONS["sol11"]}
+    assert sol11["compute"]["stage_ms_per_token"]["engram"]["ms"] == pytest.approx(6.68)
+    assert "SOL11" in sol11["compute"]["stage_ms_per_token"]["engram"]["evidence_label"]
+    assert sol11["compute"]["ms_per_token"] < frozen["compute"]["ms_per_token"]
