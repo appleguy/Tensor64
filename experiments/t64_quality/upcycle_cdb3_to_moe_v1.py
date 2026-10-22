@@ -30,14 +30,15 @@ def arch_from_cmd(path):
 
 
 def calib_perms(dense_model, tokens):
-    """Per block: neuron order by mean |silu(g)*u| on one calibration batch, most broadly active first."""
+    """Per block: neuron order by mean|silu(g)*u| x ||down[:, j]|| on a calibration batch, highest first (stay shared)."""
     acts = {}
     hooks = []
     for i, blk in enumerate(dense_model.blocks):
         def hook(m, inp, i=i):
             x = inp[0].detach().float()
             act = torch.nn.functional.silu(x @ m.gate_proj.weight.float().T) * (x @ m.up_proj.weight.float().T)
-            acts[i] = acts.get(i, 0) + act.abs().reshape(-1, act.shape[-1]).mean(0)
+            score = act.abs().reshape(-1, act.shape[-1]).mean(0) * m.down_proj.weight.float().norm(dim=0)   # mean|act_j| x ||down[:, j]||
+            acts[i] = acts.get(i, 0) + score
         hooks.append(blk.shared_ffn.register_forward_pre_hook(hook))
     with torch.no_grad():
         dense_model.eval()(tokens)
@@ -96,7 +97,7 @@ def main():
     ap.add_argument("--router-std", type=float, default=0.002)
     ap.add_argument("--expert-noise", type=float, default=0.02)
     ap.add_argument("--seed", type=int, default=1996)
-    ap.add_argument("--calib-tokens", help=".npy of int token ids (N,) used for one calibration batch (96 x seq-len windows)")
+    ap.add_argument("--calib-tokens", help=".npy of int token ids (N,); 32 random 256-token windows form the calibration batch")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     moe_cfg = arch_from_cmd(a.arch_json_from)
@@ -119,7 +120,10 @@ def main():
     perms = None
     if a.calib_tokens:
         import numpy as np
-        t = torch.from_numpy(np.load(a.calib_tokens).astype("int64"))[: 8 * 256].view(8, 256)
+        arr = np.load(a.calib_tokens, mmap_mode="r")
+        rng = np.random.default_rng(a.seed)          # >= 32 random windows across the shard, not the first contiguous tokens
+        starts = rng.integers(0, len(arr) - 256, size=32)
+        t = torch.from_numpy(np.stack([np.asarray(arr[s0:s0 + 256]) for s0 in starts]).astype("int64"))
         dense = H.build_model({**moe_cfg, "use_moe": False, "shared_ffn_hidden": dense_sd["blocks.0.shared_ffn.gate_proj.weight"].shape[0]})
         dense.load_state_dict(dense_sd, strict=True)
         perms = calib_perms(dense, t)
