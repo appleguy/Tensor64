@@ -47,5 +47,12 @@
   "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/main_4aebea3/g5l2",
   "changes": "logging only on the failure path + steady_logits init before the first goto fail; no change to the success path",
   "predictions": "B1-B4 unchanged; B1 for run 1 is MISS (scored in the results note)"
+ },
+ "rerun_e8f6c31": {
+  "frozen_at": "2026-10-21 17:0x PDT, before the third console run",
+  "why": "run 2 (c29dc515, capture bram_20261021-165148): bram_gap why=3 tok=3 j=0 gap=1 reading=0 -> the deadline drain released sd_hold, so the gap-0 issue was skipped; fixed in e8f6c31",
+  "rom_sha256": "9b6056386ae69bb0a7f655f97ba5aa8b20ef2397ba176f8501449db43fc7a475",
+  "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/main_e8f6c31/g5l2",
+  "predictions": "B1-B4 unchanged (scored as frozen). Note, not a new scored claim: the drain path ran in prefill; if it also runs in timed tokens (busy_at_deadline > 0) the exposed wait eats into B3."
  }
 }
