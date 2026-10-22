@@ -373,7 +373,7 @@
   {
    "rank": 4,
    "id": "DMA_FF_m1p1g0k0",
-   "status": "running",
+   "status": "done",
    "arch": {
     "core_resident": false,
     "d_model": 512,
