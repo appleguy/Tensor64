@@ -96,12 +96,18 @@ turn 5 reviewed OK (f64d99aa freeze, 34 tests). x5v6 --pi-fast opt-in (leased wo
 the 4 timed decode tokens; OFF strips to exact main source; 57 builder tests) -> ROMs fast be010893 / ctrl 89f38ead (Private
 heldout_x5_v6_pifast; ctrl .text == 38e73a81). SIM freeze 4b85a25b on agent/codesign-eventsim (freeze_pifast.py, sha 7bf125da): fast p5
 822.46 / hold 863.81 vs ctrl 933.40 / 951.10 ms/token (compute-bound when fast).
-RUNNING: shape batch (Private heldout_x5_v6_shape/captures/shape_batch_v1.jsonl; ctrl_r1 PASS) then chained pifast batch (Private
-heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl), one bg task each; canonical tree must stay clean (atomic edit+commit only).
-NEXT: (1) score shape batch vs f64d99aa gates (p5/hold paired delta <=10%, hold wall 1%, ctrl 0.5%; median of 3 rounds,
-`codesign/tools/score_sol10_v3_predictions_v1.py:session_metrics`); ledger; send turn 6 (draft scratch eventsim_turn6_draft.md:
-capacity what-if engine + Pareto sweep, ares RSP durations, PI rate param) via `zd followup 20261022-103816-0ef0`. (2) score pifast
-batch vs 4b85a25b (paired delta <=10%, fast hold 1%); ledger; merge pifast branch if PASS; tell t64-training (capacity: compute now
-binds at fast PI -> MoE/Engram are the levers). (3) model_fit note agy Flash (PI sweep: full spec 11 min, 1 runner nit) -> next
-zagent-lead batch. (4) carried: PI writes/BRAM at fast timing untested (only timed decode uses fast); short-DMA BRAM idea.
+RUNNING at self-clear: shape batch (my bg task; I waited for it to finish before clearing) -> index Private
+heldout_x5_v6_shape/captures/shape_batch_v1.jsonl; pifast batch in visible tab wA:t35 (run_pifast_after_shape.sh; starts when the
+shape batch exits; ~50 min) -> Private heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl + .log. Canonical tree must stay clean
+while it runs (atomic edit+commit+push only; untracked files in tracked dirs also count).
+NEXT: (1) score shape: `python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_shape/captures/shape_batch_v1.jsonl
+--a ctrl --b g4l3 --kind shape --ctrl-tol 0.005 --frozen <eventsim wt>/codesign/event_sim/frozen/heldout_shape_g4l3_vs_g5l2_prediction.json
+--json <Private>/heldout_x5_v6_shape/score_v1.json` (c2a17a9; untested on real data: check it first). Gates (f64d99aa): p5/hold paired
+delta <=10%, g4l3 hold wall 1%, g5l2 hold 0.5%. Ledger + results note. Then send turn 6 (draft
+in Private heldout_x5_v6_pifast/eventsim_turn6_draft.md; fill SHAPE/PIFAST verdict lines) via `zd followup 20261022-103816-0ef0`.
+(2) when pifast_batch_v1.jsonl has 6 rows: same scorer `--a ctrl --b fast --kind pifast --frozen <eventsim wt>/codesign/event_sim/frozen/
+heldout_pifast_g5l2_prediction.json`; gates: paired delta <=10%, fast hold 1%; ledger; merge agent/codesign-pifast (rebase, builder tests
+57, ff, retire) if strict PASS; tell t64-training: compute binds at fast PI -> MoE/Engram/RSP-op-count are the levers.
+(3) model_fit note agy Flash (PI sweep: full spec in 11 min, 1 runner nit) -> next zagent-lead batch. (4) PI writes/BRAM at fast
+timing untested (fast only in timed decode); short-DMA BRAM idea.
 Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002 NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
