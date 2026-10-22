@@ -29,7 +29,24 @@ def arch_from_cmd(path):
     return c
 
 
-def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1996):
+def calib_perms(dense_model, tokens):
+    """Per block: neuron order by mean |silu(g)*u| on one calibration batch, most broadly active first."""
+    acts = {}
+    hooks = []
+    for i, blk in enumerate(dense_model.blocks):
+        def hook(m, inp, i=i):
+            x = inp[0].detach().float()
+            act = torch.nn.functional.silu(x @ m.gate_proj.weight.float().T) * (x @ m.up_proj.weight.float().T)
+            acts[i] = acts.get(i, 0) + act.abs().reshape(-1, act.shape[-1]).mean(0)
+        hooks.append(blk.shared_ffn.register_forward_pre_hook(hook))
+    with torch.no_grad():
+        dense_model.eval()(tokens)
+    for h in hooks:
+        h.remove()
+    return {i: torch.argsort(a, descending=True) for i, a in acts.items()}
+
+
+def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1996, perms=None):
     """Return a MoE state_dict for moe_cfg (dict) from a dense state_dict; keys not in the dense model are created."""
     g = torch.Generator().manual_seed(seed)
     model = H.build_model(moe_cfg)
@@ -39,12 +56,21 @@ def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1
     if S + F != dense_sd["blocks.0.shared_ffn.gate_proj.weight"].shape[0]:
         raise ValueError("shared + expert width must equal the dense FFN width")
     n_blocks = moe_cfg["n_physical_layers"] * moe_cfg["n_groups"]
+    copied, bad = [], []
     for k, v in dense_sd.items():
         if k in sd and sd[k].shape == v.shape:
-            sd[k] = v.clone()
+            sd[k] = v.clone(); copied.append(k)
+        elif ".shared_ffn." not in k:
+            bad.append((k, tuple(v.shape), tuple(sd[k].shape) if k in sd else None))
+    if bad:
+        raise ValueError(f"dense keys neither copied nor shared_ffn.* (would stay at random init): {bad}")
+    print(f"copied {len(copied)} dense keys unchanged; {sum('.shared_ffn.' in k for k in dense_sd)} shared_ffn keys re-split; "
+          f"{len([k for k in sd if k not in dense_sd])} new keys (experts/routers/lookahead)")
     for i in range(n_blocks):
         p = f"blocks.{i}."
         gate, up, down = (dense_sd[p + f"shared_ffn.{n}.weight"] for n in ("gate_proj", "up_proj", "down_proj"))
+        if perms is not None:   # most broadly active neurons stay shared, selective ones go to the experts (exact at init)
+            gate, up, down = gate[perms[i]], up[perms[i]], down[:, perms[i]]
         sd[p + "shared_ffn.gate_proj.weight"] = gate[:S].clone()
         sd[p + "shared_ffn.up_proj.weight"] = up[:S].clone()
         sd[p + "shared_ffn.down_proj.weight"] = down[:, :S].clone()
@@ -70,6 +96,7 @@ def main():
     ap.add_argument("--router-std", type=float, default=0.002)
     ap.add_argument("--expert-noise", type=float, default=0.02)
     ap.add_argument("--seed", type=int, default=1996)
+    ap.add_argument("--calib-tokens", help=".npy of int token ids (N,) used for one calibration batch (96 x seq-len windows)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     moe_cfg = arch_from_cmd(a.arch_json_from)
@@ -79,8 +106,9 @@ def main():
         x = torch.randint(0, moe_cfg["vocab_size"], (2, 96))
         with torch.no_grad():
             ref = dense(x)[0]
+            perms = calib_perms(dense, x)
             for rs, en in ((0.0, 0.0), (a.router_std, 0.0), (a.router_std, a.expert_noise)):
-                sd = upcycle_state(dense.state_dict(), moe_cfg, rs, en, a.seed)
+                sd = upcycle_state(dense.state_dict(), moe_cfg, rs, en, a.seed, perms)
                 m = H.build_model(moe_cfg).eval(); m.load_state_dict(sd, strict=True)
                 out = m(x)[0]
                 print(f"router_std={rs} expert_noise={en}: max|dlogit|={float((out - ref).abs().max()):.3e} "
@@ -88,7 +116,14 @@ def main():
         return
     ck = torch.load(a.src, map_location="cpu", weights_only=False)
     dense_sd = ck["model_state_dict"] if "model_state_dict" in ck else ck
-    sd = upcycle_state(dense_sd, moe_cfg, a.router_std, a.expert_noise, a.seed)
+    perms = None
+    if a.calib_tokens:
+        import numpy as np
+        t = torch.from_numpy(np.load(a.calib_tokens).astype("int64"))[: 8 * 256].view(8, 256)
+        dense = H.build_model({**moe_cfg, "use_moe": False, "shared_ffn_hidden": dense_sd["blocks.0.shared_ffn.gate_proj.weight"].shape[0]})
+        dense.load_state_dict(dense_sd, strict=True)
+        perms = calib_perms(dense, t)
+    sd = upcycle_state(dense_sd, moe_cfg, a.router_std, a.expert_noise, a.seed, perms)
     torch.save({"model_state_dict": sd, "upcycled_from": a.src, "router_std": a.router_std,
                 "expert_noise": a.expert_noise, "seed": a.seed, "step": ck.get("step")}, a.out)
     print("wrote", a.out, "step", ck.get("step"))
