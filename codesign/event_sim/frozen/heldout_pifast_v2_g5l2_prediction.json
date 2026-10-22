@@ -1,0 +1,479 @@
+{
+  "PI_ratio_source": {
+    "allowlisted_v1_trace_sha256": {
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T201925Z_ctrl_r1/trace/p5_sd8_hold_steady.csv": "a6ad281b237ce6b3b3c83aa2206bfa768ab692f5348aa33d7a65df8f33faeaab",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T201925Z_ctrl_r1/trace/p5_sd8_sched_steady.csv": "6b466836d69e8b016b12db7b7d1927f7b8bf92a22e00aa262a740a19bcc84734",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T203021Z_fast_r1/trace/p5_sd8_hold_steady.csv": "de1e6f3d595cad546d68378fd86274fab1765fc8d509dfc2b40bd6d6b73b942c",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T203021Z_fast_r1/trace/p5_sd8_sched_steady.csv": "d767f35d0964a20e6db25d32f3cbe56fe596725455b6b0dc4cd7c075505f5a6d",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T203801Z_fast_r2/trace/p5_sd8_hold_steady.csv": "7f17b18d36e81eded2bd5dbede183af56cd1ddf84f71660cde614607da8b5e60",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T203801Z_fast_r2/trace/p5_sd8_sched_steady.csv": "4ffcf9a131b31d1728bc8b4efc51d68bed5ee4a687e63ffee2a2d6a420e1f02e",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T204540Z_ctrl_r2/trace/p5_sd8_hold_steady.csv": "de3bd682a45f3fc0f13f28be01f32ef9c05709f3bd66f45fe56a677dc40f5ab3",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T204540Z_ctrl_r2/trace/p5_sd8_sched_steady.csv": "0dc1d700efa925855aed7a01a6164186b1fb8177c906eaaa329ba72781c8040f",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T205321Z_ctrl_r3/trace/p5_sd8_hold_steady.csv": "9d56201cfccb4e3ab6209cf57706e087adc3e09668d3281d518af70f952fc8af",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T205321Z_ctrl_r3/trace/p5_sd8_sched_steady.csv": "074bb71f1891da2a6b9c6aae724c87739b3f9274fb79a3c33378a8adabcbf5e0"
+    },
+    "empirical_fast_to_ctrl": 0.7640554533489015,
+    "independent_sweep_fast_to_ctrl": 0.7611150215502694,
+    "v1_only_valid_SD_dma_median_ticks": {
+      "ctrl": 4374307.5,
+      "fast": 3342213.5
+    }
+  },
+  "ROMs": {
+    "ctrl": {
+      "PI_fast_enabled": false,
+      "ROM_sha256": "df9be62bc3a59393692b49e07173acd47d90725ab5487473a72d44f1e739f85e",
+      "build_command": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/builds_ctrl_v2/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/builds_ctrl_v2/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2realf13447a7b595532be010da3",
+        "X5V6_F=1344",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=1",
+        "X5V6_MOE_E=0",
+        "X5V6_MOE_EXPERT=672",
+        "X5V6_MOE_ROUTER_GEMV=0",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_TEXT_PAD=8192",
+        "all"
+      ],
+      "main_source_sha256": "284c565ca6c78c7765a3c9f9045852f2e300801c965d26fb20799eee1192d17d",
+      "manifest_sha256": "67015b985da2069081554b774419c1c70e6f1f505569f2908f921ca0d050fd14"
+    },
+    "fast": {
+      "PI_fast_enabled": true,
+      "ROM_sha256": "50d8c1359d78e725bc2d6480460fdaf05f7ff2077315af94b0717e5fd877a1bd",
+      "build_command": [
+        "make",
+        "-f",
+        "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/builds_fast_v2/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+        "-j4",
+        "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/builds_fast_v2/g5l2/source",
+        "BUILD_DIR=obj",
+        "ROM_BUILD_ID=t64rom1:x5v6g5l2realf1344108eda140207b098bc",
+        "X5V6_F=1344",
+        "X5V6_G=5",
+        "X5V6_R=2",
+        "X5V6_ENGRAM_REAL=1",
+        "X5V6_MOE_E=0",
+        "X5V6_MOE_EXPERT=672",
+        "X5V6_MOE_ROUTER_GEMV=0",
+        "X5V6_SD_BRAM=0",
+        "X5V6_RDRAM_LIMIT=8357228",
+        "X5V6_OPT=",
+        "X5V6_TEXT_PAD=8192",
+        "X5V6_PI_FAST=1",
+        "all"
+      ],
+      "main_source_sha256": "284c565ca6c78c7765a3c9f9045852f2e300801c965d26fb20799eee1192d17d",
+      "manifest_sha256": "f998e46f04c069145fe3871e358134d4d39b15051fa699abfae164641d1ffcb0"
+    }
+  },
+  "bands": {
+    "p5_sd8_hold_steady": {
+      "construction": "six permitted calibration session walls \u00d7 measured/sweep PI ratios min/max; expand both sides by worst valid v1 SD SIM/physical residual, slow-case calibration residual and 1% fast wall for unknown RDRAM contention/ROM layout. Descriptive, not CI.",
+      "ctrl_wall_ms_per_token": [
+        950.889248,
+        951.3157653333333
+      ],
+      "fast_wall_ms_per_token": [
+        826.9185027199999,
+        847.2608786133334
+      ]
+    },
+    "p5_sd8_sched_steady": {
+      "construction": "six permitted calibration session walls \u00d7 measured/sweep PI ratios min/max; expand both sides by worst valid v1 SD SIM/physical residual, slow-case calibration residual and 1% fast wall for unknown RDRAM contention/ROM layout. Descriptive, not CI.",
+      "ctrl_wall_ms_per_token": [
+        950.4321066666666,
+        950.858624
+      ],
+      "fast_wall_ms_per_token": [
+        826.9185027199999,
+        847.2608786133334
+      ]
+    },
+    "p5_steady": {
+      "construction": "six permitted calibration session walls \u00d7 measured/sweep PI ratios min/max; expand both sides by worst valid v1 SD SIM/physical residual, slow-case calibration residual and 1% fast wall for unknown RDRAM contention/ROM layout. Descriptive, not CI.",
+      "ctrl_wall_ms_per_token": [
+        933.1849813333333,
+        933.6114986666666
+      ],
+      "fast_wall_ms_per_token": [
+        813.3278438399999,
+        833.29462016
+      ]
+    }
+  },
+  "calibration_point": "B CDB3 real e8319b67 s1/s3/s4 (p5_steady and p5_sd8_hold_steady only); A stage ROM calibration s1/s2/s3 sensitivity",
+  "empirical_v1_valid_SD_residual_for_bands_only_ms": {
+    "p5_sd8_hold_steady": 0.7830346666667083,
+    "p5_sd8_sched_steady": 0.7270346666666683
+  },
+  "fix_commit": "87042eba19883b329d495dfd9e80402b07b90b14",
+  "forecast": {
+    "p5_sd8_hold_steady": {
+      "ctrl": {
+        "PI_busy_ms_per_token": 932.92944,
+        "PI_idle_ms_per_token": 18.173066666666614,
+        "SD_jobs": [
+          {
+            "code": 2,
+            "reason": "hold_deadline",
+            "start_from_token_ms": 41.016298666666664,
+            "token": 1
+          },
+          {
+            "code": 2,
+            "reason": "hold_deadline",
+            "start_from_token_ms": 40.998741333333335,
+            "token": 2
+          }
+        ],
+        "fence_block_ms_per_token": 115.026848,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          951.0920746666667,
+          951.1129386666667
+        ],
+        "wall_ms_per_token": 951.1025066666666
+      },
+      "fast": {
+        "PI_busy_ms_per_token": 712.8050346666666,
+        "PI_idle_ms_per_token": 123.39600000000007,
+        "SD_jobs": [
+          {
+            "code": 3,
+            "reason": "token_start_idle",
+            "start_from_token_ms": 0.0,
+            "token": 1
+          },
+          {
+            "code": 3,
+            "reason": "token_start_idle",
+            "start_from_token_ms": 0.0,
+            "token": 2
+          }
+        ],
+        "fence_block_ms_per_token": 0.0,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          835.95392,
+          836.4481493333334
+        ],
+        "wall_ms_per_token": 836.2010346666667
+      },
+      "fast_minus_ctrl_ms_per_token": -114.9014719999999
+    },
+    "p5_sd8_sched_steady": {
+      "ctrl": {
+        "PI_busy_ms_per_token": 932.92944,
+        "PI_idle_ms_per_token": 17.715925333333303,
+        "SD_jobs": [
+          {
+            "code": 1,
+            "reason": "rsp_gap",
+            "start_from_token_ms": 40.55588266666667,
+            "token": 1
+          },
+          {
+            "code": 1,
+            "reason": "rsp_gap",
+            "start_from_token_ms": 40.544874666666665,
+            "token": 2
+          }
+        ],
+        "fence_block_ms_per_token": 114.56970666666666,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          950.6316586666667,
+          950.659072
+        ],
+        "wall_ms_per_token": 950.6453653333333
+      },
+      "fast": {
+        "PI_busy_ms_per_token": 712.8050346666666,
+        "PI_idle_ms_per_token": 123.39600000000007,
+        "SD_jobs": [
+          {
+            "code": 3,
+            "reason": "token_start_idle",
+            "start_from_token_ms": 0.0,
+            "token": 1
+          },
+          {
+            "code": 3,
+            "reason": "token_start_idle",
+            "start_from_token_ms": 0.0,
+            "token": 2
+          }
+        ],
+        "fence_block_ms_per_token": 0.0,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          835.95392,
+          836.4481493333334
+        ],
+        "wall_ms_per_token": 836.2010346666667
+      },
+      "fast_minus_ctrl_ms_per_token": -114.44433066666659
+    },
+    "p5_steady": {
+      "ctrl": {
+        "PI_busy_ms_per_token": 932.9626133333334,
+        "PI_idle_ms_per_token": 0.43562666666662153,
+        "SD_jobs": [],
+        "fence_block_ms_per_token": 111.06845866666667,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          933.183552,
+          933.612928
+        ],
+        "wall_ms_per_token": 933.39824
+      },
+      "fast": {
+        "PI_busy_ms_per_token": 712.8267733333333,
+        "PI_idle_ms_per_token": 109.63369599999999,
+        "SD_jobs": [],
+        "fence_block_ms_per_token": 0.0,
+        "spurious_SD_PI_wait_ms_per_token": 0.0,
+        "token_periods_ms": [
+          822.1311146666667,
+          822.789824
+        ],
+        "wall_ms_per_token": 822.4604693333333
+      },
+      "fast_minus_ctrl_ms_per_token": -110.93777066666667
+    }
+  },
+  "kind": "Tensor64 event-SIM PI fast v2 held-out freeze",
+  "limitations": "RSP/CPU concurrency and secondary CPU/RSP overlap beyond current serialized SimPy model are NOT implemented; increment 9. Faster PI can increase RDRAM contention, band only.",
+  "no_leak": "No fv2_* or cv2_* capture opened. Old fast v1 p5 trace is INVALID and never read.",
+  "point_estimate_uses_no_v1_physical_wall_bias": true,
+  "session_sensitivity": [
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 836.406016,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.3850453333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 836.406016,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.3850453333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 822.6042346666667,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 822.6042346666667,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real",
+      "session": "20261022T104303Z_g5l2_real_s1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 836.376576,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.376576,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 836.376576,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.376576,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 822.6942826666667,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 822.6942826666667,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real",
+      "session": "20261022T105934Z_g5l2_real_s3"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 836.3348693333334,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.2936533333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 836.3348693333334,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 836.2936533333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 822.5647146666666,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 822.5647146666666,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real",
+      "session": "20261022T110609Z_g5l2_real_s4"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 837.8719786666667,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.8719786666667,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 837.8719786666667,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.8719786666667,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 824.0577493333333,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 824.0577493333333,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary",
+      "session": "20261022T155408Z_g5l2_stage_s1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 837.8194453333333,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.8194453333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 837.8194453333333,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.8194453333333,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 824.0503893333333,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 824.0503893333333,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary",
+      "session": "20261022T160240Z_g5l2_stage_s2_attempt1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "fast_wall_ms": 837.885728,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.885728,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "fast_wall_ms": 837.885728,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 837.885728,
+            "rate": 0.7640554533489015
+          }
+        ],
+        "p5_steady": [
+          {
+            "fast_wall_ms": 824.0555733333333,
+            "rate": 0.7611150215502694
+          },
+          {
+            "fast_wall_ms": 824.0555733333333,
+            "rate": 0.7640554533489015
+          }
+        ]
+      },
+      "point_from": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary",
+      "session": "20261022T161111Z_g5l2_stage_s3_attempt1"
+    }
+  ],
+  "source_policy": "stream_token_end asserts chain.sd_hold before next preload, sd_token_start executes SD immediately (reason 3) if preceding PI is not pending; otherwise last-resort deferred SD. Fast DOM1 idle-spin+readback outside token window.",
+  "status": "SIM PRE-CAPTURE v2, DO NOT revise after physical scoring"
+}
