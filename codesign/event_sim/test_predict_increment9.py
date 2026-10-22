@@ -88,11 +88,14 @@ def test_A2_fast_PI_exact_main_frozen_composition(inp,case,ctrl,fast):
 
 def test_registry_PASS_upgrades_matching_domain_without_code_change(inp):
     conf=dict(groups=5,loops=2,pi="fast",engram_reads=8)
-    before=predict_one(conf,1,inp)
-    assert before["status"]=="EXTRAPOLATED"
     entry=next(z for z in inp.registry["entries"] if z["id"]=="pifast_v2")
     status=entry["status"]
     try:
+        # The owner can promote PENDING to PASS; the committed registry is
+        # now already PASS n=3, so test both transitions in memory.
+        entry["status"]="PENDING"
+        before=predict_one(conf,1,inp)
+        assert before["status"]=="EXTRAPOLATED"
         entry["status"]="PASS"
         after=predict_one(conf,1,inp)
         assert after["status"]=="HELD-OUT-VALIDATED"

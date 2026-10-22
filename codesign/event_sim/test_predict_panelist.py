@@ -67,7 +67,9 @@ def test_panelist_frozen_v2_fast_exact(inputs,case):
     rec=predict_one(dict(groups=5,loops=2,pi="fast"),1,inputs)
     old=inputs.v2["forecast"][case]["fast"]["wall_ms_per_token"]
     assert rec["cases"][case]["wall_ms_per_token"]["value"]==pytest.approx(old,abs=1e-5)
-    assert rec["cases"][case]["wall_ms_per_token"]["evidence"]=="EXTRAPOLATED"
+    status=next(v["status"] for v in inputs.registry["entries"] if v["id"]=="pifast_v2")
+    expected="HELD-OUT-VALIDATED" if status=="PASS" else "EXTRAPOLATED"
+    assert rec["cases"][case]["wall_ms_per_token"]["evidence"]==expected
 
 
 def test_real_engram_plus_moe_is_blank_not_invented(inputs):
@@ -137,8 +139,12 @@ def test_isolated_temp_copy_csv_determinism_and_git_status(tmp_path):
     assert (output/"predictions.csv").read_bytes()==flat
     assert second.stdout==first.stdout
     j=json.loads(raw)
+    from .predict import VerifiedInputs
+    registry=VerifiedInputs().registry
+    v2=next(v["status"] for v in registry["entries"] if v["id"]=="pifast_v2")
+    expected="HELD-OUT-VALIDATED" if v2=="PASS" else "EXTRAPOLATED"
     assert [x["status"] for x in j["rows"]]==[
-       "EXTRAPOLATED","EXTRAPOLATED","REFUSED"]
+       expected,"EXTRAPOLATED","REFUSED"]
     with (output/"predictions.csv").open() as f:rr=list(csv.DictReader(f))
     assert any(row["capacity_evidence"]=="ANALYTIC-ONLY" for row in rr)
     after=subprocess.check_output(["git","status","--porcelain"],cwd=REPO)

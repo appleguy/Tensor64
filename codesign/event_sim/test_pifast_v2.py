@@ -51,5 +51,7 @@ def test_all_previous_hardware_freezes_unchanged():
         sh,name=record.split()
         assert hashlib.sha256((d/name).read_bytes()).hexdigest()==sh
         recorded[name]=sh
-    assert set(recorded)==set(historical)|{"heldout_pifast_v2_g5l2_prediction.json"}
+    assert set(recorded)==set(historical)|{
+        "heldout_pifast_v2_g5l2_prediction.json",
+        "heldout_overlap_g5l2_fast_v1_prediction.json"}
     assert all(recorded[name]==value for name,value in historical.items() if value)

@@ -30,13 +30,14 @@ FROZEN = HERE / "frozen"
 FIELDS = ("groups", "layers_per_group", "loops", "ffn", "moe_shared",
           "experts", "expert_ffn", "top_k", "engram_reads", "sd_policy",
           "pi", "engram_implementation", "router_placement",
-          "engram_rows", "engram_orders", "engram_heads", "engram_dhead", "engram_bits")
+          "engram_rows", "engram_orders", "engram_heads", "engram_dhead", "engram_bits", "engram_layout")
 DEFAULTS = dict(groups=5, layers_per_group=2, loops=2, ffn=1344,
                 moe_shared=None, experts=None, expert_ffn=None, top_k=None,
                 engram_reads=8, sd_policy="hold", pi="ctrl",
                 engram_implementation="real", router_placement="defer",
                 engram_rows=DEFAULT_ROWS,engram_orders=DEFAULT_ORDERS,
-                engram_heads=DEFAULT_HEADS,engram_dhead=DEFAULT_DHEAD,engram_bits=DEFAULT_BITS)
+                engram_heads=DEFAULT_HEADS,engram_dhead=DEFAULT_DHEAD,engram_bits=DEFAULT_BITS,
+                engram_layout="slot128")
 PIFAST = "heldout_pifast_v2_g5l2_prediction.json"
 SHAPE = "heldout_shape_g4l3_vs_g5l2_prediction.json"
 A2 = "heldout_c_a2_router_prediction.json"
@@ -382,8 +383,11 @@ def predict_one(user,index,inputs):
               else "p5_steady")
     for case in all_cases:
         label,source=expected_evidence(c,case,moe,unmodeled,inputs)
-        if c["engram_rows"]!=DEFAULT_ROWS and not unmodeled:
-            source+="; capacity ANALYTIC-ONLY: Engram table row count changed but 8 sector reads/token unchanged"
+        if (c["engram_rows"]!=DEFAULT_ROWS or c["engram_layout"]!="slot128") and not unmodeled:
+            source+="; capacity ANALYTIC-ONLY: Engram rows/layout changed but eight 512B reads/token unchanged; packed15 unaligned CPU row extract cost not physically measured (small arithmetic, no added SIM constant)"
+        if c["engram_layout"]=="packed15" and not unmodeled:
+            label="EXTRAPOLATED"
+            source+="; packed15 SD row extraction not MEASURED-PHYS (SIM time inherited unchanged)"
         t=timings.get(case)
         if t is None:
             reason=source if unmodeled else "no MoE A2 p5 or sched timing calibration for this case; hold-only event model"
@@ -425,7 +429,8 @@ def predict_one(user,index,inputs):
         result["binding_resource"]=binding
     result["selected_case"]=selected
     result["status"]="ANALYTIC-ONLY" if unmodeled else ("EXTRAPOLATED" if
-               expected_evidence(c,selected,moe,unmodeled,inputs)[0]=="EXTRAPOLATED"
+               (c["engram_layout"]=="packed15" or
+                expected_evidence(c,selected,moe,unmodeled,inputs)[0]=="EXTRAPOLATED")
                else "HELD-OUT-VALIDATED")
     if unmodeled:result["issues"]=[unmodeled]
     return result
@@ -482,6 +487,8 @@ def parser():
                 "experts","expert-ffn","top-k","engram-reads",
                 "engram-heads","engram-dhead","engram-bits"):
         p.add_argument("--"+key,type=int,default=None)
+    p.add_argument("--engram-layout",choices=("slot128","packed15"),default=None,
+                   help="SD sector packing; packed15 is unbuilt ANALYTIC storage layout")
     p.add_argument("--engram-rows",help="comma list of row counts per Engram order, default 98317,163841")
     p.add_argument("--engram-orders",help="comma list of orders, default 2,3")
     p.add_argument("--sd-policy",choices=("hold","sched"))
