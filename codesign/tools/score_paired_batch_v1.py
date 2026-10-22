@@ -26,6 +26,12 @@ def frozen_points(fz: dict, kind: str) -> dict:
     """-> {case: (A wall, B wall, B - A)} from the frozen SIM file."""
     out = {}
     for case in CASES:
+        # Some freezes (A2 fast PI) preregister only p5 and hold. Do not
+        # manufacture a scheduled-SD prediction when reporting those runs.
+        if kind == "pifast" and case not in fz["forecast"]:
+            if case == "p5_sd8_sched_steady":
+                continue
+            raise ValueError(f"missing required frozen case: {case}")
         if kind == "shape":
             a, b = (fz["forecast"][n][case]["wall_ms_per_token"] for n in ("g5l2", "g4l3"))
         else:
@@ -55,7 +61,7 @@ def main() -> int:
     fz = json.loads(a.frozen.read_text())
     pred = frozen_points(fz, a.kind)
     out = {"index": str(a.index), "frozen": str(a.frozen), "rounds_paired": len(pairs), "cases": {}}
-    for case in CASES:
+    for case in pred:
         wa = [s["cases"][case]["wall_ms"] for lab, s in sess.items() if lab.startswith(a.a + "_r")]
         wb = [s["cases"][case]["wall_ms"] for lab, s in sess.items() if lab.startswith(a.b + "_r")]
         d = [y["cases"][case]["wall_ms"] - x["cases"][case]["wall_ms"] for x, y in pairs]

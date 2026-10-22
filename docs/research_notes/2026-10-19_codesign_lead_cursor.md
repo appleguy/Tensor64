@@ -111,3 +111,8 @@ ask the owner by selector whether to freeze now with that line worded as "pendin
 (h) ROWS12 console run later (needs a 429.5 MB table image). L1 is integrated (50e54122).
 **NEXT (in order):** 1) read the retired Claude pane once; guard `scripts/check_upstream_main_only.sh`; 2) triage (b) overlap failure and (a) A2 scoring; 3) fix WP0 input (c); 4) send 0ef0 turn 11 (d); 5) selector for (e), freeze, dispatch arms;
 6) WP1-WP3 Codex self-clear/relaunch support (zagent-self-clear.sh Codex branch + small relaunch script, tests, Claude path byte-identical), checkpoint cursor+log at ~60% context until it exists; 7) Pipe WP1; Tick only, no Sum work.
+
+### Live delta after cutover — 2026-10-22 16:24 PDT (Codex Sol 6.1 medium)
+- NEXT 1 DONE: retired pane read, main guard PASS. NEXT 2 triage DONE: A2 n=2 hold PASS / no-SD delta MISS; r3 invalid META. Overlap failure was replay-layout mismatch: derived manifest using existing original CPU-layout oracle makes original ovl_r1 strict PASS, raw failure retained. Builder fix + focused tests in progress; no hardware rerun yet. See `2026-10-22_codesign_cutover_triage_v1.md`.
+- NEXT 3 dispatched correction WP0 zd 20261022-162121-ba8c (agy Flash high, accepted fv3 inputs; output tmp/t64-codesign/pipe-wp0/out_v2, review pending).
+- NEXT 4 Tick turn 11 still pending. NEXT 5 owner selector asked: wait for A2/training review (recommended, preserves prior instruction) or freeze pending verdict; unanswered, no dependent panel dispatch. No active /goal.

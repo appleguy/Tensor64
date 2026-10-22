@@ -820,7 +820,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if real:
         for name in ("engram_kv_fused.bin", "engram_norms.bin"):
             (out / name).write_bytes(assets[name])
-        (oracle_dir / "weights_full.bin").write_bytes(inputs["x5_full"]); (oracle_dir / "prompts.bin").write_bytes(inputs["prompts"])
+        # The replay uses the CPU backend, which expects the original matrix
+        # tiling. The overlap ROM alone consumes the chunk-repacked weights.
+        (oracle_dir / "weights_full.bin").write_bytes(inputs["x5_full_control"] if overlap else inputs["x5_full"])
+        (oracle_dir / "prompts.bin").write_bytes(inputs["prompts"])
         manifest["replay"] = {"exe": str(replay_exe.relative_to(out)) if replay_exe.is_relative_to(out) else str(replay_exe),
                               "weights": "oracle/weights_full.bin", "prompts": "oracle/prompts.bin",
                               "fused": "engram_kv_fused.bin", "norms": "engram_norms.bin"}
