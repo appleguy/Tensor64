@@ -50,18 +50,45 @@ Three fixed-output controls rebuilt at **exactly the historical absolute path le
 
 Committed proof: scripts/check_graphics_vi_off_builds_v1.py and scripts/build_heldout_x5_v6.py (commit b53098f). Detailed host manifest: /Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/vi_off_host_comparison_v2.json. Historical ROM hashes remain historical, not re-labeled as equal hashes.
 
-### CDB3 VI-off: first physical strict session (preliminary)
+### CDB3 VI-off: n=3 strict, same-metric score (t64-codesign review, 2026-10-22 05:3x PDT)
 
-- **MEASURED-PHYS n=1 strict PASS:** /Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/captures_cdb3_vi_off/20261022T_cdb3_vi_off_s1/
-- ROM sha256 54d57ee45722383f23d191d5111797c685e0e05663f203f4df8aef78593afc29. This is the frozen opt-in build, three expected cases; run through sc64_session, SRAM CRC-checked and strict host oracle PASS. All raw USB/SRAM evidence retained privately. Generic legacy extractor reported an invalid META schema but the X5-specific strict verifier and run receipt both passed; the warning is kept in capture.log.
-- **MEASURED-PHYS VI-off real g5l2, n=1:** p5_sd8_hold_steady 948.470229 ms/token; p5_sd8_sched_steady 947.954432 ms/token; p5_steady 930.322859 ms/token.
-- **Historical MEASURED-PHYS VI-on hold median, n=3:** 950.983104 ms/token (independent earlier SOL10 captures).
-- **ANALYTIC unpaired VI-off minus historical VI-on hold delta:** -2.512875 ms/token; **frozen SIM:** -0.671400 ms/token. ANALYTIC preliminary delta residual -1.841475 ms/token. Frozen SIM absolute value 950.3186 ms/token; ANALYTIC absolute residual against this session -1.848371 ms/token. This comparison is unpaired and the controls have different build IDs/path strings. Do not call the n=1 apparent improvement causal.
-- Machine score: codesign/graphics_interleave_v1/cdb3_vi_off_physical_preliminary_s1_v1.json. **Two more independent VI-off sessions are still pending** before grading the SIM against n=3 physical measurements.
+**Answer: blanking VI during decode saves nothing on CDB3. The SD cases run +0.08 to +0.12 ms/token SLOWER with VI off
+(ANALYTIC difference of MEASURED-PHYS n=3 medians; session ranges 0.02-0.05 ms), and p5_steady is unchanged on the SRAM metric
+(+0.003). The frozen SIM point -0.6714 ms/token has the wrong sign (residual +0.755 ms).** Scanout of the single 256x240x16
+framebuffer (VI_CTRL 0x3202) is free on a PI-bound decode: RDRAM has headroom, so VI DMA does not delay the PI stream. The graphics
+SIM's VI-pressure term should be ~0 for CDB3 (|effect| <= 0.12 ms, MEASURED-PHYS bound).
+
+- ROM 54d57ee45722383f23d191d5111797c685e0e05663f203f4df8aef78593afc29 (frozen opt-in build; VI_CTRL written 0 for the four timed
+  tokens only, restored after; SRAM telemetry shows `X5_VI,...,restore=00003202` for all 3 cases in every session).
+- Sessions (all strict PASS under sc64_session, parked at teardown; captures under
+  Tensor64-Private/working/graphics_interleave_probe/captures_cdb3_vi_off/): s1 `20261022T_cdb3_vi_off_s1` (232a, reservation
+  chatgpt-232a), s2 `20261022T121627Z_cdb3_vi_off_s2` and s3 `20261022T122300Z_cdb3_vi_off_s3` (t64-codesign, reservation
+  t64-codesign, scripts/run_heldout_x5_v6_physical.py). No failed VI-off session.
+- Control: the same SOL10 real g5l2 build with the flag off (ROM e8319b67, captures_g5l2_real s1/s3/s4, strict PASS n=3; legacy
+  identity of the default-off build proven above).
+
+| Case | Metric | VI on (n=3 median) | VI off (n=3 median) | off - on |
+|---|---|---:|---:|---:|
+| p5_steady | trace wall | 933.206 | 933.306 | +0.100 |
+| p5_steady | SRAM ms/token | 930.340 | 930.343 | +0.003 |
+| p5_sd8_hold_steady | trace wall | 950.983 | 951.067 | +0.084 |
+| p5_sd8_hold_steady | SRAM ms/token | 948.352 | 948.470 | +0.119 |
+| p5_sd8_sched_steady | trace wall | 950.494 | 950.585 | +0.091 |
+| p5_sd8_sched_steady | SRAM ms/token | 947.863 | 947.981 | +0.118 |
+
+Values MEASURED-PHYS (ms/token); differences ANALYTIC. Trace wall = TOKEN_BEG periods 1-2 (the metric of the frozen base 950.99);
+SRAM = ms_per_decoded_token. Grade against frozen `cdb3_vi_blank_prediction` (a90e5385): absolute hold trace wall 951.067 inside
+[947.594, 953.043] = HIT (interval too wide to discriminate); delta +0.084 vs point -0.6714 = sign MISS, residual +0.755.
+Score file: codesign/graphics_interleave_v1/cdb3_vi_off_same_metric_score_n3_v1.json; tool score_cdb3_vi_off_n3_v1.py.
+
+**Correction to the turn-7 preliminary s1 score** (cdb3_vi_off_physical_preliminary_s1_v1.json, kept unchanged as history): its
+-2.513 ms "VI-off delta" compared the VI-off SRAM ms_per_decoded_token (948.470) with the VI-on trace wall period (950.983). The two
+metrics differ by the ~2.6 ms between-token gap. On one metric the s1 delta was +0.087 (trace) / +0.119 (SRAM). Superseded.
 
 ### Console and continuation
 
-All sessions parked at teardown. SC64 reservation chatgpt-232a explicitly released; lock holder and live reservations both empty; worktree dist symlink removed. Worktree and agent branch retained; **no push**. Only two additional strict VI-off sessions and final n=3 report/scoring remain. Complete each as a single bounded locked command with >=60 seconds between sessions. The lead has pre-authorized these runs; no extra permission is needed.
+All sessions parked at teardown; reservations chatgpt-232a and t64-codesign released; lock holder and reservations empty.
+Branch reviewed and merged by t64-codesign; the worktree is retired.
 
 ---
 

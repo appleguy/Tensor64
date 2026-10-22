@@ -1,0 +1,167 @@
+{
+ "cases": {
+  "p5_sd8_hold_steady": {
+   "sram_ms_per_token": {
+    "delta_off_minus_on": 0.11861333333331459,
+    "vi_off_median": 948.4702293333334,
+    "vi_off_range": 0.019605333333402086,
+    "vi_on_median": 948.351616,
+    "vi_on_range": 0.0543360000000348
+   },
+   "trace_wall_ms": {
+    "delta_off_minus_on": 0.08381866666661608,
+    "vi_off_median": 951.0669226666666,
+    "vi_off_range": 0.0451306666666369,
+    "vi_on_median": 950.983104,
+    "vi_on_range": 0.031146666666700185
+   }
+  },
+  "p5_sd8_sched_steady": {
+   "sram_ms_per_token": {
+    "delta_off_minus_on": 0.11848533333341038,
+    "vi_off_median": 947.9812906666667,
+    "vi_off_range": 0.04697599999997237,
+    "vi_on_median": 947.8628053333333,
+    "vi_on_range": 0.029333333333283917
+   },
+   "trace_wall_ms": {
+    "delta_off_minus_on": 0.09065599999996721,
+    "vi_off_median": 950.584672,
+    "vi_off_range": 0.12861866666662536,
+    "vi_on_median": 950.494016,
+    "vi_on_range": 0.11901866666664773
+   }
+  },
+  "p5_steady": {
+   "sram_ms_per_token": {
+    "delta_off_minus_on": 0.0025599999999030842,
+    "vi_off_median": 930.342912,
+    "vi_off_range": 0.05484799999999268,
+    "vi_on_median": 930.340352,
+    "vi_on_range": 0.049664000000007036
+   },
+   "trace_wall_ms": {
+    "delta_off_minus_on": 0.09960533333332933,
+    "vi_off_median": 933.3056746666666,
+    "vi_off_range": 0.022954666666578305,
+    "vi_on_median": 933.2060693333333,
+    "vi_on_range": 0.010976000000027852
+   }
+  }
+ },
+ "frozen_sha256": "a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545",
+ "grade": {
+  "absolute": {
+   "interval": [
+    947.594,
+    953.0431
+   ],
+   "measured_vi_off_median": 951.0669226666666,
+   "point": 950.3186,
+   "verdict": "HIT"
+  },
+  "delta": {
+   "interval_from_absolute": [
+    -3.395999999999958,
+    2.053099999999972
+   ],
+   "measured": 0.08381866666661608,
+   "predicted_point": -0.6714,
+   "residual": 0.7552186666666161,
+   "sign_correct": false
+  },
+  "metric": "hold case trace wall (frozen base 950.99 uses this metric)"
+ },
+ "labels": "per-session MEASURED-PHYS; medians/deltas ANALYTIC; prediction SIM (a90e5385)",
+ "n_vi_off": 3,
+ "n_vi_on": 3,
+ "schema": "t64_cdb3_vi_off_same_metric_score_v1",
+ "sessions_vi_off": {
+  "20261022T121627Z_cdb3_vi_off_s2": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.464256,
+    "trace_wall_ms": 951.0669226666666
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 948.001408,
+    "trace_wall_ms": 950.628832
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.342912,
+    "trace_wall_ms": 933.289696
+   }
+  },
+  "20261022T122300Z_cdb3_vi_off_s3": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.4838613333334,
+    "trace_wall_ms": 951.0252053333334
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 947.9812906666667,
+    "trace_wall_ms": 950.5002133333334
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.3777066666667,
+    "trace_wall_ms": 933.3056746666666
+   }
+  },
+  "20261022T_cdb3_vi_off_s1": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.4702293333334,
+    "trace_wall_ms": 951.070336
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 947.954432,
+    "trace_wall_ms": 950.584672
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.3228586666667,
+    "trace_wall_ms": 933.3126506666666
+   }
+  }
+ },
+ "sessions_vi_on": {
+  "20261022T104303Z_g5l2_real_s1": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.302144,
+    "trace_wall_ms": 950.983104
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 947.8877013333333,
+    "trace_wall_ms": 950.5449066666666
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.348032,
+    "trace_wall_ms": 933.209408
+   }
+  },
+  "20261022T105934Z_g5l2_real_s3": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.351616,
+    "trace_wall_ms": 950.9795093333333
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 947.8628053333333,
+    "trace_wall_ms": 950.494016
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.340352,
+    "trace_wall_ms": 933.2060693333333
+   }
+  },
+  "20261022T110609Z_g5l2_real_s4": {
+   "p5_sd8_hold_steady": {
+    "sram_ms_per_token": 948.35648,
+    "trace_wall_ms": 951.010656
+   },
+   "p5_sd8_sched_steady": {
+    "sram_ms_per_token": 947.858368,
+    "trace_wall_ms": 950.425888
+   },
+   "p5_steady": {
+    "sram_ms_per_token": 930.298368,
+    "trace_wall_ms": 933.198432
+   }
+  }
+ }
+}
