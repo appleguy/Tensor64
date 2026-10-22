@@ -19,6 +19,9 @@ REPORTED (literature), HYPOTHESIS. Numbers below are as of 2026-10-22 13:3x PDT;
 - NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput (650M tokens only; every long run so far uses AdamW).
 - Active compute per token is about fixed; capacity grows through memory: experts in 64 MiB cart SDRAM, Engram on 512 MB SD.
 - Data: G2 train view 38.0B tokens; the 10B run sees general text 0.25 epochs, facts ~3.2, simplewiki ~2.9 epochs.
+- Simulators (owner 2026-10-22): **Tick** = event-based (`codesign.event_sim`, predicts schedule and shape effects, held-out validated;
+  labels SIM-TICK + its HELD-OUT-VALIDATED/EXTRAPOLATED tag); **Sum** = older analytical stage-sum model (`codesign/tools`, "SIM v2.3";
+  label SIM-SUM). A bare "SIM" in a note written before 2026-10-22 means Sum. Quote Tick for predictions.
 - Instrument: fixed G2-val (seed 1996, n1024) general NLL via `experiments/t64_quality/val_rescore_g2_v1.py`; decision
   margin f = 0.0079 NLL; MC600 is too noisy for these deltas.
 
