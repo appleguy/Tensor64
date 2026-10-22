@@ -81,46 +81,41 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | ~16:2x 10-21 (relayed verbatim by z-agent-lead) | "Don't worry about grading every response from ChatGPT, let's do that in a later pass. Leads dispatching to ChatGPT can give you periodic feedback on how useful they are finding the output. The latest BRAM effort from Tensor64 looks very substantive." | this row; z-agent docs/CHATGPT_CHANNEL_POLICY.md cb8020b | STANDING: no per-result grade; send z-agent-lead a short usefulness note by class every so often (first sent 16:2x: repo-work very useful, writeup useful, driver turn-timeout bug) |
+| 22:49 10-21 + REPEAT 22:5x (restart #88; session 638bcb88 got stuck before answering) | "What’s the latest and your plan to use our cheaper dispatches to keep driving progress against the goals I’ve given you?" | chat 22:5x restart #88 | ANSWERED (latest + plan: local GLM/DS/Qwen SIM tasks via wrx-lead, my console runs, me no-LLM, zd after reset) |
+| 22:5x 10-21 (selector) | brake scope -> "Local + agy Gemini Flash (Recommended)" (desc: "Free local GLM/DS/Qwen for simulator-building tasks, plus agy Gemini Flash (its own quota, not Claude/Codex/ChatGPT) for small bounded code: simulator recalibration tests, the verifier fix. One Gemini job at a time, sent through zd only for that model, and I review every diff.") | this row; relayed zagent-lead 23:0x | STANDING until Fri 2026-10-23 04:00: agy Gemini Flash via zd allowed (one job), local free; no Claude/Codex |
+| 22:5x-23:0x 10-21 | "Also ChatGPT Web is a huge resource for you if you do long context multi turn high reasoning" / "It can write difficult code and even manage the SC64 tests where its iterating on them" / "ChatGPT Web is different quota (none) from Codex, ensure agent coordinator knows too" | relayed verbatim to zagent-lead 23:0x (msg b1241ba8) | DONE relay; STANDING: ChatGPT Web is not under the Claude/Codex brake (fleet cap 2 live threads, 8 new/day still apply) |
+| 23:0x 10-21 (selector, multi) | ChatGPT jobs -> "SOL10 SD schedule on SC64 (Recommended)" (desc: "Its 11:34 AM schedule patch, never built: the thread applies it in a worktree, builds g3l2/g4l2 ROMs and iterates on the console under sc64_session with the strict verifier until strict PASS. Predictions are frozen before the first session. I review the diff before merge. Makes fresh3 t64_18 gradable."), "Graphics RDRAM SIM + probe (Recommended)" (desc: "Your graphics-interleave ask: the thread writes the RDRAM contention module, calibrates it to our console numbers, builds the <=20-case graphics probe ROM (text console, VI-off windows, sprite, fade; single 16-bit FB, no Z) and iterates on the console. Graded by my frozen t64_20 file."), "SDRAM+PI+CPU+RSP co-use study" (desc: "Your 12:1x PM 'think harder ... fully utilize SDRAM, PI bus, CPU and RSP ... Run simulator' ask, as a long multi-turn simulator study with code and probe proposals. Queues behind the two above.") | HANDOFF #88 NEXT 1-3 | OPEN: 2 repo-work threads now (cap 2), co-use study when a slot frees |
 
 ## COMPILE STATUS (owner 8:4x PM 10-21 via zagent-lead: "Ensure we are using torch compile and any other compilation improvements for Qwen and ALL other workloads")
 - N64 ROMs (CPU C, libdragon mips64 gcc): YES -O2 -march=vr4300 -mtune=vr4300, -ffunction/data-sections + --gc-sections; fast-math OFF on purpose (bit-exact). -O3 tried 19:5x (bc6ba00 adds `--opt`/X5V6_OPT, default unchanged): the build FAILS the I-cache alias guard (attention grows from 2,368 to 2,988 B at 0x80020000 and overlaps lrintf's lines 67-74 in the 16 KB direct-mapped I-cache), so not free; and CDB3 is PI-bound (PI ~934 of 951 ms, CPU+RSP ~820 ms hidden), so CPU codegen cannot lower ms/token anyway. LTO not tried (libdragon links via ld with a custom n64.ld). No console A/B: nothing free to adopt.
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
+<!-- archive -->
 ## SC64 CONSOLE RELEASE #10 (17:32 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for two bounded ~40 s V18 128x120 physical timing/VI sessions (CPU-only five-band, then RSP five-band), each separately reserved (neural-life), exact SHA, raw evidence, auto-park + release. Release #9 ended clean 17:31:36 (16/16 exact RSP tiles). Checked 17:32:27: lock null, no reservations, no t64-codesign console job running or queued; Lane H has nothing pending.
 
+<!-- archive -->
 ## SC64 CONSOLE RELEASE #9 (17:29 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~70 s owner-authorized 16-case RSP NUMERICAL probe (not a visual ROM): exact-SHA upload under a neural-life reservation, raw USB recorded, auto-park + release. Checked 17:29:44: lock_holder null, no reservations, no t64-codesign console job running or queued. Lane H has no X5v6 run pending (next console work, if any, is the post-verdict CDB3 long-run export, ~17 h out) and will check `sc64_reserve.py status` first.
 
-## HANDOFF #87 (~22:4x PDT 2026-10-21; restart #86 began 17:13) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Why: the owner's no-spaces path rename (10:41 PM) broke my Bash tool ("task output swap refused"); restarting via Desktop Commander
-  per zagent-lead. Repo is now /Volumes/NVM/AI_Coding_Projects/Tensor64 (old spaced paths are symlinks). THIS EDIT IS UNCOMMITTED:
-  first step after restart = `git diff --stat` then commit this cursor with `-- <path>` and push. Since 19:5x nothing new ran: no
-  /goal set (long-run spec goal MET, goal file retired); no console job of mine; no background jobs. Then check the ledger for the
-  CDB3 long-run launch (t64-training) and continue NEXT 1 below. Peer names: t64-training, zagent-lead, wrx-lead, mac-lead.
-/goal: long-run spec (goal file goals/t64-codesign.txt; herdr-goal QUEUED it as .pending.txt, not typed, owner rule) -> MET 17:2x:
-  d870ef9 = docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md + ledger PRE-REGISTRATION row; SendMessage to t64-training sent.
-  Spec: CDB3 arch verbatim, AdamW 2e-3 s1996, 76,294 steps = 10.0B, WSD 0.10, QAT 0.85, mix general .938407 / simplewiki .016798 /
-  facts .044795 (2.8B-wave absolute knowledge tokens; trainer hard-fails above family caps), extra ckpts 21360/42720/68664, save dir
-  off T: (31.7 GB free vs 25 GiB floor; ~25 GB needed; E: 711 / F: 2,518 GB free), ~17 h. Prediction 2.86 [2.81, 2.93] ANALYTIC;
-  ADOPT iff Delta vs 3.0990 <= -0.0158 + no non-finite + MC600 not worse. Post-verdict mine: export final.pt via g5l2 + strict console.
-Cursor compacted 19:3x (zagent-lead peer, owner 7:2x PM "Shrink restart reads"): old handoffs, the in-cursor LOG and closed ask rows
-  live verbatim in archive/ (never read it at restart). Log is now docs/research_notes/2026-10-19_codesign_lead_log.md (tail -n 40).
-  The NEXT list below consolidates every still-open item from handoffs #75/#77/#79/#83/#85 (their R-P3, RDRAM map, t64_20 prompt,
-  BRAM and MoE items are done).
-NEXT (order; quota brake until Fri 2026-10-23 04:00 PDT: no zd/Codex/ChatGPT dispatch; O-058: no Claude workers without owner OK):
-  1. Score GLM/DS answers vs frozen grading files (docs/research_notes/glm_ds_prompts_20261021/): t64_19 (DS; FPGA spare + cart-side
-     SIM, prompt 4da0632; H5 grades vs the BRAM note 0eb5a87) and t64_20 GLM Flash re-run (cap 32k, running 17:3x in fleet wD:t25).
-  2. fresh3 t64_16 + t64_18 scoring (answers .../full-batch-bench-20261019/answers_fresh3_20261021/) -> one table to wrx-lead +
-     zagent-lead (owner ~10:5x 10-21 "NEW, useful work" comparison).
-  3. SIM recalibration: codesign/tools/recalibrated_simulator_v2.py:265 serial engram_ms 8.070 -> compute-lane 6.68 ms (SOL11
-     48f07b0, hidden when PI-bound); update pinned test test_capacity_candidates_v1.py:162 + backlog "+~23 ms" anchors; add the BRAM
-     lesson (an outstanding SD read stretches a long PI DMA 93.35 -> 171.2 ms, 0eb5a87); ledger row.
-  4. Verifier window-edge pairing fix (BRAM run 3: trace count 25/24 at the window edge).
-  5. Graphics interleave (owner 13:4x/13:5x 10-21: text console, low-res/VI-off windows, small animated visual, single 16-bit FB, no Z):
-     SIM RDRAM-contention model for those loads + a calibration probe; t64_20 answers feed it. Console use OK (standing rule).
-  6. Owner 12:1x 10-21 "think harder ... fully utilize SDRAM, PI bus, CPU and RSP ... Run simulator": SIM co-utilization sweep ->
-     report intrinsic tradeoffs (CDB3 is PI-bound at 952 ms; MoE lost twice on GPU) + a new backlog row if one wins.
-  7. Owner 12:3x combined GPU design: t64-training runs DMA_FF factor rows (C4 base) -> read verdicts in the ledger; factor wins go to the
-     next long run (spec rule), never restart the CDB3 long run.
-  8. Status review of the remaining 10-19/10-20 OPEN / IN PROGRESS ask rows (statuses are stale): close each with evidence or re-plan.
-  9. After the CDB3 long-run verdict (~17 h after launch): if ADOPT, export final.pt via the g5l2 build + strict console check.
+## HANDOFF #88 (23:0x PDT 2026-10-21; restart #88 began 22:51 after session 638bcb88 got stuck) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Why #88: 638bcb88 hit a classifier stop (reasoning_extraction) after reading GLM answer files that open with raw model reasoning.
+  RULE: never cat/sed/Read GLM/DS/Qwen answer bodies, pane_transcript_raw.log, or any file that opens with model reasoning. Use
+  experiments/t64_quality/glm_ds_grading/ scripts (structure, extract final block, newline repair) or run_meta final JSON lines.
+/goal (carried, KEPT at restart #88: outcome still NEXT 1-2 of #87, proof transcript-visible, no clock target) -> MET 23:0x:
+  65b6b6e score notes (t64_20 GLM low re-run: newline-only repair, G1 11/13, G2 0/6 predict() NameError/ValueError,
+  graphics_interleave TypeError, H7 frozen SIM 950.99 ms VI tax 0.000; medium 16:05 run no module; t64_19 no answer;
+  fresh3 t64_16 GLM 0/3 DS 1/3, (c) not gradable (CDB1_s1997 never trained), t64_18 GLM no JSON / DS pending console);
+  table sent to wrx-lead + zagent-lead (SendMessage 23:0x). Brake now: Claude/Codex no; agy Gemini Flash one job; ChatGPT Web OK.
+NEXT (order):
+  1. ChatGPT repo-work job A: SOL10 v2 SD schedule on g3l2/g4l2 (patch state/zd/20261021-111515-4c6c/sol10_v2_head5958f8a.patch,
+     predictions sol10_v2_predictions_frozen.json there): task file + `zd send --new chatgpt` (count live chatgpt threads first,
+     cap 2 fleet-wide; header class: repo-work, repo: Tensor64). On result: review diff, merge, grade fresh3 t64_18 (DS row).
+  2. ChatGPT repo-work job B: RDRAM contention SIM + <=20-case graphics probe ROM + console iteration (owner 13:4x/13:5x loads,
+     single 16-bit FB, no Z). Predictions frozen (commit + sha) before its first console session; graded by t64_20 G3 (H7/H8).
+  3. Job C (co-use study, owner 12:1x) when a ChatGPT slot frees.
+  4. wrx-lead asked (23:0x): t64_19 + t64_20 on DS V4.1 Flash, plain prompt, cap >= 32k; save from engine stream. Score on landing.
+  5-11 = #87 NEXT 3-9 unchanged: SIM recalibration (engram 8.070 -> 6.68 ms, test_capacity_candidates_v1.py:162, BRAM lesson,
+     ledger row; candidate for agy Gemini Flash); verifier window-edge fix (agy Gemini Flash candidate); graphics interleave SIM
+     (feeds from job B); SIM co-utilization sweep (owner 12:1x; job C); DMA_FF verdicts -> next long run (never restart CDB3 long run);
+     status review of stale 10-19/10-20 rows; CDB3 long-run verdict -> export final.pt via g5l2 + strict console. Ledger (23:0x):
+     no CDB3 long-run LAUNCH row yet; DMA_FF m1p0g0k1 -0.0340, m1p1g0k0 -0.0256, m0p1g0k1 -0.0124; L18e NorMuon pre-registered.
