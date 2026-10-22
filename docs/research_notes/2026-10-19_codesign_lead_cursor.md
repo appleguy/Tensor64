@@ -85,28 +85,25 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | 09:2x 10-22 | "Is there anything that would help us write tightly sequenced RSP microcode, CPU bus interactions, modeling the internal pipelines etc more effectively? I am thinking something like an event-based simulator rather than a purely analytical one." -> selector answer: "ares RSP profiler (Recommended), Event-based token sim (Recommended), Plan to do the CPU pipeline work later. I like using CP-SAT for schedule search and Perfetto for timelines. Verify the SimPy choice." (descs: ares = "I patch ares (our corpus copy) to dump stalls and dual-issue per RSP instruction, run our GEMV/attention kernels, and check its cycle counts against 3-4 console kernels before trusting it. Small; I do it myself after the A2 batch is scored. Shows where the 76% of RSP issue slots go."; event sim = "SimPy replay of the ROM event traces (CPU, RSP, PI, SD, interrupts, buffer slots), with console-measured durations and contention rules; first test is replaying held-out runs within 10%, then what-if and CP-SAT search. Local GLM/DS write it (free; glm-lead schedules the model window), I review every diff.") | chat 09:2x; HANDOFF #108 NEXT 3-4 | SimPy VERIFIED ba78816 (note 2026-10-22_event_sim_engine_verify_v1.md); event-sim task spec ba78816 sent to wrx80-lead -> wrx-lead (trace-copy blocker); OPEN: ares RSP profiler (me), event sim build review; CP-SAT + Perfetto kept; CPU later |
 | 10:1x 10-22 | "Should we use ChatGPT Web to develop parts of the event-based simulator? Why are you doing WRX work directly instead of delegating to the WRX lead? Ask the agent lead to help you determine which one is the correct WRX-hosted-local-lead" | this row; zagent-lead msg 5be31809 (verbatim); selector (event-sim writer) | OPEN: answered why in chat (A88 asked me for the exact error; wrx-lead asked for the copy; 2 MB scp + one read-only dir). STANDING: no ssh/scp into WRX by me; WRX-side pulls/runs go to the WRX-native wrx-lead (WRX Herdr `agents`; note file + pointer, memory feedback-wrx-routing). Selector 10:2x, verbatim: "You can decide; if GLM is currently making progress on it at a reasonable rate, that run can continue. However, is there any part of it we can give to ChatGPT Web in parallel? In any case, using GLM as a tester / auditor / improver is probably better than creating the first implementation. Make sure the agent lead has first fixed GLM's access to Mac files and we think it can access web, etc." -> DECIDED: ChatGPT Web = first implementation; GLM = tester/auditor after zagent-lead confirms GLM Mac-file + web access (asked 7c70620c). zagent-lead 10:5x: ChatGPT slot free; WRX files fixed; GLM tools not yet (OpenCode wrx80-glm pending) | 
 
-| ~11:1x 10-22 (owner direct to wrx-lead, relayed verbatim 10:4x machine clock) | "Tell the t64-codesign path to use ChatGPT Web instead, along with its own direct effort steering the event-based simulator as a top priority." | this row; task 7791819; zd 20261022-103816-0ef0 (chat 6ada4a11); leased worktree agent/codesign-eventsim | TOP PRIORITY, IN PROGRESS: ChatGPT Web writes increments 1-4 (one per turn, same thread); I review every diff, steer, run console checks; wrx-lead stopped the GLM job |
+| ~11:1x 10-22 (owner direct to wrx-lead, relayed verbatim 10:4x machine clock) | "Tell the t64-codesign path to use ChatGPT Web instead, along with its own direct effort steering the event-based simulator as a top priority." | this row; task 7791819; zd 20261022-103816-0ef0 (chat 6ada4a11); leased worktree agent/codesign-eventsim | TOP PRIORITY, IN PROGRESS: A PASS (err 0.020 ms), B PASS (err 0.028 ms); turn 4 held-out C in flight; then acceptance 5 (console) |
 
-## HANDOFF #112 (11:2x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 10:36 (log). #111 detail: git show e12b036:docs/research_notes/2026-10-19_codesign_lead_cursor.md.
-DONE #112: A2 P3p n=3 MEASURED-PHYS: P3p-P1G +0.108 ms/token (frozen v2 ANALYTIC +0.3 HIT, SIM +2.38 MISS), quant/pass and boundary
-gap back to P1G, P1G n=5 no drift -> A2 keeps the CPU router; merged 2d58dcc (results note filled), ledger ec301dc, backlog d97cccd
-(no rows), t64-training told (msg caa2bb4f); worktree a2p3 retired. swiglu alias exemption has a control (act 74.72 alias vs 75.26
-no-alias). ares RSP profiler 8ca8f2d (third-party/ares branch t64-rsp-profiler 58368258; build_t64): SOL7-A RSP-only -4.65..-5.07%
-vs MEASURED-PHYS 5/5 shapes; SOL7-A 0.54 VU ops/cycle, stalls 14.6%, dual 4.5%; SOL5 v7 has no ISViewer output (USB only).
-Event sim (owner TOP PRIORITY, row ~11:1x): ChatGPT zd 20261022-103816-0ef0, leased worktree agent/codesign-eventsim (lease to
-10-23 10:37). Increment 1 1ec0baa ACCEPTED (20 tests; self-replay exact by construction; 8 trace ambiguities in its results note).
-Turn 2 SENT ~11:0x (scratch eventsim_turn2.md): re-simulation from calibrated durations + dependencies, RSP per-kind durations
-from waited instances, in-sample gate <=0.5% on hold + p5_steady, then frozen sched prediction committed BEFORE opening sched CSVs.
-TURN 2 LANDED 11:21 (turn-2.result.md): HELD-OUT A PASS: frozen SIM sched-hold -7.996 (2899155 11:16:19, sha a7a81fe0) vs
-MEASURED-PHYS -7.976 (n=3) = err 0.020 ms (target 0.8; analytic SIM missed by 3.67); in-sample hold 0.017% / p5 0.021%; score 09f06f9
-11:21:26. My quick check: 27 tests pass, frozen sha matches, frozen file unchanged 2899155..09f06f9, guard OK. Leak check DONE
-11:3x (audit hook: only hold CSVs opened, -7.99632 reproduced); ledger entry DONE; owner told in chat 11:2x.
-NEXT: (1) after that review: turn 3 = held-out B (spec acceptance 4), turn 4 = held-out C: calibrate on P1G
-traces (+ router chunk/block durations from P2G), predict P3p-P1G (+0.108) and P2G-P1G (+13.2) MEASURED-PHYS; P3 = layout-perturbed
-case (quant +1.0 ms/pass) only if the model takes per-stage durations from that ROM. (2) ares x5v6 kernels: default-OFF `X5V6_EMU`
-(skip cart_init check, run only the non-SD case, debug_init_isviewer) via the X5V6_VI_OFF plumbing (scripts/build_heldout_x5_v6.py +
-benchmarks/n64/heldout_x5_v6/Makefile) in a leased worktree; ares run -> per-PC stalls of rsp_scaled_i4 / rsp_attention_kv and
-per-run cycles vs console RSP_SUBMIT->WAIT_END of waited commands (EMULATOR vs MEASURED-PHYS) -> RSP durations for the event sim.
-(3) Short-DMA BRAM variant idea (09:2x). Lesson: `pgrep -f a2_batch_v9.py` matched my own wait shell; use `pgrep -f '[a]2_batch'`.
+## HANDOFF #113 (11:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 11:24 (log). #112 detail: git show b7a459f:docs/research_notes/2026-10-19_codesign_lead_cursor.md.
+DONE #113 (ledger 2764f20): event sim held-out B PASS (zd 0ef0 turn 3; frozen 10539984 11:32:56 sha f5ebce13: SIM -0.457 vs
+MEASURED-PHYS -0.485 ms/token, err +0.028, late branch right on every token; my verify: 28 tests, sha OK, frozen file unchanged
+to a628567a, pre-freeze fix 6275b4ea generic). ares RSP on x5v6 (d570e6c, note 2026-10-22_ares_rsp_x5v6_results_v1.md; builder
+--emu = X5V6_EMU, EMU ROMs in Tensor64-Private/working/heldout_x5_v6_emu/): ares -3.0..-4.0% GEMV / -8..-10% attention vs console;
+frozen correction -> A2 P1G per token +0.26%, class worst +2.18% = pre-registered FAIL (next freeze: one GEMV factor ~1.035);
+GEMV hot loop 0.874 VU ops/cycle, stalls 5.3% (RSP scheduling headroom ~4%). SOL10 g5l2 quantize/lrintf overlap = benign
+(prologue; ANALYTIC). Worktree x5v6emu retired. Lesson (memory): `git commit -- <dir>` skips NEW files; git add first.
+IN FLIGHT: event sim turn 4 = held-out C (A2 router placement: calibrate P1G + router work from P2G; freeze P2G/P3p/P3 - P1G;
+PASS P3p |err| <= 0.25 ms, P2G <= 10% of delta, hold walls <= 0.5%; P3 = NO-LAYOUT-MODEL, reported; RETRO P3 with own quant
+durations). Sent ~11:47 (scratch eventsim_turn4.md). The bg wait dies with the self-clear: if
+/Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-4.result.md is absent, ONE bg
+`until [ -f <that path> ]; do sleep 30; done`.
+NEXT: (1) review turn 4 (frozen sha, file unchanged after freeze, P3/P3p traces not read before the freeze commit, tests, scorer),
+ledger. (2) Spec acceptance 5: one NEW placement predicted by the frozen event sim, then 3 console sessions (sc64_session, strict);
+pick the placement that tests the capacity question (e.g. SD job at a different stage, or a 3rd loop on one group) and freeze
+before building. (3) Then what-if sweeps toward the goal: event sim + ares RSP durations for unbuilt shapes (more loops per
+streamed group, MoE expert width, group count) -> Pareto rows -> next console proof. (4) Short-DMA BRAM idea (09:2x).
 Waits (O-061): one foreground blocking command <=10 min; longer = ONE background command for everything awaited.
