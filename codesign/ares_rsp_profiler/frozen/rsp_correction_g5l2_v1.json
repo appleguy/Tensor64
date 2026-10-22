@@ -1,0 +1,40 @@
+{
+ "schema": "t64-ares-rsp-correction-v1",
+ "label": "EMULATOR->MEASURED-PHYS correction, frozen before any A2 EMU build or A2 trace read by this tool",
+ "frozen_at": "2026-10-22T11:38:21-07:00",
+ "calibration": {
+  "ares": "Tensor64-Private/working/heldout_x5_v6_emu/ares_g5l2_real_emu_v1 (ROM f327a7fd, X5V6_EMU, ares a776c509 + t64-rsp-profiler)",
+  "phys": [
+   "20261022T104303Z_g5l2_real_s1",
+   "20261022T105934Z_g5l2_real_s3",
+   "20261022T110609Z_g5l2_real_s4"
+  ],
+  "case": "p5_steady",
+  "compare_json_sha256": "c0448a8070216ca58ecf70344a23d4ff91fbce496f434bbe33239f1c4b015129",
+  "tool": "codesign/ares_rsp_profiler/compare_x5v6_rsp_v1.py"
+ },
+ "factors_phys_over_ares": {
+  "gemv_ares_ms_ge_1.5": 1.03502,
+  "gemv_ares_ms_lt_1.5": 1.05738,
+  "attention_key": 1.11202,
+  "attention_val": 1.08464
+ },
+ "factor_inputs": {
+  "gemv_big": [
+   1.03125,
+   1.03502,
+   1.04166,
+   1.04029,
+   1.0321
+  ],
+  "gemv_small": [
+   1.05738
+  ]
+ },
+ "apply": "predicted MEASURED-PHYS ms = ares trace (WAIT_END - SUBMIT, waited) ms x factor by kind (0 gemv/head, 1 key, 2 val) and ares ms",
+ "heldout_test": {
+  "target": "A2 P1G (shared 704 + 1 of 10 F640, stand-in Engram) console traces heldout_x5_v6_a2moe/captures/*_P1gap_r1..r5, case p5_steady",
+  "pass": "every RSP command class within +-2% AND per-token waited RSP total within +-1.5% of MEASURED-PHYS medians",
+  "also_report": "the same numbers with no correction (raw ares)"
+ }
+}
