@@ -92,10 +92,10 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 Live /goal = owner's general goal, KEPT 12:17 (log). No new owner inputs this session.
 DONE #115 (details: log 12:1x-12:5x + ledger 12:3x): PI sweep x1.314 (dc2eb8a); turn 5 OK; --pi-fast ROMs fast be010893 / ctrl
 89f38ead (branch agent/codesign-pifast 2d5d3076); SIM freeze 4b85a25b (fast p5 822.46 / hold 863.81 vs 933.40 / 951.10).
-RUNNING at self-clear: shape batch (my bg task; I waited for it to finish before clearing) -> index Private
-heldout_x5_v6_shape/captures/shape_batch_v1.jsonl; pifast batch in visible tab wA:t35 (run_pifast_after_shape.sh; starts when the
-shape batch exits; ~50 min) -> Private heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl + .log. Canonical tree must stay clean
-while it runs (atomic edit+commit+push only; untracked files in tracked dirs also count).
+SHAPE BATCH ENDED 13:18: 5/5 strict PASS (ctrl_r1, g4l3_r1, g4l3_r2, ctrl_r2, ctrl_r3); g4l3_r3 NOT run (batch stopped on a dirty
+tracked file from t64-training, since committed 74e51bc4) -> score rounds r1+r2 (scorer pairs by round) and run g4l3_r3 alone after the
+pifast batch for a 3rd pair. PIFAST BATCH RUNNING in visible tab wA:t35 since 13:19 (index Private heldout_x5_v6_pifast/captures/
+pifast_batch_v1.jsonl, ~45 min). Lesson: never `pgrep -f <name>` in a wait loop whose own command line contains <name> (self-match).
 NEXT: (1) score shape: `python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_shape/captures/shape_batch_v1.jsonl
 --a ctrl --b g4l3 --kind shape --ctrl-tol 0.005 --frozen <eventsim wt>/codesign/event_sim/frozen/heldout_shape_g4l3_vs_g5l2_prediction.json
 --json <Private>/heldout_x5_v6_shape/score_v1.json` (c2a17a9; untested on real data: check it first). Gates (f64d99aa): p5/hold paired
