@@ -1,5 +1,5 @@
 # T64 Co-design Lead cursor (Pacific time)
-> Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261021-2318.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
+> Archive (cursor_compact.py): 1 history sections and 0 closed ask rows live verbatim in archive/2026-10-19_codesign_lead_cursor-archive-20261021-2349.md and the other files in archive/. Do not read them at restart; search with rg when a past detail is needed.
 
 Herdr name `t64-codesign`; title "T64 Co-design Lead: model research + N64 co-design"; Claude Code Opus 5.5 xhigh.
 Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Tracker: `2026-10-19_capacity_maximization_plan_v1.md`
@@ -83,36 +83,23 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | 22:5x 10-21 (selector) | brake scope -> "Local + agy Gemini Flash (Recommended)" (desc: "Free local GLM/DS/Qwen for simulator-building tasks, plus agy Gemini Flash (its own quota, not Claude/Codex/ChatGPT) for small bounded code: simulator recalibration tests, the verifier fix. One Gemini job at a time, sent through zd only for that model, and I review every diff.") | this row; relayed zagent-lead 23:0x | STANDING until Fri 2026-10-23 04:00: agy Gemini Flash via zd allowed (one job), local free; no Claude/Codex |
 | 22:5x-23:0x 10-21 | "Also ChatGPT Web is a huge resource for you if you do long context multi turn high reasoning" / "It can write difficult code and even manage the SC64 tests where its iterating on them" / "ChatGPT Web is different quota (none) from Codex, ensure agent coordinator knows too" | relayed verbatim to zagent-lead 23:0x (msg b1241ba8) | DONE relay; STANDING: ChatGPT Web is not under the Claude/Codex brake (fleet cap 2 live threads, 8 new/day still apply) |
 | 23:0x 10-21 (selector, multi) | ChatGPT jobs -> "SOL10 SD schedule on SC64 (Recommended)" (desc: "Its 11:34 AM schedule patch, never built: the thread applies it in a worktree, builds g3l2/g4l2 ROMs and iterates on the console under sc64_session with the strict verifier until strict PASS. Predictions are frozen before the first session. I review the diff before merge. Makes fresh3 t64_18 gradable."), "Graphics RDRAM SIM + probe (Recommended)" (desc: "Your graphics-interleave ask: the thread writes the RDRAM contention module, calibrates it to our console numbers, builds the <=20-case graphics probe ROM (text console, VI-off windows, sprite, fade; single 16-bit FB, no Z) and iterates on the console. Graded by my frozen t64_20 file."), "SDRAM+PI+CPU+RSP co-use study" (desc: "Your 12:1x PM 'think harder ... fully utilize SDRAM, PI bus, CPU and RSP ... Run simulator' ask, as a long multi-turn simulator study with code and probe proposals. Queues behind the two above.") | HANDOFF #88 NEXT 1-3 | OPEN: 2 repo-work threads now (cap 2), co-use study when a slot frees |
-| ~23:1x 10-21 (relayed verbatim by t64-training; its label ~23:2x) | "I bet we just haven't learned how to train MoE plus Engrsm long enough and with the right techniques to see the win. Can you prioritize this idea, and distillation, above all other goals?" + "Collaborate with the co-design thread as your senior principal for ideas and reviews in this goal." | principal notes 528b3e3 (techniques, N64 shape constraints, plan v1 review); peer review to t64-training 23:1x (msg 35026cc6) | OPEN, TOP PRIORITY: I am senior principal/reviewer for t64-training (A) MoE+Engram long + (B) distillation. Sent: OBJECT to MOE26T2-3B (n_groups 3 vs CDB3 5 = depth confound; F336 misaligned; 26xF336 > 64 MiB on 5 groups); proposed CDB3-MoE (5x2x2, shared 704 + 10xF640 top-1, tied loops, prev_token_early) + A2 rule; B1 = untouched-teacher cached KD first |
+| ~23:1x 10-21 (relayed verbatim by t64-training; its label ~23:2x) | "I bet we just haven't learned how to train MoE plus Engrsm long enough and with the right techniques to see the win. Can you prioritize this idea, and distillation, above all other goals?" + "Collaborate with the co-design thread as your senior principal for ideas and reviews in this goal." | principal notes 528b3e3 (techniques, N64 shape constraints, plan v1 review); peer review to t64-training 23:1x (msg 35026cc6) | OPEN, TOP PRIORITY (SIM inputs + A2 review DONE b1fed2f/8dffd75/eef4c54): I am senior principal/reviewer for t64-training (A) MoE+Engram long + (B) distillation. Sent: OBJECT to MOE26T2-3B (n_groups 3 vs CDB3 5 = depth confound; F336 misaligned; 26xF336 > 64 MiB on 5 groups); proposed CDB3-MoE (5x2x2, shared 704 + 10xF640 top-1, tied loops, prev_token_early) + A2 rule; B1 = untouched-teacher cached KD first |
 
 ## COMPILE STATUS (owner 8:4x PM 10-21 via zagent-lead: "Ensure we are using torch compile and any other compilation improvements for Qwen and ALL other workloads")
 - N64 ROMs (CPU C, libdragon mips64 gcc): YES -O2 -march=vr4300 -mtune=vr4300, -ffunction/data-sections + --gc-sections; fast-math OFF on purpose (bit-exact). -O3 tried 19:5x (bc6ba00 adds `--opt`/X5V6_OPT, default unchanged): the build FAILS the I-cache alias guard (attention grows from 2,368 to 2,988 B at 0x80020000 and overlaps lrintf's lines 67-74 in the 16 KB direct-mapped I-cache), so not free; and CDB3 is PI-bound (PI ~934 of 951 ms, CPU+RSP ~820 ms hidden), so CPU codegen cannot lower ms/token anyway. LTO not tried (libdragon links via ld with a custom n64.ld). No console A/B: nothing free to adopt.
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #90 (23:4x PDT 2026-10-21; restart #90 began 23:21) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-232a PHASE 1 DONE 23:40 (input_required): 23/23 tests, held-out 18/45 hashed before fit, frozen probe + 24 graphics scenarios, CDB3
-VI-off SIM -0.67 ms/token (unvalidated); files tmp/t64-codesign/chatgpt-232a/. OWED: verify SHA256SUMS order/mtimes + rerun its tests;
-phase 2 follow-up only after ae20's branch is merged/retired. ae20 still running (result.json unchanged since 23:10).
-SELF-CLEAR 23:5x at ~252k: no owner input this session (peer msgs only). AT RESTART: re-arm ONE bg wait on mtime of ae20
-state/zd/20261021-230655-ae20/result.json (rewrites on finish; old state input_required, 23:10 mtime);
-no polling. The pending goal (MoE principal) is already met in #90's transcript (b1fed2f, 8dffd75, ddd1588, ChatGPT resumed): on restart
-review it and replace with the next outcome (ae20 SOL10 merge + t64_18 grade; 232a phase 2; job C with the A2 ROM).
-Goal: old scoring goal still active in this session (met; proof re-shown 23:3x + table re-sent to wrx-lead/zagent-lead with the
-t64_18 blocker). NEW goal (MoE+Engram principal: SIM check, A2 review, ChatGPT unblock) QUEUED at goals/t64-codesign.pending.txt by
-herdr-goal (owner rule: not typed); it is set at the next zagent-self-clear.
-DONE this session: 0a SIM check b1fed2f (A2 958.9 SIM [957.0,962.6], +4.9 vs dense; ROM 63.6 MB fits 64 MiB, E=10 max at F640) ->
-t64-training AGREE + gate-wording addendum ask; 0b A2 row reviewed (in the same note; H4 upcycle not posted). ChatGPT jobs: guard
-unblocked (t64-data 48c6307, t64-training pushed d958d76 + receipt 9f67e9b); ae20 RESUMED 23:3x in worktree
-/Volumes/NVM/AI Agent Runtime/worktrees/Tensor64-sol10-sd-sched-20261021 (agent/sol10-sd-sched); 232a phase 1 (no branch) in
-tmp/t64-codesign/chatgpt-232a/, phase 2 (branch + console) only after I merge/retire ae20's branch.
-#89/#88 text + console release #9: archive/2026-10-19_codesign_lead_cursor-archive-20261021-2345.md (rg it).
-NEXT: (1) on ae20 result: review diff, merge, retire branch, grade fresh3 t64_18 (DS), then `zd followup` 232a phase 2.
-(2) on 232a phase-1 result: check SHA256SUMS mtimes (held-out decl before fit), run its tests. (3) H4 upcycle 5da30ee REVIEWED 23:5x (approve + 3 changes:
-gate x E blow-up flag / straight-through fallback, fail-closed dropped keys, expert-cosine check -> drop-upcycling; Q1 neuron split, Q2 1B/arm own WSD + re-warmup). (4) 0c DONE: A2 ROM spec + frozen SIM 8dffd75 (synthetic route 956.52 [955.32,958.52] hold) -> deliver as job C's first physical probe.
-(5) DONE 8f58da4: capacity tool fails closed on multi-group MoE (proper per-group schedule still a SIM gap). (6) Job C (co-use study +
-A2 ROM, spec 8dffd75) when a ChatGPT slot frees. (7) from #88: score DS t64_19/t64_20 on landing (wrx-lead; plain prompt, cap >= 32k); capacity tool versioned Engram
-calibration (6.68 new rows, 8.070 frozen v3) + backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash);
-DMA_FF verdicts -> next long run (never restart CDB3 10B); stale 10-19/10-20 rows review; CDB3 10B verdict -> export final.pt via
-g5l2 + strict console.
-Keep canonical tracked-clean while ae20 runs (commit my edits promptly: the isolated guard fails on any dirty tracked file).
+## HANDOFF #91 (restart #91 began 23:43 PDT 2026-10-21) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+MoE principal goal MET in #91's transcript: eef4c54 (capacity tool per variant under versioned Engram calibration v3-frozen 8.070 /
+sol11 6.68, `--engram-calibration`; numbers-to-use table A2 957.3 / top-2 962.3 / g4l2+MoE 770.5 ms SIM; H4 review 5da30ee + 30ee617)
+-> t64-training AGREE F640/E=10 (msg 4af234d2). A2 ledger row 660a5c0 reviewed in b1fed2f; t64-training adopted my SDRAM-fit
+wording (d8f5a73). H4 still open: gate x E blow-up flag/fallback, expert-cosine -> drop-upcycling.
+ae20 (SOL10): past the guard; branch agent/sol10-sd-sched at f9004c9 (rebased on 6591e1c; frozen sol10_v3_sim_predictions.json;
+its host tests 41 pass). zd driver turn 2 TIMED OUT (no driver process): completion signal = state/zd/20261021-230655-ae20/
+turn-2.result.md (atomic rename), not result.json. Console lock touched 23:43:17 (check captures on wake). 232a: phase 1 done,
+waits for my verification + phase-2 followup (after ae20 merge: one agent-branch slot).
+NEXT: (1) on turn-2.result.md: review diff vs eef4c54 main, merge, retire branch + worktree, grade fresh3 t64_18, CDB3 cost/SIM
+update. (2) 232a verify now (SHA256SUMS order/mtimes, rerun its tests). (3) job C (co-use study + A2 ROM 8dffd75) when a ChatGPT
+slot frees. (4) #88 leftovers: backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash); DMA_FF verdicts
+-> next long run; CDB3 10B verdict -> export final.pt via g5l2 + strict console.
