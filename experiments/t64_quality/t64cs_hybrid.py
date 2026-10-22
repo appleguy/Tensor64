@@ -114,6 +114,10 @@ class T64CSConfig:
     # top_k=1 only: keep the raw softmax gate prob instead of renormalising it to exactly 1.0, which cuts the router off
     # from the task loss (W5 MoE fault diagnosis 93f0403, arm D). Default False = legacy, byte-identical forward.
     moe_top1_raw_gate: bool = False
+    # top_k=1 only: straight-through gate, value exactly 1.0 (p / p.detach()) with the router still trained by the task loss.
+    # Used for upcycled experts so no x E rescale of the expert output is needed (principal review 5da30ee, change 1).
+    # Default False = legacy, byte-identical forward.
+    moe_top1_st_gate: bool = False
     # Head-wise output gate (Qiu et al. 2025 "Gated Attention"): per query head, sigmoid(attn_norm(x) @ W_g[d, n_heads])
     # scales the SDPA output before o_proj. W_g stays FP (d x n_heads = 4096 MACs/step on N64). Default False = no
     # parameter, byte-identical state_dict/forward.
@@ -382,6 +386,8 @@ class T64CSHybrid(nn.Module):
         mla.validate_cfg(cfg)
         self.lookahead = mla.LookaheadRouting(cfg) if cfg.moe_route_source != "current" else None
         self.moe_telemetry: Dict[str, object] = {}
+        self.expert_cos_every = 10   # stats_for_log calls between expert-cosine reads (0 = off); only used with moe_telemetry
+        self._stats_calls = 0
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
         if cfg.engram_v2 is not None:
             from experiments.t64_quality.engram_v2 import EngramV2
@@ -441,18 +447,21 @@ class T64CSHybrid(nn.Module):
                 self.head_b.detach().to(dtype=torch.float16),
             )
 
-    def _route(self, router: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _route(self, router: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         with no_autocast(h.device):
             logits = F.linear(h.float(), self.routers[router].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
+        ptop = w.detach().float().mean()
         if self.cfg.top_k > 1 or not self.cfg.moe_top1_raw_gate:
             w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
+        elif self.cfg.moe_top1_st_gate:
+            w = w / w.detach().clamp_min(1e-9)
         e = self.cfg.num_experts
         frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
         balance = e * (frac * probs.mean(0)).sum()
         z = torch.logsumexp(logits, dim=-1).pow(2).mean()
-        return idx, w, balance, z
+        return idx, w, balance, z, ptop
 
     def _loops(self) -> int:
         cfg = self.cfg
@@ -527,7 +536,7 @@ class T64CSHybrid(nn.Module):
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
         capacity = max(1, math.ceil(cfg.capacity_factor * n * cfg.top_k / cfg.num_experts)) if self.training else n
-        drops, balances, zs, reuse = [], [], [], []
+        drops, balances, zs, reuse, ptops, rmss = [], [], [], [], [], []
         gate_mean = None
         loops = self._loops()
         P = cfg.n_physical_layers
@@ -562,15 +571,16 @@ class T64CSHybrid(nn.Module):
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
                             if la is None:
-                                idx, w, balance, z = self._route(ridx, h_attn.reshape(n, -1))
+                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1))
                             elif la.mode == "prev_token":
-                                idx, w, balance, z = self._route(ridx, rctx.prev_h)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h)
                             elif rctx.source is not None:
-                                idx, w, balance, z = self._route(ridx, rctx.source)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.source)
                             else:  # early_layer, step 0: route after the first resident pass below
                                 deferred = True
                             if not deferred:
                                 balances.append(balance)
+                                ptops.append(pt)
                                 zs.append(z)
                                 tied[layer] = (idx, w)
                             if not deferred:
@@ -590,8 +600,9 @@ class T64CSHybrid(nn.Module):
                     if deferred:
                         la.set_source(rctx, x + ffn)
                         ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                        idx, w, balance, z = self._route(ridx, rctx.source)
+                        idx, w, balance, z, pt = self._route(ridx, rctx.source)
                         balances.append(balance)
+                        ptops.append(pt)
                         zs.append(z)
                         tied[layer] = (idx, w)
                         with torch.no_grad():
@@ -602,6 +613,7 @@ class T64CSHybrid(nn.Module):
                         routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
                         ffn = ffn + routed.view(b, s, -1)
                         drops.append(dropped)
+                        rmss.append(routed.detach().float().pow(2).mean().sqrt())
                     x = x + ffn
                     if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
                         x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
@@ -645,6 +657,8 @@ class T64CSHybrid(nn.Module):
                     "router_z": float(zloss.detach()),
                     "expert_drop_frac": float(torch.stack(drops).mean().detach()),
                     "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
+                    "moe_ptop_mean": float(torch.stack(ptops).mean().detach()) if ptops else 0.0,
+                    "moe_expert_out_rms": float(torch.stack(rmss).mean().detach()) if rmss else 0.0,
                 })
         if gate_mean is not None and self.collect_stats:
             if not getattr(self.engram, "device_telemetry", False):
@@ -668,9 +682,26 @@ class T64CSHybrid(nn.Module):
             "moe_bytes_tok_cache2": tel["bytes_per_token_cache2"],
         })
 
+    @torch.no_grad()
+    def expert_cosine_mean(self) -> float:
+        """Mean pairwise (uncentred) cosine of the flattened w_gate_up across the experts of each block; copies read ~1.0."""
+        vals = []
+        for blk in self.blocks:
+            if blk.experts is None:
+                continue
+            w = blk.experts.w_gate_up.detach().float().flatten(1)
+            w = torch.nn.functional.normalize(w, dim=1)
+            e = w.shape[0]
+            c = (w @ w.T).sum() - e
+            vals.append(c / (e * (e - 1)))
+        return float(torch.stack(vals).mean()) if vals else 0.0
+
     def stats_for_log(self) -> Dict[str, float]:
         """Return Python scalars for the trainer log, reading device telemetry once."""
         stats = dict(self.last_stats)
+        if self.cfg.use_moe and self.cfg.moe_telemetry and self.expert_cos_every and self._stats_calls % self.expert_cos_every == 0:
+            stats["moe_expert_cos_mean"] = self.expert_cosine_mean()
+        self._stats_calls += 1
         if self.device_telemetry and self.engram is not None and hasattr(self.engram, "read_device_stats"):
             stats.update(self.engram.read_device_stats())
             if "engram_v2_gate_mean" in stats:

@@ -47,7 +47,7 @@ def calib_perms(dense_model, tokens):
     return {i: torch.argsort(a, descending=True) for i, a in acts.items()}
 
 
-def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1996, perms=None):
+def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1996, perms=None, gate_mode="raw"):
     """Return a MoE state_dict for moe_cfg (dict) from a dense state_dict; keys not in the dense model are created."""
     g = torch.Generator().manual_seed(seed)
     model = H.build_model(moe_cfg)
@@ -76,7 +76,8 @@ def upcycle_state(dense_sd, moe_cfg, router_std=0.002, expert_noise=0.02, seed=1
         sd[p + "shared_ffn.up_proj.weight"] = up[:S].clone()
         sd[p + "shared_ffn.down_proj.weight"] = down[:, :S].clone()
         wgu = torch.cat((gate[S:].T, up[S:].T), dim=1)            # (D, 2F): g = [:F], u = [F:]
-        wdn = down[:, S:].T * float(E)                             # (F, D), gate prob is 1/E at a zero router
+        # raw gate: the top-1 gate is the softmax prob = 1/E at a zero router, so w_down x E; st gate: gate value is exactly 1, no rescale
+        wdn = down[:, S:].T * (float(E) if gate_mode == "raw" else 1.0)  # (F, D)
         gu = wgu.unsqueeze(0).repeat(E, 1, 1)
         dn = wdn.unsqueeze(0).repeat(E, 1, 1)
         if expert_noise > 0:
@@ -97,6 +98,7 @@ def main():
     ap.add_argument("--router-std", type=float, default=0.002)
     ap.add_argument("--expert-noise", type=float, default=0.02)
     ap.add_argument("--seed", type=int, default=1996)
+    ap.add_argument("--gate", choices=("raw", "st"), default="raw", help="raw: w_down x E (arch moe_top1_raw_gate); st: straight-through gate (arch moe_top1_st_gate), no rescale")
     ap.add_argument("--calib-tokens", help=".npy of int token ids (N,); 32 random 256-token windows form the calibration batch")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -109,8 +111,9 @@ def main():
             ref = dense(x)[0]
             perms = calib_perms(dense, x)
             for rs, en in ((0.0, 0.0), (a.router_std, 0.0), (a.router_std, a.expert_noise)):
-                sd = upcycle_state(dense.state_dict(), moe_cfg, rs, en, a.seed, perms)
-                m = H.build_model(moe_cfg).eval(); m.load_state_dict(sd, strict=True)
+                sd = upcycle_state(dense.state_dict(), moe_cfg, rs, en, a.seed, perms, a.gate)
+                cfg_t = {**moe_cfg, "moe_top1_st_gate": True} if a.gate == "st" else moe_cfg
+                m = H.build_model(cfg_t).eval(); m.load_state_dict(sd, strict=True)
                 out = m(x)[0]
                 print(f"router_std={rs} expert_noise={en}: max|dlogit|={float((out - ref).abs().max()):.3e} "
                       f"mean|dlogit|={float((out - ref).abs().mean()):.3e} (logit std {float(ref.std()):.3f})")
@@ -127,10 +130,14 @@ def main():
         dense = H.build_model({**moe_cfg, "use_moe": False, "shared_ffn_hidden": dense_sd["blocks.0.shared_ffn.gate_proj.weight"].shape[0]})
         dense.load_state_dict(dense_sd, strict=True)
         perms = calib_perms(dense, t)
-    sd = upcycle_state(dense_sd, moe_cfg, a.router_std, a.expert_noise, a.seed, perms)
-    torch.save({"model_state_dict": sd, "upcycled_from": a.src, "router_std": a.router_std,
-                "expert_noise": a.expert_noise, "seed": a.seed, "step": ck.get("step")}, a.out)
-    print("wrote", a.out, "step", ck.get("step"))
+    sd = upcycle_state(dense_sd, moe_cfg, a.router_std, a.expert_noise, a.seed, perms, a.gate)
+    # Keep everything a resume needs (step, tokens_seen, sampler_state, torch_rng, lr_schedule ...) so both arms of a pair
+    # continue the same data stream; drop the optimizer (run the trainer with --reset-optimizer --rewarm-steps N).
+    out = {k: v for k, v in ck.items() if k not in ("model_state_dict", "optimizer")}
+    out.update(model_state_dict=sd, upcycled_from=a.src, upcycle_gate=a.gate, router_std=a.router_std,
+               expert_noise=a.expert_noise, upcycle_seed=a.seed)
+    torch.save(out, a.out)
+    print("wrote", a.out, "step", ck.get("step"), "keys", sorted(out))
 
 
 if __name__ == "__main__":

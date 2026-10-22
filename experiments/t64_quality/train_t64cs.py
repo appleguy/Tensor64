@@ -526,6 +526,10 @@ def main() -> None:
     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--reset-optimizer", action="store_true",
+                    help="On resume, keep model/sampler/step but start the optimizer fresh (needed after upcycling; use for BOTH arms of a pair)")
+    ap.add_argument("--rewarm-steps", type=int, default=0,
+                    help="Multiply the LR by min(1, (step - resume_step + 1) / N) for the first N steps after a resume (default 0 = off)")
     ap.add_argument("--optimizer", choices=("adamw", "muon", "normuon"), default="adamw")
     ap.add_argument("--muon-lr-mult", type=float, default=1.0)
     ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
@@ -899,7 +903,10 @@ def main() -> None:
             raise ValueError("checkpoint LR schedule differs from requested run")
         assert ck.get("accum_ramp") == args.accum_ramp, "checkpoint --accum-ramp differs from requested run"
         model.load_state_dict(ck["model_state_dict"], strict=True)
-        opt.load_state_dict(ck["optimizer"])
+        if not args.reset_optimizer:
+            opt.load_state_dict(ck["optimizer"])
+        elif is_main:
+            print("[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
             sampler.set_state(ck["sampler_state"])
             torch.set_rng_state(ck["torch_rng"].cpu())
@@ -946,6 +953,8 @@ def main() -> None:
                 print(f"[*] INT4 QAT enabled at step {step}")
         lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
                    args.lr_schedule, args.wsd_cooldown_frac)
+        if args.rewarm_steps > 0 and start_step > 0 and step - start_step < args.rewarm_steps:
+            lr *= (step - start_step + 1) / args.rewarm_steps
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
