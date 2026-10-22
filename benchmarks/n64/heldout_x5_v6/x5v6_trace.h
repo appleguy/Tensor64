@@ -5,6 +5,10 @@
 #ifndef X5V6_TRACE_H
 #define X5V6_TRACE_H
 #include <stdint.h>
+/* Main-thread event buffer length; the overlap build raises it (its per-pass head and FFN-chunk events overflow 16384). */
+#ifndef X5V6_TRACE_MAIN_CAP
+#define X5V6_TRACE_MAIN_CAP 16384
+#endif
 #ifndef X5T_NOW
 #define X5T_NOW() ((uint32_t)TICKS_READ())
 #endif

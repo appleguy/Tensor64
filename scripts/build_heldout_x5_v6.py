@@ -701,7 +701,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         raise ValueError("runtime-read cart bytes in a reserved window:\n" + "\n".join(cart_bad)
                          + (f"\nrebuild with {' '.join(hint)}" if hint else ""))
     geometry = layer_geometry(assets, groups, loops, moe_e, moe_expert)
-    trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
+    main_cap = 32768 if overlap else TRACE_MAIN_CAP  # overlap events overflow 16384 (Makefile -DX5V6_TRACE_MAIN_CAP)
+    trace_bytes = (main_cap + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
@@ -730,7 +731,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "sd_cases": sd_cases, "steady_cases": steady_cases,
         "stub_cases": [c for c in cases if c in STUB_CASES],
         "trace_cases": list(cases), "notrace_case": None,
-        "trace": {"event_bytes": 8, "main_cap": TRACE_MAIN_CAP, "isr_cap": TRACE_ISR_CAP,
+        "trace": {"event_bytes": 8, "main_cap": main_cap, "isr_cap": TRACE_ISR_CAP,
                   "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"},
         "engram": engram, "sd_policy": "sd8_bram_lookahead" if sd_bram else "sd8_hold",
         "sd_bram_schedule": {"issue_gaps": list(range(8)), "copy_gaps": list(range(1,9)),
