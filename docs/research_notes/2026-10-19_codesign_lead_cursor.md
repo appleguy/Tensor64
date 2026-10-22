@@ -101,8 +101,8 @@ unblocked (t64-data 48c6307, t64-training pushed d958d76 + receipt 9f67e9b); ae2
 tmp/t64-codesign/chatgpt-232a/, phase 2 (branch + console) only after I merge/retire ae20's branch.
 #89/#88 text + console release #9: archive/2026-10-19_codesign_lead_cursor-archive-20261021-2345.md (rg it).
 NEXT: (1) on ae20 result: review diff, merge, retire branch, grade fresh3 t64_18 (DS), then `zd followup` 232a phase 2.
-(2) on 232a phase-1 result: check SHA256SUMS mtimes (held-out decl before fit), run its tests. (3) H4 upcycle script review when
-posted. (4) 0c DONE: A2 ROM spec + frozen SIM 8dffd75 (synthetic route 956.52 [955.32,958.52] hold) -> deliver as job C's first physical probe.
+(2) on 232a phase-1 result: check SHA256SUMS mtimes (held-out decl before fit), run its tests. (3) H4 upcycle 5da30ee REVIEWED 23:5x (approve + 3 changes:
+gate x E blow-up flag / straight-through fallback, fail-closed dropped keys, expert-cosine check -> drop-upcycling; Q1 neuron split, Q2 1B/arm own WSD + re-warmup). (4) 0c DONE: A2 ROM spec + frozen SIM 8dffd75 (synthetic route 956.52 [955.32,958.52] hold) -> deliver as job C's first physical probe.
 (5) DONE 8f58da4: capacity tool fails closed on multi-group MoE (proper per-group schedule still a SIM gap). (6) Job C (co-use study +
 A2 ROM, spec 8dffd75) when a ChatGPT slot frees. (7) from #88: score DS t64_19/t64_20 on landing (wrx-lead; plain prompt, cap >= 32k); capacity tool versioned Engram
 calibration (6.68 new rows, 8.070 frozen v3) + backlog '+~23 ms' anchors + ledger row; verifier window-edge fix (agy Gemini Flash);
