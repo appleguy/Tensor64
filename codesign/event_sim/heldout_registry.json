@@ -113,9 +113,9 @@
         "p5_sd8_hold_steady",
         "p5_sd8_sched_steady"
       ],
-      "status": "PENDING",
-      "score_path": null,
-      "score_note": "n1 fv3_r1 HIT and strict PASS observed by owner; no full scored n3 verdict yet"
+      "status": "PASS",
+      "score_path": "codesign/event_sim/results/heldout_pifast_v2_g5l2_score.json",
+      "score_note": "n=3 paired cv3/fv3, 6 sessions strict PASS, X5_PI_FAST_SET held_at_end=1 x3; delta err +0.249 ms (p5_steady) +0.286 ms (hold) of about -111/-115; fast hold 835.50 vs SIM 836.20 ms/token (MEASURED-PHYS vs SIM, 0.08%); RDRAM high-water 8,126,704 B (stretch tier)"
     },
     {
       "id": "a2_pifast_v1",

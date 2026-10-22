@@ -1,0 +1,94 @@
+{
+ "cases": {
+  "p5_sd8_hold_steady": {
+   "A_all": [
+    950.6147306666667,
+    950.5950186666666,
+    950.6849173333334
+   ],
+   "A_wall_err_frac": 0.0005131163911775932,
+   "A_wall_ms": 950.6147306666667,
+   "B_all": [
+    835.3876906666667,
+    835.4992213333334,
+    835.497088
+   ],
+   "B_hold_verdict": "PASS",
+   "B_wall_err_frac": 0.0008425483185726582,
+   "B_wall_ms": 835.497088,
+   "SIM_A": 951.1025066666666,
+   "SIM_B": 836.2010346666667,
+   "SIM_delta": -114.9014719999999,
+   "delta_err_frac": 0.002486003382395935,
+   "delta_err_ms": 0.28635733333351254,
+   "delta_verdict": "PASS",
+   "paired_all": [
+    -115.22703999999999,
+    -115.09579733333328,
+    -115.18782933333341
+   ],
+   "paired_delta_ms": -115.18782933333341,
+   "rdram_highwater_bytes_B": 8126704
+  },
+  "p5_sd8_sched_steady": {
+   "A_all": [
+    950.4352746666667,
+    950.228224,
+    950.2567893333334
+   ],
+   "A_wall_err_frac": 0.0004089168363348973,
+   "A_wall_ms": 950.2567893333334,
+   "B_all": [
+    835.5494293333334,
+    835.627424,
+    835.5370026666667
+   ],
+   "B_wall_err_frac": 0.000779852526323011,
+   "B_wall_ms": 835.5494293333334,
+   "SIM_A": 950.6453653333333,
+   "SIM_B": 836.2010346666667,
+   "SIM_delta": -114.44433066666659,
+   "delta_err_frac": 0.0024011202252358604,
+   "delta_err_ms": 0.27545600000007653,
+   "paired_all": [
+    -114.88584533333335,
+    -114.60079999999994,
+    -114.71978666666666
+   ],
+   "paired_delta_ms": -114.71978666666666,
+   "rdram_highwater_bytes_B": 8126704
+  },
+  "p5_steady": {
+   "A_all": [
+    933.0834986666666,
+    933.066432,
+    933.094464
+   ],
+   "A_wall_err_frac": 0.00033731314912664273,
+   "A_wall_ms": 933.0834986666666,
+   "B_all": [
+    821.92048,
+    821.8799573333333,
+    821.8287893333334
+   ],
+   "B_wall_err_frac": 0.0007063221274838293,
+   "B_wall_ms": 821.8799573333333,
+   "SIM_A": 933.39824,
+   "SIM_B": 822.4604693333333,
+   "SIM_delta": -110.93777066666667,
+   "delta_err_frac": 0.0022368188284193876,
+   "delta_err_ms": 0.24870399999997517,
+   "delta_verdict": "PASS",
+   "paired_all": [
+    -111.16301866666663,
+    -111.18647466666664,
+    -111.26567466666665
+   ],
+   "paired_delta_ms": -111.18647466666664,
+   "rdram_highwater_bytes_B": 8126704
+  }
+ },
+ "frozen": "/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/heldout_pifast_v2_g5l2_prediction.json",
+ "index": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl",
+ "rounds_paired": 3
+}
