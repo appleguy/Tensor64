@@ -1,0 +1,62 @@
+{
+  "builds": {
+    "p1": {
+      "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_diag_v3/g5l2",
+      "case_ids": [
+        "ring_steady",
+        "p5_steady",
+        "p5_sd8_hold_steady",
+        "p5_sd8_sched_steady"
+      ],
+      "elf_sha256": "2c10111704799657dcfbcd3d2cc49e357ef4ea62703ff86f9330a9518da55e01",
+      "evidence_class": "HOST-BUILD, NOT MEASURED-PHYS",
+      "expected_sha256": "307802e330ef98b4f094f47ff904400eea57249ba3c2b8c18bb9bb8cf3a33dbb",
+      "host_route_lines": 0,
+      "host_stage_lines": 160,
+      "icache_alias_pass": true,
+      "icache_hotset_pass": true,
+      "oracle_4tokens_match_ring_and_p5": true,
+      "raw_host_diag_sha256": "2bfb43d0d9f2bae0fb04a24c6636d787cd09e1a4be41b7895c891612d3d9926c",
+      "rdram_estimated_bytes": 7274592,
+      "rom_bytes": 60997632,
+      "rom_sha256": "111824ba4b33160024c95ec97f5e3129c48ac3c95a3c2b7fa34beae1c787bf45",
+      "source_crc_header_sha256": "f0a002ca96988087ac42526715252d778ca19ea0250ca549f48238d2c3d70a96"
+    },
+    "p2": {
+      "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_diag_v3/g5l2",
+      "case_ids": [
+        "ring_steady",
+        "p5_steady",
+        "p5_sd8_hold_steady",
+        "p5_sd8_sched_steady"
+      ],
+      "elf_sha256": "347ff99e0cca078f008cff2b6d5eb00e0eec7c5ce0c57b074c0471e1b717e7b4",
+      "evidence_class": "HOST-BUILD, NOT MEASURED-PHYS",
+      "expected_sha256": "8c51f9bdcaf27812c27a7c268cd0ec21fa25ffda15b4403b45b4b7a926c7cda5",
+      "host_route_lines": 4,
+      "host_stage_lines": 160,
+      "icache_alias_pass": true,
+      "icache_hotset_pass": true,
+      "oracle_4tokens_match_ring_and_p5": true,
+      "raw_host_diag_sha256": "5fc48de01dd83f91bfe5c80095c1eb77d670fc4a969e84f38d1b6d19b4726e1b",
+      "rdram_estimated_bytes": 7479392,
+      "rom_bytes": 60997632,
+      "rom_sha256": "bd56dc7416a40ba4336734f539a7a0788c0ffcb937dd1f33a8f95641452a03ae",
+      "source_crc_header_sha256": "f0a002ca96988087ac42526715252d778ca19ea0250ca549f48238d2c3d70a96"
+    }
+  },
+  "did_not_touch_console": true,
+  "dma_crc": "for each pos124/125 layer0..9: KSEG1 physical slot shared+expert CRC compared with independent packed bank bytes CRC (zlib-compatible)",
+  "host_tests_passed": 43,
+  "no_physical_validation_claimed": true,
+  "polling_control": "ring_steady is first case, so it runs even if later p5_steady fails",
+  "production_builder_modified": false,
+  "production_rom_sha256_unchanged": {
+    "p1": "db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a",
+    "p2": "f0df2f4832a79de347a2dc857286dc9cce97be05ce90145553c286516243b348"
+  },
+  "samples": "pos124/125, physical layer0..9, loop0/1, stage0..3; 160 x CRC receipts per session",
+  "schema": "t64_a2_diag_host_build_receipts_v1",
+  "status": "host_only_complete",
+  "user_owns_console": true
+}
