@@ -90,15 +90,19 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## NOW #93 (03:1x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Goal (ae20 merge + t64_18, 232a phase 2, job C) items 1-4 DONE in session #93: SOL10 reviewed + merged 15256d0, results bab1ca2
-(sched -11.0/-11.5 ms vs hold MEASURED-PHYS), ledger 1be79ec, branch/worktree retired, ae20 tab Stop + `zd followup --close`;
-t64_18 graded + sent (msgs 5469cc9a wrx80-lead, af426878 zagent-lead); 232a phase 1 re-verified (9/9 sums, 23/23 tests, regen
-a90e5385 byte-identical, train-only fit) and phase 2 sent (turn 3, 03:08); job C sent (zd 20261022-030800-fbea, task 4a7496c).
-RUNNING: bg wait bvw3a336w (`tmp/t64-codesign/wait_232a_fbea.sh`: 232a turn-3 answer OR fbea result.json).
-NEXT: (1) on wake: review 232a's commits on agent/graphics-interleave (predictions sha a90e5385 committed before console?), send its
-next turn; review job C phase 1 (utilization ledger, SIM rows, tradeoffs, A2 patch) -> tradeoffs to owner (selector if a choice);
-(2) SIM recalibration owed: x5v6 phase model g4 RSP-callback phase (derive gap from PI completion + callback cadence; job start
-0.69-0.85 ms after L1 MEASURED-PHYS) + SD job -0.11/-0.18 ms; then a new frozen SIM for CDB3 g5l2 sched + real Engram (agy Gemini
-Flash or job C, not Claude/Codex until Fri 04:00); (3) before ANY push: `python3 scripts/sc64_reserve.py status` (chatgpt-graphics
-may hold the console); (4) #88 leftovers as in #91.
+## HANDOFF #94 (03:1x PDT 2026-10-22, self-clear at ~251k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal (ae20 merge + t64_18, 232a phase 2, job C) MET in session #93, proof in transcript: SOL10 reviewed + merged 15256d0, results
+bab1ca2 (sched -11.0/-11.5 ms vs hold MEASURED-PHYS), ledger 1be79ec, branch/worktree retired, ae20 tab Stop + closed; t64_18 graded +
+sent (wrx80-lead 5469cc9a, zagent-lead af426878); 232a phase 1 re-verified (9/9 sums, 23/23, regen a90e5385) + phase 2 sent; job C
+sent (zd 20261022-030800-fbea, task 4a7496c). 232a phase-2 milestone 1 REVIEWED OK: 6fd985e on agent/graphics-interleave (worktree
+/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-graphics-interleave-20261022), only codesign/graphics_interleave_v1/, SHA256SUMS
+byte-identical, a90e5385 in the message, 0 console. Turn 4 SENT 03:12 (probe ROM + VI-off flag + console), via detached
+`tmp/t64-codesign/wait_232a_fbea.sh` (pid 55105, nohup; out: 232a_turn4_followup.out).
+NEXT: (1) arm ONE bg wait on `state/zd/20261021-230704-232a/turn-4.result.md` OR `state/zd/20261022-030800-fbea/result.json`;
+on wake review 232a's new commits (new frozen predictions file committed before sessions for any case not in a90e5385? existing x5v6
+expected.json byte-identical?) and send its next turn; review job C phase 1 (utilization ledger, SIM rows, tradeoffs, A2 patch) ->
+tradeoffs to owner (selector if a choice). (2) SIM recalibration owed: x5v6 phase model g4 RSP-callback phase (derive the gap from PI
+completion + callback cadence; job start 0.69-0.85 ms after L1, MEASURED-PHYS) + SD job -0.11/-0.18 ms; then a new frozen SIM for
+CDB3 g5l2 sched + real Engram (agy Gemini Flash or job C; no Claude/Codex until Fri 2026-10-23 04:00). (3) Before ANY push:
+`python3 scripts/sc64_reserve.py status` (chatgpt-graphics may hold the console). (4) #88 leftovers as in #91. Next goal: write
+goals/t64-codesign.txt from NEXT (1)-(2) at restart (old goal met).
