@@ -3,7 +3,7 @@
 
 One timing metric: trace wall = mean of TOKEN_BEG periods 1-2 (score_sol10_v3_predictions_v1.session_metrics; the metric
 of the frozen bands and of the CDB3 base). SRAM ms/token is reported separately and never compared with the bands.
-Usage: score_a2_physical_v1.py --session P1:r1:<capture> ... [--out FILE]   (variants P1, P2, D)
+Usage: score_a2_physical_v1.py --session P1:r1:<capture> ... [--out FILE]   (variants P1, P2, D, P1G, P2G)
 """
 from __future__ import annotations
 
@@ -20,17 +20,23 @@ STRETCH = 8_357_228
 ROMS = {"P1": "db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a",
         # P2 = quantized-x FP32 router (cd04cb5). The raw-x P2 ROM 346d7760 failed strict (decode_mismatch) and is not scored.
         "P2": "f0df2f4832a79de347a2dc857286dc9cce97be05ce90145553c286516243b348",
-        "D": "fab2144e8a5d5e0dd15a8622c2c98569ec21674601e27f5a3077aca7c10faf4c"}
+        "D": "fab2144e8a5d5e0dd15a8622c2c98569ec21674601e27f5a3077aca7c10faf4c",
+        # c5c6746 --moe-gap: same weights/expected, group-4 layer 9 moved past the libdragon USB debug window (0x3800000):
+        "P1G": "55bc4288818002b843ec1851b15fccfeae02bc1100448b0c83e83e9b8d54b2f3",   # --moe-gap 4:4624512
+        "P2G": "100c0a3f2a7adb2529e97532aaf1f64961a5ced55e5a8cfc7b13890226e6b3ea"}   # --moe-gap 4:4624576
 # SIM, frozen 8dffd75 (A2 spec table; hold rows equal frozen_probes.json 4cfe72b)
 FROZEN = {("P1", "p5_steady"): (935.94, [934.97, 938.94]), ("P1", "p5_sd8_hold_steady"): (956.52, [955.32, 958.52]),
           ("P2", "p5_steady"): (939.51, [936.70, 945.08]), ("P2", "p5_sd8_hold_steady"): (958.90, [957.02, 962.61])}
+FROZEN.update({(v + "G", c): FROZEN[(v, c)] for v, c in list(FROZEN)})  # layout-only change: the frozen SIM is unchanged
 # SIM paired deltas on the hold case (frozen_probes sim_delta_vs_dense; P2-P1 = difference of the frozen points)
-DELTAS = {("P1", "D"): 2.56, ("P2", "D"): 4.94, ("P2", "P1"): 958.898 - 956.516}
+DELTAS = {("P1", "D"): 2.56, ("P2", "D"): 4.94, ("P2", "P1"): 958.898 - 956.516, ("P2G", "P1G"): 958.898 - 956.516}
 # Secondary SIM, frozen cd04cb5 06:53 PDT before the first quantized-P2 session: 8dffd75 P2 + uncalibrated 64-cycle x quantization
 # (codesign/a2_p2_quant_router_v1/p2_quant_router_sim_frozen_v1.json, sha256 c6666c09...). Reported beside, never instead of, FROZEN.
 SECONDARY = {("P2", "p5_sd8_hold_steady"): (959.247525, [957.023, 962.961525])}
+SECONDARY[("P2G", "p5_sd8_hold_steady")] = SECONDARY[("P2", "p5_sd8_hold_steady")]
 CASES = ("p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady")
-P2_BUILD = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_quant_r2/g5l2")  # host oracle routes
+A2 = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe")
+ROUTE_BUILDS = {"P2": A2 / "build_p2_quant_r2/g5l2", "P2G": A2 / "build_p2_gap_v2/g5l2"}  # host oracle routes
 
 
 def _route_rows(text: str, marker: str) -> list[tuple[dict, list[int], list[int]]]:
@@ -46,11 +52,12 @@ def _route_rows(text: str, marker: str) -> list[tuple[dict, list[int], list[int]
     return rows
 
 
-def route_check(capture: Path, build: Path) -> dict:
+def route_check(capture: Path, var: str) -> dict:
     """Guest T64BENCH,X5_A2_ROUTE vs host oracle HOST,X5_A2_ROUTE by (position, layer)."""
     import hashlib
-    if hashlib.sha256((build / "x5v6_g5l2.z64").read_bytes()).hexdigest() != ROMS["P2"]:
-        raise SystemExit(f"{build}: ROM is not P2 {ROMS['P2'][:12]}")
+    build = ROUTE_BUILDS[var]
+    if hashlib.sha256((build / "x5v6_g5l2.z64").read_bytes()).hexdigest() != ROMS[var]:
+        raise SystemExit(f"{build}: ROM is not {var} {ROMS[var][:12]}")
     host = {int(kv["pos"]): (r, m) for kv, r, m in
             _route_rows((build / "oracle" / "host_route_diagnostics.txt").read_text(), "HOST,X5_A2_ROUTE,")}
     guest = _route_rows((capture / "guest_usb.log").read_text(errors="replace"), "T64BENCH,X5_A2_ROUTE,")
@@ -75,8 +82,8 @@ def main() -> int:
             raise SystemExit(f"{cap}: ROM {m['rom_sha256'][:12]} is not {var}")
         strict = json.loads((Path(cap) / "strict.json").read_text())
         row = {"variant": var, "round": rnd, "capture": cap, "cases": {}}
-        if var == "P2":
-            row["route_check"] = route_check(Path(cap), P2_BUILD)
+        if var in ROUTE_BUILDS:
+            row["route_check"] = route_check(Path(cap), var)
         for c in CASES:
             mc = m["cases"][c]
             row["cases"][c] = {"trace_wall_ms": mc["wall_ms"], "sram_ms_per_token": strict["cases"][c]["ms_per_decoded_token"],
@@ -87,7 +94,7 @@ def main() -> int:
     out = {"schema": "t64_a2_physical_score_v1", "metric": "trace wall = mean TOKEN_BEG periods 1-2 (MEASURED-PHYS)",
            "frozen_source": "8dffd75 A2 spec table; codesign/couse_study_v1/frozen_probes.json (4cfe72b)",
            "sessions": sessions, "absolute": {}, "paired": {}, "per_variant": {}}
-    for var in ("P1", "P2", "D"):
+    for var in ROMS:
         rows = [s for s in sessions if s["variant"] == var]
         if not rows:
             continue
