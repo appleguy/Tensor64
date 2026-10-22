@@ -39,7 +39,17 @@ def test_all_previous_hardware_freezes_unchanged():
     assert max(regress_all_frozen().values())==0.
     d=Path(__file__).parent/"frozen"
     checks=(d/"SHA256SUMS").read_text().splitlines()
-    assert len(checks)==5
+    historical={
+      "heldout_a_stage_sched_prediction.json":"a7a81fe07c5545dcb93b4d0368d1625e4033f8492792b85827690c5a89146f99",
+      "heldout_b_g5l2_sched_prediction.json":"f5ebce13eca085fe9e5ec7a6a3868a8080ca7d564702cc288c215897d212287d",
+      "heldout_c_a2_router_prediction.json":"2bf8510edcc6fc3b7703f7f266c5b8e66ab0a8eb82461584fb54d02d47b2a86c",
+      "heldout_shape_g4l3_vs_g5l2_prediction.json":"ec9d0d89e8cb626cf8da954ae22a4ceefa425e4391832340d9063f8f3420cc5f",
+      "heldout_pifast_g5l2_prediction.json":None,
+    }
+    recorded={}
     for record in checks:
         sh,name=record.split()
         assert hashlib.sha256((d/name).read_bytes()).hexdigest()==sh
+        recorded[name]=sh
+    assert set(recorded)==set(historical)|{"heldout_pifast_v2_g5l2_prediction.json"}
+    assert all(recorded[name]==value for name,value in historical.items() if value)
