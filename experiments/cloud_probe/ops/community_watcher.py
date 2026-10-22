@@ -142,8 +142,10 @@ def summarize_stats():
               + (f"{min(p):6.2f} {statistics.median(p):6.2f} {max(p):6.2f}" if p else f"{'-':>6s} {'-':>6s} {'-':>6s}") + f"  {d['last'] or '-'}")
 
 
-def notify(msg: str):
+def notify(msg: str, dry: bool = False):
     """Wake the T64 training lead, t64-training (owner 10-21: a watcher that wakes me when a pod pops up). Guarded typing, never into an open owner draft."""
+    if dry:
+        return
     try:
         subprocess.run(["python3", str(PEER), "t64-training", "--message", "[watcher] " + msg, "--type-ok"], timeout=120, capture_output=True)
     except Exception as e:
@@ -364,9 +366,9 @@ def main():
             choice = (pick_cheapest(cat, CONN_CEILING) if a.connectivity else pick(cat, targets)) if st == 200 else None
             log(f"poll status={st} choice={choice}")
             if choice:
-                notify(f"creating a Community pod: {choice[0]} at ${choice[1]}/h (dry={a.dry_run})")
+                notify(f"creating a Community pod: {choice[0]} at ${choice[1]}/h", a.dry_run)
                 res = session(api, *choice, a.arms, a.dry_run, conn=a.connectivity)
-                notify(f"session ended: {res}")
+                notify(f"session ended: {res}", a.dry_run)
                 if a.connectivity and str(res).startswith("conn PASS"):
                     log("CONNECTIVITY PROVEN, stopping (see connectivity_log.jsonl)")
                     return
