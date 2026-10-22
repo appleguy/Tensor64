@@ -31,6 +31,7 @@ SPEND_FILE = STATE / "community_spend.json"
 LOG_FILE = STATE / "community_watcher.log"
 LAUNCH_LOG = STATE / "launch_log.jsonl"
 BAD_HOSTS = STATE / "bad_hosts.json"
+BAD_HOST_COOLDOWN_S = 900   # 10-22: every 4090 offer landed on 38.65.239.56; do not re-roll the same host every poll
 WORK = Path("/Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder")
 REPO_TAR = WORK / "repo.tar"
 DATA_DIR = WORK / "ladder_data_650m"
@@ -380,6 +381,9 @@ def main():
                 notify(f"creating a Community pod: {choice[0]} at ${choice[1]}/h", a.dry_run)
                 res = session(api, *choice, a.arms, a.dry_run, conn=a.connectivity)
                 notify(f"session ended: {res}", a.dry_run)
+                if str(res).startswith(("known bad host", "cuda init failed")) and not a.once:
+                    log(f"bad-host cooldown {BAD_HOST_COOLDOWN_S}s (the cheapest offer keeps landing on the same machine)")
+                    time.sleep(BAD_HOST_COOLDOWN_S)
                 if a.connectivity and str(res).startswith("conn PASS"):
                     log("CONNECTIVITY PROVEN, stopping (see connectivity_log.jsonl)")
                     return
