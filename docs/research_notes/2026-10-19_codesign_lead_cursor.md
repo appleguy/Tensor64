@@ -109,8 +109,8 @@ verdicts: delta <= 10% of measured, hold wall 1%, ctrl 0.5%). g4l3 is a sim test
 PI LEVER (#114): PWD<5 never tested; SC64 RTL says PWD=4/3 plausible (+14/+33% PI, ANALYTIC). Sweep probe task a2dddef -> agy Flash
 zd 20261022-120122-b2c7 in leased worktree agent/codesign-pisweep (24 h lease). Review its diff, run sets A/B/C under sc64_session, then if
 clean: x5v6 g5l2 build flag for PWD + frozen event-sim prediction -> console. One bg wait covers turn 4 OR b2c7.
-NEXT: (1) review turn 4 (frozen sha, file unchanged after freeze, P3/P3p traces not read before the freeze commit, tests, scorer),
-ledger. (2) Spec acceptance 5: one NEW placement predicted by the frozen event sim, then 3 console sessions (sc64_session, strict);
+DONE #114: held-out C PASS (ledger 661d99d); turn 5 (g4l3) SENT 12:07:49.
+NEXT: (1) review turn 5 freeze (generator checks, sha, frozen before any shape capture), then run captures/shape_batch_v1.py rotated x3. (2) Spec acceptance 5: one NEW placement predicted by the frozen event sim, then 3 console sessions (sc64_session, strict);
 pick the placement that tests the capacity question (e.g. SD job at a different stage, or a 3rd loop on one group) and freeze
 before building. (3) Then what-if sweeps toward the goal: event sim + ares RSP durations for unbuilt shapes (more loops per
 streamed group, MoE expert width, group count) -> Pareto rows -> next console proof. (4) Short-DMA BRAM idea (09:2x).
