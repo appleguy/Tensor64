@@ -2,7 +2,7 @@
 
 Updated 2026-10-05.
 
-Tensor64 CI follows the hardened pattern already used by `appleguy/z-archive`: private self-hosted runners, a dedicated non-admin runner identity, pinned GitHub Actions, fork-origin PR rejection, and platform-specific labels.
+Tensor64 CI follows the hardened pattern already used by `appleguy/zarchive`: private self-hosted runners, a dedicated non-admin runner identity, pinned GitHub Actions, fork-origin PR rejection, and platform-specific labels.
 
 ## Runner topology
 

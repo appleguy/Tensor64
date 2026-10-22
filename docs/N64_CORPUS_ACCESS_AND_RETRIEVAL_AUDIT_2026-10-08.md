@@ -47,7 +47,7 @@ The Tensor64 reference skill was updated in this increment to route to the expan
 
 ## z-archive fit and implementation plan
 
-Identity/access were established through the connected GitHub account: private [appleguy/z-archive](https://github.com/appleguy/z-archive). Its existing local checkout is `/Volumes/NVM/AI Coding Projects/z-archive`. A pre-existing modification in `crates/zarchive/src/zas/simulation_media.rs` was preserved.
+Identity/access were established through the connected GitHub account: private [appleguy/zarchive](https://github.com/appleguy/zarchive). Its existing local checkout is `/Volumes/NVM/AI Coding Projects/zarchive`. A pre-existing modification in `crates/zarchive/src/zas/simulation_media.rs` was preserved.
 
 Current Rust implementation provides catalog inventory/content hashing, FTS5 name/path search, enrichment text search, local PDFKit extraction, Apple Vision OCR, and Foundation Models descriptions. Durable content-bound ADR-030 records and rebuildable projections are a good match for corpus provenance. See `crates/zarchive/src/catalog/{search.rs,enrich.rs,records_index.rs}` and `docs/contracts/catalog.md`.
 
@@ -85,7 +85,7 @@ The corpus now has a linked `n64-corpus-retrieval` skill, a recorded metadata re
 
 The owner explicitly requires complete local mirroring of `https://n64.dev` and `https://n64brew.dev/wiki/`; the exact instruction is retained in corpus GOALS.md. A Luna agent owns the resumable capture/verification script and current-site crawl. Exhaustive wiki coverage remains unproven because robots blocks the normal all-page/all-file enumeration endpoints; current ordinary pages, file descriptions, embedded assets and dependency closure are being captured with explicit exclusions. Do not describe an in-progress crawl or bounded sitemap/link closure as a complete all-history wiki mirror.
 
-Validation: the offline z-archive workspace tests passed; focused importer/preferred-record tests passed after the final changes. Strict Clippy was run and failed on existing unchanged native_receipt/tape_session warnings. Concurrent tape/simulation edits were excluded from the commit. No corpus publication, private-source transfer, vector implementation, or verified cross-host service was performed. Local pilot commands and evidence are in `/Volumes/NVM/AI Coding Projects/z-archive/docs/N64-CORPUS-PILOT-2026-10-08.md`.
+Validation: the offline z-archive workspace tests passed; focused importer/preferred-record tests passed after the final changes. Strict Clippy was run and failed on existing unchanged native_receipt/tape_session warnings. Concurrent tape/simulation edits were excluded from the commit. No corpus publication, private-source transfer, vector implementation, or verified cross-host service was performed. Local pilot commands and evidence are in `/Volumes/NVM/AI Coding Projects/zarchive/docs/N64-CORPUS-PILOT-2026-10-08.md`.
 
 ## Website mirror checkpoint — verified 2026-10-09
 
