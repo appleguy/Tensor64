@@ -15,10 +15,13 @@
   static MoE dispatch; arms never mix eager and compiled.
 - Peak LR 2e-3, warmup 1,000 (250 in the 650M wave), WSD with cooldown 0.1 and min LR fraction 0.1; seed 1996 (1997 second).
 - INT4 QAT from 0.85 of the run with the padded-tile quantizer (64-wide tiles).
-- Optimizer: hybrid NorMuon (momentum 0.95, Nesterov; single-device port after zichongli5/NorMuon) on 2-D decay weights,
-  AdamW on embeddings, norms, Engram tables and gates. Open: routers and experts in the matrix group or not.
+- Optimizer: AdamW in EVERY long run so far (10B dense, A2 MoE and dense control, upcycle arms; run logs print
+  `optimizer=adamw`). Hybrid NorMuon (momentum 0.95, Nesterov; single-device port after zichongli5/NorMuon; 2-D decay weights,
+  AdamW for embeddings, norms, Engram tables and gates) was CONFIRMED better only at 650M tokens on CDB3 (Delta -0.0221 at
+  0.962x throughput, ledger L18e) and at 200M; it is untested at 3B+ tokens and with MoE. Open: routers and experts in the
+  matrix group or not (650M recipe: `--optimizer normuon --lr 2e-3 --muon-lr-mult 2.0`); whether the gain persists at 10B (a lever for goal A, not yet run).
 - Data mix (10B run): general 0.938 / simplewiki 0.017 / facts 0.045 so knowledge tokens equal the 2.8B wave's
-  (repeated facts hurt, L256); caps general 4.0, simplewiki 6, facts 6.5 epochs.
+  (repeated facts hurt, L256); caps general 4.0, simplewiki 6, facts 6.5 epochs. Actual 10B-run epochs (start print): general ~0.25 of 38.0B train tokens, simplewiki ~2.94, facts ~3.24.
 
 ## MoE (A2 shape)
 Shared FFN 704 + 10 experts x F640, top-1, capacity factor 2.0, router decided early from the previous token

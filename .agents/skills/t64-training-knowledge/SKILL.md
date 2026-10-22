@@ -16,7 +16,7 @@ REPORTED (literature), HYPOTHESIS. Numbers below are as of 2026-10-22 13:3x PDT;
 - MoE beats its equal-base dense control (-0.026..-0.034) but every MoE row so far ran on the 3-group base, so it lost to
   5-group CDB3. The equal-base CDB3-MoE vs CDB3 pair at 3B tokens (A2) is the decisive test; verdict pending.
 - Engram table size helps: 12x rows vs 1.5x rows -0.033 at 650M (one seed). Real Engram compute is hidden on the console.
-- NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput.
+- NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput (650M tokens only; every long run so far uses AdamW).
 - Active compute per token is about fixed; capacity grows through memory: experts in 64 MiB cart SDRAM, Engram on 512 MB SD.
 - Data: G2 train view 38.0B tokens; the 10B run sees general text 0.25 epochs, facts ~3.2, simplewiki ~2.9 epochs.
 - Instrument: fixed G2-val (seed 1996, n1024) general NLL via `experiments/t64_quality/val_rescore_g2_v1.py`; decision
