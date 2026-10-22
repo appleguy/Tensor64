@@ -1,5 +1,5 @@
 /* A2 P3 (opt-in X5V6_A2_ROUTER_DEFER): the x5v6_moe_routes() router split into
- * 128-element chunks so the ROM can run it inside its PI fence waits instead of
+ * X5V6_ROUTER_CHUNK-element chunks (default 128; --a2-router-chunk) so the ROM can run it inside its PI fence waits instead of
  * one ~11.9 ms block at group 0, loop 0, layer 0. Same weights, same quantized
  * input snapshot, same d order. Every product and partial sum is an exact FP32
  * integer / 16384 (x5v6_moe.h), so chunking cannot change a route or margin.
@@ -10,7 +10,10 @@
 #if !(X5V6_A2 && X5V6_MOE_ROUTER_GEMV && X5V6_MOE_E == 10)
 #error "X5V6_A2_ROUTER_DEFER needs the A2 FP32 router (X5V6_A2, X5V6_MOE_ROUTER_GEMV, X5V6_MOE_E=10)"
 #endif
+#ifndef X5V6_ROUTER_CHUNK
 #define X5V6_ROUTER_CHUNK 128u
+#endif
+_Static_assert(X5V6_ROUTER_CHUNK >= 32u && 512u % X5V6_ROUTER_CHUNK == 0u, "router chunk must divide 512");
 #define X5V6_ROUTER_CHUNKS_PER_TOKEN (2u * X5V6_G * X5V6_MOE_E * (512u / X5V6_ROUTER_CHUNK))
 
 typedef struct {

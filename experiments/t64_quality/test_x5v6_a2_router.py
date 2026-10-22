@@ -1,6 +1,8 @@
 """A2 512xE FP32 router safety tests. Host-only: no physical timing claims."""
 from __future__ import annotations
 import subprocess
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,8 +102,9 @@ int main(void) {
         assert outputs["O2"] == outputs["O2_floatstore"]
 
 
-def test_a2_router_defer_chunks_match_one_block(tmp_path: Path) -> None:
-    """A2 P3: 128-element chunks give the same routes and margins as x5v6_moe_routes(), with chunks interleaved
+@pytest.mark.parametrize("chunk", [32, 128])
+def test_a2_router_defer_chunks_match_one_block(tmp_path: Path, chunk: int) -> None:
+    """A2 P3: chunked router (128 = P3, 32 = granularity probe) give the same routes and margins as x5v6_moe_routes(), with chunks interleaved
     in arbitrary bursts (the ROM runs them inside PI fence waits), plus fail-closed begin."""
     src = tmp_path / "router_defer.c"
     src.write_text(r'''
@@ -158,7 +161,7 @@ int main(void) {
 ''')
     exe = tmp_path / "router_defer"
     subprocess.run(["cc", "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off",
-                    "-DX5V6_G=5", "-DX5V6_A2=1", "-DX5V6_MOE_E=10", "-DX5V6_MOE_ROUTER_GEMV=1",
+                    "-DX5V6_G=5", "-DX5V6_A2=1", "-DX5V6_MOE_E=10", "-DX5V6_MOE_ROUTER_GEMV=1", f"-DX5V6_ROUTER_CHUNK={chunk}u",
                     "-I" + str(ROOT / "benchmarks/n64/heldout_x5_v6"), str(src), "-lm", "-o", str(exe)], check=True)
     out = subprocess.run([str(exe)], check=True, text=True, capture_output=True).stdout
     assert "PASS compared=960" in out

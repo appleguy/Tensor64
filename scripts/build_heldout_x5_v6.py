@@ -472,7 +472,7 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
-              moe_router_gemv: bool = False, router_defer: bool = False) -> dict[str, Any]:
+              moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -532,7 +532,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if vi_off:
         hashes["x5v6_vi_off"] = "timed_decode_only_v1"
     if router_defer:
-        hashes["x5v6_a2_router_defer"] = "fence_wait_chunk128_v1"
+        hashes["x5v6_a2_router_defer"] = f"fence_wait_chunk{router_chunk}_v1"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
@@ -547,6 +547,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_A2=1")
     if router_defer:
         cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
+        if router_chunk != 128:  # chunk-size calibration probe; 128 keeps the P3 make line
+            cmd.insert(-1, f"X5V6_ROUTER_CHUNK={router_chunk}")
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -602,7 +604,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "schema": "tensor64-x5v6-build-v1", "ffn": f, "moe_e": moe_e, "moe_route_source": "prev_token_early" if moe_e else None,
         "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0, "moe_shared": moe_shared if moe_e else 0,
         "moe_expert": moe_expert if moe_e else 0, "moe_router_gemv": bool(moe_router_gemv),
-        **({"moe_router_schedule": "fence_wait_chunk128_v1 (deadline token_end)"} if router_defer else {}),
+        **({"moe_router_schedule": f"fence_wait_chunk{router_chunk}_v1 (deadline token_end)"} if router_defer else {}),
         "moe_cart_bytes": geometry["cart_core_bytes"] if moe_e else 0,
         "moe_sdram_bytes_used": len(image) if moe_e else 0, "moe_sdram_bytes_available": 64 * 1024 * 1024, "build": build, "groups": groups, "layers_per_group": 2,
         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
@@ -687,6 +689,8 @@ def main() -> None:
     ap.add_argument("--moe-router-gemv", action="store_true")
     ap.add_argument("--a2-router-defer", action="store_true",
                     help="A2 P3: run the router in 128-element chunks inside PI fence waits (needs --moe-e 10 --moe-router-gemv)")
+    ap.add_argument("--a2-router-chunk", type=int, choices=(32, 64, 128, 256, 512), default=128,
+                    help="A2 P3 router chunk length in elements (chunk-granularity calibration; needs --a2-router-defer)")
     ap.add_argument("--vi-off", action="store_true", help="opt-in CDB3 real g5l2 timed-token VI blanking; defaults OFF")
     ap.add_argument("--sd-stage-check", action="store_true",
                     help="opt-in stage-boundary SD service for dense CDB3 real Engram; defaults OFF")
@@ -713,6 +717,8 @@ def main() -> None:
         raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
     if a.a2_router_defer and not (a.moe_e == 10 and a.moe_router_gemv):
         raise ValueError("--a2-router-defer needs --moe-e 10 --moe-router-gemv")
+    if a.a2_router_chunk != 128 and not a.a2_router_defer:
+        raise ValueError("--a2-router-chunk needs --a2-router-defer")
     if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
         raise ValueError("legacy MoE-8/14 widths frozen at F672")
     if not a.allow_dirty:
@@ -734,7 +740,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
