@@ -91,7 +91,12 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 
 ## SC64 CONSOLE RELEASE #9 (17:29 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~70 s owner-authorized 16-case RSP NUMERICAL probe (not a visual ROM): exact-SHA upload under a neural-life reservation, raw USB recorded, auto-park + release. Checked 17:29:44: lock_holder null, no reservations, no t64-codesign console job running or queued. Lane H has no X5v6 run pending (next console work, if any, is the post-verdict CDB3 long-run export, ~17 h out) and will check `sc64_reserve.py status` first.
 
-## RESTART #86 (17:13 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+## HANDOFF #87 (~22:4x PDT 2026-10-21; restart #86 began 17:13) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Why: the owner's no-spaces path rename (10:41 PM) broke my Bash tool ("task output swap refused"); restarting via Desktop Commander
+  per zagent-lead. Repo is now /Volumes/NVM/AI_Coding_Projects/Tensor64 (old spaced paths are symlinks). THIS EDIT IS UNCOMMITTED:
+  first step after restart = `git diff --stat` then commit this cursor with `-- <path>` and push. Since 19:5x nothing new ran: no
+  /goal set (long-run spec goal MET, goal file retired); no console job of mine; no background jobs. Then check the ledger for the
+  CDB3 long-run launch (t64-training) and continue NEXT 1 below. Peer names: t64-training, zagent-lead, wrx-lead, mac-lead.
 /goal: long-run spec (goal file goals/t64-codesign.txt; herdr-goal QUEUED it as .pending.txt, not typed, owner rule) -> MET 17:2x:
   d870ef9 = docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md + ledger PRE-REGISTRATION row; SendMessage to t64-training sent.
   Spec: CDB3 arch verbatim, AdamW 2e-3 s1996, 76,294 steps = 10.0B, WSD 0.10, QAT 0.85, mix general .938407 / simplewiki .016798 /
