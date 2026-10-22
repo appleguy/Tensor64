@@ -1,0 +1,125 @@
+{
+ "schema": "t64-pi-timing-sweep-prediction-v1",
+ "frozen_at": "2026-10-22T12:15:44-07:00",
+ "label": "ANALYTIC (register arithmetic at 62.5 MHz; efficiency/overhead from MEASURED-PHYS PWD5 14.77 MB/s, 2026-10-14_trained_G3_PI_PWD5_physical_v1.md); error column HYPOTHESIS from SC64 RTL n64_pi.sv/memory_sdram.sv",
+ "efficiency_pwd5": 0.9453,
+ "fixed_overhead_ms_per_64KiB": 0.2428,
+ "rows": [
+  {
+   "lat": 5,
+   "pwd": 5,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 8,
+   "theoretical_MBps": 15.625,
+   "pred_MBps_proportional": 14.77,
+   "pred_MBps_fixed_overhead": 14.77,
+   "pred_ratio_vs_control": [
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "lat": 5,
+   "pwd": 4,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 7,
+   "theoretical_MBps": 17.857,
+   "pred_MBps_proportional": 16.88,
+   "pred_MBps_fixed_overhead": 16.75,
+   "pred_ratio_vs_control": [
+    1.134,
+    1.143
+   ]
+  },
+  {
+   "lat": 5,
+   "pwd": 3,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 6,
+   "theoretical_MBps": 20.833,
+   "pred_MBps_proportional": 19.69,
+   "pred_MBps_fixed_overhead": 19.34,
+   "pred_ratio_vs_control": [
+    1.309,
+    1.333
+   ]
+  },
+  {
+   "lat": 5,
+   "pwd": 2,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 5,
+   "theoretical_MBps": 25.0,
+   "pred_MBps_proportional": 23.63,
+   "pred_MBps_fixed_overhead": 22.88,
+   "pred_ratio_vs_control": [
+    1.549,
+    1.6
+   ]
+  },
+  {
+   "lat": 5,
+   "pwd": 1,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 4,
+   "theoretical_MBps": 31.25,
+   "pred_MBps_proportional": 29.54,
+   "pred_MBps_fixed_overhead": 28.01,
+   "pred_ratio_vs_control": [
+    1.896,
+    2.0
+   ]
+  },
+  {
+   "lat": 5,
+   "pwd": 5,
+   "pgs": 15,
+   "rls": 0,
+   "cycles_per_16bit_word": 7,
+   "theoretical_MBps": 17.857,
+   "pred_MBps_proportional": 16.88,
+   "pred_MBps_fixed_overhead": 16.75,
+   "pred_ratio_vs_control": [
+    1.134,
+    1.143
+   ]
+  },
+  {
+   "lat": 2,
+   "pwd": 3,
+   "pgs": 15,
+   "rls": 1,
+   "cycles_per_16bit_word": 6,
+   "theoretical_MBps": 20.833,
+   "pred_MBps_proportional": 19.69,
+   "pred_MBps_fixed_overhead": 19.34,
+   "pred_ratio_vs_control": [
+    1.309,
+    1.333
+   ]
+  }
+ ],
+ "error_hypotheses": {
+  "(5,4,15,1)": "0 bad words",
+  "(5,3,15,1)": "0 bad words",
+  "(5,2,15,1)": "marginal (SC64 2-FF /RD sync + registered dq ~40-50 ns vs 48 ns pulse)",
+  "(5,1,15,1)": "errors expected",
+  "(5,5,15,0)": "errors expected (16 ns /RD high < 2 FPGA clocks)",
+  "(2,3,15,1)": "possible first-word-per-page errors"
+ },
+ "primary_metric": "per-config MB/s ratio vs the in-session control (5,5,15,1); probe = 64 KiB raw DMAs, IRQs off, DFS payload",
+ "roms": {
+  "A": "f846fa19",
+  "B": "03c5d278",
+  "C": "fcb963ad"
+ },
+ "probe_commits": [
+  "2f52e90b",
+  "495d6020"
+ ]
+}
