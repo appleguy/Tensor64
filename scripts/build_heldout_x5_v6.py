@@ -33,6 +33,10 @@ CORE, N64 = base.CORE, base.N64
 OWN = "benchmarks/n64/heldout_x5_v6/"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
 SOURCE_REF = "8e73370"
+# Hot kernels that call lrintf per element (16 KiB direct-mapped I-cache): an overlap thrashes every element. P3 97d22ca
+# put t64_quantize_act's loop on lrintf's lines: +1.0 ms per pass (MEASURED-PHYS trace 20261022T170934Z_P3_r1 vs P2G).
+ICACHE_PAIRS = ["attention:lrintf", "t64_quantize_act:lrintf", "t64_norm_quant:lrintf", "t64_swiglu:lrintf",
+                "t64_kv_store:lrintf"]
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
              "x5v6_engram_real.h", "x5v6_moe.h", "x5v6_sd_bram_sched.h", "x5v6_sd_stage_gate.h", "test_x5v6_sd_bram_sched.c", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
              "test_x5v6_engram.c", "host_engram_oracle.c"]
@@ -256,7 +260,7 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
     return header, core.replace(old_tick, new_tick)
 
 
-def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False) -> dict[str, str]:
+def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
@@ -275,6 +279,10 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False) -> d
         data = (ROOT / OWN / "x5v6_router_defer.h").read_bytes()
         (source / CORE / "x5v6_router_defer.h").write_bytes(data)
         hashes[OWN + "x5v6_router_defer.h"] = w7.sha256(data)
+    if text_pad:  # staged only for --text-pad builds, so other build ids are unchanged
+        data = (ROOT / OWN / "x5v6_text_pad.c").read_bytes()
+        (source / CORE / "x5v6_text_pad.c").write_bytes(data)
+        hashes[OWN + "x5v6_text_pad.c"] = w7.sha256(data)
     if moe_e in (8, 14):
         legacy = (ROOT / OWN / "x5v6_moe_legacy.h").read_bytes()
         (source / CORE / "x5v6_moe.h").write_bytes(legacy)
@@ -472,7 +480,8 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
-              moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128) -> dict[str, Any]:
+              moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
+              text_pad: int = 0) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -497,7 +506,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
-    hashes.update(staged_source(source, moe_e, router_defer))
+    hashes.update(staged_source(source, moe_e, router_defer, text_pad))
     cdir = source / CORE
     (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
                                                       router_defer=router_defer))
@@ -533,6 +542,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_vi_off"] = "timed_decode_only_v1"
     if router_defer:
         hashes["x5v6_a2_router_defer"] = f"fence_wait_chunk{router_chunk}_v1"
+    if text_pad:
+        hashes["x5v6_text_pad"] = str(text_pad)
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
@@ -545,6 +556,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_VI_OFF=1")
     if moe_e == 10:
         cmd.insert(-1, "X5V6_A2=1")
+    if text_pad:
+        cmd.insert(-1, f"X5V6_TEXT_PAD={text_pad}")
     if router_defer:
         cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
         if router_chunk != 128:  # chunk-size calibration probe; 128 keeps the P3 make line
@@ -564,7 +577,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     final_rom, final_elf = out / f"x5v6_{build}.z64", out / f"x5v6_{build}.elf"
     shutil.copyfile(rom_path, final_rom); shutil.copyfile(elf_path, final_elf)
     alias = subprocess.run([sys.executable, str(ROOT / "scripts/check_icache_alias.py"), "--elf", str(final_elf),
-                            "--pair", "attention:lrintf", "--nm", str(inst / "bin/mips64-elf-nm")],
+                            *[a for p in ICACHE_PAIRS for a in ("--pair", p)], "--nm", str(inst / "bin/mips64-elf-nm")],
                            cwd=ROOT, capture_output=True, text=True)
     (out / "icache_alias_check.txt").write_text(alias.stdout + alias.stderr)
     if alias.returncode:
@@ -638,7 +651,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                                               f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
                                               f"-DX5V6_RDRAM_LIMIT={cfg['limit']}", f"-DX5V6_SD_BRAM={int(sd_bram)}"],
         "physical_upload_performed": False, "physical_measurement_taken": False,
-        "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf (icache_alias_check.txt)",
+        "alias_check": f"scripts/check_icache_alias.py --pair {' --pair '.join(ICACHE_PAIRS)} (icache_alias_check.txt)",
         "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
     }
     if stage_check:
@@ -650,6 +663,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         manifest["vi_off"] = {"enabled": True, "scope": "four_timed_tokens_only",
                               "model_pred_source": "codesign/graphics_interleave_v1/predictions_frozen_v1.json:cdb3_vi_blank_prediction",
                               "frozen_sim_sha256": "a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545"}
+    if text_pad:
+        manifest["text_pad_bytes"] = text_pad
     manifest["estimated_session_seconds"] = round(session_seconds(groups, loops, len(cases)), 1)
     manifest["estimated_session_seconds_kind"] = "ANALYTIC: 60 s boot/init + per case 15 s + 128 tokens x max(2G x 93.47 ms PI bound, 2GR x 50 ms) x 1.05"
     (out / "expected.json").write_text(json.dumps({"schema": "tensor64-x5v6-expected-v1", "ffn": f, "cases": expected,
@@ -689,6 +704,8 @@ def main() -> None:
     ap.add_argument("--moe-router-gemv", action="store_true")
     ap.add_argument("--a2-router-defer", action="store_true",
                     help="A2 P3: run the router in 128-element chunks inside PI fence waits (needs --moe-e 10 --moe-router-gemv)")
+    ap.add_argument("--text-pad", type=int, default=0, metavar="BYTES",
+                    help="opt-in I-cache layout pad linked between main.o and e2e_core.o (multiple of 32; 0 = none)")
     ap.add_argument("--a2-router-chunk", type=int, choices=(32, 64, 128, 256, 512), default=128,
                     help="A2 P3 router chunk length in elements (chunk-granularity calibration; needs --a2-router-defer)")
     ap.add_argument("--vi-off", action="store_true", help="opt-in CDB3 real g5l2 timed-token VI blanking; defaults OFF")
@@ -717,6 +734,8 @@ def main() -> None:
         raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
     if a.a2_router_defer and not (a.moe_e == 10 and a.moe_router_gemv):
         raise ValueError("--a2-router-defer needs --moe-e 10 --moe-router-gemv")
+    if a.text_pad < 0 or a.text_pad % 32 or a.text_pad > 65536:
+        raise ValueError("--text-pad must be a multiple of 32 in 0..65536")
     if a.a2_router_chunk != 128 and not a.a2_router_defer:
         raise ValueError("--a2-router-chunk needs --a2-router-defer")
     if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
@@ -740,7 +759,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

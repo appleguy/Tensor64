@@ -45,6 +45,14 @@ N64_ROM_TITLE = "T64 X5v6$(X5V6_TITLE_TAG) F$(X5V6_F) G$(X5V6_G)R$(X5V6_R)"
 X5V6_ENGRAM_FILES = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),engram_kv_fused.bin engram_norms.bin,engram_proj.bin)
 DFS_FILES = x5_resident.bin $(foreach g,$(shell seq 0 $(shell expr $(X5V6_G) - 1)),x5v6_core_$(g).bin) $(X5V6_ENGRAM_FILES) prompts.bin
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
+# Opt-in I-cache layout pad (x5v6_text_pad.c), linked right after main.o. No change to legacy builds.
+ifneq ($(X5V6_TEXT_PAD),)
+OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/x5v6_text_pad.o $(filter-out $(BUILD_DIR)/main.o,$(OBJS))
+LDFLAGS += --undefined=x5v6_text_pad
+$(BUILD_DIR)/x5v6_text_pad.o: $(SOURCE_DIR)/x5v6_text_pad.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DX5V6_TEXT_PAD=$(X5V6_TEXT_PAD) -c $< -o $@
+endif
 .PHONY: all
 all: e2e_decoder_v1.z64
 e2e_decoder_v1.z64: $(BUILD_DIR)/e2e_decoder_v1.elf $(BUILD_DIR)/e2e_decoder_v1.dfs
