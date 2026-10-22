@@ -9,6 +9,8 @@ X5V6_R ?= 2
 X5V6_ENGRAM_REAL ?= 0
 X5V6_MOE_E ?= 0
 X5V6_SD_BRAM ?= 0
+# Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
+X5V6_OPT ?=
 .DEFAULT_GOAL := all
 BUILD_DIR ?= obj
 PROJECT_ROOT ?= ../../..
@@ -19,7 +21,7 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=$(X5V6_F) -DE_LOOPS_CFG=4 -DX5V6_G=$(X5V6_G) -DX5V6_R=$(X5V6_R) -DX5V6_ENGRAM_REAL=$(X5V6_ENGRAM_REAL) -DX5V6_MOE_E=$(X5V6_MOE_E) -DX5V6_SD_BRAM=$(X5V6_SD_BRAM) -DX5V6_RDRAM_LIMIT=$(X5V6_RDRAM_LIMIT) -DW7_LATCH_IN_WINDOW_ERRORS=1
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
-N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
+N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off $(X5V6_OPT)
 X5V6_TITLE_TAG = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),R,)$(if $(filter-out 0,$(X5V6_MOE_E)),M$(X5V6_MOE_E),)
 N64_ROM_TITLE = "T64 X5v6$(X5V6_TITLE_TAG) F$(X5V6_F) G$(X5V6_G)R$(X5V6_R)"
 X5V6_ENGRAM_FILES = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),engram_kv_fused.bin engram_norms.bin,engram_proj.bin)

@@ -383,7 +383,7 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
 
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
-              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False) -> dict[str, Any]:
+              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "") -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -433,10 +433,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                  "n64_mk_sha256": w7.zhash(Path(inst_s) / "include/n64.mk")}
     env = dict(os.environ, N64_INST=inst_s)
     env["PATH"] = str(Path(inst_s) / "bin") + os.pathsep + env.get("PATH", "")
+    if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
+        hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -547,6 +549,7 @@ def main() -> None:
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
+    ap.add_argument("--opt", default="", help="extra ROM compiler flags appended last, e.g. '-O3' (default: none = -O2 build)")
     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
     a = ap.parse_args()
     if not a.allow_dirty:
@@ -568,7 +571,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
