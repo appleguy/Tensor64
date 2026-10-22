@@ -33,7 +33,7 @@ static bool select_expert(void *unused, e_model *m, void *vs, unsigned layer) {
     const uint8_t *p = moe_bank + 16 + ((size_t)layer * X5V6_MOE_E + e) * moe_record;
     size_t o = 0;
     for (unsigned i = 0; i < 3; ++i) {
-        unsigned rows = i < 2 ? E_F : E_D, cols = i < 2 ? E_D : E_F;
+        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
         e_mat *w = &m->moe_w[layer][i];
         w->rows = rows; w->cols = cols;
         o = align64(o);
@@ -50,7 +50,7 @@ static bool load_experts(const char *path, unsigned layers) {
         return false;
     size_t off = 0;
     for (unsigned i = 0; i < 3; ++i) {
-        unsigned rows = i < 2 ? E_F : E_D, cols = i < 2 ? E_D : E_F;
+        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
         off = align64(off) + (size_t)rows * cols / 2;
         off = align64(off) + (rows / 8) * ((cols + 63) / 64) * 2;
     }
@@ -72,6 +72,9 @@ int main(int argc, char **argv) {
     be.moe_select = select_expert;
 #else
     const e_backend be = e_cpu_backend;
+#endif
+#if X5V6_MOE_ROUTER_GEMV
+    x5v6_router_init();
 #endif
     e_state_reset(&s);
     const uint8_t *ids = prompts + 20; int token = 0;

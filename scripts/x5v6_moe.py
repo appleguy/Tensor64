@@ -76,6 +76,26 @@ def synth_experts(seed: int, layers: int, count: int) -> list[list[dict[str, byt
     return result
 
 
+def synth_experts_aligned(seed: int, layers: int, count: int, width: int) -> list[list[dict[str, bytes]]]:
+    """Exact full 64-column RSP tiles, no legacy F672 compaction/tail."""
+    if count < 1 or count > 32 or width < 64 or width % 64:
+        raise ValueError("expert count or width")
+    rng = np.random.default_rng(seed + 3001)
+    result = []
+    for _ in range(layers):
+        bank = []
+        for _ in range(count):
+            mats = {}
+            for name in FFN_MATS:
+                rows, cols = (width, 512) if name != "wd" else (512, width)
+                codes, scales = base.rand_mat(rng, rows, cols, 0.5 / np.sqrt(cols))
+                mats[name + ".codes"] = codes
+                mats[name + ".scales"] = scales
+            bank.append(mats)
+        result.append(bank)
+    return result
+
+
 def pack_expert(mats: Mapping[str, bytes]) -> bytes:
     record = bytearray()
     for name in FFN_MATS:
@@ -86,16 +106,16 @@ def pack_expert(mats: Mapping[str, bytes]) -> bytes:
     return bytes(record)
 
 
-def expert_size() -> int:
+def expert_size(width: int = F) -> int:
     o = 0
     for name in FFN_MATS:
-        rows, cols = (F, 512) if name != "wd" else (512, F)
+        rows, cols = (width, 512) if name != "wd" else (512, width)
         for size in (code_bytes(rows, cols), scale_bytes(rows, cols)):
             o = base.align(o) + size
     return base.align(o)
 
 
-def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int) -> bytes:
+def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:
     if len(bank) != 2 or shared_group[:8] != b"T64X5G02":
         raise ValueError("expected 2-layer shared group")
     result = bytearray(b"\0" * 64)
@@ -108,7 +128,7 @@ def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: i
         result.extend(shared_group[shared_off:shared_off + shared_len])
         exp_off = base.align(len(result))
         result.extend(b"\0" * (exp_off - len(result)))
-        exp_size = expert_size()
+        exp_size = expert_size(width)
         for mats in bank[local]:
             record = pack_expert(mats)
             if len(record) != exp_size:
@@ -118,17 +138,17 @@ def make_group(shared_group: bytes, bank: list[list[dict[str, bytes]]], count: i
     result[0:16] = MAGIC + struct.pack(">II", 2, count)
     for i, row in enumerate(fields):
         struct.pack_into(">IIII", result, 16 + i * 16, *row)
-    validate_group(bytes(result), count)
+    validate_group(bytes(result), count, width)
     return bytes(result)
 
 
-def validate_group(blob: bytes, count: int) -> list[dict[str, int]]:
+def validate_group(blob: bytes, count: int, width: int = F) -> list[dict[str, int]]:
     if blob[:8] != MAGIC or len(blob) < 64 or struct.unpack_from(">II", blob, 8) != (2, count):
         raise ValueError("bad MoE group header")
     result = []
     for l in range(2):
         off, n, eo, en = struct.unpack_from(">IIII", blob, 16 + 16 * l)
-        if (off | n | eo | en) & 63 or en != expert_size() or off < 64 or eo != off + n:
+        if (off | n | eo | en) & 63 or en != expert_size(width) or off < 64 or eo != off + n:
             raise ValueError("MoE layout alignment/size mismatch")
         if eo + count * en > len(blob):
             raise ValueError("expert pool exceeds group")
@@ -140,9 +160,11 @@ def validate_group(blob: bytes, count: int) -> list[dict[str, int]]:
     return result
 
 
-def make_oracle_bank(experts: list[list[dict[str, bytes]]], count: int) -> bytes:
+def make_oracle_bank(experts: list[list[dict[str, bytes]]], count: int, width: int = F) -> bytes:
     out = bytearray(ORACLE_MAGIC + struct.pack(">II", len(experts), count))
     for bank in experts:
         for expert in bank:
             out.extend(pack_expert(expert))
+    if expert_size(width) != len(pack_expert(experts[0][0])):
+        raise ValueError("expert oracle width mismatch")
     return bytes(out)

@@ -410,6 +410,10 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
         for (unsigned i = 0; i < 3; ++i) {
             e_mat *w = &m->moe_w[global_layer][i];
             w->rows = i < 2 ? E_F : E_D; w->cols = i < 2 ? E_D : E_F;
+#if X5V6_A2
+            w->rows = i < 2 ? X5V6_MOE_EXPERT : E_D;
+            w->cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+#endif
             e = expert + align64((size_t)(e - expert));
             w->codes = e; e += (size_t)w->rows * w->cols / 2;
             e = expert + align64((size_t)(e - expert));
@@ -1230,6 +1234,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
 #if X5V6_MOE_E
     stream.route_ready[0] = 1; /* fixed default for position 0 */
+#if X5V6_A2
+    x5v6_router_init(); /* before prefill/timed token; never lazy inside route */
+#endif
 #endif
     ring_init(&stream.ring);
     w7_chain_init(&chain, (uint32_t)stream.total_loads);

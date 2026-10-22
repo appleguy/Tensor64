@@ -210,20 +210,25 @@ def make_group_blob(sections: dict[str, bytes], group: int, loops: int) -> bytes
     return bytes(header + body)
 
 
-def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
+def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
+                    moe_shared: int = 672, moe_expert: int = 672) -> dict[str, Any]:
+    legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
     if moe_e:
-        set_ffn_width(704)  # generate complete source tiles before lossless 32-column compaction
+        set_ffn_width(704 if legacy_moe else moe_shared)
     v5 = base.generate_inputs(seed, prompts_path)            # uses base.MAT_SHAPE: set_ffn_width() first
     x5 = extend_sections(v5["sections"]["x5"], seed, groups, loops)
     layers = 2 * groups
     experts = None
     if moe_e:
-        x5 = moe.compact_shared(x5, layers)
-        set_ffn_width(672)
-        experts = moe.synth_experts(seed, layers, moe_e)
+        if legacy_moe:
+            x5 = moe.compact_shared(x5, layers)
+            set_ffn_width(672)
+            experts = moe.synth_experts(seed, layers, moe_e)
+        else:
+            experts = moe.synth_experts_aligned(seed, layers, moe_e, moe_expert)
     shared = [make_group_blob(x5, g, loops) for g in range(groups)]
-    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e) for g, blob in enumerate(shared)] if moe_e else shared
-    return {"moe_experts": moe.make_oracle_bank(experts, moe_e) if moe_e else None,
+    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert) for g, blob in enumerate(shared)] if moe_e else shared
+    return {"moe_experts": moe.make_oracle_bank(experts, moe_e, moe_expert) if moe_e else None,
             "x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
             "x5_cores": cores,
             "prompts": v5["prompts"], "prompt_ids": v5["prompt_ids"], "sections": x5}
@@ -275,13 +280,14 @@ def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
     return hashes
 
 
-def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0) -> Path:
+def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0,
+                   moe_expert: int = 672, moe_router_gemv: bool = False) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
+    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}",
                     "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
                    check=True, cwd=ROOT)
     return out
@@ -345,13 +351,13 @@ def write_expected_header(path: Path, expected: dict[str, list[dict[str, Any]]],
     return w7.sha256(data.encode())
 
 
-def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
+def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int = 0, moe_expert: int = 672) -> dict[str, Any]:
     layers = []
     for g in range(groups):
         blob = assets[f"x5v6_core_{g}.bin"]
         if moe_e:
             layers.extend((v["shared_off"], v["shared_bytes"] + v["expert_bytes"])
-                          for v in moe.validate_group(blob, moe_e))
+                          for v in moe.validate_group(blob, moe_e, moe_expert))
         else:
             layers.extend(struct.unpack_from(">II", blob, 16 + i * 8) for i in range(2))
     sizes = [length for _, length in layers]
@@ -382,7 +388,7 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
     return 60.0 + ncases * (128 * tok_ms * 1.05 / 1000.0 + 15.0)
 
 
-def staged_main_bytes(*, vi_off: bool) -> bytes:
+def staged_main_bytes(*, vi_off: bool, a2: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -392,6 +398,11 @@ def staged_main_bytes(*, vi_off: bool) -> bytes:
     raw=(ROOT / OWN / "x5v6_main.c").read_text()
     if vi_off:
         return raw.encode()
+    if not a2:
+        out_a2, n_a2 = re.subn(r"(?m)^#if X5V6_A2\n.*?^#endif\n", "", raw, flags=re.DOTALL|re.MULTILINE)
+        if n_a2 != 2:
+            raise ValueError(f"expected exactly two opt-in A2 regions, found {n_a2}")
+        raw=out_a2
     pat=r"(?m)^#if X5V6_VI_OFF\n.*?^#endif\n"
     out,n=re.subn(pat,"",raw,flags=re.DOTALL|re.MULTILINE)
     if n!=5:
@@ -404,8 +415,10 @@ def staged_main_bytes(*, vi_off: bool) -> bytes:
 
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
-              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "", vi_off: bool = False) -> dict[str, Any]:
-    groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
+              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
+              vi_off: bool = False, moe_shared: int = 672, moe_expert: int = 672,
+              moe_router_gemv: bool = False) -> dict[str, Any]:
+    groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
     if vi_off and (build != "g5l2" or not real or moe_e or sd_bram):
@@ -429,9 +442,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     hashes = dict(source_hashes)
     hashes.update(staged_source(source, moe_e))
     cdir = source / CORE
-    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off))
+    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
-    oracle = compile_oracle(source, work, f, groups, loops, moe_e)
+    oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
     expected = {}
     for case in cases:
@@ -463,9 +476,11 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
     if vi_off:
         cmd.insert(-1, "X5V6_VI_OFF=1")
+    if moe_e == 10:
+        cmd.insert(-1, "X5V6_A2=1")
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -492,11 +507,13 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if audit.returncode:
         raise RuntimeError("I-cache hot-set audit failed:\n" + audit.stdout + audit.stderr)
     layout = w7.find_asset_layout(bytes(image), assets)
-    geometry = layer_geometry(assets, groups, loops, moe_e)
+    geometry = layer_geometry(assets, groups, loops, moe_e, moe_expert)
     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
+    if moe_e and moe_router_gemv:
+        estimate += 2 * groups * moe_e * 512 * 4
     if estimate >= cfg["limit"]:
         raise ValueError(f"F{f} conservative live-asset/state estimate {estimate} exceeds RDRAM limit {cfg['limit']}")
     plan = {}
@@ -505,7 +522,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                       "pi_bytes": geometry["layer_bytes_sum_per_token"] * len(inputs["prompt_ids"]), "max_dma_in_flight": 1}
     manifest = {
         "schema": "tensor64-x5v6-build-v1", "ffn": f, "moe_e": moe_e, "moe_route_source": "prev_token_early" if moe_e else None,
-        "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0,
+        "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0, "moe_shared": moe_shared if moe_e else 0,
+        "moe_expert": moe_expert if moe_e else 0, "moe_router_gemv": bool(moe_router_gemv),
         "moe_cart_bytes": geometry["cart_core_bytes"] if moe_e else 0,
         "moe_sdram_bytes_used": len(image) if moe_e else 0, "moe_sdram_bytes_available": 64 * 1024 * 1024, "build": build, "groups": groups, "layers_per_group": 2,
         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
@@ -575,7 +593,10 @@ def main() -> None:
     ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
-    ap.add_argument("--moe-e", type=int, choices=(0, 8, 14), default=0, help="0=dense byte-identical expected; 8 or 14=synthetic top-1 MoE")
+    ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 14), default=0, help="0=dense; 8/14 legacy, 10=A2")
+    ap.add_argument("--moe-shared", type=int, default=672)
+    ap.add_argument("--moe-expert", type=int, default=672)
+    ap.add_argument("--moe-router-gemv", action="store_true")
     ap.add_argument("--vi-off", action="store_true", help="opt-in CDB3 real g5l2 timed-token VI blanking; defaults OFF")
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
@@ -584,6 +605,12 @@ def main() -> None:
     ap.add_argument("--opt", default="", help="extra ROM compiler flags appended last, e.g. '-O3' (default: none = -O2 build)")
     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
     a = ap.parse_args()
+    if a.moe_e == 10 and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
+        raise ValueError("MoE FFN widths must be positive multiples of 64")
+    if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):
+        raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
+    if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
+        raise ValueError("legacy MoE-8/14 widths frozen at F672")
     if not a.allow_dirty:
         dirty = subprocess.check_output(["git", "status", "--porcelain", "--", OWN] + SCRIPT_FILES, cwd=ROOT, text=True).strip()
         if dirty:
@@ -598,12 +625,12 @@ def main() -> None:
     builder_hashes = {"builder_script": w7.sha256(Path(__file__).read_bytes())}
     for rel in SCRIPT_FILES[1:]:
         builder_hashes[rel] = w7.sha256((ROOT / rel).read_bytes()) if (ROOT / rel).exists() else "absent"
-    set_ffn_width(FFN if not a.moe_e else 704)
+    set_ffn_width(FFN if not a.moe_e else (704 if a.moe_e in (8,14) else a.moe_shared))
     results = {}
     for b in a.builds:
         groups, loops = BUILDS[b]
-        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off)
+        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.moe_shared, a.moe_expert, a.moe_router_gemv)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

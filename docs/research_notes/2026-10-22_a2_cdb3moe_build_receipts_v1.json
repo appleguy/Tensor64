@@ -1,0 +1,132 @@
+{
+  "analytic_e11_image_bytes": 65951232,
+  "analytic_e11_margin_bytes": 1157632,
+  "analytic_image_e11_delta": 4953600,
+  "frozen_probe_commit": "4cfe72b",
+  "frozen_table_commit": "8dffd75",
+  "records": [
+    {
+      "evidence": "HOST-BUILD (NOT MEASURED-PHYS)",
+      "expected_sha256": "eb6aa14443b5c927ff858f7d3f4abce70e5ff32b57987e9312eb2c5aa54bf428",
+      "expert_record_bytes": 495360,
+      "experts": 10,
+      "ffn_expert": 640,
+      "ffn_shared": 704,
+      "four_token_host_oracle": "generated and PASS",
+      "geometry": {
+        "cart_core_bytes": 58369600,
+        "cpu_read_offset": 875136,
+        "layer_bytes": [
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688
+        ],
+        "layer_bytes_sum_per_token": 13786880,
+        "moe_e": 10,
+        "ring_bytes": 4136064,
+        "slot_bytes": 1378688,
+        "slot_rule": "load k = step*10 + group*2 + layer -> slot k%3; slot reusable after load k-3's last pass (loop 1) ends",
+        "slots": 3
+      },
+      "icache_alias_audit": "PASS",
+      "icache_hotset_audit": "PASS",
+      "max_pi_dma_in_flight_plan": 1,
+      "physical_sessions": 0,
+      "plan": {
+        "p5_sd8_hold_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        },
+        "p5_sd8_sched_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        },
+        "p5_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        }
+      },
+      "private_locator": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p1_v2/g5l2",
+      "rdram_build_estimate_bytes": 7274592,
+      "rdram_build_estimate_margin_bytes": 1082636,
+      "rdram_limit_bytes": 8357228,
+      "rom_bytes": 60997632,
+      "rom_sha256": "dad256bdf310c8cfc5ab8b37065dbb34da955c7fdda2595d03bd53fad178526b",
+      "router_fp32": false,
+      "variant": "P1 synthetic top1"
+    },
+    {
+      "evidence": "HOST-BUILD (NOT MEASURED-PHYS)",
+      "expected_sha256": "30ee436f0b4ee2cda75c6fa003e675eb1819e37f0c2260c20e3f075b6944acf8",
+      "expert_record_bytes": 495360,
+      "experts": 10,
+      "ffn_expert": 640,
+      "ffn_shared": 704,
+      "four_token_host_oracle": "generated and PASS",
+      "geometry": {
+        "cart_core_bytes": 58369600,
+        "cpu_read_offset": 875136,
+        "layer_bytes": [
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688,
+          1378688
+        ],
+        "layer_bytes_sum_per_token": 13786880,
+        "moe_e": 10,
+        "ring_bytes": 4136064,
+        "slot_bytes": 1378688,
+        "slot_rule": "load k = step*10 + group*2 + layer -> slot k%3; slot reusable after load k-3's last pass (loop 1) ends",
+        "slots": 3
+      },
+      "icache_alias_audit": "PASS",
+      "icache_hotset_audit": "PASS",
+      "max_pi_dma_in_flight_plan": 1,
+      "physical_sessions": 0,
+      "plan": {
+        "p5_sd8_hold_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        },
+        "p5_sd8_sched_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        },
+        "p5_steady": {
+          "max_dma_in_flight": 1,
+          "pi_bytes": 1764720640,
+          "transfers": 2560
+        }
+      },
+      "private_locator": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/build_p2_v2/g5l2",
+      "rdram_build_estimate_bytes": 7479392,
+      "rdram_build_estimate_margin_bytes": 877836,
+      "rdram_limit_bytes": 8357228,
+      "rom_bytes": 60997632,
+      "rom_sha256": "0904880435506fc91d1ab0c9fe0bb48cdd0f2973c80a5542a96b1714d51de83c",
+      "router_fp32": true,
+      "variant": "P2 FP32 router top1"
+    }
+  ],
+  "schema": "tensor64-a2-cdb3moe-prephysical-builds-v1",
+  "source_worktree": "agent/a2-cdb3moe",
+  "state": "prephysical-r3-blocked"
+}

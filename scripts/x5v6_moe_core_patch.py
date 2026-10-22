@@ -17,6 +17,12 @@ def patch(header: str, core: str) -> tuple[str, str]:
                          "    bool (*token_end)(void *ctx, e_model *model);\n"
                          "    bool (*moe_select)(void *ctx, e_model *model, void *state, unsigned layer);\n"
                          "    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);")
+    core = replace_one(core, '#include "e2e_core.h"',
+                       '#include "e2e_core.h"\n'
+                       '#if X5V6_MOE_E == 10 && X5V6_MOE_ROUTER_GEMV\n'
+                       'float x5v6_router_weight[2 * X5V6_G][X5V6_MOE_E][512];\n'
+                       'int x5v6_router_initialized;\n'
+                       '#endif')
     core = replace_one(core,
                        "sz[e + 1] != w->rows * w->cols / 256",
                        "sz[e + 1] != (w->rows / 8) * ((w->cols + 63) / 64) * 2")
@@ -35,7 +41,7 @@ def patch(header: str, core: str) -> tuple[str, str]:
             /* The next token's routes are derived from the first resident
              * (attention+shared FFN) pass, BEFORE its routed expert. */
             if (g == 0 && r == 0 && l == 0) {
-                x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next);
+                if (!x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next)) return -1;
                 if (be->moe_routes_ready)
                     be->moe_routes_ready(be->ctx, s->pos + 1u, s->moe_next, E_LAYERS);
             }
@@ -46,7 +52,7 @@ def patch(header: str, core: str) -> tuple[str, str]:
             const e_mat *EX = m->moe_w[layer];
             if (!gemv_with_quant(s, be, &EX[0], &s->quant, s->gate) ||
                 !gemv_with_quant(s, be, &EX[1], &s->quant, s->up)) return -1;
-            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, E_F, s->ff));
+            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));
             if (!linear(s, be, &EX[2], s->ff, s->down)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));"""
     core = replace_one(core, marker, extra)
