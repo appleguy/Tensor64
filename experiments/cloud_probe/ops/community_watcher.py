@@ -110,6 +110,46 @@ class Api:
         return self.call("DELETE", f"/pods/{pid}")
 
 
+STATS = STATE / "price_stats.jsonl"
+PEER = Path("/Volumes/NVM/AI Coding Projects/z-agent/ops/fleet/zagent_peer.py")
+STATS_MIN_GB = 16           # owner 10-21 20:0x: keep statistics on good prices and every GPU of interest (>= 16 GB, Community-capable)
+
+
+def record_stats(cat: dict):
+    """One JSONL line per catalog poll: {gpu id: [availability, community $/h, community maxCount]} for GPUs of interest."""
+    g = {x["id"]: [x.get("availability"), x["price"]["community"], x["maxCount"]["community"]]
+         for x in cat.get("gpus", []) if x.get("community") and x.get("memory", 0) >= STATS_MIN_GB and x.get("id") != "unknown"}
+    with open(STATS, "a") as f:
+        f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "gpus": g}) + "\n")
+
+
+def summarize_stats():
+    """Per GPU: polls, % of polls in stock (availability not NONE), price min/median/max seen while in stock, last time in stock."""
+    import statistics
+    rows = [json.loads(l) for l in open(STATS)] if STATS.exists() else []
+    per = {}
+    for r in rows:
+        for gid, (av, price, _mx) in r["gpus"].items():
+            d = per.setdefault(gid, {"n": 0, "in": 0, "p": [], "last": None})
+            d["n"] += 1
+            if av not in (None, "NONE"):
+                d["in"] += 1; d["p"].append(price); d["last"] = r["ts"]
+    print(f"{len(rows)} polls in {STATS}")
+    print(f"{'gpu':58s} {'polls':>5s} {'%stock':>6s} {'min':>6s} {'med':>6s} {'max':>6s}  last in stock")
+    for gid, d in sorted(per.items(), key=lambda kv: -kv[1]["in"] / kv[1]["n"]):
+        p = d["p"]
+        print(f"{gid[:58]:58s} {d['n']:5d} {100 * d['in'] / d['n']:5.1f}% "
+              + (f"{min(p):6.2f} {statistics.median(p):6.2f} {max(p):6.2f}" if p else f"{'-':>6s} {'-':>6s} {'-':>6s}") + f"  {d['last'] or '-'}")
+
+
+def notify(msg: str):
+    """Wake the T64 Lead (owner 10-21: a watcher that wakes me when a pod pops up). Guarded typing, never into an open owner draft."""
+    try:
+        subprocess.run(["python3", str(PEER), "t64-lead", "--message", "[watcher] " + msg, "--type-ok"], timeout=120, capture_output=True)
+    except Exception as e:
+        log(f"notify failed: {e}")
+
+
 def pick(cat: dict, targets: list[str]):
     """First target in stock at or below its ceiling with a CUDA >= 12.8 host. Returns (gpu_id, price, cuda_list) or None."""
     by_id = {g["id"]: g for g in cat.get("gpus", [])}
@@ -297,7 +337,10 @@ def main():
     ap.add_argument("--arms", default="X0_ctrl_s1996", help="ladder arms to run after the gate ('' = probe only)")
     ap.add_argument("--connectivity", action="store_true",
                     help="owner 10-21: take the cheapest Community GPU <= $0.70/h, prove direct ssh + hashed scp both ways, delete, exit on PASS; $3 cap")
+    ap.add_argument("--summary", action="store_true", help="print price/stock statistics from price_stats.jsonl and exit (no key needed)")
     a = ap.parse_args()
+    if a.summary:
+        return summarize_stats()
     if not KEY_FILE.exists():
         sys.exit(f"no key at {KEY_FILE}: the owner places a restricted key there (pods r/w, catalog r, billing r)")
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -316,10 +359,14 @@ def main():
             log(f"pod already exists {[p['id'] for p in pods['pods']]}: one pod at a time, skipping")
         else:
             st, cat = api.catalog()
+            if st == 200:
+                record_stats(cat)
             choice = (pick_cheapest(cat, CONN_CEILING) if a.connectivity else pick(cat, targets)) if st == 200 else None
             log(f"poll status={st} choice={choice}")
             if choice:
+                notify(f"creating a Community pod: {choice[0]} at ${choice[1]}/h (dry={a.dry_run})")
                 res = session(api, *choice, a.arms, a.dry_run, conn=a.connectivity)
+                notify(f"session ended: {res}")
                 if a.connectivity and str(res).startswith("conn PASS"):
                     log("CONNECTIVITY PROVEN, stopping (see connectivity_log.jsonl)")
                     return
