@@ -32,6 +32,8 @@ MEASURED-PHYS = strict-PASS console captures (SC64 + N64 + Expansion Pak); ANALY
   machines. ares runs CPU and RSP on one emulated timeline, so its own trace gives the ares side with no run-to-submit alignment.
   (Aligning profiler runs to submits does not work: the run stream has 160 runs/token for 161 submits, and blocks before the last
   token do not line up.)
+- Freeze evidence: f9394fa committed only SHA256SUMS (a directory pathspec skips new files); the prediction JSON
+  (sha256 240011b6..., mtime 11:41:30) matches that committed hash and was committed afterwards unchanged.
 - Tools: `codesign/ares_rsp_profiler/compare_x5v6_rsp_v1.py` (calibration), `score_rsp_prediction_v1.py` (held-out score),
   frozen files under `codesign/ares_rsp_profiler/frozen/` (SHA256SUMS).
 
