@@ -32,8 +32,8 @@ def _parts(program):
     return result
 
 def generate(calibration:Calibration,groups:int,loops:int):
-    if not (1<=groups<=5 and 1<=loops<=4):
-        raise ResimError("shape outside template-calibrated range G<=5 and R<=4")
+    if not (1<=groups<=6 and 1<=loops<=4):
+        raise ResimError("shape outside template-calibrated range G<=6 and R<=4")
     if len(calibration.program)==0:raise ResimError("no calibration program")
     if groups==5 and loops==2:
         # Generate from templates too; this conditional is NOT a fast path.
@@ -49,7 +49,12 @@ def generate(calibration:Calibration,groups:int,loops:int):
         passages=[(g,r,l) for g in range(groups) for r in range(loops) for l in range(2)]
         seq=list(prefix)
         for pos,(g,r,l) in enumerate(passages):
-            template_idx=g*4+min(r,1)*2+l
+            # For G6, source emits five generic middle groups and one
+            # token-final group. The g5l2 reference's group 4 is
+            # token-final, group 3 is generic. This is structural
+            # extrapolation from the unchanged group-loop source rules.
+            template_group=(4 if g==groups-1 and groups>=5 else min(g,3))
+            template_idx=template_group*4+min(r,1)*2+l
             # First-loop pass: same source code and op kinds, 2nd & subsequent
             # loop never reloads weights / key,val GEMV branch r==0.
             seq+=bodies[template_idx]
@@ -63,6 +68,10 @@ def generate(calibration:Calibration,groups:int,loops:int):
                     bi=g*4+1   # previous loop last -> next loop first
                 else:
                     bi=g*4+2   # within subsequent loop
+                # The middle-group bridge is identical to group 3,
+                # whereas group 4 in the g5l2 reference is last.
+                if groups>=6 and bi>=16:
+                    bi=(16 if g==groups-1 else 12)+(bi%4)
                 seq+=bridges[bi]
         seq+=tail
         for x in seq:
@@ -105,7 +114,13 @@ def generate(calibration:Calibration,groups:int,loops:int):
         raise ResimError("shape fences not equal token loads")
     if sum(z.kind=="PASS_BEG" for z in out)!=4*2*groups*loops:
         raise ResimError("shape passes count wrong")
-    c=replace(calibration,program=out,rsp_ticks=rsp_times)
+    # Transfer extra G6 load geometry by same layer index: expert
+    # record sizes and DMA strobe count have no group-index dependence.
+    pi_ticks=dict(calibration.pi_ticks)
+    if groups==6:
+        pi_ticks[10]=pi_ticks[8]
+        pi_ticks[11]=pi_ticks[9]
+    c=replace(calibration,program=out,rsp_ticks=rsp_times,pi_ticks=pi_ticks)
     return c
 
 def signature(program):
