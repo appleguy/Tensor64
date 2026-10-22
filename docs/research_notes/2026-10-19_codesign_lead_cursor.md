@@ -4,7 +4,7 @@
 Herdr name `t64-codesign`; title "T64 Co-design Lead: model research + N64 co-design"; Claude Code Opus 5.5 xhigh.
 Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Tracker: `2026-10-19_capacity_maximization_plan_v1.md`
 (Q tracker Q1-Q8 + W1/W2/W4 are mine). Decisions: `ULTRA_DECISION_LEDGER.md` (append, dated, PDT).
-Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Budget 40 KB: `python3 "/Volumes/NVM/AI Coding Projects/z-agent/ops/fleet/cursor_compact.py" check <this file>`; new handoff = rename the previous one or mark it `<!-- archive -->`.
+Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Budget 40 KB: `python3 "/Volumes/NVM/AI Coding Projects/zagent/ops/fleet/cursor_compact.py" check <this file>`; new handoff = rename the previous one or mark it `<!-- archive -->`.
 
 ## GOAL BLOCK (from charter 2026-10-19 ~15:50; edited only by the z-agent/T64 Lead on priority change, lane completion or weekly review)
 - **Outcome:** answer the owner's capacity question with evidence: the largest, most capable N64-native model inside 1.0-1.5 tok/s
@@ -82,26 +82,31 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | ~16:2x 10-21 (relayed verbatim by z-agent-lead) | "Don't worry about grading every response from ChatGPT, let's do that in a later pass. Leads dispatching to ChatGPT can give you periodic feedback on how useful they are finding the output. The latest BRAM effort from Tensor64 looks very substantive." | this row; z-agent docs/CHATGPT_CHANNEL_POLICY.md cb8020b | STANDING: no per-result grade; send z-agent-lead a short usefulness note by class every so often (first sent 16:2x: repo-work very useful, writeup useful, driver turn-timeout bug) |
 
+## COMPILE STATUS (owner 8:4x PM 10-21 via zagent-lead: "Ensure we are using torch compile and any other compilation improvements for Qwen and ALL other workloads")
+- N64 ROMs (CPU C, libdragon mips64 gcc): YES -O2 -march=vr4300 -mtune=vr4300, -ffunction/data-sections + --gc-sections; fast-math OFF on purpose (bit-exact). -O3 tried 19:5x (bc6ba00 adds `--opt`/X5V6_OPT, default unchanged): the build FAILS the I-cache alias guard (attention grows from 2,368 to 2,988 B at 0x80020000 and overlaps lrintf's lines 67-74 in the 16 KB direct-mapped I-cache), so not free; and CDB3 is PI-bound (PI ~934 of 951 ms, CPU+RSP ~820 ms hidden), so CPU codegen cannot lower ms/token anyway. LTO not tried (libdragon links via ld with a custom n64.ld). No console A/B: nothing free to adopt.
+- RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
+- GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
+
 ## SC64 CONSOLE RELEASE #10 (17:32 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for two bounded ~40 s V18 128x120 physical timing/VI sessions (CPU-only five-band, then RSP five-band), each separately reserved (neural-life), exact SHA, raw evidence, auto-park + release. Release #9 ended clean 17:31:36 (16/16 exact RSP tiles). Checked 17:32:27: lock null, no reservations, no t64-codesign console job running or queued; Lane H has nothing pending.
 
 ## SC64 CONSOLE RELEASE #9 (17:29 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~70 s owner-authorized 16-case RSP NUMERICAL probe (not a visual ROM): exact-SHA upload under a neural-life reservation, raw USB recorded, auto-park + release. Checked 17:29:44: lock_holder null, no reservations, no t64-codesign console job running or queued. Lane H has no X5v6 run pending (next console work, if any, is the post-verdict CDB3 long-run export, ~17 h out) and will check `sc64_reserve.py status` first.
 
 ## RESTART #86 (17:13 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: long-run spec (goal file goals/t64-codesign.txt; herdr-goal QUEUED it as .pending.txt, not typed, owner rule) -> MET 17:2x:
-  d870ef9 = docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md + ledger PRE-REGISTRATION row; SendMessage to t64-lead sent.
+  d870ef9 = docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md + ledger PRE-REGISTRATION row; SendMessage to t64-training sent.
   Spec: CDB3 arch verbatim, AdamW 2e-3 s1996, 76,294 steps = 10.0B, WSD 0.10, QAT 0.85, mix general .938407 / simplewiki .016798 /
   facts .044795 (2.8B-wave absolute knowledge tokens; trainer hard-fails above family caps), extra ckpts 21360/42720/68664, save dir
   off T: (31.7 GB free vs 25 GiB floor; ~25 GB needed; E: 711 / F: 2,518 GB free), ~17 h. Prediction 2.86 [2.81, 2.93] ANALYTIC;
   ADOPT iff Delta vs 3.0990 <= -0.0158 + no non-finite + MC600 not worse. Post-verdict mine: export final.pt via g5l2 + strict console.
-Cursor compacted 19:3x (z-agent-lead peer, owner 7:2x PM "Shrink restart reads"): old handoffs, the in-cursor LOG and closed ask rows
+Cursor compacted 19:3x (zagent-lead peer, owner 7:2x PM "Shrink restart reads"): old handoffs, the in-cursor LOG and closed ask rows
   live verbatim in archive/ (never read it at restart). Log is now docs/research_notes/2026-10-19_codesign_lead_log.md (tail -n 40).
   The NEXT list below consolidates every still-open item from handoffs #75/#77/#79/#83/#85 (their R-P3, RDRAM map, t64_20 prompt,
   BRAM and MoE items are done).
 NEXT (order; quota brake until Fri 2026-10-23 04:00 PDT: no zd/Codex/ChatGPT dispatch; O-058: no Claude workers without owner OK):
   1. Score GLM/DS answers vs frozen grading files (docs/research_notes/glm_ds_prompts_20261021/): t64_19 (DS; FPGA spare + cart-side
      SIM, prompt 4da0632; H5 grades vs the BRAM note 0eb5a87) and t64_20 GLM Flash re-run (cap 32k, running 17:3x in fleet wD:t25).
-  2. fresh3 t64_16 + t64_18 scoring (answers .../full-batch-bench-20261019/answers_fresh3_20261021/) -> one table to glm-lead +
-     z-agent-lead (owner ~10:5x 10-21 "NEW, useful work" comparison).
+  2. fresh3 t64_16 + t64_18 scoring (answers .../full-batch-bench-20261019/answers_fresh3_20261021/) -> one table to wrx-lead +
+     zagent-lead (owner ~10:5x 10-21 "NEW, useful work" comparison).
   3. SIM recalibration: codesign/tools/recalibrated_simulator_v2.py:265 serial engram_ms 8.070 -> compute-lane 6.68 ms (SOL11
      48f07b0, hidden when PI-bound); update pinned test test_capacity_candidates_v1.py:162 + backlog "+~23 ms" anchors; add the BRAM
      lesson (an outstanding SD read stretches a long PI DMA 93.35 -> 171.2 ms, 0eb5a87); ledger row.
@@ -110,7 +115,7 @@ NEXT (order; quota brake until Fri 2026-10-23 04:00 PDT: no zd/Codex/ChatGPT dis
      SIM RDRAM-contention model for those loads + a calibration probe; t64_20 answers feed it. Console use OK (standing rule).
   6. Owner 12:1x 10-21 "think harder ... fully utilize SDRAM, PI bus, CPU and RSP ... Run simulator": SIM co-utilization sweep ->
      report intrinsic tradeoffs (CDB3 is PI-bound at 952 ms; MoE lost twice on GPU) + a new backlog row if one wins.
-  7. Owner 12:3x combined GPU design: t64-lead runs DMA_FF factor rows (C4 base) -> read verdicts in the ledger; factor wins go to the
+  7. Owner 12:3x combined GPU design: t64-training runs DMA_FF factor rows (C4 base) -> read verdicts in the ledger; factor wins go to the
      next long run (spec rule), never restart the CDB3 long run.
   8. Status review of the remaining 10-19/10-20 OPEN / IN PROGRESS ask rows (statuses are stale): close each with evidence or re-plan.
   9. After the CDB3 long-run verdict (~17 h after launch): if ADOPT, export final.pt via the g5l2 build + strict console check.
