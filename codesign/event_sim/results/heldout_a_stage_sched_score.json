@@ -1,0 +1,263 @@
+{
+  "absolute_prediction_error_ms_token": 0.019882666666831028,
+  "frozen_commit": "289915525841cf80602b56d6d026a5f6cc58ed80",
+  "frozen_commit_time_pacific": "2026-10-22T11:16:19-07:00",
+  "frozen_sha256": "a7a81fe07c5545dcb93b4d0368d1625e4033f8492792b85827690c5a89146f99",
+  "frozen_sim_delta_ms_token": -7.9963200000000825,
+  "frozen_sim_empirical_band_ms_token": [
+    -8.230762666666578,
+    -7.7750186666667105
+  ],
+  "heldout_phys_median_delta_ms_token": -7.9764373333332514,
+  "label": "MEASURED-PHYS HELD-OUT A scored after frozen SIM commit",
+  "method": "Physical medians across six steady token intervals; two periods 1->2 and 2->3 per strict-PASS session. Individual median differences need not add due to independent medians.",
+  "per_session": [
+    {
+      "capture_sha256": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv",
+          "sha256": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_sched_steady.csv",
+          "sha256": "ea0a21150184f320a2f1f98d2e69199a0eb926bf350626bdd38c31fb638c2e89"
+        }
+      },
+      "hold_ms_token": 951.18112,
+      "physical_token_details": {
+        "hold": {
+          "steady_ms_token": 951.18112,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 113.80061866666667,
+              "load_index_2_pi_issue_relative_ms": 47.69764266666667,
+              "rsp_wait_sum_ms": 470.62820266666665,
+              "sd_begin_relative_ms": 41.04661333333333,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 113.46890666666667,
+              "load_index_2_pi_issue_relative_ms": 47.876544,
+              "rsp_wait_sum_ms": 470.62013866666666,
+              "sd_begin_relative_ms": 41.072576,
+              "token": 2
+            }
+          ]
+        },
+        "sched": {
+          "steady_ms_token": 943.240416,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 105.996864,
+              "load_index_2_pi_issue_relative_ms": 36.887936,
+              "rsp_wait_sum_ms": 470.638912,
+              "sd_begin_relative_ms": 30.16590933333333,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 105.47675733333334,
+              "load_index_2_pi_issue_relative_ms": 36.840576,
+              "rsp_wait_sum_ms": 470.64733866666666,
+              "sd_begin_relative_ms": 30.113749333333335,
+              "token": 2
+            }
+          ]
+        }
+      },
+      "sched_minus_hold_ms_token": -7.940703999999982,
+      "sched_ms_token": 943.240416,
+      "session": "20261022T155408Z_g5l2_stage_s1",
+      "strict_phys_capture": true
+    },
+    {
+      "capture_sha256": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv",
+          "sha256": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_sched_steady.csv",
+          "sha256": "c6259854770e14122306f0d2974498047b4e7c28d5e00a141f5dea1489ffd378"
+        }
+      },
+      "hold_ms_token": 951.2230826666666,
+      "physical_token_details": {
+        "hold": {
+          "steady_ms_token": 951.2230826666666,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 113.907648,
+              "load_index_2_pi_issue_relative_ms": 47.72904533333333,
+              "rsp_wait_sum_ms": 470.6111573333333,
+              "sd_begin_relative_ms": 41.059370666666666,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 113.578304,
+              "load_index_2_pi_issue_relative_ms": 47.812693333333335,
+              "rsp_wait_sum_ms": 470.6455466666667,
+              "sd_begin_relative_ms": 41.08832,
+              "token": 2
+            }
+          ]
+        },
+        "sched": {
+          "steady_ms_token": 943.237792,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 105.91240533333334,
+              "load_index_2_pi_issue_relative_ms": 36.86071466666667,
+              "rsp_wait_sum_ms": 470.60900266666664,
+              "sd_begin_relative_ms": 30.170709333333335,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 105.46766933333333,
+              "load_index_2_pi_issue_relative_ms": 36.89629866666667,
+              "rsp_wait_sum_ms": 470.65418666666665,
+              "sd_begin_relative_ms": 30.152405333333334,
+              "token": 2
+            }
+          ]
+        }
+      },
+      "sched_minus_hold_ms_token": -7.985290666666629,
+      "sched_ms_token": 943.237792,
+      "session": "20261022T160240Z_g5l2_stage_s2_attempt1",
+      "strict_phys_capture": true
+    },
+    {
+      "capture_sha256": {
+        "hold": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv",
+          "sha256": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0"
+        },
+        "sched": {
+          "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_sched_steady.csv",
+          "sha256": "846cd24b9acd74d7f3d412e1fc96c1fb6f5895c0b50e69376aabfb4a5fa16653"
+        }
+      },
+      "hold_ms_token": 951.1657173333333,
+      "physical_token_details": {
+        "hold": {
+          "steady_ms_token": 951.1657173333333,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 113.76443733333333,
+              "load_index_2_pi_issue_relative_ms": 47.74385066666667,
+              "rsp_wait_sum_ms": 470.6968533333333,
+              "sd_begin_relative_ms": 41.036032,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 113.398208,
+              "load_index_2_pi_issue_relative_ms": 47.794666666666664,
+              "rsp_wait_sum_ms": 470.626048,
+              "sd_begin_relative_ms": 41.05787733333333,
+              "token": 2
+            }
+          ]
+        },
+        "sched": {
+          "steady_ms_token": 943.18928,
+          "steady_token_details": [
+            {
+              "fence_wait_sum_ms": 105.68706133333333,
+              "load_index_2_pi_issue_relative_ms": 36.391296,
+              "rsp_wait_sum_ms": 470.633472,
+              "sd_begin_relative_ms": 29.720213333333334,
+              "token": 1
+            },
+            {
+              "fence_wait_sum_ms": 105.47605333333334,
+              "load_index_2_pi_issue_relative_ms": 36.94289066666666,
+              "rsp_wait_sum_ms": 470.6473813333333,
+              "sd_begin_relative_ms": 30.124245333333334,
+              "token": 2
+            }
+          ]
+        }
+      },
+      "sched_minus_hold_ms_token": -7.9764373333332514,
+      "sched_ms_token": 943.18928,
+      "session": "20261022T161111Z_g5l2_stage_s3_attempt1",
+      "strict_phys_capture": true
+    }
+  ],
+  "physical_displacements": {
+    "fence": {
+      "hold_median_ms": 113.67137066666666,
+      "sched_median_ms": 105.58190933333333,
+      "sched_minus_hold_ms": -8.089461333333333
+    },
+    "pi2issue": {
+      "hold_median_ms": 47.769258666666666,
+      "sched_median_ms": 36.87432533333333,
+      "sched_minus_hold_ms": -10.894933333333334
+    },
+    "rspwait": {
+      "hold_median_ms": 470.6271253333333,
+      "sched_median_ms": 470.64312533333333,
+      "sched_minus_hold_ms": 0.016000000000019554
+    },
+    "sdstart": {
+      "hold_median_ms": 41.058623999999995,
+      "sched_median_ms": 30.138325333333334,
+      "sched_minus_hold_ms": -10.92029866666666
+    }
+  },
+  "physical_fence_by_load_index": {
+    "0": {
+      "hold_median_ms": 0.009354666666666667,
+      "sched_median_ms": 0.00864,
+      "sched_minus_hold_ms": -0.0007146666666666673
+    },
+    "1": {
+      "hold_median_ms": 0.009194666666666667,
+      "sched_median_ms": 0.009013333333333333,
+      "sched_minus_hold_ms": -0.0001813333333333337
+    },
+    "2": {
+      "hold_median_ms": 0.009376,
+      "sched_median_ms": 0.009653333333333333,
+      "sched_minus_hold_ms": 0.00027733333333333256
+    },
+    "3": {
+      "hold_median_ms": 22.886922666666667,
+      "sched_median_ms": 14.987306666666667,
+      "sched_minus_hold_ms": -7.899616
+    },
+    "4": {
+      "hold_median_ms": 0.009568,
+      "sched_median_ms": 0.009514666666666666,
+      "sched_minus_hold_ms": -5.333333333333405e-05
+    },
+    "5": {
+      "hold_median_ms": 30.25954133333333,
+      "sched_median_ms": 30.152821333333335,
+      "sched_minus_hold_ms": -0.10671999999999571
+    },
+    "6": {
+      "hold_median_ms": 0.009504,
+      "sched_median_ms": 0.009589333333333333,
+      "sched_minus_hold_ms": 8.53333333333331e-05
+    },
+    "7": {
+      "hold_median_ms": 30.30704,
+      "sched_median_ms": 30.263295999999997,
+      "sched_minus_hold_ms": -0.04374400000000378
+    },
+    "8": {
+      "hold_median_ms": 0.009418666666666667,
+      "sched_median_ms": 0.009749333333333334,
+      "sched_minus_hold_ms": 0.0003306666666666666
+    },
+    "9": {
+      "hold_median_ms": 30.198293333333332,
+      "sched_median_ms": 30.17723733333333,
+      "sched_minus_hold_ms": -0.021056000000001518
+    }
+  },
+  "sim_minus_phys_signed_error_ms_token": -0.019882666666831028,
+  "target_abs_error_le_0p8_ms": true
+}
