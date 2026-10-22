@@ -1,0 +1,490 @@
+{
+  "artifact_kind": "tensor64:event_sim:heldout_a:frozen_prediction:v1",
+  "base_commit": "1ec0baa",
+  "calibrated": {
+    "base_warmup_pi_1242_completion_residual_ticks": 4368612,
+    "cache_by_arg_median_spread_ticks": {
+      "1": {
+        "max_ticks": 2366,
+        "median_ticks": 300,
+        "min_ticks": 42,
+        "n": 3888,
+        "p10_ticks": 194,
+        "p90_ticks": 1272
+      },
+      "2": {
+        "max_ticks": 8796,
+        "median_ticks": 686,
+        "min_ticks": 249,
+        "n": 1956,
+        "p10_ticks": 293,
+        "p90_ticks": 1543
+      },
+      "4": {
+        "max_ticks": 2318,
+        "median_ticks": 2271,
+        "min_ticks": 2219,
+        "n": 120,
+        "p10_ticks": 2244,
+        "p90_ticks": 2305
+      }
+    },
+    "fence_poll_overhead_ticks": 432,
+    "pi_by_load_index_median_spread_ticks": {
+      "0": {
+        "max_ticks": 4377750,
+        "median_ticks": 4375693,
+        "min_ticks": 4375344,
+        "n": 9,
+        "p10_ticks": 4375344,
+        "p90_ticks": 4377750
+      },
+      "1": {
+        "max_ticks": 4380637,
+        "median_ticks": 4379613,
+        "min_ticks": 4379036,
+        "n": 9,
+        "p10_ticks": 4379036,
+        "p90_ticks": 4380637
+      },
+      "2": {
+        "max_ticks": 4377162,
+        "median_ticks": 4375696,
+        "min_ticks": 4373914,
+        "n": 12,
+        "p10_ticks": 4374690,
+        "p90_ticks": 4376910
+      },
+      "3": {
+        "max_ticks": 4371347,
+        "median_ticks": 4369768,
+        "min_ticks": 4368909,
+        "n": 12,
+        "p10_ticks": 4368930,
+        "p90_ticks": 4371138
+      },
+      "4": {
+        "max_ticks": 4378184,
+        "median_ticks": 4376658,
+        "min_ticks": 4375000,
+        "n": 12,
+        "p10_ticks": 4375191,
+        "p90_ticks": 4377842
+      },
+      "5": {
+        "max_ticks": 4368768,
+        "median_ticks": 4367751,
+        "min_ticks": 4367226,
+        "n": 12,
+        "p10_ticks": 4367651,
+        "p90_ticks": 4368249
+      },
+      "6": {
+        "max_ticks": 4377985,
+        "median_ticks": 4375670,
+        "min_ticks": 4374496,
+        "n": 12,
+        "p10_ticks": 4375148,
+        "p90_ticks": 4377470
+      },
+      "7": {
+        "max_ticks": 4368652,
+        "median_ticks": 4367856,
+        "min_ticks": 4366754,
+        "n": 12,
+        "p10_ticks": 4367332,
+        "p90_ticks": 4368389
+      },
+      "8": {
+        "max_ticks": 4377361,
+        "median_ticks": 4375307,
+        "min_ticks": 4374704,
+        "n": 12,
+        "p10_ticks": 4374963,
+        "p90_ticks": 4377273
+      },
+      "9": {
+        "max_ticks": 4368574,
+        "median_ticks": 4367687,
+        "min_ticks": 4367058,
+        "n": 12,
+        "p10_ticks": 4367124,
+        "p90_ticks": 4368145
+      }
+    },
+    "pi_completion_isr_median_spread_ticks": {
+      "max_ticks": 2189,
+      "median_ticks": 1922,
+      "min_ticks": 838,
+      "n": 100,
+      "p10_ticks": 965,
+      "p90_ticks": 2100
+    },
+    "rsp_by_kind_waited_median_spread_ticks": {
+      "0": {
+        "max_ticks": 1481381,
+        "median_ticks": 242472,
+        "min_ticks": 23670,
+        "n": 1452,
+        "p10_ticks": 24140,
+        "p90_ticks": 254891,
+        "total_samples": 1452,
+        "upper_bound_only": false,
+        "wait_threshold_ticks": 10000,
+        "waited_samples": 1452
+      },
+      "1": {
+        "max_ticks": 33572,
+        "median_ticks": 33122,
+        "min_ticks": 32018,
+        "n": 240,
+        "p10_ticks": 32691,
+        "p90_ticks": 33255,
+        "total_samples": 240,
+        "upper_bound_only": false,
+        "wait_threshold_ticks": 10000,
+        "waited_samples": 240
+      },
+      "2": {
+        "max_ticks": 33320,
+        "median_ticks": 33118,
+        "min_ticks": 32360,
+        "n": 240,
+        "p10_ticks": 32964,
+        "p90_ticks": 33212,
+        "total_samples": 240,
+        "upper_bound_only": false,
+        "wait_threshold_ticks": 10000,
+        "waited_samples": 240
+      },
+      "3": {
+        "max_ticks": 186085,
+        "median_ticks": 185780,
+        "min_ticks": 185567,
+        "n": 12,
+        "p10_ticks": 185577,
+        "p90_ticks": 186058,
+        "total_samples": 12,
+        "upper_bound_only": false,
+        "wait_threshold_ticks": 10000,
+        "waited_samples": 12
+      }
+    },
+    "rsp_unwaited_upper_bound_command_ids": [],
+    "rsp_wait_threshold_ticks": 10000,
+    "sd_job_median_spread_ticks": {
+      "max_ticks": 322837,
+      "median_ticks": 315456,
+      "min_ticks": 310897,
+      "n": 12,
+      "p10_ticks": 311771,
+      "p90_ticks": 321622
+    },
+    "stage_exclusive_cpu_work_by_stage_median_spread_ticks": {
+      "0": {
+        "max_ticks": 24638,
+        "median_ticks": 5768,
+        "min_ticks": 5264,
+        "n": 252,
+        "p10_ticks": 5438,
+        "p90_ticks": 8894
+      },
+      "1": {
+        "max_ticks": 46841,
+        "median_ticks": 41495,
+        "min_ticks": 38925,
+        "n": 492,
+        "p10_ticks": 40591,
+        "p90_ticks": 43957
+      },
+      "2": {
+        "max_ticks": 69325,
+        "median_ticks": 46948,
+        "min_ticks": 25300,
+        "n": 480,
+        "p10_ticks": 25356,
+        "p90_ticks": 67932
+      },
+      "3": {
+        "max_ticks": 25463,
+        "median_ticks": 8836,
+        "min_ticks": 1669,
+        "n": 1440,
+        "p10_ticks": 2820,
+        "p90_ticks": 20329
+      },
+      "4": {
+        "max_ticks": 159481,
+        "median_ticks": 6865,
+        "min_ticks": 1735,
+        "n": 1452,
+        "p10_ticks": 1837,
+        "p90_ticks": 20609
+      },
+      "5": {
+        "max_ticks": 24272,
+        "median_ticks": 20304,
+        "min_ticks": 16707,
+        "n": 240,
+        "p10_ticks": 16869,
+        "p90_ticks": 22914
+      },
+      "6": {
+        "max_ticks": 15866,
+        "median_ticks": 13788,
+        "min_ticks": 13619,
+        "n": 120,
+        "p10_ticks": 13672,
+        "p90_ticks": 14028
+      },
+      "7": {
+        "max_ticks": 33087,
+        "median_ticks": 31662,
+        "min_ticks": 31353,
+        "n": 240,
+        "p10_ticks": 31435,
+        "p90_ticks": 31843
+      },
+      "8": {
+        "max_ticks": 22696,
+        "median_ticks": 16952,
+        "min_ticks": 15867,
+        "n": 240,
+        "p10_ticks": 16483,
+        "p90_ticks": 17914
+      },
+      "9": {
+        "max_ticks": 195695,
+        "median_ticks": 188555,
+        "min_ticks": 183700,
+        "n": 240,
+        "p10_ticks": 185749,
+        "p90_ticks": 191942
+      },
+      "10": {
+        "max_ticks": 13823,
+        "median_ticks": 8060,
+        "min_ticks": 7545,
+        "n": 240,
+        "p10_ticks": 7660,
+        "p90_ticks": 8345
+      },
+      "11": {
+        "max_ticks": 8564,
+        "median_ticks": 7565,
+        "min_ticks": 7468,
+        "n": 240,
+        "p10_ticks": 7518,
+        "p90_ticks": 7630
+      },
+      "12": {
+        "max_ticks": 167077,
+        "median_ticks": 5506,
+        "min_ticks": 5099,
+        "n": 720,
+        "p10_ticks": 5208,
+        "p90_ticks": 165687
+      },
+      "13": {
+        "max_ticks": 118245,
+        "median_ticks": 117446,
+        "min_ticks": 114644,
+        "n": 12,
+        "p10_ticks": 114669,
+        "p90_ticks": 117813
+      }
+    }
+  },
+  "calibration_mode": "median from three independent physical sessions; program order without measured issue timestamps; occurrence-conditioned per-command RSP medians",
+  "data_embargo": "no p5_sd8_sched_steady CSV or JSON opened before committing this artifact + SHA256SUMS",
+  "engine": "SimPy 4.1.2, integer CP0 ticks",
+  "in_sample_gates": {
+    "p5_sd8_hold_steady": {
+      "cpu_cache_work_ticks_four_tokens": 1412001,
+      "cpu_stage_work_ticks_four_tokens": 62842713,
+      "cpu_unattributed_gaps_ticks_four_tokens": 3111221,
+      "max_abs_relative_error": 0.0001702556456591154,
+      "measured_phys_ms_per_token": [
+        951.18112,
+        951.2230826666666,
+        951.1657173333333
+      ],
+      "pass_0p5pct": true,
+      "prediction_ms_per_token": 951.3276586666667,
+      "replay_kind": "dependency-driven SimPy, no issue timestamp inputs",
+      "signed_error_ms": [
+        0.14653866666674276,
+        0.1045760000000655,
+        0.16194133333340233
+      ]
+    },
+    "p5_steady": {
+      "cpu_cache_work_ticks_four_tokens": 1403287,
+      "cpu_stage_work_ticks_four_tokens": 62836961,
+      "cpu_unattributed_gaps_ticks_four_tokens": 2543859,
+      "max_abs_relative_error": 0.00020774285773331942,
+      "measured_phys_ms_per_token": [
+        933.1536213333334,
+        933.185984,
+        933.185408
+      ],
+      "pass_0p5pct": true,
+      "prediction_ms_per_token": 933.3474773333334,
+      "replay_kind": "dependency-driven SimPy, no issue timestamp inputs",
+      "signed_error_ms": [
+        0.1938559999999825,
+        0.16149333333339655,
+        0.16206933333330653
+      ]
+    }
+  },
+  "inputs_only": {
+    "cases": [
+      "p5_steady",
+      "p5_sd8_hold_steady"
+    ],
+    "paths": [
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_steady.csv",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_steady.csv",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_steady.csv",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv"
+    ],
+    "sha256": {
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_steady.csv": "02a81e1c60c1783b5d631dbdf32490d4403a03999ea9788f1c737fa32063051b",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_steady.csv": "cbd8fd6575be81b80710ab87f7caf6322b957a81e5326a08c458de0be13cba29",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_steady.csv": "4a78840f4a1ce9fac0fe8738d0d75de77ceb25f97bb1c8f2f3021ebf07a0eb71"
+    }
+  },
+  "label": "SIM RETRODICTION PREDICTION, not yet compared to held-out",
+  "limits": [
+    "RSP execution ending at WAIT_END is only a waited-bound proxy, not an independent RSP completion trace",
+    "First baseline PI is already in flight at TOKEN_BEG; only its remaining completion latency was calibrated",
+    "ROM FENCE waits for finalized/LOADED; CACHE_END(4) then transitions to READY, so a literal fence wait on READY would deadlock",
+    "Observed main-thread gaps exclusive of ISR/waits are calibrated CPU work, not asserted idle",
+    "Measured stage and cache operation clocks do not provide CPU pipeline cycle-level modeling",
+    "PI starts after ring retirement or ISR completion are GENERATED, not copied from the calibration CSV"
+  ],
+  "prediction": {
+    "sim_hold_counters": {
+      "cache_cpu_ticks": 1412001,
+      "cache_fence_ready": 40,
+      "cpu_finished": 1,
+      "cpu_unattributed_gaps_ticks": 3111221,
+      "fence_poll_overhead_ticks": 17280,
+      "isr_total_ticks": 73036,
+      "pi_fence_wait_ticks": 20966989,
+      "pi_isr": 38,
+      "pi_started": 38,
+      "rsp_submits": 648,
+      "rsp_wait_ticks": 88233270,
+      "sd_cart_busy_ticks": 1261824,
+      "sd_jobs": 4,
+      "stage_cpu_ticks": 62842713
+    },
+    "sim_p5_sd8_hold_steady_ms_per_token": 951.3276586666667,
+    "sim_p5_sd8_sched_steady_ms_per_token": 943.3313386666666,
+    "sim_per_steady_token_occupation_ms": {
+      "hold": {
+        "cache_cpu": 7.532266666666667,
+        "cpu_unattributed_gaps": 17.207424,
+        "fence_poll_overhead": 0.09216,
+        "isr": 0.41002666666666665,
+        "pi": 932.99168,
+        "pi_fence": 113.78497066666667,
+        "rsp": 471.114336,
+        "rsp_wait": 470.6264213333333,
+        "sd": 6.729728,
+        "stage_cpu": 335.27268266666664
+      },
+      "sched": {
+        "cache_cpu": 7.532266666666667,
+        "cpu_unattributed_gaps": 17.207424,
+        "fence_poll_overhead": 0.09216,
+        "isr": 0.41002666666666665,
+        "pi": 932.99168,
+        "pi_fence": 105.82965333333334,
+        "rsp": 471.114336,
+        "rsp_wait": 470.6264213333333,
+        "sd": 6.729728,
+        "stage_cpu": 335.27268266666664
+      },
+      "sched_minus_hold": {
+        "cache_cpu": 0.0,
+        "cpu_unattributed_gaps": 0.0,
+        "fence_poll_overhead": 0.0,
+        "isr": 0.0,
+        "pi": 0.0,
+        "pi_fence": -7.955317333333326,
+        "rsp": 0.0,
+        "rsp_wait": 0.0,
+        "sd": 0.0,
+        "stage_cpu": 0.0
+      }
+    },
+    "sim_sched_counters": {
+      "cache_cpu_ticks": 1412001,
+      "cache_fence_ready": 40,
+      "cpu_finished": 1,
+      "cpu_unattributed_gaps_ticks": 3111221,
+      "fence_poll_overhead_ticks": 17280,
+      "isr_total_ticks": 73036,
+      "pi_fence_wait_ticks": 19851889,
+      "pi_isr": 38,
+      "pi_started": 38,
+      "rsp_submits": 648,
+      "rsp_wait_ticks": 88233270,
+      "sd_cart_busy_ticks": 1261824,
+      "sd_jobs": 4,
+      "stage_cpu_ticks": 62842713
+    },
+    "sim_sched_minus_hold_empirical_uncertainty_ms_per_token": {
+      "definition": "three per-session resimulated deltas min/max, expanded on both sides by the largest absolute in-sample baseline/hold calibration residual (ms/token), not a statistical 80/95% CI",
+      "lower": -8.230762666666578,
+      "max_abs_in_sample_residual_ms": 0.1938559999999825,
+      "session_sensitivity": [
+        {
+          "calibration_trace_sha256": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8",
+          "session": "20261022T155408Z_g5l2_stage_s1",
+          "sim_hold_ms": 951.382848,
+          "sim_sched_minus_hold_ms": -8.000853333333339,
+          "sim_sched_ms": 943.3819946666666
+        },
+        {
+          "calibration_trace_sha256": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53",
+          "session": "20261022T160240Z_g5l2_stage_s2_attempt1",
+          "sim_hold_ms": 951.4363413333333,
+          "sim_sched_minus_hold_ms": -8.036906666666596,
+          "sim_sched_ms": 943.3994346666667
+        },
+        {
+          "calibration_trace_sha256": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0",
+          "session": "20261022T161111Z_g5l2_stage_s3_attempt1",
+          "sim_hold_ms": 951.3366293333333,
+          "sim_sched_minus_hold_ms": -7.968874666666693,
+          "sim_sched_ms": 943.3677546666667
+        }
+      ],
+      "upper": -7.7750186666667105
+    },
+    "sim_sched_minus_hold_ms_per_token": -7.9963200000000825,
+    "sim_sd_job_starts_relative_token_ms": [
+      0.03313066666666667,
+      30.134442666666665,
+      30.161685333333335,
+      29.893930666666666
+    ],
+    "sim_steady_token_periods_ms": [
+      943.2463573333333,
+      943.41632
+    ]
+  },
+  "repo_branch": "agent/codesign-eventsim",
+  "target_case": "p5_sd8_sched_steady",
+  "target_policy": "stage-check (stage begin && scheduled && pending && held && !PI pending && !failed); otherwise rsp idle gap/deadline",
+  "ticks_per_second": 46875000
+}

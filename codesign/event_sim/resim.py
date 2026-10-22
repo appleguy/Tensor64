@@ -1,0 +1,325 @@
+"""Counterfactual dependency-driven execution; no observed issue timestamps.
+
+Only CPU program *order* and independent median operation durations are
+extracted from calibration. Every PI start, RSP end, CPU wait, SD start and
+token boundary comes from this SimPy state machine's dependencies.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from statistics import median
+
+import simpy
+
+from .calibration import Calibration, THRESHOLD, permitted_rows
+from .engine import COMPLETE, ISR, CPU, ISSUE, OrderedTick, ModelError
+from .trace import TICKS_HZ
+
+
+class ResimError(RuntimeError):
+    pass
+
+
+@dataclass
+class Prediction:
+    case: str
+    policy: str
+    token_starts: list[int]
+    token_ends: list[int]
+    steady_ticks: float
+    operation_spans: list[tuple[str, int, int, str]]
+    counters: dict[str,int]
+    timeline: list[tuple[int,str]]
+    unaccounted_cpu_ticks: int
+    def ms(self): return self.steady_ticks*1000/TICKS_HZ
+
+
+def initial_pi_residual():
+    """Boundary state only: baseline has pre-window k=1242 PI in progress.
+
+    This is the offset of its first observed completion from TOKEN_BEG;
+    it is NOT a PI issue timestamp and cannot be used later for scheduling.
+    """
+    _, groups=permitted_rows("p5_steady")
+    vals=[]
+    for rows in groups:
+        t0=next(r["tick"] for r in rows if r["kind"]=="TOKEN_BEG")
+        done=next(r["tick"] for r in rows if r["kind"]=="PI_COMPLETE" and r["arg"]==1242)
+        vals.append(done-t0)
+    return round(median(vals))
+
+
+class TokenSim:
+    def __init__(self, c:Calibration,policy="hold"):
+        if policy not in ("none","hold","sched"):
+            raise ResimError("unsupported policy")
+        if c.case=="p5_steady" and policy!="none":
+            raise ResimError("non-SD program cannot execute SD")
+        if c.case=="p5_sd8_hold_steady" and policy=="none":
+            raise ResimError("SD program requires a service policy")
+        self.c=c; self.policy=policy
+        self.env=simpy.Environment()
+        self.cpu=self.env.process(self._cpu())
+        self.rsp=simpy.Resource(self.env,capacity=1)
+        self.completions={}
+        self.pi_active=None
+        self.pi_next=1242
+        self.pi_last=1280
+        self.occupants={1240%3:1240,1241%3:1241}
+        self.loaded={1240,1241}  # preload from untimed warm-up
+        self.ready=set()       # EV_SLOT READY follows CPU cache invalidation
+        self.held=False
+        self.sd_pending=False
+        self.sd_busy=False
+        self.sd_count=0
+        self.token_starts=[]
+        self.token_ends=[]
+        self.current_token=-1
+        self.current_fence=None
+        self.pass_started=None
+        self.spans=[]
+        self.events=[]
+        self.count=Counter()
+        self.rsp_done={}
+        self.waits=defaultdict(int)
+        self.unaccounted_cpu=0
+        self.token_work=defaultdict(int)
+        self.stage_stack=[]
+        self.irq_total=0
+
+    def _log(self,thing):self.events.append((self.env.now,thing))
+
+    def _irq(self,exc):
+        if not isinstance(exc.cause, tuple) or exc.cause[0]!="pi":
+            raise ResimError(f"unexpected interrupt {exc.cause}")
+        dur=exc.cause[1]
+        start=self.env.now
+        self.count["pi_isr"]+=1
+        yield OrderedTick(self.env,dur,COMPLETE)
+        self.irq_total+=dur
+        self.spans.append(("isr",start,self.env.now,"weight_pi"))
+
+    def _work(self,kind,duration):
+        remaining=duration
+        while remaining:
+            start=self.env.now
+            try:
+                yield OrderedTick(self.env,remaining,CPU)
+                self.spans.append(("cpu",start,self.env.now,kind))
+                self.unaccounted_cpu+=remaining
+                self.token_work[self.current_token]+=remaining
+                remaining=0
+            except simpy.Interrupt as exc:
+                elapsed=self.env.now-start
+                remaining-=elapsed
+                self.unaccounted_cpu+=elapsed
+                self.token_work[self.current_token]+=elapsed
+                if elapsed:self.spans.append(("cpu",start,self.env.now,kind))
+                yield from self._irq(exc)
+
+    def _wait(self,event,name):
+        start=self.env.now
+        while True:
+            try:
+                yield event
+                break
+            except simpy.Interrupt as exc:
+                yield from self._irq(exc)
+        self.waits[name]+=self.env.now-start
+        self.spans.append((name,start,self.env.now,"blocked"))
+
+    def _eligible(self,k):
+        owner=self.occupants.get(k%3)
+        return owner is None or owner==k
+
+    def _try_issue(self):
+        if self.held or self.sd_busy or self.pi_active is not None:
+            return
+        k=self.pi_next
+        if k>=self.pi_last or not self._eligible(k):
+            return
+        if k in self.occupants.values() or k in self.loaded:
+            raise ResimError("duplicate load issue")
+        self.pi_next+=1
+        self.pi_active=k
+        self.occupants[k%3]=k
+        duration=self.c.pi_ticks.get(k%10)
+        if duration is None:raise ResimError(f"PI calibration missing for load {k%10}")
+        self.env.process(self._pi(k,duration))
+        self._log(f"pi:issue:{k}")
+
+    def _pi(self,k,duration):
+        start=self.env.now
+        yield OrderedTick(self.env,duration,COMPLETE)
+        self.spans.append(("pi",start,self.env.now,str(k)))
+        if self.pi_active!=k:raise ResimError("PI completion misordered")
+        self.pi_active=None
+        self.loaded.add(k)
+        ev=self.completions.get(k)
+        if ev is not None and not ev.triggered:ev.succeed()
+        self._log(f"pi:complete:{k}")
+        if self.cpu.is_alive:self.cpu.interrupt(("pi",self.c.isr_ticks))
+        # Interrupt routine takes time to admit next transfer.
+        if self.c.isr_ticks:
+            yield OrderedTick(self.env,self.c.isr_ticks,ISR)
+        self._try_issue()
+
+    def _initial_baseline_pi(self):
+        k=1242
+        self.pi_next=1243
+        self.pi_active=k
+        self.occupants[k%3]=k
+        self.env.process(self._pi(k,initial_pi_residual()))
+
+    def _submit_rsp(self,arg):
+        if arg in self.rsp_done and not self.rsp_done[arg].triggered:
+            raise ResimError("duplicate RSP arg")
+        if arg not in self.c.rsp_ticks:
+            raise ResimError(f"uncalibrated RSP command arg {arg}")
+        event=self.env.event()
+        self.rsp_done[arg]=event
+        self.env.process(self._rsp(arg,event))
+
+    def _rsp(self,arg,done):
+        submitted=self.env.now
+        with self.rsp.request() as req:
+            yield req
+            start=self.env.now
+            self.waits["rsp_queue"]+=start-submitted
+            yield OrderedTick(self.env,self.c.rsp_ticks[arg],COMPLETE)
+            self.spans.append(("rsp",start,self.env.now,str(arg)))
+            done.succeed()
+
+    def _release_previous(self,pidx):
+        if pidx==0:return
+        prev=pidx-1
+        if prev%4 not in (2,3):return
+        # group=prev//4; layer=prev%2 (loop2=layer0, loop3=layer1)
+        old=1240+10*self.current_token+(prev//4)*2+(prev%2)
+        slot=old%3
+        if self.occupants.get(slot)!=old:
+            raise ResimError(f"ring slot ownership mismatch at pass {pidx}: {old}")
+        self.occupants.pop(slot)
+        self._log(f"slot:retired:{old}")
+        self._try_issue()
+
+    def _release_last(self):
+        # End of token retires last pass (#19): group4/layer1
+        k=1240+10*self.current_token+9
+        if self.occupants.get(k%3)==k:self.occupants.pop(k%3)
+        self._try_issue()
+
+    def _service(self,reason,force=False):
+        if not self.sd_pending:
+            return
+        if self.pi_active is not None:
+            if not force:return
+            k=self.pi_active
+            ev=self.completions.setdefault(k,self.env.event())
+            yield from self._wait(ev,"sd_pi_wait")
+        if self.pi_active is not None:
+            raise ResimError("SD starts with weight PI active")
+        if self.sd_busy:raise ResimError("nested SD service")
+        self.held=True
+        self.sd_busy=True
+        start=self.env.now
+        self._log(f"sd:begin:{reason}:tok{self.current_token}")
+        # This is a synchronous libcart service. The CPU cannot progress and
+        # the cart is mutually excluded from weight PI, so PI issue slips.
+        yield from self._work_service(self.c.sd_ticks)
+        self.spans.append(("sd",start,self.env.now,reason))
+        self.sd_count+=1
+        self.sd_busy=False;self.sd_pending=False;self.held=False
+        self._log(f"sd:end:{reason}:tok{self.current_token}")
+        self._try_issue()
+
+    def _work_service(self,duration):
+        # In physical calibration, SD_JOB_BEG/END spans include ISR overhead.
+        # Do not also schedule those uninstrumented short AUX ISRs.
+        yield OrderedTick(self.env,duration,CPU)
+        self.count["sd_cart_busy_ticks"]+=duration
+
+    def _cpu(self):
+        try:
+            for ins in self.c.program:
+                if ins.delay:
+                    yield from self._work(f"{ins.category}:{ins.kind}",ins.delay)
+                    self.count[ins.category+"_ticks"]+=ins.delay
+                k,arg=ins.kind,ins.arg
+                if k=="TOKEN_BEG":
+                    self.current_token=arg
+                    self.token_starts.append(self.env.now)
+                    self._log(f"token:begin:{arg}")
+                    if self.policy!="none":
+                        self.sd_pending=True
+                        self.held=True
+                    elif arg==0:
+                        self._initial_baseline_pi()
+                elif k=="SD_JOB_BEG":
+                    if self.policy=="hold" or self.current_token==0:
+                        yield from self._service("hold_deadline" if self.current_token else "token_start_idle",True)
+                elif k=="STAGE_BEG":
+                    if self.policy=="sched" and self.current_token>0 and self.sd_pending and self.pi_active is None:
+                        yield from self._service("stage_checkpoint")
+                elif k=="RSP_SUBMIT":
+                    self._submit_rsp(arg)
+                elif k=="RSP_WAIT_END":
+                    ev=self.rsp_done.get(arg)
+                    if ev is None:raise ResimError(f"missing RSP submission for {arg}")
+                    yield from self._wait(ev,"rsp_wait")
+                    if self.policy=="sched" and self.sd_pending and self.pi_active is None:
+                        yield from self._service("rsp_gap")
+                elif k=="FENCE_BEG":
+                    self.current_fence=arg
+                elif k=="FENCE_END":
+                    target=arg
+                    if self.current_fence!=target:raise ResimError("fence ID changed")
+                    # ROM semantics: FENCE waits for LOADED (finalized);
+                    # CACHE_END(4) *then* creates READY. Waiting on READY
+                    # here would deadlock against the actual source.
+                    if target not in self.loaded:
+                        ev=self.completions.setdefault(target,self.env.event())
+                        yield from self._wait(ev,"pi_fence")
+                    # Active polling has a positive fixed CPU instruction cost,
+                    # calibrated from fast completed fences, NEVER wall fence.
+                    yield from self._work("fence_poll_overhead",self.c.fence_overhead)
+                    self.count["fence_poll_overhead_ticks"]+=self.c.fence_overhead
+                elif k=="PASS_BEG":
+                    self._release_previous(arg)
+                    if arg%4 in (0,1):
+                        active=1240+10*self.current_token+(arg//4)*2+(arg%2)
+                        if active not in self.ready:
+                            raise ResimError(f"pass {arg} consumed unREADY load {active}")
+                    self.pass_started=arg
+                elif k=="TOKEN_END":
+                    if self.sd_pending:raise ResimError(f"token {arg} SD not serviced")
+                    self._release_last()
+                    self.token_ends.append(self.env.now)
+                    self._log(f"token:end:{arg}")
+                elif k=="CACHE_END" and arg==4:
+                    if self.current_fence not in self.loaded:
+                        raise ResimError("cache finalize before PI LOADED")
+                    self.ready.add(self.current_fence)
+                    self.count["cache_fence_ready"]+=1
+            self.count["cpu_finished"]=1
+        except simpy.Interrupt as exc:
+            # Interrupt after final clock tick is possible at token end.
+            yield from self._irq(exc)
+            raise
+
+    def run(self):
+        self.env.run()
+        if len(self.token_starts)!=4 or len(self.token_ends)!=4:
+            raise ResimError("expected four full tokens")
+        starts=self.token_starts
+        period=(starts[3]-starts[1])/2
+        self.count.update({"isr_total_ticks":self.irq_total,
+                           "sd_jobs":self.sd_count,
+                           "pi_started":self.pi_next-1242,
+                           "rsp_submits":sum(s[0]=="rsp" for s in self.spans),
+                           "pi_fence_wait_ticks":self.waits["pi_fence"],
+                           "rsp_wait_ticks":self.waits["rsp_wait"]})
+        return Prediction(self.c.case,self.policy,starts,self.token_ends,
+                          period,self.spans,dict(self.count),self.events,
+                          self.unaccounted_cpu)
