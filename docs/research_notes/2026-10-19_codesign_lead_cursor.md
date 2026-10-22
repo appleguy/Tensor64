@@ -90,18 +90,27 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #101 (06:1x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Goal at restart: goals/t64-codesign.pending.txt (A2 ROM reviewed evidence + job C tradeoffs to owner) is set at launch; the old
-carried goal (232a + job C phase 1/2 + SIM recal) was re-proven in the #101 transcript (log 06:0x).
-Job C (zd fbea, branch agent/a2-cdb3moe, worktree AI_Agent_Runtime/worktrees/Tensor64-a2-cdb3moe-20261022): d063b44 = reviewed
-7fb0957 rebased on 529d2b2. Turn 3 (R3 vs main builder 6a61cf2: expected.json identical g3l2/g4l2/real g5l2/MoE-8/14, ROM diff
-path/build-id only; shared x5v6_moe_routes changes behind X5V6_A2; then P1 x3 + P2 x3, rdram_highwater_bytes <= 8,357,228)
-in progress at 06:0x (worktree edits). Signal: state/zd/20261022-030800-fbea/turn-3.result.md. Review every new commit; rerun
-R3 identity + strict verifier myself; score vs frozen_probes 4cfe72b + A2 SIM 8dffd75; merge (rebase on main) + retire worktree.
-Owner: job C tradeoffs 1-6 (phase1_report.md 4cfe72b; review e58aad0) hold no owner choice -> told as results in the #101 reply.
-NEXT after A2 merge: stage-boundary SD check ROM (SIM -11.646 ms on CDB3 vs measured late branch -0.485). Design: builder
---sd-stage -> -DX5V6_SD_STAGE; new case p5_sd8_stage_steady / POL_SD_STAGE (enum + CASES + policy_sd + every POL_SD_SCHED test
-at x5v6_main.c ~227/888/1116); stage_hook(begin) runs sd_service(false) when gap-ready, failure latched and returned at the next
-fence/token end (hook is void); e_stage_hook is set only in the timed window (prefill keeps the callback rule: document); SD
-reason code for the stage path needs a verifier/scorer update. Freeze SIM (stage_boundaries rule, built ROM sha) before console.
-Then: graphics SIM VI-pressure ~0 for PI-bound decode (calibration input, MEASURED-PHYS bound 0.12 ms). Backlog: no valid rows.
+## HANDOFF #102 (06:4x PDT 2026-10-22, self-clear at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal at restart: pending.txt (A2 ROM reviewed evidence + job C tradeoffs to owner). Tradeoffs DONE (told owner as results #101).
+Old carried goal re-proven in #101 (232a, job C phase 1/2, SIM recal). Branch agent/a2-cdb3moe (worktree AI_Agent_Runtime/worktrees/
+Tensor64-a2-cdb3moe-20261022): ffbdaaa (= reviewed 7fb0957), 74a4dff R3 + 3382ecc host flag REVIEWED OK (my classify rerun 5/5:
+50/52/56/72/72 B path/build-id, expected identical; legacy MoE header == 529d2b2 x5v6_moe.h a26e6303), a99c62e r1 P1 note uses
+window_ms/4 (955.628) = WRONG metric -> correct on merge to session_metrics (TOKEN_BEG periods 1-2).
+Console (all under sc64_session, captures heldout_x5_v6_a2moe/captures/):
+- r1 P1 (r1_p1_attempt2, ROM db77a203) strict PASS (my re-verify PASS): hold 956.401 HIT [955.32,958.52] -0.119; p5_steady 936.136
+  HIT [934.97,938.94]; RDRAM 7,924,104 B; sched-hold -9.82 (MEASURED-PHYS n=1).
+- r1 P2 (20261022T132817Z_r1_P2, ROM 346d7760) strict FAIL decode_mismatch p5_steady j=1 (id ok, logits CRC aeeacd89 vs 1f4f74d9);
+  runner waited for DONE after guest failure, I SIGTERMed it at 06:3x (teardown parked). P2 HELD.
+- Batch v2 RUNNING (visible tab wA:t2V, script captures/a2_batch_v2.py, reservation t64-codesign): r1 D, r2 D, r2 P1, r3 D, r3 P1
+  (D = dense stand-in g5l2 ROM fab2144e, build_d_r3). Index captures/t64codesign_batch_v2.jsonl (5 lines or strict_passed null = done).
+- fbea turn 5 SENT 06:3x: host-only P2 fix (export route indices A2-only, find first differing layer + router margin, quantize x
+  before FP32 GEMV, new frozen SIM point only if cost model changes, rebuild P2). Signal state/zd/20261022-030800-fbea/turn-5.result.md.
+NEXT: re-arm ONE bg wait on both (batch v2 jsonl + turn-5.result.md). Score: python3 codesign/couse_study_v1/score_a2_physical_v1.py
+--session P1:r1:<cap> --session D:r1:<cap> ... --out codesign/couse_study_v1/a2_physical_score_v1.json (re-verify strict with
+experiments.t64_quality.verify_heldout_x5_v6 --capture --build). Review turn-5 diff (R3 must stay identical); then P2 x3 (rotated
+with D/P1 if time); merge branch to main (rebase), fix note metric, results + ledger, remove worktree, close fbea (zd followup --close).
+Then: stage-boundary SD ROM (design below, unchanged).
+Stage-boundary design: builder --sd-stage -> -DX5V6_SD_STAGE; case p5_sd8_stage_steady / POL_SD_STAGE (enum + CASES + policy_sd +
+each POL_SD_SCHED test at x5v6_main.c ~227/888/1116); stage_hook(begin) runs sd_service(false) when gap-ready, failure latched and
+returned at the next fence/token end; e_stage_hook only in the timed window (document); SD reason code needs verifier/scorer update.
+Freeze SIM (stage_boundaries rule, built ROM sha) before console. Then graphics SIM VI-pressure ~0 for PI-bound decode.
