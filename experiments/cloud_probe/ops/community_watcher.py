@@ -31,6 +31,7 @@ SPEND_FILE = STATE / "community_spend.json"
 LOG_FILE = STATE / "community_watcher.log"
 LAUNCH_LOG = STATE / "launch_log.jsonl"
 BAD_HOSTS = STATE / "bad_hosts.json"
+ROUTINE_FAIL = ("nostock", "known bad host", "cuda init failed", "no direct 22/tcp", "sshd never answered", "dry")
 BAD_HOST_COOLDOWN_S = 900   # 10-22: every 4090 offer landed on 38.65.239.56; do not re-roll the same host every poll
 WORK = Path("/Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder")
 REPO_TAR = WORK / "repo.tar"
@@ -280,6 +281,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
             BAD_HOSTS.write_text(json.dumps(bad, indent=1))
             result = "cuda init failed on host " + host
             return
+        notify(f"USABLE Community pod {gpu} at ${price}/h on {host} (ssh + CUDA ok); staging the probe", dry)
         env = {**os.environ, "RUNPOD_SSH_KEY": str(SSH_KEY)}
         r = subprocess.run([str(OPS / "ladder_stage.sh"), host, str(port), "community", str(REPO_TAR), str(DATA_DIR)],
                            capture_output=True, text=True, timeout=1800, env=env)
@@ -378,9 +380,9 @@ def main():
             choice = (pick_cheapest(cat, CONN_CEILING) if a.connectivity else pick(cat, targets)) if st == 200 else None
             log(f"poll status={st} choice={choice}")
             if choice:
-                notify(f"creating a Community pod: {choice[0]} at ${choice[1]}/h", a.dry_run)
                 res = session(api, *choice, a.arms, a.dry_run, conn=a.connectivity)
-                notify(f"session ended: {res}", a.dry_run)
+                if not str(res).startswith(ROUTINE_FAIL):  # owner 10-22: wake the lead only on a usable pod or a real result
+                    notify(f"session ended: {res}", a.dry_run)
                 if str(res).startswith(("known bad host", "cuda init failed")) and not a.once:
                     log(f"bad-host cooldown {BAD_HOST_COOLDOWN_S}s (the cheapest offer keeps landing on the same machine)")
                     time.sleep(BAD_HOST_COOLDOWN_S)
