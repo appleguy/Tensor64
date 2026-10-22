@@ -41,6 +41,26 @@ def test_chain_with_sd_hold_random_interleavings(tmp_path: Path, g: int, r: int)
     assert f"x5v6 schedule tests: PASS (G={g} R={r})" in out.stdout
 
 
+def test_stage_sd_gate_fails_closed(tmp_path: Path) -> None:
+    exe = cc(tmp_path, "stage_gate", [OWN / "test_x5v6_sd_stage_gate.c"])
+    assert "x5v6 stage gate: PASS" in subprocess.run(
+        [str(exe)], check=True, capture_output=True, text=True).stdout
+
+
+def test_stage_sd_optin_is_default_off_and_isolated() -> None:
+    import scripts.build_heldout_x5_v6 as b
+    off = b.staged_main_bytes(vi_off=False, stage_check=False)
+    on = b.staged_main_bytes(vi_off=False, stage_check=True)
+    assert b"sd_stage_failed" not in off
+    assert b"x5v6_stage_can_service" not in off
+    assert b"x5v6_stage_can_service" in on
+    assert b"stage_sd_failed_decode" in on
+    assert b"stage_sd_failed_prepare" in on
+    assert b"stage_sd_failed_token_end" in on
+    assert b"stage_sd_failed_prefill" in on
+    assert b"static void stage_hook(unsigned stage, unsigned begin) { x5t(" in off
+
+
 def test_engram_hash_matches_repository_driver(tmp_path: Path) -> None:
     exe = cc(tmp_path, "engram", [OWN / "test_x5v6_engram.c", ROOT / "benchmarks/n64/sc64_sd_engram.c"])
     assert "x5v6 engram tests: PASS" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout

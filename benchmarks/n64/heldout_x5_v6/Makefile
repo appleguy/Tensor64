@@ -12,6 +12,10 @@ X5V6_MOE_EXPERT ?= 672
 X5V6_MOE_ROUTER_GEMV ?= 0
 X5V6_A2 ?= 0
 X5V6_SD_BRAM ?= 0
+# Opt-in stage-boundary SD service; defaults OFF.
+ifeq ($(X5V6_SD_STAGE_CHECK),1)
+CFLAGS += -DX5V6_SD_STAGE_CHECK=1
+endif
 # Opt-in CDB3 timed-window VI blanking. No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_VI_OFF),1)
 CFLAGS += -DX5V6_VI_OFF=1

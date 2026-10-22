@@ -34,7 +34,7 @@ OWN = "benchmarks/n64/heldout_x5_v6/"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
 SOURCE_REF = "8e73370"
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
-             "x5v6_engram_real.h", "x5v6_moe.h", "x5v6_sd_bram_sched.h", "test_x5v6_sd_bram_sched.c", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
+             "x5v6_engram_real.h", "x5v6_moe.h", "x5v6_sd_bram_sched.h", "x5v6_sd_stage_gate.h", "test_x5v6_sd_bram_sched.c", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
              "test_x5v6_engram.c", "host_engram_oracle.c"]
 SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_physical.py",
                 "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py",
@@ -399,7 +399,32 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
     return 60.0 + ncases * (128 * tok_ms * 1.05 / 1000.0 + 15.0)
 
 
-def staged_main_bytes(*, vi_off: bool, a2: bool = False) -> bytes:
+def strip_stage_check_optin(raw: str) -> str:
+    """Strip flat opt-in blocks, preserving the original legacy stage hook."""
+    out = []
+    active = False
+    keep = False
+    blocks = 0
+    for line in raw.splitlines(keepends=True):
+        if line == "#if X5V6_SD_STAGE_CHECK\n":
+            if active: raise ValueError("nested stage-check blocks")
+            active, keep, blocks = True, False, blocks + 1
+        elif active and line == "#else\n":
+            keep = True
+        elif active and line == "#endif\n":
+            active = False
+        elif not active or keep:
+            out.append(line)
+    if active or blocks != 8:
+        raise ValueError(f"stage-check guard count drift: {blocks} active={active}")
+    result = "".join(out)
+    marker = ("/* Experimental CDB3 schedule; the builder strips this declaration for OFF. */\n"
+              "#ifndef X5V6_SD_STAGE_CHECK\n#define X5V6_SD_STAGE_CHECK 0\n#endif\n")
+    if result.count(marker) != 1: raise ValueError("stage-check macro declaration drift")
+    return result.replace(marker, "")
+
+
+def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -407,6 +432,8 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False) -> bytes:
     """
     import re
     raw=(ROOT / OWN / "x5v6_main.c").read_text()
+    if not stage_check:
+        raw = strip_stage_check_optin(raw)
     if vi_off:
         return raw.encode()
     if not a2:
@@ -427,11 +454,13 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False) -> bytes:
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
-              vi_off: bool = False, moe_shared: int = 672, moe_expert: int = 672,
+              vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
+    if stage_check and (build != "g5l2" or not real or moe_e or sd_bram):
+        raise ValueError("--sd-stage-check requires dense g5l2 real Engram, non-BRAM CDB3 only")
     if vi_off and (build != "g5l2" or not real or moe_e or sd_bram):
         raise ValueError("--vi-off requires dense g5l2 real Engram, non-BRAM CDB3 only")
     cfg = {"limit": RDRAM_LIMIT}
@@ -453,7 +482,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     hashes = dict(source_hashes)
     hashes.update(staged_source(source, moe_e))
     cdir = source / CORE
-    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10))
+    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
@@ -480,6 +509,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                  "n64_mk_sha256": w7.zhash(Path(inst_s) / "include/n64.mk")}
     env = dict(os.environ, N64_INST=inst_s)
     env["PATH"] = str(Path(inst_s) / "bin") + os.pathsep + env.get("PATH", "")
+    if stage_check:
+        hashes["x5v6_sd_stage_check"] = "main_thread_stage_beg_v1"
     if vi_off:
         hashes["x5v6_vi_off"] = "timed_decode_only_v1"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
@@ -488,6 +519,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
            f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
+    if stage_check:
+        cmd.insert(-1, "X5V6_SD_STAGE_CHECK=1")
     if vi_off:
         cmd.insert(-1, "X5V6_VI_OFF=1")
     if moe_e == 10:
@@ -583,6 +616,11 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf (icache_alias_check.txt)",
         "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
     }
+    if stage_check:
+        manifest["sd_stage_check"] = {"enabled": True, "scope": "main-thread STAGE_BEG, sched policy only",
+                                      "fail_closed": "sticky sd_stage_failed checked at prepare/token_end/e_step",
+                                      "prediction": "freeze before physical upload"}
+        manifest["build_flags"].append("-DX5V6_SD_STAGE_CHECK=1")
     if vi_off:
         manifest["vi_off"] = {"enabled": True, "scope": "four_timed_tokens_only",
                               "model_pred_source": "codesign/graphics_interleave_v1/predictions_frozen_v1.json:cdb3_vi_blank_prediction",
@@ -625,6 +663,8 @@ def main() -> None:
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
     ap.add_argument("--vi-off", action="store_true", help="opt-in CDB3 real g5l2 timed-token VI blanking; defaults OFF")
+    ap.add_argument("--sd-stage-check", action="store_true",
+                    help="opt-in stage-boundary SD service for dense CDB3 real Engram; defaults OFF")
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
@@ -667,7 +707,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.moe_shared, a.moe_expert, a.moe_router_gemv)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

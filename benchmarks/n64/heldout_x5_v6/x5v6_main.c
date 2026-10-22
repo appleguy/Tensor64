@@ -18,9 +18,16 @@
 #include "x5v6_expected.h"
 #include "x5v6_moe.h"
 #include "x5v6_sd_bram_sched.h"
+#if X5V6_SD_STAGE_CHECK
+#include "x5v6_sd_stage_gate.h"
+#endif
 
 #ifndef X5V6_SD_BRAM
 #define X5V6_SD_BRAM 0
+#endif
+/* Experimental CDB3 schedule; the builder strips this declaration for OFF. */
+#ifndef X5V6_SD_STAGE_CHECK
+#define X5V6_SD_STAGE_CHECK 0
 #endif
 /* Opt-in only: legacy ROMs compile with identical code when this is zero. */
 #ifndef X5V6_VI_OFF
@@ -191,7 +198,21 @@ static inline void kernel_cache_wbi(void *p, size_t n) {
     stream.kernel_cache_ticks += (uint32_t)(TICKS_READ() - t);
     x5t(EV_CACHE_END, 3);
 }
+#if X5V6_SD_STAGE_CHECK
+/* Decoder stage callbacks are main-thread-only, but return void. A failed
+ * service is sticky until a checked decoder boundary aborts the entire case. */
+static volatile uint32_t sd_stage_failed;
+static bool sd_service(bool force);
+static void stage_hook(unsigned stage, unsigned begin) {
+    x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage);
+    if (x5v6_stage_can_service(begin, stream.policy == POL_SD_SCHED,
+                               sd_pending, chain.sd_hold, chain.pending, sd_stage_failed) &&
+        !sd_service(false))
+        sd_stage_failed = 1;
+}
+#else
 static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }
+#endif
 static inline uint16_t rsp_arg(unsigned kind) { return (uint16_t)((kind << 12) | (rsp_cnt[kind]++ & 0xfffu)); }
 
 static void x5_progress(const char *name, unsigned rep, unsigned pass) {
@@ -229,6 +250,9 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
      * finishes the previous load. SD API executes on the main thread only. */
     if (stream.policy == POL_SD_SCHED && sd_pending &&
         w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;
+#if X5V6_SD_STAGE_CHECK
+    if (sd_stage_failed) return false;
+#endif
     kernel_cache_inv(raw, m->rows * 4u);
     unpack_dots(raw, m->rows, out);
     /* The cartridge stores a compact 8x32 tile, never 704 padded columns.
@@ -1017,6 +1041,12 @@ static void w7_window_close_p5(void) {
 }
 
 static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned layer) {
+#if X5V6_SD_STAGE_CHECK
+    if (sd_stage_failed) {
+        X5_STEP_FAIL("stage_sd_failed_prepare", "group=%u,layer=%u", group, layer);
+        return false;
+    }
+#endif
     stream_context *s = ctx;
     if (group != stream.active_group || layer >= LAYERS_PER_GROUP) {
         X5_STEP_FAIL("prepare_group_layer", "group=%u,layer=%u,active_group=%u,prepare_visits=%u,pending=%u,pending_k=%u,pass=%u",
@@ -1113,6 +1143,12 @@ static bool stream_group(void *ctx, e_model *m, unsigned group) {
 }
 /* After the last layer-pass of a step, before the final norm/head. */
 static bool stream_token_end(void *ctx, e_model *m) {
+#if X5V6_SD_STAGE_CHECK
+    if (sd_stage_failed) {
+        X5_STEP_FAIL("stage_sd_failed_token_end", "case=%s", stream.case_name);
+        return false;
+    }
+#endif
     stream_context *s = ctx; (void)m;
     if (s->tok_pass) x5t(EV_PASS_END, (uint16_t)(s->tok_pass - 1));
     if (sd_pending && !sd_service(true)) return false;
@@ -1248,6 +1284,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     ring_init(&stream.ring);
     w7_chain_init(&chain, (uint32_t)stream.total_loads);
     sd_pending = 0; sd_done = 0; sd_failed = 0; sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); rsp_kind_next = 0;
+#if X5V6_SD_STAGE_CHECK
+    sd_stage_failed = 0;
+#endif
 #if X5V6_SD_BRAM
     memset(&bram,0,sizeof bram); bram_prompt_len=prompt_len;
     bram_issued_total=bram_copied_total=bram_integrity_ok=bram_integrity_fail=0;
@@ -1306,6 +1345,12 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         stream.model_pass_index = traffic_steps; stream.tok_pass = 0;
         if (sd && !sd_token_start(&stream, i)) { X5_STEP_FAIL("prefill_sd_start", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
         int prefill_rc = e_step(&model, &state, &rsp_backend, ((unsigned)prompt_ids[2*i] << 8) | prompt_ids[2*i+1], false);
+#if X5V6_SD_STAGE_CHECK
+        if (sd_stage_failed) {
+            X5_STEP_FAIL("stage_sd_failed_prefill", "case=%s,i=%u", name, i);
+            goto fail;
+        }
+#endif
         if (prefill_rc < 0) {
             X5_STEP_FAIL("prefill_e_step", "case=%s,rep=%u,i=%u,rc=%d,pass=%u,active_group=%u,prepare_visits=%u",
                          name, rep, i, prefill_rc, traffic_steps, stream.active_group, stream.prepare_visits);
@@ -1368,6 +1413,12 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         bool sd_ok = !sd || sd_token_start(&stream, dec_idx);
         tok_cstart[j] = TICKS_READ();
         tok_id[j] = sd_ok ? e_step(&model, &state, &rsp_backend, token, true) : -1;
+#if X5V6_SD_STAGE_CHECK
+        if (sd_stage_failed) {
+            X5_STEP_FAIL("stage_sd_failed_decode", "case=%s,j=%u,pos=%u", name, j, dec_idx);
+            goto fail;
+        }
+#endif
         tok_cend[j] = TICKS_READ();
         tok_t1[j] = TICKS_READ();
         x5t(EV_TOKEN_END, (uint16_t)j);
