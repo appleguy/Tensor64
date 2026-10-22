@@ -2,6 +2,8 @@
 
 Run dates: 2026-10-20–21 PDT. The Rust `build-root` implementation passed byte-for-byte comparison against the Python oracle on the 2M-document G1 slice at 4, 8, and 16 threads. The 16-thread sample ran with a live batch cap of 24 (cap minus four = 20). The locked-eval scanner also matched the Python result on that root. G2 dedup parity passed on the bounded 21-file pilot, including through the compiled CLI entrypoint. The CLI dispatches to a hybrid driver: Rust computes signatures and candidate Jaccards while Python still performs exact dedup, LSH grouping, orchestration, and output writing. A complete native Rust dedup implementation and Windows binaries were not produced in this run.
 
+This report preserves measurements from the initial task run. The continuation update below adds current-source results and supersedes the initial Windows/toolchain status without replacing the earlier timing provenance.
+
 ## Parity
 
 | Stage | Input | Threads | Result |
@@ -65,15 +67,41 @@ These projections extrapolate this 2.59B-token prefix uniformly to 150B tokens. 
 
 ### Locked eval
 
-On the 2M root, the Python wrapper took 352.703 s. The Rust wrapper took 40.022 s end to end (8.81×), including Python tokenizer/prompt setup and Python root finalization; its Rust scanner reported 21.31 s at 8 threads. Peak Rust-wrapper process-tree RSS was 191 MB. This parity result covers exact token-subsequence scanning only and does not establish semantic or paraphrase disjointness.
+On the 2M root at the initial checkpoint, the Python wrapper took 352.703 s. The Rust wrapper took 40.022 s end to end (8.81×), including Python tokenizer/prompt setup and Python root finalization; its Rust scanner reported 21.31 s at 8 threads. Peak Rust-wrapper process-tree RSS was 191 MB. This parity result covers exact token-subsequence scanning only and does not establish semantic or paraphrase disjointness.
 
 ## Implementation limits and blockers
 
 - `build-root` is implemented in Rust with the Hugging Face `tokenizers` crate, deterministic ordered output, and bounded working memory. The full 2M parity evidence includes the root manifest, token binary, span arrays, metadata, doc metadata, and groups file.
 - The compiled CLI has `dedup` and `locked-eval` entrypoints. They dispatch to existing Python adapters, which call the Rust kernels. G2 is still a hybrid: Python performs exact-hash dedup, LSH grouping, survivor selection, pair sampling, output serialization, and orchestration; Rust computes pass-A signatures and parallel exact-Jaccard batches. A fully native Rust dedup implementation remains incomplete. The dispatchers need a Python environment with the pipeline dependencies; set `T64_PYTHON` when `python3` does not select that environment. Do not treat the pilot timings as a production full-Rust dedup result.
-- Locked eval uses the Rust `scan-locked` command for token scanning. The Python adapter still encodes prompts, writes span/needle scratch, updates holdout flags, and finalizes the manifest. Rust processes token chunks sequentially and parallelizes candidate checks within each chunk; the requested parallel-across-chunks schedule remains unimplemented.
+- Locked eval uses the Rust `scan-locked` command for token scanning. The Python adapter still encodes prompts and prepares input arrays; Rust finalizes the root. The initial Rust scanner processed chunks sequentially and parallelized candidates within each chunk. The latest working source now schedules independent chunks in parallel with deterministic result aggregation and needle-length boundary overlap; its new tests and full-root parity/timing are still pending.
 - The valid 16-thread root and G2 runs were started with cap 24 (cap minus four = 20); their 10-second supervisors would stop their task process groups if cap-minus-four fell below 16. Cap remained 24 through completion. The locked-eval 16-thread run was also launched at cap 24. Earlier stopped and wrong-input root attempts remain preserved and are excluded from measurements.
-- No Windows executable was built. The Mac has no `rustup`, Windows target standard library, `cargo-xwin`, `cargo-zigbuild`, `zig`, `clang-cl`, or `lld-link` available on PATH. No WRX80 or system package changes were made. The isolated toolchain setup awaits the owner selector because repository policy requires host-owner authorization; a peer message is not owner approval. If authorized, use only `/Volumes/NVM/AI Agent Runtime/toolchains/rust-win-cross/`, pin versions and checksums, and record the exact build in the ignored `experiments/t64_quality/rust/dist/windows_build.md`.
+- At the initial checkpoint no Windows executable had been built and toolchain setup awaited authorization. The authorized continuation cross-built the GNU target on the Mac using the NVM-only Rust/Zig toolchain; the selected PE and import limitations are recorded below and in `experiments/t64_quality/rust/windows_build.md` plus ignored `dist/windows_build.md`. No WRX80 action or system package installation occurred.
 - The first G2 parity attempt found a Unicode-version mismatch at U+1411B. Rust’s newer character tables classified it as numeric while Python 3.11’s Unicode 14 `re\w` did not. The Rust pass now uses a pinned Unicode 14 word-range table; the 21-file reruns passed.
 
-The parity harnesses are [test_build_root_real_parity_v1.py](../../experiments/t64_quality/rust/test_build_root_real_parity_v1.py) and [test_g2_locked_eval_rust_parity_v1.py](../../experiments/t64_quality/rust/test_g2_locked_eval_rust_parity_v1.py). The implementation uses the official [Hugging Face Tokenizers library](https://huggingface.co/docs/tokenizers); the proposed Windows cross-build route uses the official [cargo-xwin project](https://github.com/rust-cross/cargo-xwin), but it was not installed or exercised here. The target host also needs the repository's Python adapter scripts and their dependencies alongside the executable.
+The parity harnesses are [test_build_root_real_parity_v1.py](../../experiments/t64_quality/rust/test_build_root_real_parity_v1.py) and [test_g2_locked_eval_rust_parity_v1.py](../../experiments/t64_quality/rust/test_g2_locked_eval_rust_parity_v1.py). The implementation uses the official [Hugging Face Tokenizers library](https://huggingface.co/docs/tokenizers). The authorized continuation used the official Zig release with pinned C/C++ linker wrappers rather than cargo-xwin. The target host also needs the repository's Python adapter scripts and their dependencies alongside the executable.
+
+## Continuation update — 2026-10-21
+
+The prior source changes and speed-round report are committed in `48a4a11` and `66ca982`. This section records the latest full-size parity evidence from that source and distinguishes it from the earlier 4/8/16-thread measurements above.
+
+### Current-source parity and timings
+
+| Stage | Input | Threads | Result | Python / Rust time | Peak process-tree RSS |
+|---|---|---:|---|---:|---:|
+| Root build | 2,000,000 docs; 2,592,901,446 tokens; 25 files | 2 | All 9 output hashes identical | 2,305.831 / 1,691.879 s (1.363x) | 2.419 GiB |
+| G2 dedup pilot | 323,913 docs; 21 files; 20,000-row cap | 2 | Pass-A arrays, final JSONL/dropped pairs, and count fields identical | 207.690 / 96.326 s (2.156x) | 1.50 GiB |
+| Locked eval, before chunk-parallel edit | Same 2M root; 48 prompts / 288 variants | 2 | Hits sidecar and manifest identical; 19 docs, 20 occurrences, 0 cross-doc hits | 525.041 / 81.207 s (6.465x) | 0.75 GiB |
+
+The latest root source reuses input line buffers and passes borrowed text to the tokenizer. Its measured phases were input read 66.599 s, parse 7.798 s, tokenize 1,443.328 s, prepare 117.243 s, ordered mapping/concatenation 2.078 s, buffered writes/flush 24.003 s, NPY finalization 1.286 s, and manifest hashing/rewrite 29.087 s. SHA and docmeta worker CPU sums were 181.222 s and 4.413 s and overlap wall phases. The 2-thread run stayed below the original 8 GB memory bound.
+
+Using this latest root run as a linear estimate, a 150B-token build would take about 37.05 hours for Python and 27.19 hours for Rust at two threads. This is a slice-based projection, not a full-size run. The earlier 4/8/16-thread projections in this report are from earlier source and host conditions.
+
+The full-size root and the G2 pilot on the latest committed source were rerun at two threads. The earlier 4/8/16-thread parity and speed table remains valid for the source used in those runs, but fresh 4/8/16 validation after the line-buffer and bounded G2 pass-A changes has not been completed. The fresh G2 pilot is below 3x overall; the earlier eight-thread total was 1.02x, so the speed-round target of at least 3x at eight threads is not established. Locked-eval now performs Rust-side root finalization; its Python adapter still encodes prompts and prepares input arrays. The uncommitted chunk-parallel scanner edit changes the earlier within-chunk parallel schedule to parallel work across independent token chunks. Its new unit tests, byte-parity run, and performance measurement remain pending.
+
+### Windows GNU fallback
+
+The selected Mac-built executable is `experiments/t64_quality/rust/dist/t64-pipeline-rust-v1-x86_64-pc-windows-gnu.exe`, SHA-256 `2be3eb2c9a88141db89b9d2b516b8221f562be7c3e8d24d1f407e5c5577a73bb`. Rust 1.99.1, rustup 1.29.1, Zig 0.17.0, the GNU rust-std component, linker wrappers, and `Cargo.lock` are pinned in the build records. The PE imports Windows system and UCRT API-set DLLs and has no MinGW runtime DLL dependency; it is not a zero-import executable. It was not run on Windows or WRX80.
+
+### Remaining host-dependent validation
+
+Fresh 4/8/16-thread runs on the latest source are pending. At the last host check, G3 screening declared 8+12 workers and G4a declared 4 against a 24-worker cap with two reserved; no spare worker capacity remained. Existing jobs were left untouched. A further uncommitted edit parallelizes locked-eval across chunks and adds boundary tests; formatting passes, but unit tests, full-root parity/timing, and a GNU PE rebuild remain pending. The current Windows PE matches commit `48a4a11`, not that working-tree edit. Resume validation when natural headroom is available, keeping the recorded pre-round results clearly labeled until then.

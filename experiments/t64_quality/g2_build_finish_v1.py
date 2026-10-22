@@ -13,13 +13,14 @@ from g2_build_root_v1 import META
 out, tok, regp, order = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
 tmp = out / ".tmp"; reg = json.loads(regp.read_text()); files_in = [x for x in order.read_text().split() if x]
 fam = "general"; src_ids = {s["name"]: i for i, s in enumerate(reg["sources"])}
-M = np.load(tmp / f"{fam}.doc_spans.metadata.npy", mmap_mode="r"); nd = len(M)
-L = np.load(tmp / f"{fam}.doc_spans.length.npy", mmap_mode="r")
+def P(name): return tmp / name if (tmp / name).exists() else out / name  # idempotent: files may already be moved
+M = np.load(P(f"{fam}.doc_spans.metadata.npy"), mmap_mode="r"); nd = len(M)
+L = np.load(P(f"{fam}.doc_spans.length.npy"), mmap_mode="r")
 assert len(L) == nd and M.dtype == META
 groups, shard_ids = {}, {}
 gid_arr = np.zeros(nd, "<u4"); sid_arr = np.zeros(nd, "<u4"); sid_src = np.zeros(nd, "<u4")
 n = 0
-with (tmp / "docmeta.jsonl").open(encoding="utf8") as f:
+with P("docmeta.jsonl").open(encoding="utf8") as f:
     for l in f:
         d = json.loads(l); assert d["doc_ordinal"] == n
         g = d["source_group"]; gid_arr[n] = (groups.setdefault(g, len(groups) + 1) if g else 0)
@@ -33,15 +34,16 @@ for i in range(0, nd, CH):
     assert (blk["shard_id"] == sid_arr[i:i + CH]).all(), "shard id mismatch"
     assert (blk["source_id"] == sid_src[i:i + CH]).all(), "source id mismatch"
 print("maps verified against metadata.npy for", nd, "docs;", len(groups), "groups,", len(shard_ids), "shards", flush=True)
-off = int(L.sum()); del M, L
-with (tmp / "groups.tsv").open("w", encoding="utf8") as f:
+off = int(L.sum()); del M, L, blk
+import gc; gc.collect()
+with (out / "groups.tsv").open("w", encoding="utf8") as f:
     f.write("source_group_id\tgroup_string\n")
     for g, i in groups.items(): f.write(f"{i}\t{g}\n")
 srcs = [{"source_id": i, **s} for i, s in enumerate(reg["sources"])]
 shards = [{"shard_id": i, "source_id": src_ids[k[0]], "filename": k[1], "lfs_sha256": reg["shards"].get(k[0] + "/" + k[1], reg["shards"].get(k[1], {})).get("lfs_sha256")} for k, i in shard_ids.items()]
 if any(not x["lfs_sha256"] for x in shards): sys.exit("shard without pinned LFS sha256: " + str([x["filename"] for x in shards if not x["lfs_sha256"]][:5]))
 for t_ in ("start.raw", "length.raw", "meta.raw", "cluster.raw", "pos2ord.npy"): (tmp / t_).unlink(missing_ok=True)
-for p in tmp.iterdir(): p.rename(out / p.name)
+for p in list(tmp.iterdir()): p.rename(out / p.name)
 tmp.rmdir()
 files = {p.name: sha_file(p) for p in sorted(out.iterdir())}
 man = {"schema": "t64-document-superset-root-v1", "pretrain_only": True, "family": fam, "docs": nd, "tokens": off,

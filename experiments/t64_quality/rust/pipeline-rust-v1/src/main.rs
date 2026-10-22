@@ -575,6 +575,56 @@ pub(crate) struct LockedScan {
     pub scanned_tokens: usize,
 }
 
+#[derive(Default)]
+struct LockedChunkScan {
+    hits: HashSet<usize>,
+    occ: u64,
+    cross: u64,
+}
+
+fn scan_locked_chunk(
+    tokens: &[u16],
+    lo: usize,
+    candidate_limit: usize,
+    starts: &[i64],
+    lengths: &[i64],
+    bytok: &HashMap<u64, Vec<Vec<u16>>>,
+) -> LockedChunkScan {
+    let mut result = LockedChunkScan::default();
+    let candidate_limit = candidate_limit.min(tokens.len().saturating_sub(2));
+    for c in 0..candidate_limit {
+        let key = token_key(tokens[c], tokens[c + 1], tokens[c + 2]);
+        let Some(needles) = bytok.get(&key) else {
+            continue;
+        };
+        let at = lo + c;
+        let i = starts
+            .partition_point(|s| *s <= at as i64)
+            .saturating_sub(1);
+        let doc = if starts.is_empty() {
+            0
+        } else {
+            i.min(starts.len() - 1)
+        };
+        let doc_end = starts
+            .get(doc)
+            .copied()
+            .unwrap_or(0)
+            .saturating_add(lengths.get(doc).copied().unwrap_or(0));
+        for needle in needles {
+            if c + needle.len() <= tokens.len() && tokens[c..c + needle.len()] == needle[..] {
+                if at as i64 + needle.len() as i64 > doc_end {
+                    result.cross += 1;
+                } else {
+                    result.occ += 1;
+                    result.hits.insert(doc);
+                }
+            }
+        }
+    }
+    result
+}
+
 pub(crate) fn scan_locked_data(
     threads: usize,
     token_path: &Path,
@@ -586,9 +636,14 @@ pub(crate) fn scan_locked_data(
     if starts.len() != lengths.len() {
         return Err("span start/length arrays differ".into());
     }
+    if chunk == 0 {
+        return Err("chunk size must be positive".into());
+    }
     let mut bytok: HashMap<u64, Vec<Vec<u16>>> = HashMap::new();
+    let mut max_needle_len = 0_usize;
     for needle in needle_values {
         if needle.len() >= 3 {
+            max_needle_len = max_needle_len.max(needle.len());
             bytok
                 .entry(token_key(needle[0], needle[1], needle[2]))
                 .or_default()
@@ -599,77 +654,61 @@ pub(crate) fn scan_locked_data(
         .num_threads(threads.max(1))
         .build()
         .map_err(|e| e.to_string())?;
-    let mut token_file = File::open(token_path).map_err(|e| e.to_string())?;
-    let token_bytes = token_file.metadata().map_err(|e| e.to_string())?.len();
+    let token_bytes = std::fs::metadata(token_path)
+        .map_err(|e| e.to_string())?
+        .len();
     if token_bytes % 2 != 0 {
         return Err("token file size must be even".into());
     }
     let n = (token_bytes / 2) as usize;
+    let overlap = max_needle_len.saturating_sub(1);
+    let candidate_starts = n.saturating_sub(2);
+    let chunk_starts: Vec<usize> = (0..candidate_starts.div_ceil(chunk))
+        .map(|index| index * chunk)
+        .collect();
+    use std::io::{Seek, SeekFrom};
+    let chunk_results: Vec<Result<LockedChunkScan, String>> = pool.install(|| {
+        chunk_starts
+            .par_iter()
+            .map(|&lo| {
+                let candidate_limit = chunk.min(candidate_starts - lo);
+                let hi = n.min(lo.saturating_add(candidate_limit).saturating_add(overlap));
+                let raw_len = hi
+                    .saturating_sub(lo)
+                    .checked_mul(2)
+                    .ok_or("locked-eval chunk byte length overflow")?;
+                let byte_offset = lo
+                    .checked_mul(2)
+                    .ok_or("locked-eval chunk byte offset overflow")?;
+                let mut token_file = File::open(token_path).map_err(|e| e.to_string())?;
+                token_file
+                    .seek(SeekFrom::Start(byte_offset as u64))
+                    .map_err(|e| e.to_string())?;
+                let mut raw = vec![0_u8; raw_len];
+                token_file.read_exact(&mut raw).map_err(|e| e.to_string())?;
+                let tokens: Vec<u16> = raw
+                    .chunks_exact(2)
+                    .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                    .collect();
+                Ok(scan_locked_chunk(
+                    &tokens,
+                    lo,
+                    candidate_limit,
+                    starts,
+                    lengths,
+                    &bytok,
+                ))
+            })
+            .collect()
+    });
     let mut hits = HashSet::<usize>::new();
     let mut occ = 0_u64;
     let mut cross = 0_u64;
-    let mut lo = 0_usize;
-    while lo + 2 < n {
-        let hi = n.min(lo + chunk + 600);
-        let mut raw = vec![0_u8; (hi - lo) * 2];
-        use std::io::{Seek, SeekFrom};
-        token_file
-            .seek(SeekFrom::Start((lo * 2) as u64))
-            .map_err(|e| e.to_string())?;
-        token_file.read_exact(&mut raw).map_err(|e| e.to_string())?;
-        let x: Vec<u16> = raw
-            .chunks_exact(2)
-            .map(|b| u16::from_le_bytes([b[0], b[1]]))
-            .collect();
-        let m = x.len().saturating_sub(2);
-        let candidate_limit = chunk.min(n - lo).min(m);
-        let matches: Vec<(Vec<usize>, u64, u64)> = pool.install(|| {
-            (0..candidate_limit)
-                .into_par_iter()
-                .filter_map(|c| {
-                    let key = token_key(x[c], x[c + 1], x[c + 2]);
-                    let needles = bytok.get(&key)?;
-                    let at = lo + c;
-                    let i = starts
-                        .partition_point(|s| *s <= at as i64)
-                        .saturating_sub(1);
-                    let doc = if starts.is_empty() {
-                        0
-                    } else {
-                        i.min(starts.len() - 1)
-                    };
-                    let doc_end = starts
-                        .get(doc)
-                        .copied()
-                        .unwrap_or(0)
-                        .saturating_add(lengths.get(doc).copied().unwrap_or(0));
-                    let mut doc_hits = Vec::new();
-                    let mut local_occ = 0_u64;
-                    let mut local_cross = 0_u64;
-                    for needle in needles {
-                        if c + needle.len() <= x.len() && x[c..c + needle.len()] == needle[..] {
-                            if at as i64 + needle.len() as i64 > doc_end {
-                                local_cross += 1;
-                            } else {
-                                local_occ += 1;
-                                doc_hits.push(doc);
-                            }
-                        }
-                    }
-                    if local_occ == 0 && local_cross == 0 {
-                        None
-                    } else {
-                        Some((doc_hits, local_occ, local_cross))
-                    }
-                })
-                .collect()
-        });
-        for (doc_hits, local_occ, local_cross) in matches {
-            hits.extend(doc_hits);
-            occ += local_occ;
-            cross += local_cross;
-        }
-        lo = lo.saturating_add(chunk);
+    for result in chunk_results {
+        let result = result?;
+        hits.extend(result.hits);
+        occ += result.occ;
+        cross += result.cross;
     }
     let mut hits: Vec<usize> = hits.into_iter().collect();
     hits.sort_unstable();
@@ -745,11 +784,49 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::words;
+    use super::{scan_locked_chunk, scan_locked_data, token_key, words};
+    use std::collections::HashMap;
+    use std::path::Path;
 
     #[test]
     fn word_boundaries_match_python_unicode_14() {
         let newer_numeric = char::from_u32(0x1411b).unwrap();
         assert_eq!(words(&format!("a{newer_numeric}b_٣")), ["a", "b_٣"]);
+    }
+
+    #[test]
+    fn locked_scan_chunks_preserve_boundary_matches_and_doc_counts() {
+        let tokens = [10_u16, 11, 12, 13, 14, 15, 16, 17, 18];
+        let needles = [vec![10, 11, 12, 13], vec![13, 14, 15, 16], vec![16, 17, 18]];
+        let mut bytok = HashMap::<u64, Vec<Vec<u16>>>::new();
+        for needle in needles {
+            bytok
+                .entry(token_key(needle[0], needle[1], needle[2]))
+                .or_default()
+                .push(needle);
+        }
+
+        let whole_doc_start = [0_i64];
+        let whole_doc_len = [tokens.len() as i64];
+        let first = scan_locked_chunk(&tokens[..7], 0, 4, &whole_doc_start, &whole_doc_len, &bytok);
+        let second =
+            scan_locked_chunk(&tokens[4..], 4, 3, &whole_doc_start, &whole_doc_len, &bytok);
+        assert_eq!((first.occ, first.cross), (2, 0));
+        assert_eq!((second.occ, second.cross), (1, 0));
+
+        let doc_starts = [0_i64, 6];
+        let doc_lengths = [6_i64, 3];
+        let first = scan_locked_chunk(&tokens[..7], 0, 4, &doc_starts, &doc_lengths, &bytok);
+        let second = scan_locked_chunk(&tokens[4..], 4, 3, &doc_starts, &doc_lengths, &bytok);
+        assert_eq!((first.occ, first.cross), (1, 1));
+        assert_eq!(first.hits, HashSet::from([0]));
+        assert_eq!((second.occ, second.cross), (1, 0));
+        assert_eq!(second.hits, HashSet::from([1]));
+    }
+
+    #[test]
+    fn locked_scan_rejects_zero_chunk_size() {
+        let result = scan_locked_data(1, Path::new("missing-token-file"), &[], &[], vec![], 0);
+        assert_eq!(result.err().unwrap(), "chunk size must be positive");
     }
 }
