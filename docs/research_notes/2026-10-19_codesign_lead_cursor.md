@@ -93,7 +93,7 @@ Live /goal = owner's general goal, KEPT 12:17 (log). No new owner inputs this se
 DONE #115 (details: log 12:1x-12:5x + ledger 12:3x): PI sweep x1.314 (dc2eb8a); turn 5 OK; --pi-fast ROMs fast be010893 / ctrl
 89f38ead (branch agent/codesign-pifast 2d5d3076); SIM freeze 4b85a25b (fast p5 822.46 / hold 863.81 vs 933.40 / 951.10).
 SHAPE BATCH ENDED 13:18: 5/5 strict PASS (ctrl_r1, g4l3_r1, g4l3_r2, ctrl_r2, ctrl_r3); g4l3_r3 NOT run (batch stopped on a dirty
-tracked file from t64-training, since committed 74e51bc4) -> score rounds r1+r2 (scorer pairs by round) and run g4l3_r3 alone after the
+tracked file from t64-training, since committed 74e51bc4) -> SCORED r1+r2: PASS all gates, provisional (ledger 13:3x; p5 2.0%, hold 2.6% of delta); run g4l3_r3 alone after the
 pifast batch for a 3rd pair. PIFAST BATCH RUNNING in visible tab wA:t35 since 13:19 (index Private heldout_x5_v6_pifast/captures/
 pifast_batch_v1.jsonl, ~45 min). Lesson: never `pgrep -f <name>` in a wait loop whose own command line contains <name> (self-match).
 NEXT: (1) score shape: `python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_shape/captures/shape_batch_v1.jsonl
