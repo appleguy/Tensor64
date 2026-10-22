@@ -1,0 +1,1748 @@
+{
+ "inputs": {
+  "anchor_l1_shift_ms": 1.194,
+  "check_table": "g5l2_real",
+  "delta_window_ms": [
+   -1.121,
+   -0.533
+  ],
+  "expected_delta_ms": -0.827,
+  "hold_L1_ms": {
+   "max": 29.934,
+   "median": 29.899,
+   "min": 29.851
+  },
+  "hold_anchor_wall_ms": 950.99,
+  "hold_job_ms": {
+   "max": 6.893,
+   "median": 6.741,
+   "min": 6.705
+  },
+  "l1_build_shifts_ms": [
+   -0.733,
+   -0.921
+  ],
+  "labels": "inputs MEASURED-PHYS; uniform delta window = ANALYTIC assumption"
+ },
+ "label": "SIM",
+ "rom": "x5v6 g5l2 --engram real at the SOL10-merged sources (cases p5_steady, p5_sd8_hold_steady, p5_sd8_sched_steady)",
+ "rules": {
+  "rsp_callbacks": {
+   "at_expected_delta": {
+    "branch": "early",
+    "deadline_hits_timed": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "delta_l1_ms": -0.85,
+    "hold_wall_sim_ms": 953.719,
+    "job_reasons_timed": [
+     3,
+     1,
+     1,
+     1
+    ],
+    "job_start_ms_measured_frame": 29.18,
+    "sched_minus_hold_ms": -11.646,
+    "sched_wall_sim_ms": 942.073,
+    "sd_pi_overlap_events": 0
+   },
+   "branches": {
+    "early": {
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "sched_minus_hold_ms": {
+      "interval80": [
+       -12.45,
+       -10.842
+      ],
+      "point": -11.646
+     },
+     "sched_wall_ms": {
+      "interval80": [
+       937.54,
+       941.148
+      ],
+      "point": 939.344
+     },
+     "sd_pi_overlap_events": 0
+    },
+    "late": {
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "sched_minus_hold_ms": {
+      "interval80": [
+       -2.263,
+       -0.655
+      ],
+      "point": -1.459
+     },
+     "sched_wall_ms": {
+      "interval80": [
+       947.727,
+       951.335
+      ],
+      "point": 949.531
+     },
+     "sd_pi_overlap_events": 0
+    }
+   },
+   "p_early": 0.667,
+   "sweep": [
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.0,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.95,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.9,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.85,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.8,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 34.884,
+     "sched_minus_hold_ms": -6.441,
+     "sched_wall_sim_ms": 947.278,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.75,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 34.884,
+     "sched_minus_hold_ms": -6.466,
+     "sched_wall_sim_ms": 947.253,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.7,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.384,
+     "sched_wall_sim_ms": 952.335,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.65,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.434,
+     "sched_wall_sim_ms": 952.285,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.6,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.484,
+     "sched_wall_sim_ms": 952.235,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.55,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.534,
+     "sched_wall_sim_ms": 952.185,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.5,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.584,
+     "sched_wall_sim_ms": 952.135,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.45,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.634,
+     "sched_wall_sim_ms": 952.085,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.684,
+     "sched_wall_sim_ms": 952.035,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.734,
+     "sched_wall_sim_ms": 951.985,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.784,
+     "sched_wall_sim_ms": 951.935,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.834,
+     "sched_wall_sim_ms": 951.885,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.884,
+     "sched_wall_sim_ms": 951.835,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.934,
+     "sched_wall_sim_ms": 951.785,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -1.984,
+     "sched_wall_sim_ms": 951.735,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.034,
+     "sched_wall_sim_ms": 951.685,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.0,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.084,
+     "sched_wall_sim_ms": 951.635,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.134,
+     "sched_wall_sim_ms": 951.585,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.184,
+     "sched_wall_sim_ms": 951.535,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.234,
+     "sched_wall_sim_ms": 951.485,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.284,
+     "sched_wall_sim_ms": 951.435,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.334,
+     "sched_wall_sim_ms": 951.385,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.384,
+     "sched_wall_sim_ms": 951.335,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.434,
+     "sched_wall_sim_ms": 951.285,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "late",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 40.588,
+     "sched_minus_hold_ms": -2.484,
+     "sched_wall_sim_ms": 951.235,
+     "sd_pi_overlap_events": 0
+    }
+   ]
+  },
+  "stage_boundaries": {
+   "at_expected_delta": {
+    "branch": "early",
+    "deadline_hits_timed": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "delta_l1_ms": -0.85,
+    "hold_wall_sim_ms": 953.719,
+    "job_reasons_timed": [
+     3,
+     1,
+     1,
+     1
+    ],
+    "job_start_ms_measured_frame": 29.18,
+    "sched_minus_hold_ms": -11.646,
+    "sched_wall_sim_ms": 942.073,
+    "sd_pi_overlap_events": 0
+   },
+   "branches": {
+    "early": {
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "sched_minus_hold_ms": {
+      "interval80": [
+       -12.45,
+       -10.842
+      ],
+      "point": -11.646
+     },
+     "sched_wall_ms": {
+      "interval80": [
+       937.54,
+       941.148
+      ],
+      "point": 939.344
+     },
+     "sd_pi_overlap_events": 0
+    }
+   },
+   "p_early": 1.0,
+   "sweep": [
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -1.0,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.95,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.9,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.85,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.18,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.8,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.407,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.75,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.407,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.7,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.65,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.6,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.55,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.5,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.45,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.635,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.879,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 29.879,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": -0.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.0,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.05,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.1,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 30.123,
+     "sched_minus_hold_ms": -11.646,
+     "sched_wall_sim_ms": 942.073,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.15,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 31.889,
+     "sched_minus_hold_ms": -10.383,
+     "sched_wall_sim_ms": 943.337,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.2,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 31.889,
+     "sched_minus_hold_ms": -10.408,
+     "sched_wall_sim_ms": 943.312,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.25,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 33.655,
+     "sched_minus_hold_ms": -9.267,
+     "sched_wall_sim_ms": 944.452,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.3,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 33.655,
+     "sched_minus_hold_ms": -9.317,
+     "sched_wall_sim_ms": 944.402,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.35,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 33.655,
+     "sched_minus_hold_ms": -9.367,
+     "sched_wall_sim_ms": 944.352,
+     "sd_pi_overlap_events": 0
+    },
+    {
+     "branch": "early",
+     "deadline_hits_timed": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "delta_l1_ms": 0.4,
+     "hold_wall_sim_ms": 953.719,
+     "job_reasons_timed": [
+      3,
+      1,
+      1,
+      1
+     ],
+     "job_start_ms_measured_frame": 33.655,
+     "sched_minus_hold_ms": -9.417,
+     "sched_wall_sim_ms": 944.302,
+     "sd_pi_overlap_events": 0
+    }
+   ]
+  }
+ },
+ "schema": "tensor64.cdb3_g5l2_sched.v4_sim_frozen.v1",
+ "scoring": {
+  "branch_probability": "Brier score on rules.rsp_callbacks.p_early",
+  "branch_rule": "early if the median reason-1 SD_JOB_BEG of timed tokens 1-3 is < 35.0 ms after TOKEN_BEG",
+  "primary": "per strict-PASS session: sched wall - hold wall (wall = TOKEN_BEG period, mean of periods 1-2); median over sessions; HIT if inside the interval of the branch the console lands in",
+  "secondary": "absolute sched wall vs sched_wall_ms interval; job reasons; deadline hits; SD/PI overlap 0",
+  "stage_boundaries": "not built; scored only if that ROM patch is built later, with this file"
+ },
+ "sources_sha256": {
+  "benchmarks/n64/heldout_x5_v6/sd_check_points_v1.json": "8c83f0fd0cc4dd3072571922dbbfb606895a58af2d0ace8f3852908b3acb7be9",
+  "codesign/tools/cdb3_g5l2_sd_sched_predict_v1.py": "922ddbc03a634c6bc8339b3b385a66e95c3bfacb3e03ff815ace8154f7e5870f",
+  "codesign/tools/x5v6_phase_model_v3.py": "df806c2ee59f15dcf15b6d221b05cb4a65ed1040182467b12a52830944d35f7b"
+ },
+ "uncertainty": {
+  "absolute_basis": "build-layout offset between builds (SOL11 MEASURED-PHYS)",
+  "absolute_wall_extra_ms": 1.0,
+  "basis": "2 x max retro-check delta error (g3l2/g4l2, hold-only inputs)",
+  "caveat": "engineering 80% target envelope; empirical coverage not established",
+  "sched_minus_hold_half_ms": 0.804
+ }
+}
