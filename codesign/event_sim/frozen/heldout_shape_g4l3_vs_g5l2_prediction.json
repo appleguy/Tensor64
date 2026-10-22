@@ -1,0 +1,629 @@
+{
+  "allowed_calibration": {
+    "point_estimate": "SOL10 CDB3 g5l2 real e8319b67 s1/s3/s4 p5_steady and p5_sd8_hold_steady",
+    "sensitivity_only": "SOL10 stage ROM g5l2 s1/s2/s3 p5_steady and p5_sd8_hold_steady",
+    "trace_sha256": {
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_hold_steady.csv": "fff2982995db91157687f9e1c4a926b9100857a0a65908154fa388703587349e",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_steady.csv": "57aee51c08ad26a3b442c0f8c011dec87fe1cb594a1b507eab604954daee727a",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_hold_steady.csv": "2409a3279ea5fd998935986c90e616e07b56c126133e1153dcec875b89123519",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_steady.csv": "51bb13d0e76191ddf4b0250e75d8e9f78ec78b0208aa46d4326d47af02ef542e",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_hold_steady.csv": "a10c91a9bfcc1883317420b6086cbd6263466473872dc5c5815cac2b033b66ed",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_steady.csv": "c55f075c539700c7e40e206789b19f6556eae4b119d1fde8a95b7b578190a3b7",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_steady.csv": "02a81e1c60c1783b5d631dbdf32490d4403a03999ea9788f1c737fa32063051b",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_steady.csv": "cbd8fd6575be81b80710ab87f7caf6322b957a81e5326a08c458de0be13cba29",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_steady.csv": "4a78840f4a1ce9fac0fe8738d0d75de77ceb25f97bb1c8f2f3021ebf07a0eb71"
+    }
+  },
+  "clock_Hz": 46875000,
+  "evidence_type": "SIM predictions, no new shape-console capture or shape timing in inputs",
+  "extra_assumptions": "F=1344 and tensor geometry fixed across shapes; PI transfer median at same group/layer g0-g3 reused from g5l2, SD duration unchanged; same-generation 8192 text pad clears known alias guard but new placement latency not modeled; warm-up k2 completion residual transferred.",
+  "forecast": {
+    "g4l3": {
+      "p5_sd8_hold_steady": {
+        "PI_issue_order_first_last_and_count": [
+          994,
+          1023,
+          30
+        ],
+        "SD_token_0_reason_code": 3,
+        "SD_token_3_reason_code": 2,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          1027.0457813333333,
+          1027.2547413333334
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 746.4658026666666,
+          "PI_idle_ms": 280.68445866666667,
+          "ring_fence_blocked_ms": 45.38997333333333,
+          "ring_fence_poll_cpu_ms": 0.06587733333333333,
+          "ring_fence_total_ms": 45.45585066666666
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.7267720630372523,
+            "PI_busy_ms": 746.4281813333333,
+            "PI_idle_ms": 280.6176,
+            "SD_job_reason_codes": [
+              2
+            ],
+            "SD_job_reasons": [
+              "hold_deadline"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              40.97450666666667
+            ],
+            "ring_fence_blocked_ms": 45.59208533333333,
+            "ring_fence_poll_cpu_ms": 0.06587733333333333,
+            "ring_fence_total_ms": 45.65796266666667,
+            "token": 1,
+            "wall_ms": 1027.0457813333333
+          },
+          {
+            "PI_busy_fraction": 0.7266974723631551,
+            "PI_busy_ms": 746.503424,
+            "PI_idle_ms": 280.75131733333336,
+            "SD_job_reason_codes": [
+              2
+            ],
+            "SD_job_reasons": [
+              "hold_deadline"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              40.956949333333334
+            ],
+            "ring_fence_blocked_ms": 45.18786133333333,
+            "ring_fence_poll_cpu_ms": 0.06587733333333333,
+            "ring_fence_total_ms": 45.25373866666666,
+            "token": 2,
+            "wall_ms": 1027.2547413333334
+          }
+        ],
+        "total_PI_started_including_pre_window": 30,
+        "total_RSP_commands": 744,
+        "total_fence_ready": 32,
+        "wall_ms_per_token": 1027.1502613333334
+      },
+      "p5_sd8_sched_steady": {
+        "PI_issue_order_first_last_and_count": [
+          994,
+          1023,
+          30
+        ],
+        "SD_token_0_reason_code": 3,
+        "SD_token_3_reason_code": 1,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          1027.0039893333333,
+          1027.2129493333334
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 746.4658026666666,
+          "PI_idle_ms": 280.6426666666666,
+          "ring_fence_blocked_ms": 45.38997333333333,
+          "ring_fence_poll_cpu_ms": 0.06587733333333333,
+          "ring_fence_total_ms": 45.45585066666666
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.7268016376624474,
+            "PI_busy_ms": 746.4281813333333,
+            "PI_idle_ms": 280.575808,
+            "SD_job_reason_codes": [
+              1
+            ],
+            "SD_job_reasons": [
+              "rsp_gap"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              16.504448
+            ],
+            "ring_fence_blocked_ms": 45.59208533333333,
+            "ring_fence_poll_cpu_ms": 0.06587733333333333,
+            "ring_fence_total_ms": 45.65796266666667,
+            "token": 1,
+            "wall_ms": 1027.0039893333333
+          },
+          {
+            "PI_busy_fraction": 0.7267270379374449,
+            "PI_busy_ms": 746.503424,
+            "PI_idle_ms": 280.7095253333333,
+            "SD_job_reason_codes": [
+              1
+            ],
+            "SD_job_reasons": [
+              "rsp_gap"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              16.495488
+            ],
+            "ring_fence_blocked_ms": 45.18786133333333,
+            "ring_fence_poll_cpu_ms": 0.06587733333333333,
+            "ring_fence_total_ms": 45.25373866666666,
+            "token": 2,
+            "wall_ms": 1027.2129493333334
+          }
+        ],
+        "total_PI_started_including_pre_window": 30,
+        "total_RSP_commands": 744,
+        "total_fence_ready": 32,
+        "wall_ms_per_token": 1027.1084693333332
+      },
+      "p5_steady": {
+        "PI_issue_order_first_last_and_count": [
+          995,
+          1023,
+          29
+        ],
+        "SD_token_0_reason_code": null,
+        "SD_token_3_reason_code": null,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          1013.2426666666667,
+          1013.811904
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 746.4975360000001,
+          "PI_idle_ms": 267.02974933333337,
+          "ring_fence_blocked_ms": 45.51530666666666,
+          "ring_fence_poll_cpu_ms": 0.068608,
+          "ring_fence_total_ms": 45.58391466666667
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.7366659964312596,
+            "PI_busy_ms": 746.4214186666667,
+            "PI_idle_ms": 266.821248,
+            "SD_job_reason_codes": [],
+            "SD_job_reasons": [],
+            "SD_job_start_from_TOKEN_BEG_ms": [],
+            "ring_fence_blocked_ms": 45.64994133333333,
+            "ring_fence_poll_cpu_ms": 0.068608,
+            "ring_fence_total_ms": 45.718549333333335,
+            "token": 1,
+            "wall_ms": 1013.2426666666667
+          },
+          {
+            "PI_busy_fraction": 0.7364025322525048,
+            "PI_busy_ms": 746.5736533333334,
+            "PI_idle_ms": 267.23825066666666,
+            "SD_job_reason_codes": [],
+            "SD_job_reasons": [],
+            "SD_job_start_from_TOKEN_BEG_ms": [],
+            "ring_fence_blocked_ms": 45.380672,
+            "ring_fence_poll_cpu_ms": 0.068608,
+            "ring_fence_total_ms": 45.44928,
+            "token": 2,
+            "wall_ms": 1013.811904
+          }
+        ],
+        "total_PI_started_including_pre_window": 30,
+        "total_RSP_commands": 740,
+        "total_fence_ready": 32,
+        "wall_ms_per_token": 1013.5272853333333
+      }
+    },
+    "g5l2": {
+      "p5_sd8_hold_steady": {
+        "PI_issue_order_first_last_and_count": [
+          1242,
+          1279,
+          38
+        ],
+        "SD_token_0_reason_code": 3,
+        "SD_token_3_reason_code": 2,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          951.0920746666667,
+          951.1129386666667
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 932.92944,
+          "PI_idle_ms": 18.173066666666667,
+          "ring_fence_blocked_ms": 115.026848,
+          "ring_fence_poll_cpu_ms": 0.08234666666666667,
+          "ring_fence_total_ms": 115.10919466666667
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.980869575983962,
+            "PI_busy_ms": 932.89728,
+            "PI_idle_ms": 18.194794666666667,
+            "SD_job_reason_codes": [
+              2
+            ],
+            "SD_job_reasons": [
+              "hold_deadline"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              41.016298666666664
+            ],
+            "ring_fence_blocked_ms": 115.26353066666667,
+            "ring_fence_poll_cpu_ms": 0.08234666666666667,
+            "ring_fence_total_ms": 115.34587733333333,
+            "token": 1,
+            "wall_ms": 951.0920746666667
+          },
+          {
+            "PI_busy_fraction": 0.9809156852685524,
+            "PI_busy_ms": 932.9616,
+            "PI_idle_ms": 18.151338666666668,
+            "SD_job_reason_codes": [
+              2
+            ],
+            "SD_job_reasons": [
+              "hold_deadline"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              40.998741333333335
+            ],
+            "ring_fence_blocked_ms": 114.79016533333333,
+            "ring_fence_poll_cpu_ms": 0.08234666666666667,
+            "ring_fence_total_ms": 114.872512,
+            "token": 2,
+            "wall_ms": 951.1129386666667
+          }
+        ],
+        "total_PI_started_including_pre_window": 38,
+        "total_RSP_commands": 648,
+        "total_fence_ready": 40,
+        "wall_ms_per_token": 951.1025066666666
+      },
+      "p5_sd8_sched_steady": {
+        "PI_issue_order_first_last_and_count": [
+          1242,
+          1279,
+          38
+        ],
+        "SD_token_0_reason_code": 3,
+        "SD_token_3_reason_code": 1,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          950.6316586666667,
+          950.659072
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 932.92944,
+          "PI_idle_ms": 17.715925333333335,
+          "ring_fence_blocked_ms": 114.56970666666666,
+          "ring_fence_poll_cpu_ms": 0.08234666666666667,
+          "ring_fence_total_ms": 114.65205333333333
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.9813446370053145,
+            "PI_busy_ms": 932.89728,
+            "PI_idle_ms": 17.734378666666668,
+            "SD_job_reason_codes": [
+              1
+            ],
+            "SD_job_reasons": [
+              "rsp_gap"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              40.55588266666667
+            ],
+            "ring_fence_blocked_ms": 114.80311466666667,
+            "ring_fence_poll_cpu_ms": 0.08234666666666667,
+            "ring_fence_total_ms": 114.88546133333334,
+            "token": 1,
+            "wall_ms": 950.6316586666667
+          },
+          {
+            "PI_busy_fraction": 0.981383997143405,
+            "PI_busy_ms": 932.9616,
+            "PI_idle_ms": 17.697472,
+            "SD_job_reason_codes": [
+              1
+            ],
+            "SD_job_reasons": [
+              "rsp_gap"
+            ],
+            "SD_job_start_from_TOKEN_BEG_ms": [
+              40.544874666666665
+            ],
+            "ring_fence_blocked_ms": 114.33629866666666,
+            "ring_fence_poll_cpu_ms": 0.08234666666666667,
+            "ring_fence_total_ms": 114.41864533333333,
+            "token": 2,
+            "wall_ms": 950.659072
+          }
+        ],
+        "total_PI_started_including_pre_window": 38,
+        "total_RSP_commands": 648,
+        "total_fence_ready": 40,
+        "wall_ms_per_token": 950.6453653333333
+      },
+      "p5_steady": {
+        "PI_issue_order_first_last_and_count": [
+          1243,
+          1279,
+          37
+        ],
+        "SD_token_0_reason_code": null,
+        "SD_token_3_reason_code": null,
+        "label": "SIM, no shape physical capture",
+        "steady_TOKEN_BEG_periods_ms": [
+          933.183552,
+          933.612928
+        ],
+        "steady_per_token_resource_means_ms": {
+          "PI_busy_ms": 932.9626133333334,
+          "PI_idle_ms": 0.43562666666666666,
+          "ring_fence_blocked_ms": 111.06845866666667,
+          "ring_fence_poll_cpu_ms": 0.08576,
+          "ring_fence_total_ms": 111.15421866666667
+        },
+        "steady_tokens": [
+          {
+            "PI_busy_fraction": 0.9995331822279411,
+            "PI_busy_ms": 932.7479253333333,
+            "PI_idle_ms": 0.43562666666666666,
+            "SD_job_reason_codes": [],
+            "SD_job_reasons": [],
+            "SD_job_start_from_TOKEN_BEG_ms": [],
+            "ring_fence_blocked_ms": 111.18312533333334,
+            "ring_fence_poll_cpu_ms": 0.08576,
+            "ring_fence_total_ms": 111.26888533333333,
+            "token": 1,
+            "wall_ms": 933.183552
+          },
+          {
+            "PI_busy_fraction": 0.9995333969211417,
+            "PI_busy_ms": 933.1773013333334,
+            "PI_idle_ms": 0.43562666666666666,
+            "SD_job_reason_codes": [],
+            "SD_job_reasons": [],
+            "SD_job_start_from_TOKEN_BEG_ms": [],
+            "ring_fence_blocked_ms": 110.953792,
+            "ring_fence_poll_cpu_ms": 0.08576,
+            "ring_fence_total_ms": 111.039552,
+            "token": 2,
+            "wall_ms": 933.612928
+          }
+        ],
+        "total_PI_started_including_pre_window": 38,
+        "total_RSP_commands": 644,
+        "total_fence_ready": 40,
+        "wall_ms_per_token": 933.39824
+      }
+    }
+  },
+  "future_verdict_gates": {
+    "each_ROM_hold_wall": "PASS abs relative error <=1%",
+    "g5l2_control_hold_wall": "PASS abs relative error <=0.5%",
+    "minimum_physical_evidence": "three strict-PASS rotated paired rounds",
+    "p5_sd8_sched_steady_paired_delta": "report only",
+    "p5_steady_and_hold_paired_delta": "PASS abs prediction error <=10% measured paired delta each"
+  },
+  "g4l3_minus_g5l2_paired_ms_per_token": {
+    "p5_sd8_hold_steady": 76.04775466666683,
+    "p5_sd8_sched_steady": 76.46310399999993,
+    "p5_steady": 80.12904533333335
+  },
+  "geometry_rule": "k=step*(2*G)+2*g+l, slot k%3; only first loop fences/maps, last loop retires; PI ISR chained when cart and slot free; token_end retires last pass and starts next token preload",
+  "kind": "Tensor64 heldout SHAPE event token simulator v1 pre-console freeze",
+  "source_builds": {
+    "g4l3": {
+      "ROM_SHA256": "596ad1e6dada4a88e5fc7f50c2cc5e677a0a2817e3c235881b23352402093971",
+      "groups": 4,
+      "icache_any_overlap": false,
+      "icache_guard_sha256": "8d7cc3ec497251fd2f961ed0e1f68bc87c4f4817e4cf3fda92be254f5418437f",
+      "loads_per_step": 8,
+      "loops_per_group": 3,
+      "manifest_alias_check": "scripts/check_icache_alias.py --pair attention:lrintf --pair t64_quantize_act:lrintf --pair t64_norm_quant:lrintf --pair t64_kv_store:lrintf (icache_alias_check.txt)",
+      "manifest_sha256": "fb689789f89afee93bad51f613db93b64e773d346568c106c0d931cd98b0ce88",
+      "passes_per_step": 24,
+      "source_hashes": {
+        "e2e_core.c": "115e42fe56eabe46504d84e4a7f33f351c25f74f7abeb6ee0fa681845fe9a842",
+        "x5v6_chain.h": "1d15a8a26e2755192345a1573fac134d39ba581d3156f64ff437ec5c81342510",
+        "x5v6_main.c": "8e79a3b3444326245915e5362efc958d28b665e41feec9345456df0304a4f391",
+        "x5v6_ring_sched.h": "72100929b8180b6c57ad5ab3f153372f775b7153d0192ef7ea448ab6a159bb1d"
+      }
+    },
+    "g5l2": {
+      "ROM_SHA256": "38e73a816e671cef11e58c5fa92c21408906b80e48dfe8f38abdbdd269e4c1d4",
+      "groups": 5,
+      "icache_any_overlap": false,
+      "icache_guard_sha256": "972d57348850d776a8dd9f7be99efed0be3e50e64feff82dc099d88de3f72c4b",
+      "loads_per_step": 10,
+      "loops_per_group": 2,
+      "manifest_alias_check": "scripts/check_icache_alias.py --pair attention:lrintf --pair t64_quantize_act:lrintf --pair t64_norm_quant:lrintf --pair t64_kv_store:lrintf (icache_alias_check.txt)",
+      "manifest_sha256": "fd2af71ac8c4b52943079de1894637af86dd5a0ccc082922c4ab6d2508f9a73b",
+      "passes_per_step": 20,
+      "source_hashes": {
+        "e2e_core.c": "115e42fe56eabe46504d84e4a7f33f351c25f74f7abeb6ee0fa681845fe9a842",
+        "x5v6_chain.h": "1d15a8a26e2755192345a1573fac134d39ba581d3156f64ff437ec5c81342510",
+        "x5v6_main.c": "8e79a3b3444326245915e5362efc958d28b665e41feec9345456df0304a4f391",
+        "x5v6_ring_sched.h": "72100929b8180b6c57ad5ab3f153372f775b7153d0192ef7ea448ab6a159bb1d"
+      }
+    }
+  },
+  "source_generation_commit": "25f07e30382dcfa6833cd316f3a87c03595e446c",
+  "structure_gates": {
+    "g5l2_recalibrated_B": "generated p5, hold and sched wall equal B simulator exactly, <=0.1%",
+    "generated_g5l2": "p5_steady 10396/10396 and hold 10451/10451, zero op mismatches",
+    "old_g3l3": "8884 events exact, PI issues 21 exact; order only; no duration read",
+    "old_g4l2": "8332 events exact, PI issues 29 exact; order only; no duration read"
+  },
+  "third_loop_hypothesis": "HYPOTHESIS: r=2 uses r=1 class of each group/layer for all CPU gaps, RSP command timings and cache operations, because x5v6 core uses r==0 for QKV special case, otherwise the same streamed pass. No r=2 MEASURED-PHYS durations were used.",
+  "uncertainty": {
+    "bands_ms_per_token": {
+      "p5_sd8_hold_steady": {
+        "g4l3_ms": [
+          1027.0254506666668,
+          1028.9423466666667
+        ],
+        "g5l2_ms": [
+          950.9231466666666,
+          951.6496
+        ],
+        "paired_delta_ms": [
+          75.88904533333346,
+          77.59447466666666
+        ]
+      },
+      "p5_sd8_sched_steady": {
+        "g4l3_ms": [
+          1026.983552,
+          1028.9017493333333
+        ],
+        "g5l2_ms": [
+          950.465536,
+          951.1979093333333
+        ],
+        "paired_delta_ms": [
+          76.30475733333321,
+          78.00455466666676
+        ]
+      },
+      "p5_steady": {
+        "g4l3_ms": [
+          1013.397472,
+          1015.0242773333333
+        ],
+        "g5l2_ms": [
+          933.098144,
+          933.6120533333333
+        ],
+        "paired_delta_ms": [
+          80.01516800000002,
+          81.71105066666667
+        ]
+      }
+    },
+    "maximum_in_sample_wall_residual_ms": 0.21325866666666116,
+    "permitted_session_sensitivity": [
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1027.2727786666667,
+            "g5l2_ms": 951.1558933333333,
+            "paired_delta_ms": 76.11688533333336
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1027.2308373333333,
+            "g5l2_ms": 950.6978346666667,
+            "paired_delta_ms": 76.53300266666656
+          },
+          "p5_steady": {
+            "g4l3_ms": 1013.6412906666667,
+            "g5l2_ms": 933.396896,
+            "paired_delta_ms": 80.24439466666672
+          }
+        },
+        "pool": "B",
+        "session": "20261022T104303Z_g5l2_real_s1"
+      },
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1027.2387093333334,
+            "g5l2_ms": 951.1364053333333,
+            "paired_delta_ms": 76.10230400000012
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1027.1968106666666,
+            "g5l2_ms": 950.6787946666667,
+            "paired_delta_ms": 76.51801599999988
+          },
+          "p5_steady": {
+            "g4l3_ms": 1013.691744,
+            "g5l2_ms": 933.3987946666666,
+            "paired_delta_ms": 80.29294933333335
+          }
+        },
+        "pool": "B",
+        "session": "20261022T105934Z_g5l2_real_s3"
+      },
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1027.3553706666667,
+            "g5l2_ms": 951.2024213333333,
+            "paired_delta_ms": 76.15294933333337
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1027.3141546666666,
+            "g5l2_ms": 950.7447253333333,
+            "paired_delta_ms": 76.56942933333323
+          },
+          "p5_steady": {
+            "g4l3_ms": 1013.6107306666667,
+            "g5l2_ms": 933.382304,
+            "paired_delta_ms": 80.22842666666668
+          }
+        },
+        "pool": "B",
+        "session": "20261022T110609Z_g5l2_real_s4"
+      },
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1028.7217173333333,
+            "g5l2_ms": 951.382848,
+            "paired_delta_ms": 77.33886933333338
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1028.6813546666667,
+            "g5l2_ms": 950.9302826666667,
+            "paired_delta_ms": 77.75107200000002
+          },
+          "p5_steady": {
+            "g4l3_ms": 1014.8091946666667,
+            "g5l2_ms": 933.3114026666667,
+            "paired_delta_ms": 81.497792
+          }
+        },
+        "pool": "A",
+        "session": "20261022T155408Z_g5l2_stage_s1"
+      },
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1028.729088,
+            "g5l2_ms": 951.4363413333333,
+            "paired_delta_ms": 77.29274666666674
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1028.6884906666667,
+            "g5l2_ms": 950.9846506666667,
+            "paired_delta_ms": 77.70384000000001
+          },
+          "p5_steady": {
+            "g4l3_ms": 1014.8110186666667,
+            "g5l2_ms": 933.3384,
+            "paired_delta_ms": 81.47261866666668
+          }
+        },
+        "pool": "A",
+        "session": "20261022T160240Z_g5l2_stage_s2_attempt1"
+      },
+      {
+        "cases": {
+          "p5_sd8_hold_steady": {
+            "g4l3_ms": 1028.7178453333333,
+            "g5l2_ms": 951.3366293333333,
+            "paired_delta_ms": 77.381216
+          },
+          "p5_sd8_sched_steady": {
+            "g4l3_ms": 1028.6756693333334,
+            "g5l2_ms": 950.8843733333333,
+            "paired_delta_ms": 77.7912960000001
+          },
+          "p5_steady": {
+            "g4l3_ms": 1014.76704,
+            "g5l2_ms": 933.3630933333334,
+            "paired_delta_ms": 81.40394666666657
+          }
+        },
+        "pool": "A",
+        "session": "20261022T161111Z_g5l2_stage_s3_attempt1"
+      }
+    ],
+    "source": "six permitted calibration sessions, three CDB3 and three stage-ROM; min/max of independently resimulated paired outcomes, expanded by worst absolute in-sample steady/hold wall residual; NOT a statistical confidence interval and NOT validated against r=2 kernel timing"
+  }
+}
