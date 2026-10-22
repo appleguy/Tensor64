@@ -6,7 +6,8 @@ trainer itself produced (train_t64cs.py --kd-record DIR): one entry per micro-ba
   y_len.npy  uint16 [Nb, B]      number of real input positions per row
   sha.npy    uint8  [Nb, 8]      first 8 bytes of sha256(x[i].tobytes()) (replay contract)
   topi.npy   uint16 [Nb, B, S, K] student ids of the teacher's top-K inside the exact-mapped slice
-  topl.npy   float16 [Nb, B, S, K] teacher log-probs (renormalised inside the slice), descending
+  topl.npy   float16 [Nb, B, S, K] teacher log-probs of the projected target, descending
+  tail.npy   float16 [Nb, B, S]    1 - sum(exp(topl)): target mass outside the stored top-K
   valid.npy  uint8  [Nb, B, S]   1 where the teacher target exists
   meta.json
 The KD trainer draws from the sampler as usual and checks the hash of every micro-batch against the cache, so a data-stream
@@ -35,11 +36,13 @@ class KDCache:
         self.sha = np.load(self.root / "sha.npy", mmap_mode="r")
         self.topi = np.load(self.root / "topi.npy", mmap_mode="r")
         self.topl = np.load(self.root / "topl.npy", mmap_mode="r")
+        self.tail = np.load(self.root / "tail.npy", mmap_mode="r")
         self.valid = np.load(self.root / "valid.npy", mmap_mode="r")
         self.n_micro = self.sha.shape[0]
 
     def get(self, idx: int, x: torch.Tensor):
-        """x: the sampler's [B, S] input tensor for micro-batch draw `idx`. Returns (topi long, q float, valid bool) on x.device."""
+        """x: the sampler's [B, S] input tensor for micro-batch draw `idx`. Returns (topi long, q float, tail float, valid bool) on x.device;
+        q are the teacher's top-K probabilities (NOT renormalised) and q.sum(-1) + tail == 1."""
         if idx >= self.n_micro:
             raise IndexError(f"KD cache has {self.n_micro} micro-batches, draw {idx} requested")
         if micro_sha(x.detach().to("cpu").numpy().astype(np.uint16)) != bytes(self.sha[idx]):
@@ -48,17 +51,22 @@ class KDCache:
         topi = torch.from_numpy(np.asarray(self.topi[idx]).astype(np.int64)).to(dev)
         topl = torch.from_numpy(np.asarray(self.topl[idx]).astype(np.float32)).to(dev)
         valid = torch.from_numpy(np.asarray(self.valid[idx]).astype(bool)).to(dev)
-        q = torch.softmax(topl.masked_fill(~valid[..., None], 0.0), dim=-1)   # renormalised over the stored top-K
-        return topi, q, valid
+        q = torch.exp(topl).masked_fill(~valid[..., None], 0.0)
+        tail = torch.from_numpy(np.asarray(self.tail[idx]).astype(np.float32)).to(dev)
+        return topi, q, tail, valid
 
 
-def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
-    """Cross-entropy of the student's full-vocab softmax to the teacher's renormalised top-K target, mean over valid labelled
-    positions. (KL differs from this only by the teacher-entropy constant, so gradients are identical.)"""
+def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.Tensor, tail: torch.Tensor,
+            valid: torch.Tensor) -> torch.Tensor:
+    """Cross-entropy of the student's full-vocab softmax to the teacher target with a tail bucket (no renormalisation of the
+    top-K, the bias Sparse Logit Sampling reports): -sum_i q_i log p_s(i) - tail * log(1 - sum_{i in topK} p_s(i)). Mean over valid
+    labelled positions. Differs from the full KL only by the teacher-entropy constant and the top-K truncation of the within-tail
+    distribution."""
     lg = logits.float()
     lse = torch.logsumexp(lg, dim=-1)
     got = lg.gather(-1, topi) - lse[..., None]                       # student log p of the teacher's top-K ids
-    per = -(q * got).sum(-1)
+    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
+    per = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
     mask = valid & (y != -100)
     if not bool(mask.any()):
         return lg.sum() * 0.0

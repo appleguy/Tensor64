@@ -23,6 +23,7 @@ import os
 from pathlib import Path
 import random
 import re
+import subprocess
 import sys
 import time
 from typing import Any, Dict, List, Optional
@@ -968,7 +969,9 @@ def main() -> None:
         np.save(args.kd_record / "sha.npy", shas)
         (args.kd_record / "record_meta.json").write_text(json.dumps({
             "n_micro": n_micro, "B": args.batch_size, "S": args.seq_len, "steps": args.steps, "grad_accum": args.grad_accum,
-            "seed": args.seed, "mix": mix}, indent=1))
+            "seed": args.seed, "mix": mix,
+            "v2_training_contract": json.loads((save / "v2_training_contract.json").read_text()) if (save / "v2_training_contract.json").exists() else None,
+            "trainer_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=str(REPO_ROOT)).stdout.strip()}, indent=1))
         print(f"[+] kd-record done: {n_micro} micro-batches in {args.kd_record}")
         return
     kd_cache = None
@@ -1027,8 +1030,8 @@ def main() -> None:
                     logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
-                    kd_topi, kd_q, kd_valid = kd_cache.get(step * eff_accum + micro, x)
-                    kd = kd_term(logits, y, kd_topi, kd_q, kd_valid)
+                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get(step * eff_accum + micro, x)
+                    kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
                     loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
                 else:
                     loss = (nll + args.aux_coef * aux) / eff_accum
