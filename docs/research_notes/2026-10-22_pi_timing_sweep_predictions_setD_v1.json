@@ -1,0 +1,58 @@
+{
+ "schema": "t64-pi-timing-sweep-prediction-v1",
+ "frozen_at": "2026-10-22T12:3x-07:00 (commit time is authoritative)",
+ "set": "D",
+ "rom_sha256_prefix": "5cb8526f",
+ "label": "SIM-free MEASURED-PHYS-derived speed (sets A/B/C 2026-10-22 captures 20261022T1922*-1923*: 7-cycle ratio 1.1357, 6-cycle ratio 1.3136-1.3139); error column HYPOTHESIS",
+ "basis": "C: RLS0 at PWD5 clean (0/8.4M words); PWD3 (64 ns /RD low) 500-552 bad words with NO SC64 FIFO flag; PWD2/1 all bad + SC64 'Read wait, Read failure'. -> errors track /RD low width, SC64 FIFO keeps up at 6 cycles/word.",
+ "rows": [
+  {
+   "cfg": "(5,4,15,0)",
+   "cycles": 6,
+   "pred_ratio": [
+    1.31,
+    1.317
+   ],
+   "pred_bad_words": 0
+  },
+  {
+   "cfg": "(5,4,15,1)",
+   "cycles": 7,
+   "pred_ratio": [
+    1.133,
+    1.139
+   ],
+   "pred_bad_words": 0
+  },
+  {
+   "cfg": "(2,4,15,0)",
+   "cycles": 6,
+   "pred_ratio": [
+    1.31,
+    1.317
+   ],
+   "pred_bad_words": 0,
+   "note": "LAT once per DMA: LAT2 vs LAT5 at PWD3 = 4 ticks/64 KiB"
+  },
+  {
+   "cfg": "(5,5,15,0)",
+   "cycles": 7,
+   "pred_ratio": [
+    1.133,
+    1.139
+   ],
+   "pred_bad_words": 0
+  },
+  {
+   "cfg": "(5,4,15,0) repeat",
+   "cycles": 6,
+   "pred_ratio": [
+    1.31,
+    1.317
+   ],
+   "pred_bad_words": 0
+  }
+ ],
+ "pred_fifo_flags_after": "None",
+ "primary_metric": "ratio of control median ticks / config median ticks, in-session; bad_words over 32 MiB"
+}
