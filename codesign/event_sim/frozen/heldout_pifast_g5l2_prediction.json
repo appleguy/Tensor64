@@ -1,0 +1,421 @@
+{
+  "assumptions": "only streamed-layer PI durations and the pre-window PI residual scale; SD (libcart ACS timing), ISR, CPU and RSP durations unchanged; fast timing set just before token 0 so periods 1-2 and 2-3 are fully fast",
+  "bands_ms_per_token": {
+    "p5_sd8_hold_steady": {
+      "delta_ms": [
+        -87.52954666666665,
+        -77.06542762666668
+      ],
+      "fast_wall_ms": [
+        863.6728746666666,
+        874.2712017066667
+      ]
+    },
+    "p5_sd8_sched_steady": {
+      "delta_ms": [
+        -87.0718506666667,
+        -76.61317162666664
+      ],
+      "fast_wall_ms": [
+        863.6728746666666,
+        874.2712017066667
+      ]
+    },
+    "p5_steady": {
+      "delta_ms": [
+        -111.03084799999999,
+        -100.79981717333344
+      ],
+      "fast_wall_ms": [
+        822.351456,
+        832.5115854933333
+      ]
+    }
+  },
+  "calibration": {
+    "point": [
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4"
+    ],
+    "sensitivity": [
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1"
+    ]
+  },
+  "evidence_type": "SIM (calibrated on MEASURED-PHYS g5l2 traces) x MEASURED-PHYS PI sweep tick ratio",
+  "forecast": {
+    "p5_sd8_hold_steady": {
+      "ctrl": {
+        "PI_busy_ms": 932.92944,
+        "PI_idle_ms": 18.173066666666667,
+        "periods_ms": [
+          951.0920746666667,
+          951.1129386666667
+        ],
+        "wall_ms_per_token": 951.1025066666666
+      },
+      "fast": {
+        "PI_busy_ms": 710.081728,
+        "PI_idle_ms": 153.7256,
+        "periods_ms": [
+          863.5509973333334,
+          864.0636586666667
+        ],
+        "wall_ms_per_token": 863.807328
+      },
+      "fast_minus_ctrl_ms": -87.29517866666663
+    },
+    "p5_sd8_sched_steady": {
+      "ctrl": {
+        "PI_busy_ms": 932.92944,
+        "PI_idle_ms": 17.715925333333335,
+        "periods_ms": [
+          950.6316586666667,
+          950.659072
+        ],
+        "wall_ms_per_token": 950.6453653333333
+      },
+      "fast": {
+        "PI_busy_ms": 710.081728,
+        "PI_idle_ms": 153.7256,
+        "periods_ms": [
+          863.5509973333334,
+          864.0636586666667
+        ],
+        "wall_ms_per_token": 863.807328
+      },
+      "fast_minus_ctrl_ms": -86.83803733333332
+    },
+    "p5_steady": {
+      "ctrl": {
+        "PI_busy_ms": 932.9626133333334,
+        "PI_idle_ms": 0.43562666666666666,
+        "periods_ms": [
+          933.183552,
+          933.612928
+        ],
+        "wall_ms_per_token": 933.39824
+      },
+      "fast": {
+        "PI_busy_ms": 710.083584,
+        "PI_idle_ms": 112.37688533333333,
+        "periods_ms": [
+          822.1311146666667,
+          822.789824
+        ],
+        "wall_ms_per_token": 822.4604693333333
+      },
+      "fast_minus_ctrl_ms": -110.93777066666667
+    }
+  },
+  "kind": "Tensor64 event token simulator v1: PI DOM1 rate what-if, frozen before any fast-ROM console run",
+  "max_in_sample_wall_residual_ms": 0.21325866666666116,
+  "pi_ratio_fast_over_ctrl": 0.7611150215502694,
+  "pi_ratio_range": [
+    0.7611150215502694,
+    0.7612042488150859
+  ],
+  "roms": {
+    "ctrl": {
+      "rom_build_id": "t64rom1:x5v6g5l2realf13447394bc56832d456141",
+      "rom_sha256": "89f38ead5bcd6bb17d504204cbeecd9a034eb13fab570f295250370477dfd88a"
+    },
+    "fast": {
+      "rom_build_id": "t64rom1:x5v6g5l2realf1344583e18e308afef8c1a",
+      "rom_sha256": "be010893942a65efcd943ddd7d2cb89dfe1313f8f5cba937786489bdb65f084f"
+    }
+  },
+  "session_sensitivity": [
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.1558933333333,
+            "delta_ms": -87.20390399999997,
+            "fast_ms": 863.9519893333334,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.1558933333333,
+            "delta_ms": -87.19556266666666,
+            "fast_ms": 863.9603306666667,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.6978346666667,
+            "delta_ms": -86.74584533333336,
+            "fast_ms": 863.9519893333334,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.6978346666667,
+            "delta_ms": -86.73750400000006,
+            "fast_ms": 863.9603306666667,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.396896,
+            "delta_ms": -110.79266133333329,
+            "fast_ms": 822.6042346666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.396896,
+            "delta_ms": -110.79266133333329,
+            "fast_ms": 822.6042346666667,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T104303Z_g5l2_real_s1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.1364053333333,
+            "delta_ms": -87.22954666666658,
+            "fast_ms": 863.9068586666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.1364053333333,
+            "delta_ms": -87.22122666666667,
+            "fast_ms": 863.9151786666666,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.6787946666667,
+            "delta_ms": -86.77193599999998,
+            "fast_ms": 863.9068586666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.6787946666667,
+            "delta_ms": -86.76361600000007,
+            "fast_ms": 863.9151786666666,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.3987946666666,
+            "delta_ms": -110.70451199999991,
+            "fast_ms": 822.6942826666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.3987946666666,
+            "delta_ms": -110.70451199999991,
+            "fast_ms": 822.6942826666667,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T105934Z_g5l2_real_s3"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.2024213333333,
+            "delta_ms": -87.31628799999999,
+            "fast_ms": 863.8861333333333,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.2024213333333,
+            "delta_ms": -87.30794666666668,
+            "fast_ms": 863.8944746666666,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.7447253333333,
+            "delta_ms": -86.85859200000004,
+            "fast_ms": 863.8861333333333,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.7447253333333,
+            "delta_ms": -86.85025066666674,
+            "fast_ms": 863.8944746666666,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.382304,
+            "delta_ms": -110.81758933333333,
+            "fast_ms": 822.5647146666666,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.382304,
+            "delta_ms": -110.81758933333333,
+            "fast_ms": 822.5647146666666,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T110609Z_g5l2_real_s4"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.382848,
+            "delta_ms": -86.01511466666659,
+            "fast_ms": 865.3677333333334,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.382848,
+            "delta_ms": -86.00679466666668,
+            "fast_ms": 865.3760533333333,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.9302826666667,
+            "delta_ms": -85.56254933333332,
+            "fast_ms": 865.3677333333334,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.9302826666667,
+            "delta_ms": -85.55422933333341,
+            "fast_ms": 865.3760533333333,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.3114026666667,
+            "delta_ms": -109.25365333333343,
+            "fast_ms": 824.0577493333333,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.3114026666667,
+            "delta_ms": -109.25365333333343,
+            "fast_ms": 824.0577493333333,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T155408Z_g5l2_stage_s1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.4363413333333,
+            "delta_ms": -86.13035733333334,
+            "fast_ms": 865.305984,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.4363413333333,
+            "delta_ms": -86.12203733333331,
+            "fast_ms": 865.314304,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.9846506666667,
+            "delta_ms": -85.67866666666669,
+            "fast_ms": 865.305984,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.9846506666667,
+            "delta_ms": -85.67034666666666,
+            "fast_ms": 865.314304,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.3384,
+            "delta_ms": -109.28801066666665,
+            "fast_ms": 824.0503893333333,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.3384,
+            "delta_ms": -109.28801066666665,
+            "fast_ms": 824.0503893333333,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T160240Z_g5l2_stage_s2_attempt1"
+    },
+    {
+      "cases": {
+        "p5_sd8_hold_steady": [
+          {
+            "ctrl_ms": 951.3366293333333,
+            "delta_ms": -85.94106666666664,
+            "fast_ms": 865.3955626666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 951.3366293333333,
+            "delta_ms": -85.93272533333334,
+            "fast_ms": 865.403904,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_sd8_sched_steady": [
+          {
+            "ctrl_ms": 950.8843733333333,
+            "delta_ms": -85.48881066666661,
+            "fast_ms": 865.3955626666667,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 950.8843733333333,
+            "delta_ms": -85.4804693333333,
+            "fast_ms": 865.403904,
+            "ratio": 0.7612042488150859
+          }
+        ],
+        "p5_steady": [
+          {
+            "ctrl_ms": 933.3630933333334,
+            "delta_ms": -109.30752000000007,
+            "fast_ms": 824.0555733333333,
+            "ratio": 0.7611150215502694
+          },
+          {
+            "ctrl_ms": 933.3630933333334,
+            "delta_ms": -109.30752000000007,
+            "fast_ms": 824.0555733333333,
+            "ratio": 0.7612042488150859
+          }
+        ]
+      },
+      "session": "20261022T161111Z_g5l2_stage_s3_attempt1"
+    }
+  ],
+  "sim_gap": "RDRAM contention increase on CPU/RSP at the higher PI rate is not modeled (band widened +1% on the slow side)",
+  "verdict_gates": {
+    "fast_hold_wall": "PASS within 1%",
+    "minimum_physical_evidence": "three strict-PASS rotated paired rounds (ctrl, fast, fast, ctrl, ctrl, fast)",
+    "p5_and_hold_paired_delta": "PASS if |SIM - MEASURED| <= 10% of the measured fast-ctrl delta",
+    "sched": "report only"
+  }
+}
