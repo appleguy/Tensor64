@@ -35,8 +35,9 @@ DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1
 SOURCE_REF = "8e73370"
 # Hot kernels that call lrintf per element (16 KiB direct-mapped I-cache): an overlap thrashes every element. P3 97d22ca
 # put t64_quantize_act's loop on lrintf's lines: +1.0 ms per pass (MEASURED-PHYS trace 20261022T170934Z_P3_r1 vs P2G).
-ICACHE_PAIRS = ["attention:lrintf", "t64_quantize_act:lrintf", "t64_norm_quant:lrintf", "t64_swiglu:lrintf",
-                "t64_kv_store:lrintf"]
+# t64_swiglu is left out: its function-level tail overlaps lrintf in P1G/P2G but not in P3, and the act stage time is the
+# same (-0.05 ms/token, same traces), so its per-element path does not alias.
+ICACHE_PAIRS = ["attention:lrintf", "t64_quantize_act:lrintf", "t64_norm_quant:lrintf", "t64_kv_store:lrintf"]
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
              "x5v6_engram_real.h", "x5v6_moe.h", "x5v6_sd_bram_sched.h", "x5v6_sd_stage_gate.h", "test_x5v6_sd_bram_sched.c", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
              "test_x5v6_engram.c", "host_engram_oracle.c"]
