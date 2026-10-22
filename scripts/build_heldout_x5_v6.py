@@ -568,7 +568,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if emu:
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
-        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v2_idle_write_readback"
+        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v3_set_before_trace"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()

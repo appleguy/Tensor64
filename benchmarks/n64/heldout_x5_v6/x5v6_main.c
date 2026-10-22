@@ -1509,13 +1509,15 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     vi_blanked = true;
     *x5v6_vi_ctrl = 0u;
 #endif
-    e_stage_hook = stage_hook;
-    x5t_on = 1;
-    eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
 #if X5V6_PI_FAST
+    /* Before tracing starts: the idle wait can outlast a prefetch DMA, and the ISR that completes it runs untraced, like the
+     * earlier prefetches (fv2_r1 traced it at t=-910 ticks and failed the window check). */
     if (!x5_pi_fast_set(true)) { X5_STEP_FAIL("pi_fast_set", "case=%s,rep=%u,pwd=%u", name, rep, PI_REG_DOM1_PWD); goto fail; }
     uint32_t pf_on_spin = x5_pf_spin_ticks;
 #endif
+    e_stage_hook = stage_hook;
+    x5t_on = 1;
+    eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
 
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned dec_idx = first_timed_pos + j;
