@@ -1,0 +1,132 @@
+{
+ "label": "SIM (x5v6 phase model v3 + H-CALLS/H-DMA2/H-ROUTER; see docstring)",
+ "dense": {
+  "g5l2": {
+   "p5_steady": {
+    "sim_ms": 934.27,
+    "measured_phys_ms": 933.2,
+    "resid_pct": 0.12,
+    "pi_floor_ms": 933.98,
+    "cpu_headroom_ms_per_pass": 0.25
+   },
+   "p5_sd8_hold_steady": {
+    "sim_ms": 953.96,
+    "measured_phys_ms": 952.4,
+    "resid_pct": 0.16,
+    "pi_floor_ms": 933.98,
+    "cpu_headroom_ms_per_pass": 0.0
+   }
+  },
+  "g4l2": {
+   "p5_steady": {
+    "sim_ms": 747.44,
+    "measured_phys_ms": 746.9,
+    "resid_pct": 0.07,
+    "pi_floor_ms": 747.18,
+    "cpu_headroom_ms_per_pass": 0.25
+   },
+   "p5_sd8_hold_steady": {
+    "sim_ms": 767.12,
+    "measured_phys_ms": 765.2,
+    "resid_pct": 0.25,
+    "pi_floor_ms": 747.18,
+    "cpu_headroom_ms_per_pass": 0.0
+   }
+  }
+ },
+ "arms": {
+  "CDB3-MoE A2 (g5l2, s704 + 1 of 10 x F640)": {
+   "groups": 5,
+   "shared": 704,
+   "experts": 10,
+   "expert_width": 640,
+   "top_k": 1,
+   "router_ms_per_token_point": 11.91,
+   "router_rdram_int8_bytes": 51200,
+   "cases": {
+    "p5_steady": {
+     "dense_sim_ms": 934.27,
+     "moe_sim_ms": 939.51,
+     "moe_band_ms": [
+      936.7,
+      945.08
+     ],
+     "delta_vs_dense_ms": 5.23,
+     "anchored_ms": 938.43
+    },
+    "p5_sd8_hold_steady": {
+     "dense_sim_ms": 953.96,
+     "moe_sim_ms": 958.9,
+     "moe_band_ms": [
+      957.02,
+      962.61
+     ],
+     "delta_vs_dense_ms": 4.94,
+     "anchored_ms": 957.34
+    }
+   }
+  },
+  "CDB3-MoE top-2 (g5l2, s704 + 2 of 20 x F320)": {
+   "groups": 5,
+   "shared": 704,
+   "experts": 20,
+   "expert_width": 320,
+   "top_k": 2,
+   "router_ms_per_token_point": 23.81,
+   "router_rdram_int8_bytes": 102400,
+   "cases": {
+    "p5_steady": {
+     "dense_sim_ms": 934.27,
+     "moe_sim_ms": 946.57,
+     "moe_band_ms": [
+      940.95,
+      957.71
+     ],
+     "delta_vs_dense_ms": 12.3,
+     "anchored_ms": 945.5
+    },
+    "p5_sd8_hold_steady": {
+     "dense_sim_ms": 953.96,
+     "moe_sim_ms": 963.84,
+     "moe_band_ms": [
+      960.09,
+      971.27
+     ],
+     "delta_vs_dense_ms": 9.88,
+     "anchored_ms": 962.28
+    }
+   }
+  },
+  "CDB1-MoE (g4l2, s704 + 1 of 12 x F640)": {
+   "groups": 4,
+   "shared": 704,
+   "experts": 12,
+   "expert_width": 640,
+   "top_k": 1,
+   "router_ms_per_token_point": 11.43,
+   "router_rdram_int8_bytes": 49152,
+   "cases": {
+    "p5_steady": {
+     "dense_sim_ms": 747.44,
+     "moe_sim_ms": 753.25,
+     "moe_band_ms": [
+      750.23,
+      759.33
+     ],
+     "delta_vs_dense_ms": 5.81,
+     "anchored_ms": 752.71
+    },
+    "p5_sd8_hold_steady": {
+     "dense_sim_ms": 767.12,
+     "moe_sim_ms": 772.4,
+     "moe_band_ms": [
+      770.39,
+      776.46
+     ],
+     "delta_vs_dense_ms": 5.28,
+     "anchored_ms": 770.48
+    }
+   }
+  }
+ }
+}
