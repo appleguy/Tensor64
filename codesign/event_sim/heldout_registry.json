@@ -14,7 +14,8 @@
         "ffn": 1344,
         "pi": "ctrl",
         "stage_check": true,
-        "engram_reads": 8
+        "engram_reads": 8,
+        "engram_implementation": "real"
       },
       "cases": [
         "p5_sd8_hold_steady",
@@ -36,7 +37,8 @@
         "ffn": 1344,
         "pi": "ctrl",
         "stage_check": false,
-        "engram_reads": 8
+        "engram_reads": 8,
+        "engram_implementation": "real"
       },
       "cases": [
         "p5_steady",
@@ -84,15 +86,16 @@
         "ffn": 1344,
         "pi": "ctrl",
         "stage_check": false,
-        "engram_reads": 8
+        "engram_reads": 8,
+        "engram_implementation": "real"
       },
       "cases": [
         "p5_steady",
         "p5_sd8_hold_steady"
       ],
       "status": "PASS",
-      "score_path": "docs/research_notes/2026-10-22_event_token_sim_v1_increment5_shape_freeze.md",
-      "score_note": "Owner provisional n2 paired PASS at 2.0% p5 and 2.6% hold; sched only reported"
+      "score_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_shape/score_v1_r1r3.json",
+      "score_note": "MEASURED-PHYS strict n=3 rotated pairs; p5 delta +81.731851 vs SIM +80.129045 (PASS, -1.602805ms, 1.961%); hold +78.131659 vs SIM +76.047755 (PASS, -2.083904ms, 2.667%); sched +78.414101 vs SIM +76.463104 is report-only, not scored gate; score exact ledger."
     },
     {
       "id": "pifast_v2",
@@ -106,7 +109,8 @@
         "ffn": 1344,
         "pi": "fast",
         "stage_check": false,
-        "engram_reads": 8
+        "engram_reads": 8,
+        "engram_implementation": "real"
       },
       "cases": [
         "p5_steady",
@@ -140,9 +144,55 @@
         "p5_steady",
         "p5_sd8_hold_steady"
       ],
+      "status": "FAIL",
+      "score_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/score_a2fast_n2_v1.json",
+      "score_note": "MIXED n=2 rotated pairs, provisional. p5 no-SD FAIL (+10.460016 ms, 20.308% paired delta error); SD hold PASS (-2.649925ms, 6.219% paired delta error), wall 913.850843 vs SIM 911.127648. a2f_r3 extraction infrastructure FAIL (META schema); no a2c_r3. No overall A2-fast PASS or model fitting.",
+      "case_verdicts": {
+        "p5_steady": {
+          "status": "FAIL",
+          "n": 2,
+          "delta_phys_ms": -51.50592533333332,
+          "delta_SIM_ms": -41.045909333333384,
+          "delta_error_ms": 10.46001599999994,
+          "delta_error_frac": 0.20308374099300927,
+          "provisional": true
+        },
+        "p5_sd8_hold_steady": {
+          "status": "PASS",
+          "n": 2,
+          "delta_phys_ms": -42.60786666666672,
+          "delta_SIM_ms": -45.257791999999995,
+          "delta_error_ms": -2.6499253333332717,
+          "delta_error_frac": -0.06219333519005727,
+          "wall_phys_ms": 913.8508426666667,
+          "wall_SIM_ms": 911.127648,
+          "provisional": true
+        }
+      }
+    },
+    {
+      "id": "overlap_v1",
+      "freeze": "heldout_overlap_g5l2_fast_v1_prediction.json",
+      "sha256": "cb26f2f388597baf3ff09573c234d6fe85d8ac9e96cd658575cc0eded408670b",
+      "domain": {
+        "kind": "dense",
+        "groups": 5,
+        "layers_per_group": 2,
+        "loops": 2,
+        "ffn": 1344,
+        "pi": "fast",
+        "engram_reads": 8,
+        "overlap": true,
+        "engram_implementation": "real"
+      },
+      "cases": [
+        "p5_steady",
+        "p5_sd8_hold_steady",
+        "p5_sd8_sched_steady"
+      ],
       "status": "PENDING",
-      "score_path": null,
-      "score_note": "Frozen on main 3e1ce996, console batch pending; main source path relative to export is optional"
+      "score_path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_overlap/reanalysis_replay_layout_v1/strict.json",
+      "score_note": "Corrected-input replay from original ovl_r1 raw capture: strict PASS n=1; initial replay fixture erroneously passed RSP chunk-packed WG/WU to CPU backend. Main 296d6377 corrects subsequent replay fixtures. No replicated wall-time verdict, no timing-model fit or CLI promotion."
     }
   ]
 }

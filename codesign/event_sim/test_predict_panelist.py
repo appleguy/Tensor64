@@ -86,8 +86,8 @@ def test_real_engram_plus_moe_is_blank_not_invented(inputs):
   ({"ffn":1376},"multiple of 64"),
   ({"moe_shared":704,"experts":100,"expert_ffn":896,"top_k":2},"cart bytes exceed"),
   ({"moe_shared":704,"experts":10,"expert_ffn":640,"top_k":1,
-    "router_placement":"current"},"one load ahead"),
-  ({"layers_per_group":3},"only 2 layers"),
+    "router_placement":"current"},"one-load-ahead"),
+  ({"layers_per_group":3},"two layers per group"),
 ])
 def test_invalid_proposals_refused_without_estimated_wall(config,why,inputs):
     row=predict_one(config,1,inputs)

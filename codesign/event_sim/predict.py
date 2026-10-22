@@ -110,20 +110,35 @@ def load_registry():
     return data
 
 
-def registry_evidence(c,case,moe,inputs):
-    """Most specific domain must match; a pending test cannot be promoted."""
+def matching_registry_entry(c,case,moe,inputs):
+    """Exact case/domain match: an unrelated PASS never validates a proposal."""
     candidates=[]
     for ent in inputs.registry["entries"]:
         dom=ent["domain"]
         if (dom["kind"]=="moe")!=moe or case not in ent["cases"]:continue
         if any(c.get(k)!=v for k,v in dom.items() if k!="kind"):continue
-        if c["router_placement"]!="defer" and ent["id"] in ("C","a2_pifast_v1"):
-            # C still tested P1G/block/defer, so its ctrl domain permits
-            # all three explicitly, unlike A2-fast deferred-only freeze.
-            if ent["id"]=="a2_pifast_v1":continue
+        if c["router_placement"]!="defer" and ent["id"]=="a2_pifast_v1":
+            continue
         candidates.append(ent)
-    if not candidates:return None
-    ent=max(candidates,key=lambda z:len(z["domain"]))
+    return max(candidates,key=lambda z:len(z["domain"])) if candidates else None
+
+
+def registry_evidence(c,case,moe,inputs):
+    """Unreplicated or mixed evidence cannot promote an entire A2 domain."""
+    ent=matching_registry_entry(c,case,moe,inputs)
+    if ent is None:return None
+    per_case=ent.get("case_verdicts",{}).get(case)
+    if per_case:
+        qualifier=f"case {per_case['status']} n={per_case['n']}" + (" PROVISIONAL" if per_case.get("provisional") else "")
+        # Case PASS n2 does not override a whole-family FAIL or count as
+        # independently replicated validation; retain its own verdict.
+        validated=(ent["status"]=="PASS" and per_case["status"]=="PASS"
+                   and not per_case.get("provisional"))
+        label="HELD-OUT-VALIDATED" if validated else "EXTRAPOLATED"
+        return label,(f"held-out {ent['id']} {qualifier}; whole family {ent['status']}; "
+                      f"paired err {per_case['delta_error_ms']:+.6f} ms "
+                      f"({abs(per_case['delta_error_frac']):.2%} of measured delta); "
+                      f"score {ent['score_path']}. {ent['score_note']}")
     if ent["status"]=="PASS":
         return "HELD-OUT-VALIDATED",f"held-out {ent['id']} PASS: {ent['score_path']} ({ent['score_note']})"
     if ent["status"]=="FAIL":
@@ -159,9 +174,11 @@ def valid_config(raw):
     if moe and not all(c.get(k) is not None for k in
                        ("moe_shared","experts","expert_ffn","top_k")):
         errors.append("MoE requires all --moe-shared --experts --expert-ffn --top-k")
+    if moe and c["ffn"]!=1344:
+        errors.append("current Tick MoE capacity model uses --moe-shared/--expert-ffn, not --ffn; keep default F1344 placeholder or extend the analytical model")
     for width in ("ffn","moe_shared","expert_ffn"):
         if isinstance(c.get(width),int) and c[width]%64:
-            errors.append(width+" must be a multiple of 64 (32-column CPU tail forbidden)")
+            errors.append(width+" must be a multiple of 64 in current Tick INT4 builder/RSP tiling; smaller tails need an implementation change, not prohibited N64 hardware")
     if not errors:errors.extend(validate_engram(c))
     if c["engram_reads"] not in (0,8):
         errors.append("engram_reads must be 0 or 8")
@@ -172,16 +189,16 @@ def valid_config(raw):
     if c["router_placement"] not in ("defer","none","block","current"):
         errors.append("router placement must be defer|none|block|current")
     if c["router_placement"]=="current":
-        errors.append("expert must be routed one load ahead; current-hidden-state routing REFUSED")
+        errors.append("current-hidden-state routing unsupported by current Tick/A2 one-load-ahead interface; a different schedule requires implementation and measurement")
     if c["engram_implementation"] not in ("standin","real"):
         errors.append("engram_implementation must be real or standin")
     if isinstance(c["top_k"],int) and isinstance(c["experts"],int):
         if c["top_k"]<1 or c["top_k"]>c["experts"]:
             errors.append("top_k must be between 1 and experts")
     if c["layers_per_group"]!=2:
-        errors.append("only 2 layers per group has a source-derived program (no timing for this proposal)")
+        errors.append("current Tick source generator covers exactly two layers per group; other layer counts need program-generation code")
     if not 1<=c["groups"]<=6 or not 1<=c["loops"]<=4:
-        errors.append("the current operation generator supports G=1..6, R=1..4 only")
+        errors.append("current Tick operation generator supports G=1..6 and R=1..4, not a fundamental N64 hardware bound")
     if c["stage_check"] and (c["groups"],c["loops"],c["ffn"],c["pi"])!=(5,2,1344,"ctrl"):
         errors.append("stage-check A replay supported only for G5 R2 F1344 ctrl PI")
     if not moe and c["router_placement"]!="defer":
@@ -267,9 +284,7 @@ def expected_evidence(config,case,moe,unmodeled,inputs=None):
     if moe:
         return "EXTRAPOLATED", "MoE timing not in a PASS held-out registry domain (C permits hold only, A2-fast pending)"
     if config.get("stage_check",False):
-        return ("HELD-OUT-VALIDATED" if g==5 and r==2 and f==1344
-                and config["pi"]=="ctrl" else "EXTRAPOLATED",
-                "held-out A stage-check schedule" if g==5 and r==2 and f==1344 else "A stage-check transferred beyond its shape")
+        return "EXTRAPOLATED", "stage-check A data may be validated only by exact PASS registry match"
     exact=g==5 and r==2 and f==1344
     shape=g==4 and r==3 and f==1344
     if exact and config["pi"]=="ctrl":
@@ -277,7 +292,7 @@ def expected_evidence(config,case,moe,unmodeled,inputs=None):
     if shape and config["pi"]=="ctrl":
         return "EXTRAPOLATED","g4l3 near shape validation, but case/config not in PASS registry domain"
     if exact and config["pi"]=="fast":
-        return "EXTRAPOLATED","v2/v3 fast PI held-out freeze, pending owner v3 verdict; valid fast-v1 SD check ~0.8ms absolute; p5 fast-v1 INVALID"
+        return "EXTRAPOLATED","fast PI outside an exact matching real-Engram PASS registry domain; no inherited physical validation"
     dimensions=[]
     if g not in (4,5): dimensions.append("groups "+str(g))
     if r!=2: dimensions.append("loop depth "+str(r))
@@ -304,7 +319,8 @@ def envelope(config,moe):
             "usb_safety":len(sizes["usb_unplaceable_layers"])==0,
             "usb_reason":("expert record estimated gap for layer 1 only; actual ROM verify required"
                 if len(sizes["usb_unplaceable_layers"])==0 else str(sizes["usb_unplaceable_layers"])),
-            "model":"ANALYTIC-ONLY source x5v6_moe.py; measured A2 7,924,104 B stand-in memory anchor; real adds hypothetical 185 KiB"}
+            "rdram_complete":config["top_k"]==1,
+            "model":"ANALYTIC-ONLY source x5v6_moe.py; measured A2 7,924,104 B stand-in top1 memory anchor; real adds hypothetical 185 KiB; top-k>1 high-water is a LOWER BOUND only, additional expert buffers/schedule unmodeled"}
     geo=dense_geometry(g,r,config["ffn"])
     rom=geo["sdram_estimate_bytes"]
     usb=rom<=USB_START
@@ -313,7 +329,8 @@ def envelope(config,moe):
             "usb_safety":usb,
             "usb_reason":("dense contiguous DFS below USB window" if usb else
                           "dense contiguous image crosses ROM offset 0x3800000; no proven gap"),
-            "model":"ANALYTIC-ONLY builder dense layer geometry; actual ROM validation required"}
+            "rdram_complete":True,
+            "model":"ANALYTIC-ONLY builder dense layer geometry; actual ROM validation required; G6 uses unbuilt generic middle group plus final-group template"}
 
 
 def predict_one(user,index,inputs):
@@ -322,9 +339,9 @@ def predict_one(user,index,inputs):
             "binding_resource":None,"constraints":{}}
     if not problems:
         geo=envelope(c,moe)
-        if geo["cart_bytes"]>ROM_CAP: problems.append("cart bytes exceed 64 MiB minus 128 KiB save")
-        if geo["rdram_high_water_bytes"]>STRETCH: problems.append("RDRAM high-water above 8,357,228 stretch")
-        if not geo["usb_safety"]: problems.append("unsafe ROM USB debug window; "+geo["usb_reason"])
+        if geo["cart_bytes"]>ROM_CAP: problems.append("cart bytes exceed current 64 MiB image minus 128 KiB reserved save capacity")
+        if geo["rdram_high_water_bytes"]>STRETCH: problems.append("estimated RDRAM high-water above current 8,357,228 B stretch-runtime tier, not an immutable N64 memory limit")
+        if not geo["usb_safety"]: problems.append("current image placement overlaps the reserved ROM USB debug window; alternative gap layout needs a build verifier; "+geo["usb_reason"])
         table=engram_layout(c)
         if table["SD_required_bytes"]>SD_CAP:
             problems.append("Engram SD tables plus reserved prefix exceed 512 MB budget")
@@ -339,8 +356,9 @@ def predict_one(user,index,inputs):
           "RDRAM_high_water_bytes":number(geo["rdram_high_water_bytes"],analytic,source),
           "RDRAM_strict_bytes":number(STRICT,analytic,"strict N64 tier"),
           "RDRAM_stretch_bytes":number(STRETCH,analytic,"stretch N64 tier"),
-          "RDRAM_strict_pass":geo["rdram_high_water_bytes"]<=STRICT,
-          "RDRAM_stretch_pass":geo["rdram_high_water_bytes"]<=STRETCH,
+          "RDRAM_estimate_kind":"high_water_estimate" if geo["rdram_complete"] else "lower_bound_top1_slots_only",
+          "RDRAM_strict_pass":(geo["rdram_high_water_bytes"]<=STRICT if geo["rdram_complete"] else None),
+          "RDRAM_stretch_pass":(geo["rdram_high_water_bytes"]<=STRETCH if geo["rdram_complete"] else None),
           "USB_debug_window_safe_estimate":geo["usb_safety"],
           "USB_debug_window_reason":geo["usb_reason"],
           "SD_table_image_bytes":number(table["table_image_bytes"],analytic,table["layout_source"]),
@@ -366,10 +384,13 @@ def predict_one(user,index,inputs):
             metric=result["constraints"].get(field)
             if metric is not None and metric["value"]>limit:
                 metric["evidence"]="REFUSED"
-                metric["source_or_reason"]+=("; exceeds "+kind+" hardware limit")
+                metric["source_or_reason"]+=("; exceeds "+kind+" of the current measured/build target, not a universal hardware maximum")
         return result
     all_cases=("p5_steady","p5_sd8_hold_steady","p5_sd8_sched_steady") if c["engram_reads"]==8 else ("p5_steady",)
-    if not table["timing_class_unchanged_by_rows_only"] and c["engram_reads"]:
+    if not moe and c["engram_implementation"]!="real" and c["engram_reads"]:
+        timings={}
+        unmodeled="dense stand-in SD8 has no source/calibration-matched event program; B, shape and fast held-outs require real Engram"
+    elif not table["timing_class_unchanged_by_rows_only"] and c["engram_reads"]:
         timings={}
         unmodeled="Engram order/head/dhead/bit configuration changes compute/lookup layout; event timing unavailable"
     elif moe:
@@ -414,7 +435,14 @@ def predict_one(user,index,inputs):
             uncertainty+=wall*(.01 if c["pi"]=="fast" else 0.)
             low,high=wall-uncertainty,wall+uncertainty
             bandwhy="source-derived extrapolation envelope, NOT calibrated CI"
+        entry=matching_registry_entry(c,case,moe,inputs)
         result["cases"][case]={
+          **({"heldout_verdict":{
+              "freeze_id":entry["id"],"overall_status":entry["status"],
+              "case_status":entry.get("case_verdicts",{}).get(case,{}).get("status",entry["status"]),
+              "provisional":entry.get("case_verdicts",{}).get(case,{}).get("provisional",False),
+              "n_pairs":entry.get("case_verdicts",{}).get(case,{}).get("n"),
+              "score_path":entry["score_path"]}} if entry else {}),
           **{k:number(t[k],label,source) for k in
              ("wall_ms_per_token","PI_busy_ms","PI_idle_ms","CPU_busy_ms",
               "RSP_busy_ms","SD_busy_ms","PI_fence_wait_ms","RSP_exposed_wait_ms","SD_PI_wait_ms")},
@@ -439,6 +467,10 @@ def predict_one(user,index,inputs):
 def summary(result):
     cfg=result["configuration"]
     prefix=f"G{cfg['groups']}×{cfg['layers_per_group']}×R{cfg['loops']} F{cfg['ffn']} PI={cfg['pi']}"
+    if cfg["moe_shared"] is not None:
+        prefix+=(f" MoE Fs{cfg['moe_shared']} E{cfg['experts']} Fe{cfg['expert_ffn']}"
+                 f" top-{cfg['top_k']} router={cfg['router_placement']}"
+                 f" Engram={cfg['engram_implementation']}")
     cases=[]
     for name,values in result["cases"].items():
         value=values["wall_ms_per_token"]
@@ -446,7 +478,11 @@ def summary(result):
         else:
             lo=values["band_low_ms"]["value"]; hi=values["band_high_ms"]["value"]
             t=values["tokens_per_second"]["value"]
-            cases.append(f"{name}={value['value']:.3f}ms [{lo:.2f},{hi:.2f}] {t:.3f}tok/s {value['evidence']}")
+            verdict=values.get("heldout_verdict")
+            tag=(f" (heldout:{verdict['freeze_id']} {verdict['case_status']}"
+                 + (f" n={verdict['n_pairs']}" if verdict['n_pairs'] else "")
+                 + (" provisional" if verdict["provisional"] else "") + ")" if verdict else "")
+            cases.append(f"{name}={value['value']:.3f}ms [{lo:.2f},{hi:.2f}] {t:.3f}tok/s {value['evidence']}{tag}")
     geo=result["constraints"]
     sizes=("; cart={:,}/{:,} RDRAM={:,} ({:,} strict/{:,} stretch) SD table+reserve={:,}/{:,} SDread/tok={:,} trunk={:,} engram={:,} unique={:,} active={:,}".format(
          geo["cart_bytes"]["value"],geo["cart_limit_bytes"]["value"],
@@ -455,6 +491,8 @@ def summary(result):
          geo["SD_limit_bytes"]["value"],geo["SD_bytes_read_per_token"]["value"],
          geo["trunk_unique_parameters"]["value"],geo["engram_parameters"]["value"],geo["unique_parameters"]["value"],
          geo["active_parameters_per_token"]["value"]) if geo else "")
+    if geo and geo.get("RDRAM_estimate_kind")=="lower_bound_top1_slots_only":
+        sizes+=" [RDRAM LOWER BOUND: top-k expert buffers and stretch-tier fit unknown]"
     busy=""
     selected=result["cases"].get(result.get("selected_case"),{})
     if selected and selected.get("wall_ms_per_token",{}).get("value") is not None:

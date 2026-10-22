@@ -110,11 +110,26 @@ def test_fast_A2_registry_PASS_upgrades_only_matching_moe(inp):
     a=next(z for z in inp.registry["entries"] if z["id"]=="a2_pifast_v1")
     before=predict_one(c,1,inp)
     assert before["status"]=="EXTRAPOLATED"
+    previous_status=a["status"]
+    previous_case_verdicts=a.get("case_verdicts")
     try:
+        # Even artificially changing the parent to PASS MUST NOT promote
+        # either the scored p5 failure or provisional hold case.
         a["status"]="PASS"
+        still=predict_one(c,1,inp)
+        assert still["status"]=="EXTRAPOLATED"
+        assert still["cases"]["p5_steady"]["heldout_verdict"]["case_status"]=="FAIL"
+        assert still["cases"]["p5_sd8_hold_steady"]["heldout_verdict"]["provisional"]
+        # Only an independent fully verified re-score of both cases can
+        # promote; this is an in-memory registry state-machine test.
+        a["case_verdicts"]={
+            key:{**value,"status":"PASS","provisional":False}
+            for key,value in previous_case_verdicts.items()}
         assert predict_one(c,1,inp)["status"]=="HELD-OUT-VALIDATED"
         assert predict_one({**c,"engram_implementation":"real"},1,inp)["status"]=="ANALYTIC-ONLY"
-    finally:a["status"]="PENDING"
+    finally:
+        a["status"]=previous_status
+        a["case_verdicts"]=previous_case_verdicts
 
 
 def test_csv_hyphen_underscore_equivalence_and_export(tmp_path):
