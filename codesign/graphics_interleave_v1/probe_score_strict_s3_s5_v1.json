@@ -1,0 +1,197 @@
+{
+  "capture_paths": [
+    "/Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/captures/20261022T_ri_mask_s3",
+    "/Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/captures/20261022T_ri_mask_s4",
+    "/Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/captures/20261022T_ri_mask_s5"
+  ],
+  "case_count": 18,
+  "case_scores": [
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.000192,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 0,
+      "load": "token_text",
+      "measured_probe_window_delta_ms_median": 0.000192,
+      "placement": "onboard",
+      "variant": "glyph_8x8"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 2.13e-05,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 1,
+      "load": "token_text",
+      "measured_probe_window_delta_ms_median": 2.13e-05,
+      "placement": "pak",
+      "variant": "glyph_8x8"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 3.41e-05,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 2,
+      "load": "token_text",
+      "measured_probe_window_delta_ms_median": 3.41e-05,
+      "placement": "onboard",
+      "variant": "two_lines"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 2.13e-05,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 3,
+      "load": "token_text",
+      "measured_probe_window_delta_ms_median": 2.13e-05,
+      "placement": "pak",
+      "variant": "two_lines"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.6716219,
+      "frozen_sim_token_delta_ms": -0.6714,
+      "id": 4,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0002219,
+      "placement": "onboard",
+      "variant": "vi_off_decode"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.6718949,
+      "frozen_sim_token_delta_ms": -0.6714,
+      "id": 5,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0004949,
+      "placement": "pak",
+      "variant": "vi_off_decode"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.5834085,
+      "frozen_sim_token_delta_ms": -0.5722,
+      "id": 6,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0112085,
+      "placement": "onboard",
+      "variant": "vi_on_12pct"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.5833787,
+      "frozen_sim_token_delta_ms": -0.5722,
+      "id": 7,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0111787,
+      "placement": "pak",
+      "variant": "vi_on_12pct"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.6686779,
+      "frozen_sim_token_delta_ms": -0.5994,
+      "id": 8,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0692779,
+      "placement": "onboard",
+      "variant": "vi_off_low_res"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.6699536,
+      "frozen_sim_token_delta_ms": -0.5994,
+      "id": 9,
+      "load": "vi_windows",
+      "measured_probe_window_delta_ms_median": 0.0705536,
+      "placement": "pak",
+      "variant": "vi_off_low_res"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.5372341,
+      "frozen_sim_token_delta_ms": -0.5372,
+      "id": 10,
+      "load": "small_animation",
+      "measured_probe_window_delta_ms_median": 3.41e-05,
+      "placement": "onboard",
+      "variant": "anim_128x96"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.5372043,
+      "frozen_sim_token_delta_ms": -0.5372,
+      "id": 11,
+      "load": "small_animation",
+      "measured_probe_window_delta_ms_median": 4.3e-06,
+      "placement": "pak",
+      "variant": "anim_128x96"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.462048,
+      "frozen_sim_token_delta_ms": -0.4616,
+      "id": 12,
+      "load": "small_animation",
+      "measured_probe_window_delta_ms_median": 0.000448,
+      "placement": "onboard",
+      "variant": "anim_160x120"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.4620949,
+      "frozen_sim_token_delta_ms": -0.4616,
+      "id": 13,
+      "load": "small_animation",
+      "measured_probe_window_delta_ms_median": 0.0004949,
+      "placement": "pak",
+      "variant": "anim_160x120"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": -0.0070435,
+      "frozen_sim_token_delta_ms": 0.0187,
+      "id": 14,
+      "load": "fade_indicator",
+      "measured_probe_window_delta_ms_median": 0.0116565,
+      "placement": "onboard",
+      "variant": "dot_8x8"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": -0.0074915,
+      "frozen_sim_token_delta_ms": 0.0187,
+      "id": 15,
+      "load": "fade_indicator",
+      "measured_probe_window_delta_ms_median": 0.0112085,
+      "placement": "pak",
+      "variant": "dot_8x8"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.0004864,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 16,
+      "load": "fade_indicator",
+      "measured_probe_window_delta_ms_median": 0.0004864,
+      "placement": "onboard",
+      "variant": "fade_128px"
+    },
+    {
+      "evidence": "MEASURED-PHYS probe vs frozen SIM token delta; not same workload",
+      "exploratory_cross_metric_residual_ms": 0.0004736,
+      "frozen_sim_token_delta_ms": 0.0,
+      "id": 17,
+      "load": "fade_indicator",
+      "measured_probe_window_delta_ms_median": 0.0004736,
+      "placement": "pak",
+      "variant": "fade_128px"
+    }
+  ],
+  "evidence": "MEASURED-PHYS strict 3 sessions + SIM",
+  "frozen_prediction_sha256": "a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545",
+  "max_absolute_cross_metric_residual_ms": 0.6718949,
+  "n_strict_pass_sessions": 3,
+  "repetitions_per_case_per_session": 5,
+  "schema": "t64_graphics_interleave_frozen_score_v1",
+  "warning": "Probe window wall deltas differ fundamentally from predicted CDB3 token-wall deltas; residual is exploratory and not valid token-performance calibration"
+}
