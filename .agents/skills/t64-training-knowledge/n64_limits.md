@@ -8,7 +8,8 @@ batched. Timing claims come from the console or the simulator, never from LLM es
 |---|---|---|
 | CDB3 + real Engram, current PI timing | 950.99 ms/token (1.052 tok/s) | MEASURED-PHYS, `docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md` |
 | Faster PI timing (PWD 4, RLS 0) | x1.314 PI throughput, byte-exact | MEASURED-PHYS, ledger PI sweep (dc2eb8a) |
-| CDB3 at fast PI | 863.8 ms/token; the token becomes compute-bound | SIM frozen 4b85a25b; console check in progress |
+| CDB3 + real Engram at fast PI | 835.4 ms/token (1.197 tok/s); SIM had 863.8 (MISS, being refit) | MEASURED-PHYS n=2 strict PASS, ledger 14:1x 10-22 (non-SD case rerun pending after a ROM fix) |
+| PI register writes | only with the PI idle (DMA+IO busy clear), then read back: writes during a DMA are dropped | MEASURED-PHYS + ares n64/pi/io.cpp:89-90, ledger 14:1x 10-22 |
 | Every matrix width | multiple of 64 (RSP tile + INT4 QAT tile) | F672 left a 32-column CPU tail: +180-188 ms/token, MEASURED-PHYS `2026-10-21_moe_stream_physical_results_v1.md` |
 | Expert routing | chosen at least one load ahead (3-slot DMA ring): previous-token or pre-gated, never current-hidden-state | MEASURED-PHYS streaming ROM; principal notes 528b3e3 |
 | Expert per group | tied across the 2 loops; a second choice = one more expert load (~33 ms PI at F640) | ANALYTIC |
