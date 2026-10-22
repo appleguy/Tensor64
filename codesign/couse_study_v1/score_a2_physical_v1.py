@@ -80,6 +80,10 @@ def main() -> int:
         m = S.session_metrics(Path(cap))  # exits unless strict.json passed
         if m["rom_sha256"] != ROMS[var]:
             raise SystemExit(f"{cap}: ROM {m['rom_sha256'][:12]} is not {var}")
+        # 64DD on maps the IPL at SDRAM 0x3BC0000 (+4 MiB) over the A2 layer-9 weights (fbea turn 7): only DD-off sessions score.
+        info = (Path(cap) / "capture" / "sc64-info.txt").read_text()
+        if not any(l.split(":", 1)[0].strip() == "64DD mode" and l.split(":", 1)[1].strip() == "Disabled" for l in info.splitlines()):
+            raise SystemExit(f"{cap}: sc64-info.txt does not say '64DD mode: Disabled'")
         strict = json.loads((Path(cap) / "strict.json").read_text())
         row = {"variant": var, "round": rnd, "capture": cap, "cases": {}}
         if var in ROUTE_BUILDS:
