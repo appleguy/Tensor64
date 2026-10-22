@@ -43,7 +43,7 @@ def sha256_file(path: Path) -> str:
 
 def detect_rom_set(rom_path: Path) -> str:
     # Check filename e.g. pi_timing_sweep_probe_B.z64
-    m = re.search(r"_([ABC])\.z64$", rom_path.name)
+    m = re.search(r"_([ABCD])\.z64$", rom_path.name)
     if m:
         return m.group(1)
     # Check ROM header title at offset 0x20
@@ -51,7 +51,7 @@ def detect_rom_set(rom_path: Path) -> str:
         with rom_path.open("rb") as f:
             f.seek(0x20)
             title = f.read(20).decode("ascii", errors="ignore")
-            tm = re.search(r"PI Sweep ([ABC])", title)
+            tm = re.search(r"PI Sweep ([ABCD])", title)
             if tm:
                 return tm.group(1)
     except Exception:
@@ -125,7 +125,7 @@ def stop_debug_process(proc: subprocess.Popen | None) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, default=DEFAULT_ROM, help="path to probe ROM")
-    ap.add_argument("--set", choices=["A", "B", "C"], default=None, help="config set (A, B, C)")
+    ap.add_argument("--set", choices=["A", "B", "C", "D"], default=None, help="config set (A-D)")
     ap.add_argument("--timeout", type=float, default=600.0, help="seconds to wait for ROM completion")
     ap.add_argument("--wait-lock", type=float, default=300.0, help="seconds to wait for the SC64 lock")
     ap.add_argument("--output-root", type=Path, default=CAPTURE_ROOT)

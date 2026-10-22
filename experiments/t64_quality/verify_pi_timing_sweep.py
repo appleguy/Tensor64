@@ -37,6 +37,15 @@ SETS: dict[str, list[tuple[int, int, int, int]]] = {
         (2, 3, 15, 1),
         (5, 5, 15, 1),
     ],
+    "D": [
+        (5, 5, 15, 1),
+        (5, 4, 15, 0),
+        (5, 4, 15, 1),
+        (2, 4, 15, 0),
+        (5, 5, 15, 0),
+        (5, 4, 15, 0),
+        (5, 5, 15, 1),
+    ],
 }
 
 LINE_RE = re.compile(r"T64BENCH,(PI_SWEEP_META|PI_SWEEP|PI_SWEEP_DONE),(.*)")

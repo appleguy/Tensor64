@@ -59,10 +59,12 @@
 #define SET_A 1
 #define SET_B 2
 #define SET_C 3
+#define SET_D 4
 
 #define A SET_A
 #define B SET_B
 #define C SET_C
+#define D SET_D
 
 #ifndef T64_PI_SWEEP_SET
 #define T64_PI_SWEEP_SET SET_A
@@ -102,8 +104,20 @@ static const sweep_config_t g_configs[] = {
     {2, 3, 15, 1, false},
     {5, 5, 15, 1, true},
 };
+#elif T64_PI_SWEEP_SET == SET_D
+/* 6-cycle words without the PWD3 pulse: PWD4 + RLS0 (C showed RLS0 clean, PWD3 errors with no SC64 FIFO flag). */
+static const char *g_sweep_set_name = "D";
+static const sweep_config_t g_configs[] = {
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 4, 15, 1, false},
+    {2, 4, 15, 0, false},
+    {5, 5, 15, 0, false},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+};
 #else
-#error "Unknown T64_PI_SWEEP_SET: must be A, B, or C"
+#error "Unknown T64_PI_SWEEP_SET: must be A, B, C or D"
 #endif
 
 #define NUM_CONFIGS (sizeof(g_configs) / sizeof(g_configs[0]))
