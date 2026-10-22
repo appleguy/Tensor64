@@ -1,18 +1,17 @@
 #!/bin/bash
-# Fail-closed preflight for Tensor64 repository policy.
+# Fail-closed preflight for Tensor64 repository policy (bash and zsh: sc64_live runs it with zsh).
 #
-# Default mode preserves the canonical single-checkout/main-only policy.
-# A supervisor may explicitly authorize one isolated agent branch in a linked
-# worktree by setting:
-#
-#   T64_ALLOW_ISOLATED_WORKTREE=1
-#   T64_EXPECTED_BRANCH=agent/<name>
-#
-# Explicit coexistence mode remains fail-closed: only main and the exact
-# authorized agent branch may exist locally/remotely. The canonical checkout
-# may advance (but never diverge) from origin/main during integration.
-# Agent worktrees require canonical main == origin/main. Tracked source must
-# be clean at each unit-start gate.
+# Default: main only, locally and on origin. Extra branches are allowed only as leased agent worktrees
+# (owner 2026-10-22 ~9:3x PDT approved the rule change; z-agent docs/specs/MULTI_WORKTREE_PROCESS_20261022.md):
+#   branch agent/<lane>-<task> in a linked worktree locked with
+#   git worktree lock --reason "lease owner=<lane> task=<id> by=<agent|thread> lead=<lane> base=<sha>
+#                               created=<ISO8601+offset> expires=<ISO8601+offset> state=<active|blocked>"
+# Every local and origin branch other than main must belong to a leased worktree (an expired lease still counts
+# here, with a warning, so one stale lease does not stop other lanes). In a leased worktree the guard checks only
+# that checkout: its own lease is live, the lease base is an ancestor of HEAD, and tracked files are clean.
+# Main moving ahead, unpushed canonical commits and other checkouts' edits never block it.
+# T64_EXPECTED_BRANCH=agent/<name>, if set, must also match the current branch (or main).
+# T64_ALLOW_ISOLATED_WORKTREE is accepted and ignored (the lease replaced it).
 set -euo pipefail
 
 refs="$(GIT_TERMINAL_PROMPT=0 git ls-remote --heads origin 2>/dev/null || true)"
@@ -45,37 +44,65 @@ top="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 branch="$(git branch --show-current)"
 local_refs="$(git for-each-ref --format='%(refname)' refs/heads)"
 remote_names="$(printf '%s\n' "$refs" | awk 'NF == 2 { print $2 }')"
-remote_count="$(printf '%s\n' "$refs" | awk 'NF { n++ } END { print n + 0 }')"
-local_count="$(printf '%s\n' "$local_refs" | awk 'NF { n++ } END { print n + 0 }')"
-
-if [[ "${T64_ALLOW_ISOLATED_WORKTREE:-0}" != "1" ]]; then
-  if [ "$remote_count" -ne 1 ] || [ "$remote_names" != "refs/heads/main" ]; then
-    echo "error: origin must contain exactly refs/heads/main; found:" >&2
-    printf '%s\n' "$refs" >&2
-    exit 1
-  fi
-
-  if [ "$branch" != "main" ] || [ "$local_count" -ne 1 ] || [ "$local_refs" != "refs/heads/main" ]; then
-    echo "error: local repository must have only branch main checked out; found branch=$branch refs:" >&2
-    printf '%s\n' "$local_refs" >&2
-    exit 1
-  fi
-
-  echo "ok: origin and local repository contain only main"
-  exit 0
-fi
 
 expected_branch="${T64_EXPECTED_BRANCH:-}"
-case "$expected_branch" in
-  agent/*) ;;
-  *)
-    echo "error: isolated worktree mode requires T64_EXPECTED_BRANCH=agent/<name>" >&2
-    exit 1
-    ;;
-esac
+if [ -n "$expected_branch" ] && [ "$branch" != "$expected_branch" ] && [ "$branch" != "main" ]; then
+  echo "error: expected branch=$expected_branch or main; found branch=$branch" >&2
+  exit 1
+fi
 
-if [ "$branch" != "$expected_branch" ] && [ "$branch" != "main" ]; then
-  echo "error: isolated worktree expected branch=$expected_branch or canonical main; found branch=$branch" >&2
+# One tab-separated line per linked worktree that carries a lease: branch ref, live|stale, real path, base, owner/task, expires.
+# A malformed lease (missing key, bad state or time, no branch) is reported as "bad" and counts as no lease.
+leases="$(git worktree list --porcelain -z | python3 -c '
+import datetime as dt, os, sys
+KEYS = ("owner", "task", "by", "lead", "base", "created", "expires", "state")
+now = dt.datetime.now(dt.timezone.utc)
+for block in sys.stdin.buffer.read().decode().split("\0\0"):
+    f = {}
+    for line in block.split("\0"):
+        k, _, v = line.partition(" ")
+        if k:
+            f[k] = v
+    reason = f.get("locked", "")
+    if "worktree" not in f or not reason.startswith("lease "):
+        continue
+    kv = dict(p.split("=", 1) for p in reason.split()[1:] if "=" in p)
+    path = os.path.realpath(f["worktree"])
+    try:
+        assert all(kv.get(k) for k in KEYS) and kv["state"] in ("active", "blocked") and f.get("branch")
+        exp = dt.datetime.fromisoformat(kv["expires"])
+        dt.datetime.fromisoformat(kv["created"])
+        assert exp.tzinfo is not None
+    except (AssertionError, ValueError):
+        print("-", "bad", path, "-", "-", "-", sep="\t")
+        continue
+    print(f["branch"], "live" if exp > now else "stale", path, kv["base"], kv["owner"] + "/" + kv["task"], kv["expires"], sep="\t")
+')" || {
+  echo "error: could not read worktree leases (python3 and git worktree list --porcelain -z required)" >&2
+  exit 2
+}
+
+leased_refs="$(printf '%s\n' "$leases" | awk -F '\t' 'NF == 6 && $2 != "bad" { print $1 }')"
+printf '%s\n' "$leases" | awk -F '\t' '
+  NF == 6 && $2 == "stale" { print "warning: lease expired for " $1 " at " $3 " (owner/task " $5 ", expires " $6 "): wt touch, adopt or rescue it" }
+  NF == 6 && $2 == "bad" { print "warning: malformed lease on worktree " $3 ": counts as no lease" }' >&2
+
+check_refs() {  # $1 = where, $2 = newline-separated refs
+  while IFS= read -r ref; do
+    [ -z "$ref" ] && continue
+    [ "$ref" = "refs/heads/main" ] && continue
+    case "$ref" in
+      refs/heads/agent/*)
+        if printf '%s\n' "$leased_refs" | grep -Fxq "$ref"; then continue; fi ;;
+    esac
+    echo "error: $1 branch $ref has no worktree lease (only main and leased agent/<lane>-<task> worktrees are allowed; adopt or rescue it)" >&2
+    exit 1
+  done <<< "$2"
+}
+check_refs "local" "$local_refs"
+check_refs "origin" "$remote_names"
+if ! printf '%s\n' "$remote_names" | grep -Fxq "refs/heads/main"; then
+  echo "error: origin must contain refs/heads/main" >&2
   exit 1
 fi
 
@@ -85,65 +112,42 @@ case "$common_dir" in
   /*) common_abs="$common_dir" ;;
   *) common_abs="$(cd "$top/$common_dir" 2>/dev/null && pwd -P)" ;;
 esac
+
 if [ "$branch" = "main" ]; then
   if [ "$git_dir" != "$common_abs" ]; then
-    echo "error: main integration mode requires canonical checkout" >&2
+    echo "error: main is worked on only in the canonical checkout" >&2
     exit 1
   fi
-else
-  if [ "$git_dir" = "$common_abs" ]; then
-    echo "error: isolated mode requires a linked Git worktree, not the canonical checkout" >&2
-    exit 1
+  if [ -z "$leased_refs" ]; then
+    echo "ok: origin and local repository contain only main"
+  else
+    echo "ok: canonical main; leased worktree branches: $(printf '%s\n' "$leased_refs" | sed 's#refs/heads/##' | paste -sd ' ' -)"
   fi
+  exit 0
 fi
 
-allowed_main="refs/heads/main"
-allowed_agent="refs/heads/$expected_branch"
-while IFS= read -r ref; do
-  [ -z "$ref" ] && continue
-  if [ "$ref" != "$allowed_main" ] && [ "$ref" != "$allowed_agent" ]; then
-    echo "error: isolated mode found unexpected local branch: $ref" >&2
-    exit 1
-  fi
-done <<< "$local_refs"
-
-while IFS= read -r ref; do
-  [ -z "$ref" ] && continue
-  if [ "$ref" != "$allowed_main" ] && [ "$ref" != "$allowed_agent" ]; then
-    echo "error: isolated mode found unexpected origin branch: $ref" >&2
-    exit 1
-  fi
-done <<< "$remote_names"
-
-if ! printf '%s\n' "$remote_names" | grep -Fxq "$allowed_main"; then
-  echo "error: isolated mode requires origin/main" >&2
+if [ "$git_dir" = "$common_abs" ]; then
+  echo "error: branch=$branch in the canonical checkout; agent branches live in leased linked worktrees" >&2
   exit 1
 fi
-if ! printf '%s\n' "$local_refs" | grep -Fxq "$allowed_main"; then
-  echo "error: isolated mode requires local main" >&2
+here="$(cd "$top" && pwd -P)"
+mine="$(printf '%s\n' "$leases" | awk -F '\t' -v p="$here" -v b="refs/heads/$branch" 'NF == 6 && $3 == p && $1 == b')"
+if [ -z "$mine" ] || [ "$(printf '%s\n' "$mine" | awk -F '\t' '{ print $2 }')" != "live" ]; then
+  echo "error: worktree $here (branch=$branch) has no live lease; renew it (wt touch) or adopt it before working" >&2
   exit 1
 fi
-
-remote_main_sha="$(printf '%s\n' "$refs" | awk '$2 == "refs/heads/main" { print $1 }')"
-local_main_sha="$(git rev-parse refs/heads/main)"
-if [ "$branch" != "main" ] && [ "$local_main_sha" != "$remote_main_sha" ]; then
-  echo "error: local main does not match origin/main; supervisor synchronization required" >&2
-  echo "local_main=$local_main_sha origin_main=$remote_main_sha" >&2
+base="$(printf '%s\n' "$mine" | awk -F '\t' '{ print $4 }')"
+lease_id="$(printf '%s\n' "$mine" | awk -F '\t' '{ print $5 " expires " $6 }')"
+if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+  echo "error: lease base $base is not a commit in this repository" >&2
   exit 1
 fi
-
-if ! git merge-base --is-ancestor "$remote_main_sha" HEAD; then
-  echo "error: origin/main is not an ancestor of HEAD; supervisor synchronization required" >&2
+if ! git merge-base --is-ancestor "$base" HEAD; then
+  echo "error: lease base $base is not an ancestor of HEAD; rebase and rewrite the base (wt sync)" >&2
   exit 1
 fi
-
 if ! git diff --quiet || ! git diff --cached --quiet; then
-  echo "error: isolated worktree has tracked source changes; checkpoint or clean them first" >&2
+  echo "error: leased worktree has tracked source changes; checkpoint or clean them first" >&2
   exit 1
 fi
-
-if [ "$branch" = "main" ]; then
-  echo "ok: canonical main integration with authorized branch=$expected_branch based on origin/main=$remote_main_sha"
-else
-  echo "ok: isolated worktree branch=$expected_branch based on origin/main=$remote_main_sha"
-fi
+echo "ok: leased worktree branch=$branch base=$base lease=$lease_id"

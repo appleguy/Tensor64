@@ -8,15 +8,15 @@ The single local-machine checkout is:
 
 /Volumes/NVM/AI Coding Projects/Tensor64
 
-Use that path for all local Tensor64 work. Do not create a second clone or Git worktree. The repository remote is origin (appleguy/Tensor64). The only allowed local and upstream branch is main.
+Use that path for all local Tensor64 work. Do not create a second clone. The repository remote is origin (appleguy/Tensor64). Main is the only branch except leased agent worktrees (AGENTS.md, owner-approved 2026-10-22): branch `agent/<lane>-<task>` in a linked worktree carrying a `lease ...` lock reason.
 
 ## Required preflight
 
 Start every repository operation by running this from the checkout root: ./scripts/check_upstream_main_only.sh
 
-The check contacts origin and fails closed unless it advertises exactly refs/heads/main. It also checks that the current local branch is main and that refs/heads/main is the only local branch. If the check fails or the network is unavailable, do not inspect, build, edit, test, fetch, commit, push, or otherwise operate on the repository until the invariant can be verified and restored.
+The check contacts origin and fails closed unless every local and origin branch other than main belongs to a leased agent worktree. On main it must run in the canonical checkout; in a leased worktree it checks that worktree's live lease, lease base ancestry and tracked cleanliness only. If the check fails or the network is unavailable, do not inspect, build, edit, test, fetch, commit, push, or otherwise operate on the repository until the invariant can be verified and restored.
 
-After a successful preflight, do all ordinary work directly on main and push commits to origin/main. Do not create or retain topic branches, worktrees, or additional clones.
+After a successful preflight, do all ordinary work directly on main and push commits to origin/main. Do not create topic branches or additional clones; a parallel task uses a leased worktree, integrated by rebase + fast-forward and then removed.
 
 ## Narrow subagent exception
 
