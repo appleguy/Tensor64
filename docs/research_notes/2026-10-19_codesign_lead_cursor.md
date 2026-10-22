@@ -110,10 +110,13 @@ NEXT (order):
   1. ChatGPT repo-work job A: SOL10 v2 SD schedule on g3l2/g4l2 (patch state/zd/20261021-111515-4c6c/sol10_v2_head5958f8a.patch,
      predictions sol10_v2_predictions_frozen.json there): task file + `zd send --new chatgpt` (count live chatgpt threads first,
      cap 2 fleet-wide; header class: repo-work, repo: Tensor64). On result: review diff, merge, grade fresh3 t64_18 (DS row).
+     DISPATCHED 23:06 task 977bb44 -> zd 20261021-230655-ae20 (GPT-6 High, chat 6ad9a806-b700-83e8-aa1d-b9dcf9aef78f).
   2. ChatGPT repo-work job B: RDRAM contention SIM + <=20-case graphics probe ROM + console iteration (owner 13:4x/13:5x loads,
      single 16-bit FB, no Z). Predictions frozen (commit + sha) before its first console session; graded by t64_20 G3 (H7/H8).
+     DISPATCHED 23:07 task 977bb44 -> zd 20261021-230704-232a (GPT-6 High, chat 6ad9a80f-f858-83e8-a643-9bfc7e70dcd5).
   3. Job C (co-use study, owner 12:1x) when a ChatGPT slot frees.
   4. wrx-lead asked (23:0x): t64_19 + t64_20 on DS V4.1 Flash, plain prompt, cap >= 32k; save from engine stream. Score on landing.
+  5. SIM engram constant 8.070 -> 6.68: agy-flash 23:1x (task tmp/t64-codesign/task_sim_engram_recal_v1.md, bg zd wait -> wait_engram_recal.json); review diff, commit -- paths.
   5-11 = #87 NEXT 3-9 unchanged: SIM recalibration (engram 8.070 -> 6.68 ms, test_capacity_candidates_v1.py:162, BRAM lesson,
      ledger row; candidate for agy Gemini Flash); verifier window-edge fix (agy Gemini Flash candidate); graphics interleave SIM
      (feeds from job B); SIM co-utilization sweep (owner 12:1x; job C); DMA_FF verdicts -> next long run (never restart CDB3 long run);
