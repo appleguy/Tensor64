@@ -51,7 +51,7 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2, legacy_sd_boundary=False):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2, legacy_sd_boundary=False, overlap_specs=None):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
@@ -60,6 +60,7 @@ class TokenSim:
             raise ResimError("SD program requires a service policy")
         self.c=c; self.policy=policy; self.stage_check=stage_check; self.extension=extension
         self.legacy_sd_boundary=legacy_sd_boundary
+        self.overlap_specs=overlap_specs or {}
         self.groups=groups; self.loops=loops; self.loads=2*groups
         self.first_load=124*self.loads; self.passes_per_token=self.loads*loops
         self.env=simpy.Environment()
@@ -205,6 +206,49 @@ class TokenSim:
             self.spans.append(("rsp",start,self.env.now,str(arg)))
             done.succeed()
 
+    def _ovl_issue(self,ident,overhead):
+        # RSP FIFO is the shared self.rsp resource; these 8/14 commands
+        # preserve hardware queue order, not concurrent RSP engines.
+        yield from self._work("ovl_submit_cpu",overhead)
+        self._submit_rsp(ident)
+
+    def _ovl_wait(self,ident):
+        ev=self.rsp_done.get(ident)
+        if ev is None:raise ResimError(f"OVL RSP not issued: {ident}")
+        yield from self._wait(ev,"rsp_wait")
+
+    def _ovl_run(self,key):
+        spec=self.overlap_specs[key]
+        if spec.cpu_pre:
+            yield from self._work("ovl_cpu_setup",spec.cpu_pre)
+        if spec.kind=="attention":
+            keys=spec.ids[:8]
+            vals=spec.ids[8:]
+            # w7_attn_pipeline: K0 K1 then each head wait K(h),
+            # compute softmax, issue V(h), queue K(h+2), wait V(h-1).
+            for ident in keys[:2]:
+                yield from self._ovl_issue(ident,spec.issue_overhead)
+            for h in range(8):
+                yield from self._ovl_wait(keys[h])
+                yield from self._work("ovl_softmax_cpu",spec.cpu_chunks[h])
+                yield from self._ovl_issue(vals[h],spec.issue_overhead)
+                if h+2<8:
+                    yield from self._ovl_issue(keys[h+2],spec.issue_overhead)
+                if h>=1:yield from self._ovl_wait(vals[h-1])
+            yield from self._ovl_wait(vals[-1])
+        elif spec.kind=="ffn":
+            # x5o_ffn: all 14 RSP gate/up command writes first, then
+            # independently wait for each up(c) syncpoint while CPU
+            # processes epi/SwiGLU(c) concurrently with later chunks.
+            for ident in spec.ids:
+                yield from self._ovl_issue(ident,spec.issue_overhead)
+            for i in range(7):
+                yield from self._ovl_wait(spec.ids[2*i+1])
+                yield from self._work("ovl_ffn_cpu",spec.cpu_chunks[i])
+        else:raise ResimError("unknown opt-in overlap operation")
+        if spec.cpu_finish:
+            yield from self._work("ovl_cpu_finish",spec.cpu_finish)
+
     def _release_previous(self,pidx):
         if pidx==0:return
         prev=pidx-1
@@ -269,7 +313,9 @@ class TokenSim:
                 if self.extension is not None:
                     yield from self.extension.before_instruction(self,ins)
                 k,arg=ins.kind,ins.arg
-                if k=="TOKEN_BEG":
+                if k in ("OVL_ATTENTION","OVL_FFN"):
+                    yield from self._ovl_run(arg)
+                elif k=="TOKEN_BEG":
                     self.current_token=arg
                     self.token_starts.append(self.env.now)
                     self._log(f"token:begin:{arg}")

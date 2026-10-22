@@ -1,0 +1,302 @@
+{
+  "PI_ratio": 0.7640554533489015,
+  "ROM": {
+    "build_flags": [
+      "make",
+      "-f",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_overlap/builds_ovl_v1/g5l2/source/benchmarks/n64/e2e_decoder_v1/Makefile",
+      "-j4",
+      "PROJECT_ROOT=/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_overlap/builds_ovl_v1/g5l2/source",
+      "BUILD_DIR=obj",
+      "ROM_BUILD_ID=t64rom1:x5v6g5l2realf1344f047225a23de973325",
+      "X5V6_F=1344",
+      "X5V6_G=5",
+      "X5V6_R=2",
+      "X5V6_ENGRAM_REAL=1",
+      "X5V6_MOE_E=0",
+      "X5V6_MOE_EXPERT=672",
+      "X5V6_MOE_ROUTER_GEMV=0",
+      "X5V6_SD_BRAM=0",
+      "X5V6_RDRAM_LIMIT=8357228",
+      "X5V6_OPT=",
+      "X5V6_TEXT_PAD=8192",
+      "X5V6_PI_FAST=1",
+      "X5V6_OVERLAP=1",
+      "all"
+    ],
+    "build_rom_bytes": 16580608,
+    "manifest_sha256": "db6046397f9d6fc81dace640521f45e451040acd7e4585bf7cbabc75add2aec4",
+    "rom_sha256": "c58671da1725756f894db7adbb6bb3df556a60a239c7107fee917ed4896d2822",
+    "source_snapshot_sha256": {
+      "x5v6_main.c": "e52459bafc27a696bf89ee76a942dcad310f2ca4244003daeb9ce5a057cb09fe",
+      "x5v6_overlap.h": "8bbff96776e490df590af73692212dbfcb4094f8bac6b801ebdc64bd596206c5",
+      "x5v6_trace.h": "c558aa423552d146d7ab3b094743d9701c181bf025bcfd3c4023b2493b954cf7"
+    },
+    "w7_pipe_h_sha256": "c4ba9140f68c4c32c70009109cac2d474d1dbeca4307d8edd442767d6265bd5b"
+  },
+  "assumptions_and_limits": [
+    "No physical X5V6_OVERLAP trace existed or was opened before freeze; all RSP/CPU durations are prior non-overlap command classes",
+    "RSP command work split by rows/cols (8 attention heads, 7x192 FFN chunks); extra fixed per-command setup not measured on x5, sensitivity 1.0..1.03502",
+    "CPU stage work S_EPI + S_ACT split evenly over seven FFN chunks; whole attention CPU budget split evenly by eight heads",
+    "W7 legacy P1+P2 gain 38.6ms for 12 passes is external scale sanity check, not a fitted wall-time offset",
+    "CPU/RSP/PI RDRAM contention and cache behavior on x5v6 with fast PI unknown; envelope uses worst W7 triple-engine reductions and 1% layout",
+    "Assumes opt-in text-pad8192 clears I-cache alias, and weight PI/SD source schedule unchanged; no kernel output validation yet",
+    "Intervals are descriptive parameter sensitivity envelopes, NOT coverage-calibrated confidence intervals"
+  ],
+  "baseline_MEASURED_PHYS_fast_v3": {
+    "p5_sd8_hold_steady": 835.497088,
+    "p5_sd8_sched_steady": 835.5494293333334,
+    "p5_steady": 821.8799573333333
+  },
+  "baseline_SIM": {
+    "p5_sd8_hold_steady": 836.2010346666667,
+    "p5_sd8_sched_steady": 836.2010346666667,
+    "p5_steady": 822.4604693333333
+  },
+  "forecast": {
+    "p5_sd8_hold_steady": {
+      "CPU_RSP_concurrent_ms_per_token": 103.334624,
+      "CPU_busy_ms_per_token": 367.80504533333334,
+      "OVL_FFN_stages": 80,
+      "OVL_attention_stages": 80,
+      "PI_busy_ms_per_token": 712.7995306666667,
+      "PI_fence_block_ms_per_token": 18.172394666666666,
+      "PI_idle_ms_per_token": 48.23296000000005,
+      "RSP_busy_ms_per_token": 471.58667733333334,
+      "RSP_command_count": 2728,
+      "SD_busy_ms_per_token": 6.740309333333333,
+      "band_ms_per_token": [
+        696.0890001706666,
+        828.3488558293334
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_band_ms": [
+        -139.40808782933334,
+        -7.148232170666574
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_ms": -74.46459733333324,
+      "delta_vs_SIM_fast_v3_ms": -75.168544,
+      "exposed_CPU_nonoverlapped_with_RSP_ms_per_token": 264.4704213333333,
+      "exposed_RSP_wait_ms_per_token": 368.2520533333333,
+      "per_pass_means": {
+        "CPU_busy_ms": 18.390252266666668,
+        "PI_busy_ms": 35.63997653333333,
+        "RSP_busy_ms": 23.579333866666666,
+        "exposed_RSP_wait_ms": 18.412602666666665
+      },
+      "steady_token_periods_ms": [
+        761.8881706666666,
+        760.1768106666667
+      ],
+      "uncertainty_components_ms": {
+        "PI_contention": 16.394389205333333,
+        "legacy_W7_shape_gain_transfer": 10.835210666666669,
+        "max_triple_engine_CPU_contention": 30.160013717333335,
+        "text_layout": 7.610324906666667
+      },
+      "wall_ms_per_token": 761.0324906666667
+    },
+    "p5_sd8_sched_steady": {
+      "CPU_RSP_concurrent_ms_per_token": 103.334624,
+      "CPU_busy_ms_per_token": 367.80504533333334,
+      "OVL_FFN_stages": 80,
+      "OVL_attention_stages": 80,
+      "PI_busy_ms_per_token": 712.7995306666667,
+      "PI_fence_block_ms_per_token": 18.172394666666666,
+      "PI_idle_ms_per_token": 48.25385600000004,
+      "RSP_busy_ms_per_token": 471.58667733333334,
+      "RSP_command_count": 2728,
+      "SD_busy_ms_per_token": 6.740309333333333,
+      "band_ms_per_token": [
+        696.1306365439999,
+        828.3281687893334
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_band_ms": [
+        -139.41879278933345,
+        -7.221260543999961
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_ms": -74.49604266666665,
+      "delta_vs_SIM_fast_v3_ms": -75.147648,
+      "exposed_CPU_nonoverlapped_with_RSP_ms_per_token": 264.4704213333333,
+      "exposed_RSP_wait_ms_per_token": 368.2520533333333,
+      "per_pass_means": {
+        "CPU_busy_ms": 18.390252266666668,
+        "PI_busy_ms": 35.63997653333333,
+        "RSP_busy_ms": 23.579333866666666,
+        "exposed_RSP_wait_ms": 18.412602666666665
+      },
+      "steady_token_periods_ms": [
+        761.9299626666667,
+        760.1768106666667
+      ],
+      "uncertainty_components_ms": {
+        "PI_contention": 16.394389205333333,
+        "legacy_W7_shape_gain_transfer": 10.814314666666675,
+        "max_triple_engine_CPU_contention": 30.160013717333335,
+        "text_layout": 7.6105338666666675
+      },
+      "wall_ms_per_token": 761.0533866666667
+    },
+    "p5_steady": {
+      "CPU_RSP_concurrent_ms_per_token": 102.89442133333333,
+      "CPU_busy_ms_per_token": 363.40544,
+      "OVL_FFN_stages": 80,
+      "OVL_attention_stages": 80,
+      "PI_busy_ms_per_token": 712.4555306666666,
+      "PI_fence_block_ms_per_token": 18.145706666666666,
+      "PI_idle_ms_per_token": 33.88421333333338,
+      "RSP_busy_ms_per_token": 467.63886933333333,
+      "RSP_command_count": 2724,
+      "SD_busy_ms_per_token": 0.0,
+      "band_ms_per_token": [
+        680.9185272746668,
+        814.0626247253333
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_band_ms": [
+        -140.96143005866656,
+        -7.817332608000015
+      ],
+      "delta_vs_MEASURED_PHYS_fast_v3_ms": -75.54021333333333,
+      "delta_vs_SIM_fast_v3_ms": -76.12072533333333,
+      "exposed_CPU_nonoverlapped_with_RSP_ms_per_token": 260.5110186666667,
+      "exposed_RSP_wait_ms_per_token": 364.74503466666664,
+      "per_pass_means": {
+        "CPU_busy_ms": 18.170272,
+        "PI_busy_ms": 35.62277653333333,
+        "RSP_busy_ms": 23.381943466666666,
+        "exposed_RSP_wait_ms": 18.23725173333333
+      },
+      "steady_token_periods_ms": [
+        746.1073493333333,
+        746.5721386666667
+      ],
+      "uncertainty_components_ms": {
+        "PI_contention": 16.386477205333332,
+        "legacy_W7_shape_gain_transfer": 11.787391999999997,
+        "max_triple_engine_CPU_contention": 29.79924608,
+        "text_layout": 7.4633974400000005
+      },
+      "wall_ms_per_token": 746.339744
+    }
+  },
+  "kind": "Tensor64 pre-console X5V6_OVERLAP SIM freeze v1",
+  "model": "source-driven W7 P1 per-head key/softmax/value dependencies and P2 14-command FIFO gate/up with CPU chunk finish; 80 passes; no physical overlap-wall constants",
+  "pre_overlap_inputs": {
+    "B_calibration_hashes": {
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_hold_steady.csv": "fff2982995db91157687f9e1c4a926b9100857a0a65908154fa388703587349e",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_steady.csv": "57aee51c08ad26a3b442c0f8c011dec87fe1cb594a1b507eab604954daee727a",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_hold_steady.csv": "2409a3279ea5fd998935986c90e616e07b56c126133e1153dcec875b89123519",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_steady.csv": "51bb13d0e76191ddf4b0250e75d8e9f78ec78b0208aa46d4326d47af02ef542e",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_hold_steady.csv": "a10c91a9bfcc1883317420b6086cbd6263466473872dc5c5815cac2b033b66ed",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_steady.csv": "c55f075c539700c7e40e206789b19f6556eae4b119d1fde8a95b7b578190a3b7",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_steady.csv": "02a81e1c60c1783b5d631dbdf32490d4403a03999ea9788f1c737fa32063051b",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_steady.csv": "cbd8fd6575be81b80710ab87f7caf6322b957a81e5326a08c458de0be13cba29",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0",
+      "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_steady.csv": "4a78840f4a1ce9fac0fe8738d0d75de77ceb25f97bb1c8f2f3021ebf07a0eb71"
+    },
+    "frozen_pifast_v2_sha256": "5d450d4baa3557e809849e0c6d879bfc3399e579e81a7c7bd9f0237629da5fda",
+    "legacy_w7_note_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-20_w7_overlap_results_v1.md",
+    "legacy_w7_note_sha256": "37121ee6a438bef83ae5615cab4e14329a3f0a49418c3b15435af4ba9e70e218",
+    "source_control_score_sha256": "183ed4267f6467667a3e250395de9379fcb2260d8bb16a2cbbe318e230ee39a4"
+  },
+  "prediction_evidence": "SIM, UNVALIDATED overlap ROM; no overlap capture opened",
+  "sensitivity_inputs": {
+    "p5_sd8_hold_steady": [
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 761.112096
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 763.3097173333333
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 761.0889386666666
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 763.287104
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 761.1496213333334
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 763.3489173333334
+      }
+    ],
+    "p5_sd8_sched_steady": [
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 761.1330666666667
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 763.3097173333333
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 761.109888
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 763.287104
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 761.1702293333333
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 763.3489173333334
+      }
+    ],
+    "p5_steady": [
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 746.3796906666666
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T104303Z_g5l2_real_s1",
+        "wall_ms": 748.5998293333333
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 746.4055893333333
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T105934Z_g5l2_real_s3",
+        "wall_ms": 748.626112
+      },
+      {
+        "rsp_setup_factor": 1.0,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 746.35504
+      },
+      {
+        "rsp_setup_factor": 1.03502,
+        "session": "20261022T110609Z_g5l2_real_s4",
+        "wall_ms": 748.57456
+      }
+    ]
+  }
+}
