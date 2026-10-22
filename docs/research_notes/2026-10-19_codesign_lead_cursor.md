@@ -90,18 +90,15 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #99 (05:4x PDT 2026-10-22, restart #99 session) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Goal (232a phase 2 + job C + x5v6 SIM recal) KEPT at restart (outcome current, proof transcript-visible) and MET in this transcript:
-(3) SIM: tests 60/60 rerun; SOL10 retro g4l2 755.278 SIM vs 755.876 MEASURED-PHYS (old fixed 766.506); g5l2 late -0.454 vs -0.489;
-    frozen ccf3dffd (b862e6f 03:31) before s1. (1) 232a: turn 7 (b53098f, 24106c1 RI bit-16 mask per SGI rcp.h, 613e7ea) reviewed;
-    legacy identity rerun (51/49/53 B path/build-id only, expected.json 3/3 identical); probe s3-s5 strict PASS re-verified, frozen
-    scorer reproduced to 3.3e-8; VI-off s2/s3 run by me (sc64_session, parked) -> n=3 +0.08..+0.12 ms (no saving, SIM sign MISS;
-    thread's -2.51 = metric mix, corrected); merged f8741b8, worktree + branch removed, zd 232a closed. (2) job C phase 2 sent
-    (R1-R5; R5 = keep default-off x5v6_main.c legacy bytes / staged_main_bytes test) -> zd fbea turn 2 delivered, generating.
-Backlog re-ranked 05:4x: no valid rows on purpose (GPUs on owner-priority A/B chain); kv4 spare screened out (+4.8% PI bytes).
-NEXT: (a) on fbea turn-2 result (state/zd/20261022-030800-fbea/turn-2.result.md): review A2 commits on agent/a2-cdb3moe (R1-R5,
-build receipt bytes, RDRAM high-water vs 8,357,228, 4-token oracle), strict PASS captures vs frozen_probes.json (4cfe72b) + A2 SIM
-8dffd75, then merge/retire; (b) stage-boundary ROM patch (SIM -11.646 ms on CDB3) after A2 is merged (both edit the builder);
-(c) zagent-lead batched note: zd followup false send_failed (turns 6+7) and timed_out with thread still working; ChatGPT
-usefulness: 232a repo-work useful (probe + identity proof), one metric-mix error caught in review; (d) graphics SIM: VI-pressure
-term ~0 for PI-bound decode (calibration input, MEASURED-PHYS bound 0.12 ms).
+## HANDOFF #100 (05:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal (232a + job C + x5v6 SIM recal) MET in the #99 transcript (f8741b8 merge, 6a61cf2 ledger/backlog/cursor, job C phase 2 sent).
+At restart: goal review -> replace with the next outcome (A2 ROM reviewed evidence: R3 legacy identity vs main builder, P1/P2 x3
+strict PASS scored vs frozen_probes 4cfe72b + A2 SIM 8dffd75, merge/retire agent/a2-cdb3moe), or pause if waiting only on fbea.
+Job C: phase 2 turn 2 -> 7fb0957 on agent/a2-cdb3moe (worktree AI_Agent_Runtime/worktrees/Tensor64-a2-cdb3moe-20261022):
+image 60,997,632 B, 495,360 B/expert, E11 ANALYTIC spare 1,157,632 B; R1/R2/R5 reviewed + accepted (call site returns -1; init at
+case start; A2 shape #if X5V6_A2). R3 open -> turn 3 SENT 05:5x (compare vs main builder 6a61cf2 in equal-length dirs for g3l2,
+g4l2, real g5l2, MoE-8/14; gate shared-path x5v6_moe_routes changes behind X5V6_A2; console rdram_highwater_bytes vs 8,357,228;
+then P1 x3 + P2 x3). Wait: state/zd/20261022-030800-fbea/turn-3.result.md (one bg wait). zd reports false timed_out on delivery.
+NEXT after A2: stage-boundary ROM patch (SIM -11.646 ms on CDB3); graphics SIM VI-pressure ~0 for PI-bound decode (calibration
+input, MEASURED-PHYS bound 0.12 ms). zagent-lead note SENT 05:4x (zd false failures + ChatGPT usefulness). Owner pushed graphics
+answer 05:4x. Backlog: no valid rows on purpose (re-rank on ledger change).
