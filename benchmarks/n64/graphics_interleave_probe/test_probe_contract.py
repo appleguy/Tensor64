@@ -77,6 +77,12 @@ class ProbeTests(unittest.TestCase):
     def test_reject_ri_changed(self):
         bad=fake_trace().replace('ri_unchanged=1','ri_unchanged=0',1)
         with self.assertRaises(ValueError):verify(bad,EXPECTED,PRED)
+    def test_failing_guest_diagnostic_has_case_and_crcs(self):
+        src=(HERE/'main.c').read_text()
+        for field in ('reason=case_integrity,id=%u,rep=%u','fb_expected=%08','write_expected=%08',
+                      'pi_expected=%08x','pi_guard_ok=%u','fb_guard_ok=%u',
+                      'vi_restored=%u','ri_unchanged=%u'):
+            self.assertIn(field,src)
     def test_rom_is_single_fb_no_timing_register_writes(self):
         source=(HERE/'main.c').read_text()
         self.assertIn('t64_crash_recovery_install();',source)

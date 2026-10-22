@@ -26,7 +26,7 @@ from sc64_lock import sc64_session
 from verify_capture import verify
 
 ROM=ROOT/'benchmarks/n64/graphics_interleave_probe/t64_graphics_interleave.z64'
-ROM_SHA='abd871c88aad6936fecfa757df7962bc9473c0b0d4174ec6f79365b17b0db758'
+ROM_SHA='b0dc39c6e89a1b1df3e481af01c109c0aa070cf11b871c041ac74c2894bab9bb'
 FROZEN_SHA='a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545'
 FROZEN=ROOT/'codesign/graphics_interleave_v1/predictions_frozen_v1.json'
 EXPECTED=ROOT/'benchmarks/n64/graphics_interleave_probe/expected_data.json'

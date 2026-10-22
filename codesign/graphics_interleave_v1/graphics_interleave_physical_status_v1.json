@@ -1,0 +1,31 @@
+{
+  "case_residuals": [],
+  "cdb3_blank_delta_phys_ms": null,
+  "cdb3_blank_delta_sim_ms": -0.6714,
+  "console_parked": true,
+  "default_off_asset_bytes_matched": 3,
+  "default_off_expected_matched": 3,
+  "default_off_historical_rom_bytes_matched": 0,
+  "evidence": "MEASURED-PHYS guest error; no verified timing samples",
+  "frozen_sim_sha256": "a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545",
+  "future_unrun_diagnostic_rom_sha256": "b0dc39c6e89a1b1df3e481af01c109c0aa070cf11b871c041ac74c2894bab9bb",
+  "g5l2_vi_off_sessions_attempted": 0,
+  "guest_error": [
+    "T64GFX,ERROR,reason=first_bad_case_or_crc"
+  ],
+  "guest_pi_destination_crc32": null,
+  "physical_case_records": 0,
+  "pi_source_host_crc32": "d090d3be",
+  "probe_sessions_attempted": 1,
+  "probe_sessions_strict_pass": 0,
+  "raw_capture": "/Volumes/NVM/Tensor64-Private/working/graphics_interleave_probe/captures/20261022T113348Z_probe_s1",
+  "raw_usb_sha256": "c7789ec04f79d05ed1c506ecda73d4b929d2daae1d3ae66439b8d991a5624b86",
+  "reservation_released": true,
+  "rom_sha256": "abd871c88aad6936fecfa757df7962bc9473c0b0d4174ec6f79365b17b0db758",
+  "schema": "t64_graphics_interleave_failed_physical_capture_v1",
+  "scored_cases": 0,
+  "status": "strict_fail_stop",
+  "vi_fixed_fields_matched": 13,
+  "vi_off_build_rom_sha256": "54d57ee45722383f23d191d5111797c685e0e05663f203f4df8aef78593afc29",
+  "vi_off_rom_uploaded": false
+}

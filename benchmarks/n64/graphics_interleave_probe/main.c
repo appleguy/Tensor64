@@ -251,10 +251,25 @@ static void run_one(unsigned id,unsigned rep) {
     r->pi_crc=crc_phys(PI_DEST,T64_GFX_PI_BYTES);
     r->vi_restored=(VI_CONTROL==0);
     r->ri_unchanged=(RI_LATENCY==ri_boot_latency && RI_REFRESH==ri_boot_refresh);
+    bool pi_guard_ok=pi_sentinels_ok(), fb_canary_ok=fb_guard_ok(c);
     r->data_ok=ok && r->fb_crc==c->fb_crc32 &&
       r->rect_crc==c->write_crc32 && r->pi_crc==T64_GFX_PI_CRC32 &&
-      pi_sentinels_ok() && fb_guard_ok(c);
-    if(!r->data_ok || !r->vi_restored || !r->ri_unchanged)failed=true;
+      pi_guard_ok && fb_canary_ok;
+    if(!r->data_ok || !r->vi_restored || !r->ri_unchanged) {
+        /* First failing case and every independent subcheck go to USB BEFORE
+         * fail() parks. All numeric values are guest-observed, not predictions. */
+        debugf("T64GFX,ERROR,reason=case_integrity,id=%u,rep=%u,window_ok=%u"
+               ",fb_crc32=%08" PRIx32 ",fb_expected=%08" PRIx32
+               ",write_crc32=%08" PRIx32 ",write_expected=%08" PRIx32
+               ",pi_crc32=%08" PRIx32 ",pi_expected=%08x,pi_guard_ok=%u"
+               ",fb_guard_ok=%u,vi_restored=%u,ri_unchanged=%u"
+               ",baseline_ticks=%" PRIu32 ",ticks=%" PRIu32 "\n",
+               id,rep,ok?1u:0u,r->fb_crc,c->fb_crc32,
+               r->rect_crc,c->write_crc32,r->pi_crc,T64_GFX_PI_CRC32,
+               pi_guard_ok?1u:0u,fb_canary_ok?1u:0u,
+               r->vi_restored,r->ri_unchanged,baseline,ticks);
+        failed=true;
+    }
 }
 static void __attribute__((noreturn)) parked(void) {
     VI_CONTROL=0;
