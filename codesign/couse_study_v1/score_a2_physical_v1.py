@@ -3,7 +3,7 @@
 
 One timing metric: trace wall = mean of TOKEN_BEG periods 1-2 (score_sol10_v3_predictions_v1.session_metrics; the metric
 of the frozen bands and of the CDB3 base). SRAM ms/token is reported separately and never compared with the bands.
-Usage: score_a2_physical_v1.py --session P1:r1:<capture> ... [--out FILE]   (variants P1, P2, D, P1G, P2G)
+Usage: score_a2_physical_v1.py --session P1:r1:<capture> ... [--out FILE]   (variants P1, P2, D, P1G, P2G, P3)
 """
 from __future__ import annotations
 
@@ -23,20 +23,29 @@ ROMS = {"P1": "db77a20337af023856d9f85a159f4068a12e9f398a170c3eac9aa64044ef1b2a"
         "D": "fab2144e8a5d5e0dd15a8622c2c98569ec21674601e27f5a3077aca7c10faf4c",
         # c5c6746 --moe-gap: same weights/expected, group-4 layer 9 moved past the libdragon USB debug window (0x3800000):
         "P1G": "55bc4288818002b843ec1851b15fccfeae02bc1100448b0c83e83e9b8d54b2f3",   # --moe-gap 4:4624512
-        "P2G": "100c0a3f2a7adb2529e97532aaf1f64961a5ced55e5a8cfc7b13890226e6b3ea"}   # --moe-gap 4:4624576
+        "P2G": "100c0a3f2a7adb2529e97532aaf1f64961a5ced55e5a8cfc7b13890226e6b3ea",   # --moe-gap 4:4624576
+        # P2G + --a2-router-defer (97d22ca): same router, run in 128-element chunks inside the PI fence waits
+        "P3": "b173a03489fd20b5a7c455a589dbf39a08e1346802b1de0803399f5ab5689707"}
 # SIM, frozen 8dffd75 (A2 spec table; hold rows equal frozen_probes.json 4cfe72b)
 FROZEN = {("P1", "p5_steady"): (935.94, [934.97, 938.94]), ("P1", "p5_sd8_hold_steady"): (956.52, [955.32, 958.52]),
           ("P2", "p5_steady"): (939.51, [936.70, 945.08]), ("P2", "p5_sd8_hold_steady"): (958.90, [957.02, 962.61])}
 FROZEN.update({(v + "G", c): FROZEN[(v, c)] for v, c in list(FROZEN)})  # layout-only change: the frozen SIM is unchanged
+# P3 scores against the same frozen P2 rows: cdb3_moe_predict_v1 spreads the router over the 2GR passes, which is P3's
+# schedule (P2G runs it as one block). Frozen 8dffd75, before P3 existed; no refit.
+FROZEN.update({("P3", c): FROZEN[("P2", c)] for c in ("p5_steady", "p5_sd8_hold_steady")})
 # SIM paired deltas on the hold case (frozen_probes sim_delta_vs_dense; P2-P1 = difference of the frozen points)
-DELTAS = {("P1", "D"): 2.56, ("P2", "D"): 4.94, ("P2", "P1"): 958.898 - 956.516, ("P2G", "P1G"): 958.898 - 956.516}
+DELTAS = {("P1", "D"): 2.56, ("P2", "D"): 4.94, ("P2", "P1"): 958.898 - 956.516, ("P2G", "P1G"): 958.898 - 956.516,
+          ("P3", "P1G"): 958.898 - 956.516,
+          ("P2G", "P3"): 0.0}  # the SIM has no block-vs-chunked distinction: this residual is the exposure it misses
 # Secondary SIM, frozen cd04cb5 06:53 PDT before the first quantized-P2 session: 8dffd75 P2 + uncalibrated 64-cycle x quantization
 # (codesign/a2_p2_quant_router_v1/p2_quant_router_sim_frozen_v1.json, sha256 c6666c09...). Reported beside, never instead of, FROZEN.
 SECONDARY = {("P2", "p5_sd8_hold_steady"): (959.247525, [957.023, 962.961525])}
 SECONDARY[("P2G", "p5_sd8_hold_steady")] = SECONDARY[("P2", "p5_sd8_hold_steady")]
+SECONDARY[("P3", "p5_sd8_hold_steady")] = SECONDARY[("P2", "p5_sd8_hold_steady")]
 CASES = ("p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady")
 A2 = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe")
-ROUTE_BUILDS = {"P2": A2 / "build_p2_quant_r2/g5l2", "P2G": A2 / "build_p2_gap_v2/g5l2"}  # host oracle routes
+ROUTE_BUILDS = {"P2": A2 / "build_p2_quant_r2/g5l2", "P2G": A2 / "build_p2_gap_v2/g5l2",
+                "P3": A2 / "build_p3_defer_v1/g5l2"}  # host oracle routes
 
 
 def _route_rows(text: str, marker: str) -> list[tuple[dict, list[int], list[int]]]:
@@ -69,6 +78,19 @@ def route_check(capture: Path, var: str) -> dict:
             "host_min_margin_units": min(margins) if margins else None}
 
 
+def router_defer_stats(capture: Path) -> dict:
+    """P3 guest T64BENCH,X5_A2_ROUTER_DEFER per case: chunks run inside fence waits vs forced at token_end (exposed)."""
+    out = {}
+    for line in (capture / "guest_usb.log").read_text(errors="replace").splitlines():
+        if "T64BENCH,X5_A2_ROUTER_DEFER," not in line:
+            continue
+        kv = dict(f.split("=", 1) for f in line.strip().split(",") if "=" in f)
+        tps = int(kv["ticks_per_sec"])
+        out[kv["case"]] = {k: int(kv[k]) for k in ("tokens", "chunks_per_token", "wait_chunks", "forced_chunks")}
+        out[kv["case"]]["forced_ms_total"] = int(kv["forced_ticks"]) * 1000.0 / tps
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", action="append", required=True, help="VARIANT:ROUND:CAPTURE_DIR")
@@ -88,6 +110,8 @@ def main() -> int:
         row = {"variant": var, "round": rnd, "capture": cap, "cases": {}}
         if var in ROUTE_BUILDS:
             row["route_check"] = route_check(Path(cap), var)
+        if var == "P3":
+            row["router_defer"] = router_defer_stats(Path(cap))
         for c in CASES:
             mc = m["cases"][c]
             row["cases"][c] = {"trace_wall_ms": mc["wall_ms"], "sram_ms_per_token": strict["cases"][c]["ms_per_decoded_token"],
