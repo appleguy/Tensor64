@@ -101,6 +101,11 @@ PASS P3p |err| <= 0.25 ms, P2G <= 10% of delta, hold walls <= 0.5%; P3 = NO-LAYO
 durations). Sent ~11:47 (scratch eventsim_turn4.md). The bg wait dies with the self-clear: if
 /Volumes/NVM/AI_Agent_Runtime/state/zd/20261022-103816-0ef0/turn-4.result.md is absent, ONE bg
 `until [ -f <that path> ]; do sleep 30; done`.
+#114 (11:47-): goal KEPT; turn 4 delivered 11:43:59, bg wait re-armed. Acceptance 5 = SHAPE held-out: g4l3 (4x2x3, 8 loads/24 passes,
+compute-bound) vs same-generation g5l2 control, real Engram, --text-pad 8192 (no-pad/4096 alias quantize/attention:lrintf; kept failed_alias_*);
+builder 8c7ba9c; builds Private heldout_x5_v6_shape/builds_pad8192_v1 (g4l3 596ad1e6, g5l2 38e73a81); runner captures/shape_batch_v1.py;
+turn-5 draft scratch eventsim_turn5_draft.md (generator for any (G,R) from source; g5l2 op-for-op + g3l3/g4l2 10-21 order-only checks; freeze;
+verdicts: delta <= 10% of measured, hold wall 1%, ctrl 0.5%). g4l3 is a sim test, not a candidate (CDB2 g3l3 NO GAIN at 650M).
 NEXT: (1) review turn 4 (frozen sha, file unchanged after freeze, P3/P3p traces not read before the freeze commit, tests, scorer),
 ledger. (2) Spec acceptance 5: one NEW placement predicted by the frozen event sim, then 3 console sessions (sc64_session, strict);
 pick the placement that tests the capacity question (e.g. SD job at a different stage, or a 3rd loop on one group) and freeze
