@@ -1,0 +1,17 @@
+{
+  "schema": "t64_frozen_prediction_v1",
+  "frozen_at": "2026-10-22 10:5x PDT, before any P3c32 console session",
+  "probe": "A2 P3c32 = P3 (97d22ca router in PI fence waits) with 32-element router chunks (504ab29), ROM d621df8eca4bdd18b4ddca05cc91e65ef407016d1501765125b76f2fc8b39114",
+  "question": "P3 r1 ran 400/400 router chunks inside fence waits (0 forced) yet P3-P1G = +6.080 ms/token on p5_sd8_hold_steady vs SIM +2.38 (8dffd75). Is the 3.70 ms excess chunk overshoot past fence completion (scales with chunk length) or router cache/RDRAM interference (independent of chunk length)?",
+  "label": "ANALYTIC hypotheses from MEASURED-PHYS P3 r1 (no LLM time estimate; this is a SIM-gap calibration probe, owner rule 13:5x 10-21)",
+  "inputs": {"sim_p3_minus_p1g_ms": 2.382, "p3_r1_minus_p1g_ms": 6.080, "p3_chunk": 128, "p3c32_chunk": 32,
+             "note": "the evaluation uses the n=3 P3 median of P3-P1G once batch v8 lands, same formula"},
+  "hypotheses": {
+    "H1_chunk_overshoot": {"formula": "2.382 + (P3_minus_P1G - 2.382) * 32/128", "point_ms_from_r1": 3.31,
+                           "mechanism": "the CPU notices fence completion only after its current chunk; mean overshoot ~chunk/2 per wait end"},
+    "H3_interference": {"formula": "P3_minus_P1G (+ <=0.3 ms extra call overhead for 4x chunk calls)", "point_ms_from_r1": 6.08,
+                        "mechanism": "the 204,800 B FP32 router weight stream evicts the 8 KB D-cache working set and competes for RDRAM with PI/SP DMA"}
+  },
+  "decision_rule": "P3c32-P1G (median of paired rounds, hold case) <= midpoint 2.382 + 0.625*(P3_minus_P1G - 2.382) -> H1 dominant: SIM charges CPU filler work in fence waits ~chunk/2 per wait end; ROM fix = small chunk or PI poll inside the chunk. Above the midpoint -> H3: SIM needs a cache/RDRAM interference term; fix = narrower router weights (INT8/INT16) or the router on the RSP (P4). Between H1 and H3 points both are reported as partial.",
+  "runs": "P3c32 x3 + P1G drift control x1 under sc64_session, strict verifier"
+}
