@@ -91,8 +91,11 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
 ## HANDOFF #90 (23:4x PDT 2026-10-21; restart #90 began 23:21) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-SELF-CLEAR 23:5x at ~252k: no owner input this session (peer msgs only). AT RESTART: re-arm ONE bg wait on mtime of
-state/zd/20261021-230655-ae20/result.json and .../20261021-230704-232a/result.json (both rewrite on finish; old state input_required);
+232a PHASE 1 DONE 23:40 (input_required): 23/23 tests, held-out 18/45 hashed before fit, frozen probe + 24 graphics scenarios, CDB3
+VI-off SIM -0.67 ms/token (unvalidated); files tmp/t64-codesign/chatgpt-232a/. OWED: verify SHA256SUMS order/mtimes + rerun its tests;
+phase 2 follow-up only after ae20's branch is merged/retired. ae20 still running (result.json unchanged since 23:10).
+SELF-CLEAR 23:5x at ~252k: no owner input this session (peer msgs only). AT RESTART: re-arm ONE bg wait on mtime of ae20
+state/zd/20261021-230655-ae20/result.json (rewrites on finish; old state input_required, 23:10 mtime);
 no polling. The pending goal (MoE principal) is already met in #90's transcript (b1fed2f, 8dffd75, ddd1588, ChatGPT resumed): on restart
 review it and replace with the next outcome (ae20 SOL10 merge + t64_18 grade; 232a phase 2; job C with the A2 ROM).
 Goal: old scoring goal still active in this session (met; proof re-shown 23:3x + table re-sent to wrx-lead/zagent-lead with the
