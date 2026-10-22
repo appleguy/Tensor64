@@ -153,6 +153,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:18 10-21 (Neural Life, owner-requested) | V16 label flicker/artifact diagnosis: release one bounded ~130 s CPU-rendered ROM | cursor SC64 CONSOLE RELEASE #8 (358c447) | DONE: MoE waiter stopped before lock, re-armed behind V16 (300 s idle) |
 | 17:2x 10-21 (owner pasted t64-lead peer msg) | "DMA_MOE8 verdict ... I need the LONG-RUN SPEC ... from you to launch it ... tell me if you disagree [stale_if]" (verbatim in HANDOFF #85) | HANDOFF #85 NEXT 1; spec 2026-10-21_cdb3_long_run_spec_v1.md + ledger (d870ef9) | DONE 17:2x restart #86: spec frozen + SendMessage to t64-lead (path, no reply needed); stale_if: agree (no reply) |
 
+## SC64 CONSOLE RELEASE #9 (17:29 PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~70 s owner-authorized 16-case RSP NUMERICAL probe (not a visual ROM): exact-SHA upload under a neural-life reservation, raw USB recorded, auto-park + release. Checked 17:29:44: lock_holder null, no reservations, no t64-codesign console job running or queued. Lane H has no X5v6 run pending (next console work, if any, is the post-verdict CDB3 long-run export, ~17 h out) and will check `sc64_reserve.py status` first.
+
 ## RESTART #86 (17:13 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: long-run spec (goal file goals/t64-codesign.txt; herdr-goal QUEUED it as .pending.txt, not typed, owner rule) -> MET 17:2x:
   d870ef9 = docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md + ledger PRE-REGISTRATION row; SendMessage to t64-lead sent.
