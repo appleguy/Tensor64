@@ -4,6 +4,8 @@ Owner priority (2026-10-21, verbatim): "I bet we just haven't learned how to tra
 
 ## A. MoE + Engram v2
 
+> CORRECTION 23:3x (principal review, t64-codesign 528b3e3): A0 below compares 3-group MoE rows with the 5-group CDB3, a base confound. Against the same-base control A2 the MoE rows lead by 0.02-0.03 at every logged step (see the ledger pre-registration of the A2 pair). The A2 pair, shape and technique ranking below are superseded by docs/research_notes/2026-10-21_moe_engram_long_training_principal_notes_v1.md and the ledger entry; the N64 constraints there (widths % 64, tied prefetchable routing) decide the shape.
+
 ### A0. What 650M tokens already say (free, from progress.jsonl val rows; 64-seq in-run val, noise about +-0.01; raw: tmp/t64-lead/r52/p_*.jsonl)
 Gap = MoE val_nll_general minus dense CDB3 s1996 val at the same step (CDB3 = 5 groups x 2 loops, shared FFN 1344, Engram v2; MoE rows swap the FFN for shared 672 + routed experts, active FFN width matched):
 
