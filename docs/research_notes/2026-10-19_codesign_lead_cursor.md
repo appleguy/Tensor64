@@ -97,7 +97,7 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 NEW TOP (owner ~23:1x via t64-training, row above; goal file goals/t64-codesign.txt written 23:2x, set it with herdr-goal at restart):
   0a. SIM-check CDB3-MoE (5x2x2, shared 704 + 10xF640 top-1, tied across loops, prev_token_early, Engram v2) with codesign/tools/capacity_candidates_v1.py MoE path (fitted stream cost, RDRAM banks): ms/token, PI bytes, SDRAM total, RDRAM high-water; also the top-2 variant (shared 704 + 2 of 20 x F320) and 4x2x2 + MoE. Send numbers to t64-training (it freezes A2 ~00:20 after my 23:1x objection). If the SIM disagrees with my ANALYTIC 951 ms / 60.6 MB, say so.
   0b'. 23:2x t64-training ACCEPTED points 1-5; re-analysis vs A2: MoE leads A2 by 0.02-0.03 at every logged step. A2 FROZEN in ledger (after 0327fce): CDB3-MoE (shared 704 + 10xF640 top-1, per-layer routing tied across loops, prev_token_early, capacity 2.0, no dropless in trainer) vs CDB3, 22,888 steps = 3.0B each, GPU 1 chain after ~00:20 (MoE ~7 h, then control); H4 upcycle script next (GPU 0 after ~11:30 AM). My SIM check: object only if it moves F640/E=10.
-  0b. Review t64-training's revised A2 rule/plan when posted (read docs/research_notes/2026-10-21_moe_engram_long_and_distillation_plan_v*.md + ledger PRE-REGISTRATION).
+  0b. Review the frozen A2 ledger PRE-REGISTRATION row (N64 gate present?) and the H4 upcycle script when posted.
   0c. Owed by me: N64 streaming ROM spec for the chosen MoE shape (tail-on-RSP or aligned widths; routing prefetch one load ahead) before any adoption.
 (#88 text follows)
 ### was HANDOFF #88 (23:0x PDT 2026-10-21; restart #88 began 22:51 after session 638bcb88 got stuck) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
