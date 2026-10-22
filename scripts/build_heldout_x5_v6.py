@@ -256,13 +256,13 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
     return header, core.replace(old_tick, new_tick)
 
 
-def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
+def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
-    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10)
+    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10, router_defer=router_defer)
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
@@ -271,6 +271,10 @@ def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
         target = source / CORE / name
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
         hashes[OWN + name] = w7.sha256(data)
+    if router_defer:  # staged only for the opt-in P3 build, so default build ids are unchanged
+        data = (ROOT / OWN / "x5v6_router_defer.h").read_bytes()
+        (source / CORE / "x5v6_router_defer.h").write_bytes(data)
+        hashes[OWN + "x5v6_router_defer.h"] = w7.sha256(data)
     if moe_e in (8, 14):
         legacy = (ROOT / OWN / "x5v6_moe_legacy.h").read_bytes()
         (source / CORE / "x5v6_moe.h").write_bytes(legacy)
@@ -399,15 +403,15 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
     return 60.0 + ncases * (128 * tok_ms * 1.05 / 1000.0 + 15.0)
 
 
-def strip_stage_check_optin(raw: str) -> str:
-    """Strip flat opt-in blocks, preserving the original legacy stage hook."""
+def strip_flat_optin(raw: str, macro: str, blocks_expected: int, marker: str) -> str:
+    """Strip flat `#if MACRO` opt-in blocks (keeping any #else legacy part) and the macro's default declaration."""
     out = []
     active = False
     keep = False
     blocks = 0
     for line in raw.splitlines(keepends=True):
-        if line == "#if X5V6_SD_STAGE_CHECK\n":
-            if active: raise ValueError("nested stage-check blocks")
+        if line == f"#if {macro}\n":
+            if active: raise ValueError(f"nested {macro} blocks")
             active, keep, blocks = True, False, blocks + 1
         elif active and line == "#else\n":
             keep = True
@@ -415,16 +419,27 @@ def strip_stage_check_optin(raw: str) -> str:
             active = False
         elif not active or keep:
             out.append(line)
-    if active or blocks != 8:
-        raise ValueError(f"stage-check guard count drift: {blocks} active={active}")
+    if active or blocks != blocks_expected:
+        raise ValueError(f"{macro} guard count drift: {blocks} active={active}")
     result = "".join(out)
-    marker = ("/* Experimental CDB3 schedule; the builder strips this declaration for OFF. */\n"
-              "#ifndef X5V6_SD_STAGE_CHECK\n#define X5V6_SD_STAGE_CHECK 0\n#endif\n")
-    if result.count(marker) != 1: raise ValueError("stage-check macro declaration drift")
+    if result.count(marker) != 1: raise ValueError(f"{macro} macro declaration drift")
     return result.replace(marker, "")
 
 
-def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False) -> bytes:
+def strip_stage_check_optin(raw: str) -> str:
+    """Strip flat opt-in blocks, preserving the original legacy stage hook."""
+    return strip_flat_optin(raw, "X5V6_SD_STAGE_CHECK", 8,
+                            "/* Experimental CDB3 schedule; the builder strips this declaration for OFF. */\n"
+                            "#ifndef X5V6_SD_STAGE_CHECK\n#define X5V6_SD_STAGE_CHECK 0\n#endif\n")
+
+
+def strip_router_defer_optin(raw: str) -> str:
+    """A2 P3 router-in-fence-wait blocks; every other build compiles the exact pre-P3 source."""
+    return strip_flat_optin(raw, "X5V6_A2_ROUTER_DEFER", 11,
+                            "#ifndef X5V6_A2_ROUTER_DEFER\n#define X5V6_A2_ROUTER_DEFER 0\n#endif\n")
+
+
+def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False, router_defer: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -434,6 +449,8 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
     raw=(ROOT / OWN / "x5v6_main.c").read_text()
     if not stage_check:
         raw = strip_stage_check_optin(raw)
+    if not router_defer:
+        raw = strip_router_defer_optin(raw)
     if vi_off:
         return raw.encode()
     if not a2:
@@ -455,7 +472,7 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
-              moe_router_gemv: bool = False) -> dict[str, Any]:
+              moe_router_gemv: bool = False, router_defer: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -480,9 +497,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
-    hashes.update(staged_source(source, moe_e))
+    hashes.update(staged_source(source, moe_e, router_defer))
     cdir = source / CORE
-    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check))
+    (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
+                                                      router_defer=router_defer))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
@@ -513,6 +531,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_sd_stage_check"] = "main_thread_stage_beg_v1"
     if vi_off:
         hashes["x5v6_vi_off"] = "timed_decode_only_v1"
+    if router_defer:
+        hashes["x5v6_a2_router_defer"] = "fence_wait_chunk128_v1"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
@@ -525,6 +545,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_VI_OFF=1")
     if moe_e == 10:
         cmd.insert(-1, "X5V6_A2=1")
+    if router_defer:
+        cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -580,6 +602,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "schema": "tensor64-x5v6-build-v1", "ffn": f, "moe_e": moe_e, "moe_route_source": "prev_token_early" if moe_e else None,
         "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0, "moe_shared": moe_shared if moe_e else 0,
         "moe_expert": moe_expert if moe_e else 0, "moe_router_gemv": bool(moe_router_gemv),
+        **({"moe_router_schedule": "fence_wait_chunk128_v1 (deadline token_end)"} if router_defer else {}),
         "moe_cart_bytes": geometry["cart_core_bytes"] if moe_e else 0,
         "moe_sdram_bytes_used": len(image) if moe_e else 0, "moe_sdram_bytes_available": 64 * 1024 * 1024, "build": build, "groups": groups, "layers_per_group": 2,
         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
@@ -662,6 +685,8 @@ def main() -> None:
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
+    ap.add_argument("--a2-router-defer", action="store_true",
+                    help="A2 P3: run the router in 128-element chunks inside PI fence waits (needs --moe-e 10 --moe-router-gemv)")
     ap.add_argument("--vi-off", action="store_true", help="opt-in CDB3 real g5l2 timed-token VI blanking; defaults OFF")
     ap.add_argument("--sd-stage-check", action="store_true",
                     help="opt-in stage-boundary SD service for dense CDB3 real Engram; defaults OFF")
@@ -686,6 +711,8 @@ def main() -> None:
         raise ValueError("MoE FFN widths must be positive multiples of 64")
     if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):
         raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
+    if a.a2_router_defer and not (a.moe_e == 10 and a.moe_router_gemv):
+        raise ValueError("--a2-router-defer needs --moe-e 10 --moe-router-gemv")
     if a.moe_e in (8,14) and (a.moe_shared, a.moe_expert) != (672,672):
         raise ValueError("legacy MoE-8/14 widths frozen at F672")
     if not a.allow_dirty:
@@ -707,7 +734,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

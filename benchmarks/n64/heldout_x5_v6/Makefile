@@ -20,6 +20,10 @@ endif
 ifeq ($(X5V6_VI_OFF),1)
 CFLAGS += -DX5V6_VI_OFF=1
 endif
+# Opt-in A2 P3: router chunks inside the PI fence waits. No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_A2_ROUTER_DEFER),1)
+CFLAGS += -DX5V6_A2_ROUTER_DEFER=1
+endif
 # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
 X5V6_OPT ?=
 .DEFAULT_GOAL := all

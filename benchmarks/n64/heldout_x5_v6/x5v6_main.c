@@ -116,6 +116,41 @@ static e_model model;
 static e_state state;
 static unsigned heap_peak, heap_total, rdram_peak, rdram_global_peak, heap_samples;
 static stream_context stream;
+#ifndef X5V6_A2_ROUTER_DEFER
+#define X5V6_A2_ROUTER_DEFER 0
+#endif
+#if X5V6_A2_ROUTER_DEFER
+/* A2 P3: the next token's routes are computed in 128-element chunks inside the PI fence waits; token_end finishes
+ * whatever is left (counted as forced, exposed). A load is issued once its own layer's route is final. */
+#include "x5v6_router_defer.h"
+static x5v6_router_job router_job;
+static unsigned router_pos;
+static uint8_t *router_core_next;
+static volatile uint8_t route_count[E_CTX];
+static struct { uint32_t wait_chunks, forced_chunks, forced_ticks, tokens; } router_stats;
+static void router_chunk(void) {
+    if (!x5v6_router_step(&router_job)) return;
+    unsigned l = router_job.done - 1u;
+    uint8_t r = router_job.routes[l];
+    if (router_core_next) router_core_next[l] = r;
+    if (router_pos >= E_CTX) return;
+    stream.route_margin_units[router_pos][l] = router_job.margin_units[l];
+    disable_interrupts();
+    stream.routes[router_pos][l] = r;
+    route_count[router_pos] = (uint8_t)(l + 1u);
+    if (l + 1u == LOADS_PER_STEP) stream.route_ready[router_pos] = 1;
+    enable_interrupts();
+}
+static void router_finish(void) {
+    if (!router_job.active) return;
+    uint32_t t = TICKS_READ();
+    while (router_job.active) { router_chunk(); router_stats.forced_chunks++; }
+    router_stats.forced_ticks += TICKS_READ() - t;
+}
+static inline bool route_known(unsigned tok, unsigned idx) {
+    return stream.route_ready[tok] || route_count[tok] > idx;
+}
+#endif
 static w7_chain chain;                      /* P5 */
 static volatile uint32_t p5_active;
 static unsigned rsp_cnt[4], rsp_kind_next;  /* trace: RSP command counters per kind (gemv, key, val, engram) */
@@ -512,7 +547,12 @@ static void ring_poll(void) {
     if (stream.pending && !(PI_REG_STATUS & PI_STATUS_BUSY)) fence_pending();
     if (ring_may_issue(&stream.ring, stream.next_load, stream.total_loads, stream.pending)
 #if X5V6_MOE_E
+#if X5V6_A2_ROUTER_DEFER
+        && route_known((unsigned)(stream.next_load / LOADS_PER_STEP),
+                       load_group(stream.next_load) * 2 + load_layer(stream.next_load))
+#else
         && stream.route_ready[stream.next_load / LOADS_PER_STEP]
+#endif
 #endif
        ) {
         issue_load(stream.next_load); stream.polls_issued++;
@@ -537,7 +577,11 @@ static bool chain_hw_start(void *hw, uint64_t k) {
     if (PI_REG_STATUS & PI_STATUS_BUSY) return false; /* AUX IO or PI DMA raced the idle observation; retry at next poll */
 #if X5V6_MOE_E
     unsigned tok = (unsigned)(k / LOADS_PER_STEP);
+#if X5V6_A2_ROUTER_DEFER
+    if (tok >= E_CTX || !route_known(tok, load_group(k) * 2 + l)) return false;
+#else
     if (tok >= E_CTX || !stream.route_ready[tok]) return false;
+#endif
     stream.slot_route[ring_slot(k)] = stream.routes[tok][load_group(k) * 2 + l];
     if (stream.slot_route[ring_slot(k)] >= X5V6_MOE_E) return false;
 #endif
@@ -1086,6 +1130,9 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
                 }
                 chain_poll_guarded();
                 if (sd_pending && !sd_service(false)) return false;
+#if X5V6_A2_ROUTER_DEFER
+                if (router_job.active && chain.finalized <= k) { router_chunk(); router_stats.wait_chunks++; }
+#endif
                 if (w7_expired(w0, (uint32_t)TICKS_FROM_MS(1500))) {
                     X5_STEP_FAIL("p5_wait_timeout", "group=%u,layer=%u,k=%u,pending=%u,next_load=%u,finalized=%u,status=%08x",
                                  group, layer, (unsigned)k, (unsigned)chain.pending, (unsigned)chain.next_load,
@@ -1099,12 +1146,18 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
             while (s->finalized <= k) {
                 if (!s->pending) {
                     ring_poll();
+#if X5V6_A2_ROUTER_DEFER
+                    if (!s->pending && router_job.active) { router_finish(); ring_poll(); }
+#endif
                     if (!s->pending) {
                         X5_STEP_FAIL("ring_deadlock", "group=%u,layer=%u,k=%u,next_load=%u,finalized=%u,pass=%u", group, layer,
                                      (unsigned)k, (unsigned)s->next_load, (unsigned)s->finalized, s->model_pass_index);
                         return false;
                     }
                 }
+#if X5V6_A2_ROUTER_DEFER
+                while (router_job.active && (PI_REG_STATUS & PI_STATUS_BUSY)) { router_chunk(); router_stats.wait_chunks++; }
+#endif
                 fence_pending();
                 ring_poll();
             }
@@ -1151,6 +1204,9 @@ static bool stream_token_end(void *ctx, e_model *m) {
 #endif
     stream_context *s = ctx; (void)m;
     if (s->tok_pass) x5t(EV_PASS_END, (uint16_t)(s->tok_pass - 1));
+#if X5V6_A2_ROUTER_DEFER
+    router_finish();
+#endif
     if (sd_pending && !sd_service(true)) return false;
 #if X5V6_SD_BRAM
     if (s->policy == POL_SD_BRAM && bram.active && chain.sd_hold && !chain.pending && !bram_gap_service())
@@ -1179,12 +1235,24 @@ static void moe_routes_ready(void *ctx, unsigned next_pos, const uint8_t *routes
 #endif
 }
 #endif
+#if X5V6_A2_ROUTER_DEFER
+static bool moe_route_defer(void *ctx, unsigned next_pos, const float *x, uint8_t *moe_next) {
+    (void)ctx;
+    router_finish(); /* token_end already did; never two jobs */
+    router_pos = next_pos; router_core_next = moe_next; router_stats.tokens++;
+    if (next_pos < E_CTX) route_count[next_pos] = 0;
+    return x5v6_router_begin(&router_job, x, LOADS_PER_STEP);
+}
+#endif
 static e_backend rsp_backend = {
     .ctx = &stream, .gemv = rsp_gemv, .key_dots = rsp_key, .value_dots = rsp_val,
     .sync_out = rsp_sync, .stream_group = stream_group,
     .prepare_layer = stream_prepare_layer, .token_end = stream_token_end,
 #if X5V6_MOE_E
     .moe_routes_ready = moe_routes_ready,
+#endif
+#if X5V6_A2_ROUTER_DEFER
+    .moe_route_defer = moe_route_defer,
 #endif
 };
 
@@ -1277,6 +1345,10 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
 #if X5V6_MOE_E
     stream.route_ready[0] = 1; /* fixed default for position 0 */
+#if X5V6_A2_ROUTER_DEFER
+    memset(&router_job, 0, sizeof router_job); memset((void *)route_count, 0, sizeof route_count);
+    memset(&router_stats, 0, sizeof router_stats); router_core_next = 0; router_pos = 0;
+#endif
 #if X5V6_A2
     x5v6_router_init(); /* before prefill/timed token; never lazy inside route */
 #endif
@@ -1484,6 +1556,12 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         if (n>0 && (size_t)n+2<=sizeof(route_line))
             debugf("%s\n",route_line);
     }
+#if X5V6_A2_ROUTER_DEFER
+    debugf("T64BENCH,X5_A2_ROUTER_DEFER,case=%s,rep=%u,chunk=%u,chunks_per_token=%u,tokens=%lu,wait_chunks=%lu,"
+           "forced_chunks=%lu,forced_ticks=%lu,ticks_per_sec=%u\n", name, rep, X5V6_ROUTER_CHUNK,
+           X5V6_ROUTER_CHUNKS_PER_TOKEN, (unsigned long)router_stats.tokens, (unsigned long)router_stats.wait_chunks,
+           (unsigned long)router_stats.forced_chunks, (unsigned long)router_stats.forced_ticks, (unsigned)TICKS_PER_SECOND);
+#endif
 #endif
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned exp_id = 0; uint32_t exp_crc = 0;

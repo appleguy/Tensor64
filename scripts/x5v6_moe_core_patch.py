@@ -6,7 +6,9 @@ def replace_one(text: str, before: str, after: str) -> str:
         raise ValueError("MoE pinned core text changed: " + before[:100])
     return text.replace(before, after)
 
-def patch(header: str, core: str, a2: bool = False) -> tuple[str, str]:
+def patch(header: str, core: str, a2: bool = False, router_defer: bool = False) -> tuple[str, str]:
+    if router_defer and not a2:
+        raise ValueError("router_defer needs the A2 router")
     header = replace_one(header, "#define T64_E2E_CORE_H",
                          '#define T64_E2E_CORE_H\n#include "x5v6_moe.h"')
     header = replace_one(header, "    e_mat w[E_LAYERS][E_NMAT];",
@@ -16,7 +18,9 @@ def patch(header: str, core: str, a2: bool = False) -> tuple[str, str]:
     header = replace_one(header, "    bool (*token_end)(void *ctx, e_model *model);",
                          "    bool (*token_end)(void *ctx, e_model *model);\n"
                          "    bool (*moe_select)(void *ctx, e_model *model, void *state, unsigned layer);\n"
-                         "    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);")
+                         "    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);"
+                         + ("\n    bool (*moe_route_defer)(void *ctx, unsigned next_pos, const float *x, uint8_t *moe_next);"
+                            if router_defer else ""))
     if a2:
         core = replace_one(core, '#include "e2e_core.h"',
                            '#include "e2e_core.h"\n'
@@ -57,6 +61,20 @@ def patch(header: str, core: str, a2: bool = False) -> tuple[str, str]:
             TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));
             if (!linear(s, be, &EX[2], s->ff, s->down)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));"""
+    if router_defer:
+        # A2 P3: the backend snapshots x now and finishes the routes inside its PI
+        # fence waits (deadline: token_end). Backends without the hook (host oracle)
+        # keep the synchronous call, so oracle routes are unchanged.
+        extra = replace_one(extra, """                if (!x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next)) return -1;
+                if (be->moe_routes_ready)
+                    be->moe_routes_ready(be->ctx, s->pos + 1u, s->moe_next, E_LAYERS);""",
+                            """                if (be->moe_route_defer) {
+                    if (!be->moe_route_defer(be->ctx, s->pos + 1u, s->x, s->moe_next)) return -1;
+                } else {
+                    if (!x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next)) return -1;
+                    if (be->moe_routes_ready)
+                        be->moe_routes_ready(be->ctx, s->pos + 1u, s->moe_next, E_LAYERS);
+                }""")
     if not a2:
         extra = extra.replace(
             'if (!x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next)) return -1;',
