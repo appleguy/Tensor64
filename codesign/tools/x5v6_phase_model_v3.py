@@ -89,6 +89,7 @@ import os
 import re
 import statistics
 import sys
+from pathlib import Path
 
 TICKS_PER_MS = 46_875.0
 STEPS = 128
@@ -104,6 +105,17 @@ BUILDS = {"g3l2": (3, 2), "g4l2": (4, 2), "g3l3": (3, 3), "g5l2": (5, 2)}   # (G
 # (callback +29.339 is too early). g5l2 is extrapolated from g4 until tested.
 # These are measured baseline callback PHASES, not SOL10 outcome measurements.
 SOL10_RSP_POLL_PHASE_MS = {3: 29.492, 4: 40.842, 5: 40.842}
+# SOL10 console (2026-10-22) falsified the fixed phase: the job runs at the first main-thread check after the held load's
+# PI completion, and that completion sits 0.2-0.9 ms before the ~29.4 ms RSP callback, followed by an 11.4 ms callback-free
+# stretch (epilogue, act, quant, FFN-down RSP wait). Rules 'rsp_callbacks' (the merged ROM: check after each rspq_wait) and
+# 'stage_boundaries' (proposed: also check at each STAGE_BEG) use per-build MEASURED-PHYS check-point tables from the
+# same build's hold traces (extract_sd_check_points_v1.py). 'v3_fixed' keeps the frozen d6bc9b1 behaviour.
+SD_CHECK_POINTS = Path(__file__).resolve().parents[2] / "benchmarks/n64/heldout_x5_v6/sd_check_points_v1.json"
+SD_CHECK_TABLE_BY_G = {3: "g3l2", 4: "g4l2", 5: "g5l2_real"}
+
+
+def sd_check_table(name: str) -> dict:
+    return json.loads(SD_CHECK_POINTS.read_text())["tables"][name]
 STEADY_GAP_MS = 2.52                          # v5 F1344 untimed between-token harness gap (v5 results note), used by --predict
 
 
@@ -515,6 +527,10 @@ DEFAULT_OPT = {
     "steady_gap_ms": 0.0,      # untimed harness work between timed steady tokens (v5: 2.5 ms); PI keeps streaming meanwhile
     "r2_class": "r1",          # H-R2: loops >= 2 use the r = 1 CPU constant ('r0' = sweep)
     "job_variant": "own",      # 'own' = job time of the reason that fires; 'swap' = the other reason's time
+    "sd_check_rule": "v3_fixed",   # p5_sd8_sched: 'v3_fixed' (frozen d6bc9b1), 'rsp_callbacks', 'stage_boundaries'
+    "sd_check_table": None,    # check-point table name (default SD_CHECK_TABLE_BY_G[G])
+    "l1_shift_ms": 0.0,        # move the check points earlier by this much = the held PI completion later (knife-edge sweep)
+    "sd_job_ms": None,         # override every SD job reason with this time (same build's hold-trace median)
 }
 
 
@@ -559,6 +575,12 @@ class Sim:
         # with a DMA drained the same way as the forced job (2); reason 3 runs on an idle PI at token start like tokstart (0).
         self.job_ms.setdefault(1, self.job_ms[2])
         self.job_ms.setdefault(3, self.job_ms[0])
+        if self.o["sd_job_ms"] is not None:
+            self.job_ms = {k: float(self.o["sd_job_ms"]) for k in (0, 1, 2, 3)}
+        self.checks: list[float] = []
+        if self.o["sd_check_rule"] != "v3_fixed":
+            tab = sd_check_table(self.o["sd_check_table"] or SD_CHECK_TABLE_BY_G[groups])
+            self.checks = tab[{"rsp_callbacks": "rsp_callbacks_ms", "stage_boundaries": "stage_boundaries_ms"}[self.o["sd_check_rule"]]]
         self.post_poll = {"p5": K["post_poll_p5"], "p5_sd8_deferred": K["post_poll_deferred"],
                           "p5_sd8_hold": K["post_poll_deferred"], "p5_sd8_sched": K["post_poll_deferred"], "p5_sd8_tokstart": K["post_poll_tokstart"]}[policy] \
             * self.o["post_poll_scale"]
@@ -731,7 +753,23 @@ class Sim:
                 self.run_cpu(K["prep_r1"] - K["a_rel"])
             rec["pass_beg"].append(self.t - rec["t0"])
             cpu_dur = self.cpu_scale_pass(p, pos, timed)
-            if p == 0 and self.policy == "p5_sd8_sched" and self.sd_pending:
+            if p == 0 and self.policy == "p5_sd8_sched" and self.sd_pending and self.checks:
+                # First pass-0 check point at which the held load has completed runs the job (reason 1); later points
+                # and the pass-1 deadline are unchanged. Check points are MEASURED-PHYS offsets from TOKEN_BEG.
+                left = cpu_dur
+                for c in self.checks:
+                    at = rec["t0"] + c - self.o["l1_shift_ms"]
+                    if at - self.t > left:
+                        break
+                    step = max(0.0, at - self.t)
+                    self.run_cpu(step)
+                    left -= step
+                    self.sync()
+                    if self.sd_pending and self.inflight is None and self.hold:
+                        self.run_job(1)
+                        break
+                self.run_cpu(left)
+            elif p == 0 and self.policy == "p5_sd8_sched" and self.sd_pending:
                 # The first eligible RSP wait completion is observed in the
                 # pre-intervention trace. Run useful CPU work until that poll.
                 # SD occupies a PI-idle, ISR-held bus; remaining CPU continues.

@@ -195,3 +195,48 @@ def test_sol10_phase_breaks_optimistic_g4_early_poll_hypothesis():
               for g in (3, 4))
     assert a < h3 - 5.0
     assert b > h4 - 2.0
+
+
+# ---- SOL10 check-point rules (2026-10-22; tables from MEASURED-PHYS hold traces, sd_check_points_v1.json) ----
+def _sched(g, **o):
+    return M.simulate(W, "p5_sd8_sched", "steady", {"steady_gap_ms": M.STEADY_GAP_MS, **o}, None, g, 2)
+
+
+def test_sd_check_default_rule_reproduces_frozen_sol10_v3():
+    frozen = json.loads((Path(__file__).resolve().parents[2] / "benchmarks/n64/heldout_x5_v6/sol10_v3_sim_predictions.json").read_text())
+    for name, (g, _) in (("g3l2", (3, 2)), ("g4l2", (4, 2)), ("g5l2", (5, 2))):
+        assert abs(_sched(g)["wall_period_ms"] - frozen["cases"][name]["wall_ms_token"]["point"]) < 1e-6
+
+
+def test_sd_check_tables_are_consistent():
+    for name in ("g3l2", "g4l2", "g5l2_real"):
+        t = M.sd_check_table(name)
+        cb, sb = t["rsp_callbacks_ms"], t["stage_boundaries_ms"]
+        assert cb == sorted(cb) and sb == sorted(sb) and set(cb) <= set(sb)
+        assert max(sb) < t["pass0_end_ms"] and t["hold_L1_ms"]["min"] <= t["hold_L1_ms"]["median"] <= t["hold_L1_ms"]["max"]
+
+
+@pytest.mark.parametrize("rule", ["rsp_callbacks", "stage_boundaries"])
+@pytest.mark.parametrize("g", [3, 4, 5])
+@pytest.mark.parametrize("shift", [-1.2, 0.0, 1.2])
+def test_sd_check_job_waits_for_held_completion_and_never_overlaps_pi(rule, g, shift):
+    r = _sched(g, sd_check_rule=rule, l1_shift_ms=shift, sd_job_ms=6.74)
+    s = r["_sim"]
+    assert len(s.job_log) == M.STEPS and all(abs((e - b) - 6.74) < 1e-9 for b, e, _ in s.job_log)
+    for b, e, _ in s.job_log:
+        assert not any(a < e and d > b for a, d in s.dma_log)
+    for tok in (125, 126):
+        k = tok * 2 * g
+        b, e, _ = s.job_log[tok]
+        assert b >= s.complete[k + 1] - 1e-9 and s.issue[k + 2] >= e - 1e-9
+
+
+def test_sd_check_g5_real_knife_edge_and_stage_rule_removes_it():
+    t = M.sd_check_table("g5l2_real")
+    late = {"sd_job_ms": 6.74, "l1_shift_ms": 1.2}          # SIM L1 ~28.7 -> measured hold L1 ~29.9 (after the 29.16 callback)
+    cb, st_ = (_sched(5, sd_check_rule=r, **late)["wall_period_ms"] for r in ("rsp_callbacks", "stage_boundaries"))
+    assert cb - st_ > 8.0                                    # callback rule waits for the 40.57 ms callback
+    early = {"sd_job_ms": 6.74, "l1_shift_ms": -0.5}
+    cb2, st2 = (_sched(5, sd_check_rule=r, **early)["wall_period_ms"] for r in ("rsp_callbacks", "stage_boundaries"))
+    assert abs(cb2 - st2) < 0.6
+    assert t["rsp_callbacks_ms"][-1] < t["pass0_end_ms"]
