@@ -98,24 +98,23 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - RSP microcode: hand-written assembly (rsp_scaled_i4, rsp_attention_kv); no compiler applies. Host SIM/verifiers: Python, MEASURED 12.1 s for the 20,000-design broad sweep, 0.15 s resource sweep, 0.12 s capacity tests: no hot path, not compiled.
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
-## HANDOFF #105 (08:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal (owner set 08:2x, general): goals/t64-codesign.txt. Items below are the NEXT list, not the goal.
-A2 MERGED 796f9dc (= reviewed f08eee1..de94466 rebased; 56 x5v6 host tests pass; R3 holds: main delta only cursors). Worktree/branch gone.
-Evidence (MEASURED-PHYS, Private heldout_x5_v6_a2moe/captures): P1 n=3 strict PASS hold 956.384 HIT [955.32,958.52]; D n=3; P1-D +3.312 vs SIM +2.56;
-RDRAM P1 7,924,104 / D 7,932,624 <= 8,357,228. P2 0 PASS. P2 ROOT CAUSE (diag 20261022T150044Z_P2diag, ring_steady = no PI ISR, also fails):
-first divergence pos 125 L9 loop0 after expert FFN; KSEG1 slot CRC L9 e5 3eba7cdb != 145522dd (all other 19 slots OK); .z64 bytes == fsroot (ROM file fine).
-libdragon usb_sc64_write DMAs every USB debug write to cart 0x13800000 (objdump: lui 0x1380 at 0x80023294/0x80023314) = last 8 MiB of SDRAM;
-A2 image 60,997,632 B; L9 e5 spans ROM 0x37cc970-0x3845870 across 0x3800000 -> clobbered. P1 passed by route luck; prefill unaffected (L9 expert never feeds KV).
-SC64 map (n64-reference/flashcarts/sc64/source/docs/01_memory_map.md:45-61): SRAM/FlashRAM save = last 128 KiB @0x3FE0000 (we use SRAM telemetry).
-Only A2 ROMs exceed 56 MiB among Private evidence builds (MoE-8/14 safe). P1-diag guest PASS; its strict FAIL = guard (bce5bc9 mid-session).
-NEXT: (1) P2 FIX (A2-only, me, on main): pad in group 4 between L8 pool end and L9 shared so L9 shared+pool start >= 0x3900000 (1 MiB hole over
-0x3800000); end 0x3E91080 < 0x3FE0000 (ANALYTIC, 1.37 MB margin); relax moe.validate_group L1-shared-after-L0-pool to >= (guest has no such check,
-x5v6_main.c:322 only checks eo==off+n per layer); builder flag + post-build fail-closed check (no runtime record in [0x3800000,+H), end <= 0x3FE0000);
-legacy pad 0 -> R3 byte-identical (rerun Private r3_cd04cb5.py pattern). Build P2 (and P1) into Private; frozen SIM unchanged (layout only).
-(2) console P2 x3 strict (batch v5, label=build) -> score with codesign/couse_study_v1/score_a2_physical_v1.py -> rewrite
-docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md + ledger entry; fbea small turn: review the fix (read-only), then zd followup --close.
-(3) console rule "pin at session start" (owner selector 08:2x): change sc64_live/runner so the clean check runs once at start and helpers run from
-copies saved in the capture + commit id; send diff to zagent-lead BEFORE landing. (4) SOL10 ae20 thread pinged by owner: read new output, close.
-(5) skills: n64-summercart64 drill-down: libdragon USB window 0x3800000 (last 8 MiB) + save 128 KiB -> usable cart SDRAM for weights with USB
-logging; capacity tool + SIM must use it (owner capacity goal). (6) final reply: job C tradeoffs 1-6 (4cfe72b phase1_report.md:62-69, e58aad0) +
-the USB-window capacity tradeoff. Then stage-boundary SD ROM (SIM b862e6f -11.646 frozen).
+## HANDOFF #106 (08:5x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal (goals/t64-codesign.txt), KEPT 08:3x. #105 detail: git show 0eb1e47.
+SCR = /Volumes/NVM/AI_Agent_Runtime/tmp/claude-501/-Volumes-NVM-AI-Coding-Projects-Tensor64/0d8ede1c-9c1d-421e-ad2a-01a93ee5716e/scratchpad
+LIVE: console batch v6 (Private heldout_x5_v6_a2moe/captures/a2_batch_v6.py; visible tab wA:t2Z; index captures/t64codesign_batch_v6.jsonl):
+pre-wait for neural-life RELEASE #11 (granted 08:4x: two 25-35 s V19 runs, until 09:15 PDT), then P2gap_r1, P1gap_r1, P2gap_r2, P2gap_r3.
+At restart: re-arm ONE background wait `while pgrep -f a2_batch_v6.py >/dev/null; do sleep 30; done` (O-061). No tracked canonical edits
+while a session runs (check `sc64_reserve.py status` lock_holder; commit only between sessions, edit+commit+push in one command).
+DONE #106: c5c6746 (moe gap + always-on cart-window check, libdragon USB debug window ROM 0x3800000 +1 MiB, save 0x3FE0000; 53 tests).
+Builds (Private): P1G build_p1_gap_v1 (gap 4:4624512, ROM 55bc4288) + P2G build_p2_gap_v2 (gap 4:4624576, ROM 100c0a3f; v1 kept as
+build_p2_gap_v1_failclosed = check fired, ELF 32 B diff); both 65,617,920 B, L9 at 0x3900020, expected sha == old P1/P2. R3 c5c6746 vs
+cd04cb5 5/5 PASS (a2_r3_compare/c5c6746_r3_vs_cd04cb5.json). n64-research 34c290c+e65f6af (n64-summercart64 cart_sdram_map.md; wrong
+"USB log uses BRAM" claim fixed). Rebased SOL10 agent/sol10-sd-sched (clean) onto c5c6746: c94a0c2, 2fccb6f.
+NEXT: (1) batch done -> cp SCR/p2hole/score_a2_physical_v1.py codesign/couse_study_v1/ (adds P1G/P2G, same frozen SIM) -> score P2G x3,
+P1G x1 (+ v4 P1/D captures from t64codesign_batch_v4.jsonl) -> REWRITE docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md
+(stale: fbea turn 4) with P1/D n=3, P2 root cause, gap fix, P2G result; ledger entry; skills cart_sdram_map 'pending' -> result.
+(2) pin patch: SCR/pin/m/scripts/{sc64_live.py,run_heldout_x5_v6_physical.py,test_sc64_live_pin.py}; zagent-lead review 3e31 OK after
+fix 1 (done: reason to stderr), 3 (done: pin drift fails strict, pin in strict.json), 4 (done: untracked != match); TODO item 2: list
+callers that run >1 session per process (grep sc64_session/live.guard loops in ~30 importers) -> each repin() or none; put in commit msg;
+land only with no session running; tell zagent-lead. (3) SOL10 thread (owner-pinged 08:25) builds stage-check ROM in its worktree; review +
+merge when it reports. (4) fbea: read-only review of c5c6746 then `zd followup --close`. (5) worktree-process design: zagent-lead owns.
