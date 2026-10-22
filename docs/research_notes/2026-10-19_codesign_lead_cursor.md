@@ -91,6 +91,10 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 - GPU training is t64-training's: every CDB/long-run row uses `--compile model` (torch.compile, torch 2.14.1); the CDB3 long-run spec d870ef9 keeps it.
 
 ## HANDOFF #90 (23:4x PDT 2026-10-21; restart #90 began 23:21) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+SELF-CLEAR 23:5x at ~252k: no owner input this session (peer msgs only). AT RESTART: re-arm ONE bg wait on mtime of
+state/zd/20261021-230655-ae20/result.json and .../20261021-230704-232a/result.json (both rewrite on finish; old state input_required);
+no polling. The pending goal (MoE principal) is already met in #90's transcript (b1fed2f, 8dffd75, ddd1588, ChatGPT resumed): on restart
+review it and replace with the next outcome (ae20 SOL10 merge + t64_18 grade; 232a phase 2; job C with the A2 ROM).
 Goal: old scoring goal still active in this session (met; proof re-shown 23:3x + table re-sent to wrx-lead/zagent-lead with the
 t64_18 blocker). NEW goal (MoE+Engram principal: SIM check, A2 review, ChatGPT unblock) QUEUED at goals/t64-codesign.pending.txt by
 herdr-goal (owner rule: not typed); it is set at the next zagent-self-clear.
