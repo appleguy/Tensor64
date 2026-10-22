@@ -20,6 +20,10 @@ endif
 ifeq ($(X5V6_VI_OFF),1)
 CFLAGS += -DX5V6_VI_OFF=1
 endif
+# Opt-in dense CPU/RSP overlap; absent flags preserve the legacy command line.
+ifeq ($(X5V6_OVERLAP),1)
+CFLAGS += -DX5V6_OVERLAP=1
+endif
 # Opt-in fast PI DOM1 in the timed decode tokens. No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_PI_FAST),1)
 CFLAGS += -DX5V6_PI_FAST=1
