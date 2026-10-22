@@ -221,7 +221,7 @@ MOE_GAPS: dict[int, int] = {}
 
 
 def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
-                    moe_shared: int = 672, moe_expert: int = 672) -> dict[str, Any]:
+                    moe_shared: int = 672, moe_expert: int = 672, overlap: bool = False) -> dict[str, Any]:
     legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
     if moe_e:
         set_ffn_width(704 if legacy_moe else moe_shared)
@@ -236,11 +236,22 @@ def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_
             experts = moe.synth_experts(seed, layers, moe_e)
         else:
             experts = moe.synth_experts_aligned(seed, layers, moe_e, moe_expert)
+    x5_control = base.make_t64_blob(x5, layers) if overlap else None
+    if overlap:
+        # W7's original format groups all output rows by 64 input columns.
+        # RSP row windows require all column tiles of that window contiguous.
+        for layer in range(layers):
+            for name in ("wg", "wu"):
+                key = f"L{layer}.{name}"
+                codes, scales = w7.repack_chunks(
+                    {"codes": x5[key + ".codes"], "scales": x5[key + ".scales"]},
+                    FFN, 512, 192)
+                x5[key + ".codes"], x5[key + ".scales"] = codes, scales
     shared = [make_group_blob(x5, g, loops) for g in range(groups)]
     cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert, MOE_GAPS.get(g, 0))
              for g, blob in enumerate(shared)] if moe_e else shared
     return {"moe_experts": moe.make_oracle_bank(experts, moe_e, moe_expert) if moe_e else None,
-            "x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
+            "x5_full": base.make_t64_blob(x5, layers), "x5_full_control": x5_control, "x5_resident": base.make_resident_blob(x5),
             "x5_cores": cores,
             "prompts": v5["prompts"], "prompt_ids": v5["prompt_ids"], "sections": x5}
 
@@ -262,8 +273,19 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
     return header, core.replace(old_tick, new_tick)
 
 
-def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0) -> dict[str, str]:
+def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
+    if overlap:
+        # Only the overlap build aligns the hot quantizer away from lrintf's
+        # direct-mapped I-cache indices. Canonical kernel source is untouched.
+        norm = source / N64 / "kernels/norm_quant.c"
+        data = norm.read_text()
+        before = "bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {"
+        if data.count(before) != 1:
+            raise ValueError("staged quantizer alignment patch drift")
+        data = data.replace(before, "bool __attribute__((aligned(4096))) t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {")
+        norm.write_text(data)
+        hashes["x5v6_overlap:aligned_quantizer"] = w7.sha256(data.encode())
     core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
@@ -281,6 +303,13 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
         data = (ROOT / OWN / "x5v6_router_defer.h").read_bytes()
         (source / CORE / "x5v6_router_defer.h").write_bytes(data)
         hashes[OWN + "x5v6_router_defer.h"] = w7.sha256(data)
+    if overlap:
+        for name, path in (("x5v6_overlap.h", ROOT / OWN / "x5v6_overlap.h"),
+                           ("host_overlap_check.c", ROOT / OWN / "host_overlap_check.c"),
+                           ("w7_pipe.h", ROOT / "benchmarks/n64/w7_overlap_v1/w7_pipe.h")):
+            data = path.read_bytes()
+            (source / CORE / name).write_bytes(data)
+            hashes[f"x5v6_overlap:{name}"] = w7.sha256(data)
     if text_pad:  # staged only for --text-pad builds, so other build ids are unchanged
         data = (ROOT / OWN / "x5v6_text_pad.c").read_bytes()
         (source / CORE / "x5v6_text_pad.c").write_bytes(data)
@@ -464,7 +493,7 @@ def strip_pi_fast_optin(raw: str) -> str:
 
 
 def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False, router_defer: bool = False,
-                      emu: bool = False, pi_fast: bool = False) -> bytes:
+                      emu: bool = False, pi_fast: bool = False, overlap: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -472,6 +501,10 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
     """
     import re
     raw=(ROOT / OWN / "x5v6_main.c").read_text()
+    if not overlap:
+        raw, n = re.subn(r"(?s)/\* X5V6_OVERLAP_BLOCK_BEGIN \*/\n.*?/\* X5V6_OVERLAP_BLOCK_END \*/\n", "", raw)
+        if n != 3:
+            raise ValueError(f"overlap OFF source stripping drift: {n} blocks")
     if not emu:
         raw = strip_emu_optin(raw)
     if not stage_check:
@@ -502,10 +535,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
-              text_pad: int = 0, emu: bool = False, pi_fast: bool = False) -> dict[str, Any]:
+              text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
+    if overlap and (moe_e or f != 1344):
+        raise ValueError("--overlap v1 needs dense F1344")
     if stage_check and (build != "g5l2" or not real or moe_e or sd_bram):
         raise ValueError("--sd-stage-check requires dense g5l2 real Engram, non-BRAM CDB3 only")
     if vi_off and (build != "g5l2" or not real or moe_e or sd_bram):
@@ -527,13 +562,13 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
-    hashes.update(staged_source(source, moe_e, router_defer, text_pad))
+    hashes.update(staged_source(source, moe_e, router_defer, text_pad, overlap))
     cdir = source / CORE
     (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
-                                                      router_defer=router_defer, emu=emu, pi_fast=pi_fast))
+                                                      router_defer=router_defer, emu=emu, pi_fast=pi_fast, overlap=overlap))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
-    tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
+    tokens_4 = host_expected_4tok(oracle, inputs["x5_full_control"] if overlap else inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
     expected = {}
     for case in cases:
         if real and case in sd_cases:
@@ -543,6 +578,23 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         else:
             expected[case] = [tokens_4[3]]
     hashes["generated_expected_header"] = write_expected_header(cdir / "x5v6_expected.h", expected, [c for c in cases if expected[c]])
+    if overlap:
+        host_check = work / "host_overlap_check"
+        cc = shutil.which("cc") or shutil.which("gcc")
+        subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off",
+                        f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}",
+                        f"-DX5V6_R={loops}", "-I"+str(cdir),
+                        str(cdir / "host_overlap_check.c"), str(cdir / "e2e_core.c"),
+                        "-lm", "-o", str(host_check)], check=True, cwd=ROOT)
+        piped_weights = oracle_dir / "weights_chunked.bin"
+        piped_weights.write_bytes(inputs["x5_full"])
+        host_run = subprocess.run([str(host_check), str(oracle_dir / f"x5v6_{build}_f{f}.bin"),
+                                   str(piped_weights), str(oracle_dir / "prompts.bin")],
+                                  capture_output=True, text=True, cwd=ROOT)
+        (out / "host_overlap_check.txt").write_text(host_run.stdout + host_run.stderr)
+        if host_run.returncode:
+            raise RuntimeError(f"host overlap is not bit-exact ({host_run.returncode}):\n"
+                               + host_run.stdout + host_run.stderr)
     replay_exe = compile_replay(source, work, f, groups, loops) if real else None
     for name, data in assets.items():
         hashes[f"asset:{name}"] = w7.sha256(data)
@@ -569,9 +621,26 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
         hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v3_set_before_trace"
+    if overlap:
+        hashes["x5v6_overlap"] = "w7_p1_p2_f1344_seven_x_192_rows"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
-    fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+    # Keep opt-out ROM build IDs (hence ROM bytes) frozen to the pre-overlap
+    # revision. Metadata below still records the actual current source hashes;
+    # only the embedded compatibility build ID uses the old tracked digests.
+    id_hashes = dict(hashes)
+    if not overlap:
+        compat_paths = {
+            "builder_script": "scripts/build_heldout_x5_v6.py",
+            OWN + "Makefile": OWN + "Makefile",
+            OWN + "x5v6_main.c": OWN + "x5v6_main.c",
+            OWN + "x5v6_trace.h": OWN + "x5v6_trace.h",
+            "experiments/t64_quality/verify_heldout_x5_v6.py": "experiments/t64_quality/verify_heldout_x5_v6.py",
+        }
+        for key, rel in compat_paths.items():
+            old = subprocess.check_output(["git", "show", f"3e1ce996:{rel}"], cwd=ROOT)
+            id_hashes[key] = w7.sha256(old)
+    fingerprint = hashlib.sha256(json.dumps(id_hashes, sort_keys=True).encode()).hexdigest()
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
            f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_MOE_EXPERT={moe_expert}", f"X5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", f"X5V6_OPT={opt}", "all"]
@@ -587,6 +656,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_EMU=1")
     if pi_fast:
         cmd.insert(-1, "X5V6_PI_FAST=1")
+    if overlap:
+        cmd.insert(-1, "X5V6_OVERLAP=1")
     if router_defer:
         cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
         if router_chunk != 128:  # chunk-size calibration probe; 128 keeps the P3 make line
@@ -636,6 +707,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
     if moe_e and moe_router_gemv:
         estimate += 2 * groups * moe_e * 512 * 4
+    if overlap:
+        estimate += 4096 + 2048 + 2 * f * 4  # RSP output buffers, static RDRAM
     if estimate >= cfg["limit"]:
         raise ValueError(f"F{f} conservative live-asset/state estimate {estimate} exceeds RDRAM limit {cfg['limit']}")
     plan = {}
@@ -652,7 +725,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
         "rom_name": f"x5v6_{build}", "rom_build_id": build_id,
         "rom_bytes": len(image), "rom_sha256": None, "elf_sha256": w7.zhash(final_elf), "source_ref": SOURCE_REF,
-        "source_hashes": hashes, "seed": seed, "toolchain": toolchain, "expected": expected, "case_ids": cases,
+        "source_hashes": hashes, "compat_rom_id_base": "3e1ce996" if not overlap else None,
+        "compat_rom_id_only": not overlap, "seed": seed, "toolchain": toolchain, "expected": expected, "case_ids": cases,
         "sd_cases": sd_cases, "steady_cases": steady_cases,
         "stub_cases": [c for c in cases if c in STUB_CASES],
         "trace_cases": list(cases), "notrace_case": None,
@@ -698,6 +772,14 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         manifest["emu"] = {"enabled": True, "label": "EMULATOR only: ares IS-Viewer log, cart_init skipped, p5_steady rep 0",
                            "console": "never upload (no SD cases; the strict verifier fails it)"}
         manifest["build_flags"].append("-DX5V6_EMU=1")
+    if overlap:
+        manifest["overlap"] = {"enabled": True, "chunk_rows": 192, "chunks": 7,
+                               "head_pipeline": "W7 P1", "ffn_pipeline": "W7 P2",
+                               "source_evidence": "docs/research_notes/2026-10-20_w7_overlap_results_v1.md",
+                               "trace_events": ["OVL_KEY_ISSUE", "OVL_KEY_DONE", "OVL_SOFTMAX",
+                                                "OVL_VAL_ISSUE", "OVL_VAL_DONE", "OVL_FFN_ISSUE",
+                                                "OVL_FFN_DONE", "OVL_FFN_CPU_BEG", "OVL_FFN_CPU_END"]}
+        manifest["build_flags"].append("-DX5V6_OVERLAP=1")
     if pi_fast:
         manifest["pi_fast"] = {"enabled": True, "dom1": [5, 4, 15, 0], "scope": "timed decode tokens only (prefill, logs, SD bring-up at 5,5,15,1)",
                                "evidence": "docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md"}
@@ -750,6 +832,8 @@ def main() -> None:
                     help="opt-in stage-boundary SD service for dense CDB3 real Engram; defaults OFF")
     ap.add_argument("--emu", action="store_true",
                     help="opt-in ares build: IS-Viewer log, no cart check, p5_steady rep 0 only (EMULATOR; never the console)")
+    ap.add_argument("--overlap", action="store_true",
+                    help="opt-in dense F1344 W7 head+FFN CPU/RSP overlap (7x192 rows); default OFF")
     ap.add_argument("--pi-fast", action="store_true",
                     help="opt-in DOM1 (5,4,15,0) during the timed decode tokens (PI sweep 2026-10-22); defaults OFF")
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
@@ -799,8 +883,8 @@ def main() -> None:
     results = {}
     for b in a.builds:
         groups, loops = BUILDS[b]
-        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast)
+        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert, a.overlap)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

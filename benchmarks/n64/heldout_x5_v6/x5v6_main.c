@@ -123,6 +123,11 @@ static stream_context stream;
 #ifndef X5V6_A2_ROUTER_DEFER
 #define X5V6_A2_ROUTER_DEFER 0
 #endif
+/* X5V6_OVERLAP_BLOCK_BEGIN */
+#ifndef X5V6_OVERLAP
+#define X5V6_OVERLAP 0
+#endif
+/* X5V6_OVERLAP_BLOCK_END */
 /* Opt-in fast PI DOM1 for the timed decode tokens; the builder strips it for OFF. */
 #ifndef X5V6_PI_FAST
 #define X5V6_PI_FAST 0
@@ -343,6 +348,11 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     return true;
 }
 static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; kernel_cache_wb(p, n); }
+/* X5V6_OVERLAP_BLOCK_BEGIN */
+#if X5V6_OVERLAP
+#include "x5v6_overlap.h"
+#endif
+/* X5V6_OVERLAP_BLOCK_END */
 
 static bool file_info(const char *name, uint32_t *addr, uint32_t *size) {
     int n = dfs_rom_size(name); uint32_t a = dfs_rom_addr(name);
@@ -1290,6 +1300,11 @@ static bool moe_route_defer(void *ctx, unsigned next_pos, const float *x, uint8_
 static e_backend rsp_backend = {
     .ctx = &stream, .gemv = rsp_gemv, .key_dots = rsp_key, .value_dots = rsp_val,
     .sync_out = rsp_sync, .stream_group = stream_group,
+/* X5V6_OVERLAP_BLOCK_BEGIN */
+#if X5V6_OVERLAP
+    .attention_core = x5o_attention, .ffn_gate_up = x5o_ffn,
+#endif
+/* X5V6_OVERLAP_BLOCK_END */
     .prepare_layer = stream_prepare_layer, .token_end = stream_token_end,
 #if X5V6_MOE_E
     .moe_routes_ready = moe_routes_ready,

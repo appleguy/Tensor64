@@ -28,7 +28,13 @@ enum {
     EV_SD_JOB_BEG = 25, EV_SD_JOB_END = 26,   /* the 8-read SD job (arg 0 tokstart, 1 deferred, 2 forced at deadline, 3 tokstart_idle) */
     EV_SD_DEADLINE_HIT = 27,                  /* deferred job still pending at the start of layer-pass 1 */
     EV_TOKEN_BEG = 28, EV_TOKEN_END = 29,     /* arg = token index j (0 in single mode, 0..3 in steady mode) */
-    EV_BRAM_COPY_BEG = 30, EV_BRAM_COPY_END = 31  /* arg = sector index; short PI DMA, disjoint from weight PI */
+    EV_BRAM_COPY_BEG = 30, EV_BRAM_COPY_END = 31, /* arg = sector index; short PI DMA */
+#if X5V6_OVERLAP
+    EV_OVL_KEY_ISSUE = 32, EV_OVL_KEY_DONE = 33, EV_OVL_SOFTMAX = 34,
+    EV_OVL_VAL_ISSUE = 35, EV_OVL_VAL_DONE = 36,
+    EV_OVL_FFN_ISSUE = 37, EV_OVL_FFN_DONE = 38,
+    EV_OVL_FFN_CPU_BEG = 39, EV_OVL_FFN_CPU_END = 40,
+#endif
 };
 typedef struct { uint32_t tick; uint8_t type, src; uint16_t arg; } x5_ev;
 typedef struct { x5_ev *buf; uint32_t cap, n, dropped; } x5_tbuf;
