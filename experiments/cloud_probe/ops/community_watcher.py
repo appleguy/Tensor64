@@ -111,7 +111,7 @@ class Api:
 
 
 STATS = STATE / "price_stats.jsonl"
-PEER = Path("/Volumes/NVM/AI Coding Projects/z-agent/ops/fleet/zagent_peer.py")
+PEER = Path("/Volumes/NVM/AI Coding Projects/zagent/ops/fleet/zagent_peer.py")
 STATS_MIN_GB = 16           # owner 10-21 20:0x: keep statistics on good prices and every GPU of interest (>= 16 GB, Community-capable)
 
 
@@ -143,9 +143,9 @@ def summarize_stats():
 
 
 def notify(msg: str):
-    """Wake the T64 Lead (owner 10-21: a watcher that wakes me when a pod pops up). Guarded typing, never into an open owner draft."""
+    """Wake the T64 training lead, t64-training (owner 10-21: a watcher that wakes me when a pod pops up). Guarded typing, never into an open owner draft."""
     try:
-        subprocess.run(["python3", str(PEER), "t64-lead", "--message", "[watcher] " + msg, "--type-ok"], timeout=120, capture_output=True)
+        subprocess.run(["python3", str(PEER), "t64-training", "--message", "[watcher] " + msg, "--type-ok"], timeout=120, capture_output=True)
     except Exception as e:
         log(f"notify failed: {e}")
 
