@@ -76,38 +76,25 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | ~14:5x 10-22 (owner at TV, via Neural Life) | release SC64 ~90 s for V24 256x240 recovery after current strict capture; "Should I reset the console? I'm happy to let it run if it's in use." | chat 14:5x | **ANSWERED** no reset; RELEASE after fv3_r2 (~15:01); runner prewait yields to NL reservation |
 | ~14:0x 10-22 | "Since we have to wait until results around 4:30PM to best-inform the model architect pass (a top priority to get that prompt right, let me know when the report is ready to review), maybe focusing on tuning the event-based simulator until then makes sense, so we can direct the models that they can use the simulator during their runs. If so, make sure they each can use different instances / worktrees, so they don't collide." | this row; turn 7 (Private heldout_x5_v6_pifast/eventsim_turn7_v2.md, zd 0ef0) | OPEN: turn 7 = fast-PI miss fix + freeze v2 prediction; turn 8 = panelist front door (predict CLI, evidence labels, --out isolation); one leased worktree per panelist (wt new) at dispatch; tell owner when the panel report is updated after A2 (~4:30) |
 
-## NOW #119 (14:4x PDT 2026-10-22; supersedes #118 NEXT 1/4/6 below)
-- fv3_r1 strict PASS, DOM1 held: p5 fast 821.92 vs frozen SIM 822.46, hold 835.39 vs 836.20, delta err +0.22 (n=1; v4 continues).
-- pifast INTEGRATED 3e1ce996 (worktree retired). A2 P3p fast-PI SIM FROZEN 14:40:40 (codesign/event_sim_freezes/a2_pifast_v1,
-  sha f14850cc): hold ctrl 956.39 / fast 911.13 [902.2,920.8]; steady 936.15 / 895.10; router +55.6 at fast PI (no fence waits).
-  A2 batch gated after v4: wA:t39 (Private heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl, labels a2c/a2f) -> score with
-  `score_paired_batch_v1.py --a a2c --b a2f --kind pifast --frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json`.
-- Overlap task DISPATCHED zd 20261022-144319-7dac (ChatGPT, worktree agent/codesign-overlap, increments 1 dense / 2 A2 router in
-  RSP waits / 3 capacity rows / 4 note). Panel plan change: per-panelist pinned `git archive` exports + own --out (lane cap 2).
+| ~15:0x 10-22 (selector answer) | GLM Full window? -> "Hmm I made a mistake maybe, I meant GLM Flash. Let's consider all mentions of GLM to mean Flash." | this row; mac-lead window CANCELLED; zagent-lead recorded fleet-wide (global CLAUDE.md) | STANDING: GLM = Flash everywhere. Panel GLM arm route: `ops/fleet/local_job.sh --title T --task FILE --cwd DIR --model wrx80-glm/glm-flash --variant high` (default qwen agent: shell+web+edit; 65k ctx total, 8k out, ~5 tok/s, group wrx80 1 slot; wrx-lead owns the engine; outputs under /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/glm/) |
+| ~15:0x 10-22 | "Wouldn't WRX own GLM windows?" | chat | **ANSWERED** (wrx-lead owns WRX80 Flash; Mac windows are mac-lead's; then GLM=Flash) |
+| ~15:0x 10-22 | "Your next reset is going to Sonnet xhigh, do some tough planning work before then. Is the prompt we plan to run around 4:30 ready for my review?" + "Will the event based simulator be ready for that ML architecture audit run to use?" + "As soon as it's ready for my review, even without the final results from that study, give me a working link to it. You can update it based on the study results after 4:30 ish" | plan 9c1aa23e (2026-10-22_capacity_plan_v2_fast_pi.md); link http://scotts-mac-pro.local:18090/t64-training-panel-draft-20261022.html (200 OK 15:04) | DONE link + plan + sim-ready answer. OPEN: after A2 verdict, update the SAME page (fill the VERDICT line), freeze, tell owner |
 
-## HANDOFF #118 (14:4x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal, KEPT 13:48. Owner asks this session: rows ~14:0x above (sim status ANSWERED; Neural Life
-RELEASE DONE; sim tuning + per-panelist worktrees OPEN; "let me know when the report is ready to review" OPEN).
-DONE: pifast root cause (DOM1 write dropped while PI busy; ares n64/pi/io.cpp:89-90) -> v2 608f8b9f (idle wait+readback) ->
-fv2_r1 p5 fast 819.3 MEASURED but strict FAIL (pre-window ISR traced) -> v3 d53a6e25 (set before x5t_on), ROM fast v3 7bbe398a,
-ctrl v2 df9be62b (.text == v1). Event sim turn 7 ACCEPTED (fix 87042eba; freeze 4071e21e 14:11:22 < first v2 session 14:12:41;
-frozen/heldout_pifast_v2_g5l2_prediction.json sha 5d450d4b: p5 fast 822.460 [813.3,833.3], hold/sched 836.201 [826.9,847.3],
-ctrl 933.398/951.103/950.645; 41 tests). Ledger 8df0abfc + 9265f10c; n64_limits row updated. Shared venv
-/Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv (py3.15). Panel report sim-access section added (NOT yet announced).
-A2 P3p fast v3 ROM accaf187 (Private heldout_x5_v6_a2moe/build_p3p_fast_v3; ctrl f5f65346 .text == P3p v1).
-NEXT: (1) Batch v4 wA:t38 (fv3_r1, cv3_r1, cv3_r2, fv3_r2, fv3_r3, cv3_r3, then g4l3_r3; ends ~15:25): score
-`python3 codesign/tools/score_paired_batch_v1.py --index <Private>/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl --a cv3
---b fv3 --frozen /Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/
-heldout_pifast_v2_g5l2_prediction.json --kind pifast` (check the v2 file has forecast[case][ctrl|fast].wall_ms_per_token; adapt
-scorer if not); require strict PASS + X5_PI_FAST_SET held_at_end=1; ledger; then integrate agent/codesign-pifast
-(`python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/wt.py integrate`). Shape r3: --a ctrl --b g4l3 on the shape index.
-(2) Turn 8 (panel front door) sent ~14:3x to zd 0ef0 (result -> state/zd/20261022-103816-0ef0/turn-8.result.md; due ~4:15 PM):
-review predict CLI, isolation test, README; then integrate agent/codesign-eventsim or base panel worktrees on its HEAD.
-(3) Panel: one worktree per panelist: `wt.py new --repo <Tensor64> --owner panel --task <glm|argon|codexsol|chatgptsol> --by
-<model> --lead codesign --base <eventsim HEAD or main> --ttl-hours 12` (caps 2/lane, 6/repo: check `wt.py list`; ChatGPT repo-work
-gets its own via zd). A2 verdict ~4:10-4:30 (t64-training, ledger) -> fill + freeze brief (Private training_panel/REPORT.md),
-republish slug t64-training-panel-draft-20261022, TELL OWNER IT IS READY TO REVIEW (selector), then dispatch per selector
-descriptions (re-read verbatim before paid runs). (4) A2 at fast PI: freeze SIM via predict (accaf187 vs f5f65346) before console.
-(5) G6 dense at fast PI is a 1.0 tok/s candidate (old SIM 1019.9; re-run with the SD fix); builder lacks g6l2/--ffn.
-(6) Overlap ROM task (untracked docs/research_notes/2026-10-22_chatgpt_task_x5v6_cpu_rsp_overlap_v1.md) after pifast merges.
-Quality evidence: CDB1 -0.026, CDB2 (3rd loop) +0.002 NO GAIN, CDB3 -0.052 at 650M -> unique params win, loops don't (yet).
+## HANDOFF #119 (15:0x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal, KEPT 14:31. Next session runs on Sonnet 5.5 xhigh (owner selector; Opus subagent allowed when
+beneficial + >= 1 comparison model per Opus run, rows above). Plan to execute: `2026-10-22_capacity_plan_v2_fast_pi.md` sec. 5.
+DONE this session: cursor 42->30 KB; fv3_r1 HIT (p5 821.92 vs SIM 822.46; hold 835.39 vs 836.20); pifast INTEGRATED 3e1ce996;
+A2 P3p fast-PI SIM FROZEN 14:40:40 (codesign/event_sim_freezes/a2_pifast_v1, sha f14850cc: hold ctrl 956.39 / fast 911.13
+[902.2,920.8], steady 936.15 / 895.10; router +55.6 at fast PI); event-sim turns 8 (predict CLI 6292411e) + 9 (bcfaa4d8: SD
+accounting, registry, A2 fast, 75 tests) reviewed-in-part (turn 9 tests NOT yet rerun by me); panel draft updated + republished
+(GLM Flash; fast-PI table; Engram SD gap); overlap task dispatched + increment 1 DELIVERED (zd 7dac, 1e5d7ba3, not reviewed).
+LIVE: batch v4 wA:t38 (cv3_r1/r2 + fv3_r2 strict PASS, fv3_r3 running 15:02, then cv3_r3, g4l3_r3; ends ~15:30). A2 batch wA:t39
+gated on v4 pid 64546 (labels a2f/a2c x3, Private heldout_x5_v6_a2moe/captures/a2fast_batch_v1.jsonl; ~16:15). ChatGPT live:
+0ef0 (event sim, turn 9 done) + 7dac (overlap, inc 1 done) = fleet cap 2. Neural Life asked a ~90 s release (answered RELEASE after
+fv3_r2; it never reserved; the runner yields to any reservation).
+NEXT: (1) v4 done -> `python3 codesign/tools/score_paired_batch_v1.py --index /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl --a cv3 --b fv3 --frozen /Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-codesign-eventsim-20261022/codesign/event_sim/frozen/heldout_pifast_v2_g5l2_prediction.json --kind pifast`; check X5_PI_FAST_SET held_at_end=1 in each fv3 telemetry.txt; ledger; set registry pifast_v2 PASS (edit heldout_registry.json in the eventsim worktree via a ChatGPT turn or my own commit there when 0ef0 is idle). Shape r3: same scorer `--a ctrl --b g4l3 --kind shape` on the shape index.
+(2) Review turn 9 (rerun 75 tests with /Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv, PYTHONDONTWRITEBYTECODE=1, from an export) then integrate agent/codesign-eventsim (`wt.py integrate`). Turn 10 = CPU/RSP overlap model (needed to freeze the overlap ROM).
+(3) A2 verdict (t64-training, ledger) -> fill VERDICT_PLACEHOLDER in Private training_panel/REPORT.md, republish same slug, freeze (commit brief text + sha to repo docs/research_notes/2026-10-22_training_panel_brief_v1.md), TELL OWNER, dispatch 4 arms (GLM Flash route above; Argon High via zd/agy (one agy Claude/GPT slot: `zd agy-claude`); Codex Sol 6.1 High `zd send --new codex`; ChatGPT Web High needs a free slot: close 0ef0 or 7dac first) each on its own `git archive` export under /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/; re-read the selector descriptions in rows 12:5x/13:0x verbatim before each paid run.
+(4) Review overlap inc 1 (1e5d7ba3) - concurrency: Opus subagent review + 1 comparison model (log the pair), then 7dac turn 2 (A2 router in RSP waits).
+(5) A2 fast batch -> `--a a2c --b a2f --frozen codesign/event_sim_freezes/a2_pifast_v1/heldout_a2_pifast_v1_prediction.json --kind pifast`; registry a2_pifast_v1; ledger.
+(6) L1 Engram SD repack (15 rows/sector) task: smallest change, biggest params win (plan sec. 3).
