@@ -37,7 +37,7 @@ enum { X5_GROUPS = X5V6_G, LAYERS_PER_GROUP = 2, LOOPS_PER_GROUP = X5V6_R,
        TRACE_MAIN_CAP = 16384, TRACE_ISR_CAP = 2048, ENGRAM_PROJ_CODES = 512 * 512 / 2, ENGRAM_PROJ_BYTES = 512 * 512 / 2 + 512 * 512 / 256,
        ENGRAM_NORMS_BYTES = 2 * X5E_VEC * 4, EV_TOKENS = 4 };
 
-typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD, POL_SD_BRAM } sched_policy;
+typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD, POL_SD_SCHED, POL_SD_BRAM } sched_policy;
 typedef struct { const char *name, *policy_name; sched_policy policy; bool steady; } case_cfg;
 static const case_cfg CASES[] = {
 #if X5V6_SD_BRAM
@@ -46,11 +46,12 @@ static const case_cfg CASES[] = {
 #else
     {"p5_steady", "p5", POL_P5, true},
     {"p5_sd8_hold_steady", "p5_sd8_hold", POL_SD_HOLD, true},
+    {"p5_sd8_sched_steady", "p5_sd8_sched", POL_SD_SCHED, true},
 #endif
 };
 enum { N_CASES = sizeof(CASES) / sizeof(CASES[0]) };
 static inline bool policy_irq(sched_policy p) { return p != POL_RING; }
-static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p == POL_SD_HOLD || p == POL_SD_BRAM; }
+static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p == POL_SD_HOLD || p == POL_SD_SCHED || p == POL_SD_BRAM; }
 
 typedef struct {
     uint32_t rom_addr, file_bytes;
@@ -196,6 +197,8 @@ static void sample_heap(void) {
     if (accounted > rdram_global_peak) rdram_global_peak = accounted;
     heap_total = (unsigned)s.total;
 }
+/* SOL10: only main-thread RSP completion may service a pending SD job. */
+static bool sd_service(bool force);
 static bool guards_ok(void) {
     const uint8_t *p = UncachedAddr(guard_mem);
     for (unsigned i = 0; i < GUARD_BYTES; i++)
@@ -212,6 +215,10 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     uint16_t id = rsp_arg(rsp_kind_next); rsp_kind_next = 0;
     x5t(EV_RSP_SUBMIT, id);
     rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    /* Capture the earliest idle gap: hold prevents another PI issue after ISR
+     * finishes the previous load. SD API executes on the main thread only. */
+    if (stream.policy == POL_SD_SCHED && sd_pending &&
+        w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;
     kernel_cache_inv(raw, m->rows * 4u);
     unpack_dots(raw, m->rows, out);
     /* The cartridge stores a compact 8x32 tile, never 704 padded columns.
@@ -871,7 +878,7 @@ static bool sd_token_start(stream_context *s, unsigned tok) {
 #endif
     sd_compute_lbas(tok); sd_done = 0; sd_failed = 0;
     sd_token_start_tick = TICKS_READ();
-    if (s->policy == POL_SD_HOLD) {
+    if (s->policy == POL_SD_HOLD || s->policy == POL_SD_SCHED) {
         if (tok == 0) {
             disable_interrupts();
             chain.sd_hold = 1;
@@ -1099,7 +1106,7 @@ static bool stream_token_end(void *ctx, e_model *m) {
     if (s->policy == POL_SD_BRAM && bram.active && chain.sd_hold && !chain.pending && !bram_gap_service())
         return false;
 #endif
-    if (s->policy == POL_SD_HOLD) {
+    if (s->policy == POL_SD_HOLD || s->policy == POL_SD_SCHED) {
         disable_interrupts();
         chain.sd_hold = 1;
         enable_interrupts();

@@ -97,6 +97,13 @@ CAL_GROUPS, CAL_LOOPS = 3, 2                 # the x5 v4 captures the constants 
 CAL_LAYERS = 2 * CAL_GROUPS
 PASSES = CAL_PASSES = 2 * CAL_GROUPS * CAL_LOOPS
 BUILDS = {"g3l2": (3, 2), "g4l2": (4, 2), "g3l3": (3, 3), "g5l2": (5, 2)}   # (G, R), all F1344
+# SOL10 pre-intervention hold traces at token 126: first main-thread RSP_WAIT_END
+# following the held PI L1 completion, NOT first callback before PI is idle.
+# g3l2 hold capture 20261021-095649_s1_g3l2: L1 +29.474, callback +29.492.
+# g4l2 hold capture 20261021-095932_s1_g4l2: L1 +29.700, callback +40.842
+# (callback +29.339 is too early). g5l2 is extrapolated from g4 until tested.
+# These are measured baseline callback PHASES, not SOL10 outcome measurements.
+SOL10_RSP_POLL_PHASE_MS = {3: 29.492, 4: 40.842, 5: 40.842}
 STEADY_GAP_MS = 2.52                          # v5 F1344 untimed between-token harness gap (v5 results note), used by --predict
 
 
@@ -553,7 +560,7 @@ class Sim:
         self.job_ms.setdefault(1, self.job_ms[2])
         self.job_ms.setdefault(3, self.job_ms[0])
         self.post_poll = {"p5": K["post_poll_p5"], "p5_sd8_deferred": K["post_poll_deferred"],
-                          "p5_sd8_hold": K["post_poll_deferred"], "p5_sd8_tokstart": K["post_poll_tokstart"]}[policy] \
+                          "p5_sd8_hold": K["post_poll_deferred"], "p5_sd8_sched": K["post_poll_deferred"], "p5_sd8_tokstart": K["post_poll_tokstart"]}[policy] \
             * self.o["post_poll_scale"]
         self.t_print: dict[int, float] = {}
 
@@ -695,7 +702,7 @@ class Sim:
             else:
                 self.sd_pending = True
                 self.hold = True                          # deferred; hold: already armed in the previous token_end (step 0 here)
-                if self.policy == "p5_sd8_hold" and self.o["hold_at"] == "start":
+                if self.policy in ("p5_sd8_hold", "p5_sd8_sched") and self.o["hold_at"] == "start":
                     self.sync()
                     if self.inflight is None:
                         self.run_job(0)                   # reason 3 tokstart_idle: PI idle, no wait, job time as the idle tokstart job
@@ -723,15 +730,28 @@ class Sim:
             else:
                 self.run_cpu(K["prep_r1"] - K["a_rel"])
             rec["pass_beg"].append(self.t - rec["t0"])
-            self.run_cpu(self.cpu_scale_pass(p, pos, timed))
+            cpu_dur = self.cpu_scale_pass(p, pos, timed)
+            if p == 0 and self.policy == "p5_sd8_sched" and self.sd_pending:
+                # The first eligible RSP wait completion is observed in the
+                # pre-intervention trace. Run useful CPU work until that poll.
+                # SD occupies a PI-idle, ISR-held bus; remaining CPU continues.
+                phase = SOL10_RSP_POLL_PHASE_MS[self.G] + self.o.get("rsp_phase_shift_ms", 0.0)
+                before = max(0.0, min(cpu_dur, rec["t0"] + phase - self.t))
+                self.run_cpu(before)
+                self.sync()
+                if self.sd_pending and self.inflight is None and self.hold:
+                    self.run_job(1)
+                self.run_cpu(cpu_dur - before)
+            else:
+                self.run_cpu(cpu_dur)
         rec["pass_end"].append(self.t - rec["t0"])
         # stream_token_end
-        if self.policy == "p5_sd8_hold" and pos + 1 < STEPS:
+        if self.policy in ("p5_sd8_hold", "p5_sd8_sched") and pos + 1 < STEPS:
             self.hold = True                              # armed before chain_token_end retires pass 11
         self.run_cpu(K["a_rel"])
         if self.sd_pending:
             self.forced_service(rec)
-            if self.policy == "p5_sd8_hold" and pos + 1 < STEPS:
+            if self.policy in ("p5_sd8_hold", "p5_sd8_sched") and pos + 1 < STEPS:
                 self.hold = True
         self.events.append((self.t, "token_end_hook", pos))
         self.token_end_retire()

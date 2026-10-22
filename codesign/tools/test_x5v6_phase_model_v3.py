@@ -162,3 +162,36 @@ def test_v2_left_unchanged():
     repo = Path(__file__).resolve().parents[2]
     for f in ("codesign/tools/x5v5_phase_model_v2.py", "codesign/tools/test_x5v5_phase_model_v2.py"):
         assert subprocess.run(["git", "diff", "--quiet", "HEAD", "--", f], cwd=repo).returncode == 0
+
+
+@pytest.mark.parametrize("g", [3, 4, 5])
+def test_sol10_scheduled_sd_read_is_pi_idle_and_before_l2(g):
+    result = M.simulate(W, "p5_sd8_sched", "steady",
+                        {"steady_gap_ms": M.STEADY_GAP_MS}, None, g, 2)
+    sim = result["_sim"]
+    assert len(sim.job_log) == M.STEPS
+    assert all(rec["deadline_hits"] == 0 for rec in result["tokens"][1:3])
+    assert sim.next_load == sim.LOADS == 2 * g * M.STEPS
+    for start, end, why in sim.job_log:
+        assert why in (1, 3, 0)
+        assert not any(a < end and b > start for a, b in sim.dma_log)
+    for tok in (125, 126):
+        t0 = next(rec["t0"] for rec in result["tokens"] if rec["pos"] == tok)
+        k = tok * 2 * g
+        job = sim.job_log[tok]
+        assert job[0] >= sim.complete[k + 1] - 1e-9
+        assert sim.issue[k + 2] >= job[1] - 1e-9
+    assert result["wall_period_ms"] > 2 * g * sim.D
+
+
+def test_sol10_phase_breaks_optimistic_g4_early_poll_hypothesis():
+    r3 = M.simulate(W, "p5_sd8_sched", "steady",
+                    {"steady_gap_ms": M.STEADY_GAP_MS}, None, 3, 2)
+    r4 = M.simulate(W, "p5_sd8_sched", "steady",
+                    {"steady_gap_ms": M.STEADY_GAP_MS}, None, 4, 2)
+    a, b = (x["wall_period_ms"] for x in (r3, r4))
+    h3, h4 = (M.simulate(W, "p5_sd8_hold", "steady",
+                        {"steady_gap_ms": M.STEADY_GAP_MS}, None, g, 2)["wall_period_ms"]
+              for g in (3, 4))
+    assert a < h3 - 5.0
+    assert b > h4 - 2.0

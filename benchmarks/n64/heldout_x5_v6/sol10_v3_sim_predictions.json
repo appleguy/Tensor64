@@ -1,0 +1,171 @@
+{
+  "cases": {
+    "g3l2": {
+      "build": "g3l2",
+      "case": "p5_sd8_sched_steady",
+      "deadline_hits_timed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "engram": "standin",
+      "exposed_sd_pi_wait_ms": {
+        "interval80": [
+          0,
+          0.2
+        ],
+        "point": 0.0
+      },
+      "ring_fence_wait_ms": {
+        "interval80": [
+          42.50040808047633,
+          43.79483675297815
+        ],
+        "point": 43.147622416727245
+      },
+      "rsp_first_pi_idle_callback_phase_ms": 29.492,
+      "rsp_phase_is_extrapolated": false,
+      "sd_job_reasons_timed": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "sd_read_job_ms": {
+        "interval80": [
+          6.87356639999678,
+          7.082913599996681
+        ],
+        "point": 6.978239999996731
+      },
+      "sim_l2_issue_after_sd_job": true,
+      "sim_sd_pi_overlap_events": 0,
+      "wall_ms_token": {
+        "interval80": [
+          567.3650559999967,
+          578.2392425566286
+        ],
+        "point": 568.3607579999516,
+        "serialized_bus_floor_ms": 567.3650559999967
+      }
+    },
+    "g4l2": {
+      "build": "g4l2",
+      "case": "p5_sd8_sched_steady",
+      "deadline_hits_timed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "engram": "standin",
+      "exposed_sd_pi_wait_ms": {
+        "interval80": [
+          0,
+          0.2
+        ],
+        "point": 0.0
+      },
+      "ring_fence_wait_ms": {
+        "interval80": [
+          81.68339952933394,
+          84.17121880433903
+        ],
+        "point": 82.9273091668365
+      },
+      "rsp_first_pi_idle_callback_phase_ms": 40.842,
+      "rsp_phase_is_extrapolated": false,
+      "sd_job_reasons_timed": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "sd_read_job_ms": {
+        "interval80": [
+          6.87356639999678,
+          7.082913599996681
+        ],
+        "point": 6.978239999996731
+      },
+      "sim_l2_issue_after_sd_job": true,
+      "sim_sd_pi_overlap_events": 0,
+      "wall_ms_token": {
+        "interval80": [
+          755.0083671524903,
+          778.0035458474899
+        ],
+        "point": 766.5059564999901,
+        "serialized_bus_floor_ms": 754.16066133333
+      }
+    },
+    "g5l2": {
+      "build": "g5l2",
+      "case": "p5_sd8_sched_steady",
+      "deadline_hits_timed": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "engram": "real_pending_gate",
+      "exposed_sd_pi_wait_ms": {
+        "interval80": [
+          0,
+          0.2
+        ],
+        "point": 0.0
+      },
+      "ring_fence_wait_ms": {
+        "interval80": [
+          110.0663552768795,
+          113.41863005688599
+        ],
+        "point": 111.74249266688275
+      },
+      "rsp_first_pi_idle_callback_phase_ms": 40.842,
+      "rsp_phase_is_extrapolated": true,
+      "sd_job_reasons_timed": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "sd_read_job_ms": {
+        "interval80": [
+          6.87356639999678,
+          7.082913599996681
+        ],
+        "point": 6.978239999996731
+      },
+      "sim_l2_issue_after_sd_job": true,
+      "sim_sd_pi_overlap_events": 0,
+      "wall_ms_token": {
+        "interval80": [
+          940.9562666666634,
+          967.6416203008238
+        ],
+        "point": 953.341497833324,
+        "serialized_bus_floor_ms": 940.9562666666634
+      }
+    }
+  },
+  "g5l2_caveat": "Callback phase borrowed from g4; default simulator Engram stand-in is not calibrated to CDB3 real Engram; not a gated runtime prediction.",
+  "generator": "codesign/tools/sol10_sd_schedule_predict.py",
+  "interval80_caveat": "Engineering predictive target interval from fixed v4 in-sample residual floor and model sweeps; empirical 80 percent coverage has NOT been established.",
+  "model": "codesign/tools/x5v6_phase_model_v3.py",
+  "model_basis": "pre-intervention X5v6 PI/SD capture callback phases + calibrated x5v4 model",
+  "phase_capture_baselines": {
+    "g3l2": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures/20261021-095649_s1_g3l2/trace/p5_sd8_hold_steady.csv",
+      "sha256": "d3abd22bf29ea692302239dde8890306f113f5b339947f54298f0b0275f7bd5a"
+    },
+    "g4l2": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures/20261021-095932_s1_g4l2/trace/p5_sd8_hold_steady.csv",
+      "sha256": "e82f2e2872120b59cc52e605ab24e99b9008b498daa7320322e92368f1b59762"
+    }
+  },
+  "schema": "tensor64.sol10_v3.sim_frozen.v1",
+  "status": "ANALYTIC_PRE_PHYSICAL"
+}

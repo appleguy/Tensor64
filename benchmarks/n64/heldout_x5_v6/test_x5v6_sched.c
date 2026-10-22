@@ -61,7 +61,7 @@ static bool sd_service(fake_pi *f, w7_chain *c, const w7_chain_hw *h, bool force
 
 static void test_random_with_sd_hold(void) {
     enum { STEPS = 128 };
-    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     uint32_t loads = STEPS * LOADS_STEP; w7_chain_init(&c, loads);
     int holder[RING_SLOTS] = {-1, -1, -1}; unsigned left[RING_SLOTS] = {0};
     unsigned jobs = 0, forced = 0;
@@ -122,7 +122,7 @@ static void test_random_with_sd_hold(void) {
 /* Explicit test that load 2Gt+2 is never issued between step t-1 token_end hook and the end of step t's SD job. */
 static void test_sd8_hold_prevents_load_2Gt_plus_2(void) {
     enum { STEPS = 8 };
-    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     uint32_t loads = STEPS * LOADS_STEP; w7_chain_init(&c, loads);
     w7_chain_poll(&c, &h);
     for (unsigned step = 0; step < STEPS; step++) {
@@ -213,7 +213,7 @@ static void test_slot_integrity_exactly_once(void) {
     enum { STEPS = 128 };
     static fake_pi f;
     memset(&f, 0, sizeof f);
-    w7_chain c; f.chain = &c; f.track = true; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; f.chain = &c; f.track = true; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     uint32_t loads = STEPS * LOADS_STEP; assert(loads <= MAX_TRACK_LOADS); w7_chain_init(&c, loads);
     w7_chain_poll(&c, &h);
     bool have_prev = false; uint64_t prev_k = 0;
@@ -247,7 +247,7 @@ static void test_slot_integrity_exactly_once(void) {
 }
 
 static void test_hold_blocks_issue_and_is_not_a_stall(void) {
-    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     w7_chain_init(&c, 4); c.sd_hold = 1;
     w7_chain_poll(&c, &h); assert(!c.pending && f.starts == 0);          /* poll does not issue under hold */
     assert(!w7_chain_isr(&c, &h));
@@ -259,17 +259,56 @@ static void test_hold_blocks_issue_and_is_not_a_stall(void) {
     w7_chain s; w7_chain_init(&s, 1); s.stopped = 1; assert(w7_chain_stalled(&s, 0));           /* a real stall still fails */
 }
 static void test_last_load_completion_is_not_stall(void) {
-    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     w7_chain_init(&c, 1); w7_chain_poll(&c, &h); assert(c.pending && c.next_load == 1 && !w7_chain_may_issue(&c));
     uint64_t k = 0; assert(c.finalized <= k);
     f.busy = false; assert(!w7_chain_isr(&c, &h));
     assert(c.finalized == 1 && !c.pending && !w7_chain_stalled(&c, (uint32_t)k));
 }
 static void test_pi_reset_is_not_completion(void) {
-    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
     w7_chain_init(&c, 1); w7_chain_poll(&c, &h); assert(c.pending);
     f.busy = false; f.generation++;
     assert(!w7_chain_isr(&c, &h)); assert(c.finalized == 0 && c.pending && c.in_flight == 1);
+}
+
+/* SOL10: consume the earliest PI-idle gap on a main-thread RSP completion.
+ * The ISR may finalize while held, but must not issue. Then the SD burst
+ * completes, and a poll resumes exactly the next load without violating slots. */
+static void test_sched_early_gap_and_resume(void) {
+    w7_chain c; fake_pi f = {0}; f.chain = &c;
+    w7_chain_hw h = {&f, dma_start, dma_busy, dma_done, NULL};
+    w7_chain_init(&c, LOADS_STEP * 2);
+    w7_chain_poll(&c, &h);
+    assert(c.pending && f.starts == 1);
+    c.sd_hold = 1;
+    assert(!w7_chain_sd_gap_ready(&c));
+    f.busy = false;
+    assert(!w7_chain_isr(&c, &h)); /* ISR completes, cannot start load 1 */
+    assert(c.finalized == 1 && c.next_load == 1 && f.starts == 1);
+    assert(w7_chain_sd_gap_ready(&c));
+    f.sd_running = 1;
+    for (unsigned n = 0; n < 10; ++n) {
+        w7_chain_poll(&c, &h); w7_chain_isr(&c, &h);
+        assert(!c.pending && f.starts == 1 && !f.busy);
+    }
+    f.sd_running = 0; c.sd_hold = 0;
+    assert(!w7_chain_sd_gap_ready(&c));
+    w7_chain_poll(&c, &h);
+    assert(c.pending && c.pending_k == 1 && c.next_load == 2 && f.starts == 2);
+    f.busy = false; w7_chain_isr(&c, &h);
+    assert(c.pending && c.pending_k == 2 && f.starts == 3);
+    f.busy = false; w7_chain_isr(&c, &h);
+    assert(!c.pending && c.next_load == 3); /* slot 0 still owned by load 0 */
+    for (unsigned loop = 0; loop < LOOPS; ++loop) {
+        ring_pass_start(&c.ring, 0, 0, loop, 0);
+        w7_chain_poll(&c, &h);
+        assert(c.next_load == 3);
+    }
+    ring_pass_start(&c.ring, 0, 0, 0, 1); /* finally retire load 0 */
+    w7_chain_poll(&c, &h);
+    assert(c.pending && c.pending_k == 3 && c.next_load == 4);
+    assert(f.dma_during_sd == 0 && c.max_in_flight == 1);
 }
 
 int main(void) {
@@ -277,6 +316,7 @@ int main(void) {
     for (unsigned i = 0; i < 40; ++i) test_random_with_sd_hold();
     for (unsigned i = 0; i < 40; ++i) test_slot_integrity_exactly_once();
     test_sd8_hold_prevents_load_2Gt_plus_2();
+    test_sched_early_gap_and_resume();
     test_hold_blocks_issue_and_is_not_a_stall();
     test_last_load_completion_is_not_stall();
     test_pi_reset_is_not_completion();

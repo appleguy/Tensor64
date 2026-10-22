@@ -330,7 +330,7 @@ def test_builder_patches_and_geometry() -> None:
         b.add_stage_hook(h, "no tick macro here")
     assert len(b.engram_proj_blob(1)) == b.ENGRAM_PROJ_BYTES == 132_096
     assert b.RDRAM_LIMIT == 8_357_228 and b.RDRAM_STRICT == 7_597_480 and b.FFN == 1344
-    assert b.CASES == ["p5_steady", "p5_sd8_hold_steady"] and b.SD_CASES == ["p5_sd8_hold_steady"]
+    assert b.CASES == ["p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady"] and b.SD_CASES == ["p5_sd8_hold_steady", "p5_sd8_sched_steady"]
     assert b.BUILDS == {"g3l2": (3, 2), "g4l2": (4, 2), "g3l3": (3, 3), "g5l2": (5, 2)}
     exp = {"p5": [{"token_id": 3, "logits_crc32": "0000beef"}]}
     out = Path(__import__("tempfile").mkdtemp(dir="/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign")) / "e.h"

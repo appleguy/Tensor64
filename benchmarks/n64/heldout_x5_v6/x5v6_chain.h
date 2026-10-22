@@ -55,6 +55,10 @@ static inline bool w7_chain_may_issue(const w7_chain *c) {
 /* True only if load k can never finalize: nothing pending, nothing issuable, k unfinalized. finalized is read last: the
  * ISR can complete k between the caller's `finalized <= k` test and the pending read, and the last load leaves
  * pending=0 with nothing to issue. */
+/* The held PI DMA has completed; the ISR cannot issue the next while held. */
+static inline bool w7_chain_sd_gap_ready(const w7_chain *c) {
+    return c->sd_hold && !c->pending;
+}
 static inline bool w7_chain_stalled(const w7_chain *c, uint32_t k) {
     return !c->pending && !c->sd_hold && !w7_chain_may_issue(c) && c->finalized <= k;
 }
