@@ -21,3 +21,7 @@ UNFINISHED / NEXT (in order):
 6. Softmax instruction inventory (author applies review findings), peers owing results (wrx-lead prefix-cache note, mac-lead Qwen cache numbers, zagent-lead sentinel productionization): audit, do not build.
 7. Cursor at 44 KB (budget 40): continue trimming closed rows by hand.
 Stop rules unchanged. The evaluator's "not satisfied" stays true until a KD/candidate result or exact blockers are on record; this entry records the exact blocker.
+
+## Rows moved 15:1x (superseded by zd --auto research-survey routing; first used 10-23 15:00, task 20261023-150027-27f4)
+| 14:5x | "Feel free to aggressively deploy sub-agents or even launch long-running peer agents to coordinate." | this lane | use Luna workers |
+| ~00:1x 10-20 (relayed by z-agent Lead) | "Route research back towards Luna with appropriately set goals to motivate it." | this row | OPEN: new research workers = Codex Luna xhigh (`zd send --auto research-survey`, --goal when zd lands it) with a /goal carrying the R2 depth bar (>=25 primary sources opened, search log, REPORTED/ANALYTIC/HYPOTHESIS labels, fact-check pass); not Claude /goal or agy-sonnet. In-flight Sonnet dc38 finishes |
