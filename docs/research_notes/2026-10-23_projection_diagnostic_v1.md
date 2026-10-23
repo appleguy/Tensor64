@@ -39,3 +39,22 @@ Training's corrected P1 projection map is also available and its four-file manif
 Training approved the window-reset definition in f2b5beeb, with explicit alignment-selection bias, a later longer-context ablation, P1-only projection and position-stratified mass. The updated patch accepts paired student-position metadata and reports exact global statistics plus quantiles and separate aggregates for positions0–2,3–31,32+. On the unchanged40 records these groups contain3007/29064/199061 eligible labelled positions, summing231132. These are student positions, not teacher token indices. No target mass is measured for unaligned positions; the aligned subset may be easier.
 
 Updated offline applied-source fixtures8PASS0.924s/RC0, visiblewD:p4G; replay fixtures5PASS0.617s, regeneration1.412s/RC0, visiblewD:p4H. Updated deliverable manifest12/12PASS and replay manifest11/11PASS supersede the earlier manifests above. Adding student-position metadata intentionally changes request-body hashes; masks/indices and counts are unchanged. Candidate spec binds P1 map and both bodies, with tight shape caps1271windows/231132rows/324tokens; max_wall_s=0 intentionally prevents use until the host sets its actual remaining window. No live installation/restart/inference occurred. Host review, memory/window binding and sentinel remain next.
+
+## RESULT — host-executed 10:58–11:12 AM PDT (MEASURED-HOST-MAC; aggregate only)
+
+MH-ADM-20261023-01 ran on the live installed MTPLX engine (Flash-Next Optimized-Speed snapshot 34ae535f, ctx 163,840, patch applied, qwen queue paused). Sentinel PASS (HTTP 200, 23.8 s, 32 windows, 6,476 rows). Full40 PASS (HTTP 200, 782 s, 1,271 windows, 241,731 teacher input tokens, 231,132 rows = position groups 3,007/29,064/199,061). Spec, P1 map (`3e895319…`) and both request hashes match the responses; copies with SHA256SUMS in Private `evidence_20261023/projection_diagnostic_20261023/`. Policy `shared-specials-v1`; scope is aligned labelled positions only (may favor easier positions).
+
+| Full40 (n=231,132) | median | mean | q05 | q25 |
+|---|---|---|---|---|
+| projectable mass (kept after pads/controls) | 0.999999 | 0.99765 | 0.99891 | 0.99999 |
+| conditional top-32 mass | **0.97297** | 0.92246 | 0.68519 | 0.89058 |
+| conditional top-64 mass | 0.98477 | 0.95009 | 0.78795 | 0.93545 |
+| tail beyond top-32 | 0.02703 | 0.07754 | 0.00012 | 0.0044 |
+
+| Student position | rows | top-32 median / mean / q05 | top-64 median |
+|---|---|---|---|
+| 0–2 | 3,007 | 0.768 / 0.741 / 0.418 | 0.831 |
+| 3–31 | 29,064 | 0.912 / 0.856 / 0.538 | 0.945 |
+| 32+ | 199,061 | 0.978 / 0.935 / 0.730 | 0.988 |
+
+Applying the training preregistration rule (k = 32 if the median conditional top-32 mass ≥ 0.90, else 64) to the global median gives **k = 32**. Caveats for the preregistration, owned by training: the global median is dominated by the 32+ group (86% of rows); positions 0–31 sit at or below the 0.90 line (median 0.768 and 0.912), and about a quarter of rows keep under 0.89 of the mass at k = 32, so a retained tail-mass term or a larger k for early positions is a design choice to state, not something this diagnostic decides. The discarded (pad/control) mass is tiny at the median but reaches 0.998 at a few positions (mean 0.00235); the schema reports it only as one combined pad+control figure plus the shared-EOS policy. No student-quality or KD result follows from this measurement.
