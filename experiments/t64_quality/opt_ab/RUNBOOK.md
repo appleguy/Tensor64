@@ -1,36 +1,30 @@
-# First released GPU window: t64-training / t64-codesign
+# Released GPU window — t64-training / t64-codesign
 
-Run **only after the owners release each GPU AND checkpoint/infra work finishes**. The supplied estimates are GPU0 after about 9:05 PM PDT and GPU1 after about 9:10 PM PDT on October 23; those are not admission. GPU2 remains reserved. This branch's author used no GPU or SSH. Integrate/review this branch first; run from the owners' staged Windows checkout root, in its normal visible training session. Python is required for PyTorch training/autograd; no extra packages or host changes are needed.
+Run only after the GPU owners release GPU0/GPU1 and checkpoint/infra work finishes. October 23 estimates (GPU0 about 9:05 PM PDT, GPU1 about 9:10 PM PDT) are not admission. GPU2 remains reserved. This branch used CPU/MPS only, no SSH. Review/integrate first; use the normal visible Windows training session and Torch 2.14.1 compiled venv.
 
-PowerShell setup (the interpreter path follows the existing training launcher; use the released environment if it moved):
+Target: CDB3-MoE, shared F704 + 10 × F640 top-1, `per_layer` tied routing, `prev_token_early`, Engram tables. **32×16 means batch 32 × accumulation 16, sequence 256**, 131,072 tokens/step, on a 24 GB 4090. QAT starts at 0.85 of measured steps. Full tables may OOM: record peak allocation/headroom; changing geometry creates a separately labeled experiment.
+
+PowerShell, from the owners' staged checkout (fresh output names; no existing job/output edits):
 
 ```powershell
 $py = 'T:\z-scratch\t64q1\torch_upgrade_20261020\venv\Scripts\python.exe'
 $out = 'F:\Tensor64\runs\opt_ab_20261023'
 New-Item -ItemType Directory -Force $out | Out-Null
-& $py -c "import torch; print(torch.__version__); print(hasattr(torch.nn.functional,'grouped_mm'), 'enable_gqa' in torch.nn.functional.scaled_dot_product_attention.__doc__)"
-```
-
-GPU0 after release: verify kernels, then A2 baseline vs conservative and aggressive, QAT ON. Every receipt name must be new (the kit refuses overwrites).
-
-```powershell
+& $py -c "import torch; print(torch.__version__)"
+# GPU0, after release; stop the sequence on any nonzero LASTEXITCODE:
 & $py experiments/t64_quality/opt_ab/verify_numerics.py --device cuda:0
-& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:0 --model a2_moe --preset conservative --warmup 2 --steps 10 --seed 1997 --output "$out\g0_a2_conservative.json"
-& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:0 --model a2_moe --preset aggressive --warmup 2 --steps 10 --seed 1997 --output "$out\g0_a2_aggressive.json"
-```
-
-GPU1 after release: verify kernels, then dense baseline vs both presets, QAT ON.
-
-```powershell
+& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:0 --preset conservative --steps 100 --warmup 2 --seed 1997 --log-every 10 --output "$out\g0_cdb3_conservative.json"
+& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:0 --preset aggressive --steps 100 --warmup 2 --seed 1997 --log-every 10 --output "$out\g0_cdb3_aggressive.json"
+# GPU1, separately after release; these are stack screens, not dense controls:
 & $py experiments/t64_quality/opt_ab/verify_numerics.py --device cuda:1
-& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:1 --model cdb3_dense --preset conservative --warmup 2 --steps 10 --seed 1997 --output "$out\g1_dense_conservative.json"
-& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:1 --model cdb3_dense --preset aggressive --warmup 2 --steps 10 --seed 1997 --output "$out\g1_dense_aggressive.json"
+& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:1 --preset conservative --steps 100 --warmup 2 --seed 1997 --log-every 10 --output "$out\g1_cdb3_conservative.json"
+& $py experiments/t64_quality/opt_ab/run_ab.py --device cuda:1 --preset aggressive --steps 100 --warmup 2 --seed 1997 --log-every 10 --output "$out\g1_cdb3_aggressive.json"
 ```
 
-Run these sequentially per GPU; check `$LASTEXITCODE` after each and stop that sequence on failure. `verify_numerics` covers quantization ties/tiny/zero/padded tiles, MoE overflow/empty experts/top-k fallback with all gradients, full-size hash moduli without full table allocation, GQA math/flash, CE loss/grads, deferred scatter, 1000 pinned draws and capturable checkpoint reload to CUDA noncapturable/CPU. Failure is evidence to isolate the affected flag, not a reason to loosen tolerance. Repeat A/B with `--no-qat` and fresh receipt names before enabling the slate for the pre-QAT phase. The full Engram tables are used by A/B: monitor peak allocation; 24 GB OOM is possible. Use `--batch-size` / `--grad-accum` only as a separately labeled geometry trial. Keep the existing WRX80 20 GiB E: reserve; these synthetic probes write receipts on F:, no checkpoints/datasets.
+Presets compile the model with `max-autotune-no-cudagraphs`. Both synthetic A/B arms share seed, data stream/hash, stack, architecture, optimizer and QAT schedule. Check **all 100 measured steps** (and warmup): finite NLL, total loss and gradient norm; exact-math loss/NLL relative difference ≤1e-3, no absolute slack. Receipt `PASS` with fewer steps is smoke only. Numeric variants record the relative check as diagnostic; the long fixed-set pilot gates quality. Throughput is **marginal per logging interval**, never since-start; initial compilation and the QAT recompilation interval may be slow. CPU/MPS receipts are reference evidence only. Peak allocated memory is cumulative maximum, not free memory. BF16 reassociation from grouped/packed GEMMs or SDPA can change loss through changed reduction order; a short screen cannot qualify these flags.
 
-Accept only **PASS at every step**, finite gradients, and usable memory headroom. CUDA loss gate: `abs(delta) <= 0.005 + 0.001 * abs(baseline)` on mean NLL **and** total loss for all 12 steps (warmup included); CPU uses 1e-4/1e-4. Logits/gradients can differ because BF16 GEMM/SDPA change summation order and packed projections change tiling. This short numerical gate does not prove long-run quality. Receipts record Torch, device, architecture, seed, effective flags, per-step loss/tok/s/peak allocated memory, parity, speedup and source commit/dirty state. Timing includes sampler draws/transfers/forward/backward/flush/clip/update, excludes per-step receipt printing; MPS/CPU peak is null. Synthetic Engram V is deliberately nonzero to exercise gradients immediately.
+Before real **H6 Engram × MoE 2×2** or **N3B paired** launches, t64-training freezes one literal flag set, source/stack, seed and real data-stream hash in the launch record. **Every scientific arm uses that identical set.** Start H6 with conservative (`defer_telemetry,fused_ce_chunked,pinned_prefetch`); it is common to Engram/MoE on/off arms. N3B can add `moe_fast_compact,engram_vector_hash` only if both architectures support them and the compiled screen passes. No Engram flag in either arm if either lacks Engram. **U-dense and A2 s1997 dense controls stay on their existing no-flag stacks.** The kit's baseline-vs-optimized screen is separate from these scientific pairs. Optional `--pair-plan FILE` records the predeclared scientific pairing; its corpus hash is declared provenance, not the synthetic screen hash (schema in README).
 
-Enable first in a real, separate run: `--defer-telemetry --fused-ce chunked --moe-fast compact`; then add `--engram-vector-hash --engram-pack-projections --pinned-prefetch`. After kernel and aggressive A/B proof, trial `--engram-defer-scatter`, native `--moe-fast grouped_mm`, `--pack-projections`, `--qat-loop-cache`, then `--qat-fast --engram-fast --sdpa-enable-gqa --sdpa-backend flash`; capturable AdamW last, after checkpoint proof. Presets use one implementation per family; JSON lists mutually exclusive alternatives. Eager is the default comparison; current compiled production runs need an additional matched check: conservative supports `--compile model`, aggressive caches/gradient side effects explicitly refuse compile. Benchmark eager aggressive against the accepted compiled recipe before adopting it.
+Pending numeric flags (grouped/Triton MoE, explicit SDPA backends/GQA, packed projections) stay out of aggressive until an owner-operated **200M-token matched pilot** has fixed-set NLL within **0.002 absolute** of baseline/conservative, equal training tokens/seed/data/recipe/stack, and **zero non-finite throughout both pilots**. Use the existing fixed-set evaluator, not synthetic NLL. Export [the proof schema](README.md), rerun the 100-step screen with the chosen `--flags` and `--fixed-set-nll FILE`; the receipt validates both gates. Grouped MoE replaces compact; do not enable both. Sparse Adam stays excluded until real CUDA+compile parity; CPU Inductor evidence does not qualify CUDA. `fused_ce_bf16` remains excluded and must never differ within a pair. Deferred scatter/QAT caches refuse compile; no eager substitution in a compiled pair.
 
-Rollback: remove **all new flags**, set `--opt-flags '' --compile` to the original recipe, preserve existing model/optimizer/sampler checkpoint and seed. Flags OFF restores baseline installation and checkpoint keys; do not toggle mid-accumulation. No running job or its output directory should be edited for these trials. See [audit disposition](../../../docs/research_notes/kernel_opt_20261023/AUDIT_FOLLOWUP.md) and [slate limits](../../../docs/research_notes/kernel_opt_20261023/SLATE.md).
+Rollback: restart a separate run with **all added flags OFF**, preserve the accepted compile recipe, source/checkpoint/optimizer/sampler state and seed; never toggle mid-accumulation. This restores baseline model installation and checkpoint keys. Keep the WRX80 20 GiB E: reserve. Numerical checks, async prefetch lifetime/overlap, full-table memory and checkpoint portability remain owner-operated GPU gates; see [audit](../../../docs/research_notes/kernel_opt_20261023/AUDIT_FOLLOWUP.md).

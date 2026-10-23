@@ -22,11 +22,23 @@ class TestAuditBlockers(unittest.TestCase):
         with mock.patch.object(K, "moe_forward_compact", side_effect=AssertionError("silent compact override")):
             pool(torch.randn(8, 64), torch.zeros(8, 1, dtype=torch.long), torch.ones(8, 1), 8, qat=True)
 
-    def test_sparse_adam_compile_rejected_before_patching(self):
+    def test_sparse_adam_compile_uses_functional_fallback(self):
         cfg = _tiny_a2_cfg()
         model = H.T64CSHybrid(cfg)
-        with self.assertRaisesRegex(ValueError, "compile"):
-            K.apply_optimizations(model, cfg, ["engram_sparse_adam"], compile_mode="model")
+        K.apply_optimizations(model, cfg, ["engram_sparse_adam"], compile_mode="model")
+
+    def test_cpu_inductor_sparse_embedding_gradient_parity(self):
+        # Integration owner's 2.3.1 result is version/backend-specific evidence.
+        # Exercise our protected entry point with the installed Torch version.
+        torch.manual_seed(1997)
+        reference = torch.randn(101, 16, requires_grad=True)
+        candidate = reference.detach().clone().requires_grad_(True)
+        compiled = torch.compile(K.inplace_grad_embedding, backend="inductor", fullgraph=True)
+        for _ in range(3):
+            indices = torch.randint(8, (2, 16))
+            F.embedding(indices, reference).square().mean().backward()
+            compiled(indices, candidate).square().mean().backward()
+        torch.testing.assert_close(reference.grad, candidate.grad, atol=2e-7, rtol=1e-6)
 
     def test_direct_compiled_embedding_has_functional_gradients(self):
         # AOT eager exercises functional backward capture without a GPU/compiler toolchain.

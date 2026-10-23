@@ -374,7 +374,7 @@ def validate_flags(flags, compile_mode="off"):
     ):
         if len(flags & alternatives) > 1:
             raise ValueError(f"Choose one optimization from {sorted(alternatives)}")
-    if compile_mode != "off" and flags.intersection({"engram_sparse_adam", "engram_defer_scatter", "qat_loop_cache", "qat_fast"}):
+    if compile_mode != "off" and flags.intersection({"engram_defer_scatter", "qat_loop_cache", "qat_fast"}):
         raise ValueError("compile is not supported with gradient side effects or QAT loop caches; use --compile off")
     return flags
 

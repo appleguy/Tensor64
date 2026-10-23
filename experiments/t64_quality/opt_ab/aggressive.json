@@ -1,18 +1,13 @@
 {
   "name": "aggressive",
-  "flags": ["defer_telemetry", "fused_ce_chunked", "moe_grouped_mm", "qat_fast", "qat_loop_cache", "engram_fast", "engram_vector_hash", "engram_pack_projections", "engram_defer_scatter", "pack_projections", "sdpa_enable_gqa", "sdpa_flash", "adamw_capturable", "pinned_prefetch"],
-  "compile": "off",
-  "status": "Every compatible CPU-verified family; CUDA paths and capturable checkpoint roundtrip remain unverified",
-  "alternatives": {
-    "engram_sparse_adam": "Alternative to engram_defer_scatter; do not combine",
-    "moe_fast_compact": "Alternative to moe_grouped_mm; covered by conservative",
-    "moe_triton": "Alternative to moe_grouped_mm; native library preferred first",
-    "fused_ce_triton": "Alternative to fused_ce_chunked; custom CUDA path needs separate quant/numerics checks",
-    "sdpa_math/sdpa_mem_efficient/sdpa_cudnn": "Alternative forced backends to sdpa_flash; never combine backend selectors"
-  },
-  "excluded": {
-    "fused_ce_bf16": "Changes CE precision, excluded until dedicated loss/gradient verification",
-    "compile": "Rejected with gradient-side-effect/QAT-cache flags",
-    "liger_flce/cut_ce": "Optional packages not installed or CPU-verified; no silent fallback evidence"
-  }
+  "flags": ["defer_telemetry", "fused_ce_chunked", "moe_fast_compact", "engram_vector_hash", "pinned_prefetch"],
+  "compile": "model",
+  "batch": [32, 256, 16],
+  "qat_start_frac": 0.85,
+  "status": "Compiled-stack screening preset; requires 100-step finite loss parity at 1e-3 relative before adoption",
+  "pending_fixed_set_nll": ["moe_grouped_mm", "moe_triton", "sdpa_enable_gqa", "sdpa_flash", "sdpa_mem_efficient", "sdpa_cudnn", "sdpa_math", "pack_projections", "engram_pack_projections", "engram_fast", "fused_ce_bf16"],
+  "fixed_set_gate": "200M equal-token pilot; fixed-set NLL difference <=0.002 versus baseline preset, zero nonfinite, identical seed/data/stack",
+  "excluded_until_cuda_compile_parity": ["engram_sparse_adam", "engram_defer_scatter", "qat_fast", "qat_loop_cache", "adamw_capturable", "fused_ce_bf16"],
+  "excluded": {"fused_ce_bf16": "Changes loss precision; never mix within a scientific pair", "liger_flce/cut_ce": "Optional libraries not verified on the released stack"},
+  "pair_policy": "H6/N3B: choose one common flag set before launch, identical for every arm. Omit Engram-specific flags from BOTH arms if either lacks EngramV2. U-dense and A2 s1997 dense stay on their original no-flag stacks."
 }

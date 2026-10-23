@@ -1,6 +1,9 @@
 {
   "name": "conservative",
-  "flags": ["defer_telemetry", "fused_ce_chunked", "moe_fast_compact", "engram_vector_hash", "engram_pack_projections", "pinned_prefetch"],
-  "compile": "off",
-  "status": "CPU loss/gradient/AdamW parity passed; CUDA verification required"
+  "flags": ["defer_telemetry", "fused_ce_chunked", "pinned_prefetch"],
+  "compile": "model",
+  "batch": [32, 256, 16],
+  "qat_start_frac": 0.85,
+  "status": "Common H6 flag set, independent of MoE/Engram presence; requires 100-step finite loss parity at 1e-3 relative",
+  "pair_policy": "Choose and record the same flag set before BOTH paired arms start. Control U-dense/A2 s1997 dense remain no-flag."
 }
