@@ -1,6 +1,7 @@
 """Real CPU training resumes must release temporary checkpoint model tensors."""
 import gc
 import shutil
+import sys
 import weakref
 from pathlib import Path
 
@@ -12,10 +13,20 @@ from experiments.t64_quality.test_train_t64cs_accum_ramp_v1 import run
 
 
 @pytest.mark.parametrize('reset_optimizer', [False, True])
-def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, reset_optimizer):
+@pytest.mark.parametrize('device', [
+    'cpu', pytest.param('cuda', marks=pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA required')),
+])
+def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, reset_optimizer, device):
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:
+        original_main = trainer.main
+
+        def run_on_device():
+            sys.argv[sys.argv.index('--device') + 1] = device
+            original_main()
+
+        monkeypatch.setattr(trainer, 'main', run_on_device)
         args = ['--steps', '3', '--grad-accum', '2', '--ckpt-every', '1', '--keep-ckpts', '3']
         original_atomic_save = trainer.atomic_save
 
