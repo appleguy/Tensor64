@@ -327,3 +327,5 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 ## LIVE 2026-10-23 08:2x PDT (restart #57; machine clock 08:15)
 - Goal review (O-053): KEEP. Outcome (A MoE+Engram vs dense, B distillation from a >= 3.8 teacher) is still the owner priority; proof is ledger entries + matched pairs + lever tables, all visible in the transcript. No owner input since the handoff.
 - Live check 08:15: sc64_reserve status clean (no lock, no reservation); HEAD 32425faf; WRX host receipts for the Flash-Next fit/latency/projected top-k mass measurement NOT landed (zd 20261023-025915-1f16 has HOST_NEXT_TASK.md, still "proposed / not executed", needs WRX lead + Mac host lead admission). Pre-reg stays DRAFT; no cache, rental, API or download.
+
+- 2026-10-23 08:3x: peer t64-codesign 08:15-08:23 handled: raw-byte coverage cleared; host task requested via WRX queue 01a16953 (admission owner wrx-lead; no receipt yet); pre-reg draft now carries the explicit special-token projection policy (shared EOS kept, other declared specials excluded before projection/renormalization; legacy = ablation).
