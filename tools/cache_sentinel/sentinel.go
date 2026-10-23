@@ -17,6 +17,15 @@ type Row struct {
 	MissReason *string  `json:"cache_miss_reason"`
 	LiveMiss   *string  `json:"live_frontier_miss_reason"`
 	TTFT       *float64 `json:"ttft_s"`
+	Reread     *Reread  `json:"reread"`
+}
+
+// Reread is the host's own explanation of how much of the previous state the request matched.
+type Reread struct {
+	Matched   *int    `json:"history_matched_tokens"`
+	Cause     *string `json:"cause"`
+	CauseAt   *int    `json:"cause_at_token"`
+	Recompute *int    `json:"recompute_tokens"`
 }
 
 type Config struct {
@@ -24,6 +33,7 @@ type Config struct {
 	MinExpected     int     // ignore expectations below this many tokens
 	Ratio           float64 // miss when cached < Ratio * expected
 	ShrinkTolerance float64 // prompt < prev*(1-tol) counts as a context rewrite, not a miss
+	NewPromptMax    int     // matched <= this many tokens (chat-template header only) = a different prompt, e.g. compaction
 }
 
 // Event is one flagged miss. The cache_read field uses the OpenTelemetry GenAI attribute name.
@@ -39,10 +49,14 @@ type Event struct {
 	MissReason string  `json:"cache_miss_reason,omitempty"`
 	LiveMiss   string  `json:"live_frontier_miss_reason,omitempty"`
 	TTFT       float64 `json:"ttft_s,omitempty"`
+	Cause      string  `json:"reread_cause,omitempty"`
+	CauseAt    int     `json:"reread_cause_at_token,omitempty"`
+	Matched    int     `json:"history_matched_tokens"`
 }
 
 type Stats struct {
 	Requests, Rewrites, Alerts int
+	NewPrompts, NewPromptTok   int // cold requests whose prompt shares only the template header with the last state
 	PromptTokens, CachedTokens int
 	ExpectedTokens, MissedTok  int
 }
@@ -89,6 +103,10 @@ func (s *Sentinel) Observe(r Row) *Event {
 	idx := st.n
 	st.n++
 	st.prev = pt
+	matched := -1
+	if r.Reread != nil && r.Reread.Matched != nil {
+		matched = *r.Reread.Matched
+	}
 	var ev *Event
 	for _, t := range []*Stats{ps, &s.Total} {
 		t.Requests++
@@ -99,8 +117,24 @@ func (s *Sentinel) Observe(r Row) *Event {
 		}
 	}
 	if expected >= s.cfg.MinExpected && float64(ct) < s.cfg.Ratio*float64(expected) {
+		if matched >= 0 && matched <= s.cfg.NewPromptMax && ct == 0 {
+			// not an extension of the previous state (compaction or a new system prompt): expected cold, not a fault
+			for _, t := range []*Stats{ps, &s.Total} {
+				t.NewPrompts++
+				t.NewPromptTok += pt
+			}
+			return nil
+		}
 		e := Event{Session: id, Index: idx, Kind: kind, Prompt: pt, CacheRead: ct, Expected: expected,
-			Missed: expected - ct, Mode: r.Mode}
+			Missed: expected - ct, Mode: r.Mode, Matched: matched}
+		if r.Reread != nil {
+			if r.Reread.Cause != nil {
+				e.Cause = *r.Reread.Cause
+			}
+			if r.Reread.CauseAt != nil {
+				e.CauseAt = *r.Reread.CauseAt
+			}
+		}
 		if r.MissReason != nil {
 			e.MissReason = *r.MissReason
 		}

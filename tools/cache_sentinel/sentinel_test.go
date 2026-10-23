@@ -17,7 +17,7 @@ func run(t *testing.T, cfg Config, in string) ([]Event, *Sentinel) {
 	return evs, s
 }
 
-var def = Config{MinExpected: 1000, Ratio: 0.9, ShrinkTolerance: 0.02}
+var def = Config{MinExpected: 1000, Ratio: 0.9, ShrinkTolerance: 0.02, NewPromptMax: 200}
 
 func TestHealthySessionNoAlerts(t *testing.T) { // job 22 shape: reuse covers the previous prompt
 	evs, _ := run(t, def, `{"session_id":"a","prompt_tokens":12105,"cached_tokens":0}
@@ -81,5 +81,17 @@ func TestBelowMinExpectedIgnored(t *testing.T) {
 {"session_id":"a","prompt_tokens":600,"cached_tokens":0}`)
 	if len(evs) != 0 {
 		t.Fatalf("got %+v", evs)
+	}
+}
+
+func TestCompactionIsNewPromptNotMiss(t *testing.T) { // host reread says only the 149-token template header matched
+	evs, s := run(t, def, `{"session_id":"a","prompt_tokens":49541,"cached_tokens":0}
+{"session_id":"a","prompt_tokens":58617,"cached_tokens":0,"reread":{"history_matched_tokens":149,"cause":"short_shared_prefix","cause_at_token":149}}
+{"session_id":"a","prompt_tokens":60000,"cached_tokens":0,"reread":{"history_matched_tokens":52139,"cause":"history_changed","cause_at_token":52139}}`)
+	if len(evs) != 1 || evs[0].Index != 2 || evs[0].Cause != "history_changed" || evs[0].CauseAt != 52139 {
+		t.Fatalf("got %+v", evs)
+	}
+	if s.Total.NewPrompts != 1 || s.Total.NewPromptTok != 58617 {
+		t.Fatalf("stats %+v", s.Total)
 	}
 }
