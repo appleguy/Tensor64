@@ -44,8 +44,12 @@ Engram 12x vs 1.5x rows = COMBOnoC4 - C3' = -0.033 at 650M (one seed, ANALYTIC d
 - CDB3 dense 10B tokens (spec `docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md`): completed 3:45 PM PDT,
   76,294 steps, exit 0, final.pt written. Final in-run validation is not a fixed-set rescore or A2 control.
 - A2 pair at 3B tokens, CDB3-MoE (shared 704 + 10 x F640 top-1) vs dense CDB3: BOTH completed 22,888 steps, exit 0,
-  final.pt written (MoE 11:13 AM, dense 4:25 PM PDT). Neither required seed1996/n1024 fixed-set rescore existed at check;
-  **verdict pending**. In-run validation must not substitute for the pre-registered metric. Rule: WIN iff Delta <= -f.
+  final.pt written (MoE 11:13 AM, dense 4:25 PM PDT). Fixed-set seed1996/n1024 rescores completed17:17 PDT:
+  general dense2.8857 / MoE2.8607, delta-0.0250 => **WIN** under frozen -0.0079 rule. Simplewiki2.6596/2.6255 and
+  facts0.6404/0.6274 are secondary, not extra acceptance gates. Both check-train-val PASS (64 sequences, exact logged
+  final-row reproduction); receipts were reconstructed from progress.json because originals were missing. Checkpoint
+  digests and reconstruction caveat are in the A2 rescore ledger entry. Adoption still needs seed1997 and N64 gates;
+  no second seed or further training is authorized by this result.
 - Upcycle pair (ledger UPCYCLE PAIR PRE-REGISTRATION 7607acd): CDB3 10B step-25000 state -> MoE vs continued dense, 1B tokens each.
 - KD data recording, cache generation and five-step training smoke exited 0; effectiveness remains unmeasured
   (plan `docs/research_notes/2026-10-22_kd_first_plan_v2.md`). Do not label the running U-MoE upcycle as KD without launch-flag evidence.

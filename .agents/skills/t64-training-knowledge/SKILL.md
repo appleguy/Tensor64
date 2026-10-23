@@ -14,8 +14,9 @@ REPORTED (literature), HYPOTHESIS. Numbers below are as of 2026-10-22 13:3x PDT;
 - Base pick CDB3: d_model 512, 5 groups x 2 unique layers x 2 tied loops, GQA 8Q/2KV, SwiGLU FFN 1344, ctx 128, 8K tokenizer,
   INT4 64-wide tiles, Engram v2 on SD. Fast PI: 835.50 ms/token hold (MEASURED-PHYS n=3; ledger 15:2x 10-22).
 - Unique layers win, extra loops do not (650M tokens): 4th group -0.026, 5th -0.052 (2 seeds), 3rd loop +0.002.
-- MoE beats its equal-base dense control (-0.026..-0.034) but every MoE row so far ran on the 3-group base, so it lost to
-  5-group CDB3. The equal-base CDB3-MoE vs CDB3 pair at 3B tokens (A2) is the decisive test; verdict pending.
+- Matched CDB3-MoE vs dense at 3B (A2, seed1996): fixed-set general NLL 2.8607 vs 2.8857, delta -0.0250,
+  **WIN** under frozen -0.0079 rule (rescore17:17 10-22). Seed1997 and hardware gates still required for adoption.
+  Check-train-val PASS reproduces logged final rows using reconstructed receipts; original run receipts were absent.
 - Engram table size helps: 12x rows vs 1.5x rows -0.033 at 650M (one seed). Some measured schedules hide Engram work;
   this is candidate/schedule-specific, not a general guarantee.
 - NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput (650M tokens only; every long run so far uses AdamW).
