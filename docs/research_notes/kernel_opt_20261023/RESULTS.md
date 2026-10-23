@@ -137,3 +137,34 @@ All flags below are default-OFF (`train_t64cs.py` pops default-off keys from `ru
   - Baseline (`--flags ""`): `1,767.43 ms/step`, **`289.7 tok/s`** (**MEASURED**), `last_loss=7.5075`, `last_aux=2.4863`, `last_grad_norm=1.2457`.
   - With `--flags defer_telemetry,sdpa_enable_gqa,fused_ce_chunked,qat_fast,qat_loop_cache,engram_sparse_adam,moe_grouped_mm,pack_projections`: `1,133.71 ms/step`, **`451.6 tok/s` (+55.9% / 1.56x speedup, MEASURED on CPU)**, `last_loss=7.5075`, `last_aux=2.4863`, `last_grad_norm=1.2457` (**exact match to 4 decimal places**).
 - **Benchmark Request Prepared:** `docs/research_notes/kernel_opt_20261023/bench_requests/001_env_baseline.md`.
+
+---
+
+## Section 3 — Custom Parameterized Triton + PyTorch-Fallback Kernels (`triton_kernels_v1.py`, Increment 3)
+
+### 3.1 Custom Kernel Suites & Parameterization
+
+All custom kernels live in `experiments/t64_quality/triton_kernels_v1.py`, dispatch to `@triton.jit` CUDA kernels when `tensor.is_cuda and HAS_TRITON` is True (`triton 3.8.0` on WRX80), and maintain vectorized PyTorch CPU/MPS fallbacks with identical autograd contracts:
+
+1. **Kernel Suite 1 — Fused N64 `8x64` Tile Fake-Quantization (`_tile_fake_quant_2d_kernel`, `_tile_fake_quant_3d_stacked_kernel`, `_TileFakeQuant2DFn`, `_TileFakeQuant3DStackedFn`):**
+   - **Parameterization:** `bits` $\in \{2, 3, 4, 5, 6, 8\}$ ($q_{\max} = 2^{\text{bits}-1}-1$, $q_{\min} = -q_{\max}-1$), `tile_rows` (default `8`), `tile_cols` (default `64`), arbitrary `(rows, cols)` for 2D linear/embedding weights, and arbitrary `(E, din, dout)` for 3D stacked MoE expert weights (`w_gate_up`, `w_down`) where tiles are `(tile_rows=8 along dout, tile_cols=64 along din)` without transposing `w`.
+   - **Backward:** Zero-kernel identity STE (`return grad_output, None, None, None`), eliminating the two `.permute()`/`.transpose()` + `.contiguous()` kernels per weight tensor in backward.
+   - **Measured tolerances (`test_triton_kernels_v1.py` on CPU + MPS):** **Bit-identical** (`torch.equal` True on forward outputs and backward weight gradients across `bits in (3, 4, 8)`, 2D shapes `(64,128)`, `(512,640)`, `(512,704)`, and 3D MoE shapes `(6,64,128)`, `(10,512,640)`, `(16,256,384)`; **MEASURED**).
+
+2. **Kernel Suite 2 — Fused Packed SwiGLU & Top-1 MoE Dispatch/Combine (`_swiglu_packed_fwd_kernel`, `_swiglu_packed_bwd_kernel`, `_moe_top1_unpermute_scale_fwd_kernel`, `fused_swiglu_packed`, `moe_forward_triton`):**
+   - **Parameterization:** Arbitrary `d_model`, `hidden` (`64`, `640`, `704`, `1344`), `num_experts` (`6`, `10`, `16`, `32`), `capacity_factor`.
+   - **What it fuses:** Reads `g = gu[..., :H]` and `u = gu[..., H:]` from packed `(..., 2*H)` GEMM output in a single coalesced pass (`silu(g) * u`), computes analytical `d_gate` and `d_up` directly into packed `d_gu` `(..., 2*H)` in backward without strided split/cat copies, and pairs with token-sorted `torch._grouped_mm` + unpermute-scale for top-1 MoE.
+   - **Measured tolerances (`test_triton_kernels_v1.py` on CPU + MPS):**
+     - `fp32`: forward `atol=1e-5, rtol=1e-5`, backward `atol=1e-5, rtol=1e-5` (**MEASURED**).
+     - `bf16`: forward `atol=1e-2, rtol=1e-2`, backward `atol=1.5e-2, rtol=1.5e-2` (**MEASURED**).
+
+3. **Kernel Suite 3 — Fused Engram v2 Multi-Head Hash, Sparse-Grad Gather, Row Fake-Quant & RMSNorm-Dot-Sigmoid Gate (`vectorized_engram_v2_indices`, `_engram_row_fake_quant_kernel`, `_engram_rms_gated_add_fwd_kernel`, `engram_v2_forward_fast`):**
+   - **Parameterization:** Arbitrary `orders` (tested `(2,3)`, `(2,3,4)`, `(2,)`), `heads` (`2`, `4`), `d_head` (`32`, `64`), `table_bits` (`4`, `8`, `16`), `d_model`.
+   - **What it fuses:** Vectorizes the uint32 splitmix hash across all heads per order Simultaneously (~6 launches vs ~70), applies `_InPlaceGradEmbedding` across tables, runs 1-launch per-row symmetric INT4/INT8 fake-quantization across all `(B*S*num_tables, d_head)` rows (`_BatchFakeQuantRowsFn`), packs `k_proj + v_proj` into one GEMM over `mem`, and fuses `h_norm(x) · k_norm(k) -> sigmoid -> x + gate * v`.
+   - **Measured tolerances (`test_triton_kernels_v1.py` on CPU + MPS):**
+     - Hash slot indices: **Bit-identical** (`torch.equal` True across all `orders`, `heads`, `seed`; **MEASURED**).
+     - Forward & backward (`x.grad`, `k_proj.weight.grad`, `v_proj.weight.grad`, `tables[0..7].grad`): `atol=1e-4, rtol=1e-4` (`1e-5` on `x.grad` and `tables[i].grad`; **MEASURED**).
+
+4. **Kernel Suite 4 — Online-Softmax Cross-Entropy (`_cross_entropy_fwd_bwd_kernel`, `triton_cross_entropy`):**
+   - Computes log-sum-exp in fp32 registers from bf16 logits (`_ChunkedCrossEntropyFunction` fallback).
+   - **Measured tolerances (`test_kernel_optimizations.py` on CPU + MPS):** Forward & backward match fp32 reference within `atol=1e-5, rtol=1e-5` (**MEASURED**).
