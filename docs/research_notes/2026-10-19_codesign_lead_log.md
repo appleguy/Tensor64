@@ -343,3 +343,6 @@ Owner asked how similar a ground-up tokenizer can be at 16K/12K/8K and whether t
 
 ## 2026-10-23 16:1x PDT — licence rule, Luna re-rank, handoff at ~253k
 Owner A23: licence must not disqualify any teacher (private fair use). Found: Luna v1 screening.csv failed 7 families on licence (mostly "no LICENSE file"); report and note corrected, report republished; Luna medium re-rank dispatched (zd 20261023-160122-9415). Luna medium tokenizer-conversion survey (zd 20261023-155643-de85) running. marginalization_fixture.py written, committed WIP untested. Handoff block written in the cursor; self-clear next.
+
+## 2026-10-23 16:1x PDT — first GPU scoring result
+wrx-lead ran the scorer for Qwen3.5-0.8B-Base on the 3090 beside GLM: 0.92361 bits/byte (Mac CPU 0.9238), 3,053 tok/s (fallback kernels), GLM unharmed (cache hit 55.8 s); all five Qwen3.5 bases downloaded on WRX F:. Recorded in the cursor handoff.
