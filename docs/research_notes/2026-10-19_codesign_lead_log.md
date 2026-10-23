@@ -328,3 +328,6 @@ Owner selector (cursor row A18): Mac time = Hold until bake-off; downloads appro
 
 ## 2026-10-23 15:3x PDT — Luna survey done and partly audited; handoff at ~302k
 Survey result and audit: docs/research_notes/2026-10-23_teacher_survey_audit_v1.md. Verified myself: Qwen3.5 Base 4B/9B/35B-A3B exist (created Feb 27/26/24 2026, Apache-2.0); 35B-A3B-Base tokenizer sha256 fe000e3e = the coverage-record teacher hash (Flash-Next file is 0997f410, extras specials only). Open: bake-off rule to t64-training/wrx-lead (drafted in the audit note), >=3 more primary-source checks, GLM warm-prefix status, report republish, 21:05 receipts.
+
+## 2026-10-23 15:3x PDT — bake-off asks sent
+Sent wrx-lead the admission ask (five checkpoints, dtype, host RAM beside GLM, earliest slot, plus GLM warm3 status) and t64-training the scoring-script ownership with the Argon EngramV2 positions-0-1 check. No heavy load requested before WRX admission. Argon summary read (cursor 0b); verification items owed.
