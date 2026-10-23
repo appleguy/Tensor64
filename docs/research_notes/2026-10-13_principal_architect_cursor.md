@@ -329,3 +329,5 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 - Live check 08:15: sc64_reserve status clean (no lock, no reservation); HEAD 32425faf; WRX host receipts for the Flash-Next fit/latency/projected top-k mass measurement NOT landed (zd 20261023-025915-1f16 has HOST_NEXT_TASK.md, still "proposed / not executed", needs WRX lead + Mac host lead admission). Pre-reg stays DRAFT; no cache, rental, API or download.
 
 - 2026-10-23 08:3x: peer t64-codesign 08:15-08:23 handled: raw-byte coverage cleared; host task requested via WRX queue 01a16953 (admission owner wrx-lead; no receipt yet); pre-reg draft now carries the explicit special-token projection policy (shared EOS kept, other declared specials excluded before projection/renormalization; legacy = ablation).
+
+- 2026-10-23 08:5x: A2 seed1997 source bundle built for WRX admission (codesign 08:26): Private working/training_panel/a2_seed1997_20261022/source_bundle/{t64_src_79aacb39...tar.gz (sha256 8c313401...d8d4), SHA256SUMS, SOURCE_BUNDLE_RECEIPT.md}; 17 tests pass from clean extract; s1996 launch-time source attestation disclosed UNAVAILABLE. Host measurement for B still unadmitted.
