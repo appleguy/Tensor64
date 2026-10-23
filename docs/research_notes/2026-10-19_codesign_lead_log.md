@@ -331,3 +331,6 @@ Survey result and audit: docs/research_notes/2026-10-23_teacher_survey_audit_v1.
 
 ## 2026-10-23 15:3x PDT — bake-off asks sent
 Sent wrx-lead the admission ask (five checkpoints, dtype, host RAM beside GLM, earliest slot, plus GLM warm3 status) and t64-training the scoring-script ownership with the Argon EngramV2 positions-0-1 check. No heavy load requested before WRX admission. Argon summary read (cursor 0b); verification items owed.
+
+## 2026-10-23 15:4x PDT — restart; download admission sent
+Verified HF API (MEASURED): Qwen3.5-4B/9B/35B-A3B-Base + Qwen3.8-27B are Apache-2.0 with LICENSE files, ungated; sizes 9.32/19.31/71.90/55.56 GB bf16 (156.1 GB total); revisions pinned in the cursor. Sent wrx-lead the download admission under the owner's 10-23 selector (F: only, no GPU). wrx-lead reported (15:23): GLM warm3 cold 1172.7 s vs warm4 other-cwd 49.3 s (~24x); 4090s free ~21:05/21:10. t64-training: bake-off script dispatched (zd 20261023-152315-9969); EngramV2 left_ctx claim confirmed (0.8% of positions, disclosed in B2-50). Goal review: KEEP (outcome = teacher choice + admitted workloads + measured results or exact blockers; no clock metric).
