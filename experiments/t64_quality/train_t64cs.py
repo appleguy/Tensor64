@@ -956,7 +956,9 @@ def main() -> None:
     start_step, tokens_seen = 0, 0
     latest = save / "latest.pt"
     if latest.exists() and not args.no_resume:
-        ck = torch.load(latest, map_location=device, weights_only=False)
+        # Restore into the existing model/optimizer without a second GPU model.
+        # Optimizer.load_state_dict moves its state to each parameter's device.
+        ck = torch.load(latest, map_location="cpu", weights_only=False)
         saved_ddp = ck.get("distributed")
         if is_distributed:
             expected_ddp = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
@@ -980,6 +982,7 @@ def main() -> None:
         start_step, tokens_seen = ck["step"], ck["tokens_seen"]
         if is_main:
             print(f"[*] Resumed from {latest} at step {start_step}")
+        del ck  # Release temporary model weights and any discarded optimizer state.
 
     def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
         d = {
