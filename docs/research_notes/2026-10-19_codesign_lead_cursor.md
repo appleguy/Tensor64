@@ -16,6 +16,8 @@ Simulator names (owner 10-22 15:4x): **Tick** = event-based sim (`codesign.event
 
 ### Resume delta 2026-10-23 03:00 PDT
 
+- CPU conditioning audit COMPLETE/RC0 wD:p45: existing KD Tables.expand differs from canonical teacher IDs on1920/1920train excerpts/all3studenttokenizers; exactbytes1920/1920/no droppedpositions, teacheridentityallPASS. Current8K496465vs408683teacher tokens(+21.5%). Note2026-10-23_kd_teacher_conditioning_v1.md; private conditioning_audit_20261023 pins/script/result. Training1792768138910+WRX01a1694e informed: conditioningvsoutputprojection separate, not40WRXrecord/qualityclaim. Webturn2stilllive, CPU8testsPASS/resultartifactprovisionaluntilfinaladdendum; no resend.
+
 - Finite-guard5a119375 reviewed; findingsfixedbytrainingdde99f85/source diffread: CE-NLL+composedloss/micro, gnorm/step, guardmode+coverage_start_step in checkpoints/logs. PrivateA2 FINITE_GUARD_AMENDMENT.md/sidecar refreshed; host01a1694b requires>=dde99f85/explicitabort/freshguardedlineage,start0/count0, original7hashes/science unchanged. Abortnextlog; old/offhistoryunattested. Trainingownsactualsmokeverification; no liveprocessedit.
 
 - 07:5xcontinuation: nativegoalACTIVEverified, sameobjective/Sol6.1medium; supersedesusageLimitedbelow. Gitguardrecovered/PASS. Expanded46-filebundle/CUDArawlogread; G2+MC600PASS, historicalzero-nonfiniteconditionUNPROVENbecauseonlysampledlog/no per-stepassertion. FullauditPrivateevidence_20261023/CDB3_LONG10B_ADOPTION_REVIEW.md; no signoff/retrainrequested, notwaitingfornonexistentper-stepreceipts. Repositoryreviewupdated.
