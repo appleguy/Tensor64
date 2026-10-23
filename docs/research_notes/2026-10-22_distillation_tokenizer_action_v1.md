@@ -41,3 +41,6 @@ X-Token2026 https://arxiv.org/abs/2605.21699 demonstrates unmatched important to
 Validation:14 existing parent-closure/row-transfer/ALM CPU tests PASS1.66s; no real teacher quality measured this session. Raw output Private training_panel/distillation_tokenizer_20261022/cpu_checks.txt. Python is the existing PyTorch/tokenizers ML ecosystem; no new fleet helper.
 
 Fresh CPU vocab verification: current8K exact7,804/expanded387/special1; teacher-derived8K exact8,191/expanded0/special1; derived12K exact12,287/expanded0/special1. Same teacher tokenizer SHAfe000e3e… recorded in all three outputs. Coverage-only does not load a teacher, evaluate text segmentation or validate KD quality.
+
+## Host preparation boundary
+WRX reports GPU1 idle snapshot and requests preparation only, no start/queue; GPU0 training/GPU2GLM excluded. Detailed private GPU1_PREP.md + PREP_RECEIPT.md now prepared: current8K versus teacher12K, two sequential30-step ALM pilots on matched common training excerpts, per-variant983040 nominaltoken ceiling,60min aggregate ceiling, prior mb4 VRAM/rate explicitly separated from forecasts; zero/step15/step30/export and same-byte original/zero/final evaluation. Outstanding dataset/pin/zero-export preparation is explicit. Future launch requires fresh GPU ownership/admission; idle snapshot is not a lease. No compute queued/launched.
