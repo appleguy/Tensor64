@@ -584,6 +584,10 @@ def main() -> None:
     ap.add_argument("--kd-record", type=Path, default=None,
                     help="Record-only mode: replay the training sampler for --steps x --grad-accum micro-batches, save the input windows "
                          "(uint16) + per-micro hashes to this dir for kd_cache_v1.py, run no model step, and exit")
+    ap.add_argument("--finite-guard", choices=("off", "count", "abort"), default="count",
+                    help="Per-micro-batch loss and per-step grad-norm finiteness tripwire, accumulated on the device (no extra sync) and "
+                         "logged as nonfinite_total (cumulative across resumes via the checkpoint); 'abort' raises at the next log step if any "
+                         "non-finite value was seen (rank 0 only under DDP)")
     ap.add_argument("--window-replay", type=Path, default=None,
                     help="Corpus-free training: replay the windows recorded by --kd-record (x.npy/y.npy/left.npy) and val.npz from --val-record in this dir; "
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
@@ -954,6 +958,8 @@ def main() -> None:
               f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
 
     start_step, tokens_seen = 0, 0
+    nf_base = 0
+    nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
     if latest.exists() and not args.no_resume:
         # Restore into the existing model/optimizer without a second GPU model.
@@ -980,6 +986,7 @@ def main() -> None:
             sampler.set_state(ck["sampler_state"])
             torch.set_rng_state(ck["torch_rng"].cpu())
         start_step, tokens_seen = ck["step"], ck["tokens_seen"]
+        nf_base = int(ck.get("nonfinite_total", 0))
         if is_main:
             print(f"[*] Resumed from {latest} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
@@ -992,6 +999,7 @@ def main() -> None:
             "arch_config": run_meta["arch_config"],
             "qat_enabled": model.qat_enabled,
             "model_state_dict": model.state_dict(),
+            "nonfinite_total": nf_base + int(nf_dev.item()),
         }
         if is_distributed:
             d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
@@ -1116,6 +1124,8 @@ def main() -> None:
                 with bf16_autocast(device):
                     logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                if args.finite_guard != "off":
+                    nf_dev += (~torch.isfinite(nll.detach())).long()
                 if kd_cache is not None:
                     kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
                     kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
@@ -1132,6 +1142,8 @@ def main() -> None:
                     if parameter.grad is not None:
                         parameter.grad.mul_(factor)
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        if args.finite_guard != "off":
+            nf_dev += (~torch.isfinite(gnorm.detach())).long()
         opt.step()
         if prof is not None:
             prof.stop(step)
@@ -1150,6 +1162,7 @@ def main() -> None:
                 "aux": round(float(aux), 4),
                 "lr": lr,
                 "grad_norm": round(float(gnorm), 3),
+                **({"nonfinite_total": nf_base + int(nf_dev.item())} if args.finite_guard != "off" else {}),
                 "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
                 **({"elapsed_s": el} if args.step_timing else {}),
                 "tokens_seen": tokens_seen,
@@ -1159,6 +1172,8 @@ def main() -> None:
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
                 **{k: round(v, 4) for k, v in model.stats_for_log().items()},
             }
+        if rec is not None and args.finite_guard == "abort" and rec.get("nonfinite_total", 0) > 0:
+            raise FloatingPointError(f"non-finite loss or grad-norm seen (total {rec['nonfinite_total']}) by step {done}: aborting (--finite-guard abort)")
         if is_main and (done % args.val_every == 0 or done == args.steps):
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
             rec.update(validate(model, sampler, device, args.val_seqs, 16))
