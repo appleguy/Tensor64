@@ -1,0 +1,2185 @@
+{
+  "schema": "tensor64-pipe-wp3a-inventory-v1",
+  "scope": "Successful CPU asoft path in the captured attention() function: TICK start clock read, stage entry/setup, per-head score/max scan, exp and sum, normalization, probability quantization, 8-head loop, sync_out, stage-end hook, end clock read and tick update. Cold failure/empty-context paths are excluded.",
+  "source": "fv3_r1 staged e2e_core.c SHA-256 115e42fe56eabe46504d84e4a7f33f351c25f74f7abeb6ee0fa681845fe9a842; source_ref 8e73370; benchmark source lines 187-270; E_NH=8, E_CTX=128; groups=5, layers/group=2, loops/group=2 =\u003e 20 attention calls per decoded token.",
+  "binary": "fv3_r1 x5v6_g5l2.elf SHA-256 8f292f30fb516eb9de8b916a09cffdb60159645607fd356fb3dfe4f794b12b2f; ROM SHA-256 7bbe398a7add1fc35c4b02d46881226b5445a30b27447383d6d54a6b6b8c1b9e; compiled -O2 -fno-fast-math -ffp-contract=off; toolchain binutils 2.45.",
+  "clock": "ANALYTIC: nominal VR4300 CPU clock 93.75 MHz. FV3 stage anchor 82.043 ms is MEASURED-PHYS; its conversion is from the review table, not inferred from instruction counts.",
+  "latency_reference": "ANALYTIC from NEC VR4300/VR4305/VR4310 User's Manual, 7th ed. (2000): §4.6.5 p. 109 one-cycle immediate load-use interlock; §7.5.6 pp. 230-233 LWC1/LDC1 one-cycle base plus optional immediate-use interlock (Table 7-13 2/1), SWC1 1, ADD.S/SUB.S 3, MUL.S 5, DIV.S 29, dependent-result latency adds one, unlisted CPU/FPU latency 1 PClock. FPU effective latency shortening and exception/data paths vary. Cache/DMA/queue costs UNKNOWN; data-cache busy behavior §4.6.6-4.6.7 pp. 110-111.",
+  "blocks": [
+    {
+      "start": "0x8001d37c",
+      "end": "0x8001d3b0",
+      "instruction_count": 14,
+      "mix": {
+        "load": 4,
+        "store": 4,
+        "int": 5,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d62c",
+        "0x8001d3b4"
+      ],
+      "trip_count": "head completion; 8 heads per attention call",
+      "dependencies": [
+        "head counter -\u003e 8-head loop; sync_out and stage instrumentation costs: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603324,
+          "opcode": "lw",
+          "text": "a0,544(sp)"
+        },
+        {
+          "address": 2147603328,
+          "opcode": "lw",
+          "text": "v0,556(sp)"
+        },
+        {
+          "address": 2147603332,
+          "opcode": "addiu",
+          "text": "a0,a0,256"
+        },
+        {
+          "address": 2147603336,
+          "opcode": "sw",
+          "text": "a0,544(sp)"
+        },
+        {
+          "address": 2147603340,
+          "opcode": "lw",
+          "text": "a0,552(sp)"
+        },
+        {
+          "address": 2147603344,
+          "opcode": "addiu",
+          "text": "v1,v0,1"
+        },
+        {
+          "address": 2147603348,
+          "opcode": "addiu",
+          "text": "a0,a0,4"
+        },
+        {
+          "address": 2147603352,
+          "opcode": "sw",
+          "text": "a0,552(sp)"
+        },
+        {
+          "address": 2147603356,
+          "opcode": "lw",
+          "text": "a0,560(sp)"
+        },
+        {
+          "address": 2147603360,
+          "opcode": "li",
+          "text": "v0,8"
+        },
+        {
+          "address": 2147603364,
+          "opcode": "addiu",
+          "text": "a0,a0,512"
+        },
+        {
+          "address": 2147603368,
+          "opcode": "sw",
+          "text": "v1,556(sp)"
+        },
+        {
+          "address": 2147603372,
+          "opcode": "bne",
+          "text": "v1,v0,8001d62c \u003cattention+0x62c\u003e"
+        },
+        {
+          "address": 2147603376,
+          "opcode": "sw",
+          "text": "a0,560(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d3b4",
+      "end": "0x8001d3c8",
+      "instruction_count": 6,
+      "mix": {
+        "load": 2,
+        "store": 0,
+        "int": 3,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d3e0",
+        "0x8001d3cc"
+      ],
+      "trip_count": "once after 8 heads; sync_out and asoft stage-end hook",
+      "dependencies": [
+        "head counter -\u003e 8-head loop; sync_out and stage instrumentation costs: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603380,
+          "opcode": "lw",
+          "text": "v0,736(sp)"
+        },
+        {
+          "address": 2147603384,
+          "opcode": "lui",
+          "text": "s1,0x1"
+        },
+        {
+          "address": 2147603388,
+          "opcode": "lw",
+          "text": "v0,16(v0)"
+        },
+        {
+          "address": 2147603392,
+          "opcode": "addiu",
+          "text": "s1,s1,30464"
+        },
+        {
+          "address": 2147603396,
+          "opcode": "beqz",
+          "text": "v0,8001d3e0 \u003cattention+0x3e0\u003e"
+        },
+        {
+          "address": 2147603400,
+          "opcode": "addu",
+          "text": "s1,s5,s1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d3cc",
+      "end": "0x8001d3dc",
+      "instruction_count": 5,
+      "mix": {
+        "load": 2,
+        "store": 0,
+        "int": 2,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d3e0"
+      ],
+      "trip_count": "once after 8 heads; sync_out and asoft stage-end hook",
+      "dependencies": [
+        "head counter -\u003e 8-head loop; sync_out and stage instrumentation costs: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603404,
+          "opcode": "lw",
+          "text": "v1,736(sp)"
+        },
+        {
+          "address": 2147603408,
+          "opcode": "li",
+          "text": "a2,2048"
+        },
+        {
+          "address": 2147603412,
+          "opcode": "lw",
+          "text": "a0,0(v1)"
+        },
+        {
+          "address": 2147603416,
+          "opcode": "jalr",
+          "text": "v0"
+        },
+        {
+          "address": 2147603420,
+          "opcode": "move",
+          "text": "a1,s1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d3e0",
+      "end": "0x8001d3e8",
+      "instruction_count": 3,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d3ec"
+      ],
+      "trip_count": "once after 8 heads; sync_out and asoft stage-end hook",
+      "dependencies": [
+        "LW stage-hook pointer -\u003e BEQZ immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; callback cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603424,
+          "opcode": "lw",
+          "text": "v0,-32100(gp)"
+        },
+        {
+          "address": 2147603428,
+          "opcode": "beqz",
+          "text": "v0,8001d924 \u003cattention+0x924\u003e"
+        },
+        {
+          "address": 2147603432,
+          "opcode": "move",
+          "text": "a1,zero"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d3ec",
+      "end": "0x8001d3f0",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d3f4"
+      ],
+      "trip_count": "once after 8 heads; sync_out and asoft stage-end hook",
+      "dependencies": [
+        "head counter -\u003e 8-head loop; sync_out and stage instrumentation costs: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603436,
+          "opcode": "jalr",
+          "text": "v0"
+        },
+        {
+          "address": 2147603440,
+          "opcode": "li",
+          "text": "a0,9"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d3f4",
+      "end": "0x8001d404",
+      "instruction_count": 5,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 3,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d408"
+      ],
+      "trip_count": "once after 8 heads; TICK end clock read/tick update if clock is non-null",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; end-start delta/ticks update; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603444,
+          "opcode": "lui",
+          "text": "v0,0x7"
+        },
+        {
+          "address": 2147603448,
+          "opcode": "addu",
+          "text": "v0,s5,v0"
+        },
+        {
+          "address": 2147603452,
+          "opcode": "lw",
+          "text": "v0,-3548(v0)"
+        },
+        {
+          "address": 2147603456,
+          "opcode": "beqzl",
+          "text": "v0,8001d448 \u003cattention+0x448\u003e"
+        },
+        {
+          "address": 2147603460,
+          "opcode": "move",
+          "text": "s2,zero"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d408",
+      "end": "0x8001d40c",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d410"
+      ],
+      "trip_count": "once after 8 heads; TICK end clock read/tick update if clock is non-null",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; end-start delta/ticks update; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603464,
+          "opcode": "jalr",
+          "text": "v0"
+        },
+        {
+          "address": 2147603468,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d410",
+      "end": "0x8001d438",
+      "instruction_count": 11,
+      "mix": {
+        "load": 3,
+        "store": 1,
+        "int": 6,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d43c"
+      ],
+      "trip_count": "once after 8 heads; TICK end clock read/tick update if clock is non-null",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; end-start delta/ticks update; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603472,
+          "opcode": "lw",
+          "text": "a1,564(sp)"
+        },
+        {
+          "address": 2147603476,
+          "opcode": "lui",
+          "text": "v1,0x7"
+        },
+        {
+          "address": 2147603480,
+          "opcode": "addu",
+          "text": "v1,s5,v1"
+        },
+        {
+          "address": 2147603484,
+          "opcode": "subu",
+          "text": "v0,v0,a1"
+        },
+        {
+          "address": 2147603488,
+          "opcode": "ld",
+          "text": "a0,-3472(v1)"
+        },
+        {
+          "address": 2147603492,
+          "opcode": "dsll32",
+          "text": "v0,v0,0x0"
+        },
+        {
+          "address": 2147603496,
+          "opcode": "dsrl32",
+          "text": "v0,v0,0x0"
+        },
+        {
+          "address": 2147603500,
+          "opcode": "lw",
+          "text": "a1,-3548(v1)"
+        },
+        {
+          "address": 2147603504,
+          "opcode": "daddu",
+          "text": "a0,a0,v0"
+        },
+        {
+          "address": 2147603508,
+          "opcode": "beqz",
+          "text": "a1,8001d91c \u003cattention+0x91c\u003e"
+        },
+        {
+          "address": 2147603512,
+          "opcode": "sd",
+          "text": "a0,-3472(v1)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d43c",
+      "end": "0x8001d440",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d444"
+      ],
+      "trip_count": "once after 8 heads; TICK end clock read/tick update if clock is non-null",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; end-start delta/ticks update; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603516,
+          "opcode": "jalr",
+          "text": "a1"
+        },
+        {
+          "address": 2147603520,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d444",
+      "end": "0x8001d444",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once after 8 heads; TICK end clock read/tick update if clock is non-null",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; end-start delta/ticks update; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603524,
+          "opcode": "move",
+          "text": "s2,v0"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5ac",
+      "end": "0x8001d5b4",
+      "instruction_count": 3,
+      "mix": {
+        "load": 1,
+        "store": 1,
+        "int": 0,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d5c4",
+        "0x8001d5b8"
+      ],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603884,
+          "opcode": "lw",
+          "text": "v0,-3548(s3)"
+        },
+        {
+          "address": 2147603888,
+          "opcode": "beqzl",
+          "text": "v0,8001d5c4 \u003cattention+0x5c4\u003e"
+        },
+        {
+          "address": 2147603892,
+          "opcode": "sw",
+          "text": "zero,564(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5b8",
+      "end": "0x8001d5bc",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d5c0"
+      ],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603896,
+          "opcode": "jalr",
+          "text": "v0"
+        },
+        {
+          "address": 2147603900,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5c0",
+      "end": "0x8001d5c0",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 1,
+        "int": 0,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "LW clock pointer -\u003e BEQZL immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; clock routine/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603904,
+          "opcode": "sw",
+          "text": "v0,564(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5c4",
+      "end": "0x8001d5d0",
+      "instruction_count": 4,
+      "mix": {
+        "load": 2,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d5e0",
+        "0x8001d5d4"
+      ],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "LW stage-hook pointer -\u003e BEQZ immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; callback/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603908,
+          "opcode": "lw",
+          "text": "v1,556(sp)"
+        },
+        {
+          "address": 2147603912,
+          "opcode": "lw",
+          "text": "v0,-32100(gp)"
+        },
+        {
+          "address": 2147603916,
+          "opcode": "beqz",
+          "text": "v0,8001d5e0 \u003cattention+0x5e0\u003e"
+        },
+        {
+          "address": 2147603920,
+          "opcode": "addiu",
+          "text": "s6,v1,1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5d4",
+      "end": "0x8001d5dc",
+      "instruction_count": 3,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 2,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d5e0"
+      ],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "LW stage-hook pointer -\u003e BEQZ immediately consumes load result; one-cycle LDI per VR4300 §4.6.5 p. 109; callback/cache-miss cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603924,
+          "opcode": "li",
+          "text": "a1,1"
+        },
+        {
+          "address": 2147603928,
+          "opcode": "jalr",
+          "text": "v0"
+        },
+        {
+          "address": 2147603932,
+          "opcode": "li",
+          "text": "a0,9"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d5e0",
+      "end": "0x8001d628",
+      "instruction_count": 19,
+      "mix": {
+        "load": 5,
+        "store": 5,
+        "int": 9,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once per attention call; asoft stage entry/setup",
+      "dependencies": [
+        "per-head scratch initialization and setup; memset call cost: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147603936,
+          "opcode": "lw",
+          "text": "v0,556(sp)"
+        },
+        {
+          "address": 2147603940,
+          "opcode": "lui",
+          "text": "s3,0x1"
+        },
+        {
+          "address": 2147603944,
+          "opcode": "sll",
+          "text": "v1,v0,0x2"
+        },
+        {
+          "address": 2147603948,
+          "opcode": "lui",
+          "text": "v0,0x6"
+        },
+        {
+          "address": 2147603952,
+          "opcode": "ori",
+          "text": "v0,v0,0xca20"
+        },
+        {
+          "address": 2147603956,
+          "opcode": "sw",
+          "text": "v0,576(sp)"
+        },
+        {
+          "address": 2147603960,
+          "opcode": "lw",
+          "text": "v0,744(sp)"
+        },
+        {
+          "address": 2147603964,
+          "opcode": "addiu",
+          "text": "s3,s3,32576"
+        },
+        {
+          "address": 2147603968,
+          "opcode": "sll",
+          "text": "v0,v0,0x1"
+        },
+        {
+          "address": 2147603972,
+          "opcode": "sw",
+          "text": "v0,568(sp)"
+        },
+        {
+          "address": 2147603976,
+          "opcode": "addiu",
+          "text": "s2,sp,36"
+        },
+        {
+          "address": 2147603980,
+          "opcode": "addu",
+          "text": "v0,s5,s3"
+        },
+        {
+          "address": 2147603984,
+          "opcode": "lwc1",
+          "text": "$f27,-32664(gp)"
+        },
+        {
+          "address": 2147603988,
+          "opcode": "lwc1",
+          "text": "$f21,-32644(gp)"
+        },
+        {
+          "address": 2147603992,
+          "opcode": "lwc1",
+          "text": "$f24,-32640(gp)"
+        },
+        {
+          "address": 2147603996,
+          "opcode": "sw",
+          "text": "v1,572(sp)"
+        },
+        {
+          "address": 2147604000,
+          "opcode": "sw",
+          "text": "v0,560(sp)"
+        },
+        {
+          "address": 2147604004,
+          "opcode": "addu",
+          "text": "s2,s2,v1"
+        },
+        {
+          "address": 2147604008,
+          "opcode": "sw",
+          "text": "zero,556(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d62c",
+      "end": "0x8001d638",
+      "instruction_count": 4,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 3,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d63c"
+      ],
+      "trip_count": "once per head; scratch clear and score-loop setup",
+      "dependencies": [
+        "per-head scratch initialization and setup; memset call cost: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604012,
+          "opcode": "li",
+          "text": "a2,512"
+        },
+        {
+          "address": 2147604016,
+          "opcode": "li",
+          "text": "a1,254"
+        },
+        {
+          "address": 2147604020,
+          "opcode": "jal",
+          "text": "80007fa0 \u003cmemset\u003e"
+        },
+        {
+          "address": 2147604024,
+          "opcode": "addiu",
+          "text": "a0,sp,32"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d63c",
+      "end": "0x8001d640",
+      "instruction_count": 2,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 0,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d644"
+      ],
+      "trip_count": "once per head; scratch clear and score-loop setup",
+      "dependencies": [
+        "per-head scratch initialization and setup; memset call cost: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604028,
+          "opcode": "beqz",
+          "text": "s6,8001d8c0 \u003cattention+0x8c0\u003e"
+        },
+        {
+          "address": 2147604032,
+          "opcode": "lw",
+          "text": "v0,556(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d644",
+      "end": "0x8001d694",
+      "instruction_count": 21,
+      "mix": {
+        "load": 7,
+        "store": 0,
+        "int": 13,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once per head; scratch clear and score-loop setup",
+      "dependencies": [
+        "per-head scratch initialization and setup; memset call cost: UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604036,
+          "opcode": "lw",
+          "text": "a0,576(sp)"
+        },
+        {
+          "address": 2147604040,
+          "opcode": "srl",
+          "text": "v1,v0,0x2"
+        },
+        {
+          "address": 2147604044,
+          "opcode": "lw",
+          "text": "v0,568(sp)"
+        },
+        {
+          "address": 2147604048,
+          "opcode": "lwc1",
+          "text": "$f3,-32652(gp)"
+        },
+        {
+          "address": 2147604052,
+          "opcode": "addu",
+          "text": "v1,v1,v0"
+        },
+        {
+          "address": 2147604056,
+          "opcode": "lui",
+          "text": "v0,0x6"
+        },
+        {
+          "address": 2147604060,
+          "opcode": "sll",
+          "text": "v1,v1,0x9"
+        },
+        {
+          "address": 2147604064,
+          "opcode": "ori",
+          "text": "v0,v0,0xa220"
+        },
+        {
+          "address": 2147604068,
+          "opcode": "addu",
+          "text": "v0,v1,v0"
+        },
+        {
+          "address": 2147604072,
+          "opcode": "addu",
+          "text": "v1,v1,a0"
+        },
+        {
+          "address": 2147604076,
+          "opcode": "lw",
+          "text": "a0,572(sp)"
+        },
+        {
+          "address": 2147604080,
+          "opcode": "addu",
+          "text": "v0,s5,v0"
+        },
+        {
+          "address": 2147604084,
+          "opcode": "addiu",
+          "text": "a1,a0,4"
+        },
+        {
+          "address": 2147604088,
+          "opcode": "lw",
+          "text": "a0,552(sp)"
+        },
+        {
+          "address": 2147604092,
+          "opcode": "addu",
+          "text": "s1,s5,v1"
+        },
+        {
+          "address": 2147604096,
+          "opcode": "lw",
+          "text": "v1,560(sp)"
+        },
+        {
+          "address": 2147604100,
+          "opcode": "lwc1",
+          "text": "$f4,0(a0)"
+        },
+        {
+          "address": 2147604104,
+          "opcode": "addu",
+          "text": "a1,a1,v0"
+        },
+        {
+          "address": 2147604108,
+          "opcode": "addiu",
+          "text": "a0,sp,32"
+        },
+        {
+          "address": 2147604112,
+          "opcode": "mov.s",
+          "text": "$f1,$f27"
+        },
+        {
+          "address": 2147604116,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d698",
+      "end": "0x8001d6d0",
+      "instruction_count": 15,
+      "mix": {
+        "load": 2,
+        "store": 1,
+        "int": 5,
+        "fpu": 6,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d6d8",
+        "0x8001d6d4"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); max/score scan",
+      "dependencies": [
+        "int32 dot -\u003e CVT.S.W -\u003e MUL.S(qscale) -\u003e MUL.S(key scale) -\u003e MUL.S(0.125); score -\u003e C.LT.S/max recurrence",
+        "LWC1 f0/f2 have an independent load/convert between load and use; no immediate load-use pair in this loop; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604120,
+          "opcode": "lwc1",
+          "text": "$f0,0(v1)"
+        },
+        {
+          "address": 2147604124,
+          "opcode": "lwc1",
+          "text": "$f2,0(v0)"
+        },
+        {
+          "address": 2147604128,
+          "opcode": "cvt.s.w",
+          "text": "$f0,$f0"
+        },
+        {
+          "address": 2147604132,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f4"
+        },
+        {
+          "address": 2147604136,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604140,
+          "opcode": "addiu",
+          "text": "v0,v0,4"
+        },
+        {
+          "address": 2147604144,
+          "opcode": "addiu",
+          "text": "v1,v1,4"
+        },
+        {
+          "address": 2147604148,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604152,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604156,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f3"
+        },
+        {
+          "address": 2147604160,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604164,
+          "opcode": "c.lt.s",
+          "text": "$f1,$f0"
+        },
+        {
+          "address": 2147604168,
+          "opcode": "mov.s",
+          "text": "$f26,$f0"
+        },
+        {
+          "address": 2147604172,
+          "opcode": "bc1t",
+          "text": "8001d6d8 \u003cattention+0x6d8\u003e"
+        },
+        {
+          "address": 2147604176,
+          "opcode": "swc1",
+          "text": "$f0,0(a0)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d6d4",
+      "end": "0x8001d6d4",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 0,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); max/score scan",
+      "dependencies": [
+        "int32 dot -\u003e CVT.S.W -\u003e MUL.S(qscale) -\u003e MUL.S(key scale) -\u003e MUL.S(0.125); score -\u003e C.LT.S/max recurrence",
+        "LWC1 f0/f2 have an independent load/convert between load and use; no immediate load-use pair in this loop; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604180,
+          "opcode": "mov.s",
+          "text": "$f26,$f1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d6d8",
+      "end": "0x8001d6e0",
+      "instruction_count": 3,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 1,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d698",
+        "0x8001d6e4"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); max/score scan",
+      "dependencies": [
+        "int32 dot -\u003e CVT.S.W -\u003e MUL.S(qscale) -\u003e MUL.S(key scale) -\u003e MUL.S(0.125); score -\u003e C.LT.S/max recurrence",
+        "LWC1 f0/f2 have an independent load/convert between load and use; no immediate load-use pair in this loop; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604184,
+          "opcode": "mov.s",
+          "text": "$f1,$f26"
+        },
+        {
+          "address": 2147604188,
+          "opcode": "bne",
+          "text": "v0,a1,8001d698 \u003cattention+0x698\u003e"
+        },
+        {
+          "address": 2147604192,
+          "opcode": "addiu",
+          "text": "a0,a0,4"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d6e4",
+      "end": "0x8001d6f4",
+      "instruction_count": 5,
+      "mix": {
+        "load": 3,
+        "store": 0,
+        "int": 1,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); max/score scan",
+      "dependencies": [
+        "int32 dot -\u003e CVT.S.W -\u003e MUL.S(qscale) -\u003e MUL.S(key scale) -\u003e MUL.S(0.125); score -\u003e C.LT.S/max recurrence",
+        "LWC1 f0/f2 have an independent load/convert between load and use; no immediate load-use pair in this loop; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604196,
+          "opcode": "mtc1",
+          "text": "zero,$f25"
+        },
+        {
+          "address": 2147604200,
+          "opcode": "lwc1",
+          "text": "$f20,-32648(gp)"
+        },
+        {
+          "address": 2147604204,
+          "opcode": "lwc1",
+          "text": "$f23,-32636(gp)"
+        },
+        {
+          "address": 2147604208,
+          "opcode": "lwc1",
+          "text": "$f22,-32632(gp)"
+        },
+        {
+          "address": 2147604212,
+          "opcode": "addiu",
+          "text": "s3,sp,32"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d6f8",
+      "end": "0x8001d710",
+      "instruction_count": 7,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 2,
+        "fpu": 3,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d7d8",
+        "0x8001d714"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604216,
+          "opcode": "lwc1",
+          "text": "$f1,0(s3)"
+        },
+        {
+          "address": 2147604220,
+          "opcode": "mtc1",
+          "text": "zero,$f0"
+        },
+        {
+          "address": 2147604224,
+          "opcode": "sub.s",
+          "text": "$f1,$f1,$f26"
+        },
+        {
+          "address": 2147604228,
+          "opcode": "c.lt.s",
+          "text": "$f1,$f20"
+        },
+        {
+          "address": 2147604232,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604236,
+          "opcode": "bc1tl",
+          "text": "8001d7d8 \u003cattention+0x7d8\u003e"
+        },
+        {
+          "address": 2147604240,
+          "opcode": "addiu",
+          "text": "s3,s3,4"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d714",
+      "end": "0x8001d720",
+      "instruction_count": 4,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 2,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d728",
+        "0x8001d724"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604244,
+          "opcode": "c.lt.s",
+          "text": "$f21,$f1"
+        },
+        {
+          "address": 2147604248,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604252,
+          "opcode": "bc1t",
+          "text": "8001d728 \u003cattention+0x728\u003e"
+        },
+        {
+          "address": 2147604256,
+          "opcode": "mov.s",
+          "text": "$f12,$f21"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d724",
+      "end": "0x8001d724",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 0,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604260,
+          "opcode": "mov.s",
+          "text": "$f12,$f1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d728",
+      "end": "0x8001d734",
+      "instruction_count": 4,
+      "mix": {
+        "load": 0,
+        "store": 1,
+        "int": 1,
+        "fpu": 1,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d738"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604264,
+          "opcode": "mul.s",
+          "text": "$f12,$f12,$f24"
+        },
+        {
+          "address": 2147604268,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604272,
+          "opcode": "jal",
+          "text": "80000870 \u003clrintf\u003e"
+        },
+        {
+          "address": 2147604276,
+          "opcode": "swc1",
+          "text": "$f12,548(sp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d738",
+      "end": "0x8001d7d4",
+      "instruction_count": 40,
+      "mix": {
+        "load": 7,
+        "store": 0,
+        "int": 13,
+        "fpu": 20,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604280,
+          "opcode": "mtc1",
+          "text": "v0,$f0"
+        },
+        {
+          "address": 2147604284,
+          "opcode": "lwc1",
+          "text": "$f12,548(sp)"
+        },
+        {
+          "address": 2147604288,
+          "opcode": "cvt.s.w",
+          "text": "$f0,$f0"
+        },
+        {
+          "address": 2147604292,
+          "opcode": "sub.s",
+          "text": "$f12,$f12,$f0"
+        },
+        {
+          "address": 2147604296,
+          "opcode": "lwc1",
+          "text": "$f2,-32628(gp)"
+        },
+        {
+          "address": 2147604300,
+          "opcode": "lwc1",
+          "text": "$f1,-32608(gp)"
+        },
+        {
+          "address": 2147604304,
+          "opcode": "mul.s",
+          "text": "$f12,$f12,$f23"
+        },
+        {
+          "address": 2147604308,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604312,
+          "opcode": "addiu",
+          "text": "v0,v0,127"
+        },
+        {
+          "address": 2147604316,
+          "opcode": "sll",
+          "text": "v0,v0,0x17"
+        },
+        {
+          "address": 2147604320,
+          "opcode": "mul.s",
+          "text": "$f0,$f12,$f22"
+        },
+        {
+          "address": 2147604324,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604328,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604332,
+          "opcode": "lwc1",
+          "text": "$f2,-32624(gp)"
+        },
+        {
+          "address": 2147604336,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604340,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604344,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604348,
+          "opcode": "lwc1",
+          "text": "$f2,-32620(gp)"
+        },
+        {
+          "address": 2147604352,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604356,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604360,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604364,
+          "opcode": "lwc1",
+          "text": "$f2,-32616(gp)"
+        },
+        {
+          "address": 2147604368,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604372,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604376,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604380,
+          "opcode": "lwc1",
+          "text": "$f2,-32612(gp)"
+        },
+        {
+          "address": 2147604384,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604388,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604392,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604396,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604400,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604404,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f1"
+        },
+        {
+          "address": 2147604408,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f12"
+        },
+        {
+          "address": 2147604412,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604416,
+          "opcode": "add.s",
+          "text": "$f0,$f0,$f1"
+        },
+        {
+          "address": 2147604420,
+          "opcode": "mtc1",
+          "text": "v0,$f1"
+        },
+        {
+          "address": 2147604424,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604428,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f1"
+        },
+        {
+          "address": 2147604432,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604436,
+          "opcode": "addiu",
+          "text": "s3,s3,4"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d7d8",
+      "end": "0x8001d7e0",
+      "instruction_count": 3,
+      "mix": {
+        "load": 0,
+        "store": 1,
+        "int": 0,
+        "fpu": 1,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d6f8",
+        "0x8001d7e4"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); exp and running-sum loop",
+      "dependencies": [
+        "score - max -\u003e exp clamp/round -\u003e lrintf -\u003e range reduction -\u003e dependent MUL.S/ADD.S Horner chain -\u003e scale multiply -\u003e SWC1 -\u003e dependent running ADD.S",
+        "LWC1 input is followed by an independent instruction before use; lrintf body/call cost and branch data path UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604440,
+          "opcode": "swc1",
+          "text": "$f0,-4(s3)"
+        },
+        {
+          "address": 2147604444,
+          "opcode": "bne",
+          "text": "s2,s3,8001d6f8 \u003cattention+0x6f8\u003e"
+        },
+        {
+          "address": 2147604448,
+          "opcode": "add.s",
+          "text": "$f25,$f25,$f0"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d7e4",
+      "end": "0x8001d7ec",
+      "instruction_count": 3,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 2,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); normalize and max-weight loop",
+      "dependencies": [
+        "LWC1 probability -\u003e DIV.S(sum) -\u003e MUL.S(value) -\u003e C.LT.S/max recurrence; next loop iteration consumes prior max",
+        "LWC1 is followed by an independent load before the DIV.S use; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604452,
+          "opcode": "mtc1",
+          "text": "zero,$f1"
+        },
+        {
+          "address": 2147604456,
+          "opcode": "addiu",
+          "text": "v0,sp,32"
+        },
+        {
+          "address": 2147604460,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d7f0",
+      "end": "0x8001d818",
+      "instruction_count": 11,
+      "mix": {
+        "load": 2,
+        "store": 1,
+        "int": 3,
+        "fpu": 4,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d820",
+        "0x8001d81c"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); normalize and max-weight loop",
+      "dependencies": [
+        "LWC1 probability -\u003e DIV.S(sum) -\u003e MUL.S(value) -\u003e C.LT.S/max recurrence; next loop iteration consumes prior max",
+        "LWC1 is followed by an independent load before the DIV.S use; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604464,
+          "opcode": "lwc1",
+          "text": "$f0,0(v0)"
+        },
+        {
+          "address": 2147604468,
+          "opcode": "lwc1",
+          "text": "$f2,0(s1)"
+        },
+        {
+          "address": 2147604472,
+          "opcode": "div.s",
+          "text": "$f0,$f0,$f25"
+        },
+        {
+          "address": 2147604476,
+          "opcode": "addiu",
+          "text": "s1,s1,4"
+        },
+        {
+          "address": 2147604480,
+          "opcode": "addiu",
+          "text": "v0,v0,4"
+        },
+        {
+          "address": 2147604484,
+          "opcode": "mul.s",
+          "text": "$f0,$f0,$f2"
+        },
+        {
+          "address": 2147604488,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604492,
+          "opcode": "c.lt.s",
+          "text": "$f1,$f0"
+        },
+        {
+          "address": 2147604496,
+          "opcode": "swc1",
+          "text": "$f0,-4(v0)"
+        },
+        {
+          "address": 2147604500,
+          "opcode": "bc1t",
+          "text": "8001d820 \u003cattention+0x820\u003e"
+        },
+        {
+          "address": 2147604504,
+          "opcode": "mov.s",
+          "text": "$f20,$f0"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d81c",
+      "end": "0x8001d81c",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 0,
+        "fpu": 1,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); normalize and max-weight loop",
+      "dependencies": [
+        "LWC1 probability -\u003e DIV.S(sum) -\u003e MUL.S(value) -\u003e C.LT.S/max recurrence; next loop iteration consumes prior max",
+        "LWC1 is followed by an independent load before the DIV.S use; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604508,
+          "opcode": "mov.s",
+          "text": "$f20,$f1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d820",
+      "end": "0x8001d824",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 0,
+        "fpu": 1,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d7f0",
+        "0x8001d828"
+      ],
+      "trip_count": "per head; loop body/path: n = min(pos + 1, E_CTX); normalize and max-weight loop",
+      "dependencies": [
+        "LWC1 probability -\u003e DIV.S(sum) -\u003e MUL.S(value) -\u003e C.LT.S/max recurrence; next loop iteration consumes prior max",
+        "LWC1 is followed by an independent load before the DIV.S use; cache service UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604512,
+          "opcode": "bne",
+          "text": "s2,v0,8001d7f0 \u003cattention+0x7f0\u003e"
+        },
+        {
+          "address": 2147604516,
+          "opcode": "mov.s",
+          "text": "$f1,$f20"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d828",
+      "end": "0x8001d840",
+      "instruction_count": 7,
+      "mix": {
+        "load": 2,
+        "store": 0,
+        "int": 2,
+        "fpu": 2,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d848",
+        "0x8001d844"
+      ],
+      "trip_count": "once per head",
+      "dependencies": [
+        "max weight -\u003e DIV.S(32767) -\u003e compare/clamp -\u003e store scale"
+      ],
+      "instructions": [
+        {
+          "address": 2147604520,
+          "opcode": "lwc1",
+          "text": "$f0,-32604(gp)"
+        },
+        {
+          "address": 2147604524,
+          "opcode": "div.s",
+          "text": "$f20,$f20,$f0"
+        },
+        {
+          "address": 2147604528,
+          "opcode": "lwc1",
+          "text": "$f0,-32600(gp)"
+        },
+        {
+          "address": 2147604532,
+          "opcode": "c.lt.s",
+          "text": "$f20,$f0"
+        },
+        {
+          "address": 2147604536,
+          "opcode": "nop",
+          "text": ""
+        },
+        {
+          "address": 2147604540,
+          "opcode": "bc1t",
+          "text": "8001d848 \u003cattention+0x848\u003e"
+        },
+        {
+          "address": 2147604544,
+          "opcode": "li",
+          "text": "v0,1"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d844",
+      "end": "0x8001d844",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once per head",
+      "dependencies": [
+        "max weight -\u003e DIV.S(32767) -\u003e compare/clamp -\u003e store scale"
+      ],
+      "instructions": [
+        {
+          "address": 2147604548,
+          "opcode": "move",
+          "text": "v0,zero"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d848",
+      "end": "0x8001d848",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "once per head",
+      "dependencies": [
+        "max weight -\u003e DIV.S(32767) -\u003e compare/clamp -\u003e store scale"
+      ],
+      "instructions": [
+        {
+          "address": 2147604552,
+          "opcode": "andi",
+          "text": "v0,v0,0xff"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d84c",
+      "end": "0x8001d850",
+      "instruction_count": 2,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 0,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d854",
+        "0x8001d854"
+      ],
+      "trip_count": "once per head",
+      "dependencies": [
+        "max weight -\u003e DIV.S(32767) -\u003e compare/clamp -\u003e store scale"
+      ],
+      "instructions": [
+        {
+          "address": 2147604556,
+          "opcode": "bnezl",
+          "text": "v0,8001d854 \u003cattention+0x854\u003e"
+        },
+        {
+          "address": 2147604560,
+          "opcode": "lwc1",
+          "text": "$f20,-32600(gp)"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d854",
+      "end": "0x8001d870",
+      "instruction_count": 8,
+      "mix": {
+        "load": 2,
+        "store": 1,
+        "int": 4,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d88c",
+        "0x8001d874"
+      ],
+      "trip_count": "once per head",
+      "dependencies": [
+        "max weight -\u003e DIV.S(32767) -\u003e compare/clamp -\u003e store scale"
+      ],
+      "instructions": [
+        {
+          "address": 2147604564,
+          "opcode": "lw",
+          "text": "v0,552(sp)"
+        },
+        {
+          "address": 2147604568,
+          "opcode": "lw",
+          "text": "s8,544(sp)"
+        },
+        {
+          "address": 2147604572,
+          "opcode": "swc1",
+          "text": "$f20,32(v0)"
+        },
+        {
+          "address": 2147604576,
+          "opcode": "addiu",
+          "text": "s7,sp,32"
+        },
+        {
+          "address": 2147604580,
+          "opcode": "move",
+          "text": "s4,zero"
+        },
+        {
+          "address": 2147604584,
+          "opcode": "li",
+          "text": "s1,0x8000"
+        },
+        {
+          "address": 2147604588,
+          "opcode": "b",
+          "text": "8001d88c \u003cattention+0x88c\u003e"
+        },
+        {
+          "address": 2147604592,
+          "opcode": "li",
+          "text": "s3,128"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d874",
+      "end": "0x8001d874",
+      "instruction_count": 1,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 0
+      },
+      "successors": [],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604596,
+          "opcode": "nop",
+          "text": ""
+        }
+      ]
+    },
+    {
+      "start": "0x8001d878",
+      "end": "0x8001d888",
+      "instruction_count": 5,
+      "mix": {
+        "load": 0,
+        "store": 1,
+        "int": 3,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d37c",
+        "0x8001d88c"
+      ],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604600,
+          "opcode": "addiu",
+          "text": "s4,s4,1"
+        },
+        {
+          "address": 2147604604,
+          "opcode": "sh",
+          "text": "v0,0(s8)"
+        },
+        {
+          "address": 2147604608,
+          "opcode": "addiu",
+          "text": "s7,s7,4"
+        },
+        {
+          "address": 2147604612,
+          "opcode": "beq",
+          "text": "s4,s3,8001d37c \u003cattention+0x37c\u003e"
+        },
+        {
+          "address": 2147604616,
+          "opcode": "addiu",
+          "text": "s8,s8,2"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d88c",
+      "end": "0x8001d894",
+      "instruction_count": 3,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 2,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d878",
+        "0x8001d898"
+      ],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604620,
+          "opcode": "sltu",
+          "text": "a0,s4,s6"
+        },
+        {
+          "address": 2147604624,
+          "opcode": "beqz",
+          "text": "a0,8001d878 \u003cattention+0x878\u003e"
+        },
+        {
+          "address": 2147604628,
+          "opcode": "move",
+          "text": "v0,zero"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d898",
+      "end": "0x8001d8a0",
+      "instruction_count": 3,
+      "mix": {
+        "load": 1,
+        "store": 0,
+        "int": 0,
+        "fpu": 1,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d8a4"
+      ],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604632,
+          "opcode": "lwc1",
+          "text": "$f12,0(s7)"
+        },
+        {
+          "address": 2147604636,
+          "opcode": "jal",
+          "text": "80000870 \u003clrintf\u003e"
+        },
+        {
+          "address": 2147604640,
+          "opcode": "div.s",
+          "text": "$f12,$f12,$f20"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d8a4",
+      "end": "0x8001d8b4",
+      "instruction_count": 5,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 4,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d878",
+        "0x8001d8b8"
+      ],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604644,
+          "opcode": "nor",
+          "text": "a0,zero,v0"
+        },
+        {
+          "address": 2147604648,
+          "opcode": "slt",
+          "text": "t1,v0,s1"
+        },
+        {
+          "address": 2147604652,
+          "opcode": "sra",
+          "text": "a0,a0,0x1f"
+        },
+        {
+          "address": 2147604656,
+          "opcode": "bnez",
+          "text": "t1,8001d878 \u003cattention+0x878\u003e"
+        },
+        {
+          "address": 2147604660,
+          "opcode": "and",
+          "text": "v0,v0,a0"
+        }
+      ]
+    },
+    {
+      "start": "0x8001d8b8",
+      "end": "0x8001d8bc",
+      "instruction_count": 2,
+      "mix": {
+        "load": 0,
+        "store": 0,
+        "int": 1,
+        "fpu": 0,
+        "branch": 1
+      },
+      "successors": [
+        "0x8001d878"
+      ],
+      "trip_count": "per head: E_CTX = 128 output codes; valid divisions/calls for t \u003c n",
+      "dependencies": [
+        "probability -\u003e DIV.S(weight scale) -\u003e lrintf -\u003e integer clamp -\u003e SH",
+        "LWC1 argument is followed by JALR before delay-slot DIV.S; lrintf body/call cost, cache/writeback/sync_out cost UNKNOWN"
+      ],
+      "instructions": [
+        {
+          "address": 2147604664,
+          "opcode": "b",
+          "text": "8001d878 \u003cattention+0x878\u003e"
+        },
+        {
+          "address": 2147604668,
+          "opcode": "li",
+          "text": "v0,32767"
+        }
+      ]
+    }
+  ]
+}
