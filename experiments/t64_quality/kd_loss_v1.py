@@ -71,3 +71,24 @@ def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.
     if not bool(mask.any()):
         return lg.sum() * 0.0
     return per[mask].mean()
+
+
+def kd_mixed_loss(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.Tensor, tail: torch.Tensor,
+                  valid: torch.Tensor, lam: float):
+    """Per-labelled-position mixture for partially aligned teachers: loss_i = (1 - lam*m_i) * CE_i + lam*m_i * KD_i, averaged over ALL
+    labelled positions, m_i = valid_i & labelled_i. Unaligned/invalid positions are pure CE and effective KD strength does not
+    change with coverage (the global (1-lam)*CE + lam*mean(valid KD) form does both). Returns (loss, kd_mean_over_valid, mask_coverage)."""
+    lg = logits.float()
+    lse = torch.logsumexp(lg, dim=-1)
+    lab = y != -100
+    safe_y = torch.where(lab, y, torch.zeros_like(y))
+    ce = lse - lg.gather(-1, safe_y[..., None]).squeeze(-1)
+    got = lg.gather(-1, topi) - lse[..., None]
+    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
+    kd = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
+    m = (valid & lab).to(lg.dtype)
+    n = lab.sum().clamp(min=1).to(lg.dtype)
+    loss = ((((1.0 - lam * m) * ce + lam * m * kd) * lab.to(lg.dtype)).sum()) / n
+    nm = m.sum()
+    kd_mean = (kd * m).sum() / nm.clamp(min=1.0)
+    return loss, kd_mean, nm / n

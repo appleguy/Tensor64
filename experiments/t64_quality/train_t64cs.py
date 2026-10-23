@@ -595,6 +595,9 @@ def main() -> None:
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
     ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - resume step) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly")
+    ap.add_argument("--kd-semantics", choices=("global", "per-position"), default="global",
+                    help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
+                         "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
     ap.add_argument("--kd-lambda", type=float, default=0.5, help="loss = (1 - lambda) * CE + lambda * KD (with --kd-cache)")
     ap.add_argument("--rewarm-steps", type=int, default=0,
                     help="Multiply the LR by min(1, (step - resume_step + 1) / N) for the first N steps after a resume (default 0 = off)")
@@ -1134,8 +1137,13 @@ def main() -> None:
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
                     kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
-                    kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
-                    loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
+                    if args.kd_semantics == "per-position":
+                        from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
+                        mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, args.kd_lambda)
+                        loss = (mixed + args.aux_coef * aux) / eff_accum
+                    else:
+                        kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
+                        loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
                 else:
                     loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
@@ -1167,6 +1175,7 @@ def main() -> None:
                 "step": done,
                 "loss": round(nll.item(), 4),
                 **({"kd": round(kd.item(), 4)} if kd_cache is not None else {}),
+                **({"kd_mask_cov": round(float(kd_cov), 4)} if kd_cache is not None and args.kd_semantics == "per-position" else {}),
                 "aux": round(float(aux), 4),
                 "lr": lr,
                 "grad_norm": round(float(gnorm), 3),
