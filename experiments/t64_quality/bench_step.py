@@ -107,38 +107,9 @@ PRESET_BATCH: Dict[str, Tuple[int, int, int]] = {
     "cdb3_dense": (64, 256, 8),  # B=64, S=256, accum=8  -> 131,072 tok/step
 }
 
-ALL_OPT_FLAGS = (
-    "compile_model",
-    "compile_reduce_overhead",
-    "compile_max_autotune",
-    "cudagraph_step",
-    "adamw_capturable",
-    "defer_telemetry",
-    "jit_eltwise",
-    "sdpa_flash",
-    "sdpa_mem_efficient",
-    "sdpa_cudnn",
-    "sdpa_math",
-    "sdpa_enable_gqa",
-    "fused_ce_bf16",
-    "fused_ce_chunked",
-    "fused_ce_triton",
-    "liger_rms",
-    "liger_rope",
-    "liger_swiglu",
-    "liger_flce",
-    "cut_ce",
-    "torchao_qat",
-    "qat_fast",
-    "qat_loop_cache",
-    "engram_fast",
-    "engram_sparse_adam",
-    "moe_fast_compact",
-    "moe_grouped_mm",
-    "moe_triton",
-    "pack_projections",
-    "engram_defer_scatter", "engram_vector_hash", "engram_pack_projections", "pinned_prefetch",
-)
+from experiments.t64_quality.kernel_optimizations import MODEL_OPT_FLAGS
+
+ALL_OPT_FLAGS = tuple(sorted(MODEL_OPT_FLAGS | {"compile_model", "compile_reduce_overhead", "compile_max_autotune"}))
 
 
 def sync_device(device: torch.device) -> None:

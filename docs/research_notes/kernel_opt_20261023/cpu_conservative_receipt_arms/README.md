@@ -1,0 +1,1 @@
+Synthetic baseline/optimized A/B jobs and per-step results for cpu_conservative_receipt.json. Each arm runs in a separate process. No checkpoint or corpus inputs. See parent receipt for parity/provenance.

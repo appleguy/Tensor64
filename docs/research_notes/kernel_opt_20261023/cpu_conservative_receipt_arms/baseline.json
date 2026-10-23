@@ -1,0 +1,171 @@
+{
+  "state": "completed",
+  "job": {
+    "arm": "baseline",
+    "flags": [],
+    "arch": {
+      "vocab_size": 256,
+      "d_model": 64,
+      "n_heads": 4,
+      "n_kv_heads": 2,
+      "head_dim": 16,
+      "max_seq_len": 32,
+      "n_groups": 1,
+      "loops": 2,
+      "loops_per_group": [
+        2
+      ],
+      "n_physical_layers": 1,
+      "shared_ffn_hidden": 128,
+      "use_moe": true,
+      "num_experts": 4,
+      "expert_ffn_hidden": 128,
+      "top_k": 1,
+      "capacity_factor": 2.0,
+      "route_mode": "per_layer",
+      "moe_route_source": "prev_token_early",
+      "moe_telemetry": true,
+      "moe_top1_raw_gate": true,
+      "kv_share_loops": true,
+      "core_resident": false,
+      "use_engram": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 2,
+        "d_head": 16,
+        "rows": [
+          257,
+          263
+        ],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "device": "cpu",
+    "seed": 1997,
+    "steps": 3,
+    "warmup": 1,
+    "batch_size": 2,
+    "seq_len": 8,
+    "grad_accum": 2,
+    "qat": true,
+    "compile": "off",
+    "lr": 0.002,
+    "log_every": 2,
+    "cpu_threads": 2,
+    "result": "/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-zagent-trainopt-20261023/docs/research_notes/kernel_opt_20261023/cpu_conservative_receipt_arms/baseline.json"
+  },
+  "rows": [
+    {
+      "step": 1,
+      "warmup": true,
+      "nll": 5.575303077697754,
+      "loss": 5.587963104248047,
+      "finite_grad": true,
+      "seconds": 0.030129624999972293,
+      "tok_s": 1062.0776063435715,
+      "peak_memory_bytes": null
+    },
+    {
+      "step": 2,
+      "warmup": false,
+      "nll": 5.4899444580078125,
+      "loss": 5.502684593200684,
+      "finite_grad": true,
+      "seconds": 0.014445167000303627,
+      "tok_s": 2215.27380052632,
+      "peak_memory_bytes": null
+    },
+    {
+      "step": 3,
+      "warmup": false,
+      "nll": 5.5702409744262695,
+      "loss": 5.582335948944092,
+      "finite_grad": true,
+      "seconds": 0.015065708001202438,
+      "tok_s": 2124.0289535311576,
+      "peak_memory_bytes": null
+    },
+    {
+      "step": 4,
+      "warmup": false,
+      "nll": 5.60311222076416,
+      "loss": 5.616153240203857,
+      "finite_grad": true,
+      "seconds": 0.01706854200165253,
+      "tok_s": 1874.7939921817483,
+      "peak_memory_bytes": null
+    }
+  ],
+  "torch": "2.14.1",
+  "cuda_runtime": null,
+  "device_name": "cpu",
+  "capabilities": {
+    "triton": false,
+    "sdpa_gqa_api": true,
+    "grouped_mm_api": true
+  },
+  "tok_s": 2060.9961690480186,
+  "peak_memory_bytes": null,
+  "model_parameters": 177216,
+  "arch": {
+    "vocab_size": 256,
+    "d_model": 64,
+    "n_heads": 4,
+    "n_kv_heads": 2,
+    "head_dim": 16,
+    "max_seq_len": 32,
+    "rope_base": 10000.0,
+    "rms_norm_eps": 1e-06,
+    "n_physical_layers": 1,
+    "loops": 2,
+    "shared_ffn_hidden": 128,
+    "num_experts": 4,
+    "expert_ffn_hidden": 128,
+    "top_k": 1,
+    "capacity_factor": 2.0,
+    "engram_slots": 524287,
+    "engram_dim": 256,
+    "engram_after_step": 0,
+    "use_moe": true,
+    "use_engram": false,
+    "core_resident": false,
+    "n_groups": 1,
+    "route_mode": "per_layer",
+    "kv_share_loops": true,
+    "train_loops_min": 0,
+    "train_loops_mean": 0.0,
+    "loops_train_range": null,
+    "loops_train_dist": "uniform",
+    "loop_inject": false,
+    "loops_per_group": [
+      2
+    ],
+    "head_rank": null,
+    "engram_v2": {
+      "orders": [
+        2,
+        3
+      ],
+      "heads": 2,
+      "d_head": 16,
+      "rows": [
+        257,
+        263
+      ],
+      "table_bits": 4,
+      "seed": 0
+    },
+    "moe_route_source": "prev_token_early",
+    "moe_route_detach": true,
+    "moe_prev_passes": 3,
+    "moe_telemetry": true,
+    "moe_top1_raw_gate": true,
+    "moe_top1_st_gate": false,
+    "attn_headwise_gate": false
+  }
+}

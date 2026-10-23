@@ -1,0 +1,59 @@
+{
+  "arm": "baseline",
+  "flags": [],
+  "arch": {
+    "vocab_size": 256,
+    "d_model": 64,
+    "n_heads": 4,
+    "n_kv_heads": 2,
+    "head_dim": 16,
+    "max_seq_len": 32,
+    "n_groups": 1,
+    "loops": 2,
+    "loops_per_group": [
+      2
+    ],
+    "n_physical_layers": 1,
+    "shared_ffn_hidden": 128,
+    "use_moe": true,
+    "num_experts": 4,
+    "expert_ffn_hidden": 128,
+    "top_k": 1,
+    "capacity_factor": 2.0,
+    "route_mode": "per_layer",
+    "moe_route_source": "prev_token_early",
+    "moe_telemetry": true,
+    "moe_top1_raw_gate": true,
+    "kv_share_loops": true,
+    "core_resident": false,
+    "use_engram": false,
+    "engram_after_step": 0,
+    "engram_v2": {
+      "orders": [
+        2,
+        3
+      ],
+      "heads": 2,
+      "d_head": 16,
+      "rows": [
+        257,
+        263
+      ],
+      "table_bits": 4,
+      "seed": 0
+    }
+  },
+  "device": "cpu",
+  "seed": 1997,
+  "steps": 3,
+  "warmup": 1,
+  "batch_size": 2,
+  "seq_len": 8,
+  "grad_accum": 2,
+  "qat": true,
+  "compile": "off",
+  "lr": 0.002,
+  "log_every": 2,
+  "cpu_threads": 2,
+  "result": "/Volumes/NVM/AI_Agent_Runtime/worktrees/Tensor64-zagent-trainopt-20261023/docs/research_notes/kernel_opt_20261023/cpu_aggressive_receipt_arms/baseline.json"
+}

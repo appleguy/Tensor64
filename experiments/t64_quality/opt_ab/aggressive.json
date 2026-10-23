@@ -1,0 +1,18 @@
+{
+  "name": "aggressive",
+  "flags": ["defer_telemetry", "fused_ce_chunked", "moe_grouped_mm", "qat_fast", "qat_loop_cache", "engram_fast", "engram_vector_hash", "engram_pack_projections", "engram_defer_scatter", "pack_projections", "sdpa_enable_gqa", "sdpa_flash", "adamw_capturable", "pinned_prefetch"],
+  "compile": "off",
+  "status": "Every compatible CPU-verified family; CUDA paths and capturable checkpoint roundtrip remain unverified",
+  "alternatives": {
+    "engram_sparse_adam": "Alternative to engram_defer_scatter; do not combine",
+    "moe_fast_compact": "Alternative to moe_grouped_mm; covered by conservative",
+    "moe_triton": "Alternative to moe_grouped_mm; native library preferred first",
+    "fused_ce_triton": "Alternative to fused_ce_chunked; custom CUDA path needs separate quant/numerics checks",
+    "sdpa_math/sdpa_mem_efficient/sdpa_cudnn": "Alternative forced backends to sdpa_flash; never combine backend selectors"
+  },
+  "excluded": {
+    "fused_ce_bf16": "Changes CE precision, excluded until dedicated loss/gradient verification",
+    "compile": "Rejected with gradient-side-effect/QAT-cache flags",
+    "liger_flce/cut_ce": "Optional packages not installed or CPU-verified; no silent fallback evidence"
+  }
+}

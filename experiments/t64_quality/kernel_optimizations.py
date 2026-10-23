@@ -607,18 +607,6 @@ def apply_optimizations(
     if "defer_telemetry" in flag_set:
         model._defer_telemetry_opt = True
 
-    # 2. Liger-Kernel optional hooks (with fallback to Triton/PyTorch fused ops)
-    if any(f.startswith("liger_") for f in flag_set):
-        try:
-            if "liger_rms" in flag_set:
-                from liger_kernel.ops.rms_norm import LigerRMSNormFunction
-                M.RMSNorm.forward = lambda self, x: LigerRMSNormFunction.apply(x, self.weight, self.eps)
-            if "liger_swiglu" in flag_set:
-                from liger_kernel.ops.swiglu import LigerSiLUMulFunction
-                ctx["silu_mul_fn"] = LigerSiLUMulFunction.apply
-        except ImportError:
-            pass
-
     # 3. QAT fast fake-quantization (Triton on CUDA when qat_fast is set, permutation-free PyTorch fallback)
     fq_2d_fn = M.fake_quantize_tile_int4
     fq_3d_fn = H._fq_stacked
@@ -637,12 +625,11 @@ def apply_optimizations(
 
     # 4. Patch CoreBlock Shared FFN (loop cache + packed gate_up projection + Triton SwiGLU)
     if use_loop_cache or use_pack_proj or "qat_fast" in flag_set:
-        try:
+        def fused_swiglu_packed(gu: torch.Tensor) -> torch.Tensor:
+            g, u = gu.chunk(2, dim=-1)
+            return F.silu(g) * u
+        if "qat_fast" in flag_set:
             from experiments.t64_quality.triton_kernels_v1 import fused_swiglu_packed
-        except ImportError:
-            def fused_swiglu_packed(gu: torch.Tensor) -> torch.Tensor:
-                g, u = gu.chunk(2, dim=-1)
-                return F.silu(g) * u
         for blk in model.blocks:
             ffn = blk.shared_ffn
             if not hasattr(ffn, "_orig_forward"):
@@ -791,50 +778,16 @@ def apply_optimizations(
             eng._orig_forward = eng.forward
 
         def _eng_fwd(self_eng, x: torch.Tensor, input_ids: torch.Tensor, left_ctx=None, qat: bool = False):
-            try:
-                from experiments.t64_quality.triton_kernels_v1 import engram_v2_forward_fast
-                return engram_v2_forward_fast(
-                    self_eng,
-                    x,
-                    input_ids,
-                    left_ctx=left_ctx,
-                    qat=qat,
-                    use_inplace_grad=("engram_sparse_adam" in flag_set),
-                    use_fast_ops=("engram_fast" in flag_set),
-                    use_vector_hash=("engram_vector_hash" in flag_set or "engram_fast" in flag_set),
-                    use_pack_proj=("engram_pack_projections" in flag_set or "engram_fast" in flag_set),
-                    embedding_fn=deferred.embedding if deferred else None,
-                    defer_touched=False,
-                    fq_2d_fn=fq_2d_fn,
-                )
-            except ImportError:
-                from experiments.t64_quality.engram_v2 import engram_v2_indices, fake_quant_rows
-                idx = engram_v2_indices(
-                    input_ids, self_eng.orders, self_eng.heads, self_eng.rows, self_eng.sentinel, left_ctx, self_eng.seed
-                )
-                emb_fn = inplace_grad_embedding if ("engram_sparse_adam" in flag_set) else F.embedding
-                rows = []
-                flat = []
-                for o in range(len(self_eng.orders)):
-                    for k in range(self_eng.heads):
-                        flat.append(idx[o][k])
-                        r = emb_fn(idx[o][k], self_eng.tables[o * self_eng.heads + k])
-                        if qat and self_eng.table_bits < 16:
-                            r = fake_quant_rows(r, self_eng.table_bits)
-                        rows.append(r)
-                mem = torch.cat(rows, dim=-1)
-                q = fq_2d_fn if qat else (lambda w: w)
-                k_out = F.linear(mem, q(self_eng.k_proj.weight))
-                v_out = F.linear(mem, q(self_eng.v_proj.weight))
-                gate = torch.sigmoid((self_eng.h_norm(x) * self_eng.k_norm(k_out)).sum(-1, keepdim=True) * self_eng.scale)
-                collect = getattr(self_eng, "collect_stats", True)
-                if self_eng.training and (collect or not ("defer_telemetry" in flag_set or "engram_fast" in flag_set)):
-                    with torch.no_grad():
-                        for i, ix in enumerate(flat):
-                            getattr(self_eng, f"touched{i}")[ix.reshape(-1)] = True
-                if collect:
-                    self_eng._telemetry(gate)
-                return x + gate * v_out, gate.mean()
+            from experiments.t64_quality.triton_kernels_v1 import engram_v2_forward_fast
+            return engram_v2_forward_fast(
+                self_eng, x, input_ids, left_ctx=left_ctx, qat=qat,
+                use_inplace_grad=("engram_sparse_adam" in flag_set),
+                use_fast_ops=("engram_fast" in flag_set),
+                use_vector_hash=("engram_vector_hash" in flag_set or "engram_fast" in flag_set),
+                use_pack_proj=("engram_pack_projections" in flag_set or "engram_fast" in flag_set),
+                embedding_fn=deferred.embedding if deferred else None,
+                defer_touched=False, fq_2d_fn=fq_2d_fn,
+            )
 
         eng.forward = _eng_fwd.__get__(eng, type(eng))
 

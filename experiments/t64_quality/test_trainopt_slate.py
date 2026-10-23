@@ -1,5 +1,8 @@
 """CPU regression contracts for the post-audit optimization slate."""
 import copy
+from dataclasses import asdict
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -37,6 +40,23 @@ class TestAuditBlockers(unittest.TestCase):
 
 
 class TestSlateParity(unittest.TestCase):
+    def test_real_trainer_flags_flush_before_checkpoint(self):
+        from experiments.t64_quality import test_train_t64cs_accum_ramp_v1 as fixture
+        arch = asdict(_tiny_a2_cfg(n_groups=1, n_physical_layers=1, loops_per_group=(2,), moe_telemetry=False))
+        arch.pop("vocab_size"); arch.pop("max_seq_len")
+        common = ["--steps", "3", "--grad-accum", "2", "--log-every", "2", "--qat-start-frac", "0.0", "--moe-dispatch", "static"]
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(fixture, "ARCH", arch):
+            root = Path(temporary)
+            fixture.run(root, "reference", common)
+            fixture.run(root, "optimized", common + ["--engram-defer-scatter", "--pinned-prefetch", "--qat-loop-cache",
+                        "--engram-vector-hash", "--engram-pack-projections", "--moe-fast", "compact", "--pack-projections",
+                        "--defer-telemetry", "--fused-ce", "chunked"])
+            a = torch.load(root / "reference" / "latest.pt", weights_only=False)
+            b = torch.load(root / "optimized" / "latest.pt", weights_only=False)
+            self.assertEqual(a["step"], b["step"])
+            for name, parameter in a["model_state_dict"].items():
+                torch.testing.assert_close(parameter, b["model_state_dict"][name], atol=2e-5, rtol=2e-4, msg=name)
+
     def test_flags_reject_typos_conflicts_and_compile_caches(self):
         for flags in (["qat_fst"], ["engram_sparse_adam", "engram_defer_scatter"],
                       ["moe_fast_compact", "moe_grouped_mm"]):

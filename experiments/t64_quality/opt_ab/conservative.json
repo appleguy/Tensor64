@@ -1,0 +1,6 @@
+{
+  "name": "conservative",
+  "flags": ["defer_telemetry", "fused_ce_chunked", "moe_fast_compact", "engram_vector_hash", "engram_pack_projections", "pinned_prefetch"],
+  "compile": "off",
+  "status": "CPU loss/gradient/AdamW parity passed; CUDA verification required"
+}

@@ -600,8 +600,11 @@ def engram_v2_forward_fast(
     n_tables = len(eng.tables)
 
     gathered = [emb_fn(idx_all[i], eng.tables[i]) for i in range(n_tables)]
+    if qat and eng.table_bits < 16 and not use_fast_ops:
+        from experiments.t64_quality.engram_v2 import fake_quant_rows
+        gathered = [fake_quant_rows(row, eng.table_bits) for row in gathered]
     mem = torch.cat(gathered, dim=-1)
-    if qat and eng.table_bits < 16:
+    if qat and eng.table_bits < 16 and use_fast_ops:
         mem = _BatchFakeQuantRowsFn.apply(mem, eng.table_bits, eng.d_head)
 
     q = (fq_2d_fn or triton_fake_quant_tile_int4) if qat else (lambda w: w)
