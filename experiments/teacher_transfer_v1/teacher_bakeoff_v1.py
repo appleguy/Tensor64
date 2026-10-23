@@ -132,6 +132,7 @@ def main() -> None:
     ap.add_argument("--bos-token", default="<|endoftext|>")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--dtype", default="bf16", choices=["fp32", "bf16", "fp16"])
+    ap.add_argument("--quant", default="none", choices=["none", "nf4", "int8"], help="bitsandbytes weight quantization (CUDA)")
     ap.add_argument("--batch-size", type=int, default=1)
     ap.add_argument("--max-docs", type=int, default=0)
     ap.add_argument("--dump-topk", nargs=2, metavar=("K", "PATH"), help="write per-position top-K ids/log-probs npz")
@@ -154,14 +155,14 @@ def main() -> None:
             assert "".join(ws) == d
             windows += ws
         input_shas[Path(sp).name] = sha256_file(sp)
-    model = tb.load_hf_causal_lm(a.model_dir, a.dtype, a.device)
+    model = tb.load_hf_causal_lm(a.model_dir, a.dtype, a.device, a.quant)
     if str(a.device).startswith("cuda"):
         torch.cuda.reset_peak_memory_stats()
     k = int(a.dump_topk[0]) if a.dump_topk else 0
     per, timing = score(model, tok, windows, bos, a.device, a.batch_size, k)
     res = aggregate(per, windows)
     assert res["bytes_scored"] == sum(len(w.encode("utf-8")) for w in windows)
-    res.update(model_dir=a.model_dir, revision_hash=a.revision_hash, dtype=a.dtype, quant_note=a.quant_note,
+    res.update(model_dir=a.model_dir, revision_hash=a.revision_hash, dtype=a.dtype, quant=a.quant, quant_note=a.quant_note,
                device=a.device, batch_size=a.batch_size, tokenizer_sha256=sha256_file(tokpath), bos_token=a.bos_token,
                input_sha256=input_shas, forward_seconds=timing["forward_seconds"], tokens_fed=timing["tokens_fed"],
                prefill_logit_tokens_per_s=timing["tokens_fed"] / max(timing["forward_seconds"], 1e-9),

@@ -1,0 +1,19 @@
+{
+ "_note": "EXAMPLE for the WRX launch: edit set paths, model_dir paths and the revision_hash values you did not pin here (use the hash manifest). One attempt per model; failures are recorded and skipped. Run: python bakeoff_queue.py THIS.json --out-dir OUT",
+ "sets": ["FILL/fineweb_edu_eval_v1.first1024bytes.jsonl", "FILL/wikitext103_test_v1.first1024bytes.jsonl"],
+ "defaults": {"device": "cuda:0", "dtype": "bf16", "quant": "none", "bos_token": "<|endoftext|>", "dump_topk": 0},
+ "models": [
+  {"label": "q35_08b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.5-0.8B-Base", "revision_hash": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"},
+  {"label": "q35_2b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.5-2B-Base", "revision_hash": "FILL"},
+  {"label": "q35_4b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.5-4B-Base", "revision_hash": "FILL (starts 1001bb4d)"},
+  {"label": "q35_9b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.5-9B-Base", "revision_hash": "FILL (starts 68c46c4b)"},
+  {"label": "q35_35b_a3b_nf4", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.5-35B-A3B-Base", "revision_hash": "FILL (starts 0f081307)", "quant": "nf4"},
+  {"label": "gemma4_26b_a4b_nf4", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/gemma-4-26B-A4B", "revision_hash": "24548b62aa021d562695c04aaf7758a1ea47990b", "quant": "nf4", "bos_token": "<bos>"},
+  {"label": "gemma4_e4b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/gemma-4-E4B", "revision_hash": "411aa17b749aa952df1359d2dcea73917a544d9a", "bos_token": "<bos>"},
+  {"label": "gemma4_12b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/gemma-4-12B", "revision_hash": "023679ed352de9bb66cc873c9009ce3482585c08", "bos_token": "<bos>"},
+  {"label": "gemma4_31b_nf4", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/gemma-4-31B", "revision_hash": "5bbc2fb1c1b2c611d06e3d9f23c170ba21659d89", "quant": "nf4", "bos_token": "<bos>"},
+  {"label": "granite41_8b", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/granite-4.1-8b-base", "revision_hash": "cbc32f94fbf8179ca4b22b664831f6a73965bb16", "bos_token": "<|end_of_text|>"},
+  {"label": "granite41_30b_nf4", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/granite-4.1-30b-base", "revision_hash": "9bb22a92d17f4a51788c4750d32764ed068d94f2", "quant": "nf4", "bos_token": "<|end_of_text|>"},
+  {"label": "q36_35b_a3b_nf4", "model_dir": "F:/Tensor64/teachers_bakeoff_20261023/Qwen3.6-35B-A3B", "revision_hash": "995ad96eacd98c81ed38be0c5b274b04031597b0", "quant": "nf4"}
+ ]
+}

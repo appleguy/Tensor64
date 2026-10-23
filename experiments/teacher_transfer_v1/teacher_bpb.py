@@ -114,13 +114,26 @@ def bpb_for_docs(model, tok, docs: list[str], bos_id: int, mode: str, student_to
             "per_doc_bpb": [d["bits"] / d["bytes"] if d["bytes"] else float("nan") for d in per_doc]}
 
 
-def load_hf_causal_lm(model_dir: str, dtype: str, device: str):
+def load_hf_causal_lm(model_dir: str, dtype: str, device: str, quant: str = "none"):
     """Qwen3.5 needs a transformers release with qwen3_5 (+ flash-linear-attention for fast DeltaNet);
-    UNVERIFIED on this Mac (transformers 4.50.3 predates it). Run-sheet step 0 checks it on the GPU host."""
+    UNVERIFIED on this Mac (transformers 4.50.3 predates it). Run-sheet step 0 checks it on the GPU host.
+    quant 'nf4' / 'int8' = bitsandbytes weight quantization on one CUDA device (needs bitsandbytes; a declared confound against
+    bf16). Fused-expert MoE weights may stay unquantized in some transformers releases: the caller records peak memory, which
+    shows whether the 4-bit route really shrank the model."""
     from transformers import AutoModelForCausalLM
     dt = {"fp32": torch.float32, "bf16": torch.bfloat16, "fp16": torch.float16}[dtype]
-    m = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=dt)
-    return m.to(device).eval()
+    if quant == "none":
+        m = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=dt)
+        return m.to(device).eval()
+    from transformers import BitsAndBytesConfig
+    if quant == "nf4":
+        q = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dt)
+    elif quant == "int8":
+        q = BitsAndBytesConfig(load_in_8bit=True)
+    else:
+        raise ValueError(f"unknown quant {quant!r}")
+    m = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=dt, quantization_config=q, device_map={"": device})
+    return m.eval()
 
 
 def main() -> None:
