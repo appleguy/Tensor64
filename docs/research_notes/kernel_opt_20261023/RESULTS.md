@@ -168,3 +168,59 @@ All custom kernels live in `experiments/t64_quality/triton_kernels_v1.py`, dispa
 4. **Kernel Suite 4 — Online-Softmax Cross-Entropy (`_cross_entropy_fwd_bwd_kernel`, `triton_cross_entropy`):**
    - Computes log-sum-exp in fp32 registers from bf16 logits (`_ChunkedCrossEntropyFunction` fallback).
    - **Measured tolerances (`test_kernel_optimizations.py` on CPU + MPS):** Forward & backward match fp32 reference within `atol=1e-5, rtol=1e-5` (**MEASURED**).
+
+---
+
+## Section 4 — Wrap-Up Summary: Inventory, Verification Status, Expected-Gain Ranges, and Next GPU Requests (Increment 4)
+
+### 4.1 Deliverable Inventory
+
+| Path | Role | Default-Off Contract |
+|---|---|---|
+| `experiments/t64_quality/bench_step.py` | Synthetic step benchmark, analytic launch/HBM estimator (`--analytic-only`), and `torch.profiler` top-20 kernel harness for `a2_moe` and `cdb3_dense`. | Standalone benchmark tool; does not mutate repo state. |
+| `docs/research_notes/kernel_opt_20261023/bench_step.py` | Thin CLI entrypoint wrapper delegating to `experiments/t64_quality/bench_step.py`. | Standalone wrapper. |
+| `experiments/t64_quality/kernel_optimizations.py` | Opt-in library & training-stack optimizations (`defer_telemetry`, `vectorized_route_telemetry`, `sdpa_enable_gqa`, `apply_rope_single`, `chunked_fp32_cross_entropy`, `inplace_grad_embedding`, `qat_loop_cache`, `moe_forward_compact`, `moe_forward_grouped_mm`, `pack_projections`). | Inactive unless `apply_optimizations` is called with non-empty `flags`. |
+| `experiments/t64_quality/triton_kernels_v1.py` | Parameterized custom `@triton.jit` CUDA kernels (`_tile_fake_quant_2d_kernel`, `_tile_fake_quant_3d_stacked_kernel`, `_swiglu_packed_fwd_kernel`, `_swiglu_packed_bwd_kernel`, `_moe_top1_unpermute_scale_fwd_kernel`, `_engram_row_fake_quant_kernel`, `_engram_rms_gated_add_fwd_kernel`, `_cross_entropy_fwd_bwd_kernel`) + vectorized CPU/MPS fallbacks. | Inactive unless `--qat-fast`, `--engram-fast`, `--moe-fast triton`, or `--fused-ce triton` is passed. |
+| `experiments/t64_quality/train_t64cs.py` | Extended with default-off CLI flags (`--opt-flags`, `--defer-telemetry`, `--sdpa-backend`, `--sdpa-enable-gqa`, `--fused-ce`, `--moe-fast`, `--qat-fast`, `--qat-loop-cache`, `--engram-fast`, `--engram-sparse-adam`, `--pack-projections`, `--adamw-capturable`). | Pops all default-off flags from `run_meta.json` when off; byte-identical checkpoints, RNG, and forward/backward math. |
+| `experiments/t64_quality/test_kernel_optimizations.py` | 7 unit & numerical parity test suites on CPU + Apple M2 Ultra MPS for all Increment 2 flags. | **7/7 passed** (**MEASURED**). |
+| `experiments/t64_quality/test_triton_kernels_v1.py` | 5 parameterized numerical parity + AST validation test suites on CPU + Apple M2 Ultra MPS (`fp32` & `bf16`) for all Increment 3 custom kernels. | **5/5 passed** (**MEASURED**). |
+| `docs/research_notes/kernel_opt_20261023/bench_requests/001_env_baseline.md` | Request 1 (`<= 8 min`): WRX80 versions + `cdb3_dense` & `a2_moe` baseline `tok/s` + `torch.profiler` top-20 CUDA kernels. | Ready for WRX80 GPU slot. |
+| `docs/research_notes/kernel_opt_20261023/bench_requests/002_library_and_stack_flags.md` | Request 2 (`<= 8 min`): CUDA unit tests + incremental flag ladder on `a2_moe` and `cdb3_dense`. | Ready for WRX80 GPU slot. |
+| `docs/research_notes/kernel_opt_20261023/bench_requests/003_custom_triton_kernels.md` | Request 3 (`<= 8 min`): CUDA Triton kernel unit tests + isolated & combined custom Triton kernel benchmarks + `torch.profiler` top-20. | Ready for WRX80 GPU slot. |
+
+---
+
+### 4.2 Summary of Expected Gains (Labelled `MEASURED` vs `ANALYTIC`)
+
+- **Measured RTX 4090 Baselines:**
+  - **CDB3 Dense (`B=64, S=256, accum=8`, QAT, `--compile model --device-telemetry`):** **`134,000 tok/s`** (`978.1 ms/step`, `21.2 GB` peak VRAM; **MEASURED**, `/Volumes/NVM/Tensor64-Private/working/training_panel/evidence_20261023/cdb3_long10b_mc600_20261023/training/raw/progress.jsonl`).
+  - **A2 MoE Static Dispatch (`B=32, S=256, accum=16`, QAT, `--moe-dispatch static`):** **`~63,800 tok/s`** (`2,054.4 ms/step`, `20.4 GB` peak VRAM; **MEASURED**, `docs/research_notes/kernel_opt_20261023/TASK.md`).
+- **Measured Local CPU Smoke (`bench_step.py --preset a2_moe --tiny-tables --batch-size 4 --seq-len 64 --grad-accum 2 --device cpu`):**
+  - Baseline (`--flags ""`): **`289.7 tok/s`** (`1,767.43 ms/step`, `loss=7.5075`, `aux=2.4863`, `gnorm=1.2457`; **MEASURED**, `bench_step.py`).
+  - Increment 2 Library/Stack Flags: **`451.6 tok/s`** (`1,133.71 ms/step`, **`+55.9%` / `1.56x` speedup**, `loss=7.5075`, `aux=2.4863`, `gnorm=1.2457`; **MEASURED**, `bench_step.py`).
+  - Increment 3 Full Custom Kernel + Library Stack: **`471.3 tok/s`** (`1,086.28 ms/step`, **`+62.7%` / `1.63x` speedup**, `loss=7.5075`, `aux=2.4863`, `gnorm=1.2457`; **MEASURED**, `bench_step.py`).
+
+- **Projected RTX 4090 Gains by Optimization (`ANALYTIC`, grounded in `820 GB/s` achievable 4090 HBM bandwidth and launch-count reductions):**
+
+| Optimization Flag(s) | HBM Traffic Saved / Step (**ANALYTIC**) | Launches / Syncs Saved / Step (**ANALYTIC**) | Expected RTX 4090 Speedup on **A2 MoE** (`63.8k` base, **ANALYTIC**) | Expected RTX 4090 Speedup on **CDB3 Dense** (`134k` base, **ANALYTIC**) |
+|---|---:|---:|---:|---:|
+| `--defer-telemetry` | `~1.5 GB` | `800` sync stalls + `~5,600` launches | **`+8% to +18%`** (`~69k–75k tok/s`) | `~0%` (already uses `--device-telemetry`) |
+| `--qat-fast` + `--qat-loop-cache` | `~60–110 GB` (QAT phase) | `~35,000` (A2) / `~14,000` (CDB3) | **`+12% to +25%`** in QAT | **`+10% to +18%`** in QAT |
+| `--moe-fast triton` / `grouped_mm` | `~110–140 GB` (`2.0x` active-only expert GEMM + fused SwiGLU + `k=1` unpermute) | `~12,800` launches | **`+20% to +38%`** (`~77k–88k tok/s`) | N/A (`use_moe=False`) |
+| `--engram-sparse-adam` + `--engram-fast` | `~96.6 GB` (A2 `accum=16`) / `~45.1 GB` (CDB3 `accum=8`) | `~2,800` (A2) / `~1,400` (CDB3) | **`+8% to +15%`** + **`-0.5 to -3.0 GB` peak VRAM** | **`+7% to +14%`** + **`-0.5 to -3.0 GB` peak VRAM** |
+| `--sdpa-enable-gqa` + `--pack-projections` | `~18–24 GB` (`no 4x KV repeat` + single-tensor RoPE + packed QKV/GateUp) | `~3,200` (A2) / `~1,600` (CDB3) | **`+3% to +7%`** | **`+4% to +9%`** |
+| `--fused-ce triton` / `chunked` | `~10.7 GB` (`no fp32 logits copy`) | `~64` launches | **`+2% to +4%`** + **`-0.27 GB` VRAM** | **`+2% to +4%`** + **`-0.54 GB` VRAM** |
+| **Combined Stack + `--compile model`** | **`~280–340 GB/step` saved on A2 MoE** (`533 GB` $\rightarrow$ `~210 GB`) / **`~115–140 GB/step` saved on CDB3** (`281 GB` $\rightarrow$ `~155 GB`) | **`800` syncs + `>75%` launches removed** | **`+45% to +85%`** (**`~92k–118k tok/s`**, **ANALYTIC**) | **`+18% to +35%`** (**`~158k–181k tok/s`**, **ANALYTIC**) |
+
+---
+
+### 4.3 What Needs a GPU & Exact Execution Order When a WRX80 4090 Slot Opens
+
+Per `docs/research_notes/kernel_opt_20261023/bench_results/000_env_probe/ENV.md`, all three GPUs on WRX80 are currently occupied (`GPU0` U-MoE, `GPU1` A2 s1997, `GPU2` GLM). When a 4090 slot opens (at the U-MoE step-30,000 checkpoint boundary or between the GPU1 A2 MoE and dense arms), run the three self-contained requests in order (`<= 24 minutes` total across all three, or run `001` + `003` in `<= 16 minutes`):
+
+1. **`docs/research_notes/kernel_opt_20261023/bench_requests/001_env_baseline.md`** (`<= 8 min`)
+   - Drops `env_versions.json`, `cdb3_dense_baseline.json`, `a2_moe_eager_baseline.json`, `a2_moe_compiled_baseline.json`, and `torch.profiler` top-20 summaries into `bench_results/001_env_baseline/`.
+2. **`docs/research_notes/kernel_opt_20261023/bench_requests/002_library_and_stack_flags.md`** (`<= 8 min`)
+   - Runs `test_kernel_optimizations.py` on CUDA and measures the incremental library/stack flag ladder into `bench_results/002_library_and_stack_flags/`.
+3. **`docs/research_notes/kernel_opt_20261023/bench_requests/003_custom_triton_kernels.md`** (`<= 8 min`)
+   - Runs `test_triton_kernels_v1.py` on CUDA, measures isolated and combined custom Triton kernels (`qat_fast`, `engram_fast`, `moe_triton`, `fused_ce_triton`), and captures post-optimization `torch.profiler` top-20 traces into `bench_results/003_custom_triton_kernels/`.
