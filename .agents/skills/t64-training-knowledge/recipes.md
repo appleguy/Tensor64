@@ -56,3 +56,11 @@ Superseding owner selection: use at least Qwen3.8; investigate an Engram-like te
 historical controls, not the selected new run. Qwen3.8-Flash-Next has learned n-gram memory; Qwen3.8-27B is a smaller
 control. Replan actual host fit/logit/adaptation costs and audit token-ID/hash/segmentation effects on pretrained memory.
 Prior0.8B resource estimates do not transfer. See the action note's superseding header before preparing any run.
+
+Weight-free CPU audit2026-10-22: Flash-Next hash constructors depend on vocab_size; preserve actual checkpoint
+layer_multipliers/offsets/head sizes plus raw-ID mapping when adapting. Pinned official24byte multiplier buffer matches
+original248320/seed1234 defaults; naive reconstruction at8K/12K changes addresses. Even100% shared emitted tokens
+does not preserve canonical ngrams (Qwen12K trigrams62.33% FineWeb40/55.51% wiki8 in the diagnostic). These are
+ID/offset-window counts, not teacher quality. Existing ALM CLI loads bf16 original+fp32 converted bodies and calls
+.to(device): no demonstrated3.8 one4090fit or quantized/offload path. Private overnightv2 packet includes1920matched
+training excerpts verified through actual WindowStream; host-admitted original-teacher feasibility comes first.
