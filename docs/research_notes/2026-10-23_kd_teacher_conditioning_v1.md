@@ -20,3 +20,23 @@ For the replacement Qwen3.8 KD preregistration, separate three choices: teacher 
 The first unchanged-weight teacher trial should explicitly identify its conditioning method, preserve original raw IDs/hash buffers, and validate byte/position alignment before cache expansion. Canonical-prefix scoring needs exact common boundaries; arbitrary string cuts can retokenize the prefix. The existing Web continuation is producing CPU counterexamples/positive fixtures and checking whether installed numeric-ID probability support can satisfy the projected-mass request. Its first-turn scalar sequence-ranking proposal is a separate mechanism, not an approved replacement for projected-logit KD.
 
 Raw script, aggregate JSON, source/input/tokenizer hashes and visible-run status are Private `working/training_panel/distillation_tokenizer_20261022/conditioning_audit_20261023/`. Visible pane wD:p45, RC0. Diagnostic elapsed5.003s,1,535 document/tokenizer pairs/s; supervised total13.27s includes startup/import/launcher overhead. This small tokenizer/NumPy workload is not a disk-bandwidth or GPU-throughput benchmark. No held-out text was used, no private text copied into Git, and no student/teacher run or adoption followed from this note.
+
+## Canonical boundary coverage and masking
+
+Training lead's first boundary estimate used tokenizers character-offset ends. A followup CPU audit concatenated each token's actual ByteLevel bytes, asserted exact source-byte reconstruction for every document, and matched cumulative byte positions. Character offsets can coincide for different partial-byte tokens within one Unicode character, creating false eligibility. The teacher identity control has100% coverage and no false positives.
+
+| Student tokenizer | Exact byte-aligned ends / student tokens | Coverage | Character-offset false positives |
+|---|---:|---:|---:|
+| Current8K | 395,273 /484,460 | 81.5904% | 805 |
+| Qwen8K | 408,321 /494,344 | 82.5986% | 841 |
+| Qwen12K | 408,302 /464,308 | 87.9377% | 722 |
+
+These replace the provisional81.76/82.77/88.09% character-offset estimates for this corpus. No false negatives were found. This is full-excerpt boundary coverage, not eligibility in the actual replay x/y windows: BOS, padding, label masks, prior context and teacher-position indexing must still be validated there. Evidence: same private directory `byte_boundary_audit.py`, `BYTE_BOUNDARY_RESULT.json`, `BYTE_BOUNDARY_RUN_STATUS.json`, `BYTE_BOUNDARY_SHA256SUMS` (3/3PASS); visiblewD:p46/RC0, CPU4.660s.
+
+Canonical teacher conditioning with masked targets is a reasonable primary candidate; piecewise expansion can remain a separate ablation. For lambda=.5 and aligned/valid mask m, the proposed “CE-only elsewhere” semantics require per-labelled-position `(1-lambda*m)*CE_i + lambda*m*KD_i`, averaged over all labelled positions. Existing global `(1-lambda)*mean(CE) + lambda*mean(valid_KD)` has different CE weighting and increases per-aligned-position KD strength as coverage falls. This is a protocol amendment for training to preregister and implement/test, not a change already made here. Preserve the exact historical metric, paired controls and replay; report mask coverage separately from teacher projected mass.
+
+## Output probability support
+
+Web continuation task20261023-025915-1f16 supplied8 passing CPU alignment/echo/projection-collision fixtures and a corrected addendum. Codesign independently confirmed inspected MTPLX `openai.py` equals the installed file: SHA256 `42e602b9bcc7f2d8fdfd711c97202bcc963bfd92e973ef5d0528a375245dc2b9`. Exact actual-token logprob scoring works, but wire top-logprobs use decoded strings, losing numeric teacher-ID collisions. Even exact original-teacher topK numeric IDs alone generally provide only bounds on the aggregated student distribution; many teacher IDs can map to one student ID.
+
+The fresh host feasibility task therefore needs either a reviewed, bounded full-softmax projection diagnostic at aligned canonical positions, or an explicit unqualified mass result. Record projectable mass M separately from conditional projected top32/64 mass and the projected tail; discarded special/unmapped mass1−M is not that tail. The Web first-turn four-candidate ranking loss was corrected as a separate proposal and is not the replacement KD protocol. No live endpoint, package or engine was patched. Training owns the replacement preregistration; host owners own source/resource admission.
