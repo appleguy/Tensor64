@@ -1,0 +1,14 @@
+# Task: upstream-first survey for Tensor64 training infrastructure (owner ask A8, 2026-10-23)
+
+Owner (via t64-codesign, verbatim): "Can the trainer agent ensure we have researched other / better infrastructure before building custom? It can dispatch a ChatGPT Web "deep research" or use a Luna medium prompt."
+Goal: for each area below, decide whether an existing maintained open-source tool or vendor feature should replace or reuse our custom code, with primary sources and a smallest integration test. Rigor over breadth; say "not found" or "unverified" rather than guess. Read-only: no installs, no downloads of models, no network writes, no spend, no edits to the repo. Write ONLY the report file named below.
+
+Our trainer: experiments/t64_quality/train_t64cs.py (single-process PyTorch, Windows 11 + CUDA RTX 4090/3090 on WRX80, torch 2.14.1 venv; Mac CPU for tests). Custom pieces to judge against upstream: commit 6c7f4e23/d5322369 (atomic_save with fsync, 2 checkpoint generations with fallback, --ckpt-every-minutes, --pause-file + SIGTERM/SIGBREAK graceful stop), a hybrid NorMuon optimizer (_NorMuon in train_t64cs.py), a static-dispatch MoE (t64cs_hybrid.py), Engram hashed n-gram tables, INT4 QAT fake-quant, WSD LR schedule, QAT tail.
+
+## Areas (each needs: candidates with version/commit + checked-at date, primary-source links, license, Windows support, what it would replace in our code, what stays custom and why, rejected candidates with the reason, one smallest integration test we could run)
+(a) Checkpoint, pause/resume and crash recovery, restart supervisor on Windows: PyTorch Distributed Checkpoint (async_save, atomic semantics), torch.distributed.elastic / torchrun restarts, torchft, Lightning, MosaicML Composer autoresume, safetensors, pueue, Windows Task Scheduler / NSSM / a service wrapper. State clearly what our 6c7f4e23/d5322369 code duplicates and what it keeps.
+(b) Longer MoE + Engram + QAT run recipe pieces: Megatron-Core and DeepSpeed-MoE routing and load-balance (aux-loss-free balancing too), torchao QAT, torch.optim.Muon and other Muon/NorMuon implementations (flag fidelity to zichongli5/NorMuon, whether 3-D expert weights can use them), WSD schedules, Qwen3.8-Next style Engram/n-gram memory reference code.
+(c) Training host-RAM and GPU-memory cuts: 8-bit / paged optimizers (bitsandbytes on Windows), optimizer or activation offload, activation checkpointing, pinned-memory and dataloader-worker settings, CUDA allocator settings, memmapped datasets.
+
+## Output
+Write /Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-23_upstream_first_training_infra_v1.md: a one-screen verdict table per area (adopt / reuse part / keep custom / unknown), then the detailed dated notes with links, then "smallest integration test" per adopt/reuse row. Finish with a STATUS line. Commit nothing; report the path.
