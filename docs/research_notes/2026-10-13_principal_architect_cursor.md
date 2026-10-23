@@ -335,3 +335,5 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 - 2026-10-23 09:1x: PRE-REGISTERED ladder row N3B (ledger df57fa1f): NorMuon* on the matched 3B MoE/dense pair, seed 1996, rule +-0.0079 / G_A -0.0250; expert weights are 3-D so they stay AdamW (disclosed). Not queued; request goes to t64-codesign with the next receipt, AFTER seed-1997 AdamW pair + U pair. Remaining ladder rows to pre-register: router/aux schedule, MoE+Engram exposure arms, persona0/admitted assistant data.
 
 - 2026-10-23 09:3x: corrected projection map P1 built for Mac admission MH-ADM-20261023-01 (codesign 08:45): see corrected_projection_20261023/ (npy+json+SHA256SUMS in the audit dir); prereg draft points to it.
+
+- 2026-10-23 09:1x: codesign replay_window_proposal (window-reset teacher context, coverage 0.7954 on the 40 recorded batches) APPROVED with amendments (position-split mass, selection-bias statement, longer context = ablation, P1 pinned); recorded in the prereg draft.
