@@ -1,0 +1,118 @@
+"""CPU tests: opt-in crash safety in train_t64cs (--ckpt-every-minutes, --latest-generations 2, --pause-file).
+Defaults stay off, so existing runs are unchanged. Set TMPDIR/TEMP to admitted visible scratch before running."""
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import torch
+
+from experiments.t64_quality import train_t64cs as trainer
+from experiments.t64_quality.test_train_t64cs_accum_ramp_v1 import ARCH, BATCH, SEQ, run
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+class CrashSafetyTests(unittest.TestCase):
+    def test_pause_then_resume_matches_uninterrupted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            ref = run(root, "ref", ["--steps", "4", "--grad-accum", "2"])
+            pause = root / "PAUSE"
+            pause.write_text("x")
+            first = run(root, "p", ["--steps", "4", "--grad-accum", "2", "--pause-file", str(pause)])
+            self.assertEqual([r["step"] for r in first], [1])
+            marker = json.loads((root / "p" / "PAUSED").read_text())
+            self.assertEqual(marker["step"], 1)
+            self.assertTrue((root / "p" / "latest.pt").exists())
+            self.assertFalse((root / "p" / "final.pt").exists())
+            pause.unlink()
+            rows = run(root, "p", ["--steps", "4", "--grad-accum", "2", "--pause-file", str(pause)])
+            self.assertEqual([r["step"] for r in rows], [1, 2, 3, 4])
+            self.assertEqual([r["loss"] for r in rows], [r["loss"] for r in ref])
+            a = torch.load(root / "ref" / "final.pt", weights_only=False)["model_state_dict"]
+            b = torch.load(root / "p" / "final.pt", weights_only=False)["model_state_dict"]
+            for k, v in a.items():
+                self.assertTrue(torch.equal(v, b[k]), k)
+
+    def test_periodic_latest_only_and_default_off(self):
+        saved = []
+        original = trainer.atomic_save
+
+        def spy(obj, path, *a, **kw):
+            saved.append((Path(path).name, obj["step"]))
+            return original(obj, path, *a, **kw)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(trainer, "atomic_save", spy):
+            run(Path(d), "off", ["--steps", "3"])
+            self.assertEqual([n for n, _ in saved if n == "latest.pt"], ["latest.pt"])
+            saved.clear()
+            run(Path(d), "on", ["--steps", "3", "--ckpt-every-minutes", "1e-9"])
+            self.assertEqual([s for s in saved if s[0] == "latest.pt"], [("latest.pt", 1), ("latest.pt", 2), ("latest.pt", 3)])
+            self.assertEqual(sorted(p.name for p in (Path(d) / "on").glob("ckpt_step_*.pt")), [])
+
+    def test_corrupt_latest_falls_back_to_previous_generation(self):
+        args = ["--steps", "3", "--ckpt-every-minutes", "1e-9", "--latest-generations", "2"]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            first = run(root, "c", args)
+            save = root / "c"
+            self.assertEqual(torch.load(save / "latest.prev.pt", weights_only=False)["step"], 2)
+            (save / "latest.pt").write_bytes(b"truncated")
+            rows = run(root, "c", args)
+            self.assertEqual([r["step"] for r in rows], [1, 2, 3, 3])
+            self.assertEqual(rows[3]["loss"], rows[2]["loss"])  # deterministic resume from the step-2 generation
+
+    def test_both_generations_unreadable_refuses_to_restart(self):
+        args = ["--steps", "3", "--ckpt-every-minutes", "1e-9", "--latest-generations", "2"]
+        with tempfile.TemporaryDirectory() as d:
+            run(Path(d), "c", args)
+            for name in ("latest.pt", "latest.prev.pt"):
+                (Path(d) / "c" / name).write_bytes(b"bad")
+            with self.assertRaises(RuntimeError):
+                run(Path(d), "c", args)
+
+    def test_sigkill_midrun_then_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run(root, "seed", ["--steps", "1"])  # builds root/data
+            save = root / "k"
+            argv = [sys.executable, "-m", "experiments.t64_quality.train_t64cs", "--data-dir", str(root / "data"),
+                    "--save-dir", str(save), "--batch-size", str(BATCH), "--seq-len", str(SEQ), "--mix", "fineweb=1.0",
+                    "--device", "cpu", "--no-persona-eval", "--log-every", "1", "--val-every", "100000", "--val-seqs", "1",
+                    "--ckpt-every", "100000", "--warmup", "0", "--qat-start-frac", "1.0", "--seed", "7",
+                    "--arch", json.dumps(ARCH), "--steps", "100000", "--ckpt-every-minutes", "1e-9", "--latest-generations", "2"]
+            proc = subprocess.Popen(argv, cwd=REPO, env={**os.environ, "PYTHONPATH": str(REPO)},
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = time.time() + 120
+                log = save / "progress.jsonl"
+                while time.time() < deadline and not (log.exists() and len(log.read_text().splitlines()) >= 25):
+                    time.sleep(0.2)
+                self.assertTrue(log.exists() and len(log.read_text().splitlines()) >= 25, "trainer did not progress")
+            finally:
+                proc.send_signal(signal.SIGKILL)
+                proc.wait()
+            resume_step = None
+            for name in ("latest.pt", "latest.prev.pt"):
+                try:
+                    resume_step = torch.load(save / name, weights_only=False)["step"]
+                    break
+                except Exception:
+                    continue
+            self.assertIsNotNone(resume_step, "no readable generation after SIGKILL")
+            pause = root / "PAUSE"
+            pause.write_text("x")
+            run(root, "k", ["--steps", "100000", "--latest-generations", "2", "--pause-file", str(pause)])
+            marker = json.loads((save / "PAUSED").read_text())
+            self.assertEqual(marker["step"], resume_step + 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

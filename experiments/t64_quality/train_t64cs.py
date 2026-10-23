@@ -513,10 +513,48 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
     return out
 
 
-def atomic_save(obj: Any, path: Path) -> None:
+def _fsync_dir(directory: Path) -> None:
+    try:  # best effort: directory fsync is unsupported on Windows
+        fd = os.open(str(directory), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def prev_generation_path(path: Path) -> Path:
+    return path.with_name(path.stem + ".prev" + path.suffix)
+
+
+def atomic_save(obj: Any, path: Path, generations: int = 1) -> None:
+    """Write tmp, fsync it, optionally keep the previous file as <stem>.prev<suffix>, then replace. A crash at any point
+    leaves a complete newest or previous file (generations=2) or at least the old file (generations=1)."""
     tmp = path.with_suffix(path.suffix + ".tmp")
-    torch.save(obj, tmp)
+    with open(tmp, "wb") as handle:
+        torch.save(obj, handle)
+        handle.flush()
+        os.fsync(handle.fileno())
+    if generations > 1 and path.exists():
+        os.replace(path, prev_generation_path(path))
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+
+def load_resume_checkpoint(latest: Path):
+    """Return (checkpoint, path used). Falls back to the previous generation when latest is missing or unreadable."""
+    prev = prev_generation_path(latest)
+    for candidate in (latest, prev):
+        if not candidate.exists():
+            continue
+        try:
+            return torch.load(candidate, map_location="cpu", weights_only=False), candidate
+        except Exception as exc:  # truncated or corrupt file
+            print(f"[!] cannot read {candidate}: {type(exc).__name__}: {exc}", flush=True)
+    return None, None
 
 
 def main() -> None:
@@ -632,6 +670,15 @@ def main() -> None:
     ap.add_argument("--family-max-exposure", type=str, default="",
                     help="Per-family epoch caps overriding --max-exposure, e.g. 'facts=9,simplewiki=12' (v2 only)")
     ap.add_argument("--keep-ckpts", type=int, default=0, help="Keep only the newest N ckpt_step_*.pt (0 = keep all)")
+    ap.add_argument("--ckpt-every-minutes", type=float, default=0.0,
+                    help="Also write latest.pt (resumable, no ckpt_step file, no persona eval) at the first step boundary after this "
+                         "many wall minutes since the last latest.pt save; 0 = off (default, unchanged)")
+    ap.add_argument("--latest-generations", type=int, default=1, choices=(1, 2),
+                    help="2 keeps the previous latest.pt as latest.prev.pt and resume falls back to it when latest.pt is "
+                         "missing or unreadable; default 1 (unchanged)")
+    ap.add_argument("--pause-file", type=Path, default=None,
+                    help="If this file exists at a step boundary, save latest.pt, write <save-dir>/PAUSED and exit 0; "
+                         "remove the file and relaunch the same command to resume (single process only)")
     ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
                     help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
     ap.add_argument("--locked-eval-arm", choices=["conservative", "refined"], default="refined")
@@ -653,6 +700,8 @@ def main() -> None:
         ap.error(str(exc))
     if any(step < 1 or step >= args.steps for step in args.extra_ckpt_steps):
         ap.error("--extra-ckpt-steps values must be in 1..steps-1")
+    if not math.isfinite(args.ckpt_every_minutes) or args.ckpt_every_minutes < 0:
+        ap.error("--ckpt-every-minutes must be >= 0")
     if not 1 <= args.persona_max_new_tokens <= 128:
         ap.error("--persona-max-new-tokens must be in 1..128")
     if not math.isfinite(args.wsd_cooldown_frac) or not 0.0 < args.wsd_cooldown_frac <= 1.0:
@@ -685,6 +734,8 @@ def main() -> None:
                      f"--global-batch-tokens {args.global_batch_tokens:,}; adjust local batch/sequence/accumulation")
     dist_ctx = init_distributed(args)
     is_distributed = dist_ctx["enabled"]
+    if is_distributed and (args.pause_file is not None or args.ckpt_every_minutes > 0 or args.latest_generations > 1):
+        raise SystemExit("--pause-file/--ckpt-every-minutes/--latest-generations are single-process only")
     rank, world_size = dist_ctx["rank"], dist_ctx["world_size"]
     is_main = rank == 0
     device = dist_ctx["device"]
@@ -966,10 +1017,12 @@ def main() -> None:
     nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
-    if latest.exists() and not args.no_resume:
+    ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)
+    if (latest.exists() or prev_generation_path(latest).exists()) and not args.no_resume and ck is None:
+        raise RuntimeError(f"no readable checkpoint among {latest} and {prev_generation_path(latest)}: refusing to restart from step 0")
+    if ck is not None:
         # Restore into the existing model/optimizer without a second GPU model.
         # Optimizer.load_state_dict moves its state to each parameter's device.
-        ck = torch.load(latest, map_location="cpu", weights_only=False)
         saved_ddp = ck.get("distributed")
         if is_distributed:
             expected_ddp = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
@@ -997,7 +1050,7 @@ def main() -> None:
         else:  # historical/unguarded checkpoint, or the guard is off now: the total does not cover the earlier history
             nf_cov_start = start_step
         if is_main:
-            print(f"[*] Resumed from {latest} at step {start_step}")
+            print(f"[*] Resumed from {resume_path} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
 
     def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
@@ -1093,6 +1146,17 @@ def main() -> None:
     qat_step = int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
+    last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
+
+    def save_latest(step_done: int) -> None:
+        nonlocal last_latest_step, last_latest_t
+        payload = checkpoint_payload(step_done, with_opt=True)
+        if args.latest_generations > 1:
+            atomic_save(payload, latest, generations=args.latest_generations)
+        else:
+            atomic_save(payload, latest)
+        last_latest_step, last_latest_t = step_done, time.monotonic()
+
     for step in range(start_step, args.steps):
         eff_accum = accum_ramp[0] if accum_ramp is not None and step < accum_ramp[1] else args.grad_accum
         tok_per_step = args.batch_size * args.seq_len * eff_accum * world_size
@@ -1195,7 +1259,7 @@ def main() -> None:
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
             rec.update(validate(model, sampler, device, args.val_seqs, 16))
         if is_main and checkpoint_due(done, args.steps, args.ckpt_every, args.extra_ckpt_steps):
-            atomic_save(checkpoint_payload(done, with_opt=True), latest)
+            save_latest(done)
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
             rec = rec or {"step": done}
@@ -1221,11 +1285,24 @@ def main() -> None:
             snap = dict(rec, total_steps=args.steps, eta_h=round((args.steps - done) * tok_per_step / max(1, rec.get("tok_s", 1) or 1) / 3600, 2))
             (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
             print(line, flush=True)
+        if is_main and done < args.steps and last_latest_step != done:
+            if args.ckpt_every_minutes > 0 and time.monotonic() - last_latest_t >= args.ckpt_every_minutes * 60:
+                save_latest(done)
+                print(f"[ckpt] periodic latest.pt at step {done}", flush=True)
+        if args.pause_file is not None and done < args.steps and args.pause_file.exists():
+            if last_latest_step != done:
+                save_latest(done)
+            (save / "PAUSED").write_text(json.dumps({"step": done, "tokens_seen": tokens_seen,
+                                                     "time": dt.datetime.now().astimezone().isoformat(timespec="seconds")}) + "\n",
+                                         encoding="utf-8")
+            print(f"[pause] {args.pause_file} present: saved latest.pt at step {done}, wrote PAUSED, exiting 0", flush=True)
+            paused = True
+            break
 
     if log_f is not None:
         log_f.close()
     if is_main:
-        print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+        print(f"[+] {'Training PAUSED' if paused else 'Training complete'}: {tokens_seen:,} tokens. Outputs in {save}")
         if args.compile == "model":
             print(f"[*] compile_backend_seconds={_COMPILE_BACKEND_SECONDS:.6f}", flush=True)
     if is_distributed:
