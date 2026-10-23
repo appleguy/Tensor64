@@ -51,3 +51,8 @@ and adapting a pretrained teacher copy to it. Keep the untouched-teacher KD cont
 trial in `docs/research_notes/2026-10-22_distillation_tokenizer_action_v1.md`. No teacher trained from scratch or long
 conversion run is implied. High vocabulary overlap does not establish identical segmentation/conditioning or an exact
 KD target. First-piece projection remains an approximation; inspect boundary behavior and important unmatched tokens.
+
+Superseding owner selection: use at least Qwen3.8; investigate an Engram-like teacher. Old Qwen3.5 teacher results are
+historical controls, not the selected new run. Qwen3.8-Flash-Next has learned n-gram memory; Qwen3.8-27B is a smaller
+control. Replan actual host fit/logit/adaptation costs and audit token-ID/hash/segmentation effects on pretrained memory.
+Prior0.8B resource estimates do not transfer. See the action note's superseding header before preparing any run.
