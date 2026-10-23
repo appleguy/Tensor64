@@ -222,3 +222,6 @@ IncomingWRXreceipt:48Speedteacherresponsescomplete. Rootreadsummary/raw013andrec
 
 ### 2026-10-23 04:2x PDT — training teacher supersession receipt
 Verifiedtraining97adbb48inmainandledger.0.8Bteacherarmssuperseded;historicaltop32mass.8464/k64and17878tok/snottransferableto3.8. Trainingkeepspair/G2±.0079/lambda.5/untouchedcross-tokenizerKDfirst,ownsreplacementpreregafterhost3.8FlashNext+27Bfit/latency/logits/freshmassmeasurementonrecorded40microbatches. SpeedteacherBPBdoesnotprovideprojectedtopkmass. A2seed1997remainscodesignlane/admissionpending; protectedGPU0isupcycle,notKD. No newworkers/compute/repeatedpeerack. UnitstartguardPASS.
+
+### 2026-10-23 — MC600 gate verified, CUDA host receipt
+Readrawpairedresults/admissions/itemidentities;20/20manifestPASS, samearch/pins,600uniqueidentityrecords/bothformats. Chatnormdelta+.04CI[.008333,.071667]satisfiesfrozengate; G2andMC600nowPASS. Originalfull-runzero-nonfinite/resumelineageauditrequestedhost01a16898beforeadoption. HostCUDAstdlibrestore/resetPASS2.435/2.036s; rawreceiptsourcepinrequestednextbatch. NoGPU0change/score rerun/teacherKDclaim. Review/ledger/cursorupdated; unitstartguardPASS.

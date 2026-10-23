@@ -17,4 +17,17 @@ Provenance limits: the original training directory lacked `receipt.json`. WRX ma
 
 The frozen general prediction was2.86 with band[2.81,2.93]. The reported2.8097 lies just below the lower bound by0.0003: record a prediction-band miss at reported precision, without widening the band. The measured training mix follows the preregistered exposure plan; do not interpret the result as an isolated architecture or pure token-count causal effect.
 
-Next gate: the existing private `a2_seed1997_20261022/MC600_TASK.md` packet specifies candidate evaluation and paired comparison to the original650M seed1996 checkpoint. Verify exact baseline checkpoint/fixtures and item alignment before using it; never substitute the3B dense arm. No MC600 result was available at this review. Finite evaluation rows alone do not establish zero nonfinite over the entire training run. No adoption or hardware export is authorized by this note.
+At initial review MC600 was pending. The update below supersedes that missing-gate status. Finite evaluation rows alone do not establish zero nonfinite over the entire training run. No adoption or hardware export is authorized by this note.
+
+## Paired MC600 update, 2026-10-23
+
+Raw evidence inspected in Private `working/training_panel/evidence_20261023/cdb3_long10b_mc600_20261023/`: paired JSON, baseline/candidate result JSON, admission records and item JSONs. The current manifest verifies20/20 files (host message described19). Both models have identical architecture and837,255,680 parameters; baseline step4960 SHA256 `ab3ad82af55843e4e9b6befbc2a08eda3bbfedf132da3732ec3c3bc9cc597437`, candidate step76294 with the10B hash above. Matching evaluator/tokenizer/items/freeform hashes and token normalization were checked in both admissions. Both chat and plain have600 unique IDs in identical order with identical category/choice-count/answer identity fields. WRX reports stale T: fixtures were excluded. The existing paired script ran4,000 bootstrap reps, seed0, in a visible Mac pane, RC0.
+
+| Metric | Baseline | Candidate | Delta | Paired95% CI |
+|---|---:|---:|---:|---|
+| Primary chat normalized | .288333 | .328333 | +.040000 | [.008333,.071667] |
+| Chat sum | .378333 | .410000 | +.031667 | [.000000,.061667] |
+| Plain normalized | .280000 | .326667 | +.046667 | [.015000,.078333] |
+| Plain sum | .361667 | .411667 | +.050000 | [.015000,.083333] |
+
+The frozen MC600 gate passes: primary chat normalized accuracy improves, with its paired CI above zero. This supports the candidate on the registered fixture; it does not establish broad generalization. G2 and MC600 are both satisfied. Final adoption still awaits verification of the registered zero-nonfinite condition for the finally completed training run, including any tripwire/resume lineage. Host evidence requested; no new inference, score rerun or training is needed for that audit.
