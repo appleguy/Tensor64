@@ -40,9 +40,12 @@ At equal base MoE wins by 3-4 f. The ramp leads early (3.676 vs ~3.80 at 83M tok
 
 Engram 12x vs 1.5x rows = COMBOnoC4 - C3' = -0.033 at 650M (one seed, ANALYTIC difference of two measured rows).
 
-## Running or pending (2026-10-22; check the ledger for the verdict)
-- CDB3 dense 10B tokens (spec `docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md`): ends ~3:15 PM PDT 10-22.
-- A2 pair at 3B tokens, CDB3-MoE (shared 704 + 10 x F640 top-1) vs dense CDB3: MoE arm done (84.8k tok/s = 0.50x dense,
-  20.3 GB, router balance 0.99, no dropped experts); dense control ends ~4:10-4:30 PM. Rule: WIN iff Delta <= -f.
+## Completed or pending (WRX export checked 2026-10-22 5:00 PM PDT; check ledger for formal verdict)
+- CDB3 dense 10B tokens (spec `docs/research_notes/2026-10-21_cdb3_long_run_spec_v1.md`): completed 3:45 PM PDT,
+  76,294 steps, exit 0, final.pt written. Final in-run validation is not a fixed-set rescore or A2 control.
+- A2 pair at 3B tokens, CDB3-MoE (shared 704 + 10 x F640 top-1) vs dense CDB3: BOTH completed 22,888 steps, exit 0,
+  final.pt written (MoE 11:13 AM, dense 4:25 PM PDT). Neither required seed1996/n1024 fixed-set rescore existed at check;
+  **verdict pending**. In-run validation must not substitute for the pre-registered metric. Rule: WIN iff Delta <= -f.
 - Upcycle pair (ledger UPCYCLE PAIR PRE-REGISTRATION 7607acd): CDB3 10B step-25000 state -> MoE vs continued dense, 1B tokens each.
-- KD smoke: Qwen3.5-0.8B untouched teacher, top-32 cached logits (plan `docs/research_notes/2026-10-22_kd_first_plan_v2.md`).
+- KD data recording, cache generation and five-step training smoke exited 0; effectiveness remains unmeasured
+  (plan `docs/research_notes/2026-10-22_kd_first_plan_v2.md`). Do not label the running U-MoE upcycle as KD without launch-flag evidence.
