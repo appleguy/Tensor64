@@ -29,6 +29,21 @@ def test_bpb_equals_teacher_bpb_scorer(toks, tiny_lm):
     assert res["bits_per_byte"] == pytest.approx(bits / res["bytes_scored"], rel=1e-6)
 
 
+def test_per_window_rows_pair_and_sum(toks, tiny_lm):
+    teacher, _, _, _ = toks
+    bos = teacher.token_to_id("<|endoftext|>")
+    ws = _windows()
+    per, _ = bo.score(tiny_lm, teacher, ws, bos, "cpu", 2)
+    res = bo.aggregate(per, ws)
+    pw = res["per_window"]
+    assert len(pw) == len(ws) and [p["bytes"] for p in pw] == [len(w.encode()) for w in ws]
+    assert sum(p["bits"] for p in pw) == pytest.approx(res["total_bits"], rel=1e-9)
+    assert sum(p["tokens"] for p in pw) == res["scored_tokens"]
+    # row identity is a hash of the window, so two models' rows are comparable only if the windows match
+    assert len({p["sha16"] for p in pw}) == len(set(ws))
+    assert bo.aggregate(per, ws)["per_window"] == pw
+
+
 def test_mass_and_groups(toks, tiny_lm):
     teacher, _, _, _ = toks
     bos = teacher.token_to_id("<|endoftext|>")

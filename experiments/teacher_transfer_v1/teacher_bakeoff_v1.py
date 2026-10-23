@@ -15,6 +15,7 @@ any projection) for the tokenizer-marginalisation fixture; it is computed from t
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import resource
@@ -111,6 +112,13 @@ def aggregate(per: list[dict], windows: list[str]) -> dict:
         sel = (pos >= lo) & (pos < hi)
         out["by_position_group"][name] = {"top32": _summ(m32[sel]), "top64": _summ(m64[sel]), "entropy_nats": _summ(ent[sel])}
     assert sum(g["top32"]["n"] for g in out["by_position_group"].values()) == out["scored_tokens"]
+    # Per-window rows (hash + counts only, no text): every teacher scores the same windows in the same order, so
+    # rows pair across models and a bootstrap over windows gives the error bar on a bits/byte gap.
+    out["per_window"] = [{"sha16": hashlib.sha256(w.encode("utf-8")).hexdigest()[:16], "bytes": len(w.encode("utf-8")),
+                          "tokens": int(r["nll"].size), "bits": float(r["nll"].sum() / LN2),
+                          "top32_mean": float(r["m32"].mean()) if r["m32"].size else None}
+                         for w, r in zip(windows, per)]
+    assert abs(sum(p["bits"] for p in out["per_window"]) - out["total_bits"]) < 1e-6 * max(1.0, out["total_bits"])
     return out
 
 
