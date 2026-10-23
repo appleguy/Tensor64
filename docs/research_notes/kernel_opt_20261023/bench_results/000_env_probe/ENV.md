@@ -1,0 +1,3 @@
+# 000_env_probe (host-reported by wrx-lead 2026-10-23 12:25 PDT; read-only CPU probe, no GPU run)
+WRX training venv T:\z-scratch\t64q1\torch_upgrade_20261020: Python 3.12.9, torch 2.14.1+cu126 (CUDA 12.6, cuDNN 9.10.02), triton 3.8.0, MSVC 14.44.35207 (VS2022 BuildTools). GPUs: RTX 4090 x2 (sm_89), RTX 3090 (sm_86). Windows-native.
+No CUDA GPU slot is available today: GPU0 protected U-MoE, GPU1 A2 s1997 until ~midnight, GPU2 GLM. Earliest slot: a U-MoE checkpoint boundary (step 30000) or GPU1 between the MoE and dense arms, neither scheduled. So prepare requests and CPU/MPS tests; do not wait for GPU results.
