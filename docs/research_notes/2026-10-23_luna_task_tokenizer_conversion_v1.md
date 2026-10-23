@@ -1,0 +1,24 @@
+# Task: what is known about tokenizer retraining and conversion for distillation, by token type
+
+**Ask.** Find primary-source evidence on retraining or converting a pretrained LLM (the teacher) to a different, smaller tokenizer, and on cross-tokenizer distillation, and tell us which kinds of tokens are easier or harder to convert. Return an answer-first result with a source table. Owner words that set scope (2026-10-23): "Inform this with any Luna medium research on tokenizer retraining / conversion, e.g. if adjusting the teacher in certain types of tokens is somehow easier than others, etc."
+
+**Our situation (read these three notes first, 10 min max):** `2026-10-23_teacher_selection_factors_and_engram_moe_plan_v1.md` (section 2), `2026-10-23_teacher_landscape_beyond_qwen_v1.md`, `2026-10-22_distillation_tokenizer_action_v1.md`. In short:
+- Teacher candidates: Qwen3.5 Base 0.8B/2B/4B/9B/35B-A3B and Qwen3.8-Flash-Next (all one byte-level BPE, 248,044 entries), Nemotron-3.5 Lightning-30B-A3B-Base (own byte-level BPE, 131,072). Student: a tiny N64 model, vocabulary 8K to 16K.
+- Design under test: the student vocabulary is a SUBSET of the teacher's own tokens (so it refines the teacher's segmentation), with the teacher's normalizer and pre-tokenizer copied. Measured: boundary alignment 0.83 / 0.88 / 0.91 at 8K / 12K / 16K; the hard ceiling for any refining vocabulary of that size is 0.89 / 0.92 / 0.94.
+- Two ways to use a teacher with this student: (1) untouched teacher + marginalise its distribution onto the student's tokens (no teacher change); (2) change the teacher's tokenizer (prune its vocabulary to the student's, or transplant) and continue training it. The owner's order is: make the student tokenizer as teacher-like as possible first, retrain or convert the teacher last.
+
+**Questions (answer each with evidence; "unknown" is a valid answer):**
+1. Which published methods convert or transplant a pretrained LM to a new tokenizer (e.g. WECHSEL, FOCUS, OFA, ZeTT, TokenAdapt, orthogonal-matching-pursuit transplant, vocabulary trimming or pruning, byte-level conversions such as Bolmo-style)? For each: what it needs (data, compute), how much quality is lost before and after continued training, license and code availability.
+2. Is pruning a teacher's vocabulary to a SUBSET of its own tokens (no new embeddings) easier than transplanting to unrelated tokens? What is the measured loss, and how many continued-training tokens recover it?
+3. By token type: are some token classes easier or harder to convert or remove (digits and numbers, whitespace and indentation, punctuation, code identifiers, rare words, non-English scripts, named entities, special/control tokens)? Cite any per-class analysis; do not infer.
+4. Cross-tokenizer distillation without changing the teacher (approximate likelihood matching, universal logit distillation, dual-space KD, minimum-edit-distance alignment, byte-level or chunk-level alignment, marginalising over tokenizations): which exist, which are exact for a student that refines the teacher's segmentation, which need teacher rollouts, reported gains versus same-tokenizer KD.
+5. Memory-augmented or MoE teachers: any source on tokenizer change breaking token-id-addressed memories (n-gram tables, hashed embeddings) or expert routing? Cite or say none found.
+6. Any open-source implementation we should try before writing our own (name, license, last commit date, what it supports). Follow the upstream-first rule: list candidates and what you checked, including rejected ones.
+
+**Deliverable** in `/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/luna_tokenizer_conversion/`:
+- `result.md`: answer-first (under 2 pages): per-question answer, a "by token type" table, and 3 concrete recommendations for our design with the evidence behind each. Label each claim REPORTED (paper or vendor), MEASURED-SOURCE (third-party measurement with method), ANALYTIC (your arithmetic, show it) or HYPOTHESIS.
+- `sources.csv`: id, title, URL or arXiv id, date, what you took from it, how you opened it (full text, abstract only, repo). At least 15 primary sources (papers, repos, model cards); blogs are leads only.
+- `log.md`: search log with queries, dead ends and anything you could not open.
+Do not download model weights, do not run training, do not use paid APIs. Cap: medium effort; stop and report at about 90 minutes or when the questions are answered. Authorization to report: sending the finished file paths back to the dispatcher (t64-codesign) is authorized.
+
+**Constraints.** Public sources only; nothing from the private evidence tree is to be copied into the repo. If a paper's claim cannot be checked against its text, mark it unverified rather than filling from memory.
