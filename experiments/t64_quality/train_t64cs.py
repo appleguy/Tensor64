@@ -643,6 +643,30 @@ def main() -> None:
     ap.add_argument("--policy-exclusion-sha256", type=str, default="")
     ap.add_argument("--data-format", choices=["raw", "zstd-blocks"], default="raw",
                     help="Dataset storage format: 'raw' (np.memmap uint16 .bin) or 'zstd-blocks' (.t64z block compressed)")
+    ap.add_argument("--opt-flags", type=str, default="",
+                    help="Opt-in comma-separated kernel/library optimization flags (default off; see kernel_optimizations.py)")
+    ap.add_argument("--defer-telemetry", action="store_true",
+                    help="Opt-in: defer MoE/Engram per-microbatch telemetry syncs to logging micro-batches only (default off)")
+    ap.add_argument("--sdpa-backend", choices=("auto", "flash", "mem_efficient", "cudnn", "math"), default="auto",
+                    help="Opt-in: select CUDA SDPA kernel backend (default auto)")
+    ap.add_argument("--sdpa-enable-gqa", action="store_true",
+                    help="Opt-in: use native SDPA enable_gqa=True on CUDA and single-tensor RoPE on shared-KV loops (default off)")
+    ap.add_argument("--fused-ce", choices=("off", "bf16", "chunked", "triton", "liger", "cce"), default="off",
+                    help="Opt-in: avoid full-batch fp32 logits copy before cross-entropy (default off)")
+    ap.add_argument("--moe-fast", choices=("off", "compact", "grouped_mm", "triton"), default="off",
+                    help="Opt-in: fast top-1 MoE dispatch/combine and fused SwiGLU (default off)")
+    ap.add_argument("--qat-fast", action="store_true",
+                    help="Opt-in: Triton/permutation-free 8x64 tile INT4 fake-quantization + per-microbatch loop cache (default off)")
+    ap.add_argument("--qat-loop-cache", action="store_true",
+                    help="Opt-in: reuse quantized weights across recurrent loops within each micro-batch (default off)")
+    ap.add_argument("--engram-fast", action="store_true",
+                    help="Opt-in: fused Engram v2 hash/gather/row-quant/gate kernel (default off)")
+    ap.add_argument("--engram-sparse-adam", action="store_true",
+                    help="Opt-in: in-place sparse/coalesced Engram table gradient accumulation across micro-batches (default off)")
+    ap.add_argument("--pack-projections", action="store_true",
+                    help="Opt-in: pack QKV and SwiGLU gate+up projections per micro-batch (default off)")
+    ap.add_argument("--adamw-capturable", action="store_true",
+                    help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
     try:
         validate_general_view_options(args)
@@ -851,6 +875,39 @@ def main() -> None:
                   f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
                   f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
                   f"grad_compression={args.ddp_grad_compression}", flush=True)
+    if args.jit_eltwise:
+        from experiments.t64_quality import eltwise_jit
+        eltwise_jit.enable(args.jit_eltwise)
+    active_opt_flags: List[str] = [f.strip() for f in args.opt_flags.split(",") if f.strip()]
+    if args.defer_telemetry:
+        active_opt_flags.append("defer_telemetry")
+    if args.sdpa_backend != "auto":
+        active_opt_flags.append(f"sdpa_{args.sdpa_backend}")
+    if args.sdpa_enable_gqa:
+        active_opt_flags.append("sdpa_enable_gqa")
+    if args.fused_ce != "off":
+        ce_map = {"bf16": "fused_ce_bf16", "chunked": "fused_ce_chunked", "triton": "fused_ce_triton",
+                  "liger": "liger_flce", "cce": "cut_ce"}
+        active_opt_flags.append(ce_map[args.fused_ce])
+    if args.moe_fast != "off":
+        moe_map = {"compact": "moe_fast_compact", "grouped_mm": "moe_grouped_mm", "triton": "moe_triton"}
+        active_opt_flags.append(moe_map[args.moe_fast])
+    if args.qat_fast:
+        active_opt_flags.append("qat_fast")
+    if args.qat_loop_cache:
+        active_opt_flags.append("qat_loop_cache")
+    if args.engram_fast:
+        active_opt_flags.append("engram_fast")
+    if args.engram_sparse_adam:
+        active_opt_flags.append("engram_sparse_adam")
+    if args.pack_projections:
+        active_opt_flags.append("pack_projections")
+    if args.adamw_capturable:
+        active_opt_flags.append("adamw_capturable")
+    opt_ctx: Dict[str, Any] = {}
+    if active_opt_flags:
+        from experiments.t64_quality import kernel_optimizations as kopt
+        opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device)
     fwd_model = None
     if args.compile == "block":
         model.enable_compile_block()
@@ -864,11 +921,11 @@ def main() -> None:
             compile_options["mode"] = args.compile_mode
         compile_options["backend"] = _timed_inductor_backend
         fwd_model = torch.compile(model, **compile_options)
-    if args.jit_eltwise:
-        from experiments.t64_quality import eltwise_jit
-        eltwise_jit.enable(args.jit_eltwise)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
-    opt = build_optimizer(args.optimizer, groups, args.lr, args.weight_decay, args.muon_lr_mult, device.type == "cuda")
+    if args.adamw_capturable and args.optimizer == "adamw" and device.type == "cuda":
+        opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=True, capturable=True)
+    else:
+        opt = build_optimizer(args.optimizer, groups, args.lr, args.weight_decay, args.muon_lr_mult, device.type == "cuda")
     for name,g in zip(("decay_2d","decay_other","no_decay","engram") if args.optimizer != "adamw" else ("decay","no_decay","engram"),opt.param_groups):
         print(f"[*] optimizer_group={name} params={sum(p.numel() for p in g['params'])} tensors={len(g['params'])}",flush=True)
     matrix_groups = opt.param_groups[:1] if args.optimizer != "adamw" else []
@@ -928,6 +985,14 @@ def main() -> None:
         meta_args.pop("fact_exposure_mult")
     if args.accum_ramp is None:
         meta_args.pop("accum_ramp", None)
+    for k_opt, d_opt in (
+        ("opt_flags", ""), ("defer_telemetry", False), ("sdpa_backend", "auto"),
+        ("sdpa_enable_gqa", False), ("fused_ce", "off"), ("moe_fast", "off"),
+        ("qat_fast", False), ("qat_loop_cache", False), ("engram_fast", False),
+        ("engram_sparse_adam", False), ("pack_projections", False), ("adamw_capturable", False),
+    ):
+        if meta_args.get(k_opt) == d_opt:
+            meta_args.pop(k_opt, None)
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
@@ -1127,14 +1192,21 @@ def main() -> None:
             sync_context = (ddp_model.no_sync()
                             if ddp_model is not None and micro < eff_accum - 1
                             else contextlib.nullcontext())
-            if args.defer_stats or args.device_telemetry:
+            if args.defer_stats or args.device_telemetry or args.defer_telemetry or ("defer_telemetry" in active_opt_flags):
                 model.collect_stats = engram_stats_on = bool(micro == eff_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on
             with sync_context:
-                with bf16_autocast(device):
-                    logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
-                nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                with opt_ctx.get("sdpa_ctx_fn", contextlib.nullcontext)():
+                    with bf16_autocast(device):
+                        logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
+                        loss_fn_opt = opt_ctx.get("loss_fn")
+                        if loss_fn_opt is not None:
+                            nll = loss_fn_opt(logits, y)
+                        else:
+                            nll = None
+                if nll is None:
+                    nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
                     kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
                     if args.kd_semantics == "per-position":
