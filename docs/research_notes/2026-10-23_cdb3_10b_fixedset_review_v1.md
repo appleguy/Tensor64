@@ -30,4 +30,12 @@ Raw evidence inspected in Private `working/training_panel/evidence_20261023/cdb3
 | Plain normalized | .280000 | .326667 | +.046667 | [.015000,.078333] |
 | Plain sum | .361667 | .411667 | +.050000 | [.015000,.083333] |
 
-The frozen MC600 gate passes: primary chat normalized accuracy improves, with its paired CI above zero. This supports the candidate on the registered fixture; it does not establish broad generalization. G2 and MC600 are both satisfied. Final adoption still awaits verification of the registered zero-nonfinite condition for the finally completed training run, including any tripwire/resume lineage. Host evidence requested; no new inference, score rerun or training is needed for that audit.
+The frozen MC600 gate passes: primary chat normalized accuracy improves, with its paired CI above zero. This supports the candidate on the registered fixture; it does not establish broad generalization. G2 and MC600 are both satisfied.
+
+## Full-run evidence update
+
+The expanded export now verifies46/46 files. `training/TRAINING_EVIDENCE.md`, recovered trainer and raw CUDA receipt/log were inspected. The original run completedRC0;1,529 progress records have strictly increasing steps and finite recorded values,1,525 include finite loss/gradient norm, and no logged nonfinite/tripwire marker was found. However, recovered trainer lines981–991 do not assert per-step loss/gradient finiteness and do not pass `error_if_nonfinite` to clipping. Sampled finite logs cannot establish zero nonfinite values at all optimizer steps. Resume/source lineage is reconstructed, with no launch-attested source/initial-state manifest.
+
+Consequently, the registered zero-nonfinite condition remains unproven and **final adoption is not signed off under the frozen rule**. This is an evidence limitation, not an observed model-quality failure. Another scoring run or instrumentation added now cannot recover missing historical step evidence; no retrain is requested by this review. See Private `working/training_panel/evidence_20261023/CDB3_LONG10B_ADOPTION_REVIEW.md` for the audit receipt.
+
+The same expanded bundle contains raw CUDA regression output: restore-optimizer2.435s and reset-optimizer2.036s, bothPASS, wrapperRC0/10.0436s, pinned test source atfa4d37e0. This supports the tiny CUDA resume-memory regression. It does not measure production VRAM savings or authorize restarting protected GPU0.
