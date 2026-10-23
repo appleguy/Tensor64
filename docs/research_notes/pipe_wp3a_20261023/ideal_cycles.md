@@ -30,9 +30,9 @@ U_b = lrintf call/return latency
 
 The symbolic sum is the complete model statement. It is not numerically closed because the call, memory, path, and measurement terms are not available. No emulator result is substituted for them.
 
-## Closed analytic arithmetic subtotal (one stated scenario)
+## Analytic FPU-latency sum (one stated scenario)
 
-For a full-context, normal nontrivial `t64_expf` path, count only the serial FPU work visible in the captured assembly. This is a **scenario subtotal**, not the full ideal and not a claim that every sample row took this path:
+For a full-context, normal nontrivial `t64_expf` path, sum the manual execution latency and documented dependent-result interlock for each counted FPU operation visible in the captured assembly. This is an **ANALYTIC operation-latency sum for one scenario**, not a full instruction schedule, a lower or upper bound on stage time, or a claim that every sample row took this path. It omits integer issue and instruction interleaving; any overlap or structural stall outside the explicit serial dependencies is not resolved here:
 
 | Per active row, per head | ANALYTIC PClocks | Derivation |
 |---|---:|---|
@@ -55,7 +55,7 @@ C_FP,scenario = 20,480 × 202 + 160 × 31
               = 44.18048 ms ANALYTIC
 ```
 
-Relative to the **MEASURED-PHYS 82.043 ms** stage anchor, this known arithmetic subtotal is **53.85%**. The remaining **37.86252 ms (46.15%)** is not an assigned residual or saved-time estimate: it contains all excluded integer/load/store issue, `lrintf`, `memset`, cache, `sync_out`, instrumentation and other unknown effects, plus differences between the scenario and actual active position/FP branches. Since the active position for token 3 and the exact FP inputs are unavailable, the actual `n`-specific fraction remains **UNKNOWN**. The subtotal is for explanation only and is not a tuning target.
+Dividing this scenario sum by the **MEASURED-PHYS 82.043 ms** stage anchor gives a numeric ratio of **53.85%**. That ratio does **not** show that the FPU accounts for 53.85% of the observed time: the subtotal is not a cycle-accurate schedule and does not resolve issue/operation overlap or pipeline stalls. The arithmetic difference (**ANALYTIC 37.86252 ms**) is not an attributed residual or saved-time estimate. It bundles all excluded integer/load/store issue, `lrintf`, `memset`, cache, `sync_out`, instrumentation and other unknown effects, plus differences between the scenario and actual active position/FP branches. Since the active position for token 3 and the exact FP inputs are unavailable, the actual `n`-specific stage fraction remains **UNKNOWN**. The subtotal is for workload characterization only and is not a tuning target.
 
 ## What would close the gap
 
