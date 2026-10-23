@@ -1,4 +1,4 @@
-# Replacement KD pre-registration, DRAFT v1 (t64-training, 2026-10-23; NOT frozen, not in the ledger until the TBD fields are filled)
+# Replacement KD pre-registration, DRAFT v1 (t64-training, 2026-10-23; FROZEN 2026-10-23 11:2x in ULTRA_DECISION_LEDGER.md (entry "PRE-REGISTRATION FROZEN, KD ROW B2-50"); this draft is history)
 
 Supersedes the teacher of ledger c0a9be79 (Qwen3.5-0.8B) per owner: "That's an older model, intercept and use at least 3.8" / "Probably should use a model with Engram at least right? Or something similar?". Evidence class: nothing here is a quality result.
 

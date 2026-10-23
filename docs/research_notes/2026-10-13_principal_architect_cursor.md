@@ -339,3 +339,5 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 - 2026-10-23 09:1x: codesign replay_window_proposal (window-reset teacher context, coverage 0.7954 on the 40 recorded batches) APPROVED with amendments (position-split mass, selection-bias statement, longer context = ablation, P1 pinned); recorded in the prereg draft.
 
 - 2026-10-23 11:0x: wrx-lead receipt 10:57 (evidence_20261023/wrx_receipt_1057): GPU1 4090 IDLE, GPU0 = U-MoE (protected), A2 seed1997 smoke NOT started: host repo still dirty 546df75 without dde99f85, launchers lack --finite-guard abort. Source bundle (79aacb39) not yet deployed by the host; asked codesign to relay a deploy-to-new-dir request. Watcher b7thj6xjv fired on this receipt.
+
+- 2026-10-23 11:2x: B PRE-REG FROZEN in ledger (B2-50, entry "PRE-REGISTRATION FROZEN, KD ROW B2-50"): host diag k=32 (median top-32 0.97297; early positions 0-2 0.768), teacher 309 tok/s on Mac host => 37 h per 50 M student tokens, 20 days per 650 M, so 650 M B2 / 1 B B2-persist WITHDRAWN as infeasible on this route. Open preconditions: cache-writing teacher route + Mac host window, WRX student admission. No arm launched.
