@@ -742,6 +742,10 @@ def main() -> None:
                     help="Opt-in: fused Engram v2 hash/gather/row-quant/gate kernel (default off)")
     ap.add_argument("--engram-sparse-adam", action="store_true",
                     help="Opt-in: in-place sparse/coalesced Engram table gradient accumulation across micro-batches (default off)")
+    ap.add_argument("--engram-defer-scatter", action="store_true", help="Queue Engram row gradients, flush before clipping (eager single process)")
+    ap.add_argument("--engram-vector-hash", action="store_true", help="Vectorize Engram hash heads (default off)")
+    ap.add_argument("--engram-pack-projections", action="store_true", help="Pack Engram K/V projections (default off)")
+    ap.add_argument("--pinned-prefetch", action="store_true", help="Two-slot pinned H2D prefetch, drained each optimizer step (default off)")
     ap.add_argument("--pack-projections", action="store_true",
                     help="Opt-in: pack QKV and SwiGLU gate+up projections per micro-batch (default off)")
     ap.add_argument("--adamw-capturable", action="store_true",
@@ -983,6 +987,11 @@ def main() -> None:
         active_opt_flags.append("engram_fast")
     if args.engram_sparse_adam:
         active_opt_flags.append("engram_sparse_adam")
+    for name in ("engram_defer_scatter", "engram_vector_hash", "engram_pack_projections", "pinned_prefetch"):
+        if getattr(args, name):
+            active_opt_flags.append(name)
+    if is_distributed and "pinned_prefetch" in active_opt_flags:
+        raise ValueError("pinned_prefetch currently requires single-process training")
     if args.pack_projections:
         active_opt_flags.append("pack_projections")
     if args.adamw_capturable:
@@ -1005,7 +1014,7 @@ def main() -> None:
         compile_options["backend"] = _timed_inductor_backend
         fwd_model = torch.compile(model, **compile_options)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
-    if args.adamw_capturable and args.optimizer == "adamw" and device.type == "cuda":
+    if "adamw_capturable" in active_opt_flags and args.optimizer == "adamw" and device.type == "cuda":
         opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=True, capturable=True)
     else:
         opt = build_optimizer(args.optimizer, groups, args.lr, args.weight_decay, args.muon_lr_mult, device.type == "cuda")
@@ -1073,6 +1082,7 @@ def main() -> None:
         ("sdpa_enable_gqa", False), ("fused_ce", "off"), ("moe_fast", "off"),
         ("qat_fast", False), ("qat_loop_cache", False), ("engram_fast", False),
         ("engram_sparse_adam", False), ("pack_projections", False), ("adamw_capturable", False),
+        ("engram_defer_scatter", False), ("engram_vector_hash", False), ("engram_pack_projections", False), ("pinned_prefetch", False),
     ):
         if meta_args.get(k_opt) == d_opt:
             meta_args.pop(k_opt, None)
@@ -1293,8 +1303,14 @@ def main() -> None:
         opt.zero_grad(set_to_none=True)
         active_microbatches = 0
         byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
+        prefetched = None
+        if "pinned_prefetch" in active_opt_flags:
+            from experiments.t64_quality.pinned_prefetch import prefetch_batches
+            prefetched = prefetch_batches(lambda: sampler.batch(args.batch_size, torch.device("cpu")), eff_accum, device)
         for micro in range(eff_accum):
-            if is_distributed:
+            if prefetched is not None:
+                x, y, left = next(prefetched)
+            elif is_distributed:
                 seed_ddp_step(args, sampler, rank, step, micro, device)
                 x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
             else:
@@ -1334,6 +1350,10 @@ def main() -> None:
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
                 loss.backward()
+        if prefetched is not None:
+            prefetched.close()
+        if "flush_grads" in opt_ctx:
+            opt_ctx["flush_grads"]()
         if byte_order_mode:
             if active_microbatches == 0:
                 raise RuntimeError("byte-matched order exhausted before the configured training budget")

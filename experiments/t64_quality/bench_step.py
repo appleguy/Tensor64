@@ -137,6 +137,7 @@ ALL_OPT_FLAGS = (
     "moe_grouped_mm",
     "moe_triton",
     "pack_projections",
+    "engram_defer_scatter", "engram_vector_hash", "engram_pack_projections", "pinned_prefetch",
 )
 
 
@@ -376,7 +377,9 @@ def main() -> None:
     opt_ctx: Dict[str, Any] = {}
     if opt_flags:
         from experiments.t64_quality import kernel_optimizations as kopt
-        opt_ctx = kopt.apply_optimizations(model, cfg, opt_flags, device=device)
+        compile_requested = args.compile != "off" or args.compile_mode is not None or any(f.startswith("compile_") for f in opt_flags)
+        model_flags = [f for f in opt_flags if not f.startswith("compile_")]
+        opt_ctx = kopt.apply_optimizations(model, cfg, model_flags, device=device, compile_mode="model" if compile_requested else "off")
 
     fwd_model: Any = model
     compile_mode = args.compile_mode
@@ -400,7 +403,8 @@ def main() -> None:
         opt = build_optimizer("adamw", groups, 2e-3, 0.1, 1.0, use_fused)
 
     left_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
-    batches = make_synthetic_batches(max(4, grad_accum), batch_size, seq_len, cfg.vocab_size, left_len, device, args.seed)
+    batch_device = torch.device("cpu") if "pinned_prefetch" in opt_flags else device
+    batches = make_synthetic_batches(max(4, grad_accum), batch_size, seq_len, cfg.vocab_size, left_len, batch_device, args.seed)
     loss_fn = opt_ctx.get("loss_fn")
 
     model.train()
@@ -425,8 +429,12 @@ def main() -> None:
         t_s = time.perf_counter()
         with prof_ctx as prof:
             opt.zero_grad(set_to_none=True)
-            for micro in range(grad_accum):
-                x, y, left = batches[micro % len(batches)]
+            step_batches = iter(batches[micro % len(batches)] for micro in range(grad_accum))
+            if "pinned_prefetch" in opt_flags:
+                from experiments.t64_quality.pinned_prefetch import prefetch_batches
+                cpu_batches = step_batches
+                step_batches = prefetch_batches(lambda: next(cpu_batches), grad_accum, device)
+            for micro, (x, y, left) in enumerate(step_batches):
                 if args.defer_stats or args.device_telemetry or "defer_telemetry" in opt_flags:
                     collect = bool(micro == grad_accum - 1)
                     model.collect_stats = collect
@@ -441,6 +449,8 @@ def main() -> None:
                             nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                     loss = (nll + 0.01 * aux) / grad_accum
                 loss.backward()
+            if "flush_grads" in opt_ctx:
+                opt_ctx["flush_grads"]()
             gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
         sync_device(device)

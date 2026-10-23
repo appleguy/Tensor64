@@ -366,10 +366,19 @@ def moe_forward_triton(
     w_gu_dt = w_gu.to(x.dtype)
     w_dn_dt = w_dn.to(x.dtype)
 
-    if hasattr(torch, "_grouped_mm") and x.device.type == "cuda" and x.dtype in (torch.bfloat16, torch.float16):
-        h = torch._grouped_mm(sorted_x, w_gu_dt, offs=offs)
+    if x.device.type == "cuda":
+        grouped_mm = getattr(F, "grouped_mm", None) or getattr(torch, "_grouped_mm", None)
+        if grouped_mm is None:
+            raise RuntimeError("moe_triton needs torch upgrade: native grouped_mm unavailable (+10–16% analytic)")
+        if x.dtype != torch.bfloat16 and not torch.is_autocast_enabled():
+            raise RuntimeError("moe_triton requires CUDA bf16/autocast")
+        sorted_x = F.pad(sorted_x.to(torch.bfloat16), (0, 0, 0, 1))
+        active = torch.arange(n + 1, device=x.device) < offs[-1]
+        h = grouped_mm(sorted_x, w_gu.to(torch.bfloat16), offs=offs)
+        h = torch.where(active[:, None], h, 0.0)
         act = fused_swiglu_packed(h)
-        sorted_out = torch._grouped_mm(act, w_dn_dt, offs=offs)
+        sorted_out = grouped_mm(act, w_dn.to(torch.bfloat16), offs=offs)
+        sorted_out = torch.where(active[:, None], sorted_out, 0.0)[:n]
     else:
         offs_list = [0] + offs.cpu().tolist()
         out_chunks = []
@@ -566,13 +575,16 @@ def engram_v2_forward_fast(
     use_fast_ops: bool = True,
     defer_touched: bool = True,
     fq_2d_fn: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+    use_vector_hash: Optional[bool] = None,
+    use_pack_proj: Optional[bool] = None,
+    embedding_fn: Optional[Callable] = None,
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Optimized EngramV2 forward pass with vectorized hash, in-place sparse grad, and batch row quant."""
     from experiments.t64_quality.kernel_optimizations import inplace_grad_embedding
 
     idx_all = (
         vectorized_engram_v2_indices(eng, input_ids, left_ctx)
-        if use_fast_ops
+        if (use_fast_ops if use_vector_hash is None else use_vector_hash)
         else torch.stack(
             [
                 t
@@ -584,7 +596,7 @@ def engram_v2_forward_fast(
             dim=0,
         )
     )
-    emb_fn = inplace_grad_embedding if use_inplace_grad else F.embedding
+    emb_fn = embedding_fn or (inplace_grad_embedding if use_inplace_grad else F.embedding)
     n_tables = len(eng.tables)
 
     gathered = [emb_fn(idx_all[i], eng.tables[i]) for i in range(n_tables)]
@@ -593,7 +605,7 @@ def engram_v2_forward_fast(
         mem = _BatchFakeQuantRowsFn.apply(mem, eng.table_bits, eng.d_head)
 
     q = (fq_2d_fn or triton_fake_quant_tile_int4) if qat else (lambda w: w)
-    if use_fast_ops:
+    if (use_fast_ops if use_pack_proj is None else use_pack_proj):
         # Pack k_proj and v_proj into a single GEMM over shared input `mem`!
         w_kv = torch.cat([q(eng.k_proj.weight), q(eng.v_proj.weight)], dim=0)
         kv = F.linear(mem, w_kv)

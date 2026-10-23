@@ -283,8 +283,15 @@ class StreamedExpertPool(nn.Module):
             buf = x.new_zeros(e * capacity, d)
             buf[slot[keep]] = x[flat_tok[keep]]
             expert_buf = buf
-        w_gu = _fq_stacked(self.w_gate_up) if qat else self.w_gate_up
-        w_dn = _fq_stacked(self.w_down) if qat else self.w_down
+        cache = getattr(self, "_step_cache", None)
+        if cache is not None and "w_gu" in cache:
+            w_gu, w_dn = cache["w_gu"], cache["w_dn"]
+        else:
+            fq = getattr(self, "_opt_fq_stacked", _fq_stacked)
+            w_gu = fq(self.w_gate_up) if qat else self.w_gate_up
+            w_dn = fq(self.w_down) if qat else self.w_down
+            if cache is not None:
+                cache["w_gu"], cache["w_dn"] = w_gu, w_dn
         h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
         g, u = h.split(self.hidden, dim=-1)
         out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
@@ -341,6 +348,9 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
               gate: Optional[nn.Linear] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
     """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V and scale each
     query head's output by sigmoid(gate(x)) before o_proj."""
+    fast = getattr(attn, "_opt_attention", None)
+    if fast is not None:
+        return fast(attn, x, cos, sin, qat, kv, gate)
     b, s, _ = x.shape
     q_fn = fake_quantize_tile_int4 if qat else (lambda w: w)
     q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)

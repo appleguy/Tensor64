@@ -41,7 +41,7 @@ def _probe_sdpa_enable_gqa() -> bool:
         sig = inspect.signature(F.scaled_dot_product_attention)
         return "enable_gqa" in sig.parameters
     except (ValueError, TypeError):
-        return False
+        return "enable_gqa" in (F.scaled_dot_product_attention.__doc__ or "")
 
 
 HAS_SDPA_GQA = _probe_sdpa_enable_gqa()
@@ -308,6 +308,77 @@ def inplace_grad_embedding(indices: torch.Tensor, weight: torch.Tensor) -> torch
     return _InPlaceGradEmbedding.apply(weight, indices)
 
 
+class DeferredEmbeddingGrads:
+    """Retain only gathered row gradients; scatter once per table before clipping.
+
+    Eager single-process backward only. Uses dense AdamW unchanged after flush.
+    This changes floating point summation order, not the optimizer semantics.
+    """
+    def __init__(self):
+        self.pending = {}
+
+    def embedding(self, indices, weight):
+        if not torch.is_grad_enabled() or not weight.requires_grad:
+            return F.embedding(indices, weight)
+        if torch._dynamo.is_compiling() or torch.distributed.is_initialized():
+            raise RuntimeError("engram_defer_scatter requires eager single-process training")
+        return _DeferredEmbedding.apply(weight, indices, self)
+
+    @torch.no_grad()
+    def flush(self):
+        for weight, pieces in self.pending.values():
+            if weight.grad is None:
+                weight.grad = torch.zeros_like(weight)
+            indices = torch.cat([p[0] for p in pieces])
+            gradients = torch.cat([p[1] for p in pieces])
+            weight.grad.index_add_(0, indices, gradients)
+        self.pending.clear()
+
+
+class _DeferredEmbedding(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, weight, indices, accumulator):
+        ctx.weight, ctx.accumulator = weight, accumulator
+        ctx.save_for_backward(indices)
+        return F.embedding(indices, weight)
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        (indices,) = ctx.saved_tensors
+        weight = ctx.weight
+        entry = ctx.accumulator.pending.setdefault(id(weight), (weight, []))
+        entry[1].append((indices.reshape(-1), grad_output.reshape(-1, weight.shape[-1]).to(weight.dtype).detach()))
+        return None, None, None
+
+
+# Only implemented flags are accepted. Alternative implementations are mutually exclusive.
+MODEL_OPT_FLAGS = frozenset({
+    "defer_telemetry", "sdpa_flash", "sdpa_mem_efficient", "sdpa_cudnn", "sdpa_math", "sdpa_enable_gqa",
+    "fused_ce_chunked", "fused_ce_bf16", "fused_ce_triton", "liger_flce", "cut_ce",
+    "qat_fast", "qat_loop_cache", "engram_fast", "engram_sparse_adam", "engram_defer_scatter",
+    "engram_vector_hash", "engram_pack_projections", "pack_projections",
+    "moe_fast_compact", "moe_grouped_mm", "moe_triton", "adamw_capturable", "pinned_prefetch",
+})
+
+
+def validate_flags(flags, compile_mode="off"):
+    flags = set(flags)
+    unknown = flags - MODEL_OPT_FLAGS
+    if unknown:
+        raise ValueError(f"Unknown or unimplemented optimization flags: {sorted(unknown)}")
+    for alternatives in (
+        {"moe_fast_compact", "moe_grouped_mm", "moe_triton"},
+        {"fused_ce_chunked", "fused_ce_bf16", "fused_ce_triton", "liger_flce", "cut_ce"},
+        {"engram_sparse_adam", "engram_defer_scatter"},
+        {"sdpa_flash", "sdpa_mem_efficient", "sdpa_cudnn", "sdpa_math"},
+    ):
+        if len(flags & alternatives) > 1:
+            raise ValueError(f"Choose one optimization from {sorted(alternatives)}")
+    if compile_mode != "off" and flags.intersection({"engram_sparse_adam", "engram_defer_scatter", "qat_loop_cache", "qat_fast"}):
+        raise ValueError("compile is not supported with gradient side effects or QAT loop caches; use --compile off")
+    return flags
+
+
 # ---------------------------------------------------------------------------
 # 5. Permutation-Free QAT 8x64 Tile Fake-Quant & Per-Microbatch Loop Weight Cache
 # ---------------------------------------------------------------------------
@@ -400,7 +471,7 @@ def moe_forward_compact(
         return y, dropped
 
     # Fallback for top_k > 1 or legacy mode
-    return pool._orig_forward(x, idx, weights, capacity, qat=qat)
+    return getattr(pool, "_orig_forward", pool.forward)(x, idx, weights, capacity, qat=qat)
 
 
 def moe_forward_grouped_mm(
@@ -450,12 +521,22 @@ def moe_forward_grouped_mm(
     w_gu_dt = w_gu.to(x.dtype)
     w_dn_dt = w_dn.to(x.dtype)
 
-    if hasattr(torch, "_grouped_mm") and x.device.type == "cuda" and x.dtype in (torch.bfloat16, torch.float16):
-        # torch._grouped_mm runs on all N sorted rows; rows beyond offs[-1] are ignored by _grouped_mm!
-        h = torch._grouped_mm(sorted_x, w_gu_dt, offs=offs)
+    if x.device.type == "cuda":
+        grouped_mm = getattr(F, "grouped_mm", None) or getattr(torch, "_grouped_mm", None)
+        if grouped_mm is None:
+            raise RuntimeError("moe_grouped_mm needs torch upgrade: native grouped_mm unavailable (+10–16% analytic)")
+        if x.dtype != torch.bfloat16 and not torch.is_autocast_enabled():
+            raise RuntimeError("moe_grouped_mm requires CUDA bf16/autocast; use moe_fast_compact for fp32")
+        # Offsets describe only active rows. Add a sentinel even without overflow;
+        # the native contract permits ignored tail rows with unspecified values.
+        sorted_x = F.pad(sorted_x.to(torch.bfloat16), (0, 0, 0, 1))
+        active = torch.arange(n + 1, device=x.device) < offs[-1]
+        h = grouped_mm(sorted_x, w_gu.to(torch.bfloat16), offs=offs)
+        h = torch.where(active[:, None], h, 0.0)
         g, u = h.chunk(2, dim=-1)
         act = F.silu(g) * u
-        sorted_out = torch._grouped_mm(act, w_dn_dt, offs=offs)
+        sorted_out = grouped_mm(act, w_dn.to(torch.bfloat16), offs=offs)
+        sorted_out = torch.where(active[:, None], sorted_out, 0.0)[:n]
     else:
         # Exact active-only segmented GEMM on CPU/MPS/fp32 (use index_select on perm chunks to avoid MPS slice view backward bug)
         offs_list = [0] + offs.cpu().tolist()
@@ -498,15 +579,23 @@ def apply_optimizations(
     compile_mode: str = "off",
 ) -> Dict[str, Any]:
     """Apply opt-in library and kernel optimizations to a T64CSHybrid model instance."""
-    flag_set = set(flags)
+    flag_set = validate_flags(flags, compile_mode)
     if not flag_set:
         return {}
-    if compile_mode != "off" and flag_set.intersection({"engram_sparse_adam", "qat_loop_cache", "qat_fast"}):
-        raise ValueError("compile is not supported with engram_sparse_adam, qat_loop_cache or qat_fast; use --compile off")
     if device is None:
         device = next(model.parameters()).device
+    if device.type == "cuda" and "sdpa_enable_gqa" in flag_set and not HAS_SDPA_GQA:
+        raise ValueError("sdpa_enable_gqa needs torch upgrade (+3–6% analytic); enable_gqa API unavailable")
+    if device.type == "cuda" and flag_set.intersection({"moe_grouped_mm", "moe_triton"}):
+        if not (hasattr(F, "grouped_mm") or hasattr(torch, "_grouped_mm")):
+            raise ValueError("moe_grouped_mm needs torch upgrade (+10–16% analytic); grouped_mm API unavailable")
 
     from experiments.t64_quality import t64cs_hybrid as H, model as M, engram_v2 as E
+
+    if any(f.startswith("engram_") for f in flag_set) and not isinstance(model.engram, E.EngramV2):
+        raise ValueError("Engram optimization flags require an EngramV2 model")
+    if "engram_defer_scatter" in flag_set and torch.distributed.is_initialized():
+        raise ValueError("engram_defer_scatter requires single-process training")
 
     ctx: Dict[str, Any] = {
         "flags": sorted(flag_set),
@@ -516,7 +605,6 @@ def apply_optimizations(
 
     # 1. Deferred telemetry & vectorized route_telemetry
     if "defer_telemetry" in flag_set:
-        mla.route_telemetry = vectorized_route_telemetry
         model._defer_telemetry_opt = True
 
     # 2. Liger-Kernel optional hooks (with fallback to Triton/PyTorch fused ops)
@@ -542,10 +630,6 @@ def apply_optimizations(
         except ImportError:
             fq_2d_fn = fast_fake_quantize_tile_int4_pytorch
             fq_3d_fn = fast_fq_stacked_pytorch
-        M.fake_quantize_tile_int4 = fq_2d_fn
-        H.fake_quantize_tile_int4 = fq_2d_fn
-        H._fq_stacked = fq_3d_fn
-        E._fq4 = fq_2d_fn
 
     use_loop_cache = "qat_loop_cache" in flag_set or "qat_fast" in flag_set
     use_pack_proj = "pack_projections" in flag_set
@@ -594,8 +678,6 @@ def apply_optimizations(
 
     # 5. Patch Attention (SDPA GQA without repeat_interleave, single-tensor RoPE at r>0, loop cache, packed QKV)
     if use_sdpa_gqa or use_loop_cache or use_pack_proj or "qat_fast" in flag_set:
-        orig_attn_fn = H.attention
-
         def _fast_attention(
             attn: nn.Module,
             x: torch.Tensor,
@@ -634,8 +716,13 @@ def apply_optimizations(
                     k = k_lin.view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
                     v = v_lin.view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
                 else:
-                    wk = q_fn(attn.k_proj.weight)
-                    wv = q_fn(attn.v_proj.weight)
+                    if cache is not None and "wk" in cache:
+                        wk, wv = cache["wk"], cache["wv"]
+                    else:
+                        wk = q_fn(attn.k_proj.weight)
+                        wv = q_fn(attn.v_proj.weight)
+                        if cache is not None:
+                            cache["wk"], cache["wv"] = wk, wv
                     q = F.linear(x, wq).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
                     k = F.linear(x, wk).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
                     v = F.linear(x, wv).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
@@ -657,7 +744,8 @@ def apply_optimizations(
             out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), wo)
             return out, (k, v)
 
-        H.attention = _fast_attention
+        for blk in model.blocks:
+            blk.attn._opt_attention = _fast_attention
 
     # 6. Patch StreamedExpertPool (moe_fast_compact, moe_grouped_mm, moe_triton + loop cache)
     if any(f in flag_set for f in ("moe_fast_compact", "moe_grouped_mm", "moe_triton", "qat_loop_cache", "qat_fast")):
@@ -667,6 +755,7 @@ def apply_optimizations(
             pool = blk.experts
             if not hasattr(pool, "_orig_forward"):
                 pool._orig_forward = pool.forward
+            pool._opt_fq_stacked = fq_3d_fn
 
             def _pool_fwd(
                 self_pool,
@@ -693,8 +782,11 @@ def apply_optimizations(
             pool.forward = _pool_fwd.__get__(pool, type(pool))
 
     # 7. Patch EngramV2 (engram_fast + engram_sparse_adam)
-    if model.engram is not None and any(f in flag_set for f in ("engram_fast", "engram_sparse_adam", "defer_telemetry")):
+    if isinstance(model.engram, E.EngramV2) and any(f.startswith("engram_") or f == "defer_telemetry" for f in flag_set):
         eng = model.engram
+        deferred = DeferredEmbeddingGrads() if "engram_defer_scatter" in flag_set else None
+        if deferred is not None:
+            ctx["flush_grads"] = deferred.flush
         if not hasattr(eng, "_orig_forward"):
             eng._orig_forward = eng.forward
 
@@ -709,7 +801,10 @@ def apply_optimizations(
                     qat=qat,
                     use_inplace_grad=("engram_sparse_adam" in flag_set),
                     use_fast_ops=("engram_fast" in flag_set),
-                    defer_touched=("defer_telemetry" in flag_set or "engram_fast" in flag_set),
+                    use_vector_hash=("engram_vector_hash" in flag_set or "engram_fast" in flag_set),
+                    use_pack_proj=("engram_pack_projections" in flag_set or "engram_fast" in flag_set),
+                    embedding_fn=deferred.embedding if deferred else None,
+                    defer_touched=False,
                     fq_2d_fn=fq_2d_fn,
                 )
             except ImportError:
