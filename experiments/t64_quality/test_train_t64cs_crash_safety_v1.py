@@ -113,6 +113,58 @@ class CrashSafetyTests(unittest.TestCase):
             marker = json.loads((save / "PAUSED").read_text())
             self.assertEqual(marker["step"], resume_step + 1)
 
+    def test_fallback_never_rotates_corrupt_latest_over_good_previous(self):
+        args = ["--steps", "3", "--ckpt-every-minutes", "1e-9", "--latest-generations", "2"]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run(root, "h", args)
+            save = root / "h"
+            (save / "latest.pt").write_bytes(b"truncated")
+            load = trainer.load_resume_checkpoint
+            ck, used = load(save / "latest.pt")
+            self.assertEqual(used, save / "latest.prev.pt")
+            self.assertEqual(ck["step"], 2)
+            self.assertFalse((save / "latest.pt").exists())
+            self.assertEqual((save / "latest.corrupt.pt").read_bytes(), b"truncated")
+            # the next save must not replace the good previous generation with the corrupt file
+            trainer.atomic_save({"step": 9}, save / "latest.pt", generations=2)
+            self.assertEqual(torch.load(save / "latest.pt", weights_only=False)["step"], 9)
+            self.assertEqual(torch.load(save / "latest.prev.pt", weights_only=False)["step"], 2)
+
+    def test_complete_tmp_is_used_when_latest_is_missing_or_corrupt(self):
+        with tempfile.TemporaryDirectory() as d:
+            save = Path(d)
+            latest = save / "latest.pt"
+            torch.save({"step": 5}, save / "latest.prev.pt")
+            torch.save({"step": 6}, save / "latest.pt.tmp")      # complete newest write, crash before os.replace
+            ck, used = trainer.load_resume_checkpoint(latest)
+            self.assertEqual((ck["step"], used.name), (6, "latest.pt.tmp"))
+            (save / "latest.pt.tmp").write_bytes(b"half")         # truncated tmp is skipped
+            ck, used = trainer.load_resume_checkpoint(latest)
+            self.assertEqual((ck["step"], used.name), (5, "latest.prev.pt"))
+
+    @unittest.skipUnless(hasattr(signal, "SIGTERM"), "needs SIGTERM")
+    def test_sigterm_saves_pauses_and_resumes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run(root, "seed", ["--steps", "1"])
+            save = root / "t"
+            argv = [sys.executable, "-m", "experiments.t64_quality.train_t64cs", "--data-dir", str(root / "data"),
+                    "--save-dir", str(save), "--batch-size", str(BATCH), "--seq-len", str(SEQ), "--mix", "fineweb=1.0",
+                    "--device", "cpu", "--no-persona-eval", "--log-every", "1", "--val-every", "100000", "--val-seqs", "1",
+                    "--ckpt-every", "100000", "--warmup", "0", "--qat-start-frac", "1.0", "--seed", "7",
+                    "--arch", json.dumps(ARCH), "--steps", "100000", "--pause-file", str(root / "NOPAUSE")]
+            proc = subprocess.Popen(argv, cwd=REPO, env={**os.environ, "PYTHONPATH": str(REPO)},
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log = save / "progress.jsonl"
+            deadline = time.time() + 120
+            while time.time() < deadline and not (log.exists() and len(log.read_text().splitlines()) >= 10):
+                time.sleep(0.2)
+            proc.send_signal(signal.SIGTERM)
+            self.assertEqual(proc.wait(timeout=60), 0)
+            marker = json.loads((save / "PAUSED").read_text())
+            self.assertEqual(torch.load(save / "latest.pt", weights_only=False)["step"], marker["step"])
+
 
 if __name__ == "__main__":
     unittest.main()

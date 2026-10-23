@@ -23,6 +23,7 @@ import os
 from pathlib import Path
 import random
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -544,16 +545,27 @@ def atomic_save(obj: Any, path: Path, generations: int = 1) -> None:
     _fsync_dir(path.parent)
 
 
+def corrupt_path(path: Path) -> Path:
+    return path.with_name(path.stem + ".corrupt" + path.suffix)
+
+
 def load_resume_checkpoint(latest: Path):
-    """Return (checkpoint, path used). Falls back to the previous generation when latest is missing or unreadable."""
-    prev = prev_generation_path(latest)
-    for candidate in (latest, prev):
+    """Return (checkpoint, path used). Candidates in order: latest, its fsynced .tmp (a crash between write and replace
+    leaves a complete newest file there; a truncated one fails torch.load), the previous generation. An unreadable latest is
+    renamed to latest.corrupt.pt so that the next save never rotates it over a good previous generation."""
+    tmp = latest.with_suffix(latest.suffix + ".tmp")
+    for candidate in (latest, tmp, prev_generation_path(latest)):
         if not candidate.exists():
             continue
         try:
-            return torch.load(candidate, map_location="cpu", weights_only=False), candidate
+            ck = torch.load(candidate, map_location="cpu", weights_only=False)
         except Exception as exc:  # truncated or corrupt file
             print(f"[!] cannot read {candidate}: {type(exc).__name__}: {exc}", flush=True)
+            if candidate == latest:
+                os.replace(latest, corrupt_path(latest))
+                print(f"[!] moved unreadable {latest} to {corrupt_path(latest)}", flush=True)
+            continue
+        return ck, candidate
     return None, None
 
 
@@ -1018,8 +1030,9 @@ def main() -> None:
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
     ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)
-    if (latest.exists() or prev_generation_path(latest).exists()) and not args.no_resume and ck is None:
-        raise RuntimeError(f"no readable checkpoint among {latest} and {prev_generation_path(latest)}: refusing to restart from step 0")
+    if not args.no_resume and ck is None and any(
+            q.exists() for q in (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest))):
+        raise RuntimeError(f"no readable checkpoint among {latest}, its .tmp and {prev_generation_path(latest)}: refusing to restart from step 0")
     if ck is not None:
         # Restore into the existing model/optimizer without a second GPU model.
         # Optimizer.load_state_dict moves its state to each parameter's device.
@@ -1148,14 +1161,28 @@ def main() -> None:
     t0, tok0 = time.time(), tokens_seen
     last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
 
+    stop_signal = []
+
     def save_latest(step_done: int) -> None:
         nonlocal last_latest_step, last_latest_t
+        began = time.monotonic()
         payload = checkpoint_payload(step_done, with_opt=True)
         if args.latest_generations > 1:
             atomic_save(payload, latest, generations=args.latest_generations)
         else:
             atomic_save(payload, latest)
         last_latest_step, last_latest_t = step_done, time.monotonic()
+        try:
+            size = latest.stat().st_size
+        except OSError:
+            size = -1
+        print(f"[ckpt] latest.pt step {step_done} bytes {size} save_seconds {last_latest_t - began:.2f}", flush=True)
+
+    previous_handlers = {}
+    if args.pause_file is not None:  # graceful stop: the same step-boundary save + PAUSED + exit 0 as the pause file
+        for name in ("SIGTERM", "SIGBREAK"):  # SIGBREAK exists on Windows only (Task Scheduler / console close)
+            if hasattr(signal, name):
+                previous_handlers[getattr(signal, name)] = signal.signal(getattr(signal, name), lambda *_: stop_signal.append(1))
 
     for step in range(start_step, args.steps):
         eff_accum = accum_ramp[0] if accum_ramp is not None and step < accum_ramp[1] else args.grad_accum
@@ -1289,16 +1316,18 @@ def main() -> None:
             if args.ckpt_every_minutes > 0 and time.monotonic() - last_latest_t >= args.ckpt_every_minutes * 60:
                 save_latest(done)
                 print(f"[ckpt] periodic latest.pt at step {done}", flush=True)
-        if args.pause_file is not None and done < args.steps and args.pause_file.exists():
+        if args.pause_file is not None and done < args.steps and (stop_signal or args.pause_file.exists()):
             if last_latest_step != done:
                 save_latest(done)
             (save / "PAUSED").write_text(json.dumps({"step": done, "tokens_seen": tokens_seen,
                                                      "time": dt.datetime.now().astimezone().isoformat(timespec="seconds")}) + "\n",
                                          encoding="utf-8")
-            print(f"[pause] {args.pause_file} present: saved latest.pt at step {done}, wrote PAUSED, exiting 0", flush=True)
+            print(f"[pause] {'stop signal' if stop_signal else str(args.pause_file) + ' present'}: saved latest.pt at step {done}, wrote PAUSED, exiting 0", flush=True)
             paused = True
             break
 
+    for sig, handler in previous_handlers.items():
+        signal.signal(sig, handler)
     if log_f is not None:
         log_f.close()
     if is_main:
