@@ -1,22 +1,20 @@
-"""Real CPU training resumes must release temporary checkpoint model tensors."""
+"""Real training resumes must release temporary checkpoint model tensors."""
 import gc
 import shutil
 import sys
+import tempfile
+import unittest
 import weakref
 from pathlib import Path
+from unittest import mock
 
-import pytest
 import torch
 
 from experiments.t64_quality import train_t64cs as trainer
 from experiments.t64_quality.test_train_t64cs_accum_ramp_v1 import run
 
 
-@pytest.mark.parametrize('reset_optimizer', [False, True])
-@pytest.mark.parametrize('device', [
-    'cpu', pytest.param('cuda', marks=pytest.mark.skipif(not torch.cuda.is_available(), reason='CUDA required')),
-])
-def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, reset_optimizer, device):
+def check_resume(tmp_path, reset_optimizer, device):
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:
@@ -26,7 +24,6 @@ def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, 
             sys.argv[sys.argv.index('--device') + 1] = device
             original_main()
 
-        monkeypatch.setattr(trainer, 'main', run_on_device)
         args = ['--steps', '3', '--grad-accum', '2', '--ckpt-every', '1', '--keep-ckpts', '3']
         original_atomic_save = trainer.atomic_save
 
@@ -35,8 +32,7 @@ def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, 
             if Path(path).name == 'latest.pt' and payload['step'] == 1:
                 shutil.copyfile(path, tmp_path / 'step_one_resume.pt')
 
-        with monkeypatch.context() as patch:
-            patch.setattr(trainer, 'atomic_save', retain_step_one)
+        with mock.patch.object(trainer, 'main', run_on_device), mock.patch.object(trainer, 'atomic_save', retain_step_one):
             reference = run(tmp_path, 'reference', args)
         resumed_dir = tmp_path / 'resumed'
         resumed_dir.mkdir()
@@ -58,9 +54,9 @@ def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, 
             observed_saves.append(True)
             return original_save(obj, *pos, **kw)
 
-        with monkeypatch.context() as patch:
-            patch.setattr(trainer.torch, 'load', tracked_load)
-            patch.setattr(trainer.torch, 'save', checked_save)
+        with mock.patch.object(trainer, 'main', run_on_device), \
+             mock.patch.object(trainer.torch, 'load', tracked_load), \
+             mock.patch.object(trainer.torch, 'save', checked_save):
             resumed = run(tmp_path, 'resumed', args + (['--reset-optimizer'] if reset_optimizer else []))
         assert observed_saves and locations == ['cpu']
         assert [row['step'] for row in resumed] == [2, 3]
@@ -74,3 +70,29 @@ def test_resume_releases_checkpoint_before_training_save(tmp_path, monkeypatch, 
                 assert torch.equal(tensor, actual['model_state_dict'][name]), name
     finally:
         torch.set_num_threads(previous_threads)
+
+
+class ResumeMemoryTests(unittest.TestCase):
+    """Set TMPDIR (Mac) or TEMP/TMP (WRX) to admitted visible scratch before running."""
+
+    def check_case(self, reset_optimizer, device):
+        with tempfile.TemporaryDirectory(prefix='t64-resume-memory-') as directory:
+            check_resume(Path(directory), reset_optimizer, device)
+
+    def test_cpu_restore_optimizer(self):
+        self.check_case(False, 'cpu')
+
+    def test_cpu_reset_optimizer(self):
+        self.check_case(True, 'cpu')
+
+    @unittest.skipUnless(torch.cuda.is_available(), 'CUDA required')
+    def test_cuda_restore_optimizer(self):
+        self.check_case(False, 'cuda')
+
+    @unittest.skipUnless(torch.cuda.is_available(), 'CUDA required')
+    def test_cuda_reset_optimizer(self):
+        self.check_case(True, 'cuda')
+
+
+if __name__ == '__main__':
+    unittest.main()
