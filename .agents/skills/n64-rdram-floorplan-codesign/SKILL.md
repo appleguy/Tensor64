@@ -22,6 +22,11 @@ policy and implementation choices, not missing physical memory. Never silently e
 5. Validate live high-water in an exact candidate build and, before adoption, its physical run. Unbuilt layouts are
    ANALYTIC; simulator layouts are estimates until bound to a map/manifest.
 
+Known Tick qualification (2026-10-22): the same dense fast-v3 ROM `7bbe398a…` estimates 7,454,880 B but its strict capture
+reports 8,126,704 B. Timing PASS does not validate capacity; the recorded build is in stretch. Reconcile linker/static
+and live-heap lifetimes before trusting fit flags; never apply the 671,824 B gap as a universal correction. See
+`docs/research_notes/2026-10-22_panel_source_corrections_v1.md` for exact artifacts and missing allocation fields.
+
 ## Tools and limits
 `codesign/event_sim/README.md` documents **Tick** candidate accounting and evidence labels. Tick may refuse an unsupported
 engine contract as well as a capacity excess; explain which. **Sum** and the historical

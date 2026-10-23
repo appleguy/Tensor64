@@ -526,7 +526,7 @@ def parser():
                 "engram-heads","engram-dhead","engram-bits"):
         p.add_argument("--"+key,type=int,default=None)
     p.add_argument("--engram-layout",choices=("slot128","packed15"),default=None,
-                   help="SD sector packing; packed15 is unbuilt ANALYTIC storage layout")
+                   help="SD sector packing; packed15 has opt-in dense ROWS12 source/build support, unvalidated physical timing")
     p.add_argument("--engram-rows",help="comma list of row counts per Engram order, default 98317,163841")
     p.add_argument("--engram-orders",help="comma list of orders, default 2,3")
     p.add_argument("--sd-policy",choices=("hold","sched"))
