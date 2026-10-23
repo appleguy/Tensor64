@@ -337,3 +337,5 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 - 2026-10-23 09:3x: corrected projection map P1 built for Mac admission MH-ADM-20261023-01 (codesign 08:45): see corrected_projection_20261023/ (npy+json+SHA256SUMS in the audit dir); prereg draft points to it.
 
 - 2026-10-23 09:1x: codesign replay_window_proposal (window-reset teacher context, coverage 0.7954 on the 40 recorded batches) APPROVED with amendments (position-split mass, selection-bias statement, longer context = ablation, P1 pinned); recorded in the prereg draft.
+
+- 2026-10-23 11:0x: wrx-lead receipt 10:57 (evidence_20261023/wrx_receipt_1057): GPU1 4090 IDLE, GPU0 = U-MoE (protected), A2 seed1997 smoke NOT started: host repo still dirty 546df75 without dde99f85, launchers lack --finite-guard abort. Source bundle (79aacb39) not yet deployed by the host; asked codesign to relay a deploy-to-new-dir request. Watcher b7thj6xjv fired on this receipt.
