@@ -587,7 +587,8 @@ def main() -> None:
     ap.add_argument("--finite-guard", choices=("off", "count", "abort"), default="count",
                     help="Per-micro-batch loss and per-step grad-norm finiteness tripwire, accumulated on the device (no extra sync) and "
                          "logged as nonfinite_total (cumulative across resumes via the checkpoint); 'abort' raises at the next log step if any "
-                         "non-finite value was seen (rank 0 only under DDP)")
+                         "non-finite value was seen (rank 0 only under DDP). Counter = micro-batches whose nll or combined loss "
+                         "(CE + aux + KD) is non-finite, plus steps whose grad-norm is non-finite; it attests only steps >= finite_guard_start_step")
     ap.add_argument("--window-replay", type=Path, default=None,
                     help="Corpus-free training: replay the windows recorded by --kd-record (x.npy/y.npy/left.npy) and val.npz from --val-record in this dir; "
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
@@ -959,6 +960,7 @@ def main() -> None:
 
     start_step, tokens_seen = 0, 0
     nf_base = 0
+    nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
     if latest.exists() and not args.no_resume:
@@ -986,7 +988,11 @@ def main() -> None:
             sampler.set_state(ck["sampler_state"])
             torch.set_rng_state(ck["torch_rng"].cpu())
         start_step, tokens_seen = ck["step"], ck["tokens_seen"]
-        nf_base = int(ck.get("nonfinite_total", 0))
+        if ck.get("finite_guard", "off") != "off" and args.finite_guard != "off" and ck.get("finite_guard_start_step") is not None:
+            nf_base = int(ck.get("nonfinite_total", 0))
+            nf_cov_start = int(ck["finite_guard_start_step"])
+        else:  # historical/unguarded checkpoint, or the guard is off now: the total does not cover the earlier history
+            nf_cov_start = start_step
         if is_main:
             print(f"[*] Resumed from {latest} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
@@ -1000,6 +1006,8 @@ def main() -> None:
             "qat_enabled": model.qat_enabled,
             "model_state_dict": model.state_dict(),
             "nonfinite_total": nf_base + int(nf_dev.item()),
+            "finite_guard": args.finite_guard,
+            "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
         if is_distributed:
             d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
@@ -1124,14 +1132,14 @@ def main() -> None:
                 with bf16_autocast(device):
                     logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
-                if args.finite_guard != "off":
-                    nf_dev += (~torch.isfinite(nll.detach())).long()
                 if kd_cache is not None:
                     kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
                     kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
                     loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
                 else:
                     loss = (nll + args.aux_coef * aux) / eff_accum
+                if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
+                    nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
                 loss.backward()
         if byte_order_mode:
             if active_microbatches == 0:
@@ -1162,7 +1170,7 @@ def main() -> None:
                 "aux": round(float(aux), 4),
                 "lr": lr,
                 "grad_norm": round(float(gnorm), 3),
-                **({"nonfinite_total": nf_base + int(nf_dev.item())} if args.finite_guard != "off" else {}),
+                **({"nonfinite_total": nf_base + int(nf_dev.item()), "finite_guard_start_step": nf_cov_start} if args.finite_guard != "off" else {}),
                 "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
                 **({"elapsed_s": el} if args.step_timing else {}),
                 "tokens_seen": tokens_seen,
