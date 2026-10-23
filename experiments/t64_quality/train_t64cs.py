@@ -990,7 +990,7 @@ def main() -> None:
     opt_ctx: Dict[str, Any] = {}
     if active_opt_flags:
         from experiments.t64_quality import kernel_optimizations as kopt
-        opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device)
+        opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device, compile_mode=args.compile)
     fwd_model = None
     if args.compile == "block":
         model.enable_compile_block()

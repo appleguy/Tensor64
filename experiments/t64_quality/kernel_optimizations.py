@@ -299,6 +299,10 @@ class _InPlaceGradEmbedding(torch.autograd.Function):
 
 
 def inplace_grad_embedding(indices: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+    # AOTAutograd cannot represent side effects on parameter.grad. Direct callers
+    # still get functional gradients even if they compile outside the trainer.
+    if torch._dynamo.is_compiling():
+        return F.embedding(indices, weight)
     if not torch.is_grad_enabled() or not weight.requires_grad or torch.distributed.is_initialized():
         return F.embedding(indices, weight)
     return _InPlaceGradEmbedding.apply(weight, indices)
@@ -491,11 +495,14 @@ def apply_optimizations(
     cfg: Any,
     flags: Iterable[str],
     device: Optional[torch.device] = None,
+    compile_mode: str = "off",
 ) -> Dict[str, Any]:
     """Apply opt-in library and kernel optimizations to a T64CSHybrid model instance."""
     flag_set = set(flags)
     if not flag_set:
         return {}
+    if compile_mode != "off" and flag_set.intersection({"engram_sparse_adam", "qat_loop_cache", "qat_fast"}):
+        raise ValueError("compile is not supported with engram_sparse_adam, qat_loop_cache or qat_fast; use --compile off")
     if device is None:
         device = next(model.parameters()).device
 
@@ -678,7 +685,10 @@ def apply_optimizations(
                         return moe_forward_grouped_mm(self_pool, x, idx, weights, capacity, qat, fq_3d_fn, cache)
                 if "moe_grouped_mm" in flag_set:
                     return moe_forward_grouped_mm(self_pool, x, idx, weights, capacity, qat, fq_3d_fn, cache)
-                return moe_forward_compact(self_pool, x, idx, weights, capacity, qat, fq_3d_fn, cache)
+                if "moe_fast_compact" in flag_set:
+                    return moe_forward_compact(self_pool, x, idx, weights, capacity, qat, fq_3d_fn, cache)
+                # QAT flags alone must retain the selected baseline dispatch.
+                return self_pool._orig_forward(x, idx, weights, capacity, qat=qat)
 
             pool.forward = _pool_fwd.__get__(pool, type(pool))
 
