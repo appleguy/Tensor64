@@ -26,7 +26,8 @@
 ## MoE (A2 shape)
 Shared FFN 704 + 10 experts x F640, top-1, capacity factor 2.0, router decided early from the previous token
 (`prev_token_early`), per-layer router tied across the 2 loops, raw top-1 gate, balance aux loss on, telemetry on;
-925.8M parameters including Engram tables. Tied, prefetchable routing is an N64 requirement (`n64_limits.md`).
+925.8M parameters including Engram tables. Tied, prefetchable routing is the current ENGINE contract (`n64_limits.md`);
+another routing scheme needs an implementable lookahead and memory schedule, not a claim of different hardware physics.
 
 ## Engram v2
 Hashed n-gram tables, orders 2 and 3, 4 heads, d_head 64, rows 1,179,648 and 1,966,080 ("12x"), 4-bit tables, trained

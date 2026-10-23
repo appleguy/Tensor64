@@ -4,20 +4,23 @@ description: Use before advising on, planning or reviewing Tensor64 model traini
 ---
 # Tensor64 training knowledge
 
-Tensor64 trains small LMs whose shape is fixed by a physical N64 inference engine (target 1.0-1.5 tok/s). Start here, then
+Tensor64 co-designs small LMs and an N64 inference engine (target 1.0-1.5 tok/s). Hardware limits, current engine contracts,
+model choices and operating budgets are distinct; the engine and model may change together. Start here, then
 open only the drill-down you need. Labels: MEASURED-PHYS (console), MEASURED-HOST-GPU (WRX80 training), SIM, ANALYTIC,
 REPORTED (literature), HYPOTHESIS. Numbers below are as of 2026-10-22 13:3x PDT; newer verdicts are appended to
 `docs/research_notes/ULTRA_DECISION_LEDGER.md` (search the arm id).
 
 ## Key facts
 - Base pick CDB3: d_model 512, 5 groups x 2 unique layers x 2 tied loops, GQA 8Q/2KV, SwiGLU FFN 1344, ctx 128, 8K tokenizer,
-  INT4 64-wide tiles, Engram v2 on SD. Console: 950.99 ms/token (MEASURED-PHYS).
+  INT4 64-wide tiles, Engram v2 on SD. Fast PI: 835.50 ms/token hold (MEASURED-PHYS n=3; ledger 15:2x 10-22).
 - Unique layers win, extra loops do not (650M tokens): 4th group -0.026, 5th -0.052 (2 seeds), 3rd loop +0.002.
 - MoE beats its equal-base dense control (-0.026..-0.034) but every MoE row so far ran on the 3-group base, so it lost to
   5-group CDB3. The equal-base CDB3-MoE vs CDB3 pair at 3B tokens (A2) is the decisive test; verdict pending.
-- Engram table size helps: 12x rows vs 1.5x rows -0.033 at 650M (one seed). Real Engram compute is hidden on the console.
+- Engram table size helps: 12x rows vs 1.5x rows -0.033 at 650M (one seed). Some measured schedules hide Engram work;
+  this is candidate/schedule-specific, not a general guarantee.
 - NorMuon (hybrid) beats AdamW on CDB3: -0.022 at 0.96x throughput (650M tokens only; every long run so far uses AdamW).
-- Active compute per token is about fixed; capacity grows through memory: experts in 64 MiB cart SDRAM, Engram on 512 MB SD.
+- The time envelope constrains active work; it does not fix a universal FLOP budget. Kernels, overlap and memory layout
+  change attainable work. Separate unique/active parameters, repeated compute, bytes/token and memory occupancy.
 - Data: G2 train view 38.0B tokens; the 10B run sees general text 0.25 epochs, facts ~3.2, simplewiki ~2.9 epochs.
 - Simulators (owner 2026-10-22): **Tick** = event-based (`codesign.event_sim`, predicts schedule and shape effects, held-out validated;
   labels SIM-TICK + its HELD-OUT-VALIDATED/EXTRAPOLATED tag); **Sum** = older analytical stage-sum model (`codesign/tools`, "SIM v2.3";
