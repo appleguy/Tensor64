@@ -45,3 +45,9 @@ top-32 mass < 0.9), the teacher's softmax projected onto our 8K vocabulary by fi
 loss only on the exact-mapped slice (97.7% of tokens), replay-hash contract between cache and trainer. L = (1-lam) CE +
 lam KL, T = 1, lam 0.5 constant or WSD-shaped (one pre-registered). Decisive pair CDB3+KD vs CDB3 at 650M; persistence arm
 from step 25000 for 1B tokens.
+
+Owner2026-10-22 explicitly asks to start distillation now, including selecting the tokenizer with teacher compatibility
+and adapting a pretrained teacher copy to it. Keep the untouched-teacher KD control; add the bounded conversion-quality
+trial in `docs/research_notes/2026-10-22_distillation_tokenizer_action_v1.md`. No teacher trained from scratch or long
+conversion run is implied. High vocabulary overlap does not establish identical segmentation/conditioning or an exact
+KD target. First-piece projection remains an approximation; inspect boundary behavior and important unmatched tokens.
