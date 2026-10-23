@@ -1,0 +1,27 @@
+# Existing-runtime projection diagnostic
+
+Checked2026-10-23PDT. Owner need: qualify Qwen3.8 teacher probabilities for the new KD preregistration on the original40 recorded microbatches. Host admission **MH-ADM-20261023-01** is diagnostic-only and in principle: Mac Host Lead controls staging/apply/restart/window; no live engine execution has occurred in this lane.
+
+## Capability and upstream-first decision
+
+This is a small adapter to the owner-selected installed MTPLX2.12.2, not a runtime/library replacement. Before implementing, codesign and the Web study inspected its actual scorer and API: generation.py `score_prompt_logprobs`, server/openai.py `_prompt_scoring_response`, and server/prefill_safety.py `score_prompt_with_memory_policy`. The formal upstream-first record is written here after that local source inspection/implementation; no claim that the latest upstream release was surveyed is made.
+
+Native exact-token echo logprobs already satisfy the48-window BPB baseline. Native string-keyed top-logprobs do not preserve teacher IDs, and original numeric teacher topK would in general only bound, not exactly measure, the projected student distribution. An existing PyTorch alternative is `experiments/teacher_transfer_v1/kd_cache_v1.py`: full-softmax scatter and topK+tail are implemented, but the local original-teacher loader is not a qualified Flash-Next fit route. The pinned official Qwen4-Exp implementation is [Transformers5c65f7c](https://github.com/huggingface/transformers/blob/5c65f7c651a646bca8a6f85ae3cfa866ee6a606f/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py); architecture/logits support does not establish local weight/runtime fit. No new backend, service or package is selected.
+
+Reuse the incumbent chunked scorer, on-device MLX operations, serving lock, prefill admission and pressure wrapper. A private default-off endpoint accepts only a host-hash-pinned sample batch and map spec, computes aggregate projection statistics, and returns no full rows. Exact medians are computed over all selected positions in one request, not combined from per-window medians. The final input/logit row is included, even though normal echo has no observed next target there. Normal echo/decode contracts remain unchanged.
+
+This source adapter is replaceable: remove it when the bounded diagnostic is complete or if an upstream exact numeric projection hook provides the same mass/row contract. It adds no standing coordinator, model loader or autonomous worker. Recheck on a runtime source change or before reusing the diagnostic for another teacher. Package licensing remains the host-selected installed dependency's responsibility; no private vendor source is copied into this repository.
+
+## Exact scope and CPU evidence
+
+Patch base generation.py SHA `ce7945071209561a73d989ebe177154f82d1b4b08d3e3bb9b790fd2f036f6020`, server/openai.py SHA `42e602b9bcc7f2d8fdfd711c97202bcc963bfd92e973ef5d0528a375245dc2b9`. The generation source differs from the earlier archived m4 snapshot; this patch targets the installed version. Private `working/training_panel/distillation_tokenizer_20261022/projection_patch_20261023/` holds the unified patch, three modified/added source files, tests, base/post hashes, spec template and final raw run receipt. Adjacent deliverable manifest11/11PASS. Private vendor snapshots remain outsideGit.
+
+Eight MLX CPU fixtures PASS1.150s, supervised3.13s/RC0, visiblewD:p4C. They cover normal echo parity/default-off, full-softmax many-to-one scatter against independent NumPy reference, excluded mass vs tail, final-row indexing, exact full-request medians, shape/nonfinite/empty/cancel stop, exception context cleanup, pinned requests and row bounds, and the exact new route with a mocked runtime/lock. Patch dry-run and apply on an offline base copy PASS; applied files byte-match the tested source. The tests accept an explicit staging source root so host validation cannot accidentally read only the original proposal files.
+
+These tests do not establish GPU numerical/performance parity, actual model execution, PLE address parity, model quality or peak residency. No model/endpoint/restart was used. The real host sentinel remains necessary. Resource estimates (per-row vector/scatter plus bounded scalar lists) are recorded as estimates in the private README; host memory/window limits override the example spec.
+
+## Remaining inputs and window
+
+Training owns a corrected explicit map policy: exact shared EOS, excluded unshared specials/control tags and padded IDs, with hashes/metadata. Twelve added control tags have `special=false`; a tokenizer special flag alone is insufficient. WRX owns an unchanged export of the original40 record x/y_len/sha and actual y/left where available. Codesign then checks replay identity, canonical raw-byte prefix/logit indices, labels/BOS/left eligibility and constructs pinned sentinel/full request bodies. The template is intentionally unusable without these artifacts.
+
+Mac Host Lead admitted one window after Tape6 write, estimated10:30AM PDT,<=60min, with Qwen queue paused by that lead. Exact start/memory limit are pending. Run one microbatch sentinel first; scale only if its alignment/finite/memory/rate evidence fits the remaining admitted window. Stop first mismatch/error/allocation failure, no retry or device/precision ladder. A2/GLM and GPU0 ownership remain independent. No teacher top-k mass, KD cache, student quality gain or full-run admission is claimed by this note.
