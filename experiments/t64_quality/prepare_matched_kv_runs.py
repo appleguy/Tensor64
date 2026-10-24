@@ -82,7 +82,7 @@ def generate(baseline,data_dir,target_root,steps=10000):
         jobs.append({"name":name,"status":"PREPARED_NOT_LAUNCHED",
                      "target_dir":str(folder),"steps":steps,"effective_training_tokens":sample_toks,
                      "arch":arch,
-                     "trainer_argv":["/opt/anaconda3/bin/python3","-u",
+                     "trainer_argv":["python3","-u",
                         "experiments/t64_quality/train_t64cs.py",
                         "--save-dir",str(folder),"--arch",json.dumps(arch,sort_keys=True),*executable],
                      "prelaunch_materialization":"create new run dir; copy frozen reference train_persona.bin exactly and verify its SHA256 BEFORE trainer launch; never regenerate it",

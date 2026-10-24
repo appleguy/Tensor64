@@ -11,9 +11,7 @@ cd "$REPO_ROOT"
 "$REPO_ROOT/scripts/check_upstream_main_only.sh"
 
 # Select Python environment with PyTorch and Tokenizers
-if [ -x "/opt/anaconda3/bin/python3" ]; then
-    PYTHON="/opt/anaconda3/bin/python3"
-elif command -v python3 >/dev/null 2>&1; then
+if command -v python3 >/dev/null 2>&1; then
     PYTHON="python3"
 else
     echo "ERROR: python3 not found" >&2

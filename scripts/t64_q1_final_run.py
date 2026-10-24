@@ -30,12 +30,9 @@ try:
     import tokenizers
     import numpy as np
 except ImportError:
-    conda_py = "/opt/anaconda3/bin/python3"
-    if os.path.exists(conda_py) and sys.executable != conda_py:
-        os.execv(conda_py, [conda_py] + sys.argv)
     raise RuntimeError(
         "Missing required dependencies (torch, tokenizers, numpy). "
-        "Please run with /opt/anaconda3/bin/python3."
+        "Please run with python3 (the default env; add a missing module with: uv pip install --python $(command -v python3) NAME)."
     )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

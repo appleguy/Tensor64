@@ -1,4 +1,4 @@
-#!/opt/anaconda3/bin/python3
+#!/usr/bin/env python3
 """L18 NorMuon INT4 Export-Gap and Parameter Distortion Check (MEASURED-HOST-CPU).
 
 Compares pilot checkpoints C_normuon_s1997 vs C_adamw2e3_s1997:

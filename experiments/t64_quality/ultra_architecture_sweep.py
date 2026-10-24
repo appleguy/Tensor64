@@ -83,7 +83,7 @@ def job_specs(queue: dict, phase: str, root: Path) -> list[dict]:
     for name, override in ARMS.items():
         cfg = dict(BASE_CFG, **override)
         dest = root / (phase + "_" + name)
-        argv = ["/opt/anaconda3/bin/python3", "-u", "experiments/t64_quality/train_t64cs.py",
+        argv = ["python3", "-u", "experiments/t64_quality/train_t64cs.py",
                 "--save-dir", str(dest), "--arch", json.dumps(cfg, sort_keys=True), *args_base]
         out.append({
             "name": name, "phase": phase, "target_dir": str(dest),
