@@ -1,0 +1,125 @@
+"""Generic Tick scheduler regression tests (no private captures or SimPy needed)."""
+import json
+import unittest
+
+from .resource_dag import (
+    ScheduleError, Task, chrome_trace, schedule_tasks,
+)
+
+
+class ResourceDagTests(unittest.TestCase):
+    def test_real_overlap_and_resource_locks(self):
+        tasks = [
+            Task("pack", 4, ("cpu",)),
+            Task("rsp", 10, ("rsp",), ("pack",)),
+            Task("macro", 6, ("cpu",), ("pack",)),
+            Task("present", 2, ("dp",), ("rsp", "macro")),
+        ]
+        got = schedule_tasks(tasks, {"cpu": 1, "rsp": 1, "dp": 1})
+        self.assertEqual([(s.start, s.end) for s in got.spans],
+                         [(0, 4), (4, 14), (4, 10), (14, 16)])
+        self.assertEqual(got.makespan_ticks, 16)
+        self.assertEqual(got.dependency_lower_bound_ticks, 16)
+        self.assertEqual(got.resource_busy_ticks, {"cpu": 10, "rsp": 10, "dp": 2})
+        self.assertEqual(got.evidence, "SIM-UNVALIDATED")
+
+    def test_fifo_competition_and_wait(self):
+        got = schedule_tasks([Task("a", 6, ("cpu",)),
+                              Task("b", 4, ("cpu",)),
+                              Task("c", 3, ("rsp",))],
+                             {"cpu": 1, "rsp": 1})
+        self.assertEqual((got.span("b").start, got.span("b").wait_ticks), (6, 6))
+        self.assertEqual(got.span("c").start, 0)
+        self.assertEqual(got.makespan_ticks, 10)
+        self.assertEqual(got.dependency_lower_bound_ticks, 6)
+        self.assertEqual(got.resource_utilization["cpu"], 1.0)
+        self.assertEqual(got.resource_utilization["rsp"], .3)
+
+    def test_atomic_multiresource_no_hold_and_wait(self):
+        tasks = [Task("rdram_rsp", 7, ("rsp", "rdram")),
+                 Task("cart_dma", 5, ("cart", "rdram")),
+                 Task("free_cpu", 4, ("cpu",)),
+                 Task("dp", 3, ("dp",), ("rdram_rsp",))]
+        got = schedule_tasks(tasks, {"rsp": 1, "rdram": 1,
+                                     "cart": 1, "cpu": 1, "dp": 1})
+        self.assertEqual(got.span("rdram_rsp").start, 0)
+        self.assertEqual(got.span("cart_dma").start, 7)
+        self.assertEqual(got.span("free_cpu").start, 0)
+        self.assertEqual(got.span("dp").start, 7)
+        self.assertEqual(got.makespan_ticks, 12)
+
+    def test_capacity_two_and_explicit_release(self):
+        got = schedule_tasks([
+            Task("a", 6, ("sp_slot",)),
+            Task("b", 6, ("sp_slot",)),
+            Task("c", 3, ("sp_slot",), ready_tick=3),
+            Task("d", 1, ("cpu",), ("a", "b"), ready_tick=2),
+        ], {"sp_slot": 2, "cpu": 1})
+        self.assertEqual((got.span("a").start, got.span("b").start), (0, 0))
+        self.assertEqual(got.span("c").start, 6)
+        self.assertEqual(got.span("d").start, 6)
+        self.assertEqual(got.makespan_ticks, 9)
+        self.assertAlmostEqual(got.resource_utilization["sp_slot"], 15/18)
+
+    def test_zero_duration_fence_completes_before_issue(self):
+        got = schedule_tasks([
+            Task("dma_done", 5, ("dma",)),
+            Task("fence", 0, (), ("dma_done",)),
+            Task("consumer", 2, ("cpu",), ("fence",)),
+            Task("later", 1, ("cpu",), ready_tick=7),
+        ], {"dma": 1, "cpu": 1})
+        self.assertEqual((got.span("fence").start, got.span("consumer").start),
+                         (5, 5))
+        self.assertEqual(got.span("later").start, 7)
+        self.assertEqual(got.makespan_ticks, 8)
+
+    def test_repeated_runs_are_deterministic(self):
+        tasks = [Task(f"job{i}", 3, ("cpu",)) for i in range(10)]
+        a = schedule_tasks(tasks, {"cpu": 1})
+        b = schedule_tasks(tasks, {"cpu": 1})
+        self.assertEqual(a, b)
+        self.assertEqual(a.makespan_ticks, 30)
+        self.assertEqual([s.start for s in a.spans], list(range(0, 30, 3)))
+
+    def test_chrome_export_labels_every_span_sim_only(self):
+        schedule = schedule_tasks([
+            Task("cpu", 7, ("cpu",)),
+            Task("rsp", 4, ("rsp",), ("cpu",)),
+        ], {"cpu": 1, "rsp": 1})
+        trace = chrome_trace(schedule, ticks_per_second=10)
+        json.dumps(trace)
+        rows = [row for row in trace["traceEvents"] if row["ph"] == "X"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["dur"], 700_000)
+        self.assertEqual(rows[1]["ts"], 700_000)
+        self.assertEqual({row["args"]["evidence"] for row in rows},
+                         {"SIM-UNVALIDATED"})
+        self.assertNotIn("MEASURED-PHYS", json.dumps(trace))
+
+    def test_invalid_tasks_rejected(self):
+        valid = {"cpu": 1}
+        for tasks, cap in [
+            ([Task("a", 3, ("unknown",))], valid),
+            ([Task("a", 3, ("cpu",)), Task("a", 1)], valid),
+            ([Task("a", -1)], valid),
+            ([Task("a", True)], valid),
+            ([Task("a", 2, ("cpu", "cpu"))], valid),
+            ([Task("a", 2, depends_on=("missing",))], valid),
+            ([Task("a", 2, depends_on=("b",)),
+              Task("b", 2, depends_on=("a",))], valid),
+            ([Task("a", 1, ready_tick=-1)], valid),
+            ([Task("a", 1)], {"cpu": 0}),
+            ([Task("a", 1)], {"cpu": True}),
+        ]:
+            with self.subTest(tasks=tasks, capacities=cap):
+                with self.assertRaises(ScheduleError):
+                    schedule_tasks(tasks, cap)
+
+    def test_empty_tasks(self):
+        s = schedule_tasks([], {"cpu": 1})
+        self.assertEqual(s.makespan_ticks, 0)
+        self.assertEqual(s.resource_utilization["cpu"], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
