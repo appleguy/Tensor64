@@ -397,3 +397,9 @@ Goal kept (log keep: proofs are own-action or exact-blocker). Cache 14/153 at 21
 
 ## 2026-10-23 11:0x PM PDT - owner A36: console re-checks tonight, ChatGPT grading dispatched; HANDOFF 7
 Owner asked why no new goal (answered: I filed the console ticket as t64-lead's; wrong, console free and t64-lead offline), Tick state (answered from README, freezes, ticket) and ChatGPT+console usefulness (my view: console runs mechanical, Web useful for CPU-side review/grading). Selector: I run console tonight; ChatGPT: Pipe WP3a second grade + more for Tick. Dispatched grading zd 20261023-225809-853d (6/20 today). Read the batch driver: it requires a tracked-clean tree (4 docs files of other agents dirty) so a v3 copy ignoring docs/ is the next step. Handoff 7 written at ~250k.
+
+## 2026-10-23 23:2x PDT (Sonnet 5.5 xhigh, restart #64): console re-check batch running, A2 p5 miss diagnosed, grading read
+- Goal replaced (882 chars, while-gated). Console batch launched 23:04 (run_ovl_a2_recheck_20261023.sh); octrl_r1 strict PASS 23:11 (matches fv3 baseline within 0.03 ms).
+- A2 p5 miss localized from a2f_r1/r2 traces + ROM source: Tick placed router_finish() after the head; ROM runs it at stream_token_end() before the head. Tick opt-in forced_at=pass_end + v2 freeze committed e4370bb7 before a2f_r3b/a2c_r3. v1 stays the official verdict; v2 is a post-hoc structure fix (in-sample for r1/r2).
+- ChatGPT Web grading 20261023-225809-853d read; claims verified against objdump/source/NEC/telemetry; generator byte-identical. Grader read raw Private files despite the public-paths-only task (flag for owner).
+- 23:14 stray `git stash` popped within ~1 min, no loss. Handoff 8 written in the cursor; zagent-self-clear next.
