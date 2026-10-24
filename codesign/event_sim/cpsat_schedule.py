@@ -651,10 +651,11 @@ def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True
     `isr_converged`, `isr_iterations` and, when warm-started, the Tick-rule solution as `tick_rule`."""
     tick_rule = None
     if warm and (kw.get("sd", "hold") == "free" or kw.get("router", "tick") == "free"):
-        base_kw = {k: v for k, v in kw.items() if k not in ("sd", "router")}
+        base_kw = {k: v for k, v in kw.items() if k not in ("sd", "router", "finish_ub", "hint_sd")}
         tick_rule = solve_hold_fixed_point(dag, max_iter=max_iter, warm=False, sd="hold", router="tick", **base_kw)
-        kw = dict(kw, finish_ub=tick_rule["makespan_ticks"] + 20 * dag.isr_ticks,
-                  hint_sd={t: v["event"] for t, v in tick_rule["sd"].items()})
+        kw = dict(kw, hint_sd={t: v["event"] for t, v in tick_rule["sd"].items()})
+        if kw.get("finish_ub") is None:
+            kw["finish_ub"] = tick_rule["makespan_ticks"] + 20 * dag.isr_ticks
     pins, seen = IsrPins(), []
     for it in range(1, max_iter + 1):
         sol = solve_hold(dag, pins=pins, **kw)
