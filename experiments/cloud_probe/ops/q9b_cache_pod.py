@@ -117,6 +117,35 @@ def verify_and_mirror(local: Path) -> list[str]:
     return ok
 
 
+IDENTITY_LOG = cw.STATE / "pod_identity.jsonl"
+PROBE = ("hostname; echo EGRESS=$(curl -s -m 8 ifconfig.me); nvidia-smi -L; "
+         "nvidia-smi --query-gpu=driver_version,compute_mode,ecc.errors.uncorrected.aggregate.total,retired_pages.pending,clocks.max.sm --format=csv,noheader; "
+         "python3 -c \"import torch,time;x=torch.randn(4096,4096,device='cuda');torch.cuda.synchronize();t=time.time();"
+         "[x@x for _ in range(50)];torch.cuda.synchronize();print('MATMUL_OK',round(time.time()-t,3))\" 2>&1 | tail -2")
+
+
+def host_identity(host, port) -> dict:
+    r = cw.rssh(host, port, PROBE, 180)
+    out = r.stdout or ""
+    d = {"ssh_host": host, "raw": out[-600:], "matmul_ok": "MATMUL_OK" in out}
+    for line in out.splitlines():
+        if line.startswith("EGRESS="):
+            d["egress_ip"] = line[7:].strip() or None
+        elif line.count(",") >= 4 and "MiB" not in line and line[0].isdigit():
+            f = [x.strip() for x in line.split(",")]
+            d.update(driver=f[0], compute_mode=f[1], ecc_uncorrected=f[2], retired_pending=f[3], max_sm_clock=f[4])
+        elif line.startswith("GPU 0"):
+            d["gpu_name"] = line.split(" (UUID")[0]
+    d.setdefault("hostname", out.splitlines()[0].strip() if out else None)
+    return d
+
+
+def log_identity(d: dict) -> None:
+    d = {"ts": time.strftime("%FT%T%z"), **d}
+    IDENTITY_LOG.open("a").write(json.dumps(d) + "\n")
+    cw.log("IDENTITY " + json.dumps({k: v for k, v in d.items() if k != "raw"}))
+
+
 def pick_card(cat: dict):
     """Cheapest Community card in stock: memory >= MIN_GB, price <= PRICE_CEIL, an available CUDA >= MIN_CUDA. (id, price, cuda list) or None."""
     best = None
@@ -152,7 +181,7 @@ def run_live(a) -> str:
     gpu, price, cuda = pick
     check_authority()
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
-    body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": cuda},
+    body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "minCudaVersion": "12.8"},
             "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
@@ -162,6 +191,7 @@ def run_live(a) -> str:
     result, got = "created", []
     try:
         host = port = None
+        p = {}
         while time.time() - t0 < cw.SSH_WAIT_S:
             st, p = api.pod(pid)
             d = (p.get("ssh") or {}).get("direct") if st == 200 else None
@@ -169,7 +199,9 @@ def run_live(a) -> str:
                 host, port = d["host"], d["port"]
                 break
             time.sleep(8)
-        if not host:
+        if not host:  # no shell to probe: keep whatever get-pod says about the host (machine id, public IP, mappings) so repeats become countable
+            keep = {k: p.get(k) for k in ("machineId", "publicIp", "portMappings", "costPerHr", "gpu", "status", "desiredStatus", "lastStatusChange", "ssh") if isinstance(p, dict)}
+            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "t_waited_s": round(time.time() - t0)})
             return (result := "no direct 22/tcp")
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
         if host in bad:
@@ -180,8 +212,15 @@ def run_live(a) -> str:
             time.sleep(10)
         else:
             return (result := "sshd never answered")
-        if cw.rssh(host, port, "python3 -c 'import torch;print(torch.cuda.get_device_name(0))'", 120).returncode != 0:
-            bad[host] = "torch.cuda init failed " + time.strftime("%FT%T%z")
+        ident = host_identity(host, port)  # SKILL rule 3/4: identity for every pod; compute mode + 10 s matmul before any setup
+        ident.update(pod=pid, gpu=gpu, usd_per_h=price, t_mapping_s=round(time.time() - t0))
+        log_identity(ident)
+        if ident.get("egress_ip") in bad:
+            return (result := f"known bad host {ident['egress_ip']}")
+        if ident.get("compute_mode") not in (None, "Default") or not ident.get("matmul_ok"):
+            for k in (host, ident.get("egress_ip")):
+                if k:
+                    bad[k] = f"cuda/compute-mode fault {ident.get('compute_mode')} matmul_ok={ident.get('matmul_ok')} {time.strftime('%FT%T%z')}"
             cw.BAD_HOSTS.write_text(json.dumps(bad, indent=1))
             return (result := f"cuda init failed on {host}")
         cw.rssh(host, port, "mkdir -p /workspace/q9b", 60)
