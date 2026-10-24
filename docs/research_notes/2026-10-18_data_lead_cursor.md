@@ -166,3 +166,5 @@ Rule: before asking any selector, first write the question (full text, options w
 - BLOCKED: nothing named except mac-lead VLM window.
 
 - 2026-10-24 ~16:0x PDT: RETRO root_i supersedes root_g: rg -v dropped 557 persona-flagged + 58 foreign-script docs from final/ (-> retro_work/final_i); 130,181 docs, 423,349,296 tok (gamefaqs 45,271, textfiles 48,953, strategywiki 33,788, datacrystal 1,607, ia 562); locked-eval 0 hits; SHA retro_work/root_i.sha256; staged F: retro_root_i (10/10). Python note: retro_screen_v2.py only reformatted rows (sig recomputed by Rust); no Python in the root_i filter/build. TODO: receipt tables for root_i (same recipe as root_g), delete retro_root_g (Mac+F:), mail t64-training.
+
+- 2026-10-24 ~16:3x PDT OWNER (selector): retro Python cleanup (retro_screen_v2.py; Go cleancheck reproduces 129,616/129,619 rows, 0 rejects) -> "Keep as is (Recommended)". retro root_i is final: receipt 2026-10-24_retro_root_i_receipt_tables_v1.md. Open: mac-lead VLM numbers (needs bake-off), agy OCR baseline, root_h chain, t64-training ack deletions, G4a mix cap.
