@@ -32,3 +32,35 @@ All 130,796 root_g rows carried meta.rights_note + origin_url; root_i rows are a
 
 ## Python note
 retro_screen_v2.py (agy-written) only reformatted rows and added MinHash sigs that Rust recomputes; the root_i filter, dedup and build used rg, jq, Go lshband and Rust.
+
+## Screen stage series (screened/*.counts.json; screen rejected 0 rows)
+| shard | rows in | rows kept | rejects |
+| --- | --- | --- | --- |
+| gamefaqs | 166003 | 166003 | {} |
+| textfiles | 53809 | 53809 | {} |
+| strategywiki | 34065 | 34065 | {} |
+| datacrystal | 6940 | 6940 | {} |
+
+## IA item row counts (screened jsonl lines -> final -> final_i)
+| item | screened | final (root_g) | final_i (root_i) |
+| --- | --- | --- | --- |
+| Computer_Gaming_World_Issue_131 | 15 | 15 | 15 |
+| GamePro_Issue_085_August_1996 | 9 | 8 | 8 |
+| NintendoPower1988-2004 | 159 | 154 | 154 |
+| Nintendo_Ultra64_Programming_Manual | 21 | 12 | 12 |
+| Official_Sega_Saturn_Magazine_034 | 11 | 11 | 11 |
+| Sega_Visions_Issue_23_February-March_1995 | 5 | 5 | 5 |
+| Ultra-Game-Players-1997-01 | 8 | 8 | 8 |
+| byte-magazine-1982-09-rescan | 76 | 71 | 71 |
+| compute_0001_fal79 | 12 | 12 | 12 |
+| creativecomputing-1978-11 | 24 | 24 | 23 |
+| diddy-kong-racing-n64-manual-nus-ndye-usa | 2 | 2 | 2 |
+| diddy-kong-racing-nintendo-players-guide_202603 | 9 | 9 | 9 |
+| electronic-gaming-monthly-issue-157-august-2002 | 15 | 15 | 15 |
+| game-informer-issue-18-september-october-1994 | 6 | 6 | 6 |
+| game-players-issue-69-vol.-8-no.-3-march-1995 | 13 | 10 | 10 |
+| official-us-play-station-ziff-davis-us-1999-02 | 11 | 11 | 11 |
+| retro-gamer-uk-2019 | 185 | 183 | 182 |
+| super-mario-64-official-players-guide | 9 | 8 | 8 |
+
+Locked-eval for root_i was re-run by calling the Rust binary directly (no Python wrapper); same result, 0 hits.
