@@ -364,8 +364,8 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
         setup = ("set -e; mkdir -p /workspace/q16/code /workspace/q16/data /workspace/q16/run; cd /workspace/q16; "
                  "sha256sum -c code_bundle.sha256; tar xf code_bundle.tar -C code; cd code; sha256sum -c ../code_sha256.txt; "
                  "cd ../data; sha256sum -c DATA_SHA256SUMS; cd /workspace/q16; python3 -m venv .venv; . .venv/bin/activate; "
-                 "python -m pip install --upgrade pip; python -m pip install --no-cache-dir -q torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128; python -m pip install --no-cache-dir -q numpy tokenizers; "
-                 "python -c 'import torch,numpy,tokenizers; assert torch.cuda.is_available(); print(\"IMPORT_OK\",torch.__version__,torch.version.cuda)'" )
+                 "python -m pip install --upgrade pip; python -m pip install --no-cache-dir -q torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128; python -m pip install --no-cache-dir -q numpy tokenizers transformers==5.20.2 zstandard; "
+                 "python -c 'import torch,numpy,tokenizers,transformers; assert torch.cuda.is_available(); print(\"IMPORT_OK\",torch.__version__,torch.version.cuda)'" )
         setup_timeout = int(POD_HOURS * 3600 - (time.time() - start))
         if setup_timeout <= 0:
             raise RuntimeError("pod three-hour runtime budget exhausted during identity/setup")
