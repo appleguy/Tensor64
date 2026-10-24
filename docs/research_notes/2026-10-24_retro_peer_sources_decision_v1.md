@@ -1,0 +1,4 @@
+# Retro peer sources not built separately (evidence)
+- bbs_text: scrape/bbs_text/mirror_manifest.jsonl identifier `textfiles.com-complete-archive` (textfiles.com.7z, 416,339,465 B). Every retro_textfiles row has origin https://archive.org/details/textfiles.com-complete-archive (normalized.jsonl). Same IA item: already in root_g (49,138 docs, 193.8M tok).
+- community_wiki: identifier `wiki-datacrystal.romhacking.net_wikid` (2022-11-12 wikidump 19 MB + history 7 MB). Same site as retro_datacrystal (6,940 live pages screened -> 1,608 docs, 2.0M tok after dedup: 73% of docs were revisions/duplicates). A 2022 snapshot of the same pages needs wikitext stripping and would mostly dedup against these; expected gain under 2M tokens. Not built; revisit if the owner wants it.
+- Cross-dedup of root_g vs G2/G3/G4a: lshband on cached pass-A npz, 112 exact dropped, 2,127 near candidates kept (unverified).
