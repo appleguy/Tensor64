@@ -119,6 +119,15 @@ def real_lookup(ids: list[int], i: int, j: int, rows: tuple[int, int] = REAL_ROW
     return start + idx // per_sector, idx % per_sector
 
 
+def expected_sd_lookups(ids: list[int], real: bool, rows: tuple[int, int] = REAL_ROWS, per_sector: int = 4,
+                        sectors: tuple[int, int] | None = None) -> list[tuple[int, int]]:
+    """Host (lba, entry) for the eight SD lookups of the last prompt position, real Engram v2 or the stand-in hash."""
+    pos = PROMPT_LEN - 1
+    if real:
+        return [real_lookup(ids, pos, j, rows=rows, per_sector=per_sector, sectors=sectors) for j in range(8)]
+    return [lookup(ids, pos, j) for j in range(8)]
+
+
 def run_replay(build: Path, manifest: dict, rows: list[bytes]) -> list[dict]:
     """Run the host replay (shared header + CPU kernels) on the logged 8x34 B rows of the four timed tokens."""
     import subprocess, tempfile
@@ -722,7 +731,7 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                         if not (0 <= e < per_sector):
                             errors.append(f"{case}: logged entry {e} out of range [0, {per_sector - 1}]")
                 if ids is not None:
-                    want = [(lambda ids, p, j: real_lookup(ids, p, j, rows=rows, per_sector=per_sector, sectors=sectors) if real else lookup)(ids, PROMPT_LEN - 1, j) for j in range(8)]
+                    want = expected_sd_lookups(ids, real, rows, per_sector, sectors)
                     if lbas != [w[0] for w in want] or entries != [w[1] for w in want]:
                         errors.append(f"{case}: logged LBAs differ from the host hash")
                 secs = []
