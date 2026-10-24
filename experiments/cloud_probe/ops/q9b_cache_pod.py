@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Mac driver: one Community 4090 pod writes Qwen3.5-9B-Base teacher-cache chunks for B2-50-Q9B (ledger 95366060, rules R1-R6).
+
+  q9b_cache_pod.py --dry-run          # build + hash the bundle, verify authority text and WRX chunk 0, print the create body; creates nothing
+  q9b_cache_pod.py --live --nblocks 4 # poll the catalog, create ONE pod, setup, phase A (sentinel + chunk 0 check), R3, phase B, always delete
+
+Authority = the owner's recorded selector option text (quoted in the ledger entry; re-checked here before every create) with a $40 total
+cap (own spend file), 4090 Community <= $0.34/h and 3 h per pod. Reuses the community_watcher helpers; stdlib + the Mac anaconda numpy.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import community_watcher as cw  # noqa: E402
+from q9b_chunk_compare import compare  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[3]
+LEDGER = REPO / "docs/research_notes/ULTRA_DECISION_LEDGER.md"
+AUTH_TEXT = ("Relaxes your 10-20 one-pod-at-a-time rule: up to two 4090 pods, plus one 80 GB pod (A100 $1.19/h or H100 $2.69/h) "
+             "to try the Qwen3.5-35B-A3B bf16 teacher cache. Needs new untested tooling; up to $40 total; same public-data and delete-after rules.")
+PRIVATE = Path("/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022")
+PACKET = PRIVATE / "cache_writer_20261023"
+PROJ = PRIVATE / "conditioning_audit_20261023/corrected_projection_20261023/CORRECTED_PROJECTION_P1.npy"
+PROJ_SHA = "3e895319596c64cf4f9103f4dc1dc12d657c6421152291bad7a0a7894ddac255"
+WORK = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q9b_pod")
+MIRROR = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/q9b_cache/chunks")
+SPEND = cw.STATE / "q9b_pod_spend.json"
+CAP_TOTAL, PRICE_CEIL, POD_HOURS = 40.0, 0.34, 3.0
+CODE = ["t64_cache_hf.py", "teacher_bpb.py", "tt_common.py"]
+
+
+def sha(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def spent() -> float:
+    return json.loads(SPEND.read_text())["total"] if SPEND.exists() else 0.0
+
+
+def add(usd: float, note: str) -> None:
+    d = json.loads(SPEND.read_text()) if SPEND.exists() else {"total": 0.0, "log": []}
+    d["total"] = round(d["total"] + usd, 4)
+    d["log"].append({"ts": time.strftime("%FT%T%z"), "usd": round(usd, 4), "note": note})
+    SPEND.write_text(json.dumps(d, indent=1))
+
+
+def check_authority() -> None:
+    txt = LEDGER.read_text()
+    if AUTH_TEXT not in txt:
+        sys.exit("authority text not found verbatim in the ledger: stop")
+    cw.log(f"AUTHORITY re-read: '{AUTH_TEXT}' | quoted price ceiling ${PRICE_CEIL}/h, total spent under it ${spent():.4f} of ${CAP_TOTAL}")
+
+
+def build_bundle() -> Path:
+    WORK.mkdir(parents=True, exist_ok=True)
+    if sha(PROJ) != PROJ_SHA:
+        sys.exit("projection sha mismatch")
+    out = WORK / "bundle.tar"
+    with tarfile.open(out, "w") as t:
+        for name in ("PLAN.json", "SPEC_CANDIDATE_NOT_ADMITTED.json", "valid.npy", "canonical_logit_index.npy", "requests", "tools/t64_cache_tool.py"):
+            if (PACKET / name).exists():
+                t.add(PACKET / name, arcname=f"packet/{name}")
+        t.add(PROJ, arcname="projection.npy")
+        for c in CODE:
+            t.add(REPO / "experiments/teacher_transfer_v1" / c, arcname=f"code/{c}")
+    (WORK / "SHA256SUMS").write_text(f"{sha(out)}  bundle.tar\n")
+    cw.log(f"BUNDLE {out} {out.stat().st_size / 1e6:.1f} MB sha {sha(out)[:12]}")
+    return out
+
+
+def block_ids(nblocks: int, size: int = 8) -> list[int]:
+    ids = []
+    for k in range(nblocks):  # R4: blocks descend from 152, ascending inside each block
+        hi = 152 - k * size
+        ids += list(range(hi - size + 1, hi + 1))
+    return ids
+
+
+def pull(host, port, rpath, lpath: Path, recursive=False):
+    lpath.parent.mkdir(parents=True, exist_ok=True)
+    return cw.sh(["scp", *(["-r"] if recursive else []), *cw.ssh_opts(), "-P", str(port), f"root@{host}:{rpath}", str(lpath)], 1800, check=False)
+
+
+def verify_and_mirror(local: Path) -> list[str]:
+    ok = []
+    for npz in sorted(local.glob("chunk-*.npz")):
+        meta = npz.with_suffix(".meta.json")
+        m = json.loads(meta.read_text())
+        if m.get("npz_sha256") and m["npz_sha256"] != sha(npz):
+            cw.log(f"VERIFY FAIL sha {npz.name}")
+            continue
+        r = cw.sh(["/opt/anaconda3/bin/python3", str(PACKET / "tools/t64_cache_tool.py"), "verify", str(PACKET / "PLAN.json"), str(local),
+                   "--chunks", str(int(npz.stem.split("-")[1]))], 600, check=False)
+        if r.returncode != 0:
+            cw.log(f"VERIFY FAIL tool {npz.name}: {r.stdout[-200:]}{r.stderr[-200:]}")
+            continue
+        if not (MIRROR / npz.name).exists():
+            for f in (npz, meta):
+                (MIRROR / f.name).write_bytes(f.read_bytes())
+        ok.append(npz.stem)
+    return ok
+
+
+def run_live(a) -> str:
+    check_authority()
+    if spent() >= CAP_TOTAL - 1.0:
+        return "total cap reached"
+    bundle = build_bundle()
+    api = cw.Api(cw.KEY_FILE.read_text().strip())
+    t_end = time.time() + a.max_wait_min * 60
+    pick = None
+    while time.time() < t_end:
+        st, cat = api.catalog()
+        if st == 200:
+            pick = cw.pick(cat, ["NVIDIA GeForce RTX 4090"])
+            if pick and pick[1] <= PRICE_CEIL and "13.2" in pick[2]:
+                break
+        pick = None
+        time.sleep(120)
+    if not pick:
+        return "no 4090 <= $0.34/h with CUDA 13.2 before max wait"
+    gpu, price, _ = pick
+    check_authority()
+    cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
+    body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": ["13.2"]},
+            "image": cw.IMAGE, "disk": 60, "ports": ["22/tcp"], "startSsh": True}
+    st, resp = api.call("POST", "/pods", body)
+    if st not in (200, 201) or "id" not in resp:
+        return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
+    pid, t0 = resp["id"], time.time()
+    cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "gpu": gpu, "usd_per_h": price, "tool": "q9b_cache_pod.py"}) + "\n")
+    result, got = "created", []
+    try:
+        host = port = None
+        while time.time() - t0 < cw.SSH_WAIT_S:
+            st, p = api.pod(pid)
+            d = (p.get("ssh") or {}).get("direct") if st == 200 else None
+            if d and p.get("status") == "RUNNING":
+                host, port = d["host"], d["port"]
+                break
+            time.sleep(8)
+        if not host:
+            return (result := "no direct 22/tcp")
+        bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
+        if host in bad:
+            return (result := f"known bad host {host}")
+        for _ in range(12):
+            if cw.rssh(host, port, "true", 30).returncode == 0:
+                break
+            time.sleep(10)
+        else:
+            return (result := "sshd never answered")
+        if cw.rssh(host, port, "python3 -c 'import torch;print(torch.cuda.get_device_name(0))'", 120).returncode != 0:
+            bad[host] = "torch.cuda init failed " + time.strftime("%FT%T%z")
+            cw.BAD_HOSTS.write_text(json.dumps(bad, indent=1))
+            return (result := f"cuda init failed on {host}")
+        cw.rssh(host, port, "mkdir -p /workspace/q9b", 60)
+        for f in (bundle, WORK / "SHA256SUMS", Path(__file__).with_name("q9b_cache_pod_run.sh")):
+            r = cw.sh(["scp", *cw.ssh_opts(), "-P", str(port), str(f), f"root@{host}:/workspace/q9b/"], 1800, check=False)
+            if r.returncode:
+                return (result := f"upload failed {f.name}")
+        run = "bash /workspace/q9b/q9b_cache_pod_run.sh"
+        for step, cmd, tmo in (("setup", f"{run} setup", 3600), ("phaseA", f"{run} phaseA", 2400)):
+            r = cw.rssh(host, port, f"cd /workspace/q9b && {cmd} 2>&1 | tail -40", tmo)
+            (WORK / f"{step}.log").write_text(r.stdout + r.stderr)
+            if step == "setup" and "SETUP_DONE" not in r.stdout:
+                return (result := "setup failed")
+            if step == "phaseA" and "PHASEA_DONE" not in r.stdout:
+                return (result := "phase A failed (sentinel/chunk 0)")
+        pull(host, port, "/workspace/q9b/chunk0_check/chunk-000.npz", WORK / "chunk0_check/chunk-000.npz")
+        c = compare(str(WORK / "chunk0_check/chunk-000.npz"), str(MIRROR / "chunk-000.npz"))
+        cw.log(f"R3 chunk 0 vs WRX: {c}")
+        if not c["ok"]:
+            return (result := f"R3 FAILED {c}; pod chunks discarded")
+        ids = block_ids(a.nblocks)
+        cw.rssh(host, port, f"cd /workspace/q9b && nohup bash q9b_cache_pod_run.sh phaseB {' '.join(map(str, ids))} > phaseB.log 2>&1 < /dev/null &", 60)
+        deadline = t0 + POD_HOURS * 3600 * 0.95
+        while time.time() < deadline and spent() + (time.time() - t0) / 3600 * price < CAP_TOTAL:
+            time.sleep(600)
+            pull(host, port, "/workspace/q9b/chunks/", WORK / "pulled", recursive=True)
+            got = verify_and_mirror(WORK / "pulled/chunks") if (WORK / "pulled/chunks").exists() else got
+            fin = cw.rssh(host, port, "grep -c PHASEB_DONE /workspace/q9b/phaseB.log", 40)
+            if fin.stdout.strip() == "1":
+                break
+        pull(host, port, "/workspace/q9b/chunks/", WORK / "pulled", recursive=True)
+        got = verify_and_mirror(WORK / "pulled/chunks") if (WORK / "pulled/chunks").exists() else got
+        result = f"ok chunks={got}"
+        return result
+    except Exception as e:
+        return (result := f"exception {e!r}")
+    finally:
+        api.delete(pid)
+        cost = (time.time() - t0) / 3600 * price
+        add(cost, f"{pid} {gpu} {result}")
+        cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "delete", "pod": pid, "reason": result, "approx_cost_usd": round(cost, 3)}) + "\n")
+        cw.log(f"DELETED {pid} cost~${cost:.3f} result={result}; verified chunks {got}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--live", action="store_true")
+    ap.add_argument("--nblocks", type=int, default=4)
+    ap.add_argument("--max-wait-min", type=int, default=120)
+    a = ap.parse_args()
+    if a.dry_run:
+        check_authority()
+        b = build_bundle()
+        self_c = compare(str(MIRROR / "chunk-000.npz"), str(MIRROR / "chunk-000.npz"))
+        cw.log(f"DRY RUN ok: bundle {b.stat().st_size / 1e6:.1f} MB, R3 self-compare {self_c['ok']}, phase B ids {block_ids(a.nblocks)}, nothing created")
+        return 0
+    cw.log("RESULT " + str(run_live(a)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
