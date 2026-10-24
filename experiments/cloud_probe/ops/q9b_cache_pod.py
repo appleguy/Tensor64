@@ -101,7 +101,7 @@ def verify_and_mirror(local: Path) -> list[str]:
         if m.get("npz_sha256") and m["npz_sha256"] != sha(npz):
             cw.log(f"VERIFY FAIL sha {npz.name}")
             continue
-        r = cw.sh(["/opt/anaconda3/bin/python3", str(PACKET / "tools/t64_cache_tool.py"), "verify", str(PACKET / "PLAN.json"), str(local),
+        r = cw.sh(["python3", str(PACKET / "tools/t64_cache_tool.py"), "verify", str(PACKET / "PLAN.json"), str(local),
                    "--chunks", str(int(npz.stem.split("-")[1]))], 600, check=False)
         if r.returncode != 0:
             cw.log(f"VERIFY FAIL tool {npz.name}: {r.stdout[-200:]}{r.stderr[-200:]}")
