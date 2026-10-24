@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import statistics
 import subprocess
 import sys
@@ -23,6 +24,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pod_lifecycle as pl
 
 STATE = Path("/Volumes/NVM/AI Agent Runtime/state/runpod")
 KEY_FILE = STATE / "api_key"
@@ -239,11 +243,25 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
     if dry:
         log(f"DRY-RUN would create {gpu} at ${price}/h (ceiling ${ceiling}) cuda={cuda} conn={conn}")
         return "dry"
+    deadline_ts = time.time() + max(3600.0, float(cap) / max(price, 0.01) * 3600.0)
+    pl.record_intent(
+        pod_name=name,
+        deadline_ts=deadline_ts,
+        tool="community_watcher.py",
+        meta={"gpu": gpu, "price": price, "conn": conn},
+    )
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         log(f"CREATE failed {st}: {str(resp)[:200]} (no stock or refused; nothing billed)")
         return "nostock"
     pid, t0 = resp["id"], time.time()
+    pl.record_created(
+        pod_name=name,
+        pod_id=pid,
+        deadline_ts=deadline_ts,
+        tool="community_watcher.py",
+        meta={"gpu": gpu, "price": price, "conn": conn},
+    )
     LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "name": name, "gpu": gpu,
                                            "cloud": "COMMUNITY", "usd_per_h": price, "watcher": "community_watcher.py"}) + "\n")
     log(f"CREATED {pid} {gpu} ${price}/h")
@@ -260,19 +278,19 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
             time.sleep(8)
         if not host:
             result = "no direct 22/tcp within %ds" % SSH_WAIT_S
-            return
+            return result
         log(f"SSH direct {host}:{port}")
         bad = json.loads(BAD_HOSTS.read_text()) if BAD_HOSTS.exists() else {}
         if host in bad:
             result = f"known bad host {host} ({bad[host]})"
-            return
+            return result
         for _ in range(12):  # sshd may lag the mapping
             if rssh(host, port, "true", 30).returncode == 0:
                 break
             time.sleep(10)
         else:
             result = "sshd never answered"
-            return
+            return result
         if conn:
             result = conn_test(host, port, pid, p, gpu, price)
             return result
@@ -281,7 +299,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
             bad[host] = "torch.cuda init failed " + time.strftime("%FT%T%z")
             BAD_HOSTS.write_text(json.dumps(bad, indent=1))
             result = "cuda init failed on host " + host
-            return
+            return result
         notify(f"USABLE Community pod {gpu} at ${price}/h on {host} (ssh + CUDA ok); staging the probe", dry)
         env = {**os.environ, "RUNPOD_SSH_KEY": str(SSH_KEY)}
         r = subprocess.run([str(OPS / "ladder_stage.sh"), host, str(port), "community", str(REPO_TAR), str(DATA_DIR)],
@@ -289,7 +307,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
         (RESULTS / "stage.log").write_text(r.stdout + r.stderr)
         if r.returncode != 0:
             result = "stage failed"
-            return
+            return result
         deadline = t0 + 0.9 * cap / price * 3600
         rates = []
         for i in (1, 2):
@@ -305,7 +323,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
                 log(f"PROBE run{i} steady median {rates[-1]:.0f} tok/s gpu={d.get('gpu')}")
         if not rates:
             result = "probe produced no result"
-            return
+            return result
         watch_end = time.time() + WATCH_MIN * 60
         drops = 0
         while time.time() < watch_end and time.time() < deadline:
@@ -315,11 +333,11 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
         log(f"WATCH done drops={drops}")
         if min(rates) < GATE_TOK_S_BY.get(gpu, GATE_TOK_S) or drops:
             result = f"gate FAIL rates={rates} drops={drops}"
-            return
+            return result
         pod_cost = lambda: (time.time() - t0) / 3600 * price
         if pod_cost() > PROBE_CAP_USD:
             result = "probe cap reached"
-            return
+            return result
         if arms:
             rssh(host, port, "cd /workspace/probe/repo && nohup /workspace/probe/venv/bin/python -m experiments.cloud_probe.ladder_runner "
                  f"--arms {arms} > /workspace/ladder_runner.log 2>&1 < /dev/null &", 60)
@@ -330,10 +348,11 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
                 time.sleep(60)
             sh(["scp", "-r", *ssh_opts(), "-P", str(port), f"root@{host}:/workspace/export", str(RESULTS / "export")], 1800, check=False)
         result = f"ok rates={rates}"
+        return result
     except Exception as e:  # always fall through to deletion
         result = f"exception {e!r}"
     finally:
-        api.delete(pid)
+        pl.terminate_and_poll(api, pid, pod_name=name)
         cost = (time.time() - t0) / 3600 * price
         tag = "conn " if conn else ""
         add_spend(cost, f"{pid} {tag}{gpu} {result}")
@@ -341,10 +360,11 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
         LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "delete", "pod": pid, "reason": result,
                                                "approx_cost_usd": round(cost, 3)}) + "\n")
         log(f"DELETED {pid} cost~${cost:.3f} result={result}; pods now: {[x['id'] for x in ps.get('pods', [])] if st == 200 else st}")
-        return result
+    return result
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt("SIGTERM")))  # so finally: deletes the pod
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--once", action="store_true")

@@ -17,6 +17,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community_watcher as cw  # noqa: E402
+import pod_lifecycle as pl  # noqa: E402
 import q9b_cache_pod as q9b  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -254,21 +255,8 @@ def add_spend(usd: float, gpu: str, card_index: int, path: Path = SPEND, ok: boo
     path.write_text(json.dumps(record, indent=2) + "\n")
 
 
-def verify_delete(api, pod_id: str, attempts: int = 8) -> bool:
-    try:
-        api.delete(pod_id)
-    except Exception:
-        pass
-    for _ in range(attempts):
-        status, pods = api.pods()
-        if status == 200 and all(p.get("id") != pod_id for p in pods if isinstance(p, dict)):
-            return True
-        try:
-            api.delete(pod_id)
-        except Exception:
-            pass
-        time.sleep(2)
-    return False
+def verify_delete(api, pod_id: str, attempts: int = 8, pod_name: str = "") -> bool:
+    return pl.terminate_and_poll(api, pod_id, pod_name=pod_name, attempts=attempts, delay_s=2.0)
 
 
 def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
@@ -300,10 +288,25 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
         raise RuntimeError("catalog selection violated price or VRAM policy")
     check_authority()
     body = create_body(gpu, cuda, card_index)
+    pod_name = body.get("name", f"q16-smoke-{card_index}")
+    deadline_ts = time.time() + POD_HOURS * 3600
+    pl.record_intent(
+        pod_name=pod_name,
+        deadline_ts=deadline_ts,
+        tool="q16_train_smoke_pod.py",
+        meta={"gpu": gpu, "cuda": cuda, "card_index": card_index},
+    )
     status, response = api.call("POST", "/pods", body)
     if status not in (200, 201) or not response.get("id"):
         raise RuntimeError(f"pod create failed ({status})")
     pod_id, start = response["id"], time.time()
+    pl.record_created(
+        pod_name=pod_name,
+        pod_id=pod_id,
+        deadline_ts=deadline_ts,
+        tool="q16_train_smoke_pod.py",
+        meta={"gpu": gpu, "cuda": cuda, "card_index": card_index},
+    )
     outcome, report = "failed", {"pod_id": pod_id, "gpu_id": gpu, "price_per_hour": price, "card_index": card_index}
     try:
         LAUNCH_LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -402,7 +405,7 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
         report.setdefault("minutes_billed", round((time.time() - start) / 60, 2))
         report.setdefault("usd", round(billed, 4))
         try:
-            deleted = verify_delete(api, pod_id)
+            deleted = verify_delete(api, pod_id, pod_name=body.get("name", ""))
         except Exception as exc:
             deleted = False
             report["delete_error"] = repr(exc)

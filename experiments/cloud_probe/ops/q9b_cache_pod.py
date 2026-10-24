@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community_watcher as cw  # noqa: E402
+import pod_lifecycle as pl  # noqa: E402
 from q9b_chunk_compare import compare  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -256,10 +257,25 @@ def run_live(a) -> str:
     body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "minCudaVersion": "12.8"},
             "image": image, "disk": 100, "ports": ["22/tcp"], "startSsh": True,
             "cmd": ["bash", "-c", START_ID + "; exec /start.sh"]}
+    pod_name = body["name"]
+    deadline_ts = time.time() + POD_HOURS * 3600
+    pl.record_intent(
+        pod_name=pod_name,
+        deadline_ts=deadline_ts,
+        tool="q9b_cache_pod.py",
+        meta={"gpu": gpu, "price": price, "image": image},
+    )
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
     pid, t0 = resp["id"], time.time()
+    pl.record_created(
+        pod_name=pod_name,
+        pod_id=pid,
+        deadline_ts=deadline_ts,
+        tool="q9b_cache_pod.py",
+        meta={"gpu": gpu, "price": price, "image": image},
+    )
     cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "gpu": gpu, "usd_per_h": price, "image": image, "tool": "q9b_cache_pod.py"}) + "\n")
     result, got = "created", []
     try:
@@ -357,7 +373,7 @@ def run_live(a) -> str:
     except BaseException as e:
         return (result := f"exception {e!r}")
     finally:
-        api.delete(pid)
+        pl.terminate_and_poll(api, pid, pod_name=body.get("name", ""))
         cost = (time.time() - t0) / 3600 * price
         add(cost, f"{pid} {gpu} {result}")
         cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "delete", "pod": pid, "reason": result, "approx_cost_usd": round(cost, 3)}) + "\n")
