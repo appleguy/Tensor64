@@ -740,7 +740,10 @@ static bool sd_bringup(void) {
     if (cart_card_rd_dram(sd_buf2[0], 0u, 1u) != 0) { X5_STEP_FAIL("sd_geometry", "lba0_read=1"); goto out; }
     data_cache_hit_invalidate(sd_buf2[0], 512);
     t64_sd_geometry_t g;
-    if (!t64_sd_geometry_from_sector0(sd_buf2[0], X5E_START_LBA, X5E_LBA_MAX + 256u, &g)) {
+    /* The card must cover the highest LBA this build reads: ROWS12 tables end at X5R_LAST_LBA (847055), past X5E_LBA_MAX + 256.
+     * Default builds keep the old constant (X5R_LAST_LBA is smaller there), so their code is unchanged. */
+    enum { X5V6_SD_GUARD_LAST = (X5R_LAST_LBA > X5E_LBA_MAX + 256u) ? X5R_LAST_LBA : X5E_LBA_MAX + 256u };
+    if (!t64_sd_geometry_from_sector0(sd_buf2[0], X5E_START_LBA, X5V6_SD_GUARD_LAST, &g)) {
         X5_STEP_FAIL("sd_geometry", "range_not_covered=1"); goto out;
     }
     w7_log("T64BENCH,SD_GEOMETRY,layout=%u,first_lba=%u,last_lba=%u,declared_sectors=%u,read_only=1\n", g.layout,
