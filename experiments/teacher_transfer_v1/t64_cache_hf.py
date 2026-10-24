@@ -50,8 +50,10 @@ class Projector:
         self.vs = int(student_vocab)
         self.keep_np = np.flatnonzero(self.proj >= 0)
         self.dest_np = self.proj[self.keep_np].astype(np.int64)
-        self.keep = torch.as_tensor(self.keep_np, dtype=torch.long, device=device)
-        self.dest = torch.as_tensor(self.dest_np, dtype=torch.long, device=device)
+        # MPS has no float64: the float64 projection then runs on the CPU (same math, logits slices are moved per sub-batch).
+        self.pdev = "cpu" if str(device).startswith("mps") else device
+        self.keep = torch.as_tensor(self.keep_np, dtype=torch.long, device=self.pdev)
+        self.dest = torch.as_tensor(self.dest_np, dtype=torch.long, device=self.pdev)
         self.width = int(len(self.proj))
 
     @torch.no_grad()
@@ -61,7 +63,7 @@ class Projector:
             raise ValueError(f"logit width {logits.shape[-1]} != projection width {self.width}")
         ids_o, val_o, mass_o = [], [], []
         for i in range(0, logits.shape[0], sub):
-            p = torch.softmax(logits[i:i + sub].double(), dim=-1)
+            p = torch.softmax(logits[i:i + sub].to(self.pdev).double(), dim=-1)
             target = torch.zeros((p.shape[0], self.vs), dtype=torch.float64, device=p.device)
             target.index_add_(1, self.dest, p[:, self.keep])
             mass = target.sum(-1)
@@ -277,7 +279,7 @@ def main(argv=None) -> int:
     pins = dict(spec_sha256=sha256_file(spec_path), projection_sha256=proj_sha, projection_policy=spec["projection_policy"],
                 engine=dict(runtime="hf-transformers", transformers=transformers.__version__, torch=torch.__version__,
                             model_dir=Path(a.model_dir).name, label=a.label, dtype=a.dtype, quant=a.quant, batch=1, head=a.head,
-                            projection_math="float64 softmax + index_add on device; NumPy float64 stride check"))
+                            projection_math="float64 softmax + index_add on device (CPU when the device is mps); NumPy float64 stride check"))
 
     head = Fp32Head(model) if a.head == "fp32" else None
     jobs = []

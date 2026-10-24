@@ -157,3 +157,18 @@ def test_fp32_head_is_more_precise_than_bf16_model_logits():
     assert lg.dtype == torch.float32 and torch.allclose(lg, want, atol=1e-6)
     plain = ch.teacher_logits(m, ids, [1, 3], "cpu", None)
     assert (plain - want).abs().max() > 0  # the bf16 head rounds; the fp32 head does not
+
+
+def test_mps_device_projects_in_float64_on_cpu():
+    """Regression: the first Mac smoke died on `.double()` of an MPS tensor (no float64 on MPS)."""
+    pj = ch.Projector(_proj(), VS, "mps")
+    assert pj.pdev == "cpu" and pj.keep.device.type == "cpu"
+    ref = ch.Projector(_proj(), VS, "cpu")
+    torch.manual_seed(0)
+    lg = torch.randn(5, len(_proj()))
+    if torch.backends.mps.is_available():
+        got = pj.rows(lg.to("mps"))
+    else:
+        got = pj.rows(lg)
+    for a, b in zip(got, ref.rows(lg)):
+        assert np.array_equal(a, b)
