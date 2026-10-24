@@ -46,6 +46,7 @@ SETS: dict[str, list[tuple[int, int, int, int]]] = {
         (5, 4, 15, 0),
         (5, 5, 15, 1),
     ],
+    "E": [(5, 5, 15, 1)] + [(5, 4, 15, 0), (5, 5, 15, 1)] * 16,
 }
 
 LINE_RE = re.compile(r"T64BENCH,(PI_SWEEP_META|PI_SWEEP|PI_SWEEP_DONE),(.*)")

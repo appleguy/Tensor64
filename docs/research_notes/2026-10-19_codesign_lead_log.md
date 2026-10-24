@@ -438,3 +438,7 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 - Added `report_hold`, `HOLD_MODES`, `fix_sd`, `hint_all`, `log_search`, `solver_params`; `_period` returns nan for < 4 tokens; 11 tests (hand-computed 1-token hook DAG: 1065 hold / 1165 free / 1365 deadline). Note + evidence JSON written; cursor 46 KB -> 38 KB (closed rows A38/A35/A32/A31/A13/A25 and handoffs 10/11 archived verbatim).
 - Neural Life Tick contribution (fb6dbc84) reviewed and cherry-picked 3bf002c9 (+ d769e65f doc paths); 54 tests pass in canonical. Owner asks A41 (long CP-SAT OK), A42 (High reasoning tonight, cannot self-set), A43 recorded.
 - Next: commit; gated layout test stays UNDECIDED until a ROM build + console slot; ChatGPT overnight digest review at ~9:00 AM.
+
+## 2026-10-24 02:4x AM PDT (Sonnet 5.5)
+- Cleared the finished goal and told the owner nothing else was waiting: wrong (owner A44 priority fast-PI reliability; open cursor items). Owner asked for a gate: zagent-lead shipped 57920199 (`herdr-goal clear` needs `--review FILE`); recorded A45. Stop-hook auto-clear remains uncovered.
+- Fast-PI soak: set E added (main.c, Makefile, verify_pi_timing_sweep.py, run_pi_timing_sweep_physical.py), built with N64_INST=$HOME/.local/share/n64-toolchain, run twice: 1 GiB at (5,4,15,0), 0 errors. Note 2026-10-24_fast_pi_soak_v1.md.

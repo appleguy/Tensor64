@@ -60,11 +60,13 @@
 #define SET_B 2
 #define SET_C 3
 #define SET_D 4
+#define SET_E 5
 
 #define A SET_A
 #define B SET_B
 #define C SET_C
 #define D SET_D
+#define E SET_E
 
 #ifndef T64_PI_SWEEP_SET
 #define T64_PI_SWEEP_SET SET_A
@@ -116,8 +118,46 @@ static const sweep_config_t g_configs[] = {
     {5, 4, 15, 0, false},
     {5, 5, 15, 1, true},
 };
+#elif T64_PI_SWEEP_SET == SET_E
+/* Soak of the 19.46 MB/s candidate (5,4,15,0): control first, then 16 x (candidate, control) = 512 MiB at the candidate. */
+static const char *g_sweep_set_name = "E";
+static const sweep_config_t g_configs[] = {
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+    {5, 4, 15, 0, false},
+    {5, 5, 15, 1, true},
+};
 #else
-#error "Unknown T64_PI_SWEEP_SET: must be A, B, C or D"
+#error "Unknown T64_PI_SWEEP_SET: must be A, B, C, D or E"
 #endif
 
 #define NUM_CONFIGS (sizeof(g_configs) / sizeof(g_configs[0]))

@@ -64,6 +64,7 @@ roms:
 	$(MAKE) SWEEP_SET=B
 	$(MAKE) SWEEP_SET=C
 	$(MAKE) SWEEP_SET=D
+	$(MAKE) SWEEP_SET=E
 
 clean:
 	rm -rf build_* pi_timing_sweep_probe*.z64 __pycache__
