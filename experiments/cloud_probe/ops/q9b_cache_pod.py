@@ -121,6 +121,7 @@ def verify_and_mirror(local: Path) -> list[str]:
 # printed to the pod log before sshd starts; read with MCP stream-pod-logs when there is no 22/tcp (SKILL rule 3)
 START_ID = ("echo T64ID host=$(hostname) egress=$(curl -s -m 6 ifconfig.me) gpus=$(nvidia-smi -L | tr '\\n' ';') "
             "drv=$(nvidia-smi --query-gpu=driver_version,compute_mode --format=csv,noheader | tr '\\n' ';') ts=$(date +%FT%T)")
+SSH_WAIT_S = int(os.environ.get("T64_SSH_WAIT_S", cw.SSH_WAIT_S))  # 10-23 21:3x: log of a "no 22/tcp" pod showed the image still being fetched at 3 min
 LOG_GRACE_S = int(os.environ.get("T64_LOG_GRACE_S", "0"))
 IDENTITY_LOG = cw.STATE / "pod_identity.jsonl"
 PROBE = ("hostname; echo EGRESS=$(curl -s -m 8 ifconfig.me); nvidia-smi -L; "
@@ -149,6 +150,21 @@ def log_identity(d: dict) -> None:
     d = {"ts": time.strftime("%FT%T%z"), **d}
     IDENTITY_LOG.open("a").write(json.dumps(d) + "\n")
     cw.log("IDENTITY " + json.dumps({k: v for k, v in d.items() if k != "raw"}))
+
+
+def stalls(gpu: str) -> tuple[int, int]:
+    """(no-22/tcp stalls, SSH-reached) for this GPU type in launch_log.jsonl: a type that never got a shell after 3+ tries gets the short wait."""
+    c, d = {}, []
+    for line in cw.LAUNCH_LOG.read_text().splitlines():
+        e = json.loads(line)
+        if e.get("event") == "create":
+            c[e["pod"]] = (e.get("gpu") or "").replace("NVIDIA ", "").replace("GeForce ", "")
+        elif e.get("event") == "delete":
+            d.append(e)
+    name = gpu.replace("NVIDIA ", "").replace("GeForce ", "")
+    mine = [e for e in d if c.get(e["pod"]) == name]
+    no22 = sum("22/tcp" in str(e.get("reason") or e.get("note") or "") for e in mine)
+    return no22, len(mine) - no22
 
 
 def pick_card(cat: dict):
@@ -188,7 +204,7 @@ def run_live(a) -> str:
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
     body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "minCudaVersion": "12.8"},
             "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True,
-            "dockerStartCmd": ["bash", "-c", START_ID + "; exec /start.sh"]}
+            "cmd": ["bash", "-c", START_ID + "; exec /start.sh"]}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
@@ -198,7 +214,10 @@ def run_live(a) -> str:
     try:
         host = port = None
         p = {}
-        while time.time() - t0 < cw.SSH_WAIT_S:
+        no22, reached = stalls(gpu)
+        wait_s = SSH_WAIT_S if (reached or no22 < 3) else cw.SSH_WAIT_S  # 10-23: 3090 stalled 10/10 incl. two 270-600 s waits
+        cw.log(f"WAIT {wait_s}s for 22/tcp ({gpu}: {no22} earlier stalls, {reached} earlier SSH-reached)")
+        while time.time() - t0 < wait_s:
             st, p = api.pod(pid)
             d = (p.get("ssh") or {}).get("direct") if st == 200 else None
             if d and p.get("status") == "RUNNING":
@@ -207,7 +226,7 @@ def run_live(a) -> str:
             time.sleep(8)
         if not host:  # no shell to probe: keep whatever get-pod says about the host (machine id, public IP, mappings) so repeats become countable
             keep = {k: p.get(k) for k in ("machineId", "publicIp", "portMappings", "costPerHr", "gpu", "status", "desiredStatus", "lastStatusChange", "ssh") if isinstance(p, dict)}
-            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "t_waited_s": round(time.time() - t0)})
+            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "ssh_wait_s": wait_s, "t_waited_s": round(time.time() - t0)})
             if LOG_GRACE_S:  # lets the lead read the pod log via MCP stream-pod-logs before the delete
                 (cw.STATE / "pending_logs.json").write_text(json.dumps({"pod": pid, "ts": time.strftime("%FT%T%z"), "grace_s": LOG_GRACE_S}))
                 time.sleep(LOG_GRACE_S)
@@ -270,7 +289,7 @@ def run_live(a) -> str:
         got = verify_and_mirror(WORK / "pulled/chunks") if (WORK / "pulled/chunks").exists() else got
         result = f"ok chunks={got}"
         return result
-    except Exception as e:
+    except BaseException as e:
         return (result := f"exception {e!r}")
     finally:
         api.delete(pid)
@@ -281,6 +300,8 @@ def run_live(a) -> str:
 
 
 def main() -> int:
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt("SIGTERM")))  # so finally: deletes the pod
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dry-run", action="store_true")
