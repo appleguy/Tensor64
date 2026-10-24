@@ -21,6 +21,12 @@ class ResimError(RuntimeError):
     pass
 
 
+# Opt-in ROM call-order options (hook-order audit 20261023-232037-07ad, checked
+# against x5v6_main.c by hand 2026-10-24). Default off: every freeze made before
+# 2026-10-24 replays unchanged. See docs/research_notes/2026-10-24_tick_hook_order_audit_v1.md.
+ROM_ORDER_ITEMS=("M1","M2","M3","M4","M5","M6","M7","M8")
+
+
 @dataclass
 class Prediction:
     case: str
@@ -51,7 +57,7 @@ def initial_pi_residual():
 
 
 class TokenSim:
-    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2, legacy_sd_boundary=False, overlap_specs=None):
+    def __init__(self, c:Calibration,policy="hold", *, stage_check=True, extension=None, groups=5, loops=2, legacy_sd_boundary=False, overlap_specs=None, rom_order=()):
         if policy not in ("none","hold","sched"):
             raise ResimError("unsupported policy")
         if c.case=="p5_steady" and policy!="none":
@@ -60,6 +66,12 @@ class TokenSim:
             raise ResimError("SD program requires a service policy")
         self.c=c; self.policy=policy; self.stage_check=stage_check; self.extension=extension
         self.legacy_sd_boundary=legacy_sd_boundary
+        rom=ROM_ORDER_ITEMS if rom_order=="all" else tuple(rom_order)
+        if any(x not in ROM_ORDER_ITEMS for x in rom):
+            raise ResimError(f"unknown rom_order item in {rom}")
+        self.rom_order=frozenset(rom)
+        self.next_pass=None   # pass index whose chain_pass_start() runs next (M1)
+        self.m1_released=None
         self.overlap_specs=overlap_specs or {}
         self.groups=groups; self.loops=loops; self.loads=2*groups
         self.first_load=124*self.loads; self.passes_per_token=self.loads*loops
@@ -248,6 +260,10 @@ class TokenSim:
         else:raise ResimError("unknown opt-in overlap operation")
         if spec.cpu_finish:
             yield from self._work("ovl_cpu_finish",spec.cpu_finish)
+        # M5: x5o_ffn() ends with the scheduled-SD idle-gap hook (x5v6_overlap.h:139).
+        if ("M5" in self.rom_order and spec.kind=="ffn" and self.policy=="sched"
+                and self.sd_pending and self.held and self.pi_active is None):
+            yield from self._service("overlap_ffn_gap")
 
     def _release_previous(self,pidx):
         if pidx==0:return
@@ -317,6 +333,7 @@ class TokenSim:
                     yield from self._ovl_run(arg)
                 elif k=="TOKEN_BEG":
                     self.current_token=arg
+                    self.next_pass=None; self.m1_released=None
                     self.token_starts.append(self.env.now)
                     self._log(f"token:begin:{arg}")
                     if self.policy!="none":
@@ -334,7 +351,9 @@ class TokenSim:
                     if self.sd_pending:
                         yield from self._service("hold_deadline" if self.policy=="hold" and self.current_token else "pass1_deadline" if self.current_token else "token_start_idle",True)
                 elif k=="STAGE_BEG":
-                    if self.stage_check and self.policy=="sched" and self.current_token>0 and self.sd_pending and self.pi_active is None:
+                    # M4: x5v6_stage_can_service() has no timed-token-index test.
+                    if (self.stage_check and self.policy=="sched" and (self.current_token>0 or "M4" in self.rom_order)
+                            and self.sd_pending and self.pi_active is None):
                         yield from self._service("stage_checkpoint")
                 elif k=="RSP_SUBMIT":
                     self._submit_rsp(arg)
@@ -343,10 +362,18 @@ class TokenSim:
                     if ev is None:raise ResimError(f"missing RSP submission for {arg}")
                     yield from self._wait(ev,"rsp_wait")
                     self.rsp_callback_ticks[self.current_token].append((self.env.now,arg))
-                    if self.policy=="sched" and self.sd_pending and self.pi_active is None:
+                    # M3: only rsp_gemv (kinds 0 and 3) calls sd_service(); rsp_key/rsp_val (kinds 1, 2) do not.
+                    if (self.policy=="sched" and self.sd_pending and self.pi_active is None
+                            and ("M3" not in self.rom_order or arg>>12 in (0,3))):
                         yield from self._service("rsp_gap")
                 elif k=="FENCE_BEG":
-                    if self.policy=="sched" and self.sd_pending and self.pi_active is None:
+                    # M1: chain_pass_start() retires the previous pass and polls (may issue a load) BEFORE EV_FENCE_BEG.
+                    if "M1" in self.rom_order and self.next_pass is not None and self.m1_released!=self.next_pass:
+                        self._release_previous(self.next_pass)
+                        self.m1_released=self.next_pass
+                    # M2: sd_service(false) sits inside `while (chain.finalized <= k)`: no body when already loaded.
+                    if (self.policy=="sched" and self.sd_pending and self.pi_active is None
+                            and ("M2" not in self.rom_order or arg not in self.loaded)):
                         yield from self._service("fence_poll")
                     self.current_fence=arg
                 elif k=="FENCE_END":
@@ -363,27 +390,39 @@ class TokenSim:
                     yield from self._work("fence_poll_overhead",self.c.fence_overhead)
                     self.count["fence_poll_overhead_ticks"]+=self.c.fence_overhead
                 elif k=="PASS_BEG":
-                    self._release_previous(arg)
+                    if self.m1_released!=arg:   # M1 may already have released it at FENCE_BEG
+                        self._release_previous(arg)
                     if (arg//2)%self.loops==0:
                         active=self.first_load+self.loads*self.current_token+(arg//(2*self.loops))*2+(arg%2)
                         if active not in self.ready:
                             raise ResimError(f"pass {arg} consumed unREADY load {active}")
                     self.pass_started=arg
                 elif k=="PASS_END":
+                    self.next_pass=arg+1
                     # stream_token_end() executes after the last layer pass,
                     # before final norm/head and TOKEN_END trace. It asserts
                     # chain.sd_hold before retiring the last ring layer. This
                     # prevents an early-completed fast PI from starting the
                     # following token's preload before sd_token_start().
-                    if not self.legacy_sd_boundary and self.policy!="none" and arg==self.passes_per_token-1:
-                        self.held=True
-                    if self.extension is not None and arg==self.passes_per_token-1 and hasattr(self.extension,"at_last_pass_end"):
+                    last=arg==self.passes_per_token-1
+                    boundary=last and not self.legacy_sd_boundary and self.policy!="none"
+                    if boundary and "M6" not in self.rom_order:
+                        self.held=True   # legacy: hold asserted BEFORE router_finish()
+                    if self.extension is not None and last and hasattr(self.extension,"at_last_pass_end"):
                         yield from self.extension.at_last_pass_end(self,self.current_token)
+                    if last:
+                        # ROM: router_finish(); if(sd_pending) sd_service(true); sd_hold=1; chain_token_end().
+                        if "M7" in self.rom_order and self.sd_pending:
+                            yield from self._service("token_end_forced",True)
+                        if boundary and ("M6" in self.rom_order or "M7" in self.rom_order):
+                            self.held=True
+                        if "M8" in self.rom_order:
+                            self._release_last()   # ring_token_end() is before the head, not after TOKEN_END
                 elif k=="TOKEN_END":
                     if self.extension is not None:
                         yield from self.extension.before_token_end(self,arg)
                     if self.sd_pending:raise ResimError(f"token {arg} SD not serviced")
-                    self._release_last()
+                    if "M8" not in self.rom_order:self._release_last()
                     self.token_ends.append(self.env.now)
                     self._log(f"token:end:{arg}")
                 elif k=="CACHE_END" and arg==4:
