@@ -80,8 +80,8 @@ def _safe_root_file(root: Path, files: dict[str, Any], name: str) -> Path:
     return path
 
 
-def _load_inputs(root_path: Path, view_receipt_path: Path, candidate_path: Path,
-                 frozen8k_path: Path, q16_path: Path,
+def _load_inputs(root_path: Path, view_receipt_path: Path, candidate_path: Path | None,
+                 frozen8k_path: Path, q16_path: Path | None,
                  q16_sha256: str | None = None) -> dict[str, Any]:
     root = root_path
     if root.is_symlink() or not root.is_dir():
@@ -100,35 +100,40 @@ def _load_inputs(root_path: Path, view_receipt_path: Path, candidate_path: Path,
     if frozen8k_path.is_symlink() or not frozen8k_path.is_file() or sha256_file(frozen8k_path) != FROZEN8K_TOKENIZER_SHA256:
         raise ValueError("frozen 8K tokenizer SHA mismatch")
     expected_q16 = q16_sha256 or Q16_TOKENIZER_SHA256
-    if q16_path.is_symlink() or not q16_path.is_file() or sha256_file(q16_path) != expected_q16:
+    if q16_path is not None and (q16_path.is_symlink() or not q16_path.is_file() or
+                                 sha256_file(q16_path) != expected_q16):
         raise ValueError("Q16 tokenizer SHA mismatch")
 
-    candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
-    candidate_sha = sha256_file(candidate_path)
-    if candidate_sha != HELDOUT_CANDIDATE_SHA256:
-        raise ValueError("heldout candidate file SHA does not match the frozen trial input")
-    if candidate.get("schema") != "t64-q16-bpb-document-candidate-v1":
-        raise ValueError("unsupported heldout candidate schema")
-    rows = candidate.get("rows")
-    if (not isinstance(rows, list) or len(rows) != 1024 or
-            any(not isinstance(row, dict) for row in rows)):
-        raise ValueError("candidate must contain 1024 rows")
-    heldout = [row.get("doc_sha256") for row in rows]
-    if any(not isinstance(value, str) or len(value) != 64 for value in heldout) or len(set(heldout)) != 1024:
-        raise ValueError("candidate must contain 1024 unique document hashes")
-    try:
-        for value in heldout:
-            bytes.fromhex(value)
-    except ValueError as exc:
-        raise ValueError("candidate contains an invalid document hash") from exc
-    if candidate.get("root_manifest_sha256") != manifest_sha:
-        raise ValueError("candidate and G1 root manifest SHA differ")
-    if candidate.get("q16_tokenizer_sha256") != expected_q16:
-        raise ValueError("candidate and Q16 tokenizer SHA differ")
-    if sum(int(row["utf8_bytes"]) for row in rows) != candidate["counts"]["utf8_bytes_total"]:
-        raise ValueError("candidate byte count mismatch")
-    if sum(int(row["q16_tokens_excluding_eos"]) for row in rows) != candidate["counts"]["q16_tokens_no_eos"]:
-        raise ValueError("candidate token count mismatch")
+    candidate = None
+    candidate_sha = None
+    heldout: list[str] = []
+    if candidate_path is not None:
+        candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+        candidate_sha = sha256_file(candidate_path)
+        if candidate_sha != HELDOUT_CANDIDATE_SHA256:
+            raise ValueError("heldout candidate file SHA does not match the frozen trial input")
+        if candidate.get("schema") != "t64-q16-bpb-document-candidate-v1":
+            raise ValueError("unsupported heldout candidate schema")
+        rows = candidate.get("rows")
+        if (not isinstance(rows, list) or len(rows) != 1024 or
+                any(not isinstance(row, dict) for row in rows)):
+            raise ValueError("candidate must contain 1024 rows")
+        heldout = [row.get("doc_sha256") for row in rows]
+        if any(not isinstance(value, str) or len(value) != 64 for value in heldout) or len(set(heldout)) != 1024:
+            raise ValueError("candidate must contain 1024 unique document hashes")
+        try:
+            for value in heldout:
+                bytes.fromhex(value)
+        except ValueError as exc:
+            raise ValueError("candidate contains an invalid document hash") from exc
+        if candidate.get("root_manifest_sha256") != manifest_sha:
+            raise ValueError("candidate and G1 root manifest SHA differ")
+        if candidate.get("q16_tokenizer_sha256") != expected_q16:
+            raise ValueError("candidate and Q16 tokenizer SHA differ")
+        if sum(int(row["utf8_bytes"]) for row in rows) != candidate["counts"]["utf8_bytes_total"]:
+            raise ValueError("candidate byte count mismatch")
+        if sum(int(row["q16_tokens_excluding_eos"]) for row in rows) != candidate["counts"]["q16_tokens_no_eos"]:
+            raise ValueError("candidate token count mismatch")
 
     files = manifest.get("files")
     if not isinstance(files, dict):
@@ -178,7 +183,7 @@ def _load_inputs(root_path: Path, view_receipt_path: Path, candidate_path: Path,
     view_index_sha = sha256_file(index_path)
     if view_index_sha != G1_TRAIN_VIEW_INDEX_SHA256:
         raise ValueError("G1 train view index SHA does not match the frozen trial input")
-    if candidate.get("train_view_index_sha256") != view_index_sha:
+    if candidate is not None and candidate.get("train_view_index_sha256") != view_index_sha:
         raise ValueError("candidate and G1 train view index SHA differ")
     return {"root": root, "manifest": manifest, "manifest_sha256": manifest_sha,
             "paths": paths, "arrays": arrays, "docs": docs, "tokens": manifest["tokens"],

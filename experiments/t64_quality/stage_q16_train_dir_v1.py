@@ -36,19 +36,38 @@ def stage(train_export: Path, tuning_dir: Path, output: Path, copy: bool = False
     if manifest.get("schema") != "t64-public-token-slice-export-v1":
         raise ValueError("unsupported train export manifest")
     tokenizer = manifest.get("tokenizer", {})
-    if tokenizer.get("vocab_size") != 16384 or tokenizer.get("dtype") != "uint16":
-        raise ValueError("train export must declare Q16 uint16 tokens")
+    vocab_size = tokenizer.get("vocab_size")
+    twin_path = train_export / "twin_receipt.json"
+    is_8k_twin = vocab_size == 8192 and twin_path.is_file() and not twin_path.is_symlink()
+    if vocab_size == 16384 and tokenizer.get("dtype") == "uint16":
+        pass
+    elif is_8k_twin and tokenizer.get("dtype") == "uint16":
+        twin = json.loads(twin_path.read_text(encoding="utf-8"))
+        hashes_path = train_export / "selected_doc_hashes.txt"
+        if (twin.get("schema") != "t64-q16-frozen-8k-twin-v1" or
+                twin.get("export_manifest_sha256") != _sha(manifest_path) or
+                twin.get("vocab_size") != 8192 or twin.get("selected_doc_hashes_sha256") != _sha(hashes_path) or
+                tokenizer.get("sha256") != twin.get("input_sha256", {}).get("frozen8k_tokenizer")):
+            raise ValueError("8K twin receipt does not match train export")
+    else:
+        raise ValueError("train export must declare Q16 uint16 tokens or a verified frozen-8K twin")
     outputs = manifest.get("output_file_sha256")
     if not isinstance(outputs, dict):
         raise ValueError("train export manifest lacks output hashes")
     tuning_receipt_path = tuning_dir / "tuning_receipt.json"
     tuning = json.loads(tuning_receipt_path.read_text(encoding="utf-8"))
-    if tuning.get("schema") != "t64-q16-tuning-split-v1":
+    if is_8k_twin:
+        if (tuning.get("schema") != "t64-frozen-8k-tuning-split-v1" or
+                tuning.get("input_sha256", {}).get("frozen8k_tokenizer") != tokenizer.get("sha256")):
+            raise ValueError("8K twin requires a matching frozen-8K tuning receipt")
+    elif tuning.get("schema") != "t64-q16-tuning-split-v1":
         raise ValueError("unsupported tuning receipt")
     if tuning.get("train_export_manifest_sha256") != _sha(manifest_path):
         raise ValueError("tuning split references a different train export manifest")
-    if tuning.get("input_sha256", {}).get("q16_tokenizer") != tokenizer.get("sha256"):
-        raise ValueError("tuning and train Q16 tokenizers differ")
+    tuning_tokenizer_sha = tuning.get("input_sha256", {}).get(
+        "frozen8k_tokenizer" if is_8k_twin else "q16_tokenizer")
+    if tuning_tokenizer_sha != tokenizer.get("sha256"):
+        raise ValueError("tuning and train tokenizers differ")
     tuning_outputs = tuning.get("output_file_sha256")
     if not isinstance(tuning_outputs, dict) or "val.bin" not in tuning_outputs:
         raise ValueError("tuning receipt lacks val.bin hash")
@@ -57,6 +76,10 @@ def stage(train_export: Path, tuning_dir: Path, output: Path, copy: bool = False
         item = outputs.get(path.name)
         if not isinstance(item, dict) or _sha(path) != item.get("sha256") or path.stat().st_size != item.get("bytes"):
             raise ValueError(f"train shard does not match export manifest: {path.name}")
+        if is_8k_twin:
+            values = __import__("numpy").memmap(path, mode="r", dtype="<u2")
+            if not len(values) or int(values.max()) >= 8192:
+                raise ValueError(f"8K twin shard is empty or contains token outside vocabulary: {path.name}")
         sources[path.name] = (path, item["sha256"])
     if not sources:
         raise ValueError("train export contains no train shards")
@@ -70,8 +93,8 @@ def stage(train_export: Path, tuning_dir: Path, output: Path, copy: bool = False
     if val_path.stat().st_size % 2:
         raise ValueError("val.bin has odd byte size")
     values = __import__("numpy").memmap(val_path, mode="r", dtype="<u2")
-    if not len(values) or int(values.max()) >= 16384:
-        raise ValueError("val.bin is empty or contains token outside Q16 vocabulary")
+    if not len(values) or int(values.max()) >= vocab_size:
+        raise ValueError(f"val.bin is empty or contains token outside {vocab_size}-token vocabulary")
     sources["val.bin"] = (val_path, val_record["sha256"])
 
     temp = Path(tempfile.mkdtemp(prefix=f".{output.name}.tmp.", dir=str(output.parent)))
