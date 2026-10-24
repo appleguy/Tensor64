@@ -41,3 +41,7 @@ Durable raw receipts/checks/logs/argv: `/Volumes/NVM/Tensor64-Private/working/tr
 The owner requested cancellation after the work had already completed (WRX relay); nothing remains running and no further
 scoring/training is started here. U-MoE is an upcycle run, **not KD**: WRX checked kd_record=None and kd_cache=None; default
 kd_lambda0.5 is unused. KD smoke success establishes harness operation only.
+
+## Addendum 2026-10-23 22:3x PDT: seed-1997 dense control cancelled by the owner
+
+Owner (relayed by t64-training, ledger 7b72e6c7): "Cancel dense control and do something better with the time. Tell co-design. The console can't run a big dense model anyway." WRX stopped `a2_cdb3_s1997` at 22:24:20 PDT (logs kept). Consequence for the frozen rule (660a5c0 plus the 22:4x addendum): the seed-1997 check needs the dense partner, so it ends UNRESOLVED by owner choice. The verdict above stands unchanged as **MoE WIN, one seed** (general NLL -0.0250 against the -0.0079 rule, seed 1996, n1024). No matched-pair claim is made for seed 1997; a seed-1997 MoE number reported alone is not a pair. I have not re-derived any seed-1997 MoE figure (the ledger entry cites one; the 13:5x scan covered steps 3400-4500 only). Adoption still also requires the N64 gates, which are unaffected.
