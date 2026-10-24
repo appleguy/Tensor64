@@ -27,8 +27,10 @@ from sc64_lock import sc64_session
 
 TICKS_HZ = 46_875_000
 LINE = re.compile(r"T64BENCH,FACT_PROBE,block=(\d+),mode=(\d+),rows=(\d+),rank=(\d+),a_ticks=(\d+),requant_ticks=(\d+),"
-                  r"b_ticks=(\d+),unpack_ticks=(\d+),invalidate_ticks=(\d+),epilogue_ticks=(\d+),best=(-?\d+),crc32=([0-9a-f]{8})")
+                  r"b_ticks=(\d+),unpack_ticks=(\d+),invalidate_ticks=(\d+),epilogue_ticks=(\d+),best=(-?\d+),crc32=([0-9a-f]{8})"
+                  r"(?:,cinv_ticks=(\d+),cunpack_ticks=(\d+),ccrc32=([0-9a-f]{8}))?")
 FIELDS = ("a", "requant", "b", "unpack", "invalidate", "epilogue")
+CFIELDS = ("cinv", "cunpack")        # v2 ROM: e2e read path (cached alias, hit-invalidate, e2e unpack_dots); same data as crc32
 
 
 def listen(proc, timeout, log):
@@ -63,9 +65,12 @@ def summarize(log_path):
         m = LINE.search(line)
         if not m:
             continue
-        blk, mode, rows, rank, *vals, best, crc = m.groups()
+        blk, mode, rows, rank, *vals, best, crc, cinv, cunp, ccrc = m.groups()
         d = blocks.setdefault(int(blk), {"mode": int(mode), "rows": int(rows), "rank": int(rank), "reps": []})
-        d["reps"].append({"crc32": crc, "best": int(best), **{k: int(v) for k, v in zip(FIELDS, vals)}})
+        rep = {"crc32": crc, "best": int(best), **{k: int(v) for k, v in zip(FIELDS, vals)}}
+        if cinv is not None:
+            rep.update({"cinv": int(cinv), "cunpack": int(cunp), "ccrc32": ccrc})
+        d["reps"].append(rep)
     out = []
     for blk, d in sorted(blocks.items()):
         reps = d["reps"]; warm = reps[1:] or reps          # rep 0 reported as cold, excluded from medians
@@ -73,7 +78,10 @@ def summarize(log_path):
                "n_reps": len(reps), "crc32_values": sorted({r["crc32"] for r in reps})}
         tot = [sum(r[k] for k in FIELDS) for r in warm]
         gemv = [r["a"] + r["requant"] + r["b"] for r in warm]
-        for name, v in [(k, [r[k] for r in warm]) for k in FIELDS] + [("gemv_path", gemv), ("total", tot)]:
+        extra = [(k, [r[k] for r in warm]) for k in CFIELDS] if "cinv" in warm[0] else []
+        if extra:
+            row["cached_crc_matches_uncached"] = all(r["ccrc32"] == r["crc32"] for r in reps)
+        for name, v in [(k, [r[k] for r in warm]) for k in FIELDS] + [("gemv_path", gemv), ("total", tot)] + extra:
             row[name + "_ms_median"] = round(median(v) / TICKS_HZ * 1e3, 4)
             row[name + "_ms_min"] = round(min(v) / TICKS_HZ * 1e3, 4)
             row[name + "_ms_max"] = round(max(v) / TICKS_HZ * 1e3, 4)

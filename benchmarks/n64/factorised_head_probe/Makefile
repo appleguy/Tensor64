@@ -6,7 +6,7 @@ BUILD_DIR ?= obj
 OUT_DIR ?= /Volumes/NVM/Tensor64-Private/working/factorised_head_probe/build
 PROJECT_ROOT ?= ../../..
 SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/kernels
-ROM_BUILD_ID ?= factorised_head_probe_v1
+ROM_BUILD_ID ?= factorised_head_probe_v2
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 Factorised Head Probe"
 

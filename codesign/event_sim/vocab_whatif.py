@@ -24,7 +24,10 @@ benchmarks/n64/factorised_head_probe (rank-128, ROM af1a65418e1d, run_20261023_2
   * The factorised path adds rank-128 requantisation, 0.141 ms (probe, uncached reads
     of 128 rows: an upper bound for the cached e2e path). The second RSP command's
     overhead was ~0 beyond the MAC-linear time.
-Probe ABSOLUTE levels do not transfer to the e2e decoder, so only ratios are used:
+A v2 probe run (6d8393d61bfc, run_20261023_2138) times the e2e read path itself (cached alias, hit-invalidate,
+e2e unpack_dots, CRC-checked): 2.42 ms (8K dense) .. 4.89 ms (16K), invalidate 0.176 .. 0.351 ms; Tick's
+e2e-trace head-stage CPU (2.50 ms at 8K) and invalidate (0.178 ms) agree within 4% (e2e_read_path_check).
+Probe ABSOLUTE RSP levels do not transfer to the e2e decoder, so only ratios are used:
   * The probe reads the RSP output through UncachedAddr (1.0 us/row); e2e main.c
     reads the cached buffer after data_cache_hit_invalidate (Tick: 2.50 ms for 8,192
     rows, 0.31 us/row).
@@ -40,7 +43,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .capacity import (VOCAB, HIDDEN, STRICT, STRETCH, ROM_CAP, dense_geometry,
-                       run_dense)
+                       run_dense, calibrate, BROOT, BSESSIONS)
 from .freeze_pifast import PI_RATIO
 
 V0 = VOCAB
@@ -56,6 +59,15 @@ PROBE_MS = {
     ("factorised", 12288): (0.7026, 0.1385, 14.9096, 12.3127, 0.2745, 4.9213),
     ("factorised", 16384): (0.7024, 0.1412, 19.8819, 16.4540, 0.3619, 6.5604),
     ("dense", 16384):      (0.0,    0.0,    80.9348, 16.4572, 0.3619, 6.5608),
+}
+# Same ROM family, v2 build 6d8393d61bfc, run_20261023_2138: the e2e decoder's read path (cached alias, hit-invalidate,
+# e2e unpack_dots; CRC identical to the uncached unpack in every block). key -> (invalidate ms, unpack ms) medians.
+PROBE_E2E_READ_MS = {
+    ("dense", 8192):       (0.1758, 2.4153),
+    ("factorised", 8192):  (0.1758, 2.6393),
+    ("factorised", 12288): (0.2632, 3.6650),
+    ("factorised", 16384): (0.3505, 4.8829),
+    ("dense", 16384):      (0.3506, 4.8865),
 }
 KNOWN_ESTIMATOR_UNDERESTIMATE = 8126704 - 7454880   # validated ROM 7bbe398a: strict-capture high-water minus manifest estimate
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -105,6 +117,35 @@ def probe_ratio_check():
                      "rsp_probe_ratio": round((a + b) / d_b, 4), "rsp_model_ratio": round(model_rsp, 4),
                      "unpack_probe_ratio": round(unp / d_unp, 4), "epilogue_probe_ratio": round(epi / d_epi, 4),
                      "invalidate_probe_ratio": round(inv / d_inv, 4), "v_ratio": round(v / V0, 4)})
+    return rows
+
+
+def _stage_delays_ms(cal, stage_name, kind, detail=None):
+    """Median over the measured tokens of the token-tail delay of (stage, instruction kind[, detail]), in ms."""
+    mask = _tail_mask(cal.program)
+    stage, got = None, []
+    for i, ins in enumerate(cal.program):
+        if mask[i] and ins.kind == "STAGE_BEG":
+            stage = ins.detail
+        if mask[i] and stage == stage_name and ins.kind == kind and (detail is None or ins.detail == detail):
+            got.append(ins.delay)
+        if ins.kind == "STAGE_END":
+            stage = None
+    got.sort()
+    return got[len(got) // 2] / TICKS_PER_MS
+
+
+def e2e_read_path_check():
+    """Tick's V-scaled head-stage CPU time and invalidate vs the console probe of the e2e read path (cached unpack)."""
+    cal = calibrate("p5_sd8_hold_steady", capture_root=BROOT, sessions=BSESSIONS)
+    rows = []
+    for (mode, v), (inv, unp) in sorted(PROBE_E2E_READ_MS.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        out = vocab_transform(v, "dense" if mode == "dense" else "factor128", "linear")(cal)
+        cpu = _stage_delays_ms(out, "head", "STAGE_END") - (FACTOR_REQUANT_MS if mode != "dense" else 0.0)
+        model_inv = _stage_delays_ms(out, "head", "CACHE_END", "invalidate")
+        rows.append({"mode": mode, "vocab": v, "tick_head_cpu_ms": round(cpu, 3), "probe_cached_unpack_ms": unp,
+                     "cpu_model_over_probe": round(cpu / unp, 3), "tick_invalidate_ms": round(model_inv, 4),
+                     "probe_cached_invalidate_ms": inv, "inv_model_over_probe": round(model_inv / inv, 3)})
     return rows
 
 
@@ -203,7 +244,7 @@ def write(rows, stem="vocab_whatif_v2"):
                "calibration": "CDB3 g5l2 p5_sd8_hold_steady (capacity.run_dense)",
                "rows": len(rows), "known_estimator_underestimate_bytes": KNOWN_ESTIMATOR_UNDERESTIMATE,
                "supersedes": "vocab_whatif_v1 (factorised head CPU post-handling wrongly scaled by the RSP MAC ratio)",
-               "probe_ratio_check": probe_ratio_check()}
+               "probe_ratio_check": probe_ratio_check(), "e2e_read_path_check": e2e_read_path_check()}
     (RESULTS / f"{stem}_summary.json").write_text(json.dumps(summary, indent=1))
 
 

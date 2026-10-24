@@ -4,7 +4,7 @@ from .calibration import calibrate
 from .capacity import run_dense
 from .freeze_shape import BROOT, BSESSIONS
 from .vocab_whatif import (vocab_transform, whatif_row, int4_bytes, head_resident_bytes,
-                           _tail_mask, V0, probe_ratio_check, FACTOR_REQUANT_TICKS)
+                           _tail_mask, V0, probe_ratio_check, FACTOR_REQUANT_TICKS, e2e_read_path_check)
 
 
 def test_int4_bytes_match_cost_table():
@@ -74,3 +74,13 @@ def test_factorised_head_cpu_does_not_shrink_with_the_head():
     assert dense and len(dense) == len(fact) == len(fixed) == len(base)
     assert [f - d for f, d in zip(fact, dense)] == [FACTOR_REQUANT_TICKS] * len(dense)
     assert [f - b for f, b in zip(fixed, base)] == [FACTOR_REQUANT_TICKS] * len(base)
+
+
+def test_tick_head_cpu_matches_console_probe_of_the_e2e_read_path():
+    # Tick's head-stage CPU time comes from the e2e console trace; the probe times the same read path independently
+    # (cached alias + hit-invalidate + e2e unpack_dots). Cache-set placement moves the probe +-10% between blocks.
+    rows = e2e_read_path_check()
+    assert len(rows) == 5
+    for r in rows:
+        assert abs(r["cpu_model_over_probe"] - 1) < 0.10, r
+        assert abs(r["inv_model_over_probe"] - 1) < 0.06, r
