@@ -75,4 +75,22 @@ Repo facts d02 relied on, re-read here: (1) the Falcon "3.2 s/token" is **Ares e
 4. **Add a host numerical oracle before any N64 reading**: float vs fixed-point recurrence at 1/256 steps with INT16 and INT8 state, per-block state CRC and divergence curves (HOST correctness, not console timing). The draft's per-arm FP-to-INT4 gate stays; this adds state precision, which that gate does not cover.
 5. **Tick scan events** (d02 list SSM_IN_PROJ ... SSM_STATE_SCALE) are a candidate input to the Tick arm-pricing task (d09); no timing may be assigned until a physical RSP-scan stopwatch exists.
 6. **Not adopted:** +-1% parameter matching (this draft keeps +-3%, reported), a third seed (waits for d08), ctx 512/2K transfer checks (separate stage at ctx 1,024 already in this draft's consequence paragraph).
-Amendment 2 will record d08 and any later d02 turns.
+Amendment 2 (below) records d02 turns 2-10; d08 (paired-seed power) will be Amendment 3.
+
+## Amendment 2 (2:4x PM PDT 10-24): d02 turns 2-10 after re-reading (still UNFROZEN; CE-only; no gate edited)
+Source: d02 `turn-2..10.result.md`, `architecture_ledger_v3.json`, `q16_arm_geometry_v4.json`, `q16_arm_contract_v4.py` (zd 20261024-132159-d740, filed under the driver's `failed/` only because it hit the turn cap with STATUS: CONTINUE).
+
+| # | d02 claim | What I re-read or recomputed | Disposition and effect |
+|---|---|---|---|
+| 1 | The frozen trunk is 5 x d512 / FFN 1536, 15,081,472 non-head parameters (turn 4 corrected turn 2-3's eight-block ledger) | compact-trunk manifest + `q16_arm_geometry_v4.json` | **accepted**; Amendment 1 item 1 stands |
+| 2 | Mamba2 mixer = 859,800 parameters (in_proj 593,920 + out_proj 262,144 + conv 3,200 + norm 512 + 24) vs attention 655,360; two sequential swaps cost +2.711% non-head parameters | Same in_proj/out_proj/attention figures as this draft's parameter paragraph; (859,800 - 655,360) x 2 / 15,081,472 = 2.711% (my arithmetic) | **accepted, ANALYTIC**; per swapped layer +204,440, so unmodified H3 (3 swaps) is +4.07%, H1 (4) +5.42%, H5 (5) +6.78%, all outside the +-3% rule (only a two-swap hybrid, +2.711%, fits): H3/H1/H5 need the FFN or expand matching already flagged at freeze (my arithmetic) |
+| 3 | KV at ctx 256 for the control is 320 KiB (INT8 K and V, 2 KV heads, 5 layers); 2.5 MiB at 2,048 | 5 x 2 x 64 x 256 x 2 B = 327,680 B (my arithmetic) | **accepted, ANALYTIC**; the two-swap hybrid is ~330 KiB (KV + 16-bit SSD state) at ctx 256, i.e. state residency is not the cost; per-token scan work is (still UNKNOWN to Tick) |
+| 4 | All weights W4 cannot be RDRAM-resident for A2 | (15,081,472 + 8,388,608) x 0.5 B = 11,735,040 B > 8 MiB (my arithmetic) | **accepted**; consistent with cartridge streaming being the N64 route; nothing new for the arm |
+| 5 | Sequential Mamba2 swaps are not a Hymba test; draft a parallel attention+SSM-head pair H1P with a dual-attention placebo H0P (FFN 1200 in two layers, 1 KV head there; H0P +0.109% params) | Geometry file read; module does not exist in the repo | **proposal, OPTIONAL secondary pair** (H0P, H1P) only if the T0/H3 comparison is INCONCLUSIVE or budget allows; needs a new parallel-head module; not added to the 4 core arms |
+| 6 | Mamba-3 SISO (arXiv 2603.15569; 187M official checkpoints) is a necessary analysis-only comparator; its decode cache is FP32, so a smaller state does not imply smaller N64 memory; checkpoint access unverified | EXTERNAL-UNVERIFIED (d02 itself downgraded access in turn 3) | **analysis-only**, not an arm; no weights fetched |
+| 7 | Upstream Mamba2 documents state sizes 64 or 128 as typical; d_state 16 (d02's first ledger) is small | EXTERNAL-UNVERIFIED (github.com/state-spaces/mamba) | no change: this draft's N 64 stays, N is a freeze-time lever |
+| 8 | Hymba's controlled evidence is 300M, not 125M | Already in Amendment 1 | **accepted**, no change |
+| 9 | Updates per 200 M bytes ~1,529 (131,072 B/update), scorer seeds 1996/1997 only, third seed needs a scorer code change | Same re-reads as instruction-mix Amendment 2 rows 1-2 | **accepted**; cost lines assume 131,072 B/update |
+| 10 | Pin upstream code commits; match instantiated modules and FLOPs; run real tokenizer/scorer fixtures; INT16 state kernel parity; Tick and physical costs | d02's own unresolved list | **open, all for freeze**: SSD numerical parity (chunked vs stepwise) and a Tick scan stage remain UNKNOWN |
+
+Evaluation items (scorer provenance, response-only scoring, family-cluster statistics) apply to the instruction-mix draft only: this arm's primary stays whole-text BPB on the Q16 held-out set. **No gate edited; d08 is Amendment 3.**
