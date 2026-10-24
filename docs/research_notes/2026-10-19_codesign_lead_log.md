@@ -373,3 +373,6 @@ Owner (A29): "Can training help you find Runpod capacity to scale up?" Read-only
 
 ## 2026-10-23 6:1x PM PDT — restart after handoff 3; Luna tokenizer-conversion survey audited
 Restart: goal KEEP (updated text from handoff 3 is the one now set; no change). Cache 14/153 verified at 18:12 (chunk 13 at 18:09, wall mean 234 s, 0 stop hits): the 40 min GLM pause has begun. Audited zd 20261023-155643-de85 against primary texts (TokAlign 98.0%/5k steps, EACL-2026 62.5% prune, X-Token numerals abstract): supported; candidate 16K has single digits only, so the numeral failure does not apply (plan note section 12). Relayed t64-training's owner question on 3090 utilization to wrx-lead (60 s dmon sample during a running chunk; fla/causal-conv1d check).
+
+## 2026-10-23 6:5x PM PDT - Tick vocabulary pricing, console probe, handoff 4
+Owner A30 (Tick status/plans) answered; selector chose all three options. Built codesign/event_sim/vocab_whatif.py (opt-in transform in capacity.run_dense; 106 Tick tests pass), 88-row sweep; found the stored first Pareto sweep stale (fast-PI rows 27.6-34.7 ms too high for F <= 1600) and corrected; built and ran benchmarks/n64/vocab_head_probe once on the console (ROM 31b8cc06): GEMV and logits loop linear in rows. Relayed the 3090 utilization question to wrx-lead and the answer to t64-training. Handoff 4 written; older blocks archived.
