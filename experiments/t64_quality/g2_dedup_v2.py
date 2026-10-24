@@ -154,7 +154,8 @@ def main():
         import tempfile
         lsh_dir = Path(os.environ.get("T64_GO_LSH_OUT", str(scratch / "lsh_out"))); lsh_dir.mkdir(parents=True, exist_ok=True)
         lst = lsh_dir / "files.txt"; lst.write_text("\n".join(a.files))
-        subprocess.run([GO, "band", "-scratch", str(scratch), "-list", str(lst), "-out", str(lsh_dir)], check=True)
+        if not (os.environ.get("T64_GO_REUSE") and (lsh_dir / "canon_near.npy").exists()):  # REUSE: same inputs, skip recompute
+            subprocess.run([GO, "band", "-scratch", str(scratch), "-list", str(lst), "-out", str(lsh_dir)], check=True)
         exact_dup = np.load(lsh_dir / "exact_dup.npy"); canon_exact = np.load(lsh_dir / "canon_exact.npy")
         near_dup = np.load(lsh_dir / "near_dup.npy"); canon_near = np.load(lsh_dir / "canon_near.npy")
         print("exact duplicates", int(exact_dup.sum()), flush=True)
@@ -191,7 +192,7 @@ def main():
     verified_out = 0; vj = []
     if a.verify_jaccard > 0:
         if GO:
-            subprocess.run([GO, "verify", "-scratch", str(scratch), "-list", str(lst), "-src", str(src), "-lsh", str(lsh_dir),
+            if not (os.environ.get("T64_GO_REUSE") and (lsh_dir / "jaccard.npy").exists()): subprocess.run([GO, "verify", "-scratch", str(scratch), "-list", str(lst), "-src", str(src), "-lsh", str(lsh_dir),
                             "-binary", os.environ["T64_GO_RUST"], "-out", str(lsh_dir / "jaccard.npy")], check=True)
             go_chunks = [(np.nonzero(near_dup)[0], np.load(lsh_dir / "jaccard.npy"))]
         for chunk in (go_chunks if GO else verify_chunks(np.nonzero(near_dup)[0], canon_near, row)):
