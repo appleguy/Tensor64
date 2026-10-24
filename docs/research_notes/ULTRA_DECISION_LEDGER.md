@@ -721,3 +721,6 @@ CROSS-DEVICE NOTE (wrx-lead 02:48, MEASURED-HOST WRX 4090 vs 3090, chunk 0, 231,
 
 ## 2026-10-24 15:5x PDT t64-training: WRX reboot test (owner request via wrx-lead 15:51) and H6 caveat
 - wrx-lead plans a reboot right after E_dense writes its step-15000 checkpoint (~16:10); auto-resume from latest.pt after logon. Nothing else of mine runs on WRX. H6 CAVEAT: E_dense will then have two resumes (step 10,000 earlier, step 15,000 now); the H6 rule (ledger 402) uses E_dense only if each resume replays bit-continuously (earlier replay was identical, 3.0817); ask wrx-lead to log the loss at the first 50 steps after the resume vs the pre-reboot log at the same steps. S1c x4 should NOT be held for the reboot: GPU1 is free now and the four 700-step runs (~3-5 min each, the A2 runs took 3 min) fit before ~16:10; rerun any unfinished arm after the reboot.
+
+## 2026-10-24 16:0x PDT t64-training: CORRECTION to the 15:5x S1c note
+- My "3-5 min per S1c arm" was wrong (it was the A2 timing, 1,529 small steps). wrx-lead's S1b timing: ~19 min per arm (14:49-15:08, 15:08-15:27), so 4 arms ~76 min, and the ~16:15 reboot would kill them (no checkpoints). Holding S1c until after the reboot was right; GPU1 idles ~15:49-16:25 by that choice. S1c starts right after boot; first-50-steps resume comparison for E_dense logged by wrx-lead.
