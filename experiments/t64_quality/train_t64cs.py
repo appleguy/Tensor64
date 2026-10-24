@@ -582,7 +582,14 @@ def host_mem_gib() -> Dict[str, float]:
                         ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
         pmc = PMC()
         pmc.cb = ctypes.sizeof(pmc)
-        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        # Declare the signatures: without them the 64-bit pseudo-handle is truncated to a C int, the call fails and the struct stays 0.
+        get_proc = ctypes.windll.kernel32.GetCurrentProcess
+        get_proc.restype = wintypes.HANDLE
+        get_info = ctypes.windll.psapi.GetProcessMemoryInfo
+        get_info.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+        get_info.restype = wintypes.BOOL
+        if not get_info(get_proc(), ctypes.byref(pmc), pmc.cb):
+            raise OSError("GetProcessMemoryInfo failed")
         return {"private_gib": round(pmc.PrivateUsage / 2**30, 2), "working_set_gib": round(pmc.WorkingSetSize / 2**30, 2)}
     except Exception:
         import resource
