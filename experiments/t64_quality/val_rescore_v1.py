@@ -78,7 +78,7 @@ def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, de
     verify_compiled_v2(v2_root, tok_path / "tokenizer.json")
     exclusions, pinned = load_locked_eval_exclusions(
         Path(a["locked_eval_audit_root"]), a["locked_eval_arm"],
-        Path(a["locked_eval_recipe"]) if a.get("locked_eval_recipe") else None)
+        Path(a["locked_eval_recipe"]) if _none(a.get("locked_eval_recipe")) is not None else None)
     if sha256(v2_root / "build_manifest.json") != pinned:
         raise ValueError("v2 corpus manifest does not match locked-eval audit pin")
     pol = _none(a.get("policy_exclusion_list"))
