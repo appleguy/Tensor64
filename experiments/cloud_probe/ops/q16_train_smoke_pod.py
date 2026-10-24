@@ -42,7 +42,7 @@ SSH_WAIT_S = int(os.environ.get("T64_SSH_WAIT_S", 480))  # 10-24: 150 s deleted 
 MIN_GB = 24
 MIN_CUDA = (12, 8)
 IMAGE = "runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404"
-ARCH = '{"vocab_size":16384,"d_model":512,"n_heads":8,"n_kv_heads":2,"head_dim":64,"max_seq_len":256,"n_physical_layers":5,"loops":1,"shared_ffn_hidden":1536,"use_moe":false,"use_engram":false}'
+ARCH = '{"d_model":512,"n_heads":8,"n_kv_heads":2,"head_dim":64,"n_physical_layers":5,"loops":1,"shared_ffn_hidden":1536,"use_moe":false,"use_engram":false}'
 TRAINER = Path("experiments/t64_quality/train_t64cs.py")
 DATA_FILES = [*(f"train_{i:04d}.bin" for i in range(9)), "export_manifest.json", "val.bin"]
 
