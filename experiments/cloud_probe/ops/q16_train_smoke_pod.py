@@ -194,7 +194,8 @@ def remote_command(data_dir: str = "/workspace/q16/data", save_dir: str = "/work
     args = ["python", "experiments/t64_quality/train_t64cs.py", "--data-dir", data_dir, "--data-format", "raw",
             "--tokenizer", tok, "--save-dir", save_dir, "--arch", ARCH, "--optimizer", "adamw", "--lr", "0.001",
             "--lr-schedule", "cosine", "--warmup", "100", "--steps", "40", "--batch-size", "124", "--seq-len", "256",
-            "--grad-accum", "1", "--seed", "1996", "--finite-guard", "abort", "--log-every", "10"]
+            "--grad-accum", "1", "--seed", "1996", "--finite-guard", "abort", "--log-every", "10",
+            "--mix", "fineweb=1.0", "--no-persona-eval"]
     return " ".join(shlex.quote(x) for x in args)
 
 
