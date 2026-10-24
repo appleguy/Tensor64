@@ -1,0 +1,331 @@
+{
+  "cases": [
+    {
+      "case": "8k_start",
+      "meaning": "historical 8K sentinel 8192 at BOS",
+      "prior_two_and_current_tokens": [
+        8192,
+        8192,
+        42
+      ],
+      "witnesses": [
+        {
+          "effective_lba": 41569,
+          "effective_prime_row": 500662,
+          "head": 0,
+          "nominal_row": 500993,
+          "offset_in_512B_sector": 238,
+          "order": 2,
+          "raw_u32": 390964481,
+          "slot": 7,
+          "table": 0
+        },
+        {
+          "effective_lba": 121832,
+          "effective_prime_row": 524953,
+          "head": 1,
+          "nominal_row": 525292,
+          "offset_in_512B_sector": 442,
+          "order": 2,
+          "raw_u32": 400425964,
+          "slot": 13,
+          "table": 1
+        },
+        {
+          "effective_lba": 176197,
+          "effective_prime_row": 160768,
+          "head": 2,
+          "nominal_row": 164273,
+          "offset_in_512B_sector": 442,
+          "order": 2,
+          "raw_u32": 4134830513,
+          "slot": 13,
+          "table": 2
+        },
+        {
+          "effective_lba": 268999,
+          "effective_prime_row": 373137,
+          "head": 3,
+          "nominal_row": 373338,
+          "offset_in_512B_sector": 408,
+          "order": 2,
+          "raw_u32": 237482586,
+          "slot": 12,
+          "table": 3
+        },
+        {
+          "effective_lba": 424070,
+          "effective_prime_row": 1519533,
+          "head": 0,
+          "nominal_row": 1560555,
+          "offset_in_512B_sector": 102,
+          "order": 3,
+          "raw_u32": 1877200875,
+          "slot": 3,
+          "table": 4
+        },
+        {
+          "effective_lba": 501841,
+          "effective_prime_row": 719975,
+          "head": 1,
+          "nominal_row": 797934,
+          "offset_in_512B_sector": 170,
+          "order": 3,
+          "raw_u32": 3565300974,
+          "slot": 5,
+          "table": 5
+        },
+        {
+          "effective_lba": 657549,
+          "effective_prime_row": 1089470,
+          "head": 2,
+          "nominal_row": 1141457,
+          "offset_in_512B_sector": 170,
+          "order": 3,
+          "raw_u32": 2378132177,
+          "slot": 5,
+          "table": 6
+        },
+        {
+          "effective_lba": 844429,
+          "effective_prime_row": 1926545,
+          "head": 3,
+          "nominal_row": 46508,
+          "offset_in_512B_sector": 170,
+          "order": 3,
+          "raw_u32": 3936138668,
+          "slot": 5,
+          "table": 7
+        }
+      ]
+    },
+    {
+      "case": "q16_start",
+      "meaning": "hypothetical 16K sentinel 16384, no Q16 Engram freeze",
+      "prior_two_and_current_tokens": [
+        16384,
+        16384,
+        42
+      ],
+      "witnesses": [
+        {
+          "effective_lba": 42528,
+          "effective_prime_row": 515047,
+          "head": 0,
+          "nominal_row": 516015,
+          "offset_in_512B_sector": 238,
+          "order": 2,
+          "raw_u32": 1142415279,
+          "slot": 7,
+          "table": 0
+        },
+        {
+          "effective_lba": 116704,
+          "effective_prime_row": 448034,
+          "head": 1,
+          "nominal_row": 448709,
+          "offset_in_512B_sector": 476,
+          "order": 2,
+          "raw_u32": 796711109,
+          "slot": 14,
+          "table": 1
+        },
+        {
+          "effective_lba": 190627,
+          "effective_prime_row": 377219,
+          "head": 2,
+          "nominal_row": 380045,
+          "offset_in_512B_sector": 476,
+          "order": 2,
+          "raw_u32": 3334065293,
+          "slot": 14,
+          "table": 2
+        },
+        {
+          "effective_lba": 319080,
+          "effective_prime_row": 1124348,
+          "head": 3,
+          "nominal_row": 1126998,
+          "offset_in_512B_sector": 272,
+          "order": 2,
+          "raw_u32": 3127194198,
+          "slot": 8,
+          "table": 3
+        },
+        {
+          "effective_lba": 332129,
+          "effective_prime_row": 140426,
+          "head": 0,
+          "nominal_row": 164893,
+          "offset_in_512B_sector": 374,
+          "order": 3,
+          "raw_u32": 1118864413,
+          "slot": 11,
+          "table": 4
+        },
+        {
+          "effective_lba": 554505,
+          "effective_prime_row": 1509933,
+          "head": 1,
+          "nominal_row": 1576282,
+          "offset_in_512B_sector": 102,
+          "order": 3,
+          "raw_u32": 3035237722,
+          "slot": 3,
+          "table": 5
+        },
+        {
+          "effective_lba": 695785,
+          "effective_prime_row": 1663008,
+          "head": 2,
+          "nominal_row": 1702654,
+          "offset_in_512B_sector": 102,
+          "order": 3,
+          "raw_u32": 1814428414,
+          "slot": 3,
+          "table": 6
+        },
+        {
+          "effective_lba": 780570,
+          "effective_prime_row": 968662,
+          "head": 3,
+          "nominal_row": 1043869,
+          "offset_in_512B_sector": 238,
+          "order": 3,
+          "raw_u32": 3439717789,
+          "slot": 7,
+          "table": 7
+        }
+      ]
+    },
+    {
+      "case": "q16_ids",
+      "meaning": "synthetic sequence using Q16-range token IDs",
+      "prior_two_and_current_tokens": [
+        16383,
+        5,
+        0
+      ],
+      "witnesses": [
+        {
+          "effective_lba": 74599,
+          "effective_prime_row": 996110,
+          "head": 0,
+          "nominal_row": 997997,
+          "offset_in_512B_sector": 170,
+          "order": 2,
+          "raw_u32": 2226993773,
+          "slot": 5,
+          "table": 0
+        },
+        {
+          "effective_lba": 136029,
+          "effective_prime_row": 737903,
+          "head": 1,
+          "nominal_row": 739938,
+          "offset_in_512B_sector": 272,
+          "order": 2,
+          "raw_u32": 2401323618,
+          "slot": 8,
+          "table": 1
+        },
+        {
+          "effective_lba": 230441,
+          "effective_prime_row": 974429,
+          "head": 2,
+          "nominal_row": 975963,
+          "offset_in_512B_sector": 476,
+          "order": 2,
+          "raw_u32": 1810555995,
+          "slot": 14,
+          "table": 2
+        },
+        {
+          "effective_lba": 276749,
+          "effective_prime_row": 489375,
+          "head": 3,
+          "nominal_row": 490239,
+          "offset_in_512B_sector": 0,
+          "order": 2,
+          "raw_u32": 1019706111,
+          "slot": 0,
+          "table": 3
+        },
+        {
+          "effective_lba": 450727,
+          "effective_prime_row": 1919396,
+          "head": 0,
+          "nominal_row": 14505,
+          "offset_in_512B_sector": 374,
+          "order": 3,
+          "raw_u32": 2799712425,
+          "slot": 11,
+          "table": 4
+        },
+        {
+          "effective_lba": 466275,
+          "effective_prime_row": 186494,
+          "head": 1,
+          "nominal_row": 256842,
+          "offset_in_512B_sector": 476,
+          "order": 3,
+          "raw_u32": 3216763722,
+          "slot": 14,
+          "table": 5
+        },
+        {
+          "effective_lba": 589076,
+          "effective_prime_row": 62376,
+          "head": 2,
+          "nominal_row": 125930,
+          "offset_in_512B_sector": 204,
+          "order": 3,
+          "raw_u32": 2905992170,
+          "slot": 6,
+          "table": 6
+        },
+        {
+          "effective_lba": 766906,
+          "effective_prime_row": 763698,
+          "head": 3,
+          "nominal_row": 853783,
+          "offset_in_512B_sector": 102,
+          "order": 3,
+          "raw_u32": 4119791383,
+          "slot": 3,
+          "table": 7
+        }
+      ]
+    }
+  ],
+  "classification": "ANALYTIC-ONLY, not C/ROM model parity",
+  "entries_per_sector": 15,
+  "hash_bits": 32,
+  "hash_seed": 0,
+  "heads_per_order": 4,
+  "last_lba_effective": 847067,
+  "legacy_nominal_rows_per_head": [
+    1179648,
+    1966080
+  ],
+  "next_checks": "Compiled C hash/row/LBA and Q16 left_ctx/ROM parity NOT executed",
+  "orders": [
+    2,
+    3
+  ],
+  "packed_row_bytes": 34,
+  "packed_sector_bytes": 512,
+  "row_dims": 64,
+  "schema": "tensor64-engram-g0-rows12-prime-witnesses-DRAFT-v1",
+  "sd_bank_base_lba": 8192,
+  "sectors_per_order_head_effective": [
+    78644,
+    131075
+  ],
+  "source": "engram_v2.py splitmix/multipliers; X5v6 ROWS12 nominal source geometry; independent task-local pure Python arithmetic",
+  "total_sectors_effective": 838876,
+  "trained_effective_prime_rows_per_head": [
+    1179649,
+    1966123
+  ]
+}

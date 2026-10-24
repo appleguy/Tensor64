@@ -1,0 +1,11 @@
+# Turn 5: correction and next implementation-ready analysis
+
+**STATUS:** The turn-4 formats and SD-size arithmetic were correct, but the recommendation to *choose/implement an INT4 format* overlooked an **already owner-selected SOL11 contract** (October 21). The intended 8K SOL11 format is **34-B high-first offset-binary rows, padded to 128-B sector entries**, plus **264,192-B fused INT4 K/V projections**; `sol11_row_contract.py`, `sol11_fusion_pack.py` and `build_heldout_x5_v6.py::quantize_proj_q15` already provide reference components. The older T64ENG02 INT8 exporter and low-first two's-complement C helper are different, **not competing approved production formats**.
+
+**Most important newly identified error path:** Generic `e2e_decoder_v1/export_e2e_v1.py` quantizes K/V **before** rounding tile scales to Q15; SOL11 quantizes against the *stored rounded scale*. Copying its checkpoint-derived K/V tiles into the SOL11 fused asset would not guarantee numerical parity. The trained `engram.tables.0..7` → on-card SD-bank producer is still missing; synthetic SOL11 assets and the existing old INT8 exporter do not provide it.
+
+**New full-length draft:** `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-153031-ab1f/turn-5.sol11_checkpoint_bridge_draft.md` defines the checkpoint-to-sector pipeline, lossless source/version manifest, per-row BE-FP16 INT4 and 128-B slot rules, Q15-first K/V fusion, golden vectors, exact LBA/sector counts, source SHA-256 snapshot, negative controls and t64-codesign/t64-training ownership. It explicitly requires a **Q16 adaptation**: frozen true vocabulary cardinality, token-ID mapping, sentinel, training left-context window semantics and compiled runtime hash; the current C reference uses sentinel **8192** and lacks external history in its first-two-token lookup. The 8K bank is not a valid Q16 student table.
+
+**Evidence:** read-only source inspection and sha256, plus prior analytic arithmetic; **no fixture was executed**, no trained weights evaluated, no GPU/hardware used, and no repository files touched or committed. The remaining useful work is an approved trained-bank exporter and compiled-C/Q16 parity suite, followed by E0 gradient and post-export BPB checks before E1 teacher comparisons.
+
+STATUS: CONTINUE
