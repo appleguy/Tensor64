@@ -4,7 +4,7 @@
 
 ## Scope and binary identity
 
-This is the successful CPU softmax path inside the compiler-emitted `attention` function used by fv3_r1. It includes the TICK start clock read, stage begin/end hooks, per-head score and max scan, `e_expf` plus running sum, normalization, output probability scaling/quantization, the eight-head loop, and `sync_out`. The measured TICK bracket begins at `0x8001d5ac`; the compiler placed the head-loop tail and stage-end blocks at `0x8001d37c..0x8001d444`, including the ending clock/tick update. Cold failure and empty-context blocks are excluded. `inventory.json` contains each in-scope basic block, exact range, instruction count and mix, successors, symbolic trips, dependencies, and its decoded instruction lines.
+This is the successful CPU softmax path inside the compiler-emitted `attention` function used by fv3_r1. It includes the TICK start clock read, stage begin/end hooks, per-head score and max scan, `e_expf` plus running sum, normalization, output probability scaling/quantization, the eight-head loop, and `sync_out`. The measured TICK bracket is entered through the `TICK` macro (`e2e_core.c:153`), which samples the clock inside its callback, so `0x8001d5ac` is the start of the compiled instrumentation code, not an exact hardware-timestamp instruction; the compiler placed the head-loop tail and stage-end blocks at `0x8001d37c..0x8001d444`, including the ending clock/tick update. Cold failure and empty-context blocks are excluded. `inventory.json` contains each in-scope basic block, exact range, instruction count and mix, successors, symbolic trips, dependencies, and its decoded instruction lines.
 
 The exact fv3_r1 ELF and ROM were available; no substitute rebuild was needed:
 

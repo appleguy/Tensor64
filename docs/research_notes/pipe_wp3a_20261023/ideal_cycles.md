@@ -1,5 +1,8 @@
 # Pipe WP3a: symbolic ideal cycles and measured-stage comparison
 
+> **INVALIDATED AS A DURATION (second grade, 2026-10-23 PDT; see GRADE2_DISPOSITIONS.md).** The 202-cycle row, 4,141,920 cycles, 44.18048 ms and the 53.85% ratio are an arithmetic what-if only and must not feed Pipe or Tick as cycles or as an explained fraction. Verified errors in the row: one compare per scan row, not two (objdump line 443); the quantize divide counts its dependent-result interlock twice; the x0.125 score multiply and the exp-scale multiply have a power-of-two operand and take the vendor-documented short path. The original text below is kept unchanged.
+
+
 The inventory is for the captured fv3_r1 `attention()` softmax path. The comparison anchor is **MEASURED-PHYS 82.043 ms** for CPU `asoft` in fv3_r1 token 3, as reproduced in [`2026-10-22_pipe_wp0_v2_review.md`](../2026-10-22_pipe_wp0_v2_review.md). The CPU clock used for conversion is **ANALYTIC 93.75 MHz**, per the assigned task. The stage value is treated as a fixed observed anchor; no parameter is fit to it.
 
 ## Symbolic total
