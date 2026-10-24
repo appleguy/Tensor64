@@ -420,3 +420,7 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 - Post-hoc A2 fast PI (no refit): M1/M8 0.000 ms; M6 +0.235 ms hold-fast; others sched-only. ~3 ms bias is not call order, not per-DMA PI cost (span ratio 0.76418 vs 0.76406), spread over CPU stages (ASOFT +1.3 ms). Physical windows: M8 window had PI_ISSUE in 2/3 a2f tokens (+13.8, +32.3 ms after PASS_END); M1 windows 0/12.
 - Records: note 2026-10-24_tick_hook_order_audit_v1.md, ledger entry, zagent model_fit b776b0e1 (unpushed), scripts in codesign/tools/a2_fastpi_posthoc (ca32eb3d). Cursor compacted 42->38 KB (handoff 9 archived).
 - Next: M1/M8-exercising case and sched case as new pre-registered checks; CPU-stage bias (layout/contention); CP-SAT v2; tell mac-lead about tick-cpsat env.
+
+## 2026-10-24 1:0x AM PDT (handoff 10, O-046 at ~252k)
+- Fast-PI bias: ELF/I-cache audit files compared (compute functions identical, glue moved, conflict lines 326 vs 320) = layout UNDECIDED; matched-pair stage diff vs PI overlap (new stage_vs_pi_overlap.py) = contention REFUTED as main cause (softmax +64.3 us/instance, 85% with PI idle). Note ef3b3e6e. Per-DMA PI cost already refuted (ca32eb3d).
+- Goal (set 00:5x) remaining: hold PI-idle table in the layout note, CP-SAT v2 (SD + router placement) with test, records. Layout causal test is gated on a ROM rebuild + console run.
