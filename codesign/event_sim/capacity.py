@@ -105,12 +105,13 @@ def scale_dense_calibration(cal,g,r,f,rate):
     return replace(base,program=program,rsp_ticks=rsp,pi_ticks=pi,
                    initial_pi_residual_ticks=warm)
 
-def run_dense(g,r,f,rate,case, calibration=None):
+def run_dense(g,r,f,rate,case, calibration=None, transform=None):
     if case not in ("p5_steady","p5_sd8_hold_steady"):
         raise ValueError(case)
     cal=calibration or calibrate(case,capture_root=BROOT,sessions=BSESSIONS)
     derived=scale_dense_calibration(cal,g,r,f,rate)
     if rate!=1.0:derived=scaled(derived,rate)
+    if transform is not None:derived=transform(derived)  # opt-in what-if (vocab_whatif); None keeps every frozen path exact
     model=TokenSim(derived,"none" if case=="p5_steady" else "hold",
                    stage_check=False,groups=g,loops=r)
     prediction=model.run()

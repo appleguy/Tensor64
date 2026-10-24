@@ -1,0 +1,6 @@
+{
+ "artifact_kind": "Tick vocabulary what-if, not frozen ROM predictions; no console capture at V != 8192",
+ "calibration": "CDB3 g5l2 p5_sd8_hold_steady (capacity.run_dense)",
+ "rows": 88,
+ "known_estimator_underestimate_bytes": 671824
+}
