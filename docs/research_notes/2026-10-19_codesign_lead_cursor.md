@@ -105,3 +105,5 @@ Mistakes to avoid: zsh does not word-split "$VAR" lists (use arrays); BSD sed ne
 ## UPDATE 10-24 ~12:4x PDT (after HANDOFF 17 restart)
 DONE: SD geometry guard fix c8994a50 (pushed; host-checked enum: ROWS12=0 -> 524544 unchanged, ROWS12=1 -> 847055; ROM not rebuilt/run). Worktrees night06/08/13 already removed (only night01 kept, locked). Goal review: A47 goal is waiting only on mac-lead's drain (trigger in row A47), so REPLACED (not cleared) with the owner-reply + slot 03 ticket + CP-SAT overlap goal.
 TRIGGER: mac-lead mail 'Nemotron smoke finished' -> judge smoke.log, mail t64-training (paths, 0832bbca, tok/s, EOS-pair policy question).
+
+Re-read 10-24 11:47 PDT: mac-lead window5b pid 14955 alive, window5.log last line "11:35:23 draining queue (cap 240 min)" (drain can last to ~15:35), no nemotron-smoke dir, no finish mail. Ticket mail to t64-lead stored in state/z-agent/mail/t64-lead (target offline, delivery unconfirmed).
