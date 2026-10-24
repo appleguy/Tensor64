@@ -796,6 +796,8 @@ def main() -> None:
                     help="Opt-in comma-separated kernel/library optimization flags (default off; see kernel_optimizations.py)")
     ap.add_argument("--defer-telemetry", action="store_true",
                     help="Opt-in: defer MoE/Engram per-microbatch telemetry syncs to logging micro-batches only (default off)")
+    ap.add_argument("--moe-telemetry-log-only", action="store_true",
+                    help="Opt-in: compute MoE route telemetry and expert cosine only on logging micro-batches (default off)")
     ap.add_argument("--sdpa-backend", choices=("auto", "flash", "mem_efficient", "cudnn", "math"), default="auto",
                     help="Opt-in: select CUDA SDPA kernel backend (default auto)")
     ap.add_argument("--sdpa-enable-gqa", action="store_true",
@@ -1041,6 +1043,8 @@ def main() -> None:
     active_opt_flags: List[str] = [f.strip() for f in args.opt_flags.split(",") if f.strip()]
     if args.defer_telemetry:
         active_opt_flags.append("defer_telemetry")
+    if args.moe_telemetry_log_only:
+        active_opt_flags.append("moe_telemetry_log_only")
     if args.sdpa_backend != "auto":
         active_opt_flags.append(f"sdpa_{args.sdpa_backend}")
     if args.sdpa_enable_gqa:
@@ -1151,7 +1155,7 @@ def main() -> None:
     if args.accum_ramp is None:
         meta_args.pop("accum_ramp", None)
     for k_opt, d_opt in (
-        ("opt_flags", ""), ("defer_telemetry", False), ("sdpa_backend", "auto"),
+        ("opt_flags", ""), ("defer_telemetry", False), ("moe_telemetry_log_only", False), ("sdpa_backend", "auto"),
         ("sdpa_enable_gqa", False), ("fused_ce", "off"), ("moe_fast", "off"),
         ("qat_fast", False), ("qat_loop_cache", False), ("engram_fast", False),
         ("engram_sparse_adam", False), ("pack_projections", False), ("adamw_capturable", False),
@@ -1169,6 +1173,8 @@ def main() -> None:
         "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
         "started": dt.datetime.now().astimezone().isoformat(),
     }
+    if active_opt_flags:
+        run_meta["active_opt_flags"] = sorted(set(active_opt_flags))
     if fact_exposure_profile is not None:
         run_meta["fact_exposure"] = fact_exposure_profile
     if general_root_manifest_sha is not None:
@@ -1396,7 +1402,9 @@ def main() -> None:
             sync_context = (ddp_model.no_sync()
                             if ddp_model is not None and micro < eff_accum - 1
                             else contextlib.nullcontext())
-            if args.defer_stats or args.device_telemetry or args.defer_telemetry or ("defer_telemetry" in active_opt_flags):
+            if (args.defer_stats or args.device_telemetry or args.defer_telemetry
+                    or args.moe_telemetry_log_only or "defer_telemetry" in active_opt_flags
+                    or "moe_telemetry_log_only" in active_opt_flags):
                 model.collect_stats = engram_stats_on = bool(micro == eff_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on

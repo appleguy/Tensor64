@@ -419,6 +419,7 @@ class T64CSHybrid(nn.Module):
         self.device_telemetry = False
         self.compile_block = False
         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
+        self.moe_telemetry_log_only = False
         self.moe_dispatch = "legacy"
         # Evaluation-only ablations. These are plain attributes, not checkpoint
         # parameters, so the saved model shape and the default forward stay fixed.
@@ -633,7 +634,9 @@ class T64CSHybrid(nn.Module):
                         tied[layer] = (idx, w)
                         with torch.no_grad():
                             prev_idx[layer] = idx
-                    if cfg.use_moe and (cfg.moe_telemetry and rctx is not None) and (cfg.route_mode == "per_step" or r == 0):
+                    if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
+                            and (cfg.route_mode == "per_step" or r == 0)
+                            and (not self.moe_telemetry_log_only or self.collect_stats)):
                         rctx.tele.append(idx.detach())
                     if cfg.use_moe:
                         routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
@@ -691,7 +694,8 @@ class T64CSHybrid(nn.Module):
                 self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
                 if getattr(self.engram, "stats", None):
                     self.last_stats.update(self.engram.stats)
-        if cfg.use_moe and cfg.moe_telemetry and rctx is not None:
+        if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
+                and (not self.moe_telemetry_log_only or self.collect_stats)):
             self._record_moe_telemetry(rctx, b, s)
         return logits, aux, h_final
 
@@ -725,7 +729,9 @@ class T64CSHybrid(nn.Module):
     def stats_for_log(self) -> Dict[str, float]:
         """Return Python scalars for the trainer log, reading device telemetry once."""
         stats = dict(self.last_stats)
-        if self.cfg.use_moe and self.cfg.moe_telemetry and self.expert_cos_every and self._stats_calls % self.expert_cos_every == 0:
+        if (self.cfg.use_moe and self.cfg.moe_telemetry and self.expert_cos_every
+                and self._stats_calls % self.expert_cos_every == 0
+                and (not self.moe_telemetry_log_only or self.collect_stats)):
             stats["moe_expert_cos_mean"] = self.expert_cosine_mean()
         self._stats_calls += 1
         if self.device_telemetry and self.engram is not None and hasattr(self.engram, "read_device_stats"):

@@ -53,7 +53,7 @@ def _write_export(root: Path):
     return data_dir
 
 
-def _train_export(root: Path):
+def _train_export(root: Path, *, extra_args=(), arch=TRAIN_ARCH, steps=3):
     data_dir = _write_export(root)
     save = root / "run"
     argv = ["train_t64cs.py", "--data-dir", str(data_dir), "--save-dir", str(save),
@@ -61,7 +61,7 @@ def _train_export(root: Path):
             "--device", "cpu", "--no-persona-eval", "--log-every", "1", "--val-every", "100",
             "--val-seqs", "1", "--ckpt-every", "100", "--ckpt-at-tokens", "16,20",
             "--warmup", "0", "--qat-start-frac", "1.0", "--seed", "7",
-            "--arch", json.dumps(TRAIN_ARCH), "--steps", "3"]
+            "--arch", json.dumps(arch), "--steps", str(steps), *extra_args]
     previous = sys.argv
     sys.argv = argv
     old_threads = torch.get_num_threads()
@@ -143,6 +143,16 @@ def test_token_checkpoints_and_16k_sharded_raw_export_train_three_steps():
                                               np.arange(1, 6, dtype=np.uint16))))
         batch = source.batch(1, torch.device("cpu"))[0]
         assert int(batch.max()) < 16384
+
+
+def test_moe_telemetry_log_only_arg_and_run_meta():
+    with tempfile.TemporaryDirectory(dir=SCRATCH_DIR) as directory:
+        arch = dict(TRAIN_ARCH, use_moe=True, moe_telemetry=True)
+        save = _train_export(Path(directory), arch=arch, steps=1,
+                             extra_args=("--moe-telemetry-log-only",))
+        meta = json.loads((save / "run_meta.json").read_text(encoding="utf-8"))
+        assert meta["args"]["moe_telemetry_log_only"] == "True"
+        assert "moe_telemetry_log_only" in meta["active_opt_flags"]
 
 
 def test_export_manifest_vocab_dtype_checks():
