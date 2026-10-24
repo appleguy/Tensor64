@@ -23,6 +23,11 @@ for _sz, _off in _VARIANTS:
 for _sz, _off, _ld in [(65536, 0, 1), (65536, 0, 2), (65536, 0, 3), (16384, 4, 3)]:
     EXPECTED += [(CAN, _sz, _off, _ld), (CTL, _sz, _off, _ld)]
 
+# Headroom set H (mirrors the T64_SOAK_HEADROOM table in main.c): (timing, dma_bytes, start_off, load)
+_H = [CTL] + [(5, 4, g, 0) for g in (15, 14, 13, 12)] + [CTL] + [(5, 4, g, 0) for g in (11, 10, 9, 8)] + [CTL] \
+    + [(5, 4, g, 0) for g in (7, 6, 5, 4)] + [CTL, (5, 3, 15, 0), (4, 4, 15, 0), (3, 4, 15, 0), (5, 4, 15, 0), CTL]
+EXPECTED_H = [(t, 65536, 0, 0) for t in _H]
+
 LINE_RE = re.compile(r"T64BENCH,(PI_SWEEP_META|PI_SWEEP|PI_SWEEP_DONE),(.*)")
 
 
@@ -47,8 +52,9 @@ def verify(text: str) -> dict[str, Any]:
     reasons: list[str] = []
     if meta is None:
         reasons.append("missing PI_SWEEP_META")
-    elif meta.get("set") != "S":
+    elif meta.get("set") not in ("S", "H"):
         reasons.append(f"unexpected set {meta.get('set')!r}")
+    expected = EXPECTED_H if meta and meta.get("set") == "H" else EXPECTED
     if done is None:
         reasons.append("missing PI_SWEEP_DONE")
     else:
@@ -56,8 +62,8 @@ def verify(text: str) -> dict[str, Any]:
             reasons.append(f"PI_SWEEP_DONE pass={done.get('pass')!r}")
         if done.get("dom1_bad") != "0":
             reasons.append(f"dom1_bad={done.get('dom1_bad')!r}")
-    if len(rows) != len(EXPECTED):
-        reasons.append(f"config count {len(rows)} != {len(EXPECTED)}")
+    if len(rows) != len(expected):
+        reasons.append(f"config count {len(rows)} != {len(expected)}")
     out_rows = []
     for i, r in enumerate(rows):
         try:
@@ -69,8 +75,8 @@ def verify(text: str) -> dict[str, Any]:
         except (KeyError, ValueError) as e:
             reasons.append(f"config {i} parse error: {e!r}")
             continue
-        if i < len(EXPECTED) and (tup, sz, off, load) != EXPECTED[i]:
-            reasons.append(f"config {i} expected {EXPECTED[i]}, got {(tup, sz, off, load)}")
+        if i < len(expected) and (tup, sz, off, load) != expected[i]:
+            reasons.append(f"config {i} expected {expected[i]}, got {(tup, sz, off, load)}")
         if dmas * sz != CONFIG_BYTES or nbytes != CONFIG_BYTES:
             reasons.append(f"config {i} dmas*dma_bytes={dmas * sz}, bytes={nbytes} != {CONFIG_BYTES}")
         if rb != 1:

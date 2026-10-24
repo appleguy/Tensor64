@@ -65,11 +65,29 @@ typedef struct {
     uint32_t load; /* bit0: CPU uncached RDRAM read-modify-write, bit1: SP DMA RDRAM<->DMEM ping-pong, during the PI DMA */
 } soak_config_t;
 
+#define TIM(l, w, g, r, sz, off) {l, w, g, r, false, sz, off, 0}
 #define CTL(sz, off) {5, 5, 15, 1, true, sz, off, 0}
 #define CAN(sz, off) {5, 4, 15, 0, false, sz, off, 0}
 #define CTLL(sz, off, ld) {5, 5, 15, 1, true, sz, off, ld}
 #define CANL(sz, off, ld) {5, 4, 15, 0, false, sz, off, ld}
 
+#ifdef T64_SOAK_HEADROOM
+#define SET_NAME "H"
+/* Headroom set: 64 KiB DMAs, +0, no load. PGS sweep at (5,4,*,0), one 5-cycle candidate, LAT/PWD/RLS neighbours. Controls bracket every group. */
+static const soak_config_t g_configs[] = {
+    CTL(65536, 0),
+    TIM(5, 4, 15, 0, 65536, 0), TIM(5, 4, 14, 0, 65536, 0), TIM(5, 4, 13, 0, 65536, 0), TIM(5, 4, 12, 0, 65536, 0),
+    CTL(65536, 0),
+    TIM(5, 4, 11, 0, 65536, 0), TIM(5, 4, 10, 0, 65536, 0), TIM(5, 4, 9, 0, 65536, 0), TIM(5, 4, 8, 0, 65536, 0),
+    CTL(65536, 0),
+    TIM(5, 4, 7, 0, 65536, 0), TIM(5, 4, 6, 0, 65536, 0), TIM(5, 4, 5, 0, 65536, 0), TIM(5, 4, 4, 0, 65536, 0),
+    CTL(65536, 0),
+    TIM(5, 3, 15, 0, 65536, 0),  /* 5 cycles per word: PWD 3 (64 ns /RD low) already fails at RLS 1 */
+    TIM(4, 4, 15, 0, 65536, 0), TIM(3, 4, 15, 0, 65536, 0), TIM(5, 4, 15, 0, 65536, 0),
+    CTL(65536, 0),
+};
+#else
+#define SET_NAME "S"
 /* Candidate variants, each followed by a control at the same size/alignment. */
 static const soak_config_t g_configs[] = {
     CTL(65536, 0),
@@ -89,6 +107,8 @@ static const soak_config_t g_configs[] = {
     CANL(65536, 0, 3), CTLL(65536, 0, 3),
     CANL(16384, 4, 3), CTLL(16384, 4, 3),
 };
+#endif
+
 #define NUM_CONFIGS (sizeof(g_configs) / sizeof(g_configs[0]))
 
 static uint32_t dom1_bad = 0;
@@ -182,8 +202,8 @@ static bool run_soak(uint32_t payload_cart_base)
         dom1_bad++;
     }
 
-    debugf("T64BENCH,PI_SWEEP_META,rom_build_id=%s,set=S,configs=%u,payload_bytes=%u,config_bytes=%u,payload_seed=0x%08X,payload_cart_base=0x%08X\n",
-           T64_ROM_BUILD_ID, (unsigned)NUM_CONFIGS, (unsigned)PAYLOAD_BYTES,
+    debugf("T64BENCH,PI_SWEEP_META,rom_build_id=%s,set=%s,configs=%u,payload_bytes=%u,config_bytes=%u,payload_seed=0x%08X,payload_cart_base=0x%08X\n",
+           T64_ROM_BUILD_ID, SET_NAME, (unsigned)NUM_CONFIGS, (unsigned)PAYLOAD_BYTES,
            (unsigned)CONFIG_BYTES, (unsigned)PAYLOAD_SEED_BASE, (unsigned)payload_cart_base);
 
     for (uint32_t cfg_idx = 0; cfg_idx < NUM_CONFIGS; cfg_idx++) {
