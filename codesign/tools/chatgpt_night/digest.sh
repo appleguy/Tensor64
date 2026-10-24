@@ -14,6 +14,12 @@ echo
 echo "Generated $(date '+%Y-%m-%d %H:%M %Z'). Prompts: docs/research_notes/chatgpt_night_20261024/. Results: $ZD/TASK/turn-N.result.md. Repo-work slots leave commits on locked worktrees; nothing is merged or pushed."
 echo
 [ -f "$RUN/findings.md" ] && { echo "## Findings (synthesis)"; echo; cat "$RUN/findings.md"; echo; }
+e14=$(jq -s -c '[.[]|select(.file=="night14_night_synthesis.md")]|last // empty' "$LOGJ" 2>/dev/null)
+t14=$(jq -r '.task // empty' <<<"$e14" 2>/dev/null)
+if [ -n "$t14" ]; then
+  f14=$(ls "$ZD/$t14"/turn-*.result.md 2>/dev/null | tail -1)
+  [ -n "$f14" ] && { echo "## Overnight synthesis by ChatGPT (slot 14, not yet reviewed by t64-codesign)"; echo; echo "First 160 lines of $f14:"; echo; head -n 160 "$f14" | sed 's/^## /#### /; s/^# /#### /'; echo; }
+fi
 echo "## Schedule and status"
 echo
 echo "| slot | time PDT | class | topic | state |"
