@@ -1,0 +1,1712 @@
+{
+ "step": 50,
+ "wall_ms": 27351.811500033364,
+ "total_kernel_cuda_ms": 7893.128905000568,
+ "gpu_busy_frac_of_wall": 0.2885779212463109,
+ "top_kernels": [
+  {
+   "name": "aten::fill_",
+   "count": 24498,
+   "self_cuda_us": 2446888.9850002667,
+   "self_cpu_us": 131036.12199999194,
+   "cpu_total_us": 322658.7219998252
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_11FillFunctorIiEESt5arrayIPcLy1EELb0EEEviT0_T1_",
+   "count": 22793,
+   "self_cuda_us": 2437796.4490001393,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::mm",
+   "count": 6683,
+   "self_cuda_us": 266287.0019999626,
+   "self_cpu_us": 141838.6119999392,
+   "cpu_total_us": 584822.0679997623
+  },
+  {
+   "name": "aten::bmm",
+   "count": 1964,
+   "self_cuda_us": 242729.5340000745,
+   "self_cpu_us": 37212.343999985605,
+   "cpu_total_us": 118445.16899999324
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_nt_align8EEvNT_6ParamsE",
+   "count": 1616,
+   "self_cuda_us": 140062.890999984,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_15CUDAFunctor_addIfEESt5arrayIPcLy3EELb0EEEviT0_T1_",
+   "count": 5363,
+   "self_cuda_us": 89502.0740000885,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8EEvNT_6ParamsE",
+   "count": 1280,
+   "self_cuda_us": 89487.60500006704,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::copy_",
+   "count": 5171,
+   "self_cuda_us": 75953.16100003029,
+   "self_cpu_us": 37070.68500007491,
+   "cpu_total_us": 119236.87500013603
+  },
+  {
+   "name": "aten::add_",
+   "count": 4724,
+   "self_cuda_us": 67776.4440000467,
+   "self_cpu_us": 34124.61199992709,
+   "cpu_total_us": 66844.51199994422
+  },
+  {
+   "name": "triton_poi_fused_cat_mul_silu_silu_backward_split_3",
+   "count": 532,
+   "self_cuda_us": 59141.36899998039,
+   "self_cpu_us": 5684.026999976486,
+   "cpu_total_us": 9383.627000041306
+  },
+  {
+   "name": "triton_poi_fused_cat_mul_silu_silu_backward_split_3",
+   "count": 532,
+   "self_cuda_us": 59141.36899998039,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn",
+   "count": 320,
+   "self_cuda_us": 56899.25900001265,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_red_fused__assert_async__to_copy_add_all_gath_c57db1e7_2",
+   "count": 672,
+   "self_cuda_us": 53552.91000001505,
+   "self_cpu_us": 9310.379999956116,
+   "cpu_total_us": 15434.679999958724
+  },
+  {
+   "name": "triton_red_fused__assert_async__to_copy_add_all_gath_c57db1e7_2",
+   "count": 672,
+   "self_cuda_us": 53552.91000001505,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_nn_align8EEvNT_6ParamsE",
+   "count": 656,
+   "self_cuda_us": 53114.25499997847,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn",
+   "count": 1600,
+   "self_cuda_us": 52912.31299999356,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "Memcpy DtoD (Device -> Device)",
+   "count": 2804,
+   "self_cuda_us": 49916.68200007733,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_index_put_impl_",
+   "count": 320,
+   "self_cuda_us": 49913.61799999699,
+   "self_cpu_us": 21195.26099995151,
+   "cpu_total_us": 96933.35200001672
+  },
+  {
+   "name": "aten::_efficient_attention_backward",
+   "count": 320,
+   "self_cuda_us": 46728.34699998796,
+   "self_cpu_us": 7996.346000030637,
+   "cpu_total_us": 24918.501999989152
+  },
+  {
+   "name": "_Z52fmha_cutlassB_bf16_aligned_64x64_k64_seqaligned_sm80N22PyTorchMemEffAttention23AttentionBackwardKernelIN7cutlass4arch4Sm80ENS1_10bfloat16_tELb1ELb0ELb1ELi64ELi64ELi64ELb1EE6ParamsE",
+   "count": 320,
+   "self_cuda_us": 46728.34699998796,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::add",
+   "count": 1857,
+   "self_cuda_us": 45622.46499998146,
+   "self_cpu_us": 32745.475000103717,
+   "cpu_total_us": 152406.70100006822
+  },
+  {
+   "name": "_ZN44_GLOBAL__N__99c14716_11_Indexing_cu_2a2c434e24indexing_backward_kernelIN3c108BFloat16ELi4EEEvPKxS4_PKT_PS5_xxxxb",
+   "count": 320,
+   "self_cuda_us": 43291.97200008482,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_tn",
+   "count": 960,
+   "self_cuda_us": 38030.05899993796,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_1",
+   "count": 531,
+   "self_cuda_us": 32742.058000050485,
+   "self_cpu_us": 4452.787000089884,
+   "cpu_total_us": 7978.887000024319
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_1",
+   "count": 531,
+   "self_cuda_us": 32742.058000050485,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_mul_silu_split_7",
+   "count": 532,
+   "self_cuda_us": 31019.56699999422,
+   "self_cpu_us": 5481.912000088021,
+   "cpu_total_us": 9302.012000044808
+  },
+  {
+   "name": "triton_poi_fused_mul_silu_split_7",
+   "count": 532,
+   "self_cuda_us": 31019.56699999422,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_tn",
+   "count": 320,
+   "self_cuda_us": 27691.40100004524,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_4",
+   "count": 872,
+   "self_cuda_us": 24241.480999927968,
+   "self_cpu_us": 8616.553000040352,
+   "cpu_total_us": 14441.253000047058
+  },
+  {
+   "name": "triton_poi_fused__to_copy_4",
+   "count": 872,
+   "self_cuda_us": 24241.480999927968,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_3",
+   "count": 852,
+   "self_cuda_us": 23944.502000035718,
+   "self_cpu_us": 6513.900999993086,
+   "cpu_total_us": 12367.601000025868
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_3",
+   "count": 852,
+   "self_cuda_us": 23944.502000035718,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_6",
+   "count": 532,
+   "self_cuda_us": 23723.88600003533,
+   "self_cpu_us": 5052.027999995276,
+   "cpu_total_us": 9721.728000003844
+  },
+  {
+   "name": "triton_poi_fused__to_copy_6",
+   "count": 532,
+   "self_cuda_us": 23723.88600003533,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_gather_index_index_a6a3f33a_4",
+   "count": 532,
+   "self_cuda_us": 22213.25599998422,
+   "self_cpu_us": 6348.249000061303,
+   "cpu_total_us": 10631.04900004901
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_gather_index_index_a6a3f33a_4",
+   "count": 532,
+   "self_cuda_us": 22213.25599998422,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_index_put_index_select_mul_fef4ade7_6",
+   "count": 532,
+   "self_cuda_us": 21598.71099998802,
+   "self_cpu_us": 6962.573000118136,
+   "cpu_total_us": 10754.673000007868
+  },
+  {
+   "name": "triton_poi_fused__to_copy_index_put_index_select_mul_fef4ade7_6",
+   "count": 532,
+   "self_cuda_us": 21598.71099998802,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_8",
+   "count": 872,
+   "self_cuda_us": 21247.157000040635,
+   "self_cpu_us": 8265.326000016183,
+   "cpu_total_us": 14074.326000017114
+  },
+  {
+   "name": "triton_poi_fused__to_copy_8",
+   "count": 872,
+   "self_cuda_us": 21247.157000040635,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  }
+ ],
+ "modules_cpu_ms": {
+  "MOD/attn_norm": {
+   "count": 320,
+   "cpu_total_ms": 0.0
+  },
+  "MOD/ffn_norm": {
+   "count": 320,
+   "cpu_total_ms": 0.0
+  },
+  "MOD/ffn": {
+   "count": 320,
+   "cpu_total_ms": 0.0
+  },
+  "MOD/final_norm": {
+   "count": 16,
+   "cpu_total_ms": 0.0
+  },
+  "MOD/optimizer_step": {
+   "count": 1,
+   "cpu_total_ms": 2.0531499999985097
+  }
+ },
+ "all_rows": [
+  {
+   "name": "aten::fill_",
+   "count": 24498,
+   "self_cuda_us": 2446888.9850002667,
+   "self_cpu_us": 131036.12199999194,
+   "cpu_total_us": 322658.7219998252
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_11FillFunctorIiEESt5arrayIPcLy1EELb0EEEviT0_T1_",
+   "count": 22793,
+   "self_cuda_us": 2437796.4490001393,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "MOD/ffn",
+   "count": 320,
+   "self_cuda_us": 297763.037999955,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::mm",
+   "count": 6683,
+   "self_cuda_us": 266287.0019999626,
+   "self_cpu_us": 141838.6119999392,
+   "cpu_total_us": 584822.0679997623
+  },
+  {
+   "name": "aten::bmm",
+   "count": 1964,
+   "self_cuda_us": 242729.5340000745,
+   "self_cpu_us": 37212.343999985605,
+   "cpu_total_us": 118445.16899999324
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_nt_align8EEvNT_6ParamsE",
+   "count": 1616,
+   "self_cuda_us": 140062.890999984,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_15CUDAFunctor_addIfEESt5arrayIPcLy3EELb0EEEviT0_T1_",
+   "count": 5363,
+   "self_cuda_us": 89502.0740000885,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_tn_align8EEvNT_6ParamsE",
+   "count": 1280,
+   "self_cuda_us": 89487.60500006704,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::copy_",
+   "count": 5171,
+   "self_cuda_us": 75953.16100003029,
+   "self_cpu_us": 37070.68500007491,
+   "cpu_total_us": 119236.87500013603
+  },
+  {
+   "name": "aten::add_",
+   "count": 4724,
+   "self_cuda_us": 67776.4440000467,
+   "self_cpu_us": 34124.61199992709,
+   "cpu_total_us": 66844.51199994422
+  },
+  {
+   "name": "triton_poi_fused_cat_mul_silu_silu_backward_split_3",
+   "count": 532,
+   "self_cuda_us": 59141.36899998039,
+   "self_cpu_us": 5684.026999976486,
+   "cpu_total_us": 9383.627000041306
+  },
+  {
+   "name": "triton_poi_fused_cat_mul_silu_silu_backward_split_3",
+   "count": 532,
+   "self_cuda_us": 59141.36899998039,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_nn",
+   "count": 320,
+   "self_cuda_us": 56899.25900001265,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_red_fused__assert_async__to_copy_add_all_gath_c57db1e7_2",
+   "count": 672,
+   "self_cuda_us": 53552.91000001505,
+   "self_cpu_us": 9310.379999956116,
+   "cpu_total_us": 15434.679999958724
+  },
+  {
+   "name": "triton_red_fused__assert_async__to_copy_add_all_gath_c57db1e7_2",
+   "count": 672,
+   "self_cuda_us": 53552.91000001505,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I66cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x64_32x6_nn_align8EEvNT_6ParamsE",
+   "count": 656,
+   "self_cuda_us": 53114.25499997847,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_nn",
+   "count": 1600,
+   "self_cuda_us": 52912.31299999356,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "Memcpy DtoD (Device -> Device)",
+   "count": 2804,
+   "self_cuda_us": 49916.68200007733,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_index_put_impl_",
+   "count": 320,
+   "self_cuda_us": 49913.61799999699,
+   "self_cpu_us": 21195.26099995151,
+   "cpu_total_us": 96933.35200001672
+  },
+  {
+   "name": "aten::_efficient_attention_backward",
+   "count": 320,
+   "self_cuda_us": 46728.34699998796,
+   "self_cpu_us": 7996.346000030637,
+   "cpu_total_us": 24918.501999989152
+  },
+  {
+   "name": "_Z52fmha_cutlassB_bf16_aligned_64x64_k64_seqaligned_sm80N22PyTorchMemEffAttention23AttentionBackwardKernelIN7cutlass4arch4Sm80ENS1_10bfloat16_tELb1ELb0ELb1ELi64ELi64ELi64ELb1EE6ParamsE",
+   "count": 320,
+   "self_cuda_us": 46728.34699998796,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::add",
+   "count": 1857,
+   "self_cuda_us": 45622.46499998146,
+   "self_cpu_us": 32745.475000103717,
+   "cpu_total_us": 152406.70100006822
+  },
+  {
+   "name": "_ZN44_GLOBAL__N__99c14716_11_Indexing_cu_2a2c434e24indexing_backward_kernelIN3c108BFloat16ELi4EEEvPKxS4_PKT_PS5_xxxxb",
+   "count": 320,
+   "self_cuda_us": 43291.97200008482,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_128x128_ldg8_f2f_stages_32x1_tn",
+   "count": 960,
+   "self_cuda_us": 38030.05899993796,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_1",
+   "count": 531,
+   "self_cuda_us": 32742.058000050485,
+   "self_cpu_us": 4452.787000089884,
+   "cpu_total_us": 7978.887000024319
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_1",
+   "count": 531,
+   "self_cuda_us": 32742.058000050485,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_mul_silu_split_7",
+   "count": 532,
+   "self_cuda_us": 31019.56699999422,
+   "self_cpu_us": 5481.912000088021,
+   "cpu_total_us": 9302.012000044808
+  },
+  {
+   "name": "triton_poi_fused_mul_silu_split_7",
+   "count": 532,
+   "self_cuda_us": 31019.56699999422,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s1688gemm_bf16_64x128_sliced1x2_ldg8_f2f_tn",
+   "count": 320,
+   "self_cuda_us": 27691.40100004524,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_4",
+   "count": 872,
+   "self_cuda_us": 24241.480999927968,
+   "self_cpu_us": 8616.553000040352,
+   "cpu_total_us": 14441.253000047058
+  },
+  {
+   "name": "triton_poi_fused__to_copy_4",
+   "count": 872,
+   "self_cuda_us": 24241.480999927968,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_3",
+   "count": 852,
+   "self_cuda_us": 23944.502000035718,
+   "self_cpu_us": 6513.900999993086,
+   "cpu_total_us": 12367.601000025868
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_3",
+   "count": 852,
+   "self_cuda_us": 23944.502000035718,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_6",
+   "count": 532,
+   "self_cuda_us": 23723.88600003533,
+   "self_cpu_us": 5052.027999995276,
+   "cpu_total_us": 9721.728000003844
+  },
+  {
+   "name": "triton_poi_fused__to_copy_6",
+   "count": 532,
+   "self_cuda_us": 23723.88600003533,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_gather_index_index_a6a3f33a_4",
+   "count": 532,
+   "self_cuda_us": 22213.25599998422,
+   "self_cpu_us": 6348.249000061303,
+   "cpu_total_us": 10631.04900004901
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_gather_index_index_a6a3f33a_4",
+   "count": 532,
+   "self_cuda_us": 22213.25599998422,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_index_put_index_select_mul_fef4ade7_6",
+   "count": 532,
+   "self_cuda_us": 21598.71099998802,
+   "self_cpu_us": 6962.573000118136,
+   "cpu_total_us": 10754.673000007868
+  },
+  {
+   "name": "triton_poi_fused__to_copy_index_put_index_select_mul_fef4ade7_6",
+   "count": 532,
+   "self_cuda_us": 21598.71099998802,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_8",
+   "count": 872,
+   "self_cuda_us": 21247.157000040635,
+   "self_cpu_us": 8265.326000016183,
+   "cpu_total_us": 14074.326000017114
+  },
+  {
+   "name": "triton_poi_fused__to_copy_8",
+   "count": 872,
+   "self_cuda_us": 21247.157000040635,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_mul_silu_silu_backward_view_1",
+   "count": 532,
+   "self_cuda_us": 20917.350000020117,
+   "self_cpu_us": 6167.237999964505,
+   "cpu_total_us": 9960.737999949604
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_mul_silu_silu_backward_view_1",
+   "count": 532,
+   "self_cuda_us": 20917.350000020117,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I67cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_64x128_32x6_nt_align8EEvNT_6ParamsE",
+   "count": 640,
+   "self_cuda_us": 20528.895000036806,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native27unrolled_elementwise_kernelINS0_15CUDAFunctor_addIfEESt5arrayIPcLy3EELi4E23TrivialOffsetCalculatorILi2EjES7_ILi1EjENS0_6memory12LoadWithCastILi2EEENSA_13StoreWithCastILi1EEEEEviT_T0_T2_T3_T4_T5_",
+   "count": 656,
+   "self_cuda_us": 19854.46699991729,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_red_fused_mul_sum_0",
+   "count": 656,
+   "self_cuda_us": 19557.613999953493,
+   "self_cpu_us": 10078.020000085235,
+   "cpu_total_us": 17176.020000007004
+  },
+  {
+   "name": "triton_red_fused_mul_sum_0",
+   "count": 656,
+   "self_cuda_us": 19557.613999953493,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused_add_div_expand_mul_pow_sum_2",
+   "count": 656,
+   "self_cuda_us": 18892.524999992922,
+   "self_cpu_us": 8026.406999930739,
+   "cpu_total_us": 12500.50699993223
+  },
+  {
+   "name": "triton_per_fused_add_div_expand_mul_pow_sum_2",
+   "count": 656,
+   "self_cuda_us": 18892.524999992922,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_1",
+   "count": 852,
+   "self_cuda_us": 18127.228000033647,
+   "self_cpu_us": 7764.59100001771,
+   "cpu_total_us": 14026.090999995358
+  },
+  {
+   "name": "triton_poi_fused__to_copy_1",
+   "count": 852,
+   "self_cuda_us": 18127.228000033647,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_slice_view_5",
+   "count": 532,
+   "self_cuda_us": 18009.645999971777,
+   "self_cpu_us": 4617.000000081956,
+   "cpu_total_us": 8481.200000045821
+  },
+  {
+   "name": "triton_poi_fused__to_copy_slice_view_5",
+   "count": 532,
+   "self_cuda_us": 18009.645999971777,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_log_softmax_backward_data",
+   "count": 16,
+   "self_cuda_us": 15035.93099999614,
+   "self_cpu_us": 258.75199999660254,
+   "cpu_total_us": 2149.051999995485
+  },
+  {
+   "name": "_ZN2at6native43_GLOBAL__N__bcfaaeff_10_SoftMax_cu_0af7be2124cunn_SoftMaxBackwardSmemILi4EfffNS1_26LogSoftMaxBackwardEpilogueEEEvPT0_PKT2_S8_x",
+   "count": 16,
+   "self_cuda_us": 15035.93099999614,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_view_2",
+   "count": 532,
+   "self_cuda_us": 13876.722999997437,
+   "self_cpu_us": 5658.2190001010895,
+   "cpu_total_us": 9034.119000069797
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_view_2",
+   "count": 532,
+   "self_cuda_us": 13876.722999997437,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_cat_index_index_add_04012ee0_11",
+   "count": 532,
+   "self_cuda_us": 13286.764000054449,
+   "self_cpu_us": 7451.509000044316,
+   "cpu_total_us": 12618.209000010043
+  },
+  {
+   "name": "triton_poi_fused__to_copy_arange_cat_index_index_add_04012ee0_11",
+   "count": 532,
+   "self_cuda_us": 13286.764000054449,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_view_7",
+   "count": 372,
+   "self_cuda_us": 13262.784999985248,
+   "self_cpu_us": 4296.762000024319,
+   "cpu_total_us": 6951.862000029534
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_view_7",
+   "count": 372,
+   "self_cuda_us": 13262.784999985248,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4EZNS0_25bfloat16_copy_kernel_cudaERNS_18TensorIteratorBaseEEUlfE_St5arrayIPcLy2EELb0EEEviT0_T1_",
+   "count": 704,
+   "self_cuda_us": 12834.781000047922,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_efficient_attention_forward",
+   "count": 320,
+   "self_cuda_us": 12756.830000041053,
+   "self_cpu_us": 5000.276999895461,
+   "cpu_total_us": 26260.73799999524
+  },
+  {
+   "name": "_Z40fmha_cutlassF_bf16_aligned_64x64_rf_sm80N22PyTorchMemEffAttention15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb1ELb1EE6ParamsE",
+   "count": 320,
+   "self_cuda_us": 12756.830000041053,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_mul_silu_2",
+   "count": 532,
+   "self_cuda_us": 11954.091000022367,
+   "self_cpu_us": 5473.73300001584,
+   "cpu_total_us": 9374.032999981195
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_mul_silu_2",
+   "count": 532,
+   "self_cuda_us": 11954.091000022367,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_view_4",
+   "count": 372,
+   "self_cuda_us": 11127.105000011623,
+   "self_cpu_us": 3597.641000006348,
+   "cpu_total_us": 6102.941000029445
+  },
+  {
+   "name": "triton_poi_fused__to_copy_view_4",
+   "count": 372,
+   "self_cuda_us": 11127.105000011623,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_log_softmax",
+   "count": 16,
+   "self_cuda_us": 9997.59600001201,
+   "self_cpu_us": 384.7670000102371,
+   "cpu_total_us": 2801.3670000061393
+  },
+  {
+   "name": "_ZN2at6native43_GLOBAL__N__bcfaaeff_10_SoftMax_cu_0af7be2122cunn_SoftMaxForwardRegIfffNS1_25LogSoftMaxForwardEpilogueExLi8EEEvPT1_PKT_T3_",
+   "count": 16,
+   "self_cuda_us": 9997.59600001201,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_view_0",
+   "count": 372,
+   "self_cuda_us": 9412.307999953628,
+   "self_cpu_us": 4856.776999983937,
+   "cpu_total_us": 7642.876999974251
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_view_0",
+   "count": 372,
+   "self_cuda_us": 9412.307999953628,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_view_3",
+   "count": 372,
+   "self_cuda_us": 9226.5520000197,
+   "self_cpu_us": 4064.9700000993907,
+   "cpu_total_us": 7620.570000052452
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_view_3",
+   "count": 372,
+   "self_cuda_us": 9226.5520000197,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native27unrolled_elementwise_kernelIZZZNS0_23direct_copy_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE1_clEvENKUlvE5_clEvEUlfE_St5arrayIPcLy2EELi4E23TrivialOffsetCalculatorILi1EjESB_NS0_6memory12LoadWithCastILi1EEENSC_13StoreWithCastILi1EEEEEviT_T0_T2_T3_T4_T5_",
+   "count": 720,
+   "self_cuda_us": 9117.0819999706,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_0",
+   "count": 2024,
+   "self_cuda_us": 9050.702000083867,
+   "self_cpu_us": 23653.673999879975,
+   "cpu_total_us": 42770.17399998149
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_0",
+   "count": 2024,
+   "self_cuda_us": 9050.702000083867,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_sum_view_3",
+   "count": 372,
+   "self_cuda_us": 8729.21000000462,
+   "self_cpu_us": 3435.9469999186695,
+   "cpu_total_us": 6014.146999973804
+  },
+  {
+   "name": "triton_poi_fused__to_copy_sum_view_3",
+   "count": 372,
+   "self_cuda_us": 8729.21000000462,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_cat_expand_mul_slice_view_1",
+   "count": 228,
+   "self_cuda_us": 8673.665000005625,
+   "self_cpu_us": 3163.116999982856,
+   "cpu_total_us": 4842.717000000179
+  },
+  {
+   "name": "triton_poi_fused_cat_expand_mul_slice_view_1",
+   "count": 228,
+   "self_cuda_us": 8673.665000005625,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_tn",
+   "count": 16,
+   "self_cuda_us": 8560.692999996245,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_2",
+   "count": 1064,
+   "self_cuda_us": 8533.377999980003,
+   "self_cpu_us": 11764.657999906689,
+   "cpu_total_us": 19270.857999991626
+  },
+  {
+   "name": "triton_poi_fused__to_copy_2",
+   "count": 1064,
+   "self_cuda_us": 8533.377999980003,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_sum_view_2",
+   "count": 372,
+   "self_cuda_us": 8526.99099995941,
+   "self_cpu_us": 3338.638000000268,
+   "cpu_total_us": 5798.037999987602
+  },
+  {
+   "name": "triton_poi_fused__to_copy_sum_view_2",
+   "count": 372,
+   "self_cuda_us": 8526.99099995941,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused_add_mean_mul_pow_rsqrt_0",
+   "count": 656,
+   "self_cuda_us": 8338.79200004763,
+   "self_cpu_us": 10996.378000077326,
+   "cpu_total_us": 19872.97800007381
+  },
+  {
+   "name": "triton_per_fused_add_mean_mul_pow_rsqrt_0",
+   "count": 656,
+   "self_cuda_us": 8338.79200004763,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::sum",
+   "count": 1269,
+   "self_cuda_us": 6354.404999990016,
+   "self_cpu_us": 31159.510999948892,
+   "cpu_total_us": 128140.91399992537
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_1",
+   "count": 372,
+   "self_cuda_us": 6334.02000002563,
+   "self_cpu_us": 4474.89500002563,
+   "cpu_total_us": 7332.395000021905
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_1",
+   "count": 372,
+   "self_cuda_us": 6334.02000002563,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I50cutlass_80_tensorop_s1688gemm_64x64_32x6_nn_align4EEvNT_6ParamsE",
+   "count": 106,
+   "self_cuda_us": 6050.633000002243,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_5",
+   "count": 532,
+   "self_cuda_us": 6042.559999927878,
+   "self_cpu_us": 4242.311000090092,
+   "cpu_total_us": 8837.311000030488
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_5",
+   "count": 532,
+   "self_cuda_us": 6042.559999927878,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_clone_expand_unsqueeze_view_3",
+   "count": 372,
+   "self_cuda_us": 5721.983000000939,
+   "self_cpu_us": 3112.6380000356585,
+   "cpu_total_us": 5482.5379999969155
+  },
+  {
+   "name": "triton_poi_fused__to_copy_clone_expand_unsqueeze_view_3",
+   "count": 372,
+   "self_cuda_us": 5721.983000000939,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy__unsafe_view_add_cat_mul_n_a1dc6098_4",
+   "count": 372,
+   "self_cuda_us": 5715.935999974608,
+   "self_cpu_us": 3635.0540000014007,
+   "cpu_total_us": 6270.953999955207
+  },
+  {
+   "name": "triton_poi_fused__to_copy__unsafe_view_add_cat_mul_n_a1dc6098_4",
+   "count": 372,
+   "self_cuda_us": 5715.935999974608,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_11FillFunctorIfEESt5arrayIPcLy1EELb0EEEviT0_T1_",
+   "count": 544,
+   "self_cuda_us": 5419.157000035979,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused__to_copy_index_select_mul_sum_0",
+   "count": 320,
+   "self_cuda_us": 5321.494999997318,
+   "self_cpu_us": 5972.136000022292,
+   "cpu_total_us": 9807.336000047624
+  },
+  {
+   "name": "triton_per_fused__to_copy_index_select_mul_sum_0",
+   "count": 320,
+   "self_cuda_us": 5321.494999997318,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy__unsafe_view_add_cat_mul_n_a1dc6098_6",
+   "count": 372,
+   "self_cuda_us": 5300.617000036873,
+   "self_cpu_us": 4187.868000006303,
+   "cpu_total_us": 6881.767999996897
+  },
+  {
+   "name": "triton_poi_fused__to_copy__unsafe_view_add_cat_mul_n_a1dc6098_6",
+   "count": 372,
+   "self_cuda_us": 5300.617000036873,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::mean",
+   "count": 1182,
+   "self_cuda_us": 5242.369999932125,
+   "self_cpu_us": 23784.31199995466,
+   "cpu_total_us": 116622.51799995947
+  },
+  {
+   "name": "triton_poi_fused__to_copy_clone_expand_unsqueeze_view_5",
+   "count": 372,
+   "self_cuda_us": 4902.370999976061,
+   "self_cpu_us": 3345.751000003889,
+   "cpu_total_us": 5801.651000003796
+  },
+  {
+   "name": "triton_poi_fused__to_copy_clone_expand_unsqueeze_view_5",
+   "count": 372,
+   "self_cuda_us": 4902.370999976061,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native13reduce_kernelILi128ELi4ENS0_8ReduceOpIfNS0_14func_wrapper_tIfZNS0_11sum_functorIfffEclERNS_14TensorIteratorEEUlffE_EEjfLi4ELi4EEEEEvT1_",
+   "count": 320,
+   "self_cuda_us": 4535.390000000596,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native13reduce_kernelILi512ELi1ENS0_8ReduceOpIfNS0_7MeanOpsIffffEEjfLi4ELi4EEEEEvT1_",
+   "count": 896,
+   "self_cuda_us": 4522.3889999091625,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "MOD/ffn_norm",
+   "count": 320,
+   "self_cuda_us": 4374.258999984246,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_red_fused__to_copy_arange_cumsum_eq_unsqueeze_view_1",
+   "count": 320,
+   "self_cuda_us": 4344.279000015929,
+   "self_cpu_us": 2936.240999961272,
+   "cpu_total_us": 5133.84099996835
+  },
+  {
+   "name": "triton_red_fused__to_copy_arange_cumsum_eq_unsqueeze_view_1",
+   "count": 320,
+   "self_cuda_us": 4344.279000015929,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "ampere_bf16_s16816gemm_bf16_64x64_ldg8_f2f_stages_64x5_nt",
+   "count": 320,
+   "self_cuda_us": 4283.76499998942,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN14at_cuda_detail3cub29DeviceRadixSortOnesweepKernelINS0_21DeviceRadixSortPolicyIxN2at4cuda3cub6detail10OpaqueTypeILi8EEEyE9Policy900ELb0ExS8_yiiNS0_6detail21identity_decomposer_tEEEvPT5_SE_PT3_PKSF_PT1_PKSJ_PT2_PKSN_T4_iiT6_",
+   "count": 672,
+   "self_cuda_us": 4199.420999977738,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "Optimizer.step#AdamW.step",
+   "count": 1,
+   "self_cuda_us": 4114.744999997318,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native18elementwise_kernelILi128ELi2EZNS0_22gpu_kernel_impl_nocastINS0_15CUDAFunctor_addIfEEEEvRNS_18TensorIteratorBaseERKT_EUliE_EEviT1_",
+   "count": 384,
+   "self_cuda_us": 3902.401000009151,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I50cutlass_80_tensorop_s1688gemm_64x64_32x6_tn_align1EEvNT_6ParamsE",
+   "count": 160,
+   "self_cuda_us": 3899.58099995926,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused__softmax_logsumexp_prepare_softmax_online_0",
+   "count": 552,
+   "self_cuda_us": 3890.668999992311,
+   "self_cpu_us": 8567.456999988295,
+   "cpu_total_us": 15143.356999996118
+  },
+  {
+   "name": "triton_per_fused__softmax_logsumexp_prepare_softmax_online_0",
+   "count": 552,
+   "self_cuda_us": 3890.668999992311,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_0",
+   "count": 1704,
+   "self_cuda_us": 3859.434999976307,
+   "self_cpu_us": 17514.4149999246,
+   "cpu_total_us": 28740.214999996126
+  },
+  {
+   "name": "triton_poi_fused__to_copy_0",
+   "count": 1704,
+   "self_cuda_us": 3859.434999976307,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_fused_adamw_",
+   "count": 2,
+   "self_cuda_us": 3797.1429999955,
+   "self_cpu_us": 103.70400000363588,
+   "cpu_total_us": 182.00399999693036
+  },
+  {
+   "name": "_ZN2at6native52_GLOBAL__N__5cba4f39_19_fused_adamw_impl_cu_8b44fa2325multi_tensor_apply_kernelINS1_32FusedOptimizerTensorListMetadataILi4EEENS1_20FusedAdamMathFunctorIfLi4ELNS0_9ADAM_MODEE1ELb0EEEJPKfdddddbS9_S9_EEEvT_T0_DpT1_",
+   "count": 7,
+   "self_cuda_us": 3797.1429999955,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "MOD/attn_norm",
+   "count": 320,
+   "self_cuda_us": 3767.219000051031,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::pow",
+   "count": 495,
+   "self_cuda_us": 3597.01499995403,
+   "self_cpu_us": 10922.255999944697,
+   "cpu_total_us": 142680.86200000922
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4EZNS0_50_GLOBAL__N__7dd5f103_12_PowKernel_cu_95b472ad_584829pow_tensor_scalar_kernel_implIffEEvRNS_18TensorIteratorBaseET0_EUlfE_St5arrayIPcLy2EELb0EEEviS6_T1_",
+   "count": 352,
+   "self_cuda_us": 3597.01499995403,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_clone_expand_unsqueeze_2",
+   "count": 372,
+   "self_cuda_us": 3261.715999983251,
+   "self_cpu_us": 3654.444999983534,
+   "cpu_total_us": 6280.244999974966
+  },
+  {
+   "name": "triton_poi_fused_clone_expand_unsqueeze_2",
+   "count": 372,
+   "self_cuda_us": 3261.715999983251,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_clone_expand_transpose_8c9f42fc_4",
+   "count": 372,
+   "self_cuda_us": 3236.3549999915995,
+   "self_cpu_us": 3741.7600000095554,
+   "cpu_total_us": 6572.160000016447
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_clone_expand_transpose_8c9f42fc_4",
+   "count": 372,
+   "self_cuda_us": 3236.3549999915995,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_transpose_view_1",
+   "count": 372,
+   "self_cuda_us": 3170.7699999585748,
+   "self_cpu_us": 3572.4610000923276,
+   "cpu_total_us": 6313.561000019312
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_squeeze_sum_transpose_view_1",
+   "count": 372,
+   "self_cuda_us": 3170.7699999585748,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_10",
+   "count": 320,
+   "self_cuda_us": 2778.4180000294,
+   "self_cpu_us": 2394.700000045821,
+   "cpu_total_us": 4427.000000042841
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_10",
+   "count": 320,
+   "self_cuda_us": 2778.4180000294,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4ENS0_11FillFunctorIhEESt5arrayIPcLy1EELb0EEEviT0_T1_",
+   "count": 320,
+   "self_cuda_us": 2748.890000026673,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_add_cat_mul_neg_slice_55b158ea_3",
+   "count": 372,
+   "self_cuda_us": 2694.10000001546,
+   "self_cpu_us": 4632.296000001486,
+   "cpu_total_us": 7344.396000039764
+  },
+  {
+   "name": "triton_poi_fused__unsafe_view_add_cat_mul_neg_slice_55b158ea_3",
+   "count": 372,
+   "self_cuda_us": 2694.10000001546,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_4",
+   "count": 372,
+   "self_cuda_us": 2666.6030000261962,
+   "self_cpu_us": 4528.281000021845,
+   "cpu_total_us": 7362.480999987572
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_4",
+   "count": 372,
+   "self_cuda_us": 2666.6030000261962,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::aminmax",
+   "count": 480,
+   "self_cuda_us": 2414.600999990478,
+   "self_cpu_us": 10934.673000151291,
+   "cpu_total_us": 16097.19100001268
+  },
+  {
+   "name": "_ZN2at6native13reduce_kernelILi512ELi1ENS0_8ReduceOpIxNS0_9MinMaxOpsIxxiEEjxLi4ELi4EEEEEvT1_",
+   "count": 480,
+   "self_cuda_us": 2414.600999990478,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "Memset (Device)",
+   "count": 2976,
+   "self_cuda_us": 2361.7169999182224,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_6",
+   "count": 160,
+   "self_cuda_us": 2310.1959999874234,
+   "self_cpu_us": 1770.0719999819994,
+   "cpu_total_us": 2952.9719999730587
+  },
+  {
+   "name": "triton_poi_fused__to_copy_add_clone_mul_neg_slice_sl_47911ae3_6",
+   "count": 160,
+   "self_cuda_us": 2310.1959999874234,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN8cublasLt19splitKreduce_kernelILi32ELi16Ei13__nv_bfloat16S1_fLb0ES1_S1_S1_Lb1ELb0ELb0EEEvNS_18cublasSplitKParamsIT4_EEPKT2_PKT7_PT6_PT3_PKS3_SG_PKT8_S7_PSH_PvxPS3_PiSM_SG_SG_SG_SG_",
+   "count": 1088,
+   "self_cuda_us": 2231.418000023812,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::topk",
+   "count": 220,
+   "self_cuda_us": 2189.5840000016615,
+   "self_cpu_us": 4798.548000006005,
+   "cpu_total_us": 36246.1750000054
+  },
+  {
+   "name": "_ZN2at6native6sbtopk10gatherTopKIfjLi2ELb0EEEvNS_4cuda6detail10TensorInfoIKT_T0_EES8_S8_bS8_S8_NS5_IS6_S8_EES8_NS5_IxS8_EES8_PS6_",
+   "count": 160,
+   "self_cuda_us": 2189.5840000016615,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I67cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_32x32_64x2_nt_align2EEvNT_6ParamsE",
+   "count": 128,
+   "self_cuda_us": 2181.3899999968708,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused__softmax__softmax_backward_data__to_8b1e2791_2",
+   "count": 552,
+   "self_cuda_us": 2049.405999984592,
+   "self_cpu_us": 9038.428000014275,
+   "cpu_total_us": 13768.32800000161
+  },
+  {
+   "name": "triton_per_fused__softmax__softmax_backward_data__to_8b1e2791_2",
+   "count": 552,
+   "self_cuda_us": 2049.405999984592,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native18elementwise_kernelILi128ELi2EZNS0_22gpu_kernel_impl_nocastIZZZNS0_23direct_copy_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE1_clEvENKUlvE5_clEvEUlfE_EEvS4_RKT_EUliE_EEviT1_",
+   "count": 266,
+   "self_cuda_us": 1952.621999984607,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_local_scalar_dense",
+   "count": 1150,
+   "self_cuda_us": 1855.8440000200644,
+   "self_cpu_us": 8216.805999894394,
+   "cpu_total_us": 70422.00599989248
+  },
+  {
+   "name": "Memcpy DtoH (Device -> Pinned)",
+   "count": 990,
+   "self_cuda_us": 1855.8440000200644,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::bincount",
+   "count": 160,
+   "self_cuda_us": 1568.9140000063926,
+   "self_cpu_us": 3834.7140000760555,
+   "cpu_total_us": 40292.7789999824
+  },
+  {
+   "name": "_ZN2at4cuda17kernelHistogram1DIxxxLi1ELi2ELin1ELNS0_23CUDAHistogramMemoryTypeE0EZNS0_21CUDA_tensor_histogramIxxLb0EEEbNS_6TensorES4_S4_xNS_14AccumulateTypeIT0_Lb1EE4typeES8_NS0_13TensorArgTypeES9_S9_EUlxE0_EEvNS0_6detail10TensorInfoIT_T1_EESF_NSC_IKS6_SE_EExS8_S8_SE_T6_",
+   "count": 160,
+   "self_cuda_us": 1568.9140000063926,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native13reduce_kernelILi512ELi1ENS0_8ReduceOpIfNS0_14func_wrapper_tIfZNS0_11sum_functorIfffEclERNS_14TensorIteratorEEUlffE_EEjfLi4ELi4EEEEEvT1_",
+   "count": 704,
+   "self_cuda_us": 1540.422000028193,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native18elementwise_kernelILi128ELi4EZNS0_22gpu_kernel_impl_nocastIZZZNS0_23direct_copy_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE1_clEvENKUlvE10_clEvEUlN3c108BFloat16EE_EEvS4_RKT_EUliE_EEviT1_",
+   "count": 160,
+   "self_cuda_us": 1522.2539999634027,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_5",
+   "count": 532,
+   "self_cuda_us": 1227.7549999654293,
+   "self_cpu_us": 5441.8189999982715,
+   "cpu_total_us": 9146.618999969214
+  },
+  {
+   "name": "triton_poi_fused__to_copy_5",
+   "count": 532,
+   "self_cuda_us": 1227.7549999654293,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::mul",
+   "count": 1384,
+   "self_cuda_us": 1122.3940000161529,
+   "self_cpu_us": 30269.65400002894,
+   "cpu_total_us": 293301.208000008
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I63cutlass_80_tensorop_bf16_s16816gemm_bf16_256x128_32x3_nn_align2EEvNT_6ParamsE",
+   "count": 128,
+   "self_cuda_us": 1066.081999991089,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_arange_0",
+   "count": 532,
+   "self_cuda_us": 1053.35300004296,
+   "self_cpu_us": 5761.766999972984,
+   "cpu_total_us": 11180.366999983788
+  },
+  {
+   "name": "triton_poi_fused_arange_0",
+   "count": 532,
+   "self_cuda_us": 1053.35300004296,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_foreach_mul_",
+   "count": 1,
+   "self_cuda_us": 1034.1519999951124,
+   "self_cpu_us": 52.80300000309944,
+   "cpu_total_us": 117.10300000011921
+  },
+  {
+   "name": "_ZN2at6native63_GLOBAL__N__305b55ac_30_ForeachBinaryOpScalarTensor_cu_64fe0ca525multi_tensor_apply_kernelINS1_18TensorListMetadataILi1EEENS1_27BinaryOpScalarTensorFunctorIfLi1ELi1ELi0EEEJSt10multipliesIfEPffEEEvT_T0_DpT1_",
+   "count": 6,
+   "self_cuda_us": 1034.1519999951124,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::embedding_dense_backward",
+   "count": 16,
+   "self_cuda_us": 1024.4539999850094,
+   "self_cpu_us": 5355.028999976814,
+   "cpu_total_us": 24747.903000000864
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi2ENS0_11FillFunctorIxEESt5arrayIPcLy1EELb0EEEviT0_T1_",
+   "count": 833,
+   "self_cuda_us": 916.424000066705,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN7cutlass7Kernel2I50cutlass_80_tensorop_s1688gemm_64x64_32x6_nt_align1EEvNT_6ParamsE",
+   "count": 32,
+   "self_cuda_us": 908.1319999918342,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::div",
+   "count": 780,
+   "self_cuda_us": 900.7729999981821,
+   "self_cpu_us": 11545.295999969589,
+   "cpu_total_us": 75388.92399995157
+  },
+  {
+   "name": "triton_per_fused_slice_sum_view_0",
+   "count": 440,
+   "self_cuda_us": 879.1079999431968,
+   "self_cpu_us": 4260.1639999859035,
+   "cpu_total_us": 7561.164000023156
+  },
+  {
+   "name": "triton_per_fused_slice_sum_view_0",
+   "count": 440,
+   "self_cuda_us": 879.1079999431968,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN14at_cuda_detail3cub30DeviceRadixSortHistogramKernelINS0_21DeviceRadixSortPolicyIxN2at4cuda3cub6detail10OpaqueTypeILi8EEEyE9Policy900ELb0ExyNS0_6detail21identity_decomposer_tEEEvPT2_PKT1_SD_iiT3_",
+   "count": 336,
+   "self_cuda_us": 877.6390000171959,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_per_fused_mul_sum_1",
+   "count": 656,
+   "self_cuda_us": 854.401000039652,
+   "self_cpu_us": 5976.9490000177175,
+   "cpu_total_us": 10237.449000051245
+  },
+  {
+   "name": "triton_per_fused_mul_sum_1",
+   "count": 656,
+   "self_cuda_us": 854.401000039652,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4EZNS0_21compare_scalar_kernelIxEEvRNS_18TensorIteratorBaseENS0_50_GLOBAL__N__2ac0fdad_17_CompareKernels_cu_8f1b29aa6OpTypeET_EUlxE_St5arrayIPcLy2EELb0EEEviT0_T1_",
+   "count": 640,
+   "self_cuda_us": 842.6690000034869,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_unsqueeze_view_9",
+   "count": 532,
+   "self_cuda_us": 753.6610000096262,
+   "self_cpu_us": 5556.9559999872,
+   "cpu_total_us": 9727.956000007689
+  },
+  {
+   "name": "triton_poi_fused__to_copy_unsqueeze_view_9",
+   "count": 532,
+   "self_cuda_us": 753.6610000096262,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_assert_async",
+   "count": 754,
+   "self_cuda_us": 715.1119999028742,
+   "self_cpu_us": 3048.7439999785274,
+   "cpu_total_us": 25772.126000021584
+  },
+  {
+   "name": "_ZN2at6native25_assert_async_cuda_kernelIbEEvPKT_NS0_3MsgE",
+   "count": 640,
+   "self_cuda_us": 715.1119999028742,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::remainder",
+   "count": 320,
+   "self_cuda_us": 616.9910000413656,
+   "self_cpu_us": 4186.850999969989,
+   "cpu_total_us": 6111.950999964029
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi2ENS0_13BUnaryFunctorIxxxZZZNS0_21remainder_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE_clEvENKUlvE2_clEvEUlxxE_EESt5arrayIPcLy2EELb0EEEviT0_T1_",
+   "count": 320,
+   "self_cuda_us": 616.9910000413656,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_scatter_1",
+   "count": 340,
+   "self_cuda_us": 597.3150000050664,
+   "self_cpu_us": 3854.975000087172,
+   "cpu_total_us": 6743.7750000581145
+  },
+  {
+   "name": "triton_poi_fused_new_zeros_scatter_1",
+   "count": 340,
+   "self_cuda_us": 597.3150000050664,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_2",
+   "count": 320,
+   "self_cuda_us": 595.8089999719523,
+   "self_cpu_us": 3441.545000062324,
+   "cpu_total_us": 5746.245000068564
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_2",
+   "count": 320,
+   "self_cuda_us": 595.8089999719523,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::div_",
+   "count": 320,
+   "self_cuda_us": 586.6589999943972,
+   "self_cpu_us": 3238.527000043541,
+   "cpu_total_us": 5610.827000014484
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi2ENS0_13BUnaryFunctorIxxxZZZNS0_15binary_internal21div_trunc_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE_clEvENKUlvE2_clEvEUlxxE_EESt5arrayIPcLy2EELb0EEEviT0_T1_",
+   "count": 320,
+   "self_cuda_us": 586.6589999943972,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "_ZN2at6native13reduce_kernelILi256ELi2ENS0_8ReduceOpIfNS0_7MeanOpsIffffEEjfLi4ELi4EEEEEvT1_",
+   "count": 64,
+   "self_cuda_us": 586.3719999883324,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused_any_bitwise_or_eq_slice_unsqueeze_zeros_0",
+   "count": 480,
+   "self_cuda_us": 570.1180000118911,
+   "self_cpu_us": 6101.372999925166,
+   "cpu_total_us": 11077.072999961674
+  },
+  {
+   "name": "triton_poi_fused_any_bitwise_or_eq_slice_unsqueeze_zeros_0",
+   "count": 480,
+   "self_cuda_us": 570.1180000118911,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::_foreach_norm",
+   "count": 1,
+   "self_cuda_us": 552.2919999994338,
+   "self_cpu_us": 392.41200000047684,
+   "cpu_total_us": 527.5130000002682
+  },
+  {
+   "name": "_ZN2at6native51_GLOBAL__N__127a1cc8_18_ForeachReduceOp_cu_b83ec48c25multi_tensor_apply_kernelINS1_18TensorListMetadataILi1EEENS0_13LpNormFunctorIfLNS0_8NormTypeE2EfLi1ELi1ELi0EEEJPfiEEEvT_T0_DpT1_",
+   "count": 6,
+   "self_cuda_us": 550.1480000019073,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::sqrt",
+   "count": 320,
+   "self_cuda_us": 496.55599996447563,
+   "self_cpu_us": 3323.165000014007,
+   "cpu_total_us": 6721.264999995008
+  },
+  {
+   "name": "_ZN2at6native29vectorized_elementwise_kernelILi4EZZZNS0_16sqrt_kernel_cudaERNS_18TensorIteratorBaseEENKUlvE0_clEvENKUlvE0_clEvEUlfE_St5arrayIPcLy2EELb0EEEviT0_T1_",
+   "count": 320,
+   "self_cuda_us": 496.55599996447563,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_red_fused_mul_slice_slice_backward_sum_view_1",
+   "count": 16,
+   "self_cuda_us": 474.5650000013411,
+   "self_cpu_us": 214.40899998694658,
+   "cpu_total_us": 343.0089999958873
+  },
+  {
+   "name": "triton_red_fused_mul_slice_slice_backward_sum_view_1",
+   "count": 16,
+   "self_cuda_us": 474.5650000013411,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_3",
+   "count": 340,
+   "self_cuda_us": 471.6179999932647,
+   "self_cpu_us": 3230.3179999925196,
+   "cpu_total_us": 5362.517999999225
+  },
+  {
+   "name": "triton_poi_fused__to_copy_t_3",
+   "count": 340,
+   "self_cuda_us": 471.6179999932647,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  },
+  {
+   "name": "aten::lt",
+   "count": 384,
+   "self_cuda_us": 448.3979999907315,
+   "self_cpu_us": 5019.283000030555,
+   "cpu_total_us": 26293.14899999369
+  },
+  {
+   "name": "triton_per_fused_add_div_expand_mul_pow_slice_slice_bafec6a4_3",
+   "count": 16,
+   "self_cuda_us": 438.562000002712,
+   "self_cpu_us": 222.30799999833107,
+   "cpu_total_us": 362.6080000028014
+  },
+  {
+   "name": "triton_per_fused_add_div_expand_mul_pow_slice_slice_bafec6a4_3",
+   "count": 16,
+   "self_cuda_us": 438.562000002712,
+   "self_cpu_us": 0,
+   "cpu_total_us": 0
+  }
+ ]
+}

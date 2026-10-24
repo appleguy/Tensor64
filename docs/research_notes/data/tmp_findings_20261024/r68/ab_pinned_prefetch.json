@@ -1,0 +1,3705 @@
+{
+  "state": "completed",
+  "commit": "b5a8f05ec27453620e007537756017319572764a",
+  "dirty": false,
+  "preset": {
+    "name": "conservative",
+    "flags": [
+      "defer_telemetry",
+      "fused_ce_chunked",
+      "pinned_prefetch"
+    ],
+    "compile": "model",
+    "batch": [
+      32,
+      256,
+      16
+    ],
+    "qat_start_frac": 0.85,
+    "status": "Common H6 flag set, independent of MoE/Engram presence; requires 100-step finite loss parity at 1e-3 relative",
+    "pair_policy": "Choose and record the same flag set before BOTH paired arms start. Control U-dense/A2 s1997 dense remain no-flag."
+  },
+  "started_pacific": "2026-10-24T02:03:23.280907-07:00",
+  "evidence": "synthetic-host-training",
+  "loss_gate": {
+    "atol": 0.0,
+    "rtol": 0.001,
+    "required_measured_steps": 100
+  },
+  "numeric_flags": [],
+  "loss_gate_role": "required exact-math gate",
+  "scientific_pair_plan": null,
+  "flags_selected_before_launch": [
+    "pinned_prefetch"
+  ],
+  "arms": {
+    "baseline": {
+      "state": "completed",
+      "job": {
+        "arm": "baseline",
+        "flags": [],
+        "arch": {
+          "vocab_size": 8192,
+          "d_model": 512,
+          "n_heads": 8,
+          "n_kv_heads": 2,
+          "head_dim": 64,
+          "max_seq_len": 512,
+          "n_groups": 5,
+          "loops": 2,
+          "loops_per_group": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "n_physical_layers": 2,
+          "shared_ffn_hidden": 704,
+          "use_moe": true,
+          "num_experts": 10,
+          "expert_ffn_hidden": 640,
+          "top_k": 1,
+          "capacity_factor": 2.0,
+          "route_mode": "per_layer",
+          "moe_route_source": "prev_token_early",
+          "moe_telemetry": true,
+          "moe_top1_raw_gate": true,
+          "kv_share_loops": true,
+          "core_resident": false,
+          "use_engram": false,
+          "engram_after_step": 0,
+          "engram_v2": {
+            "d_head": 64,
+            "heads": 4,
+            "orders": [
+              2,
+              3
+            ],
+            "rows": [
+              1179648,
+              1966080
+            ],
+            "seed": 0,
+            "table_bits": 4
+          }
+        },
+        "device": "cuda:0",
+        "seed": 1997,
+        "steps": 100,
+        "warmup": 2,
+        "batch_size": 32,
+        "seq_len": 256,
+        "grad_accum": 16,
+        "qat_start_frac": 0.85,
+        "compile": "model",
+        "lr": 0.002,
+        "log_every": 10,
+        "cpu_threads": 2,
+        "result": "F:\\Tensor64\\runs\\opt_ab_20261023\\g0_flag_pinned_prefetch_arms\\baseline.json"
+      },
+      "rows": [
+        {
+          "step": 1,
+          "warmup": true,
+          "nll": 9.112287521362305,
+          "loss": 9.130546569824219,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 19.778263100073673,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 15016198144
+        },
+        {
+          "step": 2,
+          "warmup": true,
+          "nll": 9.114869117736816,
+          "loss": 9.140689849853516,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1611949999351054,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20248615936
+        },
+        {
+          "step": 3,
+          "warmup": false,
+          "nll": 9.126204490661621,
+          "loss": 9.15516471862793,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1733591000083834,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 4,
+          "warmup": false,
+          "nll": 9.097036361694336,
+          "loss": 9.12441635131836,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.20834739995189,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 5,
+          "warmup": false,
+          "nll": 9.056661605834961,
+          "loss": 9.082060813903809,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1796328999334946,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 6,
+          "warmup": false,
+          "nll": 9.076455116271973,
+          "loss": 9.104814529418945,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2063124999403954,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 7,
+          "warmup": false,
+          "nll": 9.233449935913086,
+          "loss": 9.261417388916016,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.190820400021039,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 8,
+          "warmup": false,
+          "nll": 9.081043243408203,
+          "loss": 9.111139297485352,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.184033599914983,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 9,
+          "warmup": false,
+          "nll": 9.098179817199707,
+          "loss": 9.132513046264648,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1893986999057233,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 10,
+          "warmup": false,
+          "nll": 9.079745292663574,
+          "loss": 9.114338874816895,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.185209200019017,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 11,
+          "warmup": false,
+          "nll": 9.055221557617188,
+          "loss": 9.093546867370605,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.184416300035082,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 12,
+          "warmup": false,
+          "nll": 9.053934097290039,
+          "loss": 9.094342231750488,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1889722999185324,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 13,
+          "warmup": false,
+          "nll": 9.063709259033203,
+          "loss": 9.100723266601562,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.197533700033091,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 14,
+          "warmup": false,
+          "nll": 9.059279441833496,
+          "loss": 9.097243309020996,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1933534999843687,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 15,
+          "warmup": false,
+          "nll": 9.05560302734375,
+          "loss": 9.090310096740723,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.178509099991061,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 16,
+          "warmup": false,
+          "nll": 9.054673194885254,
+          "loss": 9.087637901306152,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.218700999976136,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 17,
+          "warmup": false,
+          "nll": 9.047739028930664,
+          "loss": 9.079315185546875,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.21721119992435,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 18,
+          "warmup": false,
+          "nll": 9.04358959197998,
+          "loss": 9.076172828674316,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.19040900003165,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 19,
+          "warmup": false,
+          "nll": 9.041393280029297,
+          "loss": 9.07257080078125,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2189020999940112,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 20,
+          "warmup": false,
+          "nll": 9.039586067199707,
+          "loss": 9.069334983825684,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2009688999969512,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 21,
+          "warmup": false,
+          "nll": 9.041157722473145,
+          "loss": 9.07009506225586,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.199563599890098,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 22,
+          "warmup": false,
+          "nll": 9.041702270507812,
+          "loss": 9.07070541381836,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2176685000304133,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 23,
+          "warmup": false,
+          "nll": 9.040639877319336,
+          "loss": 9.068412780761719,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1772756000282243,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 24,
+          "warmup": false,
+          "nll": 9.040816307067871,
+          "loss": 9.068126678466797,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.187568699941039,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 25,
+          "warmup": false,
+          "nll": 9.038470268249512,
+          "loss": 9.064571380615234,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1821100000524893,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 26,
+          "warmup": false,
+          "nll": 9.03848648071289,
+          "loss": 9.064781188964844,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.192394300014712,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 27,
+          "warmup": false,
+          "nll": 9.034332275390625,
+          "loss": 9.05942153930664,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1834508000174537,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 28,
+          "warmup": false,
+          "nll": 9.036248207092285,
+          "loss": 9.061117172241211,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2124062000075355,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 29,
+          "warmup": false,
+          "nll": 9.034079551696777,
+          "loss": 9.057928085327148,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1388949000975117,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 30,
+          "warmup": false,
+          "nll": 9.034506797790527,
+          "loss": 9.058429718017578,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.175453999894671,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 31,
+          "warmup": false,
+          "nll": 9.033984184265137,
+          "loss": 9.058541297912598,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2107477999525145,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 32,
+          "warmup": false,
+          "nll": 9.032846450805664,
+          "loss": 9.055974006652832,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2008893999736756,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 33,
+          "warmup": false,
+          "nll": 9.032430648803711,
+          "loss": 9.056429862976074,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2175141000188887,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 34,
+          "warmup": false,
+          "nll": 9.031964302062988,
+          "loss": 9.054600715637207,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1955360000720248,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 35,
+          "warmup": false,
+          "nll": 9.031320571899414,
+          "loss": 9.053476333618164,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1947904999833554,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 36,
+          "warmup": false,
+          "nll": 9.031413078308105,
+          "loss": 9.053499221801758,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2154985999222845,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 37,
+          "warmup": false,
+          "nll": 9.030275344848633,
+          "loss": 9.051473617553711,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1421436000382528,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 38,
+          "warmup": false,
+          "nll": 9.030742645263672,
+          "loss": 9.051437377929688,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2246687000151724,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 39,
+          "warmup": false,
+          "nll": 9.030084609985352,
+          "loss": 9.05073356628418,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.171991999959573,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 40,
+          "warmup": false,
+          "nll": 9.030993461608887,
+          "loss": 9.051421165466309,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.218820200068876,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 41,
+          "warmup": false,
+          "nll": 9.031091690063477,
+          "loss": 9.05172061920166,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1904797999886796,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 42,
+          "warmup": false,
+          "nll": 9.030094146728516,
+          "loss": 9.049912452697754,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1776392000028864,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 43,
+          "warmup": false,
+          "nll": 9.030081748962402,
+          "loss": 9.049813270568848,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2049630000256,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 44,
+          "warmup": false,
+          "nll": 9.029573440551758,
+          "loss": 9.048920631408691,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.188276599976234,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 45,
+          "warmup": false,
+          "nll": 9.029318809509277,
+          "loss": 9.048535346984863,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1744050999404863,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 46,
+          "warmup": false,
+          "nll": 9.028685569763184,
+          "loss": 9.047545433044434,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.223254599957727,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 47,
+          "warmup": false,
+          "nll": 9.02942180633545,
+          "loss": 9.04809284210205,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1830521000083536,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 48,
+          "warmup": false,
+          "nll": 9.02942180633545,
+          "loss": 9.047142028808594,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1747532999143004,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 49,
+          "warmup": false,
+          "nll": 9.02766227722168,
+          "loss": 9.045734405517578,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.170196200022474,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 50,
+          "warmup": false,
+          "nll": 9.0280179977417,
+          "loss": 9.045445442199707,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.215378800057806,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 51,
+          "warmup": false,
+          "nll": 9.026599884033203,
+          "loss": 9.0432767868042,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1576050999574363,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 52,
+          "warmup": false,
+          "nll": 9.02648639678955,
+          "loss": 9.04367733001709,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1941977000096813,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 53,
+          "warmup": false,
+          "nll": 9.026206016540527,
+          "loss": 9.042909622192383,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1258944999426603,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 54,
+          "warmup": false,
+          "nll": 9.025653839111328,
+          "loss": 9.04317569732666,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.178268300020136,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 55,
+          "warmup": false,
+          "nll": 9.02664852142334,
+          "loss": 9.044340133666992,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1889108999166638,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 56,
+          "warmup": false,
+          "nll": 9.026338577270508,
+          "loss": 9.043569564819336,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.174745599972084,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 57,
+          "warmup": false,
+          "nll": 9.026543617248535,
+          "loss": 9.04379940032959,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2072843000059947,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 58,
+          "warmup": false,
+          "nll": 9.027173042297363,
+          "loss": 9.044099807739258,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.153227899922058,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 59,
+          "warmup": false,
+          "nll": 9.026537895202637,
+          "loss": 9.043351173400879,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1807418999960646,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 60,
+          "warmup": false,
+          "nll": 9.027573585510254,
+          "loss": 9.044713973999023,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1944210999645293,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 61,
+          "warmup": false,
+          "nll": 9.027719497680664,
+          "loss": 9.045114517211914,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1994374999776483,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 62,
+          "warmup": false,
+          "nll": 9.027297973632812,
+          "loss": 9.044927597045898,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2334767000284046,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 63,
+          "warmup": false,
+          "nll": 9.025192260742188,
+          "loss": 9.042380332946777,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2336945000570267,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 64,
+          "warmup": false,
+          "nll": 9.024874687194824,
+          "loss": 9.042351722717285,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1862495999084786,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 65,
+          "warmup": false,
+          "nll": 9.024706840515137,
+          "loss": 9.04158878326416,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1676574000157416,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 66,
+          "warmup": false,
+          "nll": 9.023175239562988,
+          "loss": 9.041250228881836,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.175610800040886,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 67,
+          "warmup": false,
+          "nll": 9.024480819702148,
+          "loss": 9.04157829284668,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.189836799982004,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 68,
+          "warmup": false,
+          "nll": 9.025871276855469,
+          "loss": 9.043129920959473,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1711403999943286,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 69,
+          "warmup": false,
+          "nll": 9.024158477783203,
+          "loss": 9.041861534118652,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.189755600062199,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 70,
+          "warmup": false,
+          "nll": 9.023738861083984,
+          "loss": 9.041257858276367,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2205120000289753,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 71,
+          "warmup": false,
+          "nll": 9.023649215698242,
+          "loss": 9.04069709777832,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1719598000636324,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 72,
+          "warmup": false,
+          "nll": 9.02333927154541,
+          "loss": 9.040287971496582,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.186635300051421,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 73,
+          "warmup": false,
+          "nll": 9.024646759033203,
+          "loss": 9.04188060760498,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1916288000065833,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 74,
+          "warmup": false,
+          "nll": 9.025432586669922,
+          "loss": 9.042061805725098,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1594766998896375,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 75,
+          "warmup": false,
+          "nll": 9.02361011505127,
+          "loss": 9.040611267089844,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.190864500007592,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 76,
+          "warmup": false,
+          "nll": 9.023458480834961,
+          "loss": 9.040397644042969,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1607568999752402,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 77,
+          "warmup": false,
+          "nll": 9.023444175720215,
+          "loss": 9.04109001159668,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1780732000479475,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 78,
+          "warmup": false,
+          "nll": 9.023653030395508,
+          "loss": 9.041131019592285,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2394485999830067,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 79,
+          "warmup": false,
+          "nll": 9.022985458374023,
+          "loss": 9.040132522583008,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1952786999754608,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 80,
+          "warmup": false,
+          "nll": 9.022917747497559,
+          "loss": 9.03950023651123,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.175576900015585,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 81,
+          "warmup": false,
+          "nll": 9.021998405456543,
+          "loss": 9.037872314453125,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.211873700027354,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 82,
+          "warmup": false,
+          "nll": 9.024149894714355,
+          "loss": 9.040716171264648,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1599381000269204,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 83,
+          "warmup": false,
+          "nll": 9.022683143615723,
+          "loss": 9.039008140563965,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2174680000171065,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 84,
+          "warmup": false,
+          "nll": 9.022900581359863,
+          "loss": 9.03968620300293,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.209203500067815,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 85,
+          "warmup": false,
+          "nll": 9.023001670837402,
+          "loss": 9.03911018371582,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1760063999099657,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 86,
+          "warmup": false,
+          "nll": 9.02277946472168,
+          "loss": 9.039220809936523,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.18982029997278,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 87,
+          "warmup": false,
+          "nll": 9.022909164428711,
+          "loss": 9.038168907165527,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.143299199989997,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253853184
+        },
+        {
+          "step": 88,
+          "warmup": false,
+          "nll": 9.024354934692383,
+          "loss": 9.039575576782227,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 14.270695900078863,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260393472
+        },
+        {
+          "step": 89,
+          "warmup": false,
+          "nll": 9.023575782775879,
+          "loss": 9.038875579833984,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.22290689998772,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260393472
+        },
+        {
+          "step": 90,
+          "warmup": false,
+          "nll": 9.023762702941895,
+          "loss": 9.03986930847168,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.237871599965729,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 91,
+          "warmup": false,
+          "nll": 9.022591590881348,
+          "loss": 9.038505554199219,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2022598000476137,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 92,
+          "warmup": false,
+          "nll": 9.023347854614258,
+          "loss": 9.039159774780273,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.20330430008471,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 93,
+          "warmup": false,
+          "nll": 9.023371696472168,
+          "loss": 9.039850234985352,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.232970600016415,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 94,
+          "warmup": false,
+          "nll": 9.021984100341797,
+          "loss": 9.03746223449707,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2206913999980316,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 95,
+          "warmup": false,
+          "nll": 9.023693084716797,
+          "loss": 9.039002418518066,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2286492000566795,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 96,
+          "warmup": false,
+          "nll": 9.024077415466309,
+          "loss": 9.03943157196045,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.215446799993515,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 97,
+          "warmup": false,
+          "nll": 9.022822380065918,
+          "loss": 9.038640975952148,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.217365000047721,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 98,
+          "warmup": false,
+          "nll": 9.022969245910645,
+          "loss": 9.038432121276855,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2718833000399172,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 99,
+          "warmup": false,
+          "nll": 9.02287483215332,
+          "loss": 9.037945747375488,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2111953999847174,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 100,
+          "warmup": false,
+          "nll": 9.02275276184082,
+          "loss": 9.038290977478027,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2534804000752047,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 101,
+          "warmup": false,
+          "nll": 9.022310256958008,
+          "loss": 9.0380859375,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.223329499945976,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        },
+        {
+          "step": 102,
+          "warmup": false,
+          "nll": 9.023679733276367,
+          "loss": 9.03915023803711,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1993009001016617,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260600320
+        }
+      ],
+      "torch": "2.14.1+cu126",
+      "stack": {
+        "torch": "2.14.1+cu126",
+        "triton": "3.8.0.post29",
+        "python": "3.12.9",
+        "compile": "model",
+        "compile_mode": "max-autotune-no-cudagraphs",
+        "precision": "bf16-autocast",
+        "optimizer": "AdamW"
+      },
+      "flags": [],
+      "seed": 1997,
+      "data_hash": "d8ecdccf6f095f76f64ce8fd70e2726fe31d3dc8ad99f076c341f7b159f167f4",
+      "data_hash_scope": "ordered synthetic x/y/left little-endian int64 bytes, including warmup; hashing included in intervals",
+      "cuda_runtime": "12.6",
+      "device_name": "NVIDIA GeForce RTX 4090",
+      "capabilities": {
+        "triton": true,
+        "sdpa_gqa_api": true,
+        "grouped_mm_api": true
+      },
+      "marginal_intervals": [
+        {
+          "first_step": 3,
+          "last_step": 12,
+          "interval_seconds": 21.89050239964854,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59876.19544177497
+        },
+        {
+          "first_step": 13,
+          "last_step": 22,
+          "interval_seconds": 22.03282059985213,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59489.43277869728
+        },
+        {
+          "first_step": 23,
+          "last_step": 32,
+          "interval_seconds": 21.861191699979827,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59956.475291381736
+        },
+        {
+          "first_step": 33,
+          "last_step": 42,
+          "interval_seconds": 21.949082700069994,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59716.39079002697
+        },
+        {
+          "first_step": 43,
+          "last_step": 52,
+          "interval_seconds": 21.8860824998701,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59888.28745426595
+        },
+        {
+          "first_step": 53,
+          "last_step": 62,
+          "interval_seconds": 21.836408699746244,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60024.52225650235
+        },
+        {
+          "first_step": 63,
+          "last_step": 72,
+          "interval_seconds": 21.893052200204693,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59869.22188893083
+        },
+        {
+          "first_step": 73,
+          "last_step": 82,
+          "interval_seconds": 21.862916099955328,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59951.7463273199
+        },
+        {
+          "first_step": 83,
+          "last_step": 92,
+          "interval_seconds": 34.0728359001223,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 38468.18045442749
+        },
+        {
+          "first_step": 93,
+          "last_step": 102,
+          "interval_seconds": 22.27431250025984,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 58844.464895817095
+        }
+      ],
+      "peak_memory_bytes": 20260600320,
+      "model_parameters": 925781504,
+      "arch": {
+        "vocab_size": 8192,
+        "d_model": 512,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "head_dim": 64,
+        "max_seq_len": 512,
+        "rope_base": 10000.0,
+        "rms_norm_eps": 1e-06,
+        "n_physical_layers": 2,
+        "loops": 2,
+        "shared_ffn_hidden": 704,
+        "num_experts": 10,
+        "expert_ffn_hidden": 640,
+        "top_k": 1,
+        "capacity_factor": 2.0,
+        "engram_slots": 524287,
+        "engram_dim": 256,
+        "engram_after_step": 0,
+        "use_moe": true,
+        "use_engram": false,
+        "core_resident": false,
+        "n_groups": 5,
+        "route_mode": "per_layer",
+        "kv_share_loops": true,
+        "train_loops_min": 0,
+        "train_loops_mean": 0.0,
+        "loops_train_range": null,
+        "loops_train_dist": "uniform",
+        "loop_inject": false,
+        "loops_per_group": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "head_rank": null,
+        "engram_v2": {
+          "d_head": 64,
+          "heads": 4,
+          "orders": [
+            2,
+            3
+          ],
+          "rows": [
+            1179648,
+            1966080
+          ],
+          "seed": 0,
+          "table_bits": 4
+        },
+        "moe_route_source": "prev_token_early",
+        "moe_route_detach": true,
+        "moe_prev_passes": 3,
+        "moe_telemetry": true,
+        "moe_top1_raw_gate": true,
+        "moe_top1_st_gate": false,
+        "attn_headwise_gate": false
+      },
+      "recipe": {
+        "arch": {
+          "vocab_size": 8192,
+          "d_model": 512,
+          "n_heads": 8,
+          "n_kv_heads": 2,
+          "head_dim": 64,
+          "max_seq_len": 512,
+          "rope_base": 10000.0,
+          "rms_norm_eps": 1e-06,
+          "n_physical_layers": 2,
+          "loops": 2,
+          "shared_ffn_hidden": 704,
+          "num_experts": 10,
+          "expert_ffn_hidden": 640,
+          "top_k": 1,
+          "capacity_factor": 2.0,
+          "engram_slots": 524287,
+          "engram_dim": 256,
+          "engram_after_step": 0,
+          "use_moe": true,
+          "use_engram": false,
+          "core_resident": false,
+          "n_groups": 5,
+          "route_mode": "per_layer",
+          "kv_share_loops": true,
+          "train_loops_min": 0,
+          "train_loops_mean": 0.0,
+          "loops_train_range": null,
+          "loops_train_dist": "uniform",
+          "loop_inject": false,
+          "loops_per_group": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "head_rank": null,
+          "engram_v2": {
+            "d_head": 64,
+            "heads": 4,
+            "orders": [
+              2,
+              3
+            ],
+            "rows": [
+              1179648,
+              1966080
+            ],
+            "seed": 0,
+            "table_bits": 4
+          },
+          "moe_route_source": "prev_token_early",
+          "moe_route_detach": true,
+          "moe_prev_passes": 3,
+          "moe_telemetry": true,
+          "moe_top1_raw_gate": true,
+          "moe_top1_st_gate": false,
+          "attn_headwise_gate": false
+        },
+        "batch": [
+          32,
+          256,
+          16
+        ],
+        "lr": 0.002,
+        "qat_start_frac": 0.85
+      }
+    },
+    "optimized": {
+      "state": "completed",
+      "job": {
+        "arm": "optimized",
+        "flags": [
+          "pinned_prefetch"
+        ],
+        "arch": {
+          "vocab_size": 8192,
+          "d_model": 512,
+          "n_heads": 8,
+          "n_kv_heads": 2,
+          "head_dim": 64,
+          "max_seq_len": 512,
+          "n_groups": 5,
+          "loops": 2,
+          "loops_per_group": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "n_physical_layers": 2,
+          "shared_ffn_hidden": 704,
+          "use_moe": true,
+          "num_experts": 10,
+          "expert_ffn_hidden": 640,
+          "top_k": 1,
+          "capacity_factor": 2.0,
+          "route_mode": "per_layer",
+          "moe_route_source": "prev_token_early",
+          "moe_telemetry": true,
+          "moe_top1_raw_gate": true,
+          "kv_share_loops": true,
+          "core_resident": false,
+          "use_engram": false,
+          "engram_after_step": 0,
+          "engram_v2": {
+            "d_head": 64,
+            "heads": 4,
+            "orders": [
+              2,
+              3
+            ],
+            "rows": [
+              1179648,
+              1966080
+            ],
+            "seed": 0,
+            "table_bits": 4
+          }
+        },
+        "device": "cuda:0",
+        "seed": 1997,
+        "steps": 100,
+        "warmup": 2,
+        "batch_size": 32,
+        "seq_len": 256,
+        "grad_accum": 16,
+        "qat_start_frac": 0.85,
+        "compile": "model",
+        "lr": 0.002,
+        "log_every": 10,
+        "cpu_threads": 2,
+        "result": "F:\\Tensor64\\runs\\opt_ab_20261023\\g0_flag_pinned_prefetch_arms\\optimized.json"
+      },
+      "rows": [
+        {
+          "step": 1,
+          "warmup": true,
+          "nll": 9.112287521362305,
+          "loss": 9.130546569824219,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 19.727090199943632,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 15016198144
+        },
+        {
+          "step": 2,
+          "warmup": true,
+          "nll": 9.114869117736816,
+          "loss": 9.140689849853516,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1244268999435008,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20248747520
+        },
+        {
+          "step": 3,
+          "warmup": false,
+          "nll": 9.126205444335938,
+          "loss": 9.155166625976562,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1454560999991372,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 4,
+          "warmup": false,
+          "nll": 9.097036361694336,
+          "loss": 9.124415397644043,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.170613200054504,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 5,
+          "warmup": false,
+          "nll": 9.056662559509277,
+          "loss": 9.082062721252441,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1577880999539047,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 6,
+          "warmup": false,
+          "nll": 9.076379776000977,
+          "loss": 9.104738235473633,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.216714599984698,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 7,
+          "warmup": false,
+          "nll": 9.233299255371094,
+          "loss": 9.261265754699707,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.204348100000061,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 8,
+          "warmup": false,
+          "nll": 9.081048965454102,
+          "loss": 9.11115837097168,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1807474000379443,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 9,
+          "warmup": false,
+          "nll": 9.098254203796387,
+          "loss": 9.13259220123291,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1751195000251755,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 10,
+          "warmup": false,
+          "nll": 9.079649925231934,
+          "loss": 9.114235877990723,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1916820000624284,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 11,
+          "warmup": false,
+          "nll": 9.055159568786621,
+          "loss": 9.093439102172852,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.160414700047113,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 12,
+          "warmup": false,
+          "nll": 9.053977966308594,
+          "loss": 9.094339370727539,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2139387000352144,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 13,
+          "warmup": false,
+          "nll": 9.063714981079102,
+          "loss": 9.101016998291016,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.167877799947746,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 14,
+          "warmup": false,
+          "nll": 9.059228897094727,
+          "loss": 9.097419738769531,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1598048999439925,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 15,
+          "warmup": false,
+          "nll": 9.055429458618164,
+          "loss": 9.090479850769043,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1970217999769375,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 16,
+          "warmup": false,
+          "nll": 9.054737091064453,
+          "loss": 9.087759017944336,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.157948000007309,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 17,
+          "warmup": false,
+          "nll": 9.047792434692383,
+          "loss": 9.079425811767578,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.16417859995272,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 18,
+          "warmup": false,
+          "nll": 9.043598175048828,
+          "loss": 9.076417922973633,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1964686999563128,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 19,
+          "warmup": false,
+          "nll": 9.04143238067627,
+          "loss": 9.07290267944336,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1596125999931246,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 20,
+          "warmup": false,
+          "nll": 9.039544105529785,
+          "loss": 9.069972038269043,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1486350999912247,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 21,
+          "warmup": false,
+          "nll": 9.04110336303711,
+          "loss": 9.070985794067383,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1569329999620095,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 22,
+          "warmup": false,
+          "nll": 9.041563987731934,
+          "loss": 9.070327758789062,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.193208400043659,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 23,
+          "warmup": false,
+          "nll": 9.040596008300781,
+          "loss": 9.069353103637695,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.194354400038719,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 24,
+          "warmup": false,
+          "nll": 9.038688659667969,
+          "loss": 9.066232681274414,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.167877099942416,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 25,
+          "warmup": false,
+          "nll": 9.037612915039062,
+          "loss": 9.064506530761719,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.153866699896753,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 26,
+          "warmup": false,
+          "nll": 9.03805923461914,
+          "loss": 9.065234184265137,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1579766999930143,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 27,
+          "warmup": false,
+          "nll": 9.033661842346191,
+          "loss": 9.060770034790039,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.155388099956326,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 28,
+          "warmup": false,
+          "nll": 9.036822319030762,
+          "loss": 9.062686920166016,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1717042999807745,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 29,
+          "warmup": false,
+          "nll": 9.034245491027832,
+          "loss": 9.060405731201172,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.169758400064893,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 30,
+          "warmup": false,
+          "nll": 9.035165786743164,
+          "loss": 9.060330390930176,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.164205400040373,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 31,
+          "warmup": false,
+          "nll": 9.034056663513184,
+          "loss": 9.059521675109863,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1541901999153197,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 32,
+          "warmup": false,
+          "nll": 9.033025741577148,
+          "loss": 9.05739974975586,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.183463399996981,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 33,
+          "warmup": false,
+          "nll": 9.03254508972168,
+          "loss": 9.05555534362793,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1803921000100672,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 34,
+          "warmup": false,
+          "nll": 9.031736373901367,
+          "loss": 9.054201126098633,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.174204900045879,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 35,
+          "warmup": false,
+          "nll": 9.03117847442627,
+          "loss": 9.053245544433594,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.173165899934247,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 36,
+          "warmup": false,
+          "nll": 9.03116512298584,
+          "loss": 9.054168701171875,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1808120000641793,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 37,
+          "warmup": false,
+          "nll": 9.030344009399414,
+          "loss": 9.052518844604492,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.165917700040154,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 38,
+          "warmup": false,
+          "nll": 9.03089427947998,
+          "loss": 9.053396224975586,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.160788999986835,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 39,
+          "warmup": false,
+          "nll": 9.030769348144531,
+          "loss": 9.053115844726562,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1590963000198826,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 40,
+          "warmup": false,
+          "nll": 9.030728340148926,
+          "loss": 9.052755355834961,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1656165999593213,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 41,
+          "warmup": false,
+          "nll": 9.030824661254883,
+          "loss": 9.052221298217773,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1290868000360206,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 42,
+          "warmup": false,
+          "nll": 9.030477523803711,
+          "loss": 9.051678657531738,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.170716500026174,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 43,
+          "warmup": false,
+          "nll": 9.030806541442871,
+          "loss": 9.051997184753418,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.174090100103058,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 44,
+          "warmup": false,
+          "nll": 9.02989673614502,
+          "loss": 9.051082611083984,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.156746400054544,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 45,
+          "warmup": false,
+          "nll": 9.029434204101562,
+          "loss": 9.050305366516113,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.159270599950105,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 46,
+          "warmup": false,
+          "nll": 9.02841567993164,
+          "loss": 9.049694061279297,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.162749100010842,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 47,
+          "warmup": false,
+          "nll": 9.030145645141602,
+          "loss": 9.051623344421387,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.158052199985832,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 48,
+          "warmup": false,
+          "nll": 9.02963638305664,
+          "loss": 9.050281524658203,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1728321000700817,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 49,
+          "warmup": false,
+          "nll": 9.028066635131836,
+          "loss": 9.0476655960083,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1784848000388592,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 50,
+          "warmup": false,
+          "nll": 9.028732299804688,
+          "loss": 9.048263549804688,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.152530499966815,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 51,
+          "warmup": false,
+          "nll": 9.026413917541504,
+          "loss": 9.045557022094727,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1857634000480175,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 52,
+          "warmup": false,
+          "nll": 9.026483535766602,
+          "loss": 9.046192169189453,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1625629999907687,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 53,
+          "warmup": false,
+          "nll": 9.026183128356934,
+          "loss": 9.046545028686523,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1680321999592707,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 54,
+          "warmup": false,
+          "nll": 9.026103019714355,
+          "loss": 9.046433448791504,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1784410999389365,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 55,
+          "warmup": false,
+          "nll": 9.026390075683594,
+          "loss": 9.046395301818848,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.118873200030066,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 56,
+          "warmup": false,
+          "nll": 9.026973724365234,
+          "loss": 9.046416282653809,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1561622000299394,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 57,
+          "warmup": false,
+          "nll": 9.026022911071777,
+          "loss": 9.044726371765137,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1976087000221014,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 58,
+          "warmup": false,
+          "nll": 9.027117729187012,
+          "loss": 9.045171737670898,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1528249999973923,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 59,
+          "warmup": false,
+          "nll": 9.026599884033203,
+          "loss": 9.043615341186523,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1697520000161603,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 60,
+          "warmup": false,
+          "nll": 9.02731704711914,
+          "loss": 9.04371166229248,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.169621799956076,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 61,
+          "warmup": false,
+          "nll": 9.027325630187988,
+          "loss": 9.044337272644043,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1591551000019535,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 62,
+          "warmup": false,
+          "nll": 9.03050422668457,
+          "loss": 9.047952651977539,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1346263999585062,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 63,
+          "warmup": false,
+          "nll": 9.024901390075684,
+          "loss": 9.041500091552734,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.167370600043796,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 64,
+          "warmup": false,
+          "nll": 9.025431632995605,
+          "loss": 9.041502952575684,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.156561499927193,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 65,
+          "warmup": false,
+          "nll": 9.025066375732422,
+          "loss": 9.04146671295166,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1918262999970466,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 66,
+          "warmup": false,
+          "nll": 9.02331256866455,
+          "loss": 9.039447784423828,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.147777899983339,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 67,
+          "warmup": false,
+          "nll": 9.024643898010254,
+          "loss": 9.040020942687988,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.141698000021279,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 68,
+          "warmup": false,
+          "nll": 9.027234077453613,
+          "loss": 9.043296813964844,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.182082899962552,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 69,
+          "warmup": false,
+          "nll": 9.02429485321045,
+          "loss": 9.039878845214844,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1496861999621615,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 70,
+          "warmup": false,
+          "nll": 9.02405834197998,
+          "loss": 9.040194511413574,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1549654999980703,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 71,
+          "warmup": false,
+          "nll": 9.025038719177246,
+          "loss": 9.041152000427246,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1677767999935895,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 72,
+          "warmup": false,
+          "nll": 9.023509979248047,
+          "loss": 9.039254188537598,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.14306240004953,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 73,
+          "warmup": false,
+          "nll": 9.024030685424805,
+          "loss": 9.04024887084961,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1694526999490336,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 74,
+          "warmup": false,
+          "nll": 9.026152610778809,
+          "loss": 9.042166709899902,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.16182270005811,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 75,
+          "warmup": false,
+          "nll": 9.024144172668457,
+          "loss": 9.04092788696289,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1819658000022173,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 76,
+          "warmup": false,
+          "nll": 9.023383140563965,
+          "loss": 9.039811134338379,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.2439227999420837,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 77,
+          "warmup": false,
+          "nll": 9.023725509643555,
+          "loss": 9.040430068969727,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1841886999318376,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 78,
+          "warmup": false,
+          "nll": 9.024330139160156,
+          "loss": 9.041053771972656,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1756465999642387,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 79,
+          "warmup": false,
+          "nll": 9.022616386413574,
+          "loss": 9.038888931274414,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.137969199917279,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 80,
+          "warmup": false,
+          "nll": 9.023067474365234,
+          "loss": 9.039469718933105,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1711094001075253,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 81,
+          "warmup": false,
+          "nll": 9.022151947021484,
+          "loss": 9.038525581359863,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1602828000904992,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 82,
+          "warmup": false,
+          "nll": 9.024154663085938,
+          "loss": 9.040488243103027,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.185524999978952,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 83,
+          "warmup": false,
+          "nll": 9.022238731384277,
+          "loss": 9.038046836853027,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.156847900012508,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 84,
+          "warmup": false,
+          "nll": 9.02288818359375,
+          "loss": 9.038890838623047,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.204564100014977,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 85,
+          "warmup": false,
+          "nll": 9.02336311340332,
+          "loss": 9.039280891418457,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1589015000499785,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 86,
+          "warmup": false,
+          "nll": 9.022897720336914,
+          "loss": 9.039568901062012,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1824284999165684,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 87,
+          "warmup": false,
+          "nll": 9.023162841796875,
+          "loss": 9.039227485656738,
+          "finite_grad": true,
+          "qat": false,
+          "seconds": 2.1547047999920323,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20253984768
+        },
+        {
+          "step": 88,
+          "warmup": false,
+          "nll": 9.024632453918457,
+          "loss": 9.04112720489502,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 14.610078900004737,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260525056
+        },
+        {
+          "step": 89,
+          "warmup": false,
+          "nll": 9.023536682128906,
+          "loss": 9.039849281311035,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1848354999674484,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260525056
+        },
+        {
+          "step": 90,
+          "warmup": false,
+          "nll": 9.023833274841309,
+          "loss": 9.039375305175781,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2010344000300393,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 91,
+          "warmup": false,
+          "nll": 9.022562980651855,
+          "loss": 9.038089752197266,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1715012000640854,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 92,
+          "warmup": false,
+          "nll": 9.02342414855957,
+          "loss": 9.039063453674316,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2065479999873787,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 93,
+          "warmup": false,
+          "nll": 9.023662567138672,
+          "loss": 9.039749145507812,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.193404300021939,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 94,
+          "warmup": false,
+          "nll": 9.021770477294922,
+          "loss": 9.037970542907715,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.198553499998525,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 95,
+          "warmup": false,
+          "nll": 9.023524284362793,
+          "loss": 9.04013729095459,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1916057999478653,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 96,
+          "warmup": false,
+          "nll": 9.023689270019531,
+          "loss": 9.039794921875,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.179175000055693,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 97,
+          "warmup": false,
+          "nll": 9.02282428741455,
+          "loss": 9.039201736450195,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1832479999866337,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 98,
+          "warmup": false,
+          "nll": 9.022713661193848,
+          "loss": 9.039032936096191,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.159762999974191,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 99,
+          "warmup": false,
+          "nll": 9.022713661193848,
+          "loss": 9.039937019348145,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.193381799967028,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 100,
+          "warmup": false,
+          "nll": 9.02289867401123,
+          "loss": 9.040021896362305,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1990288000088185,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 101,
+          "warmup": false,
+          "nll": 9.022378921508789,
+          "loss": 9.038996696472168,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.2026159999659285,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        },
+        {
+          "step": 102,
+          "warmup": false,
+          "nll": 9.02363395690918,
+          "loss": 9.039846420288086,
+          "finite_grad": true,
+          "qat": true,
+          "seconds": 2.1957181999459863,
+          "interval_tokens": 131072,
+          "peak_memory_bytes": 20260731904
+        }
+      ],
+      "torch": "2.14.1+cu126",
+      "stack": {
+        "torch": "2.14.1+cu126",
+        "triton": "3.8.0.post29",
+        "python": "3.12.9",
+        "compile": "model",
+        "compile_mode": "max-autotune-no-cudagraphs",
+        "precision": "bf16-autocast",
+        "optimizer": "AdamW"
+      },
+      "flags": [
+        "pinned_prefetch"
+      ],
+      "seed": 1997,
+      "data_hash": "d8ecdccf6f095f76f64ce8fd70e2726fe31d3dc8ad99f076c341f7b159f167f4",
+      "data_hash_scope": "ordered synthetic x/y/left little-endian int64 bytes, including warmup; hashing included in intervals",
+      "cuda_runtime": "12.6",
+      "device_name": "NVIDIA GeForce RTX 4090",
+      "capabilities": {
+        "triton": true,
+        "sdpa_gqa_api": true,
+        "grouped_mm_api": true
+      },
+      "marginal_intervals": [
+        {
+          "first_step": 3,
+          "last_step": 12,
+          "interval_seconds": 21.81682240020018,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60078.40995157816
+        },
+        {
+          "first_step": 13,
+          "last_step": 22,
+          "interval_seconds": 21.701688899775036,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60397.14263960291
+        },
+        {
+          "first_step": 23,
+          "last_step": 32,
+          "interval_seconds": 21.67278469982557,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60477.69209881687
+        },
+        {
+          "first_step": 33,
+          "last_step": 42,
+          "interval_seconds": 21.65979780012276,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60513.95364330554
+        },
+        {
+          "first_step": 43,
+          "last_step": 52,
+          "interval_seconds": 21.663082200218923,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60504.778954619585
+        },
+        {
+          "first_step": 53,
+          "last_step": 62,
+          "interval_seconds": 21.605097699910402,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60667.16375022158
+        },
+        {
+          "first_step": 63,
+          "last_step": 72,
+          "interval_seconds": 21.602808099938557,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60673.59363358544
+        },
+        {
+          "first_step": 73,
+          "last_step": 82,
+          "interval_seconds": 21.771885699941777,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 60202.410487737645
+        },
+        {
+          "first_step": 83,
+          "last_step": 92,
+          "interval_seconds": 34.23144480003975,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 38289.94094921982
+        },
+        {
+          "first_step": 93,
+          "last_step": 102,
+          "interval_seconds": 21.89649439987261,
+          "interval_tokens": 1310720,
+          "interval_tok_s": 59859.81025381057
+        }
+      ],
+      "peak_memory_bytes": 20260731904,
+      "model_parameters": 925781504,
+      "arch": {
+        "vocab_size": 8192,
+        "d_model": 512,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "head_dim": 64,
+        "max_seq_len": 512,
+        "rope_base": 10000.0,
+        "rms_norm_eps": 1e-06,
+        "n_physical_layers": 2,
+        "loops": 2,
+        "shared_ffn_hidden": 704,
+        "num_experts": 10,
+        "expert_ffn_hidden": 640,
+        "top_k": 1,
+        "capacity_factor": 2.0,
+        "engram_slots": 524287,
+        "engram_dim": 256,
+        "engram_after_step": 0,
+        "use_moe": true,
+        "use_engram": false,
+        "core_resident": false,
+        "n_groups": 5,
+        "route_mode": "per_layer",
+        "kv_share_loops": true,
+        "train_loops_min": 0,
+        "train_loops_mean": 0.0,
+        "loops_train_range": null,
+        "loops_train_dist": "uniform",
+        "loop_inject": false,
+        "loops_per_group": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "head_rank": null,
+        "engram_v2": {
+          "d_head": 64,
+          "heads": 4,
+          "orders": [
+            2,
+            3
+          ],
+          "rows": [
+            1179648,
+            1966080
+          ],
+          "seed": 0,
+          "table_bits": 4
+        },
+        "moe_route_source": "prev_token_early",
+        "moe_route_detach": true,
+        "moe_prev_passes": 3,
+        "moe_telemetry": true,
+        "moe_top1_raw_gate": true,
+        "moe_top1_st_gate": false,
+        "attn_headwise_gate": false
+      },
+      "recipe": {
+        "arch": {
+          "vocab_size": 8192,
+          "d_model": 512,
+          "n_heads": 8,
+          "n_kv_heads": 2,
+          "head_dim": 64,
+          "max_seq_len": 512,
+          "rope_base": 10000.0,
+          "rms_norm_eps": 1e-06,
+          "n_physical_layers": 2,
+          "loops": 2,
+          "shared_ffn_hidden": 704,
+          "num_experts": 10,
+          "expert_ffn_hidden": 640,
+          "top_k": 1,
+          "capacity_factor": 2.0,
+          "engram_slots": 524287,
+          "engram_dim": 256,
+          "engram_after_step": 0,
+          "use_moe": true,
+          "use_engram": false,
+          "core_resident": false,
+          "n_groups": 5,
+          "route_mode": "per_layer",
+          "kv_share_loops": true,
+          "train_loops_min": 0,
+          "train_loops_mean": 0.0,
+          "loops_train_range": null,
+          "loops_train_dist": "uniform",
+          "loop_inject": false,
+          "loops_per_group": [
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "head_rank": null,
+          "engram_v2": {
+            "d_head": 64,
+            "heads": 4,
+            "orders": [
+              2,
+              3
+            ],
+            "rows": [
+              1179648,
+              1966080
+            ],
+            "seed": 0,
+            "table_bits": 4
+          },
+          "moe_route_source": "prev_token_early",
+          "moe_route_detach": true,
+          "moe_prev_passes": 3,
+          "moe_telemetry": true,
+          "moe_top1_raw_gate": true,
+          "moe_top1_st_gate": false,
+          "attn_headwise_gate": false
+        },
+        "batch": [
+          32,
+          256,
+          16
+        ],
+        "lr": 0.002,
+        "qat_start_frac": 0.85
+      }
+    }
+  },
+  "parity": "PASS",
+  "comparisons": [
+    {
+      "step": 1,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0,
+        "loss": 0.0
+      }
+    },
+    {
+      "step": 2,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0,
+        "loss": 0.0
+      }
+    },
+    {
+      "step": 3,
+      "pass": true,
+      "abs_delta": {
+        "nll": 9.5367431640625e-07,
+        "loss": 1.9073486328125e-06
+      }
+    },
+    {
+      "step": 4,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0,
+        "loss": 9.5367431640625e-07
+      }
+    },
+    {
+      "step": 5,
+      "pass": true,
+      "abs_delta": {
+        "nll": 9.5367431640625e-07,
+        "loss": 1.9073486328125e-06
+      }
+    },
+    {
+      "step": 6,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.534027099609375e-05,
+        "loss": 7.62939453125e-05
+      }
+    },
+    {
+      "step": 7,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0001506805419921875,
+        "loss": 0.00015163421630859375
+      }
+    },
+    {
+      "step": 8,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.7220458984375e-06,
+        "loss": 1.9073486328125e-05
+      }
+    },
+    {
+      "step": 9,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.43865966796875e-05,
+        "loss": 7.915496826171875e-05
+      }
+    },
+    {
+      "step": 10,
+      "pass": true,
+      "abs_delta": {
+        "nll": 9.5367431640625e-05,
+        "loss": 0.000102996826171875
+      }
+    },
+    {
+      "step": 11,
+      "pass": true,
+      "abs_delta": {
+        "nll": 6.198883056640625e-05,
+        "loss": 0.00010776519775390625
+      }
+    },
+    {
+      "step": 12,
+      "pass": true,
+      "abs_delta": {
+        "nll": 4.38690185546875e-05,
+        "loss": 2.86102294921875e-06
+      }
+    },
+    {
+      "step": 13,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.7220458984375e-06,
+        "loss": 0.000293731689453125
+      }
+    },
+    {
+      "step": 14,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.054473876953125e-05,
+        "loss": 0.00017642974853515625
+      }
+    },
+    {
+      "step": 15,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0001735687255859375,
+        "loss": 0.0001697540283203125
+      }
+    },
+    {
+      "step": 16,
+      "pass": true,
+      "abs_delta": {
+        "nll": 6.389617919921875e-05,
+        "loss": 0.00012111663818359375
+      }
+    },
+    {
+      "step": 17,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.340576171875e-05,
+        "loss": 0.000110626220703125
+      }
+    },
+    {
+      "step": 18,
+      "pass": true,
+      "abs_delta": {
+        "nll": 8.58306884765625e-06,
+        "loss": 0.00024509429931640625
+      }
+    },
+    {
+      "step": 19,
+      "pass": true,
+      "abs_delta": {
+        "nll": 3.910064697265625e-05,
+        "loss": 0.000331878662109375
+      }
+    },
+    {
+      "step": 20,
+      "pass": true,
+      "abs_delta": {
+        "nll": 4.1961669921875e-05,
+        "loss": 0.000637054443359375
+      }
+    },
+    {
+      "step": 21,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.435943603515625e-05,
+        "loss": 0.0008907318115234375
+      }
+    },
+    {
+      "step": 22,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00013828277587890625,
+        "loss": 0.000377655029296875
+      }
+    },
+    {
+      "step": 23,
+      "pass": true,
+      "abs_delta": {
+        "nll": 4.38690185546875e-05,
+        "loss": 0.0009403228759765625
+      }
+    },
+    {
+      "step": 24,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0021276473999023438,
+        "loss": 0.0018939971923828125
+      }
+    },
+    {
+      "step": 25,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0008573532104492188,
+        "loss": 6.4849853515625e-05
+      }
+    },
+    {
+      "step": 26,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00042724609375,
+        "loss": 0.00045299530029296875
+      }
+    },
+    {
+      "step": 27,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006704330444335938,
+        "loss": 0.0013484954833984375
+      }
+    },
+    {
+      "step": 28,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0005741119384765625,
+        "loss": 0.0015697479248046875
+      }
+    },
+    {
+      "step": 29,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0001659393310546875,
+        "loss": 0.0024776458740234375
+      }
+    },
+    {
+      "step": 30,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006589889526367188,
+        "loss": 0.0019006729125976562
+      }
+    },
+    {
+      "step": 31,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.2479248046875e-05,
+        "loss": 0.000980377197265625
+      }
+    },
+    {
+      "step": 32,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.000179290771484375,
+        "loss": 0.0014257431030273438
+      }
+    },
+    {
+      "step": 33,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00011444091796875,
+        "loss": 0.0008745193481445312
+      }
+    },
+    {
+      "step": 34,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00022792816162109375,
+        "loss": 0.00039958953857421875
+      }
+    },
+    {
+      "step": 35,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00014209747314453125,
+        "loss": 0.0002307891845703125
+      }
+    },
+    {
+      "step": 36,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.000247955322265625,
+        "loss": 0.0006694793701171875
+      }
+    },
+    {
+      "step": 37,
+      "pass": true,
+      "abs_delta": {
+        "nll": 6.866455078125e-05,
+        "loss": 0.00104522705078125
+      }
+    },
+    {
+      "step": 38,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00015163421630859375,
+        "loss": 0.0019588470458984375
+      }
+    },
+    {
+      "step": 39,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006847381591796875,
+        "loss": 0.0023822784423828125
+      }
+    },
+    {
+      "step": 40,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0002651214599609375,
+        "loss": 0.0013341903686523438
+      }
+    },
+    {
+      "step": 41,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00026702880859375,
+        "loss": 0.0005006790161132812
+      }
+    },
+    {
+      "step": 42,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0003833770751953125,
+        "loss": 0.001766204833984375
+      }
+    },
+    {
+      "step": 43,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00072479248046875,
+        "loss": 0.0021839141845703125
+      }
+    },
+    {
+      "step": 44,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00032329559326171875,
+        "loss": 0.0021619796752929688
+      }
+    },
+    {
+      "step": 45,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00011539459228515625,
+        "loss": 0.00177001953125
+      }
+    },
+    {
+      "step": 46,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00026988983154296875,
+        "loss": 0.0021486282348632812
+      }
+    },
+    {
+      "step": 47,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0007238388061523438,
+        "loss": 0.0035305023193359375
+      }
+    },
+    {
+      "step": 48,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00021457672119140625,
+        "loss": 0.003139495849609375
+      }
+    },
+    {
+      "step": 49,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00040435791015625,
+        "loss": 0.0019311904907226562
+      }
+    },
+    {
+      "step": 50,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0007143020629882812,
+        "loss": 0.0028181076049804688
+      }
+    },
+    {
+      "step": 51,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00018596649169921875,
+        "loss": 0.0022802352905273438
+      }
+    },
+    {
+      "step": 52,
+      "pass": true,
+      "abs_delta": {
+        "nll": 2.86102294921875e-06,
+        "loss": 0.0025148391723632812
+      }
+    },
+    {
+      "step": 53,
+      "pass": true,
+      "abs_delta": {
+        "nll": 2.288818359375e-05,
+        "loss": 0.003635406494140625
+      }
+    },
+    {
+      "step": 54,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00044918060302734375,
+        "loss": 0.00325775146484375
+      }
+    },
+    {
+      "step": 55,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00025844573974609375,
+        "loss": 0.0020551681518554688
+      }
+    },
+    {
+      "step": 56,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006351470947265625,
+        "loss": 0.0028467178344726562
+      }
+    },
+    {
+      "step": 57,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0005207061767578125,
+        "loss": 0.000926971435546875
+      }
+    },
+    {
+      "step": 58,
+      "pass": true,
+      "abs_delta": {
+        "nll": 5.53131103515625e-05,
+        "loss": 0.001071929931640625
+      }
+    },
+    {
+      "step": 59,
+      "pass": true,
+      "abs_delta": {
+        "nll": 6.198883056640625e-05,
+        "loss": 0.00026416778564453125
+      }
+    },
+    {
+      "step": 60,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00025653839111328125,
+        "loss": 0.0010023117065429688
+      }
+    },
+    {
+      "step": 61,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00039386749267578125,
+        "loss": 0.0007772445678710938
+      }
+    },
+    {
+      "step": 62,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0032062530517578125,
+        "loss": 0.003025054931640625
+      }
+    },
+    {
+      "step": 63,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00029087066650390625,
+        "loss": 0.0008802413940429688
+      }
+    },
+    {
+      "step": 64,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00055694580078125,
+        "loss": 0.0008487701416015625
+      }
+    },
+    {
+      "step": 65,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00035953521728515625,
+        "loss": 0.0001220703125
+      }
+    },
+    {
+      "step": 66,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0001373291015625,
+        "loss": 0.0018024444580078125
+      }
+    },
+    {
+      "step": 67,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00016307830810546875,
+        "loss": 0.0015573501586914062
+      }
+    },
+    {
+      "step": 68,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0013628005981445312,
+        "loss": 0.00016689300537109375
+      }
+    },
+    {
+      "step": 69,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00013637542724609375,
+        "loss": 0.0019826889038085938
+      }
+    },
+    {
+      "step": 70,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00031948089599609375,
+        "loss": 0.0010633468627929688
+      }
+    },
+    {
+      "step": 71,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0013895034790039062,
+        "loss": 0.00045490264892578125
+      }
+    },
+    {
+      "step": 72,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00017070770263671875,
+        "loss": 0.001033782958984375
+      }
+    },
+    {
+      "step": 73,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006160736083984375,
+        "loss": 0.0016317367553710938
+      }
+    },
+    {
+      "step": 74,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0007200241088867188,
+        "loss": 0.0001049041748046875
+      }
+    },
+    {
+      "step": 75,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0005340576171875,
+        "loss": 0.000316619873046875
+      }
+    },
+    {
+      "step": 76,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.534027099609375e-05,
+        "loss": 0.0005865097045898438
+      }
+    },
+    {
+      "step": 77,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00028133392333984375,
+        "loss": 0.000659942626953125
+      }
+    },
+    {
+      "step": 78,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0006771087646484375,
+        "loss": 7.724761962890625e-05
+      }
+    },
+    {
+      "step": 79,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00036907196044921875,
+        "loss": 0.00124359130859375
+      }
+    },
+    {
+      "step": 80,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00014972686767578125,
+        "loss": 3.0517578125e-05
+      }
+    },
+    {
+      "step": 81,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00015354156494140625,
+        "loss": 0.0006532669067382812
+      }
+    },
+    {
+      "step": 82,
+      "pass": true,
+      "abs_delta": {
+        "nll": 4.76837158203125e-06,
+        "loss": 0.00022792816162109375
+      }
+    },
+    {
+      "step": 83,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0004444122314453125,
+        "loss": 0.0009613037109375
+      }
+    },
+    {
+      "step": 84,
+      "pass": true,
+      "abs_delta": {
+        "nll": 1.239776611328125e-05,
+        "loss": 0.0007953643798828125
+      }
+    },
+    {
+      "step": 85,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00036144256591796875,
+        "loss": 0.00017070770263671875
+      }
+    },
+    {
+      "step": 86,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.000118255615234375,
+        "loss": 0.00034809112548828125
+      }
+    },
+    {
+      "step": 87,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.0002536773681640625,
+        "loss": 0.0010585784912109375
+      }
+    },
+    {
+      "step": 88,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00027751922607421875,
+        "loss": 0.0015516281127929688
+      }
+    },
+    {
+      "step": 89,
+      "pass": true,
+      "abs_delta": {
+        "nll": 3.910064697265625e-05,
+        "loss": 0.0009737014770507812
+      }
+    },
+    {
+      "step": 90,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.05718994140625e-05,
+        "loss": 0.0004940032958984375
+      }
+    },
+    {
+      "step": 91,
+      "pass": true,
+      "abs_delta": {
+        "nll": 2.86102294921875e-05,
+        "loss": 0.000415802001953125
+      }
+    },
+    {
+      "step": 92,
+      "pass": true,
+      "abs_delta": {
+        "nll": 7.62939453125e-05,
+        "loss": 9.632110595703125e-05
+      }
+    },
+    {
+      "step": 93,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00029087066650390625,
+        "loss": 0.0001010894775390625
+      }
+    },
+    {
+      "step": 94,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.000213623046875,
+        "loss": 0.0005083084106445312
+      }
+    },
+    {
+      "step": 95,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00016880035400390625,
+        "loss": 0.0011348724365234375
+      }
+    },
+    {
+      "step": 96,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00038814544677734375,
+        "loss": 0.00036334991455078125
+      }
+    },
+    {
+      "step": 97,
+      "pass": true,
+      "abs_delta": {
+        "nll": 1.9073486328125e-06,
+        "loss": 0.000560760498046875
+      }
+    },
+    {
+      "step": 98,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.000255584716796875,
+        "loss": 0.0006008148193359375
+      }
+    },
+    {
+      "step": 99,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00016117095947265625,
+        "loss": 0.00199127197265625
+      }
+    },
+    {
+      "step": 100,
+      "pass": true,
+      "abs_delta": {
+        "nll": 0.00014591217041015625,
+        "loss": 0.0017309188842773438
+      }
+    },
+    {
+      "step": 101,
+      "pass": true,
+      "abs_delta": {
+        "nll": 6.866455078125e-05,
+        "loss": 0.0009107589721679688
+      }
+    },
+    {
+      "step": 102,
+      "pass": true,
+      "abs_delta": {
+        "nll": 4.57763671875e-05,
+        "loss": 0.0006961822509765625
+      }
+    }
+  ],
+  "relative_screen_pass": true,
+  "same_data_stream": true,
+  "data_hash": "d8ecdccf6f095f76f64ce8fd70e2726fe31d3dc8ad99f076c341f7b159f167f4",
+  "stack": {
+    "torch": "2.14.1+cu126",
+    "triton": "3.8.0.post29",
+    "python": "3.12.9",
+    "compile": "model",
+    "compile_mode": "max-autotune-no-cudagraphs",
+    "precision": "bf16-autocast",
+    "optimizer": "AdamW"
+  },
+  "qualification": "100_STEP_SCREEN_PASS",
+  "production_qualified": false,
+  "cuda_compile_pending_flags": [],
+  "evidence_scope": "CUDA synthetic screen"
+}
+

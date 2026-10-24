@@ -1,0 +1,1 @@
+Scratch for the Flash second-read of the Argon kernel-optimization branch (t64-training, 2026-10-23). TASK.md = the job, REPORT.md = the worker's output. Result is a lead list only; findings are verified by t64-training before use. Erase after 7 days.

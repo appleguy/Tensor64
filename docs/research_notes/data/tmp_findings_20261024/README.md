@@ -1,0 +1,2 @@
+# Findings preserved from tmp/t64-training (2026-10-24)
+Small md/json/txt files (<300 KB) copied from /Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/{r61,r62,r68,trainopt2,trainopt_review,flash_blocker_check,flash_kernel_audit,q16_scorer} so the research is not lost when tmp is swept (owner rule 2026-10-24: research is never tmp). Interpretation lives in ULTRA_DECISION_LEDGER.md and the cursor. Not copied: large traces/bundles, teacher window text (corpus content), pod logs (summarized in the ledger).

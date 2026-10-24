@@ -1,0 +1,1 @@
+Restart #61 scratch (t64-training). wait_markers.sh = background wait for WRX80 s1997 MoE / upcycle markers. parity_run.py + parity_dump_arch.py + arch.json = default-flag CPU parity of main vs the trainopt merge (results out_*/result.json); full_*.log, fm.txt, fr.txt = t64_quality suite on main vs rebased branch. goal.prev-*.txt = old goal text. Safe to erase after 2026-10-30.
