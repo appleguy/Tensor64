@@ -711,3 +711,6 @@ CROSS-DEVICE NOTE (wrx-lead 02:48, MEASURED-HOST WRX 4090 vs 3090, chunk 0, 231,
 
 ## 2026-10-24 15:4x PDT t64-training: 8K data on WRX VERIFIED (peer wrx-lead 15:37; hashes by me with zhash on both hosts)
 - F:\Tensor64\q16_root_20261024\{export_8k_twin (18 files), tuning_8k (5), trainer_dir_8k (13)} are byte-identical to the Mac copies (per-file sha256 equal; tuning_8k val.bin 9c40f898 matches the receipt). A0' x3 (lr 3e-4/1e-3/2e-3, seed 1996, batch 134 x 256, 1,524 steps; pre-registration ledger 15:2x) may start on GPU1 when it is free; GPU1 was idle at 15:37 after the A2 runs. Mailed wrx-lead the go.
+
+## 2026-10-24 15:4x PDT t64-training: RunPod BILLING RECONCILE (read-only list-pods + list-billing month; no account change)
+- list-pods = [] (0 pods). October account total $7.6347 (pod GPU $7.5175 + pod disk $0.1171) vs $7.5380 before the smoke family: delta $0.0967 vs driver-estimated $0.3164 of the $6.00 stop. Billing is at most the driver estimate (estimate = upper bound at list price x wall time); the billing endpoint may still lag by minutes. Spend stays far inside the $6.00 stop and the $40 total ($7.63). Recheck once more tomorrow only if a new pod is launched.
