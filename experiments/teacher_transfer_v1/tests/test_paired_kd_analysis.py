@@ -172,3 +172,11 @@ def test_cli_roundtrip_and_external_hash_refusal(tmp_path):
     refusal = subprocess.run(argv, capture_output=True, text=True)
     assert refusal.returncode != 0
     assert "CONFIG HASH MISMATCH" in refusal.stderr
+
+
+def test_fractional_original_byte_count_refused():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["documents"][0]["bytes"] = 100.5
+    with pytest.raises(ValueError, match="positive integers"):
+        analyze(cfg, raw)

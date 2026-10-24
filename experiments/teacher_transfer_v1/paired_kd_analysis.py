@@ -106,6 +106,12 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
             control_steps = index[family, cfg["control"], seed]["train_steps"]
             if family == "equal_step" and any(index[family, a, seed]["train_steps"] != control_steps for a in arms):
                 raise ValueError("equal_step family has unmatched train_steps")
+    # Never truncate fractional/string byte counts: BPB depends on exact
+    # original UTF-8 byte denominators, not coerced lengths.
+    for row in runs:
+        for doc in row["documents"]:
+            if type(doc.get("bytes")) is not int or doc["bytes"] <= 0:
+                raise ValueError("original UTF-8 byte lengths must be positive integers")
     reference = index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"]
     ref = [(str(d["id"]), str(d["domain"]), int(d["bytes"])) for d in reference]
     if not ref or len({x[0] for x in ref}) != len(ref) or any(n <= 0 for _, _, n in ref):

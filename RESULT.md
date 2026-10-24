@@ -50,8 +50,8 @@
 
 ## Verification / remaining
 
-- New synthetic tests: **8 passed**, includes known gain, null false-positive tolerance, reproducibility, exact config-hash rejection via CLI, equal-hour and doc-ID guards, multi-teacher differences, sequential early stop.
-- CPU-only previous tests + new tests: **17 passed**, no pre-existing tests edited.
+- New synthetic tests: **9 passed**, includes known gain, null false-positive tolerance, reproducibility, exact config-hash rejection via CLI, equal-hour and doc-ID guards, multi-teacher differences, sequential early stop.
+- CPU-only previous tests + new tests: **18 passed**, no pre-existing tests edited.
 - Whole `experiments/teacher_transfer_v1/tests` collection: **14 pre-existing import/dependency errors**, including absent `torch` in available `.venv` and existing `teacher_sp_p1_map.py` relative import under top-level import. No downloads/reinstall or shared environment changes attempted.
 - **UNKNOWN / gate:** no actual held-out student CE/KD per-document runs, variance components unmeasured for KD, cache throughput/cost not measured, fresh target-domain test panel needs disjointness; Q16 canonical exact-once scorer currently hard-codes two seeds and is read-only by this task. Separate t64-training frozen scorer/manifest extension needed before a 3/5/8 experiment can be scored.
 - **Repo policy wrinkle:** provided worktree is locked, clean, detached HEAD. The repo `scripts/check_upstream_main_only.sh` refuses detached worktrees without a named leased `agent/*` branch. Owner explicitly required detached HEAD and no branch/tag, so the check could not pass; no canonical changes or push were performed.
