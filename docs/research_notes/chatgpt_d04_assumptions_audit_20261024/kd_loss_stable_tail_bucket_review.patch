@@ -1,0 +1,55 @@
+--- a/experiments/t64_quality/kd_loss_v1.py
++++ b/experiments/t64_quality/kd_loss_v1.py
+@@ -56,6 +56,29 @@
+         return topi, q, tail, valid
+ 
+ 
++
++def _stable_kd_bucket_per_position(lg: torch.Tensor, topi: torch.Tensor, q: torch.Tensor,
++                                  tail: torch.Tensor) -> torch.Tensor:
++    """Numerically stable top-K + residual-bucket cross entropy.
++
++    Distinct/in-range topi, normalized q+tail, and finite logits are cache
++    and caller preconditions. This is NOT full teacher next-token KL.
++    """
++    lse = torch.logsumexp(lg, dim=-1)
++    top_logp = lg.gather(-1, topi) - lse[..., None]
++    if topi.shape[-1] == lg.shape[-1]:
++        if bool((tail > 0).any()):
++            raise ValueError("positive_teacher_tail_without_student_residual_support")
++        return -(q * top_logp).sum(-1)
++    residual_logits = lg.scatter(-1, topi, float("-inf"))
++    residual_logp = torch.logsumexp(residual_logits, dim=-1) - lse
++    if bool(((tail > 0) & ~torch.isfinite(residual_logp)).any()):
++        raise ValueError("positive_teacher_tail_without_student_residual_support")
++    safe_residual_logp = torch.where(tail > 0, residual_logp,
++                                     torch.zeros_like(residual_logp))
++    return -(q * top_logp).sum(-1) - tail * safe_residual_logp
++
++
+ def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.Tensor, tail: torch.Tensor,
+             valid: torch.Tensor) -> torch.Tensor:
+     """Cross-entropy of the student's full-vocab softmax to the teacher target with a tail bucket (no renormalisation of the
+@@ -63,10 +86,7 @@
+     labelled positions. Differs from the full KL only by the teacher-entropy constant and the top-K truncation of the within-tail
+     distribution."""
+     lg = logits.float()
+-    lse = torch.logsumexp(lg, dim=-1)
+-    got = lg.gather(-1, topi) - lse[..., None]                       # student log p of the teacher's top-K ids
+-    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
+-    per = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
++    per = _stable_kd_bucket_per_position(lg, topi, q, tail)
+     mask = valid & (y != -100)
+     if not bool(mask.any()):
+         return lg.sum() * 0.0
+@@ -83,9 +103,7 @@
+     lab = y != -100
+     safe_y = torch.where(lab, y, torch.zeros_like(y))
+     ce = lse - lg.gather(-1, safe_y[..., None]).squeeze(-1)
+-    got = lg.gather(-1, topi) - lse[..., None]
+-    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
+-    kd = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
++    kd = _stable_kd_bucket_per_position(lg, topi, q, tail)
+     m = (valid & lab).to(lg.dtype)
+     n = lab.sum().clamp(min=1).to(lg.dtype)
+     loss = ((((1.0 - lam * m) * ce + lam * m * kd) * lab.to(lg.dtype)).sum()) / n
