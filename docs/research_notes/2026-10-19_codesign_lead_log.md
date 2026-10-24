@@ -424,3 +424,8 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 ## 2026-10-24 1:0x AM PDT (handoff 10, O-046 at ~252k)
 - Fast-PI bias: ELF/I-cache audit files compared (compute functions identical, glue moved, conflict lines 326 vs 320) = layout UNDECIDED; matched-pair stage diff vs PI overlap (new stage_vs_pi_overlap.py) = contention REFUTED as main cause (softmax +64.3 us/instance, 85% with PI idle). Note ef3b3e6e. Per-DMA PI cost already refuted (ca32eb3d).
 - Goal (set 00:5x) remaining: hold PI-idle table in the layout note, CP-SAT v2 (SD + router placement) with test, records. Layout causal test is gated on a ROM rebuild + console run.
+
+## 2026-10-24 1:3x AM PDT (handoff 11, O-046 at ~225k)
+- CP-SAT v2 (commit d220582c): SD hook placement + router chunk counts as discrete choices over the hold program; Tick-rule mode reproduces Tick hold p5 exactly (956.38544 ms, token starts and SD start ticks identical, ISR fixed point 2 iterations). Free SD over {token start, deadline} optimal at 956.385 ms (no headroom); Tick sched policy 946.440 ms (-9.945 ms): SD at the first stage checkpoint after the preload completes instead of the +42.1 ms deadline.
+- Open: sched-hook free solve needs a tight finish_ub (400 s UNKNOWN with the hold bound), router free run, report_hold, tests, note, ledger. Layout causal test still gated on a ROM rebuild.
+
