@@ -373,7 +373,7 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
         (WORK / f"setup-card{card_index}.log").write_text((setup_result.stdout or "") + "\n--STDERR--\n" + (setup_result.stderr or ""))
         if "IMPORT_OK" not in setup_result.stdout:
             raise RuntimeError("isolated venv CUDA torch import check failed")
-        remote = "cd /workspace/q16/code && " + remote_command("/workspace/q16/data", "/workspace/q16/run")
+        remote = "cd /workspace/q16/code && . /workspace/q16/.venv/bin/activate && " + remote_command("/workspace/q16/data", "/workspace/q16/run")
         run_start = time.time()
         run_timeout = int(POD_HOURS * 3600 - (time.time() - start) - 60)
         if run_timeout <= 0:
