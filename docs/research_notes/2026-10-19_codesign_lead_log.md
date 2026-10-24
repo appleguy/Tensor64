@@ -403,3 +403,8 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 - A2 p5 miss localized from a2f_r1/r2 traces + ROM source: Tick placed router_finish() after the head; ROM runs it at stream_token_end() before the head. Tick opt-in forced_at=pass_end + v2 freeze committed e4370bb7 before a2f_r3b/a2c_r3. v1 stays the official verdict; v2 is a post-hoc structure fix (in-sample for r1/r2).
 - ChatGPT Web grading 20261023-225809-853d read; claims verified against objdump/source/NEC/telemetry; generator byte-identical. Grader read raw Private files despite the public-paths-only task (flag for owner).
 - 23:14 stray `git stash` popped within ~1 min, no loss. Handoff 8 written in the cursor; zagent-self-clear next.
+
+## 2026-10-23 23:5x PDT (handoff 8 update)
+- Overlap n=3 scored: HIT (4207fd1f). Second ChatGPT dispatch sent (zd 20261023-232037-07ad). model_fit entry (zagent 1c869342).
+- A2: a2f_r3b failed like a2f_r3 (no strict.json): real cause is a TypeError in verify_heldout_x5_v6.py:726 (lookup function not called when real is False), not the extractor message. a2c_r3 not run. Plan in the cursor.
+- Owner asked "What is considered Private data?": answered in chat; line for ChatGPT = no raw captures/builds.
