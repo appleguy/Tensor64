@@ -82,6 +82,8 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## OWNER ASKS (O-052: read at restart and before ending a turn; owner words -> where recorded -> status)
+- OWNER 02:2x 10-24 (verbatim, mid-turn): "Ensure you are not woken for known bad hosts and if possible we filter them out earlier." -> my waits ignore known-bad-host results; driver filter-earlier change (see LIVE block) -> IN PROGRESS.
+- OWNER 02:2x 10-24 (verbatim, mid-turn): "Make our stuff more flexible; do we even need torch audio? Can we precompile binaries and send an xz blob?" -> answer + setup change (see LIVE block) -> IN PROGRESS.
 - "Tensor64 = primary AI-job bid; top lane, rigor and evidence first; Lead on Opus high" (10-19 via z-agent Lead) -> memory
   user-tensor64-career-bid, cursor 03:35 -> STANDING.
 - Delegate bounded work to Codex gpt-6-luna; Claude quota is the constraint (10-19) -> CLAUDE.md -> STANDING.

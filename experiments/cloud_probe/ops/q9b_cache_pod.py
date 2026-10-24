@@ -183,11 +183,42 @@ def fp_known_bad(fp: str) -> bool:
     return e.get("stalls", 0) >= 2 and e.get("ok", 0) == 0
 
 
+ONLY_GPU = None  # --only-gpu: R3 needs the same silicon as the WRX reference chunks (10-24: A5000 vs 3090 top-1 identity 0.9902 < 0.999)
+COOLDOWN_FILE = cw.STATE / "card_cooldown.json"
+COOLDOWN_S = 20 * 60  # owner 10-24 02:2x: stop re-rolling the same broken machine; try the next-cheapest card type for a while
+
+
+def fp_bad_identity(fp: str) -> bool:
+    """A fingerprint probed at least twice (pod_identity.jsonl) with no matmul success is a bad machine profile: skip it 4 s after create, before any SSH wait."""
+    n_ok = n_bad = 0
+    ident = cw.STATE / "pod_identity.jsonl"
+    for line in (ident.read_text().splitlines() if ident.exists() else []):
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if r.get("fingerprint") == fp and r.get("matmul_ok") is not None:
+            n_ok += bool(r["matmul_ok"])
+            n_bad += not r["matmul_ok"]
+    return n_ok == 0 and n_bad >= 2
+
+
+def cooldown(gpu: str) -> None:
+    d = json.loads(COOLDOWN_FILE.read_text()) if COOLDOWN_FILE.exists() else {}
+    d[gpu] = time.time() + COOLDOWN_S
+    COOLDOWN_FILE.write_text(json.dumps(d))
+
+
+def cooling(gpu: str) -> bool:
+    d = json.loads(COOLDOWN_FILE.read_text()) if COOLDOWN_FILE.exists() else {}
+    return d.get(gpu, 0) > time.time()
+
+
 def pick_card(cat: dict):
     """Cheapest Community card in stock: memory >= MIN_GB, price <= PRICE_CEIL, an available CUDA >= MIN_CUDA. (id, price, cuda list) or None."""
     best = None
     for g in cat.get("gpus", []):
-        if not g.get("community") or g.get("availability") in (None, "NONE") or g.get("id") == "unknown" or (g.get("memory") or 0) < MIN_GB:
+        if not g.get("community") or g.get("availability") in (None, "NONE") or g.get("id") == "unknown" or (g.get("memory") or 0) < MIN_GB or cooling(g.get("id")) or (ONLY_GPU and g.get("id") != ONLY_GPU):
             continue
         price = g["price"]["community"]
         cuda = [c["version"] for c in g.get("cudaVersions", []) if c.get("available")
@@ -238,8 +269,9 @@ def run_live(a) -> str:
         st, p = api.pod(pid)
         fp = fingerprint(gpu, p) if st == 200 else gpu
         wait_s = SSH_WAIT_S
-        if fp_known_bad(fp):
-            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "fingerprint": fp, "outcome": "known stalled host fingerprint, deleted at create"})
+        if fp_known_bad(fp) or fp_bad_identity(fp):
+            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "fingerprint": fp, "outcome": "known bad host fingerprint, deleted at create"})
+            cooldown(gpu)
             return (result := f"known bad host {fp}")
         cw.log(f"WAIT {wait_s}s for 22/tcp, host fingerprint {fp} registry {json.dumps(json.loads(FP_FILE.read_text()).get(fp)) if FP_FILE.exists() else None}")
         while time.time() - t0 < wait_s:
@@ -259,8 +291,10 @@ def run_live(a) -> str:
             return (result := "no direct 22/tcp")
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
         if host in bad and "|" not in host:  # legacy whole-IP block (38.65.239.56); newer entries are ip|fingerprint
+            cooldown(gpu)
             return (result := f"known bad host {host}")
         if sum(k.startswith(host + "|") for k in bad) >= 2:  # two different machine profiles failed behind this IP (10-23: 3090 and 5090 at one site, cuInit 999)
+            cooldown(gpu)
             return (result := f"known bad host site {host}")
         for _ in range(12):
             if cw.rssh(host, port, "true", 30).returncode == 0:
@@ -274,6 +308,7 @@ def run_live(a) -> str:
         log_identity(ident)
         bad_key = f"{ident.get('egress_ip')}|{fp}"
         if bad_key in bad or ident.get("egress_ip") in bad:
+            cooldown(gpu)
             return (result := f"known bad host {bad_key}")
         if ident.get("compute_mode") not in (None, "Default") or not ident.get("matmul_ok"):
             for k in (bad_key,):  # one public IP can front several machines: key by IP + host fingerprint
@@ -337,8 +372,11 @@ def main() -> int:
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--live", action="store_true")
     ap.add_argument("--nblocks", type=int, default=4)
+    ap.add_argument("--only-gpu", default=None, help="restrict pods to this catalog GPU id, e.g. 'NVIDIA GeForce RTX 3090'")
     ap.add_argument("--max-wait-min", type=int, default=120)
     a = ap.parse_args()
+    global ONLY_GPU
+    ONLY_GPU = a.only_gpu
     if a.dry_run:
         check_authority()
         b = build_bundle()
