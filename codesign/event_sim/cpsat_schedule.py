@@ -30,7 +30,7 @@ voluntarily), so CP-SAT searches the choices and returns the optimum finish time
 """
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -288,6 +288,7 @@ class TokenIdx:
     end: int = -1
     fences: list[int] = field(default_factory=list)   # fence events after the router anchor (chunks run in their waits)
     hooks: list[int] = field(default_factory=list)    # SD service candidates in program order: begin, [sched hooks], deadline
+    hook_ordinals: dict[int, int] = field(default_factory=dict)  # trace Instruction.ordinal -> eligible hook event
 
 
 @dataclass
@@ -312,16 +313,18 @@ class IsrPins:
     """CPU ISR charges: PI completions landing in a CPU work segment (event -> count) or in an RSP wait (event -> load ids)."""
     work: dict[int, int] = field(default_factory=dict)
     wait: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    fence: dict[int, tuple[int, ...]] = field(default_factory=dict)
 
     def key(self):
-        return (tuple(sorted(self.work.items())), tuple(sorted(self.wait.items())))
+        return (tuple(sorted(self.work.items())), tuple(sorted(self.wait.items())),
+                tuple(sorted(self.fence.items())))
 
 
 def extract_hold(c: Calibration, router: dict, hooks: str = "hold", groups: int = 5, loops: int = 2) -> HoldDag:
     """Event DAG of the SD hold program. `router` is `router_calibration(P1G, P2G)`; `hooks` = "hold" (token start + deadline
     only, Tick's hold policy) or "sched" (also every stage begin / RSP wait end / fence begin of timed tokens before the deadline)."""
-    if c.case != "p5_sd8_hold_steady":
-        raise CpsatError("v2 supports the p5_sd8_hold_steady program only")
+    if c.case not in ("p5_sd8_hold_steady", "synthetic_sd8_hold"):
+        raise CpsatError("v2 supports the p5_sd8_hold_steady program or synthetic_sd8_hold only")
     bad = {i.kind for i in c.program} - SUPPORTED_HOLD
     if bad:
         raise CpsatError(f"unsupported instruction kinds: {sorted(bad)}")
@@ -348,16 +351,20 @@ def extract_hold(c: Calibration, router: dict, hooks: str = "hold", groups: int 
             token, cur, prologue = arg, TokenIdx(), True
             toks.append(cur)
             cur.begin = len(events); cur.hooks.append(cur.begin)
+            cur.hook_ordinals[ins.ordinal] = cur.begin
             events.append(Event("token_beg", acc, token=arg, hook="token_start_idle")); acc = 0
         elif k == "SD_JOB_BEG":
             cur.deadline = len(events); cur.hooks.append(cur.deadline)
+            cur.hook_ordinals[ins.ordinal] = cur.deadline
             events.append(Event("sd_deadline", acc, token=token, hook="pass1_deadline")); acc = 0
             prologue = False
         elif k == "STAGE_BEG" and sched_hook:
             cur.hooks.append(len(events))
+            cur.hook_ordinals[ins.ordinal] = len(events)
             events.append(Event("hook", acc, token=token, hook="stage_checkpoint")); acc = 0
         elif k == "FENCE_BEG" and sched_hook:
             cur.hooks.append(len(events))
+            cur.hook_ordinals[ins.ordinal] = len(events)
             events.append(Event("hook", acc, token=token, hook="fence_poll")); acc = 0
         elif k == "RSP_SUBMIT":
             if arg not in c.rsp_ticks:
@@ -370,6 +377,7 @@ def extract_hold(c: Calibration, router: dict, hooks: str = "hold", groups: int 
                 raise CpsatError(f"RSP wait without submission: {arg}")
             if sched_hook:
                 cur.hooks.append(len(events))
+                cur.hook_ordinals[ins.ordinal] = len(events)
             events.append(Event("rsp_wait", acc, cmd=latest[arg], token=token, hook="rsp_gap" if sched_hook else None)); acc = 0
         elif k == "FENCE_END":
             if cur.anchor >= 0 and arg >= base + 2:
@@ -399,8 +407,14 @@ def extract_hold(c: Calibration, router: dict, hooks: str = "hold", groups: int 
 
 
 def _window(dag: HoldDag, t: int, win: int) -> list[int]:
+    """Loads near each token boundary, including forward prefetch candidates.
+
+    Adjacent windows intentionally overlap. A load may cross more than one
+    token hold before issue; solve_hold composes the gates in token order.
+    """
     lo = dag.first_load if t == 0 else dag.base + dag.loads_per_token * t - 2
-    return [k for k in range(max(lo, dag.first_load), min(lo + win, dag.last_load))]
+    span = max(win, dag.loads_per_token + 2)
+    return list(range(max(lo, dag.first_load), min(lo + span, dag.last_load)))
 
 
 def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: IsrPins | None = None, win: int = 6,
@@ -444,6 +458,7 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
     pre: dict[int, object] = {}
     pe_term: dict[int, object] = {}
     win_of = {t: _window(dag, t, win) for t in range(nt)}
+    admission = {k: ready[k] for k in K}  # composed hold gates; never equate issue to multiple SD windows
     for t, tk in enumerate(dag.tokens):
         cand = [tk.begin, tk.deadline] if sd == "hold" else tk.hooks
         for p in cand:
@@ -457,14 +472,30 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
             if t == 0:
                 m.Add(pr == 0)
             else:
-                m.Add(ready[k] <= hs[t]).OnlyEnforceIf(pr)
-                m.Add(ready[k] >= hs[t] + 1).OnlyEnforceIf(pr.Not())
+                # The final pass's PASS_BEG can retire the last slot and
+                # issue the preceding token's last load before PASS_END
+                # asserts hold at the very same CP0 tick. Only that tail
+                # load gets a pre-hold same-tick release exception, and
+                # only if the earlier PI's ISR admission gap has ended.
+                tail = k == dag.base + L * t + 1
+                if tail:
+                    earlier = m.NewBoolVar(f"tail_pi_early_t{t}_k{k}")
+                    m.Add(end[k - 1] + isr < hs[t]).OnlyEnforceIf(earlier)
+                    m.Add(end[k - 1] + isr >= hs[t]).OnlyEnforceIf(earlier.Not())
+                    m.Add(pr == 0).OnlyEnforceIf(earlier.Not())
+                    m.Add(admission[k] <= hs[t]).OnlyEnforceIf([pr, earlier])
+                    m.Add(admission[k] >= hs[t] + 1).OnlyEnforceIf([pr.Not(), earlier])
+                else:
+                    m.Add(admission[k] <= hs[t] - 1).OnlyEnforceIf(pr)
+                    m.Add(admission[k] >= hs[t]).OnlyEnforceIf(pr.Not())
             m.Add(ready[k] >= s_t[t] + sdt).OnlyEnforceIf(po)
             m.Add(ready[k] <= s_t[t] + sdt - 1).OnlyEnforceIf(po.Not())
             held = m.NewIntVar(0, H, f"held{k}")
             m.Add(held == s_t[t] + sdt).OnlyEnforceIf(pr.Not())
             m.Add(held == 0).OnlyEnforceIf(pr)
-            m.AddMaxEquality(issue[k], [ready[k], held])
+            after = m.NewIntVar(0, H, f"admitted_t{t}_k{k}")
+            m.AddMaxEquality(after, [admission[k], held])
+            admission[k] = after
             pt = m.NewIntVar(0, H, f"pe{k}")
             m.Add(pt == end[k] + isr).OnlyEnforceIf(pr)
             m.Add(pt == 0).OnlyEnforceIf(pr.Not())
@@ -478,7 +509,9 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
             else:   # a non-deadline hook runs when the CPU reaches it and needs the PI idle then
                 m.Add(s_t[t] == T[p]).OnlyEnforceIf(x[t, p])
                 for k in win_of[t]:
-                    m.Add(pe_term[k] <= T[p]).OnlyEnforceIf(x[t, p])
+                    # ROM nondeadline hooks check PI active, not whether its
+                    # post-completion ISR admission gap has ended.
+                    m.Add(end[k] <= T[p]).OnlyEnforceIf([x[t, p], pre[k]])
         if sd == "hold":   # Tick: service at the token start iff no PI load in flight then
             infl = []
             for k in win_of[t]:
@@ -493,8 +526,7 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
                 m.AddImplication(f, x[t, tk.deadline])
             m.AddBoolOr(infl + [x[t, tk.begin]])
     for k in K:
-        if not any(k in w for w in win_of.values()):
-            m.Add(issue[k] == ready[k])
+        m.Add(issue[k] == admission[k])
 
     # ---- router chunk variables --------------------------------------------------------------------------------------
     run_work: dict[int, object] = {}
@@ -537,7 +569,7 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
         if t + 1 < nt:
             for mm in range(L):
                 k = dag.base + L * (t + 1) + mm
-                if k not in ready:
+                if k not in ready or dag.chunks_per_layer == 0:
                     continue
                 C = (mm + 1) * dag.chunks_per_layer
                 gate[k] = m.NewIntVar(0, H, f"g{k}")
@@ -576,7 +608,8 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
         elif e.kind == "fence" and e.load >= dag.first_load:
             k = e.load
             if i in zf:
-                m.AddMaxEquality(T[i], [A[i], end[k] + isr, A[i] + run_work[i] + isr * zf[i]])
+                m.AddMaxEquality(T[i], [A[i], end[k] + isr,
+                    A[i] + run_work[i] + isr * (zf[i] + len(pins.fence.get(i, ())) )])
             else:
                 m.AddMaxEquality(T[i], [A[i], end[k] + isr])
         else:
@@ -642,6 +675,8 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
             "token_starts": starts, "period_ticks": _period(starts), "sd": sd_choice, "chunks": chunks, "wall_s": s.WallTime(),
             "S": [val(v) for v in S], "A": [val(v) for v in A], "T": [val(v) for v in T],
             "load_issue": {k: val(v) for k, v in issue.items()}, "load_end": {k: val(v) for k, v in end.items()},
+            "rsp_end": [val(v) for v in ce],
+            "fence_run_work": {i: val(v) for i, v in run_work.items()},
             "pre": {k: bool(val(v)) for k, v in pre.items()},
             "values": [val(m.GetIntVarFromProtoIndex(i)) for i in range(len(m.Proto().variables))]}
 
@@ -649,16 +684,33 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
 def landings(dag: HoldDag, sol: dict) -> IsrPins:
     """Where each PI completion lands on the CPU timeline of a solution: in a work segment (ISR extends it) or in an RSP wait."""
     S, A, T = sol["S"], sol["A"], sol["T"]
-    work, wait = defaultdict(int), defaultdict(list)
+    work, wait, fence = defaultdict(int), defaultdict(list), defaultdict(list)
     for k, e in sorted(sol["load_end"].items()):
-        i = bisect_right(S, e) - 1
+        # At equal ticks COMPLETE precedes CPU. Attribute an ISR to
+        # the preceding CPU segment rather than its successor.
+        i = bisect_left(S, e) - 1
         if i < 0:
             continue
-        if e < A[i]:
+        if e <= A[i]:
+            # COMPLETE runs before CPU at the same tick; a completion at
+            # the end of a work segment still interrupts before its event.
             work[i] += 1
-        elif dag.events[i].kind == "rsp_wait" and e < T[i]:
+        elif (dag.events[i].kind == "rsp_wait"
+              and e <= max(A[i], sol["rsp_end"][dag.events[i].cmd])):
+            # An ISR cannot extend a wait that has already ended. Using T[i]
+            # here is circular: T[i] may include the very ISR being classified.
             wait[i].append(k)
-    return IsrPins(dict(work), {i: tuple(v) for i, v in wait.items()})
+        elif (dag.events[i].kind == "fence" and i in sol["fence_run_work"]
+              and sol["fence_run_work"][i] > 0
+              and k != dag.events[i].load
+              and A[i] < e <= min(T[i], A[i] + sol["fence_run_work"][i] + dag.isr_ticks *
+                                   (1 + len(fence[i])))):
+            # Additional PI completions can interrupt router chunks executed
+            # inside a fence. The target load's one ISR is already included
+            # by the fence's existing z variable; count other loads here.
+            fence[i].append(k)
+    return IsrPins(dict(work), {i: tuple(v) for i, v in wait.items()},
+                   {i: tuple(v) for i, v in fence.items()})
 
 
 def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True, **kw) -> dict:
