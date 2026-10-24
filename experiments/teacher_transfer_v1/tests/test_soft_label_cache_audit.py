@@ -1,0 +1,179 @@
+"""CPU tests for projection, tail objective, lossy value encodings, and verifier."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import soft_label_cache_audit as sl
+
+
+SPACE = "student:p1:test-map-sha"
+
+
+def fixture():
+    teacher = np.array([.4, .2, .1, .15, .1, .05])
+    projection = np.array([0, 0, 1, -1, 2, 3])
+    p, m, excluded = sl.project_p1(teacher, projection, 5)
+    return p, m, excluded
+
+
+def test_p1_collision_and_exclusion_preserved():
+    p, m, excluded = fixture()
+    assert m == pytest.approx(.85)
+    assert excluded == pytest.approx(.15)
+    np.testing.assert_allclose(p, [.6/.85, .1/.85, .1/.85, .05/.85, 0])
+    assert np.sum(p) == pytest.approx(1)
+
+
+@pytest.mark.parametrize("bad", [np.array([0, 1]), np.array([0, 0, 1, -2, 2, 3]),
+                                   np.array([0, 0, 1, 8, 2, 3])])
+def test_invalid_p1_refused(bad):
+    with pytest.raises(ValueError):
+        sl.project_p1(np.array([.4, .2, .1, .15, .1, .05]), bad, 5)
+
+
+def test_student_ids_not_teacher_ids_for_kl():
+    p = np.array([.4, .6])
+    with pytest.raises(ValueError, match="mismatched token-ID spaces"):
+        sl.kl_divergence(p, p, exact_space="teacher:token-ids", approx_space=SPACE)
+    with pytest.raises(ValueError, match="mismatched token-ID spaces"):
+        sl.kl_divergence(p, p, exact_space=SPACE, approx_space="student:p1:other-map")
+
+
+def test_quantizers_value_error_bounds():
+    p = np.array([.61, .21, .05, .018, .002, .0001], dtype=float)
+    for kind in sl.QUANTS:
+        q, hdr = sl.quantize_probs(p, kind)
+        assert q.shape == p.shape and np.all(np.isfinite(q)) and np.all(q >= 0)
+        assert hdr in (0, 4, 8)
+    assert np.max(abs(sl.quantize_probs(p, "fp16")[0] - p)) < .0005
+    assert np.max(abs(sl.quantize_probs(p, "bf16")[0] - p)) < .003
+    assert np.max(abs(sl.quantize_probs(p, "int8_log")[0] - p)) < .01
+    assert np.max(abs(sl.quantize_probs(p, "uint8_row")[0] - p)) < .003
+    assert sl.quantize_probs(p, "int8_linear")[0][-1] == 0
+
+
+def test_bf16_round_ties_to_even_and_fp16_different():
+    a = np.array([1, 1 + 2**-8, 1 + 3*2**-8], dtype=np.float32)
+    got = sl._bf16_round(a)
+    assert got[0] == 1
+    assert got[1] == 1  # halfway to next bfloat16 representable: round to even
+    assert got[2] == 1 + 2**-6  # halfway, ties-to-even gives 1.015625
+
+
+def test_tail_modes_and_kl_finiteness():
+    p = np.array([.45, .25, .18, .10, .02])
+    s = np.array([.3, .25, .2, .15, .1])
+    result = {}
+    for mode in sl.MODES:
+        rec = sl.make_record(p, 2, "fp16", mode, space=SPACE)
+        q = sl.reconstruct(rec, s)
+        met = sl.metrics(p, rec, s)
+        result[mode] = (q, met)
+    assert result["drop"][0].sum() == pytest.approx(.7, abs=.001)
+    assert result["drop"][1]["kl"] is None
+    assert result["renormalised"][0].sum() == pytest.approx(1)
+    assert result["renormalised"][1]["kl"] == float("inf")
+    assert result["uniform_residual"][0].sum() == pytest.approx(1)
+    assert result["uniform_residual"][1]["kl"] >= 0
+    assert result["single_residual_bucket"][0].sum() == pytest.approx(1)
+    assert result["single_residual_bucket"][1]["gradient_cosine"] <= 1+1e-12
+
+
+def test_bucket_gradient_agrees_finite_difference():
+    p = np.array([.46, .25, .16, .09, .04])
+    z = np.array([.3, .9, -.5, .1, -.8])
+    rec = sl.make_record(p, 2, "fp16", "single_residual_bucket", space=SPACE)
+
+    def loss(logits):
+        sm = np.exp(logits-logits.max())
+        sm /= sm.sum()
+        mask = np.ones(len(sm), bool)
+        mask[rec["ids"]] = False
+        return float(-np.dot(rec["values"], np.log(sm[rec["ids"]]))
+                     - (1-rec["values"].sum())*np.log(sm[mask].sum()))
+
+    sm = np.exp(z-z.max())
+    sm /= sm.sum()
+    q = sl.reconstruct(rec, sm)
+    ana = sm-q
+    for j in range(len(z)):
+        a, b = z.copy(), z.copy()
+        a[j] += 1e-5
+        b[j] -= 1e-5
+        assert (loss(a)-loss(b))/2e-5 == pytest.approx(ana[j], abs=1e-7)
+
+
+def test_storage_exact_layout():
+    assert sl.storage_bytes(32, "fp16", 8192) == 136
+    assert sl.storage_bytes(32, "bf16", 8192) == 136
+    assert sl.storage_bytes(32, "int8_linear", 8192) == 104
+    assert sl.storage_bytes(32, "int8_log", 8192) == 112
+    assert sl.storage_bytes(32, "uint8_row", 8192) == 108
+    assert sl.storage_bytes(32, "fp16", 65537) == 200
+
+
+def test_verifier_good_record_and_bad_tail_and_bad_ids():
+    p = np.array([.55,.20,.10,.08,.07])
+    s = np.array([.45,.30,.10,.09,.06])
+    rec = sl.make_record(p, 3, "fp16", "uniform_residual", space=SPACE)
+    out = sl.verify_record(rec, reference=p, student_probs=s,
+                           closure_tol=.002, max_tv=.1, expected_space=SPACE)
+    assert out["tv"] < .1
+    bad = dict(rec, tail=.45)
+    with pytest.raises(ValueError, match="tail disagrees"):
+        sl.verify_record(bad, reference=p, student_probs=s, expected_space=SPACE)
+    bad = dict(rec, ids=np.array([0,0,2]))
+    with pytest.raises(ValueError, match="top-k"):
+        sl.verify_record(bad, reference=p, student_probs=s, expected_space=SPACE)
+    bad = dict(rec, ids=np.array([1,0,2]))
+    with pytest.raises(ValueError, match="top-k"):
+        sl.verify_record(bad, reference=p, student_probs=s, expected_space=SPACE)
+    with pytest.raises(ValueError, match="ID space"):
+        sl.verify_record(rec, reference=p, student_probs=s, expected_space="teacher:vocab")
+
+
+def test_verifier_detects_quant_distortion():
+    p = np.array([.93, .04, .015, .01, .005])
+    rec = sl.make_record(p, 3, "int8_linear", "uniform_residual", space=SPACE)
+    with pytest.raises(ValueError, match="(closure|reconstruction|variation)"):
+        sl.verify_record(rec, reference=p, student_probs=np.ones(5)/5,
+                         closure_tol=1e-4, max_tv=.0001, max_top_error=.00001, expected_space=SPACE)
+
+
+def test_synthetic_calibration_and_projected_mass():
+    for top32 in (.74, .95, .998):
+        tp, proj, beta = sl.synthetic_teacher(top32, 512)
+        p, mass, excluded = sl.project_p1(tp, proj, 512)
+        assert 0 < beta < 4
+        assert np.sum(p) == pytest.approx(1)
+        assert mass + excluded == pytest.approx(1)
+        assert np.sort(p)[-32:].sum() == pytest.approx(top32, abs=.02)
+
+
+def test_cli_verifier_refusal_and_accept(tmp_path):
+    p = np.array([.6, .2, .1, .06, .04])
+    s = np.ones(5)/5
+    rec = sl.make_record(p, 2, "fp16", "uniform_residual", space=SPACE)
+    path = tmp_path / "sample.npz"
+    np.savez(path, **rec, reference=p, student_probs=s)
+    script = Path(sl.__file__)
+    cmd = [sys.executable, str(script), "verify", str(path), "--space", SPACE,
+           "--max-tv", "0.15"]
+    ok = subprocess.run(cmd, capture_output=True, text=True)
+    assert ok.returncode == 0, ok.stderr
+    bad = subprocess.run([sys.executable, str(script), "verify", str(path),
+                          "--space", "student:p1:wrong"], capture_output=True, text=True)
+    assert bad.returncode != 0
+    assert "ID space" in bad.stderr
+
+
+def test_synthetic_audit_matrix_small():
+    obj = sl.audit(vocab=256)
+    assert obj["host"] is None
+    assert len(obj["families"]) == 3
+    assert len(obj["rows"]) == 3 * 4 * 4 * 5
+    assert all(row["size_650m_bytes"] == 650000000 * row["bytes_per_position"] for row in obj["rows"])
