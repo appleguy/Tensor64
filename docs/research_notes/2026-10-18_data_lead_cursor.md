@@ -164,3 +164,5 @@ Rule: before asking any selector, first write the question (full text, options w
 - ON ROOT_H_DONE: receipt (recipe receipt_work_e: kept.txt via rg -c, screened_nvm counts, dedup_counts from stopgate_counts.txt, LOCKED_EVAL line), copy to g2/out/g4a_root_h, stage_g2_to_wrx80_v1.sh g4a_root_h, mail t64-training, delete g4a_root_e (Mac g2/out + F:) and root_e dirs.
 - ON agy RESULT (ocr_baseline): review, record throughput; ON mac-lead reply: run VLM bake-off in its window. 
 - BLOCKED: nothing named except mac-lead VLM window.
+
+- 2026-10-24 ~16:0x PDT: RETRO root_i supersedes root_g: rg -v dropped 557 persona-flagged + 58 foreign-script docs from final/ (-> retro_work/final_i); 130,181 docs, 423,349,296 tok (gamefaqs 45,271, textfiles 48,953, strategywiki 33,788, datacrystal 1,607, ia 562); locked-eval 0 hits; SHA retro_work/root_i.sha256; staged F: retro_root_i (10/10). Python note: retro_screen_v2.py only reformatted rows (sig recomputed by Rust); no Python in the root_i filter/build. TODO: receipt tables for root_i (same recipe as root_g), delete retro_root_g (Mac+F:), mail t64-training.
