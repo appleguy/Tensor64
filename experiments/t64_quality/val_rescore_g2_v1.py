@@ -67,6 +67,28 @@ def _file_sha256(p: Path) -> str:
 
 _SAMPLERS = {}
 
+# Data-sampler args only (not arch, steps, tokenizer). Used by --sampler-from for corpus-free
+# --window-replay runs (run_meta v2_corpus_root None), which cannot rebuild the G2-val sampler alone.
+SAMPLER_KEYS = ("v2_corpus_root", "seq_len", "mix", "fact_exposure_mult", "extra_corpus_root",
+                "locked_eval_audit_root", "locked_eval_arm", "locked_eval_recipe", "policy_exclusion_list",
+                "policy_exclusion_sha256", "training_order_file", "general_root", "general_view_train",
+                "general_view_val")
+
+
+def _overlay_sampler_args(a, ref_args):
+    """Copy of run args `a` with the SAMPLER_KEYS taken from the reference run's args.
+
+    Fails closed if the reference has no v2 corpus, or the two runs differ in tokenizer or seq_len
+    (the score would not be on the same tokens)."""
+    if _none(ref_args.get("v2_corpus_root")) is None:
+        raise ValueError("--sampler-from run has no v2_corpus_root")
+    for k in ("tokenizer", "seq_len"):
+        if str(a.get(k)) != str(ref_args.get(k)):
+            raise ValueError(f"--sampler-from {k} differs: run {a.get(k)!r} vs reference {ref_args.get(k)!r}")
+    out = dict(a)
+    out.update({k: ref_args[k] for k in SAMPLER_KEYS if k in ref_args})
+    return out
+
 
 def _get_sampler(a, meta_seed_unused, seed, tokenizer, tok_path, left_ctx_len):
     key = json.dumps({k: a.get(k) for k in (
@@ -116,14 +138,18 @@ def _get_sampler(a, meta_seed_unused, seed, tokenizer, tok_path, left_ctx_len):
     return sampler
 
 
-def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, device: torch.device):
+def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, device: torch.device,
+                    sampler_from: Path | None = None):
     for name in ("run_meta.json", "final.pt", "receipt.json"):
         if not (run_dir / name).is_file():
             raise FileNotFoundError(f"{run_dir / name} missing")
     meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
     a = meta["args"]
+    if sampler_from is not None:
+        ref = json.loads((sampler_from / "run_meta.json").read_text(encoding="utf-8"))["args"]
+        a = _overlay_sampler_args(a, ref)
     if _none(a.get("v2_corpus_root")) is None:
-        raise ValueError("only v2-corpus runs are supported")
+        raise ValueError("only v2-corpus runs are supported (pass --sampler-from for corpus-free replay runs)")
     seq_len = int(a["seq_len"])
     qat_bits = int(a.get("qat_bits", 4))
     tok_path = normalize_tokenizer_dir(Path(a.get("tokenizer") or str(Path(a["data_dir"]) / "tokenizer")))
@@ -169,6 +195,9 @@ def main() -> None:
     ap.add_argument("--check-train-val", action="store_true",
                     help="rescore with each run's own seed and val_seqs; assert match with receipt.json final_val")
     ap.add_argument("--tolerance", type=float, default=0.002)
+    ap.add_argument("--sampler-from", type=Path, default=None,
+                    help="run dir whose run_meta supplies the data-sampler args (corpus-free replay runs); "
+                         "arch, steps and checkpoint still come from each --run-dir")
     args = ap.parse_args()
     device = torch.device(args.device)
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -183,8 +212,8 @@ def main() -> None:
             seed, nseq = int(meta_args["seed"]), int(meta_args["val_seqs"])
         else:
             seed, nseq = args.val_seed, args.val_seqs
-        res, meta, sha, qat = build_and_score(rd, seed, nseq, args.batch_size, device)
-        rec = {"run_dir": str(rd), "checkpoint_sha256": sha, "val_seed": seed, "val_seqs": nseq,
+        res, meta, sha, qat = build_and_score(rd, seed, nseq, args.batch_size, device, args.sampler_from)
+        rec = {"run_dir": str(rd), "sampler_from": str(args.sampler_from) if args.sampler_from else None, "checkpoint_sha256": sha, "val_seed": seed, "val_seqs": nseq,
                "qat_enabled_in_checkpoint": qat, "mode": "check_train_val" if args.check_train_val else "fixed_set",
                "elapsed_s": round(time.time() - t0, 1), **res}
         receipt = json.loads((rd / "receipt.json").read_text(encoding="utf-8"))
