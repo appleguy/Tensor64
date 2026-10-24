@@ -14,6 +14,23 @@ Owner: t64-codesign. Labels: MEAS-PHYS = physical captures a2f r1-r3 vs a2c r1-r
 
 Softmax (stage 9) 20 x 64.3 us = 1.29 ms; QUANT 60 x 5.0 = 0.30; NORM 41 x 2.7 = 0.11; EMBED 21 x 3.3 = 0.07; AQUANT 20 x 3.2 = 0.06; ACT about 0. About 1.8 ms of the ~3.4 ms in CPU-only stages. The rest sits in GEMV (stage 3 +0.43 ms) and RSP wait (+0.39 ms), not yet split by PI overlap.
 
+## Hold case (p5_sd8_hold_steady), same method
+
+Matched pairs, fast minus control, ISR time removed (`stage_vs_pi_overlap.py p5_sd8_hold_steady ...`):
+
+| stage | pairs | mean diff | f_fast<0.02 (PI idle) | f_fast>0.98 (PI in flight) | slope per unit f |
+|---|---|---|---|---|---|
+| 9 ASOFT | 120 | +68.1 us | +55.3 us (n=12) | +69.5 us (n=108) | +14.1 us |
+| 2 QUANT | 360 | +5.4 us | -0.1 us (n=90) | +7.2 us (n=270) | +7.3 us |
+| 7 AQUANT | 120 | +2.7 us | -2.2 us (n=12) | +3.2 us (n=108) | +5.4 us |
+| 1 NORM | 246 | +3.8 us | +0.6 us (n=27) | +4.2 us (n=219) | +3.6 us |
+| 0 EMBED | 126 | +2.5 us | -0.9 us (n=12) | +2.8 us (n=114) | +3.7 us |
+| 12 ACT | 600 | +0.6 us | -1.2 us (n=165) | +1.1 us (n=432) | +2.4 us |
+
+Per-stage totals in the PI-idle period 2 to 3 (fence 0.093 ms, wall 872.462 fast vs 956.612 ctrl; `stage_cost_fast_vs_ctrl.py p5_sd8_hold_steady ... 2`): ASOFT +1.292 ms, GEMV (3) +0.466, RSP wait +0.388, QUANT +0.301, cache 2 -0.183, HEAD (13) -0.181. Period 1 to 2 (SD/PI bound, wall 955.266 vs 956.291): ASOFT +1.431, GEMV +0.640, RSP wait +0.548, QUANT +0.315, NORM +0.208.
+
+Reading: hold agrees with no-SD. At the softmax 55.3 of 68.1 us (81%) is there with the PI idle. Caveat: the PI-idle subset is only 12 instances per stage-9 comparison and the fitted slope (+14.1 us, 21% of the gap) cannot exclude a PI-related share of up to about a fifth; the verdict is "REFUTED as the main cause", not "contention is zero". The small positive slopes on every CPU-only stage (3 to 14 us per unit f) are the size a modest contention term would have.
+
 ## What would decide layout
 
 The causal test is a new ROM build plus a console run (gated): rebuild the fast ROM with the glue functions at the control's addresses (or the control at the fast layout), run both under `sc64_session`, and see whether the 64 us softmax gap follows the layout. Trigger: the cursor line "BIAS LAYOUT TEST". Cheaper unfinished checks: (a) the same matched-pair table for the hold case and for GEMV/RSP wait with PI overlap, (b) which lines of `attention` are shared with `rsp_key`/`rsp_val` and whether those functions run inside the softmax loop (objdump of `attention`; Apple `nm`/`objdump` cannot read MIPS ELF, a libdragon `mips64-elf-objdump` or llvm-objdump with the MIPS target is needed).
