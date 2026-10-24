@@ -176,9 +176,13 @@ def pick_card(cat: dict):
         price = g["price"]["community"]
         cuda = [c["version"] for c in g.get("cudaVersions", []) if c.get("available")
                 and tuple(int(x) for x in c["version"].split(".")) >= MIN_CUDA]
-        if cuda and 0 < price <= PRICE_CEIL and (best is None or price < best[1]):
-            best = (g["id"], price, cuda)
-    return best
+        if not (cuda and 0 < price <= PRICE_CEIL):
+            continue
+        n22, ok = stalls(g["id"])
+        key = (n22 >= 3 and ok == 0, price)  # owner selector 10-23 21:4x: "Skip stalled types": stalled types only after the other in-stock types
+        if best is None or key < best[3]:
+            best = (g["id"], price, cuda, key)
+    return best[:3] if best else None
 
 
 def run_live(a) -> str:
