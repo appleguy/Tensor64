@@ -29,6 +29,10 @@ phaseA) # fresh sentinel (stride 1), then chunk 0 into a SEPARATE dir for the R3
   run_cache $Q/sent --sentinel
   run_cache $Q/chunk0_check --chunks 0
   echo PHASEA_DONE;;
+nofla) # R3 fallback: WRX chunks ran the reference-PyTorch path (no flash-linear-attention / causal-conv1d); rerun chunk 0 without the fused kernels
+  $PY -m pip uninstall -y -q flash-linear-attention causal-conv1d 2>&1 | tail -1 || true
+  run_cache $Q/chunk0_check_nofla --chunks 0
+  echo NOFLA_DONE;;
 phaseB) # blocks of chunk ids, order as given (R4: descending blocks from 152, ascending inside a block)
   shift; run_cache $Q/chunks --chunks "$@"
   echo PHASEB_DONE;;

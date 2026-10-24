@@ -182,8 +182,14 @@ def run_live(a) -> str:
         pull(host, port, "/workspace/q9b/chunk0_check/chunk-000.npz", WORK / "chunk0_check/chunk-000.npz")
         c = compare(str(WORK / "chunk0_check/chunk-000.npz"), str(MIRROR / "chunk-000.npz"))
         cw.log(f"R3 chunk 0 vs WRX: {c}")
-        if not c["ok"]:
-            return (result := f"R3 FAILED {c}; pod chunks discarded")
+        if not c["ok"]:  # 10-23 wrx-lead: WRX chunks used the torch fallback (no fla kernels); retry chunk 0 without them before giving up
+            r = cw.rssh(host, port, f"cd /workspace/q9b && {run} nofla 2>&1 | tail -20", 2400)
+            pull(host, port, "/workspace/q9b/chunk0_check_nofla/chunk-000.npz", WORK / "chunk0_check_nofla/chunk-000.npz")
+            c2 = compare(str(WORK / "chunk0_check_nofla/chunk-000.npz"), str(MIRROR / "chunk-000.npz")) if "NOFLA_DONE" in r.stdout else {"ok": False}
+            cw.log(f"R3 retry without fused kernels: {c2}")
+            if not c2["ok"]:
+                return (result := f"R3 FAILED fused {c} / fallback {c2}; pod chunks discarded")
+            cw.log("R3 passed only on the fallback path: phase B runs without fla (slower, R2-pure)")
         ids = block_ids(a.nblocks)
         cw.rssh(host, port, f"cd /workspace/q9b && nohup bash q9b_cache_pod_run.sh phaseB {' '.join(map(str, ids))} > phaseB.log 2>&1 < /dev/null &", 60)
         deadline = t0 + POD_HOURS * 3600 * 0.95
