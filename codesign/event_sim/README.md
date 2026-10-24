@@ -10,6 +10,35 @@ PYTHONDONTWRITEBYTECODE=1 "$P" -m codesign.event_sim.predict --groups 6 --layers
 
 CSV batches accept hyphen or underscore headers (`groups,layers-per-group,loops,ffn,pi,engram-rows,engram-layout,moe-shared,experts,expert-ffn,top-k,engram-implementation,router-placement`). Example: `G6,6,2,1600,fast` under matching `name,groups,loops,ffn,pi` headers. Run with `--shapes proposals.csv --out /Volumes/NVM/AI_Agent_Runtime/tmp/t64-panel/<model>/out`. Outputs: deterministic `predictions.json` and batch `predictions.csv`; every numeric metric has provenance and evidence labels.
 
+## Automatic freeze Perfetto traces (SIM-TICK by default)
+
+After each supported freeze, export the **SIM-TICK** timeline from its original
+calibration, policy, router placement, and frozen PI-rate inputs. This command
+**does not rerun `freeze.py`**, refit a prediction, read target capture times,
+or modify any frozen JSON/SHA256SUMS. It writes four Chrome Trace JSON files
+(two programs × ctrl/fast PI) under **only** the chosen `--out` directory.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python -m codesign.event_sim.perfetto_freeze \
+  --freeze a2_pifast_v2_passend --out /path/to/new-freeze-artifacts/perfetto
+# Once a matching physical capture exists, add:
+#   --capture /path/to/capture-directory --capture-pi fast
+```
+
+Open the `*.sim_tick.json` in <https://ui.perfetto.dev>. It contains tokens
+**1, 2 and 3** on CPU, ISR, RSP, PI, SD, and CPU wait lanes, each span tagged
+`args.source=SIM-TICK`. Tokens 1 and 2 have complete start-to-start periods.
+Tick's four-token simulation ends at token 3, so its final window is
+`TOKEN_BEG` to `TOKEN_END`, **not an invented next token period**.
+
+When `--capture` is supplied, the verifier's `trace/<case>.json` adds
+SIM-TICK versus MEAS-PHYS overlays for complete windows 1 and 2, with each
+source in a separate process and its own timestamp origin. Captures never
+feed simulation scheduling. Supported frozen adapters are
+`a2_pifast_v1` and `a2_pifast_v2_passend`; add adapters and pinned-input
+tests for future freeze families. No retrospective Perfetto rendering
+converts a post-hoc freeze into an independently pre-registered holdout.
+
 ## Supported timing and held-out evidence
 
 - **Dense G5×2×R2 F1344, real Engram, ctrl/fast PI:** frozen B and fast-v3 control domains **HELD-OUT-VALIDATED** when registry matches. Fast PI hold **836.201 SIM ms/token** vs **835.497 MEASURED-PHYS** (n=3 strict), paired fast/control delta errors +0.249 ms p5 / +0.286 ms hold. **G4×2×R3 F1344 ctrl** shape PASS **n=3**: p5 +81.732 MEASURED-PHYS vs +80.129 SIM, hold +78.132 vs +76.048 (1.96% and 2.67% paired delta errors); sched is report-only, not separately PASS-labelled.
