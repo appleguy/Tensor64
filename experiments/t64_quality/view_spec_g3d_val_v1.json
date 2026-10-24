@@ -1,0 +1,2 @@
+{"schema":"t64-document-view-spec-v1","split":"val","token_budget":100000000,"seed":20261024,"persona_marker":"include",
+ "sources":[{"source_id":0,"weight":0.12,"min_policy_screen_version":1},{"source_id":3,"weight":0.88,"min_policy_screen_version":1}]}
