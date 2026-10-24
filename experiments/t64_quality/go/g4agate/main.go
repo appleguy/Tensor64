@@ -29,14 +29,36 @@ func init() {
 const (
 	minYear     = 1850
 	maxArchaic  = 3.0  // per 1000 words
-	maxOCRNoise = 0.05 // odd-rune fraction
+	maxOCRNoise = 0.05 // odd-rune fraction ('?' counts as odd)
+	maxBadWord  = 0.12 // fraction of words that are OCR fragments
 )
+
+// badWord flags OCR fragments: stray single letters, vowel-less tokens of 4+ letters, letter/digit mixes.
+func badWord(w string) bool {
+	n, vowel, digit, letter := 0, false, false, false
+	for _, c := range w {
+		n++
+		switch {
+		case unicode.IsDigit(c):
+			digit = true
+		case unicode.IsLetter(c):
+			letter = true
+			if strings.ContainsRune("aeiouyAEIOUY", c) {
+				vowel = true
+			}
+		}
+	}
+	if n == 1 {
+		return !strings.ContainsRune("aAiI", []rune(w)[0])
+	}
+	return (digit && letter) || (n >= 4 && !vowel)
+}
 
 func isPlain(r rune) bool {
 	if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) {
 		return true
 	}
-	return strings.ContainsRune(".,;:'\"!?-()[]&$%/’‘“”—–", r)
+	return strings.ContainsRune(".,;:'\"!-()[]&$%/’‘“”—–", r)
 }
 
 type row struct {
@@ -51,7 +73,7 @@ func gate(r row) string {
 		}
 	}
 	odd, total := 0, 0
-	words, arch := 0, 0
+	words, arch, bad := 0, 0, 0
 	inWord, start := false, 0
 	for i, c := range r.Text {
 		total++
@@ -65,6 +87,9 @@ func gate(r row) string {
 		} else if inWord {
 			inWord = false
 			words++
+			if badWord(r.Text[start:i]) {
+				bad++
+			}
 			if archaic[strings.ToLower(r.Text[start:i])] {
 				arch++
 			}
@@ -72,6 +97,9 @@ func gate(r row) string {
 	}
 	if inWord {
 		words++
+		if badWord(r.Text[start:]) {
+			bad++
+		}
 		if archaic[strings.ToLower(r.Text[start:])] {
 			arch++
 		}
@@ -79,7 +107,7 @@ func gate(r row) string {
 	if total == 0 {
 		return "empty"
 	}
-	if float64(odd)/float64(total) > maxOCRNoise {
+	if float64(odd)/float64(total) > maxOCRNoise || (words > 0 && float64(bad)/float64(words) > maxBadWord) {
 		return "ocr_noise"
 	}
 	if words > 0 && float64(arch)*1000/float64(words) >= maxArchaic {
