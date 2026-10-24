@@ -9,7 +9,7 @@ arrays into SCRATCH; pass B finds exact dups (normalized-text xxh64) then LSH du
 scratch bytes) and pairs_sample.json (sampled dropped/canonical pairs with exact shingle Jaccard for the false-positive rate).
 Usage: g2_dedup_v2.py SCREENED_DIR FINAL_DIR SCRATCH_DIR [--workers 6] [--limit-rows N] [--pairs 50] file1.jsonl file2.jsonl ...
 --limit-rows N keeps only the first N rows of each file (pilot); pilot and full runs use the same code path."""
-import argparse, json, random, re, sys, time
+import argparse, json, os, random, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -149,27 +149,38 @@ def main():
     base = np.cumsum([0] + [sizes[x] for x in a.files])
     print("docs", n, flush=True)
 
-    # exact pass: first occurrence of each normalized-text hash survives
-    _, first = np.unique(exh, return_index=True)
-    exact_dup = np.ones(n, bool); exact_dup[first] = False
-    canon_exact = np.full(n, -1, np.int64)
-    u, fi, inv = np.unique(exh, return_index=True, return_inverse=True)
-    canon_exact[:] = fi[inv]
-    print("exact duplicates", int(exact_dup.sum()), flush=True)
-    T["exact_s"] = round(time.time() - t1); t2 = time.time()
+    GO = os.environ.get("T64_GO_LSH")  # path to go/lshband binary: parallel banding + verify (parity-tested)
+    if GO:
+        import tempfile
+        lsh_dir = Path(os.environ.get("T64_GO_LSH_OUT", str(scratch / "lsh_out"))); lsh_dir.mkdir(parents=True, exist_ok=True)
+        lst = lsh_dir / "files.txt"; lst.write_text("\n".join(a.files))
+        subprocess.run([GO, "band", "-scratch", str(scratch), "-list", str(lst), "-out", str(lsh_dir)], check=True)
+        exact_dup = np.load(lsh_dir / "exact_dup.npy"); canon_exact = np.load(lsh_dir / "canon_exact.npy")
+        near_dup = np.load(lsh_dir / "near_dup.npy"); canon_near = np.load(lsh_dir / "canon_near.npy")
+        print("exact duplicates", int(exact_dup.sum()), flush=True)
+        T["exact_s"] = round(time.time() - t1); t2 = time.time(); S = sig = None
+    else:
+        # exact pass: first occurrence of each normalized-text hash survives
+        _, first = np.unique(exh, return_index=True)
+        exact_dup = np.ones(n, bool); exact_dup[first] = False
+        canon_exact = np.full(n, -1, np.int64)
+        u, fi, inv = np.unique(exh, return_index=True, return_inverse=True)
+        canon_exact[:] = fi[inv]
+        print("exact duplicates", int(exact_dup.sum()), flush=True)
+        T["exact_s"] = round(time.time() - t1); t2 = time.time()
 
-    # LSH among exact survivors; survivor ordinals map back to global positions
-    sv = np.nonzero(~exact_dup)[0]
-    S = sig[sv]
-    dup = np.zeros(len(sv), bool); canon = np.full(len(sv), -1, np.int64)
-    for b in range(S.shape[1]):
-        u, fb, inv = np.unique(S[:, b], return_index=True, return_inverse=True)
-        mask = np.ones(len(sv), bool); mask[fb] = False
-        dup |= mask
-        rep = fb[inv]
-        m = mask & ((canon < 0) | (rep < canon)); canon[m] = rep[m]
-    near_dup = np.zeros(n, bool); near_dup[sv[dup]] = True
-    canon_near = np.full(n, -1, np.int64); canon_near[sv[dup]] = sv[canon[dup]]
+        # LSH among exact survivors; survivor ordinals map back to global positions
+        sv = np.nonzero(~exact_dup)[0]
+        S = sig[sv]
+        dup = np.zeros(len(sv), bool); canon = np.full(len(sv), -1, np.int64)
+        for b in range(S.shape[1]):
+            u, fb, inv = np.unique(S[:, b], return_index=True, return_inverse=True)
+            mask = np.ones(len(sv), bool); mask[fb] = False
+            dup |= mask
+            rep = fb[inv]
+            m = mask & ((canon < 0) | (rep < canon)); canon[m] = rep[m]
+        near_dup = np.zeros(n, bool); near_dup[sv[dup]] = True
+        canon_near = np.full(n, -1, np.int64); canon_near[sv[dup]] = sv[canon[dup]]
     names_for = np.searchsorted(base, np.arange(n), side="right") - 1
     offs = {x: np.load(scratch / (x + ".npz"))["off"] for x in a.files}
     def row(pos):
@@ -179,8 +190,12 @@ def main():
     # exact-Jaccard verification of LSH candidates (T64 rule: FP>5% in pilot): un-drop pairs below the threshold
     verified_out = 0; vj = []
     if a.verify_jaccard > 0:
-        for chunk in verify_chunks(np.nonzero(near_dup)[0], canon_near, row):
-            for p, j in zip(chunk[0], jaccard_batch(chunk[1])):
+        if GO:
+            subprocess.run([GO, "verify", "-scratch", str(scratch), "-list", str(lst), "-src", str(src), "-lsh", str(lsh_dir),
+                            "-binary", os.environ["T64_GO_RUST"], "-out", str(lsh_dir / "jaccard.npy")], check=True)
+            go_chunks = [(np.nonzero(near_dup)[0], np.load(lsh_dir / "jaccard.npy"))]
+        for chunk in (go_chunks if GO else verify_chunks(np.nonzero(near_dup)[0], canon_near, row)):
+            for p, j in zip(chunk[0], chunk[1] if GO else jaccard_batch(chunk[1])):
                 vj.append(j)
                 if j < a.verify_jaccard:
                     near_dup[p] = False; canon_near[p] = -1; verified_out += 1
