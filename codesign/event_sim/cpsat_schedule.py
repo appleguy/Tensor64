@@ -11,12 +11,27 @@ time, so the solution is the as-soon-as-possible schedule. Because the program o
 `asap_longest_path` cross-checks without CP-SAT. The solver adds value when a knob changes the problem (ring depth, release
 point), where it returns the optimum and the bound.
 
-Known difference from Tick: Tick preempts the CPU for `isr_ticks` at every PI completion (cost only when the CPU is working);
-this model charges no CPU time for ISRs and keeps the PI issue gap, so it is exact only when the CPU has slack (the PI-bound
+Known difference from Tick (v1): Tick preempts the CPU for `isr_ticks` at every PI completion (cost only when the CPU is working);
+v1 charges no CPU time for ISRs and keeps the PI issue gap, so it is exact only when the CPU has slack (the PI-bound
 baseline: period equal to the tick) and optimistic otherwise.
+
+Scope (v2, `extract_hold` / `solve_hold`, below the v1 code): the SD hold program (`p5_sd8_hold_steady`) with the A2 deferred
+router (`RouterPlacement(..., "defer", forced_at="pass_end")`). Two sets of discrete choices replace Tick's fixed rules:
+  * SD service placement per token: which service hook hosts the SD job (token start, the pass-1 deadline, and with
+    `hooks="sched"` every stage begin / RSP wait end / fence begin before the deadline). A non-deadline hook needs the PI idle
+    when the CPU reaches it; the deadline hook waits for the PI in flight. The weight PI is held from the last PASS_END until
+    the SD ends, so a late hook idles the PI.
+  * Router chunk placement per token: how many of the 400 chunks run in each fence wait (the rest is forced at the last PASS_END),
+    gating the next token's loads on their 40-chunk layer routes.
+Every time is an exact max-plus function of those choices (the schedule is work-conserving: the CPU, RSP and PI never idle
+voluntarily), so CP-SAT searches the choices and returns the optimum finish time. With the choices fixed to Tick's rules
+(`sd="hold"`, `router="tick"`) it reproduces Tick's period. ISRs are charged to the CPU segment they land in by a fixed point
+(`solve_hold_fixed_point`): solve, read where each PI completion lands, pin those charges, repeat until stable.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .calibration import Calibration
@@ -39,6 +54,7 @@ class Event:
     load: int | None = None     # fence target load
     release: int | None = None  # load retired at this event
     token: int | None = None
+    hook: str | None = None     # v2: SD service hook available at this event (token_start_idle | stage_checkpoint | rsp_gap | fence_poll | pass1_deadline)
 
 
 @dataclass
@@ -254,6 +270,406 @@ def report(case: str = "p5_steady") -> dict:
     out["cpu_work_ms_per_token"] = ms(sum(e.work + e.post for e in dag.events)) / 4
     out["rsp_busy_ms_per_token"] = ms(sum(dag.rsp_ticks)) / 4
     return out
+
+
+# ======================================================================================================================
+# v2: SD service placement and router chunk placement as discrete choices (hold program, SIM-CPSAT)
+# ======================================================================================================================
+SUPPORTED_HOLD = SUPPORTED | {"SD_JOB_BEG", "SD_JOB_END", "SD_DEADLINE_HIT", "ENGRAM_BEG", "ENGRAM_END"}
+
+
+@dataclass
+class TokenIdx:
+    begin: int = -1
+    deadline: int = -1
+    anchor: int = -1
+    pass_end: int = -1
+    forced_done: int = -1
+    end: int = -1
+    fences: list[int] = field(default_factory=list)   # fence events after the router anchor (chunks run in their waits)
+    hooks: list[int] = field(default_factory=list)    # SD service candidates in program order: begin, [sched hooks], deadline
+
+
+@dataclass
+class HoldDag:
+    events: list[Event]
+    rsp_ticks: list[int]
+    load_ticks: dict[int, int]
+    base: int                  # first load id of token 0 (base and base+1 are preloaded)
+    first_load: int            # lowest PI load issued in the window
+    last_load: int             # exclusive
+    loads_per_token: int
+    isr_ticks: int
+    sd_ticks: int
+    ring_slots: int
+    chunk_cum: list[int]       # CPU ticks of the first n router chunks, n = 0..chunks per job
+    chunks_per_layer: int
+    tokens: list[TokenIdx]
+
+
+@dataclass
+class IsrPins:
+    """CPU ISR charges: PI completions landing in a CPU work segment (event -> count) or in an RSP wait (event -> load ids)."""
+    work: dict[int, int] = field(default_factory=dict)
+    wait: dict[int, tuple[int, ...]] = field(default_factory=dict)
+
+    def key(self):
+        return (tuple(sorted(self.work.items())), tuple(sorted(self.wait.items())))
+
+
+def extract_hold(c: Calibration, router: dict, hooks: str = "hold", groups: int = 5, loops: int = 2) -> HoldDag:
+    """Event DAG of the SD hold program. `router` is `router_calibration(P1G, P2G)`; `hooks` = "hold" (token start + deadline
+    only, Tick's hold policy) or "sched" (also every stage begin / RSP wait end / fence begin of timed tokens before the deadline)."""
+    if c.case != "p5_sd8_hold_steady":
+        raise CpsatError("v2 supports the p5_sd8_hold_steady program only")
+    bad = {i.kind for i in c.program} - SUPPORTED_HOLD
+    if bad:
+        raise CpsatError(f"unsupported instruction kinds: {sorted(bad)}")
+    if hooks not in ("hold", "sched"):
+        raise CpsatError(f"unknown hooks {hooks!r}")
+    loads = 2 * groups
+    base = 124 * loads
+    last_pass = loads * loops - 1
+    anchors = set(router["anchor_indices"])
+    events: list[Event] = []
+    rsp_ticks: list[int] = []
+    latest: dict[int, int] = {}
+    toks: list[TokenIdx] = []
+    cur: TokenIdx | None = None
+    token, acc, prologue = -1, 0, False
+    for ins in c.program:
+        acc += ins.delay
+        k, arg = ins.kind, ins.arg
+        if ins.ordinal in anchors:
+            cur.anchor = len(events)
+            events.append(Event("anchor", acc, token=token)); acc = 0
+        sched_hook = hooks == "sched" and prologue and token > 0
+        if k == "TOKEN_BEG":
+            token, cur, prologue = arg, TokenIdx(), True
+            toks.append(cur)
+            cur.begin = len(events); cur.hooks.append(cur.begin)
+            events.append(Event("token_beg", acc, token=arg, hook="token_start_idle")); acc = 0
+        elif k == "SD_JOB_BEG":
+            cur.deadline = len(events); cur.hooks.append(cur.deadline)
+            events.append(Event("sd_deadline", acc, token=token, hook="pass1_deadline")); acc = 0
+            prologue = False
+        elif k == "STAGE_BEG" and sched_hook:
+            cur.hooks.append(len(events))
+            events.append(Event("hook", acc, token=token, hook="stage_checkpoint")); acc = 0
+        elif k == "FENCE_BEG" and sched_hook:
+            cur.hooks.append(len(events))
+            events.append(Event("hook", acc, token=token, hook="fence_poll")); acc = 0
+        elif k == "RSP_SUBMIT":
+            if arg not in c.rsp_ticks:
+                raise CpsatError(f"uncalibrated RSP command {arg}")
+            latest[arg] = len(rsp_ticks)
+            rsp_ticks.append(c.rsp_ticks[arg])
+            events.append(Event("rsp_submit", acc, cmd=latest[arg], token=token)); acc = 0
+        elif k == "RSP_WAIT_END":
+            if arg not in latest:
+                raise CpsatError(f"RSP wait without submission: {arg}")
+            if sched_hook:
+                cur.hooks.append(len(events))
+            events.append(Event("rsp_wait", acc, cmd=latest[arg], token=token, hook="rsp_gap" if sched_hook else None)); acc = 0
+        elif k == "FENCE_END":
+            if cur.anchor >= 0 and arg >= base + 2:
+                cur.fences.append(len(events))
+            events.append(Event("fence", acc, load=arg, token=token)); acc = c.fence_overhead   # poll overhead is CPU work after the fence
+        elif k == "PASS_BEG":
+            rel = None
+            prev = arg - 1
+            if arg and (prev // 2) % loops == loops - 1:
+                rel = base + loads * token + (prev // (2 * loops)) * 2 + (prev % 2)
+            events.append(Event("pass_beg", acc, release=rel, token=token)); acc = 0
+        elif k == "PASS_END" and arg == last_pass:
+            cur.pass_end = len(events)
+            events.append(Event("pass_end", acc, token=token)); acc = 0
+            cur.forced_done = len(events)
+            events.append(Event("forced_done", 0, token=token))
+        elif k == "TOKEN_END":
+            cur.end = len(events)
+            events.append(Event("token_end", acc, release=base + loads * token + loads - 1, token=token)); acc = 0
+    n_tok = len(toks)
+    if n_tok != 4 or any(min(t.begin, t.deadline, t.anchor, t.pass_end, t.end) < 0 for t in toks):
+        raise CpsatError("expected four tokens with begin, deadline, anchor, last pass end and end")
+    cum = [n * router["chunk_ticks"] + min(n, router["chunk_remainder_ticks"]) for n in range(router["chunk_count"] + 1)]
+    first, last = base + 2, base + n_tok * loads
+    return HoldDag(events, rsp_ticks, {k: c.pi_ticks[k % loads] for k in range(first, last)}, base, first, last, loads,
+                   c.isr_ticks, c.sd_ticks, 3, cum, router["per_layer_chunks"], toks)
+
+
+def _window(dag: HoldDag, t: int, win: int) -> list[int]:
+    lo = dag.first_load if t == 0 else dag.base + dag.loads_per_token * t - 2
+    return [k for k in range(max(lo, dag.first_load), min(lo + win, dag.last_load))]
+
+
+def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: IsrPins | None = None, win: int = 6,
+               finish_ub: int | None = None, hint_sd: dict[int, int] | None = None,
+               time_limit_s: float = 120.0, workers: int = 8) -> dict:
+    """One CP-SAT solve for fixed ISR pins. sd: "hold" = Tick's rule (service at token start iff the PI is idle then, else at the
+    deadline), "free" = any hook. router: "tick" = greedy (every fence runs chunks until its PI load completes), "free" = any count.
+    Minimises the finish time of the last token; all event times are exact functions of the choices.
+    `finish_ub` (a known feasible finish) lets propagation bound every event time from above, which decides the
+    reified comparisons without search; `hint_sd` maps token -> hook event of a known feasible solution."""
+    from ortools.sat.python import cp_model
+    if sd not in ("hold", "free") or router not in ("tick", "free"):
+        raise CpsatError("sd must be hold|free and router tick|free")
+    pins = pins or IsrPins()
+    m = cp_model.CpModel()
+    ev, isr, sdt, L = dag.events, dag.isr_ticks, dag.sd_ticks, dag.loads_per_token
+    E, nt = len(ev), len(dag.tokens)
+    cum, full = dag.chunk_cum, len(dag.chunk_cum) - 1
+    H = 2 * (sum(e.work for e in ev) + sum(dag.rsp_ticks) + sum(dag.load_ticks.values()) + nt * (sdt + cum[-1])
+             + isr * (len(dag.load_ticks) + sum(pins.work.values()) + 50)) + 1
+    S = [m.NewIntVar(0, H, f"S{i}") for i in range(E)]
+    A = [m.NewIntVar(0, H, f"A{i}") for i in range(E)]
+    T = [m.NewIntVar(0, H, f"T{i}") for i in range(E)]
+    K = list(range(dag.first_load, dag.last_load))
+    ready = {k: m.NewIntVar(0, H, f"r{k}") for k in K}
+    issue = {k: m.NewIntVar(0, H, f"i{k}") for k in K}
+    end = {k: m.NewIntVar(0, H, f"e{k}") for k in K}
+    cs = [m.NewIntVar(0, H, f"cs{c}") for c in range(len(dag.rsp_ticks))]
+    ce = [m.NewIntVar(0, H, f"ce{c}") for c in range(len(dag.rsp_ticks))]
+    rel_ev = _release_index(dag)
+
+    # ---- SD choice variables ---------------------------------------------------------------------------------------
+    x: dict[tuple[int, int], object] = {}
+    s_t = [m.NewIntVar(0, H, f"s{t}") for t in range(nt)]
+    hs = [None] + [A[dag.tokens[t - 1].pass_end] for t in range(1, nt)]   # hold starts at the previous token's last PASS_END
+    sd_after: dict[int, list] = defaultdict(list)                         # event p -> [(token, x var)]
+    pre: dict[int, object] = {}
+    pe_term: dict[int, object] = {}
+    win_of = {t: _window(dag, t, win) for t in range(nt)}
+    for t, tk in enumerate(dag.tokens):
+        cand = [tk.begin, tk.deadline] if sd == "hold" else tk.hooks
+        for p in cand:
+            x[t, p] = m.NewBoolVar(f"x{t}_{p}")
+            sd_after[p].append((t, x[t, p]))
+        m.AddExactlyOne(x[t, p] for p in cand)
+        # loads of the window: pre (issued before the hold), in hold (issue at SD end) or post (ready after SD end)
+        dl_terms = [A[tk.deadline]]
+        for k in win_of[t]:
+            pr, po = m.NewBoolVar(f"pre{k}"), m.NewBoolVar(f"post{k}")
+            if t == 0:
+                m.Add(pr == 0)
+            else:
+                m.Add(ready[k] <= hs[t]).OnlyEnforceIf(pr)
+                m.Add(ready[k] >= hs[t] + 1).OnlyEnforceIf(pr.Not())
+            m.Add(ready[k] >= s_t[t] + sdt).OnlyEnforceIf(po)
+            m.Add(ready[k] <= s_t[t] + sdt - 1).OnlyEnforceIf(po.Not())
+            held = m.NewIntVar(0, H, f"held{k}")
+            m.Add(held == s_t[t] + sdt).OnlyEnforceIf(pr.Not())
+            m.Add(held == 0).OnlyEnforceIf(pr)
+            m.AddMaxEquality(issue[k], [ready[k], held])
+            pt = m.NewIntVar(0, H, f"pe{k}")
+            m.Add(pt == end[k] + isr).OnlyEnforceIf(pr)
+            m.Add(pt == 0).OnlyEnforceIf(pr.Not())
+            pre[k], pe_term[k] = pr, pt
+            dl_terms.append(pt)
+        dl_s = m.NewIntVar(0, H, f"dls{t}")
+        m.AddMaxEquality(dl_s, dl_terms)
+        for p in (tk.begin, tk.deadline) if sd == "hold" else tk.hooks:
+            if p == tk.deadline:
+                m.Add(s_t[t] == dl_s).OnlyEnforceIf(x[t, p])
+            else:   # a non-deadline hook runs when the CPU reaches it and needs the PI idle then
+                m.Add(s_t[t] == T[p]).OnlyEnforceIf(x[t, p])
+                for k in win_of[t]:
+                    m.Add(pe_term[k] <= T[p]).OnlyEnforceIf(x[t, p])
+        if sd == "hold":   # Tick: service at the token start iff no PI load in flight then
+            infl = []
+            for k in win_of[t]:
+                late = m.NewBoolVar(f"late{k}")
+                m.Add(end[k] + isr > A[tk.begin]).OnlyEnforceIf(late)
+                m.Add(end[k] + isr <= A[tk.begin]).OnlyEnforceIf(late.Not())
+                f = m.NewBoolVar(f"infl{k}")
+                m.AddBoolAnd([pre[k], late]).OnlyEnforceIf(f)
+                m.AddBoolOr([pre[k].Not(), late.Not()]).OnlyEnforceIf(f.Not())
+                infl.append(f)
+            for f in infl:
+                m.AddImplication(f, x[t, tk.deadline])
+            m.AddBoolOr(infl + [x[t, tk.begin]])
+    for k in K:
+        if not any(k in w for w in win_of.values()):
+            m.Add(issue[k] == ready[k])
+
+    # ---- router chunk variables --------------------------------------------------------------------------------------
+    run_work: dict[int, object] = {}
+    zf: dict[int, object] = {}
+    Ncum: dict[int, object] = {}
+    cwN: dict[int, object] = {}
+    forced_work = {}
+    gate: dict[int, object] = {}
+    for t, tk in enumerate(dag.tokens):
+        prev_N, prev_cw = 0, 0
+        n_list = []
+        for f in tk.fences:
+            k = ev[f].load
+            n = m.NewIntVar(0, full, f"n{f}")
+            N = m.NewIntVar(0, full, f"N{f}")
+            m.Add(N == (prev_N + n if n_list else n))
+            z = m.NewBoolVar(f"z{f}")
+            m.Add(n >= 1).OnlyEnforceIf(z)
+            m.Add(n == 0).OnlyEnforceIf(z.Not())
+            cw = m.NewIntVar(0, cum[-1], f"cw{f}")
+            m.AddElement(N, cum, cw)
+            idx = m.NewIntVar(0, full, f"idx{f}")
+            m.Add(idx == N - z)
+            cwb = m.NewIntVar(0, cum[-1], f"cwb{f}")
+            m.AddElement(idx, cum, cwb)
+            rw = m.NewIntVar(0, cum[-1], f"rw{f}")
+            m.Add(rw == cw - (prev_cw if n_list else 0))
+            m.Add(A[f] + (cwb - (prev_cw if n_list else 0)) + 1 <= end[k]).OnlyEnforceIf(z)   # each chunk starts before the PI completes
+            if router == "tick":
+                fu = m.NewBoolVar(f"fu{f}")
+                m.Add(N == full).OnlyEnforceIf(fu)
+                m.Add(A[f] + rw >= end[k]).OnlyEnforceIf(fu.Not())
+            run_work[f], zf[f], Ncum[f], cwN[f] = rw, z, N, cw
+            prev_N, prev_cw = N, cw
+            n_list.append(f)
+        fw = m.NewIntVar(0, cum[-1], f"fw{t}")
+        m.Add(fw == cum[-1] - (prev_cw if n_list else 0))
+        forced_work[t] = fw
+        # gates of the next token's loads: load m needs the first (m+1)*chunks_per_layer chunks done
+        if t + 1 < nt:
+            for mm in range(L):
+                k = dag.base + L * (t + 1) + mm
+                if k not in ready:
+                    continue
+                C = (mm + 1) * dag.chunks_per_layer
+                gate[k] = m.NewIntVar(0, H, f"g{k}")
+                lts = []
+                for f in tk.fences:
+                    lt = m.NewBoolVar(f"lt{k}_{f}")
+                    m.Add(Ncum[f] >= C).OnlyEnforceIf(lt)
+                    m.Add(Ncum[f] <= C - 1).OnlyEnforceIf(lt.Not())
+                    lts.append(lt)
+                for j, f in enumerate(tk.fences):
+                    lits = [lts[j]] + ([lts[j - 1].Not()] if j else [])
+                    m.Add(gate[k] == A[f] + cum[C] - (cwN[tk.fences[j - 1]] if j else 0)).OnlyEnforceIf(lits)
+                if lts:
+                    m.Add(gate[k] == T[tk.forced_done]).OnlyEnforceIf(lts[-1].Not())
+                else:
+                    m.Add(gate[k] == T[tk.forced_done])
+
+    # ---- CPU timeline --------------------------------------------------------------------------------------------------
+    sd_end = {}
+    for p, lst in sd_after.items():
+        for t, xv in lst:
+            v = m.NewIntVar(0, H, f"sde{t}_{p}")
+            m.Add(v == s_t[t] + sdt).OnlyEnforceIf(xv)
+            m.Add(v == 0).OnlyEnforceIf(xv.Not())
+            sd_end.setdefault(p, []).append(v)
+    tok_of_forced = {tk.forced_done: t for t, tk in enumerate(dag.tokens)}
+    for i, e in enumerate(ev):
+        if i == 0:
+            m.Add(S[0] == 0)
+        else:
+            m.AddMaxEquality(S[i], [T[i - 1]] + sd_end.get(i - 1, []))
+        extra = forced_work[tok_of_forced[i]] if i in tok_of_forced else 0
+        m.Add(A[i] == S[i] + e.work + isr * pins.work.get(i, 0) + extra)
+        if e.kind == "rsp_wait":
+            m.AddMaxEquality(T[i], [A[i], ce[e.cmd]] + [end[k] + isr for k in pins.wait.get(i, ())])
+        elif e.kind == "fence" and e.load >= dag.first_load:
+            k = e.load
+            if i in zf:
+                m.AddMaxEquality(T[i], [A[i], end[k] + isr, A[i] + run_work[i] + isr * zf[i]])
+            else:
+                m.AddMaxEquality(T[i], [A[i], end[k] + isr])
+        else:
+            m.Add(T[i] == A[i])
+        if e.kind == "rsp_submit":
+            m.AddMaxEquality(cs[e.cmd], [T[i]] + ([ce[e.cmd - 1]] if e.cmd else []))
+    for c in range(len(dag.rsp_ticks)):
+        m.Add(ce[c] == cs[c] + dag.rsp_ticks[c])
+
+    # ---- weight PI ---------------------------------------------------------------------------------------------------
+    for k in K:
+        terms = []
+        if k > dag.first_load:
+            terms.append(end[k - 1] + isr)
+        if (k - 3) in rel_ev:
+            terms.append(T[rel_ev[k - 3]])
+        if k in gate:
+            terms.append(gate[k])
+        if terms:
+            m.AddMaxEquality(ready[k], terms)
+        else:
+            m.Add(ready[k] == 0)
+        m.Add(end[k] == issue[k] + dag.load_ticks[k])
+
+    finish = T[dag.tokens[-1].end]
+    if finish_ub is not None:
+        m.Add(finish <= finish_ub)
+    for (t, p), xv in x.items():
+        if hint_sd is not None:
+            m.AddHint(xv, int(hint_sd.get(t) == p))
+    m.Minimize(finish)
+    s = cp_model.CpSolver()
+    s.parameters.max_time_in_seconds = time_limit_s
+    s.parameters.num_workers = workers
+    st = s.Solve(m)
+    if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        raise CpsatError(f"CP-SAT status {s.StatusName(st)}")
+    val = s.Value
+    starts = [val(A[tk.begin]) for tk in dag.tokens]
+    sd_choice = {}
+    for (t, p), xv in x.items():
+        if val(xv):
+            sd_choice[t] = {"event": p, "hook": ev[p].hook, "start_tick": val(s_t[t])}
+    chunks = {}
+    for t, tk in enumerate(dag.tokens):
+        in_fence = sum(val(Ncum[f]) - (val(Ncum[tk.fences[j - 1]]) if j else 0) for j, f in enumerate(tk.fences))
+        last = val(Ncum[tk.fences[-1]]) if tk.fences else 0
+        chunks[t] = {"job_for_token": t + 1, "in_fence_waits": last, "forced": full - last}
+        del in_fence
+    return {"status": s.StatusName(st), "makespan_ticks": val(finish), "makespan_bound_ticks": s.BestObjectiveBound(),
+            "token_starts": starts, "period_ticks": _period(starts), "sd": sd_choice, "chunks": chunks, "wall_s": s.WallTime(),
+            "S": [val(v) for v in S], "A": [val(v) for v in A], "T": [val(v) for v in T],
+            "load_issue": {k: val(v) for k, v in issue.items()}, "load_end": {k: val(v) for k, v in end.items()},
+            "pre": {k: bool(val(v)) for k, v in pre.items()}}
+
+
+def landings(dag: HoldDag, sol: dict) -> IsrPins:
+    """Where each PI completion lands on the CPU timeline of a solution: in a work segment (ISR extends it) or in an RSP wait."""
+    S, A, T = sol["S"], sol["A"], sol["T"]
+    work, wait = defaultdict(int), defaultdict(list)
+    for k, e in sorted(sol["load_end"].items()):
+        i = bisect_right(S, e) - 1
+        if i < 0:
+            continue
+        if e < A[i]:
+            work[i] += 1
+        elif dag.events[i].kind == "rsp_wait" and e < T[i]:
+            wait[i].append(k)
+    return IsrPins(dict(work), {i: tuple(v) for i, v in wait.items()})
+
+
+def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True, **kw) -> dict:
+    """ISR charges as a fixed point: solve with the current pins, re-read the landings from the solution, repeat until the pins
+    reproduce themselves. With free choices (`sd="free"` or `router="free"`) the Tick-rule solution is solved first and its
+    finish (plus a small margin for pin changes) bounds the search; its SD hooks seed the hint. Returns the final solution plus
+    `isr_converged`, `isr_iterations` and, when warm-started, the Tick-rule solution as `tick_rule`."""
+    tick_rule = None
+    if warm and (kw.get("sd", "hold") == "free" or kw.get("router", "tick") == "free"):
+        base_kw = {k: v for k, v in kw.items() if k not in ("sd", "router")}
+        tick_rule = solve_hold_fixed_point(dag, max_iter=max_iter, warm=False, sd="hold", router="tick", **base_kw)
+        kw = dict(kw, finish_ub=tick_rule["makespan_ticks"] + 20 * dag.isr_ticks,
+                  hint_sd={t: v["event"] for t, v in tick_rule["sd"].items()})
+    pins, seen = IsrPins(), []
+    for it in range(1, max_iter + 1):
+        sol = solve_hold(dag, pins=pins, **kw)
+        new = landings(dag, sol)
+        sol["isr_iterations"], sol["isr_pins"], sol["tick_rule"] = it, pins, tick_rule
+        if new.key() == pins.key():
+            sol["isr_converged"] = True
+            return sol
+        if new.key() in seen:
+            sol["isr_converged"] = False
+            return sol
+        seen.append(pins.key())
+        pins = new
+    sol["isr_converged"] = False
+    return sol
 
 
 if __name__ == "__main__":
