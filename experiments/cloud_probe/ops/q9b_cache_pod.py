@@ -246,7 +246,16 @@ def main() -> int:
         self_c = compare(str(MIRROR / "chunk-000.npz"), str(MIRROR / "chunk-000.npz"))
         cw.log(f"DRY RUN ok: bundle {b.stat().st_size / 1e6:.1f} MB, R3 self-compare {self_c['ok']}, phase B ids {block_ids(a.nblocks)}, nothing created")
         return 0
-    cw.log("RESULT " + str(run_live(a)))
+    end = time.time() + a.max_wait_min * 60
+    routine = ("no direct 22/tcp", "known bad host", "sshd never answered", "cuda init failed", "create refused", "no 24 GB+ card", "setup failed",
+               "upload failed")
+    while time.time() < end and spent() < CAP_TOTAL - 1.0:  # routine host/stock failures retry (each already billed and deleted); real failures stop
+        a.max_wait_min = max(1, int((end - time.time()) / 60))
+        r = str(run_live(a))
+        cw.log("RESULT " + r)
+        if not r.startswith(routine):
+            break
+        time.sleep(90)
     return 0
 
 
