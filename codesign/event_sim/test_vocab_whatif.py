@@ -4,7 +4,7 @@ from .calibration import calibrate
 from .capacity import run_dense
 from .freeze_shape import BROOT, BSESSIONS
 from .vocab_whatif import (vocab_transform, whatif_row, int4_bytes, head_resident_bytes,
-                           _tail_mask, V0)
+                           _tail_mask, V0, probe_ratio_check, FACTOR_REQUANT_TICKS)
 
 
 def test_int4_bytes_match_cost_table():
@@ -42,3 +42,35 @@ def test_monotone_and_bracketed():
 def test_rejects_untiled_vocab():
     with pytest.raises(ValueError):
         vocab_transform(12000)
+
+
+def test_model_ratios_match_console_probe():
+    # factorised_head_probe medians (ROM af1a65418e1d): RSP MAC-linear within 2% (observed 1.0-1.4% high), V-linear CPU terms within 3%.
+    for r in probe_ratio_check():
+        assert abs(r["rsp_probe_ratio"] / r["rsp_model_ratio"] - 1) < 0.02, r
+        assert abs(r["unpack_probe_ratio"] / r["v_ratio"] - 1) < 0.03, r
+        assert abs(r["epilogue_probe_ratio"] / r["v_ratio"] - 1) < 0.01, r
+
+
+def _head_stage_delay(cal, out):
+    mask = _tail_mask(cal.program)
+    stage, got = None, []
+    for i, ins in enumerate(out.program):
+        if mask[i] and ins.kind == "STAGE_BEG":
+            stage = ins.detail
+        if mask[i] and stage == "head" and ins.kind == "STAGE_END":
+            got.append(ins.delay)
+        if ins.kind == "STAGE_END":
+            stage = None
+    return got
+
+
+def test_factorised_head_cpu_does_not_shrink_with_the_head():
+    cal = calibrate("p5_sd8_hold_steady", capture_root=BROOT, sessions=BSESSIONS)
+    dense = _head_stage_delay(cal, vocab_transform(16384, "dense", "linear")(cal))
+    fact = _head_stage_delay(cal, vocab_transform(16384, "factor128", "linear")(cal))
+    fixed = _head_stage_delay(cal, vocab_transform(16384, "factor128", "fixed")(cal))
+    base = _head_stage_delay(cal, cal)
+    assert dense and len(dense) == len(fact) == len(fixed) == len(base)
+    assert [f - d for f, d in zip(fact, dense)] == [FACTOR_REQUANT_TICKS] * len(dense)
+    assert [f - b for f, b in zip(fixed, base)] == [FACTOR_REQUANT_TICKS] * len(base)

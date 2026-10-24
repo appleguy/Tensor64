@@ -1,0 +1,59 @@
+{
+ "artifact_kind": "Tick vocabulary what-if, not frozen ROM predictions; no console capture at V != 8192",
+ "calibration": "CDB3 g5l2 p5_sd8_hold_steady (capacity.run_dense)",
+ "rows": 88,
+ "known_estimator_underestimate_bytes": 671824,
+ "supersedes": "vocab_whatif_v1 (factorised head CPU post-handling wrongly scaled by the RSP MAC ratio)",
+ "probe_ratio_check": [
+  {
+   "mode": "dense",
+   "vocab": 8192,
+   "rsp_probe_ratio": 1.0,
+   "rsp_model_ratio": 1.0,
+   "unpack_probe_ratio": 1.0,
+   "epilogue_probe_ratio": 1.0,
+   "invalidate_probe_ratio": 1.0,
+   "v_ratio": 1.0
+  },
+  {
+   "mode": "factorised",
+   "vocab": 8192,
+   "rsp_probe_ratio": 0.263,
+   "rsp_model_ratio": 0.2656,
+   "unpack_probe_ratio": 1.0214,
+   "epilogue_probe_ratio": 1.0,
+   "invalidate_probe_ratio": 1.0,
+   "v_ratio": 1.0
+  },
+  {
+   "mode": "factorised",
+   "vocab": 12288,
+   "rsp_probe_ratio": 0.3856,
+   "rsp_model_ratio": 0.3906,
+   "unpack_probe_ratio": 1.5077,
+   "epilogue_probe_ratio": 1.4998,
+   "invalidate_probe_ratio": 1.4663,
+   "v_ratio": 1.5
+  },
+  {
+   "mode": "dense",
+   "vocab": 16384,
+   "rsp_probe_ratio": 1.9991,
+   "rsp_model_ratio": 2.0,
+   "unpack_probe_ratio": 2.0152,
+   "epilogue_probe_ratio": 1.9994,
+   "invalidate_probe_ratio": 1.9332,
+   "v_ratio": 2.0
+  },
+  {
+   "mode": "factorised",
+   "vocab": 16384,
+   "rsp_probe_ratio": 0.5084,
+   "rsp_model_ratio": 0.5156,
+   "unpack_probe_ratio": 2.0148,
+   "epilogue_probe_ratio": 1.9993,
+   "invalidate_probe_ratio": 1.9332,
+   "v_ratio": 2.0
+  }
+ ]
+}

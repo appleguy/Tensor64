@@ -11,14 +11,27 @@ Everything else in the token program is independent of V. This module scales
 exactly those pieces and nothing else; the frozen predictions and the
 registry are untouched (capacity.run_dense takes the transform as opt-in).
 
-Assumptions that are NOT measured (stated in every output row):
-  * RSP head GEMV time is linear in output rows (rows*cols ratio, as the FFN
-    widths already are in capacity.scale_dense_calibration).
-  * Epilogue CPU loop time is linear in V (source loop, 4 rows per trip).
-  * Head-stage CPU time after the GEMV is bracketed: 'fixed' (does not
-    scale) to 'linear' (scales with V). The true value is between.
-  * The V x 512 INT4 head is resident in RDRAM (the validated PI schedule
-    streams only layer weights); not checked against the linker map.
+Console probes now ground the SCALING (ratios), not the absolute levels:
+benchmarks/n64/vocab_head_probe (dense, 8K/12K/16K rows) and
+benchmarks/n64/factorised_head_probe (rank-128, ROM af1a65418e1d, run_20261023_2128).
+  * RSP head time is linear in MACs: factorised (head_a + head_b RSP time)/dense-8K measured
+    0.2630/0.3856/0.5085 at 8K/12K/16K vs 0.2656/0.3906/0.5156 from the MAC ratio (model
+    1.0-1.4% high, conservative); dense 16K = 1.999x.
+  * Output unpack, logits loop and invalidate are linear in V rows and do NOT shrink
+    when the head is factorised (unpack 8.34 vs 8.17 ms at 8K). Tick v1 scaled the head
+    stage CPU time by the RSP MAC ratio for the factorised head; that contradicted the
+    probe and is corrected here (v2).
+  * The factorised path adds rank-128 requantisation, 0.141 ms (probe, uncached reads
+    of 128 rows: an upper bound for the cached e2e path). The second RSP command's
+    overhead was ~0 beyond the MAC-linear time.
+Probe ABSOLUTE levels do not transfer to the e2e decoder, so only ratios are used:
+  * The probe reads the RSP output through UncachedAddr (1.0 us/row); e2e main.c
+    reads the cached buffer after data_cache_hit_invalidate (Tick: 2.50 ms for 8,192
+    rows, 0.31 us/row).
+  * The probe issues one RSP command per 64-column group (dense 8K GEMV 40.49 ms);
+    the e2e kernel issues one command for all groups (console median 31.58 ms).
+Still NOT measured: any e2e capture at V != 8192; head output residency in RDRAM
+(not checked against the linker map); model quality of the factorised head.
 """
 from __future__ import annotations
 import csv
@@ -32,6 +45,18 @@ from .freeze_pifast import PI_RATIO
 
 V0 = VOCAB
 RANK = 128                       # e2e_core.c is_v2 factorised head (head_a 128x512, head_b Vx128)
+TICKS_PER_MS = 46875
+FACTOR_REQUANT_MS = 0.1409       # probe median, rank-128 requantisation between head_a and head_b
+FACTOR_REQUANT_TICKS = round(FACTOR_REQUANT_MS * TICKS_PER_MS)
+# factorised_head_probe medians (ms), Private working/factorised_head_probe/run_20261023_2128/fact_probe_summary.json
+# (key: (mode, rows) -> a, requant, b, unpack, invalidate, epilogue). Used only to validate ratios.
+PROBE_MS = {
+    ("dense", 8192):       (0.0,    0.0,    40.4851, 8.1666, 0.1872, 3.2814),
+    ("factorised", 8192):  (0.7030, 0.1409,  9.9430, 8.3416, 0.1872, 3.2815),
+    ("factorised", 12288): (0.7026, 0.1385, 14.9096, 12.3127, 0.2745, 4.9213),
+    ("factorised", 16384): (0.7024, 0.1412, 19.8819, 16.4540, 0.3619, 6.5604),
+    ("dense", 16384):      (0.0,    0.0,    80.9348, 16.4572, 0.3619, 6.5608),
+}
 KNOWN_ESTIMATOR_UNDERESTIMATE = 8126704 - 7454880   # validated ROM 7bbe398a: strict-capture high-water minus manifest estimate
 RESULTS = Path(__file__).resolve().parent / "results"
 
@@ -70,6 +95,19 @@ def _tail_mask(program):
     return mask
 
 
+def probe_ratio_check():
+    """Model scaling factors vs probe ratios (all relative to the probe's dense 8K row); SIM-vs-PHYSICAL ratio audit."""
+    d_b, d_unp, d_inv, d_epi = (PROBE_MS[("dense", V0)][i] for i in (2, 3, 4, 5))
+    rows = []
+    for (mode, v), (a, rq, b, unp, inv, epi) in sorted(PROBE_MS.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        model_rsp = v / V0 if mode == "dense" else (RANK * HIDDEN + v * RANK) / (V0 * HIDDEN)
+        rows.append({"mode": mode, "vocab": v,
+                     "rsp_probe_ratio": round((a + b) / d_b, 4), "rsp_model_ratio": round(model_rsp, 4),
+                     "unpack_probe_ratio": round(unp / d_unp, 4), "epilogue_probe_ratio": round(epi / d_epi, 4),
+                     "invalidate_probe_ratio": round(inv / d_inv, 4), "v_ratio": round(v / V0, 4)})
+    return rows
+
+
 def vocab_transform(vocab, head="dense", head_cpu="linear"):
     """Return a Calibration -> Calibration function scaling only the V-dependent token-tail work."""
     if vocab % 64:
@@ -94,8 +132,11 @@ def vocab_transform(vocab, head="dense", head_cpu="linear"):
                     head_ids.append(ins.arg)
                 if stage == "head" and ins.detail == "invalidate" and ins.kind == "CACHE_END":
                     delay = round(delay * ratio)       # invalidate of V outputs: proportional to V
-                if stage == "head" and ins.kind == "STAGE_END" and head_cpu == "linear":
-                    delay = round(delay * (ratio if head == "dense" else rsp_ratio))
+                if stage == "head" and ins.kind == "STAGE_END":
+                    if head_cpu == "linear":
+                        delay = round(delay * ratio)   # output unpack is V-linear for either head (probe)
+                    if head != "dense":
+                        delay += FACTOR_REQUANT_TICKS  # rank-128 requantisation between head_a and head_b
                 if stage == "epilogue" and ins.kind == "STAGE_END" and ins.category == "stage_cpu":
                     delay = round(delay * ratio)       # logits loop over V
                 if ins.kind == "STAGE_END":
@@ -132,7 +173,7 @@ def whatif_row(g, f, vocab, rate, head="dense", head_cpu="linear", case="p5_sd8_
         "rdram_plus_known_underestimate_bytes": rdram + KNOWN_ESTIMATOR_UNDERESTIMATE,
         "rdram_stretch_fit_with_underestimate": rdram + KNOWN_ESTIMATOR_UNDERESTIMATE <= STRETCH,
         "rom_estimate_bytes": rom, "rom_fit": rom <= ROM_CAP,
-        "evidence": ("SIM EXTRAPOLATED: calibrated at V=8192 only; head GEMV and logits loop scaled linearly in V"
+        "evidence": ("SIM EXTRAPOLATED: e2e calibrated at V=8192 only; scaling ratios (not levels) grounded by console probes (RSP MAC-linear, unpack/logits V-linear, requant 0.141 ms)"
                      if (vocab != V0 or head != "dense") else
                      "SIM, same as capacity.run_dense (V=8192 identity)"),
     }
@@ -152,7 +193,7 @@ def sweep(vocabs=(8192, 12288, 16384), shapes=((4, 1344), (5, 1344), (5, 1600), 
     return rows
 
 
-def write(rows, stem="vocab_whatif_v1"):
+def write(rows, stem="vocab_whatif_v2"):
     RESULTS.mkdir(exist_ok=True)
     with open(RESULTS / f"{stem}.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
@@ -160,7 +201,9 @@ def write(rows, stem="vocab_whatif_v1"):
         w.writerows(rows)
     summary = {"artifact_kind": "Tick vocabulary what-if, not frozen ROM predictions; no console capture at V != 8192",
                "calibration": "CDB3 g5l2 p5_sd8_hold_steady (capacity.run_dense)",
-               "rows": len(rows), "known_estimator_underestimate_bytes": KNOWN_ESTIMATOR_UNDERESTIMATE}
+               "rows": len(rows), "known_estimator_underestimate_bytes": KNOWN_ESTIMATOR_UNDERESTIMATE,
+               "supersedes": "vocab_whatif_v1 (factorised head CPU post-handling wrongly scaled by the RSP MAC ratio)",
+               "probe_ratio_check": probe_ratio_check()}
     (RESULTS / f"{stem}_summary.json").write_text(json.dumps(summary, indent=1))
 
 
