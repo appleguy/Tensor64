@@ -124,7 +124,7 @@ START_ID = ("echo T64ID host=$(hostname) egress=$(curl -s -m 6 ifconfig.me) gpus
 SSH_WAIT_S = int(os.environ.get("T64_SSH_WAIT_S", cw.SSH_WAIT_S))  # 10-23 21:3x: log of a "no 22/tcp" pod showed the image still being fetched at 3 min
 LOG_GRACE_S = int(os.environ.get("T64_LOG_GRACE_S", "0"))
 IDENTITY_LOG = cw.STATE / "pod_identity.jsonl"
-PROBE = ("hostname; echo EGRESS=$(curl -s -m 8 ifconfig.me); nvidia-smi -L; "
+PROBE = ("echo DEVNODES=$(ls /dev/nvidia* 2>&1 | tr '\\n' ' '); echo MIG=$(nvidia-smi --query-gpu=mig.mode.current --format=csv,noheader); hostname; echo EGRESS=$(curl -s -m 8 ifconfig.me); nvidia-smi -L; "
          "nvidia-smi --query-gpu=driver_version,compute_mode,ecc.errors.uncorrected.aggregate.total,retired_pages.pending,clocks.max.sm --format=csv,noheader; "
          "python3 -c \"import torch,time;x=torch.randn(4096,4096,device='cuda');torch.cuda.synchronize();t=time.time();"
          "[x@x for _ in range(50)];torch.cuda.synchronize();print('MATMUL_OK',round(time.time()-t,3))\" 2>&1 | tail -2")
@@ -142,7 +142,11 @@ def host_identity(host, port) -> dict:
             d.update(driver=f[0], compute_mode=f[1], ecc_uncorrected=f[2], retired_pending=f[3], max_sm_clock=f[4])
         elif line.startswith("GPU 0"):
             d["gpu_name"] = line.split(" (UUID")[0]
-    d.setdefault("hostname", out.splitlines()[0].strip() if out else None)
+    for line in out.splitlines():
+        if line.startswith(("DEVNODES=", "MIG=")):
+            k, v = line.split("=", 1)
+            d[k.lower()] = v.strip()
+    d.setdefault("hostname", next((l.strip() for l in out.splitlines() if l and "=" not in l and not l.startswith(("GPU", " ", "Runtime", "Trace"))), None))
     return d
 
 
