@@ -107,3 +107,6 @@ DONE: SD geometry guard fix c8994a50 (pushed; host-checked enum: ROWS12=0 -> 524
 TRIGGER: mac-lead mail 'Nemotron smoke finished' -> judge smoke.log, mail t64-training (paths, 0832bbca, tok/s, EOS-pair policy question).
 
 Re-read 10-24 11:47 PDT: mac-lead window5b pid 14955 alive, window5.log last line "11:35:23 draining queue (cap 240 min)" (drain can last to ~15:35), no nemotron-smoke dir, no finish mail. Ticket mail to t64-lead stored in state/z-agent/mail/t64-lead (target offline, delivery unconfirmed).
+
+## UPDATE 10-24 ~12:2x PDT (owner correction)
+Owner asked why I forgot the ChatGPT threads: I answered from the driver log status field (CONTINUE/turn_cap_unfinished) instead of this morning findings.md (old threads closed, nudges are new dispatches, all completed). Owner also said t64-lead is now t64-training: ticket mail rerouted (stored mail 1792867817748 in t64-training). Reviewed the two completed continuations: docs/research_notes/2026-10-24_q16_head16k_prereg_review_v1.md (apply/reject per finding, 4 conflicts to reconcile: seeds, heldout/scorer, exposure units, GPU order). NEXT: write merged Q16 trial pre-registration draft (not frozen), then hand to t64-training. Goal replaced to the distillation/capacity goal (typed /goal 12:1x).
