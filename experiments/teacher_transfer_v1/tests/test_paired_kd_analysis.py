@@ -1,0 +1,174 @@
+"""Purely synthetic CE/KD paired-seed analysis regression tests.
+
+No frozen Q16 or real held-out evaluation data are imported.
+"""
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from paired_kd_analysis import analyze, canonical_bytes, load_frozen, paired_permutation
+from paired_kd_power import simulate
+
+
+def config():
+    return {
+        "trial_id": "SYNTHETIC_UNIT_TEST_ONLY",
+        "score_panel_sha256": "a" * 64,
+        "train_manifest_sha256": "b" * 64,
+        "control": "CE",
+        "kd_arms": ["KD"],
+        "seeds": [1996, 1997, 2027, 2028, 2029, 2030, 2031, 2032],
+        "min_gain_bpb": 0.01,
+        "bootstrap_seed": 14159,
+        "bootstrap_draws": 350,
+        "families": {"equal_step": {}, "equal_gpu_hour": {"relative_budget_tolerance": 0.01}},
+        "looks": [{"n_seeds": 3, "alpha": 0.0},
+                  {"n_seeds": 5, "alpha": 0.03125},
+                  {"n_seeds": 8, "alpha": 0.01875}],
+        "confirmatory_contrasts": [{"family": "equal_step", "arm": "KD", "alpha_weight": 1.0}],
+    }
+
+
+def synthetic(cfg, count=5, gain=0.03, seed_noise=0.0, doc_noise=0.0):
+    rng = np.random.default_rng(98765)
+    rows = []
+    for family in cfg["families"]:
+        for seed in cfg["seeds"][:count]:
+            effect = gain + rng.normal(0, seed_noise)
+            by_doc = rng.normal(0, doc_noise, 40)
+            for arm in ["CE", "KD"]:
+                docs = [{"id": f"doc-{i:03d}", "domain": "assistant" if i % 2 else "factual",
+                         "bytes": 100 + i, "bpb": 1.2 - (effect + by_doc[i] if arm == "KD" else 0)}
+                        for i in range(40)]
+                rows.append({"family": family, "seed": seed, "arm": arm,
+                             "train_steps": 100 if family == "equal_step" else (120 if arm == "CE" else 90),
+                             "train_gpu_hours": (1.0 if family == "equal_step" else
+                                                 2.0 if arm == "CE" else 1.0),
+                             "eval_gpu_hours": 0.0, "other_gpu_hours": 0.0,
+                             "cache_id": ("cache-kd" if arm == "KD" else None),
+                             "cache_gpu_hours": (0.0 if family == "equal_step" or arm == "CE" else count * 1.0),
+                             "documents": docs})
+    return {"trial_id": cfg["trial_id"], "score_panel_sha256": cfg["score_panel_sha256"],
+            "train_manifest_sha256": cfg["train_manifest_sha256"], "runs": rows}
+
+
+def test_known_positive_gain_and_sequential_early_stop():
+    cfg = config()
+    result = analyze(cfg, synthetic(cfg, count=5))
+    contrast = result["families"]["equal_step"]["contrasts"]["KD"]
+    assert contrast["mean_gain_bpb"] == pytest.approx(0.03)
+    assert contrast["permutation_p_vs_min_gain"] == pytest.approx(1/32)
+    assert contrast["descriptive_95pct_bootstrap_ci"][0] > cfg["min_gain_bpb"]
+    assert contrast["verdict"] == "PASS_STATISTICAL_ONLY"
+    assert result["families"]["equal_gpu_hour"]["contrasts"]["KD"]["verdict"] == "EXPLORATORY_NO_DECISION"
+    eight = analyze(cfg, synthetic(cfg, count=8))
+    assert eight["families"]["equal_step"]["contrasts"]["KD"]["verdict"] == "STOP_AT_FIVE_SEEDS"
+
+
+def test_three_seed_pilot_never_claims_win():
+    cfg = config()
+    result = analyze(cfg, synthetic(cfg, count=3, gain=0.1))
+    contrast = result["families"]["equal_step"]["contrasts"]["KD"]
+    assert contrast["permutation_p_vs_min_gain"] == 0.125
+    assert contrast["verdict"] == "PILOT_NO_DECISION"
+
+
+def test_null_false_positive_with_exact_seed_test_and_power_null():
+    rng = np.random.default_rng(17)
+    sampled = rng.normal(0.01, 0.008, (1024, 5))
+    p = np.array([paired_permutation(v, 0.01) for v in sampled])
+    # One-sided exact 5-seed alpha=.03125: under a symmetric null, rejection
+    # occurs only when all five centered seed effects are positive.
+    assert np.mean(p <= 0.03125) <= 0.06
+    cfg = config()
+    out = simulate(cfg, scenario={"name": "null", "seed_sd_bpb": 0.008,
+                                "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
+                   trials=1200, boot_draws=120, rng_seed=31337,
+                   gains=(cfg["min_gain_bpb"],), doc_counts=(1024,))
+    assert out["results"][-1]["cumulative_power"] <= 0.08
+
+
+def test_config_hash_changes_fail(tmp_path):
+    cfg = config()
+    path = tmp_path / "prereg.json"
+    path.write_text(json.dumps(cfg))
+    digest = hashlib.sha256(canonical_bytes(cfg)).hexdigest()
+    assert load_frozen(path, digest) == cfg
+    cfg["min_gain_bpb"] = 0.011
+    path.write_text(json.dumps(cfg))
+    with pytest.raises(ValueError, match="CONFIG HASH MISMATCH"):
+        load_frozen(path, digest)
+
+
+def test_alignment_and_hour_guards():
+    cfg = config()
+    raw = synthetic(cfg, count=5)
+    raw["runs"][0]["documents"][0]["id"] = "different"
+    with pytest.raises(ValueError, match="document IDs"):
+        analyze(cfg, raw)
+    raw = synthetic(cfg, count=5)
+    next(r for r in raw["runs"] if r["family"] == "equal_gpu_hour" and r["arm"] == "KD")["train_gpu_hours"] += .5
+    with pytest.raises(ValueError, match="unbalanced"):
+        analyze(cfg, raw)
+    raw = synthetic(cfg, count=5)
+    raw["runs"] = [r for r in raw["runs"] if r["seed"] != 1997]  # forbidden skipped seed
+    with pytest.raises(ValueError, match="prefix"):
+        analyze(cfg, raw)
+
+
+def test_identical_deterministic_output_and_paired_positive_ci():
+    cfg = config()
+    raw = synthetic(cfg, count=5, seed_noise=0.002, doc_noise=0.003)
+    first = analyze(cfg, raw)
+    second = analyze(cfg, raw)
+    assert canonical_bytes(first) == canonical_bytes(second)
+    assert first["families"]["equal_step"]["contrasts"]["KD"]["mean_gain_bpb"] > .01
+
+
+def test_teacher_vs_teacher_descriptive_only():
+    cfg = config()
+    cfg["kd_arms"].append("KD_B")
+    raw = synthetic(cfg, count=5)
+    import copy
+    for row in list(raw["runs"]):
+        if row["arm"] == "KD":
+            alt = copy.deepcopy(row)
+            alt["arm"] = "KD_B"
+            alt["cache_id"] = "cache-kd-b"
+            for doc in alt["documents"]:
+                doc["bpb"] += .004  # KD_B consistently worse than KD
+            raw["runs"].append(alt)
+    result = analyze(cfg, raw)
+    for fam in cfg["families"]:
+        pair = result["families"][fam]["kd_pairwise_exploratory"]["KD__vs__KD_B"]
+        assert pair["mean_bpb_difference"] == pytest.approx(-.004)
+        assert pair["verdict"] == "EXPLORATORY_NO_DECISION"
+
+
+def test_cli_roundtrip_and_external_hash_refusal(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    cfg = config()
+    config_path = tmp_path / "frozen.json"
+    scores_path = tmp_path / "input.json"
+    out_path = tmp_path / "results.json"
+    config_path.write_text(json.dumps(cfg))
+    scores_path.write_text(json.dumps(synthetic(cfg, count=3)))
+    pinned = hashlib.sha256(canonical_bytes(cfg)).hexdigest()
+    script = Path(__file__).resolve().parents[1] / "paired_kd_analysis.py"
+    argv = [sys.executable, str(script), "--config", str(config_path),
+            "--expected-config-sha256", pinned, "--scores", str(scores_path),
+            "--output", str(out_path)]
+    proc = subprocess.run(argv, capture_output=True, text=True, check=True)
+    assert "seeds=" in proc.stdout
+    data = json.loads(out_path.read_text())
+    assert data["look"] == 3
+    cfg["min_gain_bpb"] += .001
+    config_path.write_text(json.dumps(cfg))
+    refusal = subprocess.run(argv, capture_output=True, text=True)
+    assert refusal.returncode != 0
+    assert "CONFIG HASH MISMATCH" in refusal.stderr

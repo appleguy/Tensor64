@@ -1,0 +1,61 @@
+# Tensor64 paired CE/KD analysis and power simulation: RESULT
+
+**Date:** 2026-10-24. **Status:** code complete, CPU verification passes; full teacher-transfer suite blocked by existing missing dependencies. Synthetic sensitivity ONLY, zero real KD or N64 data.
+
+## Decision
+
+- **Pilot: 3 paired training seeds** for effect/variance estimation, **no significance verdict** (exact one-sided p >= 0.125). Confirm with predeclared **5 -> 8 paired seeds** and alpha spending 0.03125 / 0.01875; if five passes, stop. With multiple equal-step confirmatory KD candidates, five seeds cannot attain adjusted p thresholds, so use one primary contrast.
+- **Minimum practically meaningful gain:** tentative 0.010 BPB improvement (v3 §10, must be frozen using pre-outcome utility/CE seed evidence). Statistical PASS requires BOTH a lower crossed-bootstrap one-sided bound >0.010 and exact sign-flip p <= alpha at that look, before behavior and physical N64 gates.
+- **Seed recommendation:** eight for the confirmation budget, not because eight guarantees power; gain 0.015 is weakly powered. Under the high-seed-variance sensitivity, more seeds, not more documents, is the likely lever. Estimate >=25 seeds for ~80% power at a true 0.020 gain with a 0.010 threshold from a rough single-look Gaussian bound under sigma_seed=0.020 (not a simulation result).
+
+## Power simulation (cumulative probability of meaningful-gain declaration)
+
+**Working sensitivity:** sigma_seed=0.008 BPB; shared-document SD=0.075 BPB; seed-by-document SD=0.075 BPB. All are assumptions, NOT measured CE/KD effects. 3,000 Monte Carlo trials per cell, 400 resamples per trial. Rounded probabilities.
+
+| True gain BPB | Held-out docs | 3 seeds | 5 seeds | 8 seeds |
+|---:|---:|---:|---:|---:|
+| 0.002 | 1,024 | 0.0% | 0.0% | 0.0% |
+| 0.002 | 2,500 | 0.0% | 0.0% | 0.0% |
+| 0.005 | 1,024 | 0.0% | 0.2% | 0.2% |
+| 0.005 | 2,500 | 0.0% | 0.0% | 0.1% |
+| 0.010 | 1,024 | 0.0% | 4.0% | 5.1% |
+| 0.010 | 2,500 | 0.0% | 2.9% | 4.1% |
+| 0.015 | 1,024 | 0.0% | 18.8% | 27.5% |
+| 0.015 | 2,500 | 0.0% | 19.4% | 29.6% |
+| 0.020 | 1,024 | 0.0% | 52.7% | 72.0% |
+| 0.020 | 2,500 | 0.0% | 55.4% | 78.1% |
+
+**High training-seed noise sensitivity:** identical document variance, but sigma_seed=0.020 BPB (3,000 trials).
+
+| True gain BPB | Docs | 5 seeds | 8 seeds |
+|---:|---:|---:|---:|
+| 0.015 | 1,024 | 6.7% | 9.9% |
+| 0.015 | 2,500 | 7.2% | 10.4% |
+| 0.020 | 1,024 | 16.6% | 23.8% |
+| 0.020 | 2,500 | 15.4% | 22.8% |
+
+**Null simulation:** with true gain exactly the 0.010 BPB minimum (the least-favorable practical null), 1,024 docs, 5,000 trials, cumulative eight-seed false practical declaration 4.76% (Monte Carlo 95% half-width 0.59 percentage points). No rejection is permitted at n=3. This empirical check is near the nominal 5% level; it is not a theorem for shared-document population uncertainty.
+
+## Variance provenance and uncertainty
+
+- **Measured older same-recipe seed comparison, not KD effect:** L255 seeds 1996/2027: fixed-val BPB 0.92546 vs 0.92582 (absolute 0.00036) and G1 BPB 1.32200 vs 1.31175 (absolute 0.01026). Source: `docs/research_notes/ULTRA_DECISION_LEDGER.md`, 2026-10-20 entries. With exactly one pair, rough training-seed standard deviations are 0.00025 / 0.00725, respectively, **view dependent**; neither justifies a definitive CE/KD SD.
+- **Earlier A2 s1996/s1997 comparisons:** the ledger shows replicated effects on fixed-set general NLL (e.g. L241-L240 vs L253-L252), but these are nats/token and not matched BPB CE/KD differences. The older KD recipe ±0.0079 band from trainer rev 4aae878c is also fixed-set NLL, not BPB variance. Do not convert it to BPB without matched bytes/token.
+- **Teacher 48-window variance:** teacher-selection v3 §4 cites preliminary paired SD roughly 0.106 BPB on 48 windows of teacher-vs-teacher likelihood. It is neither a student per-document treatment-effect SD nor a robust population estimate. Split equally by variance to yield 0.075 shared and 0.075 unique document-component SD solely for sensitivity (sqrt(0.075² + 0.075²) ≈0.106).
+
+## Files delivered
+
+- `experiments/teacher_transfer_v1/paired_kd_analysis.py`: frozen-config SHA, no-peek seed prefix, exact paired sign-flip, crossed document/seed bootstrap, stratified original-byte BPB, measured-GPU-hour family, paid-once cache accounting, exploratory KD-KD comparisons, stage-specific verdict.
+- `experiments/teacher_transfer_v1/paired_kd_power.py` and `paired_kd_power_SENSITIVITY.json`: hierarchical synthetic power and least-favorable-null simulation.
+- `experiments/teacher_transfer_v1/paired_kd_config.EXAMPLE.json`, `PAIRED_KD_ANALYSIS_README.md`, and `tests/test_paired_kd_analysis.py`.
+
+## Verification / remaining
+
+- New synthetic tests: **8 passed**, includes known gain, null false-positive tolerance, reproducibility, exact config-hash rejection via CLI, equal-hour and doc-ID guards, multi-teacher differences, sequential early stop.
+- CPU-only previous tests + new tests: **17 passed**, no pre-existing tests edited.
+- Whole `experiments/teacher_transfer_v1/tests` collection: **14 pre-existing import/dependency errors**, including absent `torch` in available `.venv` and existing `teacher_sp_p1_map.py` relative import under top-level import. No downloads/reinstall or shared environment changes attempted.
+- **UNKNOWN / gate:** no actual held-out student CE/KD per-document runs, variance components unmeasured for KD, cache throughput/cost not measured, fresh target-domain test panel needs disjointness; Q16 canonical exact-once scorer currently hard-codes two seeds and is read-only by this task. Separate t64-training frozen scorer/manifest extension needed before a 3/5/8 experiment can be scored.
+- **Repo policy wrinkle:** provided worktree is locked, clean, detached HEAD. The repo `scripts/check_upstream_main_only.sh` refuses detached worktrees without a named leased `agent/*` branch. Owner explicitly required detached HEAD and no branch/tag, so the check could not pass; no canonical changes or push were performed.
+
+**Handoff:** t64-codesign reviews and integrates this detached-worktree diff; t64-training freezes fresh v3 manifest, scorer and per-document receipt bridge after owner permission and GPU admission. Do not treat this as permission to restart paused KD.
+
+STATUS: CONTINUE

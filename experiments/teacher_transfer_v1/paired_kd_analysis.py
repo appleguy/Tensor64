@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Frozen, CPU-only, per-document paired-seed CE/KD trial analysis.
+
+All scores are bits per original UTF-8 byte, lower is better. Positive gain
+means CE BPB minus KD BPB. No training or evaluation is run here.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import itertools
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+
+def canonical_bytes(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+
+
+def load_frozen(path: Path, expected_sha: str) -> dict:
+    cfg = json.loads(path.read_text())
+    actual = hashlib.sha256(canonical_bytes(cfg)).hexdigest()
+    if len(expected_sha) != 64 or actual != expected_sha.lower():
+        raise ValueError(f"CONFIG HASH MISMATCH: expected {expected_sha}, got {actual}; do not re-freeze after unblinding")
+    validate_config(cfg)
+    return cfg
+
+
+def validate_config(cfg: dict) -> None:
+    required = ("trial_id", "score_panel_sha256", "train_manifest_sha256",
+                "control", "kd_arms", "seeds", "min_gain_bpb",
+                "bootstrap_seed", "bootstrap_draws", "families", "looks",
+                "confirmatory_contrasts")
+    if any(k not in cfg for k in required):
+        raise ValueError(f"config missing keys: {sorted(set(required) - set(cfg))}")
+    if not isinstance(cfg["seeds"], list) or len(set(cfg["seeds"])) != len(cfg["seeds"]):
+        raise ValueError("ordered seeds must be unique")
+    if len(cfg["seeds"]) < 8 or not all(type(s) is int for s in cfg["seeds"]):
+        raise ValueError("freeze >=8 unique integer seeds in advance")
+    if not cfg["kd_arms"] or len(set(cfg["kd_arms"])) != len(cfg["kd_arms"]):
+        raise ValueError("KD arms must be nonempty and unique")
+    if cfg["control"] in cfg["kd_arms"]:
+        raise ValueError("control duplicated in KD arms")
+    if not 0 < float(cfg["min_gain_bpb"]) < 1 or cfg["bootstrap_draws"] < 100:
+        raise ValueError("invalid minimum gain or bootstrap repetitions")
+    looks = cfg["looks"]
+    if [l["n_seeds"] for l in looks] != [3, 5, 8]:
+        raise ValueError("only preregistered 3/5/8 looks permitted")
+    if abs(sum(l["alpha"] for l in looks) - 0.05) > 1e-12 or looks[0]["alpha"] != 0:
+        raise ValueError("alpha spending must be 0 + 0.05 across confirmation looks")
+    if any(l["alpha"] < 0 or l["alpha"] >= 0.05 for l in looks):
+        raise ValueError("invalid look alpha")
+    if set(cfg["families"]) != {"equal_step", "equal_gpu_hour"}:
+        raise ValueError("must register both causal and economic experiment families")
+    contrasts = cfg["confirmatory_contrasts"]
+    if not contrasts or any(c["family"] != "equal_step" or c["arm"] not in cfg["kd_arms"] for c in contrasts):
+        raise ValueError("invalid confirmatory contrast")
+    if len({(c["family"], c["arm"]) for c in contrasts}) != len(contrasts):
+        raise ValueError("duplicate confirmatory contrast")
+    if any(c["alpha_weight"] <= 0 for c in contrasts) or abs(sum(c["alpha_weight"] for c in contrasts) - 1) > 1e-12:
+        raise ValueError("confirmatory alpha weights must sum to 1")
+
+
+def _finite_nonnegative(x: object, field: str) -> float:
+    value = float(x)
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{field} must be finite and non-negative")
+    return value
+
+
+def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
+    if data.get("trial_id") != cfg["trial_id"] or data.get("score_panel_sha256") != cfg["score_panel_sha256"] or data.get("train_manifest_sha256") != cfg["train_manifest_sha256"]:
+        raise ValueError("dataset/training manifest identity differs from frozen config")
+    runs = data["runs"]
+    arms = [cfg["control"], *cfg["kd_arms"]]
+    index = {}
+    # No opportunistic seed selection or incomplete pairs; each family must have exactly the same prefix.
+    for row in runs:
+        key = (row["family"], row["arm"], row["seed"])
+        if key in index:
+            raise ValueError(f"duplicate arm/seed/family {key}")
+        if row["family"] not in cfg["families"] or row["arm"] not in arms or row["seed"] not in cfg["seeds"]:
+            raise ValueError(f"unregistered run {key}")
+        for name in ("train_gpu_hours", "eval_gpu_hours", "other_gpu_hours", "cache_gpu_hours"):
+            _finite_nonnegative(row[name], name)
+        if not isinstance(row["train_steps"], int) or row["train_steps"] <= 0:
+            raise ValueError("positive integer training steps required")
+        if row["cache_gpu_hours"] > 0 and not row.get("cache_id"):
+            raise ValueError("nonzero cache cost must have stable cache ID")
+        index[key] = row
+    observed = set()
+    for family in cfg["families"]:
+        for arm in arms:
+            seen = {s for f, a, s in index if f == family and a == arm}
+            observed.add(tuple(sorted(seen)))
+    if len(observed) != 1:
+        raise ValueError("each arm and family must have identical complete seed pairs")
+    seeds = [s for s in cfg["seeds"] if s in next(iter(observed))]
+    if len(seeds) not in (3, 5, 8) or seeds != cfg["seeds"][:len(seeds)]:
+        raise ValueError("observed seeds must be EXACT preregistered 3/5/8 prefix")
+    for family in cfg["families"]:
+        for seed in seeds:
+            control_steps = index[family, cfg["control"], seed]["train_steps"]
+            if family == "equal_step" and any(index[family, a, seed]["train_steps"] != control_steps for a in arms):
+                raise ValueError("equal_step family has unmatched train_steps")
+    reference = index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"]
+    ref = [(str(d["id"]), str(d["domain"]), int(d["bytes"])) for d in reference]
+    if not ref or len({x[0] for x in ref}) != len(ref) or any(n <= 0 for _, _, n in ref):
+        raise ValueError("document ids must be unique and byte lengths positive")
+    if any(not k or not domain for k, domain, _ in ref):
+        raise ValueError("blank doc identifier or domain")
+    ref = sorted(ref)
+    for row in runs:
+        actual = sorted((str(d["id"]), str(d["domain"]), int(d["bytes"])) for d in row["documents"])
+        if actual != ref:
+            raise ValueError("document IDs, strata, and original-byte lengths MUST align across every arm/seed/family")
+        for doc in row["documents"]:
+            if not math.isfinite(float(doc["bpb"])) or float(doc["bpb"]) < 0:
+                raise ValueError("nonfinite or negative document BPB")
+    # Cache cost must not be double-counted, and duplicate IDs must have identical costs.
+    for family in cfg["families"]:
+        charges = {}
+        for arm in arms:
+            for seed in seeds:
+                row = index[family, arm, seed]
+                key = (arm, row.get("cache_id"))
+                if key[1] is not None:
+                    old = charges.setdefault(key, row["cache_gpu_hours"])
+                    if abs(old - row["cache_gpu_hours"]) > 1e-10:
+                        raise ValueError("inconsistent cached GPU-hours for a repeated cache ID")
+    return index, seeds
+
+
+def paired_permutation(seed_gains: np.ndarray, threshold: float) -> float:
+    """Exact one-sided paired sign-flip p for H0 gain<=threshold.
+
+    Conditional on the fixed document panel and symmetric seed-level errors.
+    """
+    centered = np.asarray(seed_gains, dtype=float) - threshold
+    observed = centered.mean()
+    signs = np.array(list(itertools.product((-1., 1.), repeat=len(centered))))
+    null_means = (signs * centered).mean(axis=1)
+    return float(np.mean(null_means >= observed - 1e-12))
+
+
+def nested_bootstrap(diff: np.ndarray, weights: np.ndarray, domains: list[str],
+                     draws: int, seed: int) -> np.ndarray:
+    """Crossed bootstrap: resample seeds, then same document IDs within strata.
+
+    The evaluation documents are shared across training seeds. Reusing a single
+    per-stratum document draw in each replicate conserves their covariance;
+    independently resampling each seed's docs would overstate effective N.
+    """
+    rng = np.random.default_rng(seed)
+    s, d = diff.shape
+    if d != len(domains) or len(weights) != d:
+        raise ValueError("bootstrap matrix dimensions disagree")
+    groups = [np.array([i for i, v in enumerate(domains) if v == domain], dtype=int)
+              for domain in sorted(set(domains))]
+    out = np.empty(draws, dtype=float)
+    for b in range(draws):
+        seed_ix = rng.integers(s, size=s)
+        doc_ix = np.concatenate([rng.choice(group, size=len(group), replace=True) for group in groups])
+        sampled_weights = weights[doc_ix]
+        # Use pooled original-byte BPB within each seed, then average seeds.
+        out[b] = float(np.mean(diff[np.ix_(seed_ix, doc_ix)] @ sampled_weights / sampled_weights.sum()))
+    return out
+
+
+def _hours(cfg: dict, index: dict, seeds: list, family: str) -> dict:
+    totals = {}
+    for arm in [cfg["control"], *cfg["kd_arms"]]:
+        rows = [index[family, arm, seed] for seed in seeds]
+        cache = {(r.get("cache_id")): float(r["cache_gpu_hours"]) for r in rows if r.get("cache_id") is not None}
+        noncache = sum(float(r["train_gpu_hours"]) + float(r["eval_gpu_hours"]) + float(r["other_gpu_hours"]) for r in rows)
+        cache_share = sum(cache.values()) / len(seeds)
+        per_seed = {str(seed): float(r["train_gpu_hours"]) + float(r["eval_gpu_hours"])
+                    + float(r["other_gpu_hours"]) + cache_share
+                    for seed, r in zip(seeds, rows)}
+        total = noncache + sum(cache.values())
+        totals[arm] = {"total_gpu_hours": total, "per_seed_gpu_hours": total / len(seeds),
+                       "per_seed_allocated_gpu_hours": per_seed,
+                       "cache_gpu_hours_unique": sum(cache.values()),
+                       "train_steps_by_seed": [r["train_steps"] for r in rows]}
+    if family == "equal_gpu_hour":
+        tolerance = float(cfg["families"][family]["relative_budget_tolerance"])
+        if not 0 <= tolerance <= 0.25:
+            raise ValueError("invalid hour budget matching tolerance")
+        for arm in cfg["kd_arms"]:
+            for seed in seeds:
+                ce = totals[cfg["control"]]["per_seed_allocated_gpu_hours"][str(seed)]
+                kd = totals[arm]["per_seed_allocated_gpu_hours"][str(seed)]
+                if abs(kd-ce) > tolerance * max(kd, ce, 1e-12):
+                    raise ValueError(f"equal_gpu_hour family unbalanced at seed {seed}: {arm}={kd:.6g} vs CE={ce:.6g}; no interpolation")
+    return totals
+
+
+def analyze(cfg: dict, data: dict) -> dict:
+    index, seeds = _validate_rows(cfg, data)
+    n = len(seeds)
+    current = next(l for l in cfg["looks"] if l["n_seeds"] == n)
+    refs = sorted(index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"],
+                  key=lambda d: (str(d["id"]), str(d["domain"])))
+    weights = np.array([float(x["bytes"]) for x in refs])
+    domains = [str(x["domain"]) for x in refs]
+    result = {"trial_id": cfg["trial_id"], "seeds": seeds, "n_documents": len(refs),
+              "look": n, "alpha_spent_at_look": current["alpha"],
+              "min_gain_bpb": cfg["min_gain_bpb"], "families": {},
+              "warning": "Statistical evidence only; independent confirmation, behavior, ROM, and physical-N64 gates remain external."}
+    lookup = {(c["family"], c["arm"]): c["alpha_weight"] for c in cfg["confirmatory_contrasts"]}
+    for family in cfg["families"]:
+        hours = _hours(cfg, index, seeds, family)
+        results = {}
+        for arm in cfg["kd_arms"]:
+            paired = []
+            for seed in seeds:
+                ce = {str(x["id"]): x for x in index[family, cfg["control"], seed]["documents"]}
+                kd = {str(x["id"]): x for x in index[family, arm, seed]["documents"]}
+                paired.append([float(ce[str(doc["id"])]["bpb"]) - float(kd[str(doc["id"])]["bpb"]) for doc in refs])
+            diff = np.asarray(paired, dtype=float)
+            seed_gains = diff @ weights / weights.sum()
+            mean = float(seed_gains.mean())
+            rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(f"{family}/{arm}/{n}".encode()).hexdigest()[:8], 16)
+            boot = nested_bootstrap(diff, weights, domains, int(cfg["bootstrap_draws"]), rng_seed)
+            interval = [float(x) for x in np.quantile(boot, [0.025, 0.975])]
+            alpha_weight = lookup.get((family, arm))
+            alpha = current["alpha"] * alpha_weight if alpha_weight is not None else 0.0
+            p = paired_permutation(seed_gains, cfg["min_gain_bpb"])
+            lower = float(np.quantile(boot, alpha)) if alpha > 0 else None
+            # The three-seed look spends no alpha. Unregistered contrasts are descriptive.
+            pass_now = bool(alpha > 0 and p <= alpha and lower > cfg["min_gain_bpb"])
+            results[arm] = {"mean_gain_bpb": mean, "seed_gains_bpb": list(map(float, seed_gains)),
+                            "descriptive_95pct_bootstrap_ci": interval,
+                            "permutation_p_vs_min_gain": p,
+                            "alpha_allocated": alpha, "one_sided_lower_bound": lower,
+                            "verdict": ("PASS_STATISTICAL_ONLY" if pass_now else
+                                        "PILOT_NO_DECISION" if n == 3 else
+                                        "EXPLORATORY_NO_DECISION" if alpha_weight is None else
+                                        "INCONCLUSIVE"),
+                            "gpu_hour_difference_vs_ce": hours[arm]["total_gpu_hours"] - hours[cfg["control"]]["total_gpu_hours"]}
+        # Teacher-vs-teacher is always descriptive in v1. No extra alpha
+        # allocation or post-pilot winner selection is concealed here.
+        pairwise = {}
+        for first, second in itertools.combinations(cfg["kd_arms"], 2):
+            differences = []
+            for seed in seeds:
+                a = {str(d["id"]): d for d in index[family, first, seed]["documents"]}
+                b = {str(d["id"]): d for d in index[family, second, seed]["documents"]}
+                differences.append([float(a[str(d["id"])]["bpb"]) -
+                                    float(b[str(d["id"])]["bpb"]) for d in refs])
+            mat = np.asarray(differences, dtype=float)
+            by_seed = mat @ weights / weights.sum()
+            tag = f"{family}/{first}/{second}/{n}"
+            rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(tag.encode()).hexdigest()[:8], 16)
+            draws = nested_bootstrap(mat, weights, domains, int(cfg["bootstrap_draws"]), rng_seed)
+            pairwise[f"{first}__vs__{second}"] = {
+                "orientation": f"positive means {second} has lower BPB",
+                "mean_bpb_difference": float(by_seed.mean()),
+                "descriptive_95pct_bootstrap_ci": list(map(float, np.quantile(draws, [0.025, 0.975]))),
+                "verdict": "EXPLORATORY_NO_DECISION"}
+        result["families"][family] = {"gpu_hours": hours, "contrasts": results,
+                                      "kd_pairwise_exploratory": pairwise}
+    # The confirmatory family is equal_step. A cache paid once for eight
+    # seeds cannot be sliced into a five-seed equal-hour budget retroactively.
+    if n == 8:
+        prefix = cfg["seeds"][:5]
+        prior_cfg = dict(cfg, families={"equal_step": cfg["families"]["equal_step"]})
+        subset = dict(data, runs=[r for r in data["runs"]
+                                  if r["seed"] in prefix and r["family"] == "equal_step"])
+        prior = analyze(prior_cfg, subset)
+        winners = [(f, a) for f, fr in prior["families"].items() for a, r in fr["contrasts"].items()
+                   if r["verdict"] == "PASS_STATISTICAL_ONLY"]
+        if winners:
+            result["prior_look_passed"] = winners
+            for family, arm in winners:
+                result["families"][family]["contrasts"][arm]["verdict"] = "STOP_AT_FIVE_SEEDS"
+    return result
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--config", type=Path, required=True)
+    ap.add_argument("--expected-config-sha256", required=True, help="pinned digest fixed BEFORE viewing outcomes")
+    ap.add_argument("--scores", type=Path, required=True)
+    ap.add_argument("--output", type=Path, required=True)
+    args = ap.parse_args()
+    cfg = load_frozen(args.config, args.expected_config_sha256)
+    result = analyze(cfg, json.loads(args.scores.read_text()))
+    args.output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    print(f"wrote {args.output}, seeds={result['seeds']}")
+
+
+if __name__ == "__main__":
+    main()
