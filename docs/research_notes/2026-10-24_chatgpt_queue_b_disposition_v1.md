@@ -10,7 +10,7 @@ Rule: a ChatGPT result is a proposal until I re-read its cited facts. **accepted
 | d01 model sweep | 20261024-132159-702d | all 10 turns done 2:42 PM PDT (cap, STATUS: CONTINUE); task file filed under queue `failed/` by the driver for that reason only | **harvested** (rows 1-24 below); row 9 and 14 stay open (WATCH list, provenance wording) |
 | d02 arms evidence | 20261024-132159-d740 | all 10 turns done 2:41 PM PDT (cap, STATUS: CONTINUE; filed under `failed/` for that reason only) | **harvested**: Amendment 1 (first answer) + Amendment 2 (turns 2-10) in both arm drafts |
 | d03 cross-tokenizer fixtures (repo-work) | 20261024-144136-33b2; 3 turns, DONE 3:21 PM PDT (STATUS: DONE) | worktree `Tensor64-chatgpt-d03-xtok-fixtures-20261024` | **harvested** 3:2x PM PDT (rows 1-10 below): diff reviewed, 3 commits cherry-picked -x as d63b2626, 6ea6ac46, 2bcb724d (pushed), 102 tests pass in canonical, worktree retired |
-| d04 assumptions audit | 20261024-144248-ea9e; 6 turns, ended 3:30 PM PDT at the driver cap (STATUS: CONTINUE; no dispatch beyond the queue, so no continuation) | audit + 8 test drafts + one patch | **harvested** 3:4x PM PDT (rows 1-12 below); arm-draft deltas ride in Amendment 3 with d08; trainer-lane items mailed to t64-training |
+| d04 assumptions audit | 20261024-144248-ea9e; 6 turns, ended 3:30 PM PDT at the driver cap (STATUS: CONTINUE; no dispatch beyond the queue, so no continuation) | audit + 8 test drafts + one patch | **harvested** 3:3x PM PDT (rows 1-12 below); arm-draft deltas ride in Amendment 3 with d08; trainer-lane items mailed to t64-training |
 | d05 tokenizer assumptions | queued | not started | open |
 | d06 MoE/Engram teacher use | queued | not started | open |
 | d07 soft-label cache audit (repo-work) | queued | not started | open |
@@ -104,7 +104,7 @@ Read-only audit, no repo changes by the thread. Artifacts copied into the repo f
 | 12 | 25 assumptions table (A01-A25), external papers P1-P8 | **mixed**: repo-line citations for rows 1-7 above re-read; the others (A13 A15 A16 A17 A19-A25) and all external citations are EXTERNAL-UNVERIFIED by me, not rejected |
 
 ## Update log
-- 3:4x PM PDT: d04 harvested (rows 1-12 of its section): clamp defect reproduced with torch autograd, 763-update line rejected as stale, 8 test drafts run (42 pass, 2 xfail), artifacts kept in chatgpt_d04_assumptions_audit_20261024/. NOT yet done: mail to t64-training (batched d03 + d04), arm-draft Amendment 3.
+- 3:3x PM PDT: d04 harvested (rows 1-12 of its section): clamp defect reproduced with torch autograd, 763-update line rejected as stale, 8 test drafts run (42 pass, 2 xfail), artifacts kept in chatgpt_d04_assumptions_audit_20261024/. NOT yet done: mail to t64-training (batched d03 + d04), arm-draft Amendment 3.
 - 3:2x PM PDT: d03 harvested (rows 1-10): reproduced the 152-row exclusion from the raw Gemma tokenizer, hand-recomputed the toy TV, 102 tests pass in canonical, cherry-picked and pushed (2bcb724d), worktree retired. Mail to t64-training batched with d04.
 - 2:5x PM PDT: d01 turns 7-10 and d02 turns 2-10 harvested (threads at the 10-turn cap; d03 and d04 started 2:41-2:43 PM PDT). Reproductions run by me: LFM replay eligibility (rows 15, 20), special-token P1 digests (row 18), EOS counts (rows 17, 20); scratch `tmp/t64-codesign/d01_repro/`.
 - 2:26 PM PDT: d01 + d02 first-pass rows written; d03-d11 not started.
