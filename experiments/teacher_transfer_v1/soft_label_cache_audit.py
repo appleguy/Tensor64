@@ -54,7 +54,8 @@ def _bf16_round(x):
 def quantize_probs(probs, kind):
     """Quantize selected conditional probabilities, returning decoded p and per-row header bytes.
 
-    int8_linear uses a FIXED [0,1] probability grid of 128 codes.
+    int8_linear uses a FIXED [0,1] probability grid of 256 codes,
+    stored as signed int8(code - 128).
     int8_log uses per-row affine [min(log p), max(log p)] over signed 8-bit.
     uint8_row uses per-row linear [0, max(p)] probability scale of 256 codes.
     """
@@ -66,14 +67,19 @@ def quantize_probs(probs, kind):
     elif kind == "bf16":
         out, overhead = np.exp(_bf16_round(np.log(a))), 0
     elif kind == "int8_linear":
-        out, overhead = np.rint(a * 127).clip(0, 127) / 127, 0
+        # All 256 signed int8 codes are used via an offset of -128.
+        out, overhead = np.rint(a * 255).clip(0, 255) / 255, 0
     elif kind == "int8_log":
         x = np.log(a)
-        lo, hi = float(x.min()), float(x.max())
-        out = np.exp(lo + np.rint((x - lo) * 255 / max(hi - lo, 1e-30)).clip(0, 255) * (hi - lo) / 255)
+        # Two stored fp32 endpoints, not idealised fp64 header parameters.
+        lo = float(np.float32(x.min()))
+        hi = float(np.float32(x.max()))
+        code = np.rint((x - lo) * 255 / max(hi - lo, 1e-30)).clip(0, 255)
+        out = np.exp(lo + code * ((hi - lo) / 255))
         overhead = 8
     elif kind == "uint8_row":
-        hi = float(a.max())
+        # One stored fp32 scale; simulate its actual roundtrip.
+        hi = float(np.float32(a.max()))
         out, overhead = np.rint(a * 255 / hi).clip(0, 255) * (hi / 255), 4
     else:
         raise ValueError("unknown quantizer")
@@ -110,8 +116,10 @@ def reconstruct(record, student_probs):
     """Equivalent dense target for the cached *objective* at a fixed student softmax.
 
     For a residual bucket -tail*log(sum(s_outside)), equivalent omitted-token
-    gradient target is tail*s_j/s_outside. For 'drop', missing mass is unassigned
-    and the objective is deliberately subnormalized, NOT a true distribution.
+    gradient target is STORED tail*s_j/s_outside, not (1 - rounded_top.sum()).
+    This returns the actual, possibly slightly nonnormalised, decoded loss
+    coefficients so gradient fidelity includes precision-induced mass drift.
+    For 'drop', missing mass is deliberately unassigned.
     """
     s = _prob(student_probs)
     ids = np.asarray(record["ids"], np.int64)
@@ -126,9 +134,6 @@ def reconstruct(record, student_probs):
     if not mask.any():
         raise ValueError("no tail complement")
     q = np.zeros(len(s), dtype=np.float64)
-    # Overfull decoded rows fail verification. Use a normalized surrogate
-    # for diagnostic gradient/TV only; never serialize that correction.
-    effective = vals / vals.sum() if vals.sum() > 1 else vals
     if mode == "renormalised":
         if vals.sum() <= 0:
             raise ValueError("empty renormalized top-k")
@@ -136,9 +141,10 @@ def reconstruct(record, student_probs):
     elif mode == "drop":
         q[ids] = vals
     elif mode in ("single_residual_bucket", "uniform_residual"):
-        # Overfull records are flagged by decoded_closure_error in verification.
-        tail = max(0.0, 1.0 - effective.sum())
-        q[ids] = effective
+        tail = float(record["tail"])
+        if not np.isfinite(tail) or not 0 <= tail <= 1:
+            raise ValueError("invalid stored conditional tail")
+        q[ids] = vals
         q[mask] = (tail * s[mask] / s[mask].sum() if mode == "single_residual_bucket"
                    else tail / int(mask.sum()))
     else:
@@ -167,12 +173,17 @@ def metrics(p, record, student_probs):
     q = reconstruct(record, s)
     space = record["space"]
     # A drop target is subnormalized: KL is not a distribution KL, report undefined.
-    kl = (None if record["mode"] == "drop" else kl_divergence(p, q, exact_space=space, approx_space=space))
+    total_q = float(q.sum())
+    # KL and ordinary TV require probability distributions. Normalise a
+    # *diagnostic surrogate* for these metrics only. CE and gradients below
+    # always use the actual unnormalised decoded loss coefficients.
+    kl = (None if record["mode"] == "drop" else kl_divergence(
+        p, q / total_q, exact_space=space, approx_space=space))
     if record["mode"] == "drop":
         # TV on augmented space with missing mass placed in an explicit sink.
-        tv = .5 * (float(np.abs(p - q).sum()) + abs(1.0 - float(q.sum())))
+        tv = .5 * (float(np.abs(p - q).sum()) + abs(1.0 - total_q))
     else:
-        tv = .5 * float(np.abs(p - q).sum())
+        tv = .5 * float(np.abs(p - q / total_q).sum())
     # Signed cached KD-objective gap vs exact CE under the SAME student logits.
     # Bucket CE must use -tail*log(sum(s_outside)); the gradient-equivalent
     # dense q is NOT itself the bucket loss and cannot price its objective.
@@ -190,16 +201,30 @@ def metrics(p, record, student_probs):
     denom = np.linalg.norm(grad) * np.linalg.norm(grad_ref)
     cosine = float(np.dot(grad, grad_ref) / denom) if denom > 1e-14 else None
     return dict(kl=kl, ce_gap=ce_gap, tv=tv, gradient_cosine=cosine,
+                decoded_target_mass=total_q,
                 top_abs_error=float(np.max(np.abs(record["values"] - p[record["ids"]]))),
                 decoded_closure_error=float(abs(record["values"].sum() + record["tail"] - 1.0)))
 
 
 def verify_record(record, *, reference, student_probs, closure_tol=1e-3, max_tv=0.05,
-                  max_top_error=0.002, expected_space=None):
-    """Raises for malformed/unaligned records or tolerances exceeded."""
+                  max_top_error=0.002, expected_space=None,
+                  teacher_probs=None, projection=None):
+    """Verify conditional target; with full teacher row + map also verify M.
+
+    Without full teacher probabilities, projectable_mass is only range-checked,
+    never empirically validated. Neither a top-k cache nor token occurrences
+    can prove the full-softmax excluded/projectable mass.
+    """
     p = _prob(reference)
     if expected_space is None or record.get("space") != expected_space or not expected_space.startswith("student:p1:"):
         raise ValueError("mismatched or missing student-P1 ID space")
+    if (teacher_probs is None) != (projection is None):
+        raise ValueError("both full teacher probabilities and P1 projection are required")
+    expected_m = None
+    if teacher_probs is not None:
+        computed_p, expected_m, excluded = project_p1(teacher_probs, projection, len(p))
+        if np.max(np.abs(computed_p - p)) > min(closure_tol, max_top_error):
+            raise ValueError("full teacher-P1 projection differs from supplied reference")
     ids = np.asarray(record["ids"])
     if ids.dtype.kind not in "iu" or np.any(ids < 0) or np.any(ids >= len(p)):
         raise ValueError("invalid student IDs")
@@ -212,6 +237,8 @@ def verify_record(record, *, reference, student_probs, closure_tol=1e-3, max_tv=
     tail = float(record["tail"])
     if not (0 < m <= 1 + closure_tol) or not (0 <= tail <= 1 + closure_tol):
         raise ValueError("invalid mass or tail")
+    if expected_m is not None and abs(expected_m - m) > closure_tol:
+        raise ValueError("cache projectable mass differs from full teacher-P1 reference")
     if np.any(np.asarray(record["values"]) < 0) or not np.all(np.isfinite(record["values"])):
         raise ValueError("invalid cache probabilities")
     # Tail in all formats is a FULL-PRECISION diagnostic, so the quantized sum
@@ -225,6 +252,10 @@ def verify_record(record, *, reference, student_probs, closure_tol=1e-3, max_tv=
         raise ValueError("top-k reconstruction exceeds tolerance")
     if met["tv"] > max_tv:
         raise ValueError("total variation exceeds tolerance")
+    met["projectable_mass_verified"] = expected_m is not None
+    if expected_m is not None:
+        met["reference_projectable_mass"] = expected_m
+        met["reference_excluded_mass"] = excluded
     return met
 
 
@@ -289,6 +320,29 @@ def audit(sample_npz=None, *, vocab=8192):
                         projectable_mass_quantiles=[float(x) for x in np.quantile(mass, [.1, .5, .9])],
                         top32_mean=float(np.mean(1-tail)), source=str(sample_npz),
                         caveat="HOST-MEASURED projected top32 only; NO full-logit tail, entropy, exact KL or exact gradient")
+            # Top16 can be recovered *exactly* from these ordered top32
+            # student IDs; top64/top128 cannot be measured from a top32-only file.
+            if np.any(ids < 0) or np.any(ids >= vocab) or np.any(np.diff(v, axis=1) > 1e-6):
+                raise ValueError("real sentinel has out-of-range or non-descending student top32")
+            if any(len(set(row)) != 32 for row in ids):
+                raise ValueError("real sentinel repeats student IDs within a top32 row")
+            host["measured_coverage_by_k"] = {}
+            for kk in (16, 32):
+                c = v[:, :kk].sum(axis=1, dtype=np.float64)
+                host["measured_coverage_by_k"][str(kk)] = dict(
+                    mean=float(c.mean()), p10=float(np.quantile(c, .1)),
+                    median=float(np.median(c)), p90=float(np.quantile(c, .9)),
+                    min=float(c.min()), max=float(c.max()))
+            if "s" in data and np.asarray(data["s"]).shape == (len(v),):
+                pos = np.asarray(data["s"])
+                host["coverage_by_student_position"] = {}
+                for key, mask in (("0-31", pos < 32), ("32-127", (pos >= 32) & (pos < 128)),
+                                  ("128+", pos >= 128)):
+                    if mask.any():
+                        c = v[mask, :32].sum(axis=1, dtype=np.float64)
+                        host["coverage_by_student_position"][key] = dict(
+                            rows=int(mask.sum()), top32_median=float(np.median(c)),
+                            top32_p10=float(np.quantile(c, .1)))
             host["quantization_top32"] = {}
             for quant in QUANTS:
                 errors, closure = [], []
@@ -357,7 +411,10 @@ def main(argv=None):
                        for key in z.files}
             result = verify_record(rec, reference=rec["reference"], student_probs=rec["student_probs"],
                                    closure_tol=args.closure_tol, max_tv=args.max_tv,
-                                   max_top_error=args.max_top_error, expected_space=args.space)
+                                   max_top_error=args.max_top_error, expected_space=args.space,
+                                   teacher_probs=rec.get("teacher_probs"), projection=rec.get("projection"))
+            if isinstance(result["kl"], float) and math.isinf(result["kl"]):
+                result["kl"] = "INF"  # a valid support-truncated result, strict JSON
             print(json.dumps(result, allow_nan=False))
         return 0
     except (ValueError, OSError, KeyError, RuntimeError) as exc:

@@ -77,16 +77,17 @@ def test_tail_modes_and_kl_finiteness():
     assert result["drop"][1]["kl"] is None
     assert result["renormalised"][0].sum() == pytest.approx(1)
     assert result["renormalised"][1]["kl"] == float("inf")
-    assert result["uniform_residual"][0].sum() == pytest.approx(1)
+    assert result["uniform_residual"][0].sum() == pytest.approx(1, abs=.001)
     assert result["uniform_residual"][1]["kl"] >= 0
-    assert result["single_residual_bucket"][0].sum() == pytest.approx(1)
+    assert result["single_residual_bucket"][0].sum() == pytest.approx(1, abs=.001)
     assert result["single_residual_bucket"][1]["gradient_cosine"] <= 1+1e-12
 
 
-def test_bucket_gradient_agrees_finite_difference():
+@pytest.mark.parametrize("quant", ("fp16", "int8_linear", "uint8_row"))
+def test_bucket_gradient_agrees_finite_difference(quant):
     p = np.array([.46, .25, .16, .09, .04])
     z = np.array([.3, .9, -.5, .1, -.8])
-    rec = sl.make_record(p, 2, "fp16", "single_residual_bucket", space=SPACE)
+    rec = sl.make_record(p, 2, quant, "single_residual_bucket", space=SPACE)
 
     def loss(logits):
         sm = np.exp(logits-logits.max())
@@ -94,12 +95,13 @@ def test_bucket_gradient_agrees_finite_difference():
         mask = np.ones(len(sm), bool)
         mask[rec["ids"]] = False
         return float(-np.dot(rec["values"], np.log(sm[rec["ids"]]))
-                     - (1-rec["values"].sum())*np.log(sm[mask].sum()))
+                     - rec["tail"]*np.log(sm[mask].sum()))
 
     sm = np.exp(z-z.max())
     sm /= sm.sum()
     q = sl.reconstruct(rec, sm)
-    ana = sm-q
+    assert q.sum() == pytest.approx(rec["values"].sum() + rec["tail"])
+    ana = q.sum()*sm-q
     for j in range(len(z)):
         a, b = z.copy(), z.copy()
         a[j] += 1e-5
@@ -136,6 +138,34 @@ def test_verifier_good_record_and_bad_tail_and_bad_ids():
         sl.verify_record(rec, reference=p, student_probs=s, expected_space="teacher:vocab")
 
 
+def test_verifier_full_teacher_reference_checks_m_and_p():
+    p, m, excluded = fixture()
+    teacher = np.array([.4, .2, .1, .15, .1, .05])
+    projection = np.array([0, 0, 1, -1, 2, 3])
+    s = np.array([.4, .3, .15, .1, .05])
+    rec = sl.make_record(p, 2, "fp16", "single_residual_bucket",
+                         space=SPACE, projectable_mass=m)
+    result = sl.verify_record(rec, reference=p, student_probs=s,
+                              expected_space=SPACE, max_tv=.3,
+                              teacher_probs=teacher, projection=projection)
+    assert result["projectable_mass_verified"] is True
+    assert result["reference_excluded_mass"] == pytest.approx(excluded)
+    wrong_mass = dict(rec, projectable_mass=.95)
+    with pytest.raises(ValueError, match="projectable mass"):
+        sl.verify_record(wrong_mass, reference=p, student_probs=s,
+                         expected_space=SPACE, max_tv=.3,
+                         teacher_probs=teacher, projection=projection)
+    with pytest.raises(ValueError, match="both full teacher"):
+        sl.verify_record(rec, reference=p, student_probs=s,
+                         expected_space=SPACE, max_tv=.3,
+                         teacher_probs=teacher)
+    wrong_ref = p.copy(); wrong_ref[:2] += [-.02,.02]
+    with pytest.raises(ValueError, match="projection differs"):
+        sl.verify_record(rec, reference=wrong_ref, student_probs=s,
+                         expected_space=SPACE, max_tv=.3,
+                         teacher_probs=teacher, projection=projection)
+
+
 def test_verifier_detects_quant_distortion():
     p = np.array([.93, .04, .015, .01, .005])
     rec = sl.make_record(p, 3, "int8_linear", "uniform_residual", space=SPACE)
@@ -169,6 +199,49 @@ def test_cli_verifier_refusal_and_accept(tmp_path):
                           "--space", "student:p1:wrong"], capture_output=True, text=True)
     assert bad.returncode != 0
     assert "ID space" in bad.stderr
+
+
+def test_cli_verifier_renormalised_has_valid_json_infinite_kl(tmp_path):
+    p = np.array([.5, .3, .15, .05])
+    rec = sl.make_record(p, 2, "fp16", "renormalised", space=SPACE)
+    path = tmp_path / "renorm.npz"
+    np.savez(path, **rec, reference=p, student_probs=np.ones(4)/4)
+    run = subprocess.run(
+        [sys.executable, str(Path(sl.__file__)), "verify", str(path),
+         "--space", SPACE, "--max-tv", "0.5"],
+        capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout)["kl"] == "INF"
+
+
+def test_host_top16_recovered_from_stored_top32(tmp_path):
+    rows = []
+    ids = []
+    tails = []
+    for exponent in (1.0, 1.7, 2.2):
+        w = np.arange(1, 257, dtype=float)**-exponent
+        p = w / w.sum()
+        idx = np.argsort(-p)[:32]
+        ids.append(idx)
+        rows.append(p[idx])
+        tails.append(1 - p[idx].sum())
+    path = tmp_path / "sentinel_fixture.npz"
+    np.savez(path, ids=np.array(ids), vals=np.array(rows),
+             tail=np.array(tails), mass=np.ones(3),
+             s=np.array([7, 71, 191]))
+    result = sl.audit(path, vocab=256)["host"]
+    k16 = result["measured_coverage_by_k"]["16"]
+    k32 = result["measured_coverage_by_k"]["32"]
+    assert result["rows"] == 3
+    assert k16["median"] == pytest.approx(np.median(np.sum(np.array(rows)[:, :16], axis=1)))
+    assert k16["median"] < k32["median"]
+    assert {x["rows"] for x in result["coverage_by_student_position"].values()} == {1}
+    invalid = np.array(ids)
+    invalid[0, -1] = invalid[0, 0]
+    np.savez(path, ids=invalid, vals=np.array(rows),
+             tail=np.array(tails), mass=np.ones(3))
+    with pytest.raises(ValueError, match="repeats"):
+        sl.audit(path, vocab=256)
 
 
 def test_synthetic_audit_matrix_small():
