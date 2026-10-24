@@ -89,3 +89,9 @@ Examples and classifications:
 - Before edit: `python3 -m unittest discover -s scripts/ci -p test_private_asset_guard.py`: 7 tests PASS; test checker: 2 tests PASS.
 - Turn 2: `bash scripts/ci/run-portable-gates.sh` PASS (7+9+17 tests), `python3 -m unittest discover -s tools` PASS (2), `go test ./...` PASS (cache sentinel). Complete co-design suite remains environment/asset-limited: canonical virtualenv has ONNX/protobuf but detached worktree lacks excluded checkpoint packs; Tick suite requires unavailable SimPy. The isolated co-design unittest suites passed 84 tests (44+5+7+10+6+5+7); its additional pytest-only probe tests passed 2. The full co-design discovery returned 203 tests, 24 errors and 2 skips both before and after, all from unavailable ignored checkpoint/pack paths; see the task-local logs. No physical probes or console tests ran.
 - Neither a link-checker complaint nor the historical archiving recommendation authorizes changing MEAS-PHYS, EMU, SIM-SUM, SIM-TICK or frozen predictions.
+
+## Turn 3: explicit ignore/evidence regression guard
+
+- `tools/test_repo_hygiene.py:1-81` checks **20** synthetic Makefile-regenerable ROM/object paths and **18** intentionally unignored source, frozen-prediction, score and `experiments/t64_quality/pod_pack` paths using `git check-ignore --no-index`. This is path-policy verification only, not a physical measurement or evidence deletion.
+- `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-053017-5e20/turn3_link_triage.md` maps all 13 unresolved documentation links to concrete repair suggestions with existence checks. Historical MEAS-PHYS source reports and cross-repository references were not edited.
+- The full Tick import suite remains blocked by the locally absent `simpy==4.1.2` dependency (`codesign/event_sim/requirements.txt:1`). Full co-design discovery needs ignored model packs outside this worktree. Neither prerequisite was fabricated or pulled from a service.
