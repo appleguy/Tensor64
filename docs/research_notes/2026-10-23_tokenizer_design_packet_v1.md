@@ -25,3 +25,11 @@ Round trip: 0 byte and 0 decode mismatches on all sets for all four tokenizers. 
 - Size is still not decided here: 12K/16K add +17.5/+35.1 ms/token and +1.06/+2.11 MB RDRAM with a dense head (plan note s13), so they need a non-dense head; 8K Qwen-mix is the size that fits today.
 
 NOT claimed: model-quality, KD or Engram-hashing effect; code, math or non-English behaviour (the SFT set is the no-code English filter); that the 57/43 selection mix is optimal.
+
+## Paired bootstrap (documents resampled, same draws for every tokenizer, 10,000 draws; gap vs the frozen 8K, 95% CI)
+| | coverage web | coverage chat | coverage common | bytes/token web | bytes/token chat | bytes/token common |
+|---|---|---|---|---|---|---|
+| Qwen-mix 8K | +.0027 [+.0013, +.0040] | +.0334 [+.0300, +.0369] | +.0029 [+.0018, +.0039] | -.131 [-.144, -.119] | +.078 [+.056, +.099] | -.114 [-.121, -.107] |
+| Qwen-mix 12K | +.0555 [+.0541, +.0570] | +.0877 [+.0835, +.0919] | +.0576 [+.0564, +.0588] | +.116 [+.099, +.131] | +.337 [+.312, +.363] | +.145 [+.137, +.153] |
+| Qwen-mix 16K | +.0894 [+.0877, +.0911] | +.1227 [+.1180, +.1276] | +.0918 [+.0905, +.0931] | +.274 [+.256, +.291] | +.505 [+.475, +.535] | +.305 [+.297, +.315] |
+Every interval excludes 0: the 8K web coverage gain is real but tiny (+.003) and its 3% bytes/token loss on web text is resolved; the chat gain (+.033) and the 12K/16K gains are large relative to their intervals. The intervals cover document sampling only (script `tokenizer_design_bootstrap_v1.py`, 15 s), not a shift to code, math or other languages.
