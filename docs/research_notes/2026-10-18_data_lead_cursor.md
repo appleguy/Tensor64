@@ -131,3 +131,6 @@ Rule: before asking any selector, first write the question (full text, options w
 - BLOCKED on t64-training: delete root_b, g3_work/combined (848 GB), root_b_full_attempt_aborted_20261023 after ack; WRX80 F: G2 copies only after CDB3 finished.
 - SCHEDULED: retro/magazine family root; z-archive OCR slice (GPU window).
 - Tools built: go/lshband, go/g4agate (OCR gate improved 0230d739), go/decontam (PG-19 13-word shingles), stage script now stages any dir + ssh -n verify fix.
+
+- 2026-10-24 08:0x PDT: full rg re-scan of all root_c+root_d input files (64 files, 21,754,061 docs; /Volumes/NVM/AI_Agent_Runtime/tmp/t64-data/scan/scan.out): code/leak-pattern docs 0; foreign-script (20+ run) docs 2,680 (0.012
+- 2026-10-24 08:0x PDT: full rg re-scan of all root_c+root_d input files (64 files, 21,754,061 docs; /Volumes/NVM/AI_Agent_Runtime/tmp/t64-data/scan/scan.out): code/leak-pattern docs 0; foreign-script (20+ run) docs 2,680 (0.012 pct, root_c residual; root_d filtered). root_d SHA list verified 10/10 OK. root_e (G4a) build still running.
