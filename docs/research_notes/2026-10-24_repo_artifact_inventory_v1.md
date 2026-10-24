@@ -47,27 +47,28 @@ Last touch is `git log -1 --format=%H|%cs -- <directory>`, shown as local commit
 | `benchmarks/n64/hang_recovery_probe/obj_*/`, `hang_probe_*.z64` | `benchmarks/n64/hang_recovery_probe/Makefile:9,53-73` | This ignores only that Makefile's object directories and ROM outputs; capture destination is a separate private OUT_DIR. |
 | `benchmarks/n64/sd_pi_overlap_probe/build/`, `sd_pi_overlap_probe.z64` | `benchmarks/n64/sd_pi_overlap_probe/Makefile:13,26-45` | No benchmark data/result path is ignored. |
 | `benchmarks/n64/heldout_x5_v6/obj/`, `e2e_decoder_v1.z64` | `benchmarks/n64/heldout_x5_v6/Makefile:49,63-86` | Build intermediates and rebuildable ROM only; frozen prediction/MEAS-PHYS records unchanged. |
+| `benchmarks/n64/{e2e_decoder_v1,heldout_x5_v4,heldout_x5_v5,heldout_x5_pingpong_v1,heldout_x5_pingpong_v2,heldout_x5_pingpong_v3,w7_overlap_v1}/{obj/,e2e_decoder_v1.z64}` | Each named `Makefile:5-29` declares `BUILD_DIR ?= obj` and a ROM target `e2e_decoder_v1.z64` | Anchored `benchmarks/n64/.gitignore` rules only; no captured physical runs or historical predictions. |
 | Existing `benchmarks/n64/build*/` (unchanged) | `benchmarks/n64/Makefile:7,491-499`; `.gitignore:4` | Already ignored; do not blanket-ignore all probe directories or `experiments/t64_quality/pod_pack`. |
 
 **Important exception:** `experiments/t64_quality/pod3b_pack_v1.sh:2-4,22` and `pod10b_pack_v1.sh:2-5` invoke `pod_pack/pack_slice.py`. The absent or untracked `pod_pack` source is not a proved regenerable build output; neither ignore nor remove it. Its absence in this worktree is a dependency gap.
 
-## No-reference, no-associated-test candidates (not retirement approvals)
+## Unreferenced tool candidates (checked with `rg`; no retirements)
 
-The task-local reference scan inspected 154 tracked scripts from `scripts/`, `tools/` and `codesign/tools/` against tracked textual source and docs. A candidate was not found by exact filename-stem search in any **other** tracked text file and had no test reference. Generated invocations, external users and shell dispatch may be invisible; treat these as **HYPOTHESIS: unused**, and never automatically retire physical tooling.
+The earlier name-stem scan was incomplete because it skipped raw transcript JSONL files; **six of its nine candidates have historical documentation references**. This was corrected with `rg --files-with-matches --fixed-strings <basename> scripts tools codesign benchmarks experiments docs`, excluding the self-index line in this inventory. Citations to transcripts count as references, not endorsements for live use. None of the listed scripts had an associated tracked test discovered by the initial test-name cross-reference scan. No scripts were retired.
 
-| Script | Last touched (commit) | Recommendation |
+| Candidate script (no active call or test established) | Repository references beyond this inventory | Assessment |
 | --- | --- | --- |
-| `scripts/build_count_calibration_physical.sh` | `56c18750 2026-10-18` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/build_falcon_hardware_verify.sh` | `56c18750 2026-10-18` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/build_pi_frontier_physical.sh` | `56c18750 2026-10-18` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/build_pi_research_physical.sh` | `56c18750 2026-10-18` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/build_resident_rsp_block_v2.py` | `a14a6196 2026-10-15` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/build_stage4_physical.sh` | `56c18750 2026-10-18` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/fetch_model_configs.py` | `b4e0c37a 2026-09-30` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/pack_engram_microbench_rom.py` | `6aed37e7 2026-10-15` | KEEP pending owner/entrypoint check; archive candidate only |
-| `scripts/step0_console_sanity.py` | `9ce4336f 2026-10-17` | KEEP pending owner/entrypoint check; archive candidate only |
+| `scripts/build_resident_rsp_block_v2.py` | none by `rg -F` basename | HYPOTHESIS unused; retain pending active entrypoint review |
+| `scripts/pack_engram_microbench_rom.py` | none by `rg -F` basename | HYPOTHESIS unused; preserve build reproducibility |
+| `scripts/step0_console_sanity.py` | none by `rg -F` basename | HYPOTHESIS unused; retain hardware recovery tooling |
+| `scripts/build_count_calibration_physical.sh` | `docs/transcripts/2026-10-11-hil-codesign/raw/transcript.jsonl` and `transcript_full.jsonl` | Historical reference, **not** unreferenced |
+| `scripts/build_falcon_hardware_verify.sh` | same two archived transcript files | Historical reference, **not** unreferenced |
+| `scripts/build_pi_frontier_physical.sh` | same two archived transcript files | Historical reference, **not** unreferenced |
+| `scripts/build_pi_research_physical.sh` | same two archived transcript files | Historical reference, **not** unreferenced |
+| `scripts/build_stage4_physical.sh` | same two archived transcript files | Historical reference, **not** unreferenced |
+| `scripts/fetch_model_configs.py` | same two archived transcript files | Historical reference, **not** unreferenced |
 
-**Method:** task-local `find_unreferenced.py`; exact stem scan excludes self-reference, does not read Private/untracked files, and does not prove absence of runtime or external references. An associated test is detected by a reference in a tracked test file; no such reference was found for the rows above. Do not act on this list without a second static/dynamic entrypoint audit.
+To verify independently, run `rg -F -l 'build_pi_frontier_physical.sh' docs scripts` or `rg -F -l 'step0_console_sanity.py' scripts tools codesign benchmarks experiments docs`. This is a **reference census**, not a proof of dead code: dynamic invocation, external automation and private scripts may reference any candidate. Neither unreferenced files nor historical references authorize retirement.
 
 ## Docs link checker
 
@@ -86,4 +87,5 @@ Examples and classifications:
 - Repo branch guard rejects detached HEAD because its lease verifier requires a branch (`scripts/check_upstream_main_only.sh:106-175`). This is an explicit task-vs-repo-policy conflict; no branch or tag was created.
 - Baseline Tick four-module unittest invocation failed at import due to absent `simpy` for Python 3.15. Log: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-053017-5e20/fast_tests_before.log`. This is not a Tick regression.
 - Before edit: `python3 -m unittest discover -s scripts/ci -p test_private_asset_guard.py`: 7 tests PASS; test checker: 2 tests PASS.
+- Turn 2: `bash scripts/ci/run-portable-gates.sh` PASS (7+9+17 tests), `python3 -m unittest discover -s tools` PASS (2), `go test ./...` PASS (cache sentinel). Complete co-design suite remains environment/asset-limited: canonical virtualenv has ONNX/protobuf but detached worktree lacks excluded checkpoint packs; Tick suite requires unavailable SimPy. The isolated co-design unittest suites passed 84 tests (44+5+7+10+6+5+7); its additional pytest-only probe tests passed 2. The full co-design discovery returned 203 tests, 24 errors and 2 skips both before and after, all from unavailable ignored checkpoint/pack paths; see the task-local logs. No physical probes or console tests ran.
 - Neither a link-checker complaint nor the historical archiving recommendation authorizes changing MEAS-PHYS, EMU, SIM-SUM, SIM-TICK or frozen predictions.

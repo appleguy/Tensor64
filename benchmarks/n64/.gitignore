@@ -1,0 +1,17 @@
+# Regenerable ROM and intermediate outputs: each named subdirectory has
+# Makefile BUILD_DIR ?= obj and a target e2e_decoder_v1.z64.
+# Never ignore evidence directories, captured traces, or frozen records.
+/e2e_decoder_v1/obj/
+/e2e_decoder_v1/e2e_decoder_v1.z64
+/heldout_x5_v4/obj/
+/heldout_x5_v4/e2e_decoder_v1.z64
+/heldout_x5_v5/obj/
+/heldout_x5_v5/e2e_decoder_v1.z64
+/heldout_x5_pingpong_v1/obj/
+/heldout_x5_pingpong_v1/e2e_decoder_v1.z64
+/heldout_x5_pingpong_v2/obj/
+/heldout_x5_pingpong_v2/e2e_decoder_v1.z64
+/heldout_x5_pingpong_v3/obj/
+/heldout_x5_pingpong_v3/e2e_decoder_v1.z64
+/w7_overlap_v1/obj/
+/w7_overlap_v1/e2e_decoder_v1.z64
