@@ -80,3 +80,8 @@ Mac Pro owns repository and physical-console tools.
 ## Historical Falcon status
 
 Falcon-H1-90M is retained as a reference workload and optional historical bit-exact regression oracle. Notable historical gates include: fixed-point epilogue `c488897` default OFF because it diverges at token 15; vocab shortlist `60a76e6` default OFF because exactness was only established at K=25. New Falcon-specific optimization work is paused unless explicitly requested.
+
+## Dirty or busy canonical checkout (shared z-agent rule)
+- Canonical checkout is for single-agent work on `main`. If `git status` shows files you did not touch, or `main` is ahead of origin with commits that are not yours, do not clean, reset, rebase or stash them: make a leased worktree with `python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/wt.py --repo <this repo> new ...` (NOT the Homebrew `wt`, which is a different tool), and land with `wt.py integrate`. Process: z-agent `docs/specs/MULTI_WORKTREE_PROCESS_20261022.md`; O-049 paths.
+- In canonical, commit only your own paths (`git add <paths>`, never `commit -a`); re-check `git status` and `git log @{u}..` right before committing and pushing.
+- Renew leases with `wt.py touch`, finish with `wt.py integrate`, and remove the worktree; the daily checkout audit reports strays and the dirty/ahead trend.
