@@ -1,0 +1,6 @@
+# Task: harden RunPod driver cleanup (CPU only, no network, no spend)
+Receipt to t64-training by peer mail is authorized. Repo Tensor64; use a leased worktree. Python is legitimate (existing drivers).
+Read docs/research_notes/2026-10-24_cloud_orchestrator_survey_v1.md "Decision brief" item 1 and "What the current drivers must keep".
+Files: experiments/cloud_probe/ops/{q16_train_smoke_pod.py,q9b_cache_pod.py,community_watcher.py}.
+Do: (1) new module experiments/cloud_probe/ops/pod_lifecycle.py: journal (JSONL under /Volumes/NVM/AI_Agent_Runtime/state/runpod/pod_journal.jsonl) written BEFORE create with unique pod name + hard deadline, pod id appended after create; idempotent terminate_and_poll(api, id) that retries delete and polls until the API says not found; `python3 pod_lifecycle.py reap [--live]` lists journaled pods past deadline and deletes them only with --live (default dry-run). (2) use it in all three drivers' create/delete paths without changing their other behavior. (3) tests with a fake API for: create response lost, delete API error then success, SIGINT mid-run, SIGTERM; the existing driver tests must still pass.
+Never: read api_key, call the network, create pods, add a daemon. Finish line: pytest of experiments/cloud_probe passes; list files changed and test output paths in the receipt.
