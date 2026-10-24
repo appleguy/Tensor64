@@ -408,3 +408,8 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 - Overlap n=3 scored: HIT (4207fd1f). Second ChatGPT dispatch sent (zd 20261023-232037-07ad). model_fit entry (zagent 1c869342).
 - A2: a2f_r3b failed like a2f_r3 (no strict.json): real cause is a TypeError in verify_heldout_x5_v6.py:726 (lookup function not called when real is False), not the extractor message. a2c_r3 not run. Plan in the cursor.
 - Owner asked "What is considered Private data?": answered in chat; line for ChatGPT = no raw captures/builds.
+
+## 2026-10-24 01:0x PDT (handoff 9)
+- A2 fast-PI n=3 scored (33d8be70): v1 p5 +10.42 ms FAIL reproduces, hold PASS; v2 pass_end check -2.76 PASS; verifier bug fixed 6e2313ba; a2f_r3/r3b re-verified offline; a2c_r3 captured strict PASS. New: fast ROM ~3 ms/token slower than Tick v2 (hypothesis: per-load DOM1 cost).
+- Owner asks A37/A38: Perfetto SIM-vs-MEAS export e96e6f39 and CP-SAT SIM-CPSAT 59571b46 (reproduces Tick 933.347 ms; baseline PI-bound; ring depth no headroom); Private-concept restriction dropped for Tensor64 AI-service use. Goal replaced (849 chars).
+- Next: hook-order audit M1-M8 verification (zd 20261023-232037-07ad), CP-SAT v2.
