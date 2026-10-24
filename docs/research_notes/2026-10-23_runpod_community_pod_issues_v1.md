@@ -17,3 +17,25 @@ No spend. Sources: RunPod docs/guides via the Runpod MCP `search-docs` / `search
 - Whether any Community host field (machine id, data center, public-IP flag) is visible via the REST catalog or `get-pod` BEFORE the pod proves it has no 22/tcp (docs show none).
 - Per-host download speed (HF weights took 78 s on one L40 pod) and whether any Community hosts are known to throttle.
 - Secure Cloud vs Community cost and success rate for our exact job (first needs the owner-text scope check above).
+
+## Measured outcomes v2 (21:3x PDT 10-23; source: state/runpod/launch_log.jsonl, 36 deleted pods, total billed about $0.78 of pod time)
+Evidence class: our own launch log (host identity was NOT logged before 21:24 10-23; repeats are countable only where a driver keyed bad_hosts by SSH host).
+
+| GPU (Community) | pods | no direct 22/tcp | known-bad-host re-hit | SSH reached | pod cost |
+|---|---|---|---|---|---|
+| RTX 4090 ($0.34) | 13 | 1 | 10 (one machine, 38.65.239.56) | 1 (gate FAIL at speed, 10-22 13:03) | $0.217 |
+| RTX 3090 ($0.22) | 8 | 8 | 0 | 0 | $0.077 |
+| RTX PRO 5000 Blackwell ($0.82) | 6 | 6 | 0 | 0 | $0.210 |
+| RTX A6000 ($0.33) | 2 | 2 | 0 | 0 | $0.029 |
+| RTX 5090 | 2 | 1 | 0 | 0 (other = stage 1 probe 10-20, Secure) | $0.030 |
+| RTX 5000 Ada ($0.49) | 2 | 1 | 0 | 1 (setup passed, phase A CUDA fault) | $0.068 |
+| L40 ($0.69) | 1 | 0 | 0 | 1 (setup passed, phase A disk floor, fixed) | $0.079 |
+| RTX 5080 ($0.39) | 1 | 0 | 0 | 1 (connectivity PASS 10-21) | $0.060 |
+| RTX 3070 ($0.13) | 1 | 1 | 0 | 0 | $0.010 |
+
+Findings:
+1. No-22/tcp is the dominant failure: 20 of 36 pods (56 %); 3090 8/8, PRO 5000 Blackwell 6/6, A6000 2/2. It is not GPU-specific; it looks host-class-specific (NAT hosts without a public IP). Only 4 distinct hosts ever gave usable SSH.
+2. YES, we re-rent the same bad pod: 10 of 13 4090 pods landed on one machine (38.65.239.56, `CUDA unknown error`) over 10-21 21:31 to 10-22 07:48 because cheapest-first keeps selecting it. Detection by bad_hosts cost $0.001-0.005 per re-hit, so the harm was wasted attempts (about 9 h of no 4090 progress), not money.
+3. The two phase-A CUDA/disk failures (5000 Ada, L40) passed SSH and setup; the CUDA fault was only seen at first real use. The new identity probe (6fd59b60) runs a 10 s matmul and checks compute mode before setup.
+4. Total pod spend is tiny ($0.78); the cost is attempts and wall-clock, so the playbook optimizes yield per attempt, not dollars.
+Still unmeasured: whether `minCudaVersion` (replacing exact `allowedCudaVersions`, driver 6fd59b60) raises the SSH-reachable share; whether any no-22 host recovers after 150 s; per-host repeat rate for no-22 (identity now logged to state/runpod/pod_identity.jsonl).

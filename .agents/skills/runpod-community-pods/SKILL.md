@@ -15,5 +15,8 @@ Read first: `docs/research_notes/2026-10-23_runpod_community_pod_issues_v1.md` (
 6. Pods are disposable: IP, port and pod id change on migrate/restart; there is no spot and no max-lifetime field in REST v2. Checkpoint results per block and verify hashes on the Mac.
 7. Record per pod: GPU, price, cudaVersion, driver, egress IP, time to RUNNING, time to mapping, outcome, cost. Compare tok/s against the WRX 4090 reference before scheduling a long block on a host.
 
+## Measured yield (36 pods to 10-23 21:3x; details in the research note)
+No direct 22/tcp 56 %; 3090 8/8, PRO 5000 Blackwell 6/6 (host class, not GPU). 10 of 13 4090 attempts hit ONE bad machine until keyed in bad_hosts: key bad hosts by SSH host and egress IP and skip them before setup. Only 4 hosts gave SSH. Pod cost is negligible ($0.78 total); budget attempts and wall-clock, not dollars.
+
 ## Open questions (see the research note)
 Whether Secure Cloud 4090 (~$0.69/h, TCP-enabled by default) beats Community on cost per delivered result; whether `ssh.direct` ever appears after the 150 s deadline; any pre-create signal of a host's public-IP support.
