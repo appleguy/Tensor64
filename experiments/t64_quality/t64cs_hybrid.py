@@ -102,6 +102,9 @@ class T64CSConfig:
     # Factorized output head: logits = (x @ head_a[d, r]) @ head_b[r, V], untied from the embedding.
     # None (default) keeps the tied-embedding head and a byte-identical state_dict/forward.
     head_rank: Optional[int] = None
+    # Reuse factorized-head weights for input lookup: embedding[t] = head_b[:, t] @ head_a.T.
+    # Requires head_rank; default False preserves the historical dense input embedding.
+    head_tied_input: bool = False
     # Engram v2 spec dict (see engram_v2.py: orders, heads, d_head, rows, table_bits, seed). None (default) =
     # legacy behavior with identical state_dict/forward. Independent of use_engram (set use_engram=False).
     engram_v2: Optional[dict] = None
@@ -388,7 +391,9 @@ class T64CSHybrid(nn.Module):
         super().__init__()
         assert cfg.route_mode in ("per_step", "per_layer")
         self.cfg = cfg
-        self.embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
+        if cfg.head_tied_input and cfg.head_rank is None:
+            raise ValueError("head_tied_input requires head_rank")
+        self.embedding = None if cfg.head_tied_input else nn.Embedding(cfg.vocab_size, cfg.d_model)
         self.rope = RotaryEmbedding(cfg.head_dim, max_seq_len=cfg.max_seq_len, base=cfg.rope_base)
         self.blocks = nn.ModuleList([CoreBlock(cfg) for _ in range(cfg.n_groups * cfg.n_physical_layers)])
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
@@ -440,6 +445,18 @@ class T64CSHybrid(nn.Module):
 
     def enable_qat(self, enabled: bool = True) -> None:
         self.qat_enabled = enabled
+
+    def _input_embedding(self, input_ids: torch.Tensor, qat: bool):
+        if self.cfg.head_tied_input:
+            # Keep canonical A[d,r], B[r,V]; quantization follows the existing
+            # deployed output orientations (A^T[r,d], B^T[V,r]).
+            ha, hb = self.head_a, self.head_b
+            if qat:
+                ha = fake_quantize_tile_int4(ha.t()).t()
+                hb = fake_quantize_tile_int4(hb.t()).t()
+            return F.embedding(input_ids, hb.t()) @ ha.t(), None, (ha, hb)
+        emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
+        return F.embedding(input_ids, emb_w), emb_w, None
 
     def set_eval_head_fp16(self, enabled: bool = True) -> None:
         """Use an FP16 output-head copy during eval while keeping QAT input embeddings."""
@@ -538,8 +555,7 @@ class T64CSHybrid(nn.Module):
         la = self.lookahead
         b, s = input_ids.shape
         qat = self.qat_enabled
-        emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
-        x = F.embedding(input_ids, emb_w)
+        x, emb_w, tied_head_weights = self._input_embedding(input_ids, qat)
         e0 = x
         cos, sin = self.rope(s, input_ids.device)
 
@@ -643,7 +659,7 @@ class T64CSHybrid(nn.Module):
                 logits = F.linear(x, emb_w)
         else:
             # Tiles are taken in deployed (out, in) orientation: A^T is (r, d), B^T is (V, r).
-            ha, hb = self.head_a, self.head_b
+            ha, hb = tied_head_weights or (self.head_a, self.head_b)
             if self.eval_head_fp16:
                 if self.training or self._eval_head_fp16_weights is None:
                     raise RuntimeError("FP16 output-head override was not configured for eval")
@@ -651,7 +667,7 @@ class T64CSHybrid(nn.Module):
                 x = x.to(dtype=torch.float16)
                 logits = F.linear(F.linear(x, ha.t()), hb.t()).to(dtype=h_final.dtype)
             else:
-                if qat:
+                if qat and tied_head_weights is None:
                     ha = fake_quantize_tile_int4(ha.t()).t()
                     hb = fake_quantize_tile_int4(hb.t()).t()
                 logits = F.linear(F.linear(x, ha.t()), hb.t())
@@ -744,7 +760,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     shared = 3 * d * cfg.shared_ffn_hidden
     expert = 3 * d * cfg.expert_ffn_hidden
     router = d * cfg.num_experts if cfg.use_moe else 0
-    embed = cfg.vocab_size * d
+    embed = 0 if cfg.head_tied_input else cfg.vocab_size * d
     eng_proj = 2 * (2 * cfg.engram_dim) * d if cfg.use_engram else 0
     n_pool = G * P * cfg.num_experts if cfg.use_moe else 0
     steps = cfg.n_steps

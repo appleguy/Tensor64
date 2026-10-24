@@ -56,6 +56,45 @@ SOURCES = {
     "tinystories": ("train_tinystories.bin", "val_tinystories.bin"),
     "instruct": ("train_instruct.bin", "val_instruct.bin"),
 }
+
+
+class ShardedMemmapTokens:
+    """Read contiguous token windows across a set of raw uint16 shard files."""
+
+    def __init__(self, paths: List[Path]):
+        if not paths:
+            raise ValueError("token shard list is empty")
+        self.shards = [np.memmap(path, dtype=np.uint16, mode="r") for path in paths]
+        self.ends = np.cumsum([len(shard) for shard in self.shards], dtype=np.int64)
+        self.length = int(self.ends[-1])
+
+    def __len__(self):
+        return self.length
+
+    def __getitem__(self, key):
+        if not isinstance(key, slice) or key.step not in (None, 1):
+            raise TypeError("sharded token memmaps support contiguous slices only")
+        start = 0 if key.start is None else int(key.start)
+        stop = self.length if key.stop is None else int(key.stop)
+        if start < 0:
+            start += self.length
+        if stop < 0:
+            stop += self.length
+        if not 0 <= start <= stop <= self.length:
+            raise IndexError("token slice is outside the sharded dataset")
+        if start == stop:
+            return np.empty(0, dtype=np.uint16)
+        first = int(np.searchsorted(self.ends, start, side="right"))
+        last = int(np.searchsorted(self.ends, stop - 1, side="right"))
+        pieces = []
+        offset = start
+        for index in range(first, last + 1):
+            shard_start = int(self.ends[index - 1]) if index else 0
+            shard_stop = int(self.ends[index])
+            take_stop = min(stop, shard_stop)
+            pieces.append(np.asarray(self.shards[index][offset - shard_start:take_stop - shard_start]))
+            offset = take_stop
+        return pieces[0] if len(pieces) == 1 else np.concatenate(pieces)
 LEFT = 2  # engram n-gram history
 DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
 _COMPILE_BACKEND_SECONDS = 0.0
@@ -223,10 +262,32 @@ class MixtureSampler:
             else:
                 return np.memmap(p, dtype=np.uint16, mode="r")
 
-        for name, (tr, va) in SOURCES.items():
-            if mix.get(name, 0) > 0:
-                self.train[name] = _open(data_dir / tr)
-            self.val[name] = _open(data_dir / va)
+        export_shards = (sorted((path for path in data_dir.glob("train_*.bin")
+                                 if re.fullmatch(r"train_\d+\.bin", path.name)),
+                                key=lambda path: int(path.stem.removeprefix("train_")))
+                         if data_format == "raw" else [])
+        export_val = data_dir / "val.bin"
+        if export_shards and export_val.is_file():
+            manifest_path = data_dir / "export_manifest.json"
+            if manifest_path.is_file():
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                tokenizer_info = manifest.get("tokenizer", {})
+                if tokenizer_info.get("dtype") != "uint16":
+                    raise ValueError("token-only export must declare uint16 token dtype")
+                declared_vocab = tokenizer_info.get("vocab_size")
+                if vocab_size is not None and declared_vocab != vocab_size:
+                    raise ValueError(f"token-only export vocabulary {declared_vocab} != tokenizer vocabulary {vocab_size}")
+            train_tokens = ShardedMemmapTokens(export_shards)
+            val_tokens = _open(export_val)
+            for name in SOURCES:
+                if mix.get(name, 0) > 0:
+                    self.train[name] = train_tokens
+                self.val[name] = val_tokens
+        else:
+            for name, (tr, va) in SOURCES.items():
+                if mix.get(name, 0) > 0:
+                    self.train[name] = _open(data_dir / tr)
+                self.val[name] = _open(data_dir / va)
         self.persona_starts = None
         if mix.get("persona", 0) > 0:
             p = _open(persona_bin)
@@ -639,6 +700,8 @@ def main() -> None:
     ap.add_argument("--ckpt-every", type=int, default=5000)
     ap.add_argument("--extra-ckpt-steps", type=parse_int_csv, default=(),
                     help="Comma-separated optimizer steps to checkpoint in addition to --ckpt-every")
+    ap.add_argument("--ckpt-at-tokens", type=parse_int_csv, default=None,
+                    help="Cumulative training-token thresholds; save ckpt_tok_<threshold>.pt when first reached or passed")
     ap.add_argument("--persona-samples", type=int, default=2)
     ap.add_argument("--persona-max-new-tokens", type=int, default=96, help="Bound generation length for smoke canaries; default preserves historic eval protocol")
     ap.add_argument("--seed", type=int, default=1996)
@@ -767,6 +830,9 @@ def main() -> None:
         ap.error(str(exc))
     if any(step < 1 or step >= args.steps for step in args.extra_ckpt_steps):
         ap.error("--extra-ckpt-steps values must be in 1..steps-1")
+    if args.ckpt_at_tokens is not None and (any(tokens < 1 for tokens in args.ckpt_at_tokens) or
+                                            tuple(sorted(args.ckpt_at_tokens)) != args.ckpt_at_tokens):
+        ap.error("--ckpt-at-tokens values must be positive and strictly increasing")
     if not math.isfinite(args.ckpt_every_minutes) or args.ckpt_every_minutes < 0:
         ap.error("--ckpt-every-minutes must be >= 0")
     if not 1 <= args.persona_max_new_tokens <= 128:
@@ -1167,6 +1233,8 @@ def main() -> None:
         if is_main:
             print(f"[*] Resumed from {resume_path} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    pending_token_checkpoints = ([threshold for threshold in (args.ckpt_at_tokens or ())
+                                  if threshold > tokens_seen])
     if is_main:
         print(f"[*] host memory after setup: {host_mem_gib()}", flush=True)
 
@@ -1228,7 +1296,7 @@ def main() -> None:
             xa = x.cpu().numpy().astype(np.uint16)
             ya = y.cpu().numpy()
             xs[i] = xa
-            ys[i] = np.where(ya < 0, 65535, ya).astype(np.uint16)  # -100 mask -> 65535 (vocab 8192)
+            ys[i] = np.where(ya < 0, 65535, ya).astype(np.uint16)  # -100 mask -> uint16 sentinel
             if left is not None:
                 la = left.cpu().numpy() if hasattr(left, "cpu") else np.asarray(left)
                 if lefts is None:
@@ -1377,6 +1445,10 @@ def main() -> None:
             prof.stop(step)
         tokens_seen += tok_per_step
         done = step + 1
+        while pending_token_checkpoints and tokens_seen >= pending_token_checkpoints[0]:
+            threshold = pending_token_checkpoints.pop(0)
+            if is_main:
+                atomic_save(checkpoint_payload(done, with_opt=False), save / f"ckpt_tok_{threshold}.pt")
         if done == start_step + 1 and is_main:
             print(f"[*] first_step_seconds={time.time() - t0:.2f}", flush=True)
 
