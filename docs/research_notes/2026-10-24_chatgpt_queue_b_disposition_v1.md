@@ -9,7 +9,7 @@ Rule: a ChatGPT result is a proposal until I re-read its cited facts. **accepted
 |---|---|---|---|
 | d01 model sweep | 20261024-132159-702d | all 10 turns done 2:42 PM PDT (cap, STATUS: CONTINUE); task file filed under queue `failed/` by the driver for that reason only | **harvested** (rows 1-24 below); row 9 and 14 stay open (WATCH list, provenance wording) |
 | d02 arms evidence | 20261024-132159-d740 | all 10 turns done 2:41 PM PDT (cap, STATUS: CONTINUE; filed under `failed/` for that reason only) | **harvested**: Amendment 1 (first answer) + Amendment 2 (turns 2-10) in both arm drafts |
-| d03 cross-tokenizer fixtures (repo-work) | started 2:41 PM PDT | running | open |
+| d03 cross-tokenizer fixtures (repo-work) | 20261024-144136-33b2; 3 turns, DONE 3:21 PM PDT (STATUS: DONE) | worktree `Tensor64-chatgpt-d03-xtok-fixtures-20261024` | **harvested** 3:3x PM PDT (rows 1-10 below): diff reviewed, 3 commits cherry-picked -x as d63b2626, 6ea6ac46, 2bcb724d (pushed), 102 tests pass in canonical, worktree retired |
 | d04 assumptions audit | started 2:43 PM PDT | running | open |
 | d05 tokenizer assumptions | queued | not started | open |
 | d06 MoE/Engram teacher use | queued | not started | open |
@@ -69,6 +69,23 @@ Full claim table and the changes proposed are in Amendment 1 of `2026-10-24_arm_
 | 12 | Turn 6-8: Q16 stratum BPB is prompt-inclusive; proposed response-only scorer (192 context + 64 targets) with an independently pinned source/role/offset witness | `q16_exact_once_scorer.py` `windows()` scores all non-EOS tokens of a document, bytes = whole document | **accepted fact; scorer is a design proposal** (Amendment 2 row 6): primary becomes response-only if the t64-data witness exists at freeze |
 | 13 | Turn 9-10: family-cluster paired bootstrap, byte-weighted effective families, leave-one-family-out; two seeds = screening only; gate wording fix | d02 synthetic fixtures not re-run; `q16_screen_verdict.py` re-read (fixed CE/KD x 1996/1997, not reusable) | **proposal** to t64-training/t64-data (Amendment 2 rows 7-8); wording fix accepted |
 
+## d03 findings (`experiments/teacher_transfer_v1/RESULT.md`; turns 1-3; evidence `state/zd/20261024-144136-33b2/`)
+Repo-work, 14 new files / 1,562 insertions, no existing file modified. Cherry-picked -x: d63b2626 (adapter, 98 fixtures, mass accounting, corpus study), 6ea6ac46 (exact IID toy), 2bcb724d (Gemma replay preflight). My canonical run: `pytest experiments/teacher_transfer_v1/tests` = 102 passed (98 d03 + my 4 policy tests), log `tmp/t64-codesign/d03_review/pytest.log`.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Gemma-4 is a BPE model (not Unigram) with U+2581 space escape and `<0xXX>` byte fallback; new producer `teacher_sp_p1_map.py`, existing `teacher_p1_map.py` and `kd_cache_v1.build_projection` unchanged | **accepted**: raw `tokenizer.json` re-read by me: model.type BPE, 262,144 entries, 24 added (all special), 256 `<0xXX>` pieces, none overlapping the added set |
+| 2 | 152 unmapped Gemma rows = 24 added controls + 128 standalone partial-UTF-8 fallback pieces | **accepted, reproduced** from the raw file (fallback bytes 0x80-0xFF = 128; none in the added set) |
+| 3 | Frozen Qwen map 3e895319 and Nemotron map e088b324 still reproduce byte for byte | **accepted**: `test_cross_tokenizer_sp.py:188-189` pins both; passes in canonical |
+| 4 | 98 deterministic byte-span fixtures over 3 teachers x 2 student vocabularies; boundary alignment Qwen 81.59/90.77, Nemotron 81.24/89.53, Gemma 80.59/88.11 (8K / Qwen-mix 16K) | **accepted**: agrees with my independent `tokenizer_compat_v3.py` run (81.6/90.8, 81.2/89.5, 80.6/88.1); Qwen NFC drift cases are marked invalid instead of given spans (conservative) |
+| 5 | Corpus occurrence study on 1,920 excerpts: exact-string excluded 16.7-17.7% (8K), 7.8-9.5% (16K); adapter excludes only 12 Gemma occurrences (0.003%), all standalone partial-byte pieces | **accepted** as token-occurrence statistics, NOT teacher probability mass (the note keeps them distinct); numbers equal my compat-v3 excluded-mass figures |
+| 6 | `soft_label_mass.account_topk`: projected / excluded / unknown-residual-tail buckets from top-k + absolute tail; refuses unaligned positions; computes no ID-based KL; never allocates tail mass | **accepted** (code read); **open** for t64-training: needs real teacher top-k log-probs from the cache, none measured here |
+| 7 | Toy (synthetic IID teacher, 6 real vocab IDs per teacher): P1 at a teacher boundary TV 0, top-3 truncation TV 0.20, boundary P1 reused after student prefix `a` TV 0.666667 versus the exact string-level conditional (0.10, 0.8667, 0.0333) | **accepted, recomputed by hand**: P(a)=.60, P(ab)=.52, P(aa)=.06, P(ac)=.02 give (0.10, 0.8667, 0.0333) and TV 0.6667. Meaning: P1 labels are valid only at aligned boundaries (the existing aligned-only rule); real autoregressive error is UNKNOWN |
+| 8 | Gemma replay preflight (`teacher_sp_replay.py`): all 1,920 docs round-trip; aligned 390,440/484,460 = 80.59% (8K) and 396,377/449,879 = 88.11% (16K); EOS soft labels suppressed unless an explicit pinned map is given | **accepted** as a CPU byte-span preflight; **open** (t64-training): labeled windows, left/y masks, packet/spec/schema integration, hash-pinned EOS choice; Gemma `<eos>`(1) -> student `<|endoftext|>`(0) is an unreviewed semantic call, same status as Nemotron `2:0` |
+| 9 | Gemma maps (hashes 598b1871... for 8K, 002c69d7... for 16K) are not committed; head width 262,144 is the tokenizer width, not a checkpoint fact | **open**: regenerate and pin against the real checkpoint head width before any cache use; the two Gemma hashes are in RESULT.md only (not in the d03 test file); no weights were downloaded |
+| 10 | Detached-HEAD worktree fails the named-lease guard by design | **accepted**: reviewed, cherry-picked, unlocked and removed; commits live on main as the -x copies |
+
 ## Update log
+- 3:3x PM PDT: d03 harvested (rows 1-10): reproduced the 152-row exclusion from the raw Gemma tokenizer, hand-recomputed the toy TV, 102 tests pass in canonical, cherry-picked and pushed (2bcb724d), worktree retired. Mail to t64-training batched with d04.
 - 2:5x PM PDT: d01 turns 7-10 and d02 turns 2-10 harvested (threads at the 10-turn cap; d03 and d04 started 2:41-2:43 PM PDT). Reproductions run by me: LFM replay eligibility (rows 15, 20), special-token P1 digests (row 18), EOS counts (rows 17, 20); scratch `tmp/t64-codesign/d01_repro/`.
 - 2:26 PM PDT: d01 + d02 first-pass rows written; d03-d11 not started.
