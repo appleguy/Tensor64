@@ -37,3 +37,7 @@
 
 ## Never
 Download model weights; start any model or GPU job; call paid APIs; dispatch ChatGPT Web or other agents; write outside the output dir and the one public note; touch the dirty files in the repo; type into other panes. Authorized and required: when finished, report the path of `ranking.md` and any blocker to `t64-codesign` through zd/herdr (receipt authorized).
+
+## Survey outcome (2026-10-23)
+
+The requirements-first survey is complete. Its public summary is [Open-weight teacher survey for Tensor64 KD](2026-10-23_teacher_survey_luna_v1.md). The recommended fixed-window bake-off is Qwen3.8-Flash-Next as the control, Qwen3.8-27B, and Qwen3.5-4B-Base, 9B-Base, and 35B-A3B-Base. The private audit includes the HF discovery inventory, one-line shortlist crosswalk, hard-gate/license screening, source log, fact-check, and verified checksums. No model weights were downloaded or inference jobs run.
