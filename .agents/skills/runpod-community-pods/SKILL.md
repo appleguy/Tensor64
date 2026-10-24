@@ -18,5 +18,11 @@ Read first: `docs/research_notes/2026-10-23_runpod_community_pod_issues_v1.md` (
 ## Measured yield (36 pods to 10-23 21:3x; details in the research note)
 No direct 22/tcp 56 %; 3090 8/8, PRO 5000 Blackwell 6/6 (host class, not GPU). 10 of 13 4090 attempts hit ONE bad machine until keyed in bad_hosts: key bad hosts by SSH host and egress IP and skip them before setup. Only 4 hosts gave SSH. Pod cost is negligible ($0.78 total); budget attempts and wall-clock, not dollars.
 
+## Failure types measured 10-23 evening (details: research note, "Measured outcomes v3")
+- **Image-pull stall** (what "no direct 22/tcp" mostly is): `stream-pod-logs` shows "create container: still fetching image" every 16 s, no container ever starts; 600 s waits did not rescue it (3090 x3 profiles, A100 40 GB). Fix: delete at the wait deadline; do not wait longer. Two hosts reached SSH in under 20 s, so it is host-specific (image not cached or slow link). Whether the classic `runpod/pytorch:2.4.0-py3.11-cuda12.4.1` tag pulls faster is being A/B tested (driver alternates images; compare `image` in launch_log.jsonl).
+- **GPU passthrough fault**: SSH and `nvidia-smi` work but `cuInit` returns 999 (CUDA unknown error) before torch is involved; device nodes show a non-zero minor (`/dev/nvidia2`, `/dev/nvidia3`). Seen at three sites (4090 38.65.239.56; 3090 and 5090 behind 64.119.209.250; 5000 Ada 216.249.100.66). Not fixable from the container: delete and skip. Key bad hosts by egress IP + host profile; two failed profiles behind one IP make the IP a bad site.
+- **get-pod has no machine id**: use fingerprint `gpu|cudaVersion|memory|vCPU` right after create; delete at once when a fingerprint has 2+ stalls and 0 successes.
+- **Do not kill the driver while a pod exists**: SIGTERM is now converted so `finally:` deletes the pod, but still check `list-pods` after any restart. RunPod REST returned 502 for several minutes on 10-23 22:10 (API-side): retry later, never create blind.
+
 ## Open questions (see the research note)
 Whether Secure Cloud 4090 (~$0.69/h, TCP-enabled by default) beats Community on cost per delivered result; whether `ssh.direct` ever appears after the 150 s deadline; any pre-create signal of a host's public-IP support.
