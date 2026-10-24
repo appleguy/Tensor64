@@ -218,29 +218,32 @@ def discrepancy(seed: int, policy="hold", *, limit=3.0):
     }
 
 
-# These are strict expected failures, not accepted semantics: XPASS fails CI
-# and requires removing the marker when CP-SAT is corrected. Every other seed
-# must agree exactly. Use the CLI's full JSON for all event-level diagnostics.
-_HOLD_OPEN = {11, 75, 124}
-_SCHED_OPEN = {11, 75, 88, 115, 153, 169, 195}
-
-
-def _cases(open_seeds):
-    return [pytest.param(seed, marks=pytest.mark.xfail(strict=True,
-              reason="open SIM-CPSAT ISR-pin/ordering defect"))
-            if seed in open_seeds else seed for seed in range(200)]
-
-
-@pytest.mark.parametrize("seed", _cases(_HOLD_OPEN))
+# Each of the 200 seeds must match the independent Tick replay exactly.
+# Formerly failing ISR fixed-point and Sched cases remain in the same matrix,
+# and are explicit regressions rather than xfails.
+@pytest.mark.parametrize("seed", range(200))
 def test_seeded_hold(seed):
     diff = discrepancy(seed, "hold")
     assert diff is None, json.dumps(diff, indent=2)
 
 
-@pytest.mark.parametrize("seed", _cases(_SCHED_OPEN))
+@pytest.mark.parametrize("seed", range(200))
 def test_seeded_sched_fixed_hooks(seed):
     diff = discrepancy(seed, "sched")
     assert diff is None, json.dumps(diff, indent=2)
+
+
+@pytest.mark.parametrize("seed,policy,admission", [
+    (11, "hold", "incremental"), (75, "hold", "incremental"),
+    (124, "hold", "incremental"), (88, "sched", "hold-bootstrap"),
+    (115, "sched", "hold-bootstrap"), (153, "sched", "hold-bootstrap"),
+    (195, "sched", "hold-bootstrap"),
+])
+def test_recovered_pin_schedule_is_a_real_fixed_point(seed, policy, admission):
+    sample, tick, _, _, sol = compare(seed, policy)
+    assert sol["isr_converged"], seed
+    assert sol["isr_admission"] == admission
+    assert sol["token_starts"] == tick.token_starts
 
 
 def test_isr_free_200_hold():

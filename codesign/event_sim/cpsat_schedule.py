@@ -677,6 +677,8 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
             "load_issue": {k: val(v) for k, v in issue.items()}, "load_end": {k: val(v) for k, v in end.items()},
             "rsp_end": [val(v) for v in ce],
             "fence_run_work": {i: val(v) for i, v in run_work.items()},
+            "forced_cpu_work": {tk.forced_done: val(forced_work[t])
+                                for t, tk in enumerate(dag.tokens)},
             "pre": {k: bool(val(v)) for k, v in pre.items()},
             "values": [val(m.GetIntVarFromProtoIndex(i)) for i in range(len(m.Proto().variables))]}
 
@@ -691,10 +693,23 @@ def landings(dag: HoldDag, sol: dict) -> IsrPins:
         i = bisect_left(S, e) - 1
         if i < 0:
             continue
-        if e <= A[i]:
-            # COMPLETE runs before CPU at the same tick; a completion at
-            # the end of a work segment still interrupts before its event.
+        # Earlier speculative ISR pins can artificially extend CPU work past
+        # its actual end. Reconstruct work progress from *earlier* completions
+        # rather than treating that extension as evidence for the pin itself.
+        # forced_done has zero static work but executes the entire remaining
+        # router_finish() CPU chunk loop. Omitting it loses interrupts in the
+        # forced block and produces an optimistic next-token start.
+        base_work = dag.events[i].work + sol["forced_cpu_work"].get(i, 0)
+        unpinned_end = S[i] + base_work + dag.isr_ticks * work.get(i, 0)
+        if e <= A[i] and e <= unpinned_end:
             work[i] += 1
+        elif (e <= A[i] and e > unpinned_end and i + 1 < len(dag.events)
+              and dag.events[i + 1].kind == "rsp_wait"
+              and e <= sol["rsp_end"][dag.events[i + 1].cmd]):
+            # The work ends before this completion. Without the speculative
+            # work pin, the following RSP wait begins early enough to accept
+            # the interrupt. This repairs a self-consistent false fixed point.
+            wait[i + 1].append(k)
         elif (dag.events[i].kind == "rsp_wait"
               and e <= max(A[i], sol["rsp_end"][dag.events[i].cmd])):
             # An ISR cannot extend a wait that has already ended. Using T[i]
@@ -704,13 +719,93 @@ def landings(dag: HoldDag, sol: dict) -> IsrPins:
               and sol["fence_run_work"][i] > 0
               and k != dag.events[i].load
               and A[i] < e <= min(T[i], A[i] + sol["fence_run_work"][i] + dag.isr_ticks *
-                                   (1 + len(fence[i])))):
+                                   (1 + len(fence.get(i, ()))))):
             # Additional PI completions can interrupt router chunks executed
             # inside a fence. The target load's one ISR is already included
             # by the fence's existing z variable; count other loads here.
             fence[i].append(k)
     return IsrPins(dict(work), {i: tuple(v) for i, v in wait.items()},
                    {i: tuple(v) for i, v in fence.items()})
+
+
+def _solve_hold_incremental_pins(dag: HoldDag, *, max_iter: int | None = None, **kw) -> dict:
+    """Fallback for Tick-rule fixed schedules where an all-at-once ISR pin set
+    is infeasible: admit one earlier event's ISR at a time, re-solve, and
+    classify anew. Do not accept a schedule unless *all* pins stabilize.
+    No Tick timestamps or policy decisions enter this solver.
+    """
+    limit = max_iter or 3 * (len(dag.load_ticks) + 1)
+    pins = IsrPins()
+    history = []
+    seen = set()
+    for iteration in range(1, limit + 1):
+        sol = solve_hold(dag, pins=pins, **kw)
+        history.append({"iteration": iteration, "makespan_ticks": sol["makespan_ticks"],
+                        "period_ticks": sol["period_ticks"]})
+        new = landings(dag, sol)
+        if new.key() == pins.key():
+            sol.update(isr_converged=True, isr_iterations=iteration,
+                       isr_pins=pins, isr_history=history, tick_rule=None,
+                       isr_admission="incremental")
+            return sol
+        if pins.key() in seen:
+            raise CpsatError("incremental ISR pin admission cycled without a fixed point")
+        seen.add(pins.key())
+        missing = []
+        for i, n in new.work.items():
+            if n > pins.work.get(i, 0):
+                missing.append((i, 0, None))
+        for i, loads in new.wait.items():
+            for k in loads:
+                if k not in pins.wait.get(i, ()):
+                    missing.append((i, 1, k))
+        for i, loads in new.fence.items():
+            for k in loads:
+                if k not in pins.fence.get(i, ()):
+                    missing.append((i, 2, k))
+        if not missing:
+            raise CpsatError("incremental ISR pins contain stale assignments")
+        i, kind, k = min(missing)
+        work = dict(pins.work)
+        wait = dict(pins.wait)
+        fence = dict(pins.fence)
+        if kind == 0:
+            work[i] = work.get(i, 0) + 1
+        elif kind == 1:
+            wait[i] = tuple(sorted(set(wait.get(i, ()) + (k,))))
+        else:
+            fence[i] = tuple(sorted(set(fence.get(i, ()) + (k,))))
+        pins = IsrPins(work, wait, fence)
+    raise CpsatError("incremental ISR pin admission did not stabilize")
+
+
+def _solve_hold_bootstrap_sched(dag: HoldDag, *, max_iter: int = 16, **kw) -> dict:
+    """Find the independent Tick-rule fixed-hook Sched schedule when an ISR-free
+    solve at the requested Sched hook is infeasible. Bootstrap from the
+    unconstrained Hold timeline, which is always an independent CP-SAT
+    schedule, then re-solve at the requested hooks until ISR pins stabilize.
+    """
+    base_kw = {k: v for k, v in kw.items() if k not in
+               ("sd", "fix_sd", "hint_sd", "hint_all", "finish_ub", "pins")}
+    base = solve_hold(dag, sd="hold", pins=IsrPins(), **base_kw)
+    pins = landings(dag, base)
+    seen = set()
+    history = []
+    for iteration in range(1, max_iter + 1):
+        sol = solve_hold(dag, pins=pins, **kw)
+        history.append({"iteration": iteration, "makespan_ticks": sol["makespan_ticks"],
+                        "period_ticks": sol["period_ticks"]})
+        new = landings(dag, sol)
+        if new.key() == pins.key():
+            sol.update(isr_converged=True, isr_iterations=iteration,
+                       isr_pins=pins, isr_history=history, tick_rule=None,
+                       isr_admission="hold-bootstrap")
+            return sol
+        if new.key() in seen:
+            raise CpsatError("bootstrap Sched ISR pins cycled")
+        seen.add(pins.key())
+        pins = new
+    raise CpsatError("bootstrap Sched ISR pins did not stabilize")
 
 
 def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True, **kw) -> dict:
@@ -731,7 +826,19 @@ def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True
             kw["finish_ub"] = tick_rule["makespan_ticks"] + 20 * dag.isr_ticks
     pins, seen, history = (tick_rule["isr_pins"] if tick_rule else IsrPins()), [], []   # the hint is exactly feasible only under its own pins
     for it in range(1, max_iter + 1):
-        sol = solve_hold(dag, pins=pins, **kw)
+        try:
+            sol = solve_hold(dag, pins=pins, **kw)
+        except CpsatError as exc:
+            # A simultaneous pin update can land in a contradictory schedule
+            # because later PI completions move after earlier ISRs are charged.
+            # Rebuild causally rather than silently ignoring any interrupt.
+            if ("INFEASIBLE" not in str(exc) or warm or
+                    kw.get("router", "tick") != "tick" or
+                    not (kw.get("sd", "hold") == "hold" or kw.get("fix_sd") is not None)):
+                raise
+            if kw.get("sd") == "free" and kw.get("fix_sd") is not None and it == 1:
+                return _solve_hold_bootstrap_sched(dag, **kw)
+            return _solve_hold_incremental_pins(dag, **kw)
         history.append({"iteration": it, "makespan_ticks": sol["makespan_ticks"], "period_ticks": sol["period_ticks"]})
         new = landings(dag, sol)
         sol["isr_iterations"], sol["isr_pins"], sol["tick_rule"], sol["isr_history"] = it, pins, tick_rule, history
