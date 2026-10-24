@@ -1,0 +1,14 @@
+{
+  "aligned_student_fraction": 0.8810746889719235,
+  "aligned_student_tokens": 396377,
+  "byte_fallback_occurrences": 12,
+  "corpus_sha256": "6f9d451dc0878df256b11d0df28664bed18b50800f8f7cedb9c03db6a09ba409",
+  "documents": 1920,
+  "eos_translation": "suppressed_for_soft_labels_by_default",
+  "gemma_tokenizer_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+  "schema": "gemma-canonical-replay-preflight-v1",
+  "student_tokenizer_sha256": "69582074375f349f9233cac95cd5f8e554cb6f8c2f5d32c45a26c0efaf17ed8a",
+  "student_tokens": 449879,
+  "teacher_tokens_including_bos": 404365,
+  "warning": "CPU byte-span occurrence metric; not projected teacher probability mass"
+}
