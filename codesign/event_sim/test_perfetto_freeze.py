@@ -95,10 +95,8 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
     monkeypatch.setattr(pf, "router_calibration", lambda a, b: {})
     monkeypatch.setattr(pf, "RouterPlacement", lambda *a, **k: object())
     monkeypatch.setattr(pf, "scaled", lambda c, r: c)
-    monkeypatch.setattr(pf, "sim_from_inputs",
-                        lambda c, p, ext, *, freeze, pi, stage_check:
-                            (pf.prediction_trace(_pred(c.case), freeze=freeze, case=c.case, pi=pi),
-                             _pred(c.case)))
+    monkeypatch.setattr(pf, "TokenSim",
+                        lambda c, p, **kwargs: SimpleNamespace(run=lambda: _pred(c.case)))
     capture = tmp_path / "cap"
     (capture / "trace").mkdir(parents=True)
     measured = {"traceEvents": [
@@ -113,7 +111,7 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
     results = pf.export_freeze("a2_pifast_v2_passend", out, capture=capture)
     assert len(results) == 4
     traces = list(out.glob("*.json"))
-    assert len(traces) == 8  # four 3-token SIM files, four 1-token SIM-vs-MEAS overlays
+    assert len(traces) == 9  # four SIM, four SIM-vs-MEAS, one pinned bundle manifest
     assert all(p.parent == out and p.stat().st_size > 0 for p in traces)
     assert all(p.bytes > 0 for p in results)
     assert all(p.wall_ms_per_token == pytest.approx(10) for p in results)
@@ -124,6 +122,9 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
     labels = {e["args"]["source"] for e in both["traceEvents"] if e.get("ph") == "X"}
     assert labels == {"SIM-TICK", "MEAS-PHYS"}
     assert not list(out.glob("*.ctrl.token*.sim_vs_meas.json"))
+    manifest = json.loads((out / "a2_pifast_v2_passend.perfetto_manifest.json").read_text())
+    assert len(manifest["traces"]) == 8
+    assert {t["source"] for t in manifest["traces"]} == {"SIM-TICK", "SIM-TICK+MEAS-PHYS"}
     freeze = json.loads(frozen_path.read_text())
     freeze["forecast"]["p5_steady"]["ctrl"]["wall_ms_per_token"] = 11.0
     frozen_path.write_text(json.dumps(freeze))
@@ -147,6 +148,71 @@ def test_bad_capture_fails_without_writing_output(tmp_path, monkeypatch):
         pf.export_freeze("a2_pifast_v2_passend", tmp_path / "out",
                          capture=tmp_path / "missing")
     assert not (tmp_path / "out").exists()
+
+
+def test_generic_freeze_writer_is_default_and_idempotent(tmp_path):
+    """Future freeze authors pass their frozen run records directly, without an adapter."""
+    import hashlib
+    run = pf.FreezeRun("p5_steady", "ctrl", _pred(), 10.0, {"policy": "none"})
+    out = tmp_path / "bundle"
+    first = pf.publish_freeze_runs("new_freeze", [run], out)
+    assert len(first) == 1
+    events = json.loads(first[0].path.read_text())["traceEvents"]
+    assert all(e["args"]["source"] == "SIM-TICK" for e in events if e["ph"] == "X")
+    manifest = json.loads((out / "new_freeze.perfetto_manifest.json").read_text())
+    assert manifest["source"] == "SIM-TICK" and manifest["capture_source"] is None
+    assert manifest["traces"][0]["sha256"] == hashlib.sha256(first[0].path.read_bytes()).hexdigest()
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in out.iterdir()}
+    pf.publish_freeze_runs("new_freeze", [run], out)
+    after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in out.iterdir()}
+    assert before == after
+    with pytest.raises(pf.FreezeTraceError, match="frozen"):
+        pf.publish_freeze_runs("new_freeze", [pf.FreezeRun("p5_steady", "ctrl", _pred(), 11.0)],
+                               tmp_path / "wrong")
+    assert not (tmp_path / "wrong").exists()
+    with pytest.raises(pf.FreezeTraceError, match="source/provenance"):
+        pf.publish_freeze_runs("wrong_source", [pf.FreezeRun(
+            "p5_steady", "ctrl", _pred(), 10.0, {"source": "MEAS-PHYS"})],
+            tmp_path / "wrong-source")
+    assert not (tmp_path / "wrong-source").exists()
+    with pytest.raises(pf.FreezeTraceError, match="prediction case"):
+        pf.publish_freeze_runs("wrong_case", [pf.FreezeRun(
+            "p5_sd8_hold_steady", "ctrl", _pred(), 10.0)],
+            tmp_path / "wrong-case")
+    assert not (tmp_path / "wrong-case").exists()
+    with pytest.raises(pf.FreezeTraceError, match="different trace"):
+        pf.publish_freeze_runs("new_freeze", [pf.FreezeRun(
+            "p5_steady", "ctrl", _pred(), 10.0, {"policy": "different"})], out)
+    assert before == {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in out.iterdir()}
+
+
+def test_reject_bad_names_and_other_checkout_frozen_paths(tmp_path):
+    run = pf.FreezeRun("p5_steady", "ctrl", _pred(), 10.0)
+    with pytest.raises(pf.FreezeTraceError, match="identifier"):
+        pf.publish_freeze_runs("../escape", [run], tmp_path)
+    with pytest.raises(pf.FreezeTraceError, match="identifier"):
+        pf.publish_freeze_runs("freeze", [pf.FreezeRun("../escape", "ctrl", _pred(), 10)], tmp_path)
+    with pytest.raises(pf.FreezeTraceError, match="duplicate"):
+        pf.publish_freeze_runs("freeze", [run, run], tmp_path / "duplicate")
+    for path in (tmp_path / "other-worktree/codesign/event_sim/frozen/new",
+                 tmp_path / "other-worktree/codesign/event_sim_freezes/new"):
+        with pytest.raises(pf.FreezeTraceError, match="protected"):
+            pf._safe_output(path)
+
+
+def test_future_freeze_scripts_must_call_default_publisher():
+    """Legacy two frozen scripts remain immutable; new scripts must emit Perfetto by default."""
+    import ast
+    legacy = {"a2_pifast_v1", "a2_pifast_v2_passend"}
+    folder = pf.ROOT / "codesign/event_sim_freezes"
+    for script in folder.glob("*/freeze.py"):
+        if script.parent.name in legacy:
+            continue
+        tree = ast.parse(script.read_text(encoding="utf8"))
+        assert any(isinstance(node, ast.Call)
+                   and (getattr(node.func, "id", None) == "publish_freeze_runs"
+                        or getattr(node.func, "attr", None) == "publish_freeze_runs")
+                   for node in ast.walk(tree)), f"new freeze must publish Perfetto SIM by default: {script}"
 
 
 @pytest.mark.skipif(

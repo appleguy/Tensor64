@@ -12,11 +12,23 @@ CSV batches accept hyphen or underscore headers (`groups,layers-per-group,loops,
 
 ## Automatic freeze Perfetto traces (SIM-TICK by default)
 
-After each supported freeze, export the **SIM-TICK** timeline from its original
-calibration, policy, router placement, and frozen PI-rate inputs. This command
-**does not rerun `freeze.py`**, refit a prediction, read target capture times,
-or modify any frozen JSON/SHA256SUMS. It writes four Chrome Trace JSON files
-(two programs × ctrl/fast PI) under **only** the chosen `--out` directory.
+For **new freezes**, the default authoring contract is to call
+`publish_freeze_runs(freeze, runs, out)` from `freeze.py` when the
+frozen predictions are finalized. Pass `FreezeRun(case, pi, prediction,
+expected_ms, metadata)` records using the **actual Prediction objects** from
+the freeze's calibration/policy/extension runs; expected_ms is the frozen point
+forecast. This writes SIM-TICK Chrome traces **and a SHA-256 manifest
+automatically** into `out`, with no separate post-hoc driver. A hermetic
+test requires new `codesign/event_sim_freezes/*/freeze.py` files to call this
+publisher. It is idempotent on identical outputs and refuses to replace
+changed evidence.
+
+For the two **historical immutable** A2 freeze scripts, use this adapter CLI to
+reproduce their original calibration, policy, router placement and pinned
+PI-rate inputs. It **does not rerun `freeze.py`**, refit a prediction,
+read target capture times to schedule Tick, or modify frozen JSON/SHA256SUMS.
+The adapter emits four Chrome traces (two programs × ctrl/fast PI) and a
+manifest under **only** `--out`.
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python -m codesign.event_sim.perfetto_freeze \
