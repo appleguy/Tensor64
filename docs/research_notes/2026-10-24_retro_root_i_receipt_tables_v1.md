@@ -74,3 +74,5 @@ retro_screen_v2.py clean_text = CRLF/CR->LF + NFC + strip. Go (no NFC) applied t
 | strategywiki | 33,788 | 33,788 | 0 |
 | datacrystal | 1,607 | 1,607 | 0 |
 So 129,616 of 129,619 rows (99.998%) are reproduced by a Go step; the 562 IA rows come from different inputs and were not compared. The Python MinHash sig is recomputed by Rust pass A. No document selection depended on the Python step (0 screen rejects).
+
+The 3 differing gamefaqs rows (ids gamefaqs:14de08f0..., 1ba28588..., d76bf226..., page p0002) have the same byte length as the Go-cleaned text and contain non-ASCII characters, consistent with NFC-only differences (Go has no NFC without x/text); not verified further.

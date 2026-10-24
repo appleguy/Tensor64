@@ -48,7 +48,17 @@ func main() {
 			same++
 		} else {
 			diff++
+			fmt.Printf("DIFF %s lenClean=%d lenFinal=%d ascii=%v\n", r.ID, len(c), len(w), isASCII(c))
 		}
 	})
 	fmt.Printf("final_rows=%d identical=%d differ=%d input_not_in_final=%d\n", len(want), same, diff, missing)
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
