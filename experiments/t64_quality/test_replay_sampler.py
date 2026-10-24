@@ -17,7 +17,7 @@ def _write(d: Path, n=5, B=4, S=8):
     left = rng.integers(0, 8192, (n, B, 2)).astype(np.uint16)
     np.save(d / "x.npy", x), np.save(d / "y.npy", y), np.save(d / "left.npy", left)
     np.savez(d / "val.npz", general_x=x[0].astype(np.int64),
-             general_y=np.where(y[0] == 65535, -100, y[0]).astype(np.int64), general_left=left[0].astype(np.int64))
+             general_y=np.where(y[0] == 65535, -100, y[0].astype(np.int64)).astype(np.int64), general_left=left[0].astype(np.int64))
     return x, y, left
 
 

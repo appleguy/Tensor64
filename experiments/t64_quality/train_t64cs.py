@@ -569,6 +569,26 @@ def load_resume_checkpoint(latest: Path):
     return None, None
 
 
+def host_mem_gib() -> Dict[str, float]:
+    """Process private and working-set GiB (Windows ctypes; else peak RSS). Logging only, no effect on training."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(pmc)
+        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        return {"private_gib": round(pmc.PrivateUsage / 2**30, 2), "working_set_gib": round(pmc.WorkingSetSize / 2**30, 2)}
+    except Exception:
+        import resource
+        return {"peak_rss_gib": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20), 2)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
@@ -1065,6 +1085,8 @@ def main() -> None:
         if is_main:
             print(f"[*] Resumed from {resume_path} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    if is_main:
+        print(f"[*] host memory after setup: {host_mem_gib()}", flush=True)
 
     def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
         d = {
@@ -1278,6 +1300,7 @@ def main() -> None:
                 **({"accum": eff_accum} if accum_ramp is not None else {}),
                 **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
+                "host_mem": host_mem_gib(),
                 **{k: round(v, 4) for k, v in model.stats_for_log().items()},
             }
         if rec is not None and args.finite_guard == "abort" and rec.get("nonfinite_total", 0) > 0:
