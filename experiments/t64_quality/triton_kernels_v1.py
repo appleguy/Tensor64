@@ -33,6 +33,14 @@ except ImportError:
     tl = None
     HAS_TRITON = False
 
+if HAS_TRITON:
+    # Triton 3.8 dropped tl.math.rint; the CUDA libdevice version is the same round-half-even.
+    if hasattr(tl.math, "rint"):
+        _rint = tl.math.rint
+    else:
+        from triton.language.extra.cuda import libdevice as _libdevice
+        _rint = _libdevice.rint
+
 
 # ===========================================================================
 # 1. Custom Kernel 1: Fused 8x64 Tile Fake-Quantization (2D & 3D Stacked MoE)
@@ -60,7 +68,7 @@ if HAS_TRITON:
         abs_max = tl.max(tl.abs(tile))
         scale = tl.maximum(abs_max / qmax, 1e-8)
         scaled = tile / scale
-        codes = tl.math.rint(scaled)
+        codes = _rint(scaled)
         codes = tl.minimum(tl.maximum(codes, qmin), qmax)
         q_tile = codes * scale
         tl.store(out_ptr + ptrs, q_tile.to(tile.dtype))
@@ -90,7 +98,7 @@ if HAS_TRITON:
         abs_max = tl.max(tl.abs(tile))
         scale = tl.maximum(abs_max / qmax, 1e-8)
         scaled = tile / scale
-        codes = tl.math.rint(scaled)
+        codes = _rint(scaled)
         codes = tl.minimum(tl.maximum(codes, qmin), qmax)
         q_tile = codes * scale
         tl.store(out_ptr + ptrs, q_tile.to(tile.dtype))
@@ -428,7 +436,7 @@ if HAS_TRITON:
         v = tl.load(x_ptr + ptrs).to(tl.float32)
         amax = tl.max(tl.abs(v))
         scale = tl.maximum(amax / qmax, 1e-8)
-        q = tl.math.rint(v / scale)
+        q = _rint(v / scale)
         q = tl.minimum(tl.maximum(q, qmin), qmax) * scale
         tl.store(out_ptr + ptrs, q.to(x_ptr.dtype.element_ty))
 
