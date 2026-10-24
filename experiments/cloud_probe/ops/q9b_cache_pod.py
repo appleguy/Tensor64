@@ -256,7 +256,7 @@ def run_live(a) -> str:
             fp_update(fp, False)
             return (result := "no direct 22/tcp")
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
-        if host in bad:
+        if host in bad and "|" not in host:  # legacy whole-IP block (38.65.239.56); newer entries are ip|fingerprint
             return (result := f"known bad host {host}")
         for _ in range(12):
             if cw.rssh(host, port, "true", 30).returncode == 0:
@@ -268,10 +268,11 @@ def run_live(a) -> str:
         ident = host_identity(host, port)  # SKILL rule 3/4: identity for every pod; compute mode + 10 s matmul before any setup
         ident.update(fingerprint=fp, pod=pid, gpu=gpu, usd_per_h=price, t_mapping_s=round(time.time() - t0))
         log_identity(ident)
-        if ident.get("egress_ip") in bad:
-            return (result := f"known bad host {ident['egress_ip']}")
+        bad_key = f"{ident.get('egress_ip')}|{fp}"
+        if bad_key in bad or ident.get("egress_ip") in bad:
+            return (result := f"known bad host {bad_key}")
         if ident.get("compute_mode") not in (None, "Default") or not ident.get("matmul_ok"):
-            for k in (host, ident.get("egress_ip")):
+            for k in (bad_key,):  # one public IP can front several machines: key by IP + host fingerprint
                 if k:
                     bad[k] = f"cuda/compute-mode fault {ident.get('compute_mode')} matmul_ok={ident.get('matmul_ok')} {time.strftime('%FT%T%z')}"
             cw.BAD_HOSTS.write_text(json.dumps(bad, indent=1))
