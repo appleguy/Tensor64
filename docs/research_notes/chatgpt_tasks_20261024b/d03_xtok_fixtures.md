@@ -1,0 +1,22 @@
+class: repo-work
+decision: Whether cross-tokenizer soft labels (Qwen, Nemotron, Gemma teachers onto the Tensor64 student vocabulary) can be projected with accounted projected/excluded/tail mass and no invalid ID-based KL; t64-codesign reviews the diff and integrates, t64-training uses it in the v3 soft-label cache.
+repo: /Volumes/NVM/AI_Coding_Projects/Tensor64
+power: High
+over-cap: owner 2026-10-24 ~1:3x PM: "Use 10 dispatches to help the distillation work, question assumptions, go deep, start building, make sure we haven't missed any more modern models"
+
+# Cross-tokenizer soft-label fixtures: Gemma SentencePiece projection adapter and mass accounting (repo-work, locked worktree)
+
+Owner words (2026-10-24 ~1:00 PM): "Separate public capability rankings, predictive likelihood, GPU performance, tokenizer compatibility, and actual student-level transfer ... validate soft-label alignment and quantization". v3 report section 12 requires for non-Qwen tokenizers: "Byte-span test fixtures / exact or labeled approximation; no invalid ID-based KL; projected/excluded/tail mass accounted".
+
+Gap found today: `experiments/teacher_transfer_v1/teacher_p1_map.py` and `kd_cache_v1.build_projection` handle byte-level BPE only (Qwen, Nemotron). Gemma-4-26B-A4B uses a SentencePiece tokenizer with byte-fallback pieces (`<0xXX>`, `▁`), so no projection map exists for it.
+
+Read first: docs/research_notes/2026-10-24_teacher_selection_v3_tokenizer_n64_axes_v1.md (measured table, tool); experiments/teacher_transfer_v1/{teacher_p1_map.py,kd_cache_v1.py,subset_exact_scorer.py,marginalization_fixture.py,teacher_cache_packet.py,tt_common.py,tokenizer_compat_v3.py} and their tests under tests/. Tokenizer files (read-only): /Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/downloads/{qwen3.5-35B-A3B-Base,nemotron-3.5-lightning-30B-A3B-Base,gemma-4-26B-A4B}/tokenizer.json; students: experiments/t64_quality/tokenizer.json (frozen 8K) and .../teacher_landscape_20261023/tokenizer_design_v1/t64_qwen_mix_16384.tokenizer.json.
+
+Do, in order:
+1. A SentencePiece byte-fallback adapter that yields, for every Gemma token id, its UTF-8 byte string (or marks it non-projectable with a reason: control, unknown, partial UTF-8 byte piece), and a P1-contract projection map (same output contract and meta fields as teacher_p1_map.py; new file, do not edit the existing producer's behaviour; the frozen Qwen map 3e895319 and Nemotron map e088b324 must still reproduce byte for byte).
+2. Byte-span fixtures: at least 60 deterministic strings (ASCII, runs of spaces/newlines/tabs, digits, URLs, code, punctuation runs, emoji, CJK, combining marks, invalid-looking partial UTF-8 splits, text starting with a space) with the expected teacher token byte spans per tokenizer and the student boundary alignment. Tests assert alignment fractions, that projection never maps a teacher id to a student id whose bytes differ unless it is the documented first-token rule, and that no KL is ever computed between mismatched ids.
+3. Mass accounting: given a teacher distribution at an aligned position (top-k ids + log-probs + tail mass), compute projected mass, excluded mass (ids mapped to -1), residual tail mass, and a P1-versus-exact-marginalisation comparison on a toy where exact marginalisation is computable (reuse marginalization_fixture.py). Report the approximation error on the toy for each of the three teachers' vocabularies.
+4. Apply the accounting to static corpus statistics for the three teachers using /Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/common_train.jsonl (read-only; public web text excerpts): report per-teacher excluded occurrence mass under the adapter versus the exact-string figure in the note.
+
+Definition of done: commits in the worktree only; `python3 -m pytest experiments/teacher_transfer_v1/tests --basetemp=<scratch dir>` passes with the existing tests unchanged; a RESULT.md in experiments/teacher_transfer_v1/ listing every rule, every residual and everything left UNKNOWN. Label results token-string projection, not marginalisation, wherever that is what was done.
+Never touch: the canonical checkout, any push, the console and SC64 lock, GPU or WRX hosts, weight downloads, writes under /Volumes/NVM/Tensor64-Private, running processes, other agents, the frozen maps 3e895319 and e088b324 and their packets.
