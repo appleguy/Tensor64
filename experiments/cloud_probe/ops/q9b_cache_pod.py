@@ -152,19 +152,28 @@ def log_identity(d: dict) -> None:
     cw.log("IDENTITY " + json.dumps({k: v for k, v in d.items() if k != "raw"}))
 
 
-def stalls(gpu: str) -> tuple[int, int]:
-    """(no-22/tcp stalls, SSH-reached) for this GPU type in launch_log.jsonl: a type that never got a shell after 3+ tries gets the short wait."""
-    c, d = {}, []
-    for line in cw.LAUNCH_LOG.read_text().splitlines():
-        e = json.loads(line)
-        if e.get("event") == "create":
-            c[e["pod"]] = (e.get("gpu") or "").replace("NVIDIA ", "").replace("GeForce ", "")
-        elif e.get("event") == "delete":
-            d.append(e)
-    name = gpu.replace("NVIDIA ", "").replace("GeForce ", "")
-    mine = [e for e in d if c.get(e["pod"]) == name]
-    no22 = sum("22/tcp" in str(e.get("reason") or e.get("note") or "") for e in mine)
-    return no22, len(mine) - no22
+FP_FILE = cw.STATE / "host_fingerprints.json"
+
+
+def fingerprint(gpu: str, p: dict) -> str:
+    """get-pod has no machine id; this is the finest host key available before a shell exists (owner 10-23 21:4x: track specific bad hosts, not card types)."""
+    g = p.get("gpu") or {}
+    return f"{gpu}|cuda{p.get('cudaVersion')}|mem{g.get('memory')}|vcpu{g.get('vcpuCount')}"
+
+
+def fp_update(fp: str, ok: bool) -> dict:
+    d = json.loads(FP_FILE.read_text()) if FP_FILE.exists() else {}
+    e = d.setdefault(fp, {"stalls": 0, "ok": 0})
+    e["ok" if ok else "stalls"] += 1
+    e["last"] = time.strftime("%FT%T%z")
+    FP_FILE.write_text(json.dumps(d, indent=1))
+    return e
+
+
+def fp_known_bad(fp: str) -> bool:
+    d = json.loads(FP_FILE.read_text()) if FP_FILE.exists() else {}
+    e = d.get(fp, {})
+    return e.get("stalls", 0) >= 2 and e.get("ok", 0) == 0
 
 
 def pick_card(cat: dict):
@@ -176,13 +185,9 @@ def pick_card(cat: dict):
         price = g["price"]["community"]
         cuda = [c["version"] for c in g.get("cudaVersions", []) if c.get("available")
                 and tuple(int(x) for x in c["version"].split(".")) >= MIN_CUDA]
-        if not (cuda and 0 < price <= PRICE_CEIL):
-            continue
-        n22, ok = stalls(g["id"])
-        key = (n22 >= 3 and ok == 0, price)  # owner selector 10-23 21:4x: "Skip stalled types": stalled types only after the other in-stock types
-        if best is None or key < best[3]:
-            best = (g["id"], price, cuda, key)
-    return best[:3] if best else None
+        if cuda and 0 < price <= PRICE_CEIL and (best is None or price < best[1]):
+            best = (g["id"], price, cuda)
+    return best
 
 
 def run_live(a) -> str:
@@ -218,9 +223,14 @@ def run_live(a) -> str:
     try:
         host = port = None
         p = {}
-        no22, reached = stalls(gpu)
-        wait_s = SSH_WAIT_S if (reached or no22 < 3) else cw.SSH_WAIT_S  # 10-23: 3090 stalled 10/10 incl. two 270-600 s waits
-        cw.log(f"WAIT {wait_s}s for 22/tcp ({gpu}: {no22} earlier stalls, {reached} earlier SSH-reached)")
+        time.sleep(4)
+        st, p = api.pod(pid)
+        fp = fingerprint(gpu, p) if st == 200 else gpu
+        wait_s = SSH_WAIT_S
+        if fp_known_bad(fp):
+            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "fingerprint": fp, "outcome": "known stalled host fingerprint, deleted at create"})
+            return (result := f"known bad host {fp}")
+        cw.log(f"WAIT {wait_s}s for 22/tcp, host fingerprint {fp} registry {json.dumps(json.loads(FP_FILE.read_text()).get(fp)) if FP_FILE.exists() else None}")
         while time.time() - t0 < wait_s:
             st, p = api.pod(pid)
             d = (p.get("ssh") or {}).get("direct") if st == 200 else None
@@ -230,10 +240,11 @@ def run_live(a) -> str:
             time.sleep(8)
         if not host:  # no shell to probe: keep whatever get-pod says about the host (machine id, public IP, mappings) so repeats become countable
             keep = {k: p.get(k) for k in ("machineId", "publicIp", "portMappings", "costPerHr", "gpu", "status", "desiredStatus", "lastStatusChange", "ssh") if isinstance(p, dict)}
-            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "ssh_wait_s": wait_s, "t_waited_s": round(time.time() - t0)})
+            log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "ssh_wait_s": wait_s, "fingerprint": fp, "t_waited_s": round(time.time() - t0)})
             if LOG_GRACE_S:  # lets the lead read the pod log via MCP stream-pod-logs before the delete
                 (cw.STATE / "pending_logs.json").write_text(json.dumps({"pod": pid, "ts": time.strftime("%FT%T%z"), "grace_s": LOG_GRACE_S}))
                 time.sleep(LOG_GRACE_S)
+            fp_update(fp, False)
             return (result := "no direct 22/tcp")
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
         if host in bad:
@@ -244,8 +255,9 @@ def run_live(a) -> str:
             time.sleep(10)
         else:
             return (result := "sshd never answered")
+        fp_update(fp, True)
         ident = host_identity(host, port)  # SKILL rule 3/4: identity for every pod; compute mode + 10 s matmul before any setup
-        ident.update(pod=pid, gpu=gpu, usd_per_h=price, t_mapping_s=round(time.time() - t0))
+        ident.update(fingerprint=fp, pod=pid, gpu=gpu, usd_per_h=price, t_mapping_s=round(time.time() - t0))
         log_identity(ident)
         if ident.get("egress_ip") in bad:
             return (result := f"known bad host {ident['egress_ip']}")
