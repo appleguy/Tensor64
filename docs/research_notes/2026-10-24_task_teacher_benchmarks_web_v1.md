@@ -1,0 +1,9 @@
+# Task: what benchmarks people actually run on these teachers (web research, no spend)
+Owner 10-24 (verbatim): "Develop better comparison benchmarks. Our current one is not discriminating enough. Check web benchmarks people run on all of these models."
+Output: docs/research_notes/2026-10-24_teacher_benchmarks_web_luna_v1.md. REPORTED = URL + access date; "not found" instead of guessing.
+Models: Qwen3.5-9B/35B-A3B-Base, Qwen3.8-Flash-Next, Qwen3.8-27B, Qwen3.6-27B/35B-A3B, Nemotron-3.5-Lightning-30B-A3B-Base, Gemma-4-26B-A4B, Ling-3.0-flash-base, Granite 4.1, OLMo-Hybrid-7B, Apertus v1.5-8B, Nemotron-3-Nano-4B.
+1. For each model: every benchmark with a published number on a card, tech report, Open LLM Leaderboard, lm-evaluation-harness results, Artificial Analysis, LMArena, Epoch, community llama.cpp perplexity tables. Columns: benchmark, shots/protocol, score, source, base vs instruct checkpoint.
+2. Which benchmarks are reported for MOST of these models with the SAME protocol (the overlap set), and which separate base models from each other best (spread between models vs the usual run-to-run noise, per source if given).
+3. Base-model suites that need no chat template and no paid judge (lm-eval-harness log-likelihood tasks: MMLU, ARC, HellaSwag, WinoGrande, LAMBADA, PIQA, BoolQ, GSM8K few-shot, etc.) and next-token perplexity corpora people use (WikiText-103, C4, Pile subsets, FineWeb held-out, code, math); say which ones are contaminated or saturated for 30B-class models.
+4. Any published work on predicting which teacher gives the best distillation (teacher quality vs student gain, capacity gap, calibration/entropy, top-k mass, KL on held-out data): 5 best sources, one line each on what the finding says.
+Under 3 pages, table first. No downloads over 1 GB, no accounts, no spend.
