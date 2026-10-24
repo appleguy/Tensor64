@@ -10,6 +10,8 @@ import teacher_p1_map as pm
 
 PRIV = Path("/Volumes/NVM/Tensor64-Private/working")
 FROZEN_SHA = "3e895319596c64cf4f9103f4dc1dc12d657c6421152291bad7a0a7894ddac255"
+LFM_TOK = PRIV / "training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/tokenizer_compat_v3_20261024/pinned_tokenizers/lfm25.tokenizer.json"
+LFM_TOK_SHA = "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689"
 
 
 def _corpus(n=3000, seed=3):
@@ -110,3 +112,60 @@ def test_reproduces_the_frozen_qwen_map_byte_for_byte():
                              PRIV / "teacher_transfer_v1/qwen38/Qwen_Qwen3.8-Flash-Next/tokenizer.json", 248320)
     assert meta["projection_sha256"] == FROZEN_SHA
     assert meta["shared_special_kept"] == {"248044": 0} and meta["mapped_rows"] == 248045 and meta["unmapped_rows"] == 275
+
+
+@pytest.fixture(scope="module")
+def shared_pair(tmp_path_factory):
+    """Teacher whose added tokens share CONTENT with the student's (<|endoftext|>, <|pad|>): the default policy keeps them."""
+    teacher = _bpe(700, ["<|pad|>", "<|endoftext|>", "<|im_end|>"])
+    student = _bpe(330, ["<|endoftext|>", "<|pad|>"])
+    p = tmp_path_factory.mktemp("p1shared")
+    teacher.save(str(p / "t.json"))
+    student.save(str(p / "s.json"))
+    return teacher, p / "t.json", p / "s.json"
+
+
+def test_text_no_added_policy_drops_content_shared_specials_the_default_keeps(shared_pair):
+    teacher, tp, sp = shared_pair
+    dim = teacher.get_vocab_size(with_added_tokens=True)
+    base, bmeta = pm.build_p1(sp, tp, dim)
+    assert bmeta["policy"] == "shared-specials-v1" and bmeta["shared_special_kept"] == {"0": 1, "1": 0}   # default unchanged
+    proj, meta = pm.build_p1(sp, tp, dim, policy="text-no-added-v1")
+    assert meta["policy"] == "text-no-added-v1" and meta["shared_special_kept"] == {}
+    assert meta["teacher_added_excluded"] == 3 and (proj[:3] == -1).all()
+    assert np.array_equal(proj[3:], base[3:])                                           # only added ids differ
+    assert meta["projection_sha256"] != bmeta["projection_sha256"]
+
+
+def test_text_no_added_policy_rejects_eos_pairs_and_unknown_policy(shared_pair):
+    teacher, tp, sp = shared_pair
+    dim = teacher.get_vocab_size(with_added_tokens=True)
+    with pytest.raises(ValueError, match="forbids EOS pairs"):
+        pm.build_p1(sp, tp, dim, {2: 0}, policy="text-no-added-v1")
+    with pytest.raises(ValueError, match="unknown projection policy"):
+        pm.build_p1(sp, tp, dim, policy="nope")
+
+
+def test_cli_policy_flag_is_opt_in(shared_pair, tmp_path):
+    teacher, tp, sp = shared_pair
+    dim = teacher.get_vocab_size(with_added_tokens=True)
+    argv = ["--teacher-tokenizer", str(tp), "--student-tokenizer", str(sp), "--logits-dim", str(dim), "--out", str(tmp_path)]
+    assert pm.main(argv + ["--label", "d"]) == 0
+    assert pm.main(argv + ["--label", "n", "--policy", "text-no-added-v1"]) == 0
+    d = json.loads((tmp_path / "d.P1_meta.json").read_text())
+    n = json.loads((tmp_path / "n.P1_meta.json").read_text())
+    assert d["policy"] == "shared-specials-v1" and n["policy"] == "text-no-added-v1"
+
+
+@pytest.mark.skipif(not LFM_TOK.exists(), reason="pinned LFM tokenizer absent from Private")
+def test_lfm_policy_digests_reproduce_chatgpt_d01_audit():
+    """d01 turn 8/9 acceptance digests (re-run by t64-codesign 2026-10-24): historical eos-pair map and the text-only map."""
+    root = Path(__file__).resolve().parents[3]
+    assert pm.sha256_file(LFM_TOK) == LFM_TOK_SHA
+    student = root / "experiments/t64_quality/tokenizer.json"
+    hist, hmeta = pm.build_p1(student, LFM_TOK, 128000, {124900: 0})
+    assert hmeta["projection_sha256"] == "dbb39d2aac0acfa796d33a5c8c5b1a0f1c64fedcaa89ca878b3ef609df8c0b32"
+    text, tmeta = pm.build_p1(student, LFM_TOK, 128000, policy="text-no-added-v1")
+    assert tmeta["projection_sha256"] == "d796d7ffbe71752e082a2d66fc462b978c3d542dd8539e134d2b4cd23077f850"
+    assert tmeta["mapped_rows"] == 124893 and tmeta["teacher_added_excluded"] == 124 and tmeta["shared_special_kept"] == {}
+    assert np.flatnonzero(hist != text).tolist() == [124893, 124895, 124900]

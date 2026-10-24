@@ -36,16 +36,23 @@ def npy_bytes(a: np.ndarray) -> bytes:
     return b.getvalue()
 
 
-def build_p1(student_json, teacher_json, logits_dim: int, eos_pairs: dict[int, int] | None = None):
-    """Returns (proj int64 [logits_dim], meta dict). eos_pairs: {teacher_id: student_id} forced keeps."""
+def build_p1(student_json, teacher_json, logits_dim: int, eos_pairs: dict[int, int] | None = None, *,
+             policy: str = "shared-specials-v1"):
+    """Source P1. Default preserves historical special-token policy; text-no-added-v1 excludes ALL added ids."""
+    if policy not in ("shared-specials-v1", "text-no-added-v1"):
+        raise ValueError(f"unknown projection policy: {policy}")
     eos_pairs = dict(eos_pairs or {})
+    if policy == "text-no-added-v1" and eos_pairs:
+        raise ValueError("text-no-added-v1 forbids EOS pairs; all teacher added IDs are excluded")
     teacher_tok = Tokenizer.from_file(str(teacher_json))
     stud = Tokenizer.from_file(str(student_json))
     m = build_map(student_json, teacher_json, teacher_tok)
     old = build_projection(m, teacher_json, student_json, logits_dim)
     added = {int(k): v.content for k, v in teacher_tok.get_added_tokens_decoder().items()}
     sadd = {int(k): v.content for k, v in stud.get_added_tokens_decoder().items()}
-    shared = {t: int(old[t]) for t, c in added.items() if t < logits_dim and old[t] >= 0 and sadd.get(int(old[t])) == c}
+    shared = ({t: int(old[t]) for t, c in added.items()
+               if t < logits_dim and old[t] >= 0 and sadd.get(int(old[t])) == c}
+              if policy == "shared-specials-v1" else {})
     for t, s in eos_pairs.items():
         if t not in added or s not in sadd:
             raise ValueError(f"eos pair {t}:{s}: both ids must be added tokens (teacher {added.get(t)!r}, student {sadd.get(s)!r})")
@@ -62,7 +69,8 @@ def build_p1(student_json, teacher_json, logits_dim: int, eos_pairs: dict[int, i
     vc = m.vocab_coverage()
     receiving = set(new[new >= 0].tolist())
     meta = dict(
-        policy="shared-specials-v1" if not eos_pairs else "shared-specials-v1+eos-pair",
+        policy=("text-no-added-v1" if policy == "text-no-added-v1" else
+                "shared-specials-v1" if not eos_pairs else "shared-specials-v1+eos-pair"),
         teacher_vocab_tokenizer=teacher_tok.get_vocab_size(with_added_tokens=True), logits_dim=int(logits_dim),
         teacher_added_tokens=len(added), teacher_added_excluded=len(drop),
         shared_special_kept={str(k): v for k, v in sorted(keep.items())},
@@ -92,12 +100,14 @@ def main(argv=None) -> int:
     ap.add_argument("--student-tokenizer", required=True)
     ap.add_argument("--logits-dim", type=int, required=True, help="teacher output-head width (rows of the logits)")
     ap.add_argument("--eos-pair", action="append", default=[], metavar="TEACHER_ID:STUDENT_ID")
+    ap.add_argument("--policy", choices=("shared-specials-v1", "text-no-added-v1"),
+                    default="shared-specials-v1", help="explicit opt-in to exclude all teacher added tokens")
     ap.add_argument("--label", required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--expect-sha256", help="fail unless the built map has this file hash (method check against a frozen map)")
     a = ap.parse_args(argv)
     pairs = {int(x.split(":")[0]): int(x.split(":")[1]) for x in a.eos_pair}
-    proj, meta = build_p1(a.student_tokenizer, a.teacher_tokenizer, a.logits_dim, pairs)
+    proj, meta = build_p1(a.student_tokenizer, a.teacher_tokenizer, a.logits_dim, pairs, policy=a.policy)
     if a.expect_sha256 and meta["projection_sha256"] != a.expect_sha256:
         print(f"map sha {meta['projection_sha256']} != expected {a.expect_sha256}", file=sys.stderr)
         return 2
