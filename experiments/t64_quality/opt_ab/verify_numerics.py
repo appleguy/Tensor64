@@ -75,7 +75,12 @@ def check(device):
     print("PASS MoE outputs/input/router/both expert gradients, overflow/empty/top-k fallback", flush=True)
 
     if device.type == "cuda":
-        for backend in ("sdpa_math", "sdpa_flash"):
+        backends = ["sdpa_math"]
+        if torch.backends.cuda.is_flash_attention_available():
+            backends.append("sdpa_flash")
+        else:
+            print("SKIP sdpa_flash (this torch build has no flash attention; flag stays out of the frozen set)", flush=True)
+        for backend in backends:
             a = [torch.randn(2, h, 256, 64, dtype=torch.bfloat16, device=device, requires_grad=True) for h in (8, 2, 2)]
             b = [t.detach().clone().requires_grad_(True) for t in a]
             with K.make_sdpa_context_fn([backend], device)():
@@ -84,7 +89,7 @@ def check(device):
             close(y, z)
             y.float().square().mean().backward(); z.float().square().mean().backward()
             for x, t in zip(a, b): close(x.grad, t.grad)
-        print("PASS CUDA bf16 native GQA math/flash forward/backward", flush=True)
+        print("PASS CUDA bf16 native GQA math (+flash when available) forward/backward", flush=True)
 
     for ce in (K.chunked_fp32_cross_entropy, T.triton_cross_entropy):
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
