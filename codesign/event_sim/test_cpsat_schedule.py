@@ -191,3 +191,68 @@ def test_free_sd_over_sched_hooks_beats_hold_and_matches_tick_sched():
     assert 0.0 <= max(periods) - min(periods) < 0.05                                 # observed spread 0.028 ms across iterates
     assert all(9.9 < t_hold.ms() - p < 10.0 for p in periods)                        # headroom over hold reachable by stage-checkpoint hooks
     assert all(abs(t_sched.ms() - p) < 0.05 for p in periods)                        # Tick's sched policy is within the ISR-pin spread of optimum
+
+
+# ---- v3: opt-in X5V6_OVERLAP program (SIM-CPSAT of a SIM-UNVALIDATED program) ---------------------------------------------
+def _ovl_cal(spec_kind: str):
+    """Fake calibration: 4 tokens, one OVL instruction each; checks event expansion order and work conservation."""
+    from types import SimpleNamespace as NS
+    n = 16 if spec_kind == "attention" else 14
+    ids = list(range(100, 100 + n))
+    spec = NS(kind=spec_kind, ids=ids, cpu_pre=7, cpu_finish=0, cpu_chunks=list(range(1, 9)) if spec_kind == "attention" else list(range(1, 8)),
+              issue_overhead=3, rsp_ticks=[5] * n)
+    prog = []
+    for t in range(4):
+        prog += [NS(kind="TOKEN_BEG", arg=t, delay=0), NS(kind="OVL_" + spec_kind.upper(), arg=10000 + t, delay=11),
+                 NS(kind="TOKEN_END", arg=t, delay=0)]
+    cal = NS(case="p5_steady", program=prog, rsp_ticks={i: 5 for i in ids}, pi_ticks={k: 1 for k in range(10)}, fence_overhead=0,
+             initial_pi_residual_ticks=1, isr_ticks=1)
+    return cal, {10000 + t: spec for t in range(4)}, spec
+
+
+def test_overlap_expansion_order_and_work_conservation():
+    for kind, n_ev in (("attention", 32), ("ffn", 14 + 7)):
+        cal, specs, spec = _ovl_cal(kind)
+        dag = extract(cal, overlap_specs=specs)
+        body = dag.events[dag.token_begin[0] + 1:dag.token_end[0]]
+        assert len(body) == n_ev
+        kinds = [e.kind for e in body]
+        if kind == "attention":     # K0 K1; h0: wK0 sV0 sK2; h1..h5: wK sV sK(h+2) wV(h-1); h6, h7: wK sV wV(h-1); wV7
+            S, W = "rsp_submit", "rsp_wait"
+            assert kinds == [S, S] + [W, S, S] + [W, S, S, W] * 5 + [W, S, W] * 2 + [W]
+            cmds = [e.cmd for e in body]   # command index = submission order: K0=0 K1=1 V0=2 K2=3 V1=4 K3=5 ...
+            assert cmds[2] == 0 and cmds[3] == 2 and cmds[4] == 3     # h0 waits K0, issues V0 then K2
+            assert cmds[-1] == [e.cmd for e in body if e.kind == S][-1]  # last wait is the last submitted command (V7)
+        else:                        # all 14 commands first, then wait each odd (up) command in order
+            assert kinds == ["rsp_submit"] * 14 + ["rsp_wait"] * 7
+            assert [e.cmd for e in body[14:]] == [2 * i + 1 for i in range(7)]
+        total = sum(e.work for e in dag.events[dag.token_begin[0]:dag.token_end[0] + 1])
+        assert total == 11 + 7 + sum(spec.cpu_chunks) + 3 * n_ev_submits(kind)
+
+
+def n_ev_submits(kind: str) -> int:
+    return 16 if kind == "attention" else 14
+
+
+def test_overlap_requires_specs():
+    cal, specs, _ = _ovl_cal("ffn")
+    with pytest.raises(CpsatError, match="unsupported"):
+        extract(cal)
+
+
+@pytest.mark.skipif(not CAP_ROOT.exists(), reason="Private calibration captures not mounted")
+def test_overlap_fast_pi_reproduces_tick_p5_steady():
+    from .overlap_model import attach_model
+    from .predict import VerifiedInputs
+    from .resim import TokenSim
+    ins = VerifiedInputs()
+    c = ins.get("p5_steady")
+    oc, specs = attach_model(c, ins.v2["PI_ratio_source"]["empirical_fast_to_ctrl"], 1.0)
+    tick = TokenSim(oc, "none", stage_check=False, overlap_specs=specs).run()
+    dag = extract(oc, overlap_specs=specs)
+    cp, asap = solve(dag, time_limit_s=120), asap_longest_path(dag)
+    assert cp["status"] == "OPTIMAL" and cp["token_starts"] == asap["token_starts"]
+    assert ms(tick.steady_ticks) == pytest.approx(746.340, abs=0.001)         # frozen heldout_overlap_g5l2_fast_v1 p5_steady
+    # v1 charges no ISR CPU preemption, so it is optimistic: never above Tick, within 0.1 ms (0.013 %) here
+    assert 0 <= ms(tick.steady_ticks) - ms(cp["period_ticks"]) <= 0.1
+    assert ms(cp["period_ticks"]) == pytest.approx(746.252, abs=0.001)

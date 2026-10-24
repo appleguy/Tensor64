@@ -39,6 +39,7 @@ from .trace import TICKS_HZ
 
 SUPPORTED = {"TOKEN_BEG", "TOKEN_END", "STAGE_BEG", "STAGE_END", "CACHE_BEG", "CACHE_END", "RSP_SUBMIT", "RSP_WAIT_BEG",
              "RSP_WAIT_END", "FENCE_BEG", "FENCE_END", "PASS_BEG", "PASS_END"}
+OVL_KINDS = {"OVL_ATTENTION", "OVL_FFN"}
 
 
 class CpsatError(RuntimeError):
@@ -71,10 +72,13 @@ class Dag:
     token_end: list[int] = field(default_factory=list)
 
 
-def extract(c: Calibration, groups: int = 5, loops: int = 2) -> Dag:
+def extract(c: Calibration, groups: int = 5, loops: int = 2, overlap_specs: dict | None = None) -> Dag:
+    """`overlap_specs` (from `overlap_model.make_overlap`) enables the opt-in X5V6_OVERLAP program: each OVL_ATTENTION / OVL_FFN
+    instruction is expanded into the same CPU work, RSP submit and RSP wait events `resim.TokenSim._ovl_run` executes (label
+    SIM-CPSAT of a SIM-UNVALIDATED program; no physical overlap trace exists)."""
     if c.case != "p5_steady":
         raise CpsatError("v1 supports the non-SD p5_steady program only")
-    bad = {i.kind for i in c.program} - SUPPORTED
+    bad = {i.kind for i in c.program} - SUPPORTED - (OVL_KINDS if overlap_specs is not None else set())
     if bad:
         raise CpsatError(f"unsupported instruction kinds: {sorted(bad)}")
     loads = 2 * groups
@@ -115,6 +119,49 @@ def extract(c: Calibration, groups: int = 5, loops: int = 2) -> Dag:
             if arg and (prev // 2) % loops == loops - 1:
                 rel = base + loads * token + (prev // (2 * loops)) * 2 + (prev % 2)
             ev = Event("pass_beg", acc, release=rel)
+        elif k in OVL_KINDS:
+            spec = overlap_specs[arg]
+
+            def issue(ident: int) -> None:
+                nonlocal acc
+                if ident not in c.rsp_ticks:
+                    raise CpsatError(f"uncalibrated RSP command {ident}")
+                acc += spec.issue_overhead
+                latest[ident] = len(rsp_ticks)
+                rsp_ticks.append(c.rsp_ticks[ident])
+                events.append(Event("rsp_submit", acc, cmd=latest[ident]))
+                acc = 0
+
+            def wait(ident: int) -> None:
+                nonlocal acc
+                if ident not in latest:
+                    raise CpsatError(f"OVL RSP wait without submission: {ident}")
+                events.append(Event("rsp_wait", acc, cmd=latest[ident]))
+                acc = 0
+
+            acc += spec.cpu_pre
+            if spec.kind == "attention":     # mirrors TokenSim._ovl_run: K0 K1, then per head wait K, softmax, issue V, issue K(h+2), wait V(h-1)
+                keys, vals = spec.ids[:8], spec.ids[8:]
+                for ident in keys[:2]:
+                    issue(ident)
+                for h in range(8):
+                    wait(keys[h])
+                    acc += spec.cpu_chunks[h]
+                    issue(vals[h])
+                    if h + 2 < 8:
+                        issue(keys[h + 2])
+                    if h >= 1:
+                        wait(vals[h - 1])
+                wait(vals[-1])
+            elif spec.kind == "ffn":         # all 14 commands first, then wait each up(c) and process chunk c
+                for ident in spec.ids:
+                    issue(ident)
+                for i in range(7):
+                    wait(spec.ids[2 * i + 1])
+                    acc += spec.cpu_chunks[i]
+            else:
+                raise CpsatError(f"unknown overlap operation {spec.kind}")
+            acc += spec.cpu_finish
         if ev is not None:
             events.append(ev)
             acc = 0
