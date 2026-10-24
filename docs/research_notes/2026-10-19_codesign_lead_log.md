@@ -376,3 +376,6 @@ Restart: goal KEEP (updated text from handoff 3 is the one now set; no change). 
 
 ## 2026-10-23 6:5x PM PDT - Tick vocabulary pricing, console probe, handoff 4
 Owner A30 (Tick status/plans) answered; selector chose all three options. Built codesign/event_sim/vocab_whatif.py (opt-in transform in capacity.run_dense; 106 Tick tests pass), 88-row sweep; found the stored first Pareto sweep stale (fast-PI rows 27.6-34.7 ms too high for F <= 1600) and corrected; built and ran benchmarks/n64/vocab_head_probe once on the console (ROM 31b8cc06): GEMV and logits loop linear in rows. Relayed the 3090 utilization question to wrx-lead and the answer to t64-training. Handoff 4 written; older blocks archived.
+
+## 2026-10-23 6:5x PM PDT - Argon KD evidence read as hypotheses
+Plan note s14: Argon's ">99.9% aligned" is teacher_ends_also_student_ends, the wrong direction (student-end coverage is .816/.826/.879/.914 at current8K/Q8K/Q12K/Q16K); the rest consistent with the frozen row; ladder arms A1-A5 are post-row candidates. A2 hot-path profile left to t64-training.
