@@ -145,3 +145,5 @@ Rule: before asking any selector, first write the question (full text, options w
 - Tools: go/sealwin, go/winscan (teacher windows), go/lshband, go/g4agate, go/decontam. t64-training adopted overlap-filtered 1,529-window set as T1 base.
 
 - 2026-10-24 ~14:0x PDT (context ~200k, handoff via zagent-self-clear): root_c2 STAGED on F: (g3_root_c2, g3c2_view_train 8,999,995,562 tok / g3c2_view_val 99,817,506 tok, sha g2/out/g3c2_views.sha256) and mailed to t64-training (ack needed before deleting root_b/root_c/g3c_*/g3_work/combined). Remaining TODO (cursor 12:55 list items 1,3,4,5 still apply): root_e build (check root_e_chain.log for ROOT_E_DONE after 11:25 start), Wikipedia windows scan g=tmp/t64-data/scan/winscan_wiki.json -> drop max_matches>=3, mail t64-training; G4a OCR gate audit.
+
+- 2026-10-24 13:4x PDT: root_e built, locked-eval 0 hits, receipt 0bdafa39, staged F: g4a_root_e (10/10). t64-training not reachable via zagent_peer (no such agent in session claude): mail owed (path, 4,765,455 docs, 15,233,905,090 tok, cap ~4%, OCR audit open). root_c2 mail already sent.
