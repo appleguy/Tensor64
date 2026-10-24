@@ -22,10 +22,10 @@ Existing `codesign.event_sim.engine.Machine` is useful and validated for languag
 ```sh
 cd /path/to/pinned-Tensor64
 P=/Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv/bin/python
-"$P" -m codesign.event_sim.life_tick_example --tiles 8 --out /tmp/life-demo
+"$P" -m codesign.event_sim.life_tick_example --tiles 8 --out /Volumes/NVM/AI_Agent_Runtime/tmp/<lane>/life-demo
 # Result for *synthetic* sample: serial 336 ticks, overlap 280 ticks,
 # 16.67% toy overlap. NEVER quote this as measured or predicted N64 speed.
-"$P" -m codesign.event_sim.resource_dag_cli --spec /tmp/my-task-graph.json --out /tmp/my-results
+"$P" -m codesign.event_sim.resource_dag_cli --spec /Volumes/NVM/AI_Agent_Runtime/tmp/<lane>/my-task-graph.json --out /Volumes/NVM/AI_Agent_Runtime/tmp/<lane>/my-results
 ```
 
 ```json

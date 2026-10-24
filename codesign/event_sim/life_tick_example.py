@@ -4,7 +4,7 @@ A *synthetic*, explicitly uncalibrated two-stage tile pipeline.
 It tests what deterministic work/dependency modeling makes possible,
 not how fast the N64 actually is. No token-specific Tick hooks change.
 
-  python -m codesign.event_sim.life_tick_example --tiles 16 --out /tmp/life-tick-demo
+  python -m codesign.event_sim.life_tick_example --tiles 16 --out /Volumes/NVM/AI_Agent_Runtime/tmp/<lane>/life-tick-demo
 """
 from __future__ import annotations
 
