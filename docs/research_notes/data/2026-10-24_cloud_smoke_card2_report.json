@@ -1,0 +1,33 @@
+{
+ "card_index": 2,
+ "cuda": "13.2",
+ "deleted_and_absent": true,
+ "driver": "595.91.07",
+ "gpu_id": "NVIDIA RTX A6000",
+ "losses": {
+  "10": 8.9713,
+  "20": 8.3497,
+  "30": 7.5844,
+  "40": 7.2162
+ },
+ "minutes_billed": 5.96,
+ "outcome": "completed",
+ "peak_gb": [
+  12.55,
+  12.55,
+  12.55,
+  12.55
+ ],
+ "pod_id": "m86plslvtmmfh0",
+ "price_per_hour": 0.59,
+ "result_dir": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q16_smoke_pod/results/card2-A6000-1792879196",
+ "returncode": 0,
+ "tok_s": [
+  162474,
+  177923,
+  183668,
+  185311
+ ],
+ "torch": "2.11.0+cu128",
+ "usd": 0.0586
+}
