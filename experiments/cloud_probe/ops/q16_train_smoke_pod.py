@@ -36,6 +36,8 @@ IDENTITY_LOG = STATE / "q16_train_smoke_identity.jsonl"
 CAP_TOTAL = 6.0
 PRICE_CEIL = 1.00
 POD_HOURS = 3.0
+CLOUD = os.environ.get("T64_POD_CLOUD", "COMMUNITY").upper()  # SECURE per owner selector 10-24 14:4x "Secure Cloud, same caps"
+KEY = CLOUD.lower()
 SSH_WAIT_S = int(os.environ.get("T64_SSH_WAIT_S", 480))  # 10-24: 150 s deleted a fresh pod still pulling its image (ledger 0e2922d7 follow-up)
 MIN_GB = 24
 MIN_CUDA = (12, 8)
@@ -78,8 +80,8 @@ def pick_card(catalog: dict, used_gpu_ids: set[str] | None = None):
     options = []
     for gpu in catalog.get("gpus", []):
         gid = gpu.get("id")
-        price = (gpu.get("price") or {}).get("community")
-        if (not gpu.get("community") or gpu.get("availability") in (None, "NONE") or not gid
+        price = (gpu.get("price") or {}).get(KEY)
+        if (not gpu.get(KEY) or gpu.get("availability") in (None, "NONE") or not gid
                 or gid == "unknown" or gid in used or (gpu.get("memory") or 0) < MIN_GB
                 or price is None or not 0 < price <= PRICE_CEIL):
             continue
@@ -182,7 +184,7 @@ def build_data_manifest(tokenizer: str | None = None, trainer_dir: Path = TRAINE
 
 
 def create_body(gpu: str, cuda: list[str], card_index: int) -> dict:
-    return {"name": f"t64-q16-smoke-card{card_index}-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY",
+    return {"name": f"t64-q16-smoke-card{card_index}-{time.strftime('%Y%m%d-%H%M')}", "cloud": CLOUD,
             "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": cuda}, "image": IMAGE, "disk": 60,
             "ports": ["22/tcp"], "startSsh": True}
 
@@ -281,7 +283,8 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
     bundle, code_sums = build_bundle()
     data_files, tok = build_data_manifest(tokenizer)
     api = api or cw.Api(cw.KEY_FILE.read_text().strip())
-    status, catalog = api.catalog()
+    status, catalog = (api.catalog() if CLOUD == "COMMUNITY"
+                       else api.call("GET", f"/catalog/gpus?include=AVAILABILITY&product=POD&cloud={CLOUD}"))
     if status != 200:
         raise RuntimeError(f"catalog unavailable ({status})")
     pick = pick_card(catalog, used)
