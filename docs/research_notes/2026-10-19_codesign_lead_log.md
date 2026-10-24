@@ -379,3 +379,6 @@ Owner A30 (Tick status/plans) answered; selector chose all three options. Built 
 
 ## 2026-10-23 6:5x PM PDT - Argon KD evidence read as hypotheses
 Plan note s14: Argon's ">99.9% aligned" is teacher_ends_also_student_ends, the wrong direction (student-end coverage is .816/.826/.879/.914 at current8K/Q8K/Q12K/Q16K); the rest consistent with the frozen row; ladder arms A1-A5 are post-row candidates. A2 hot-path profile left to t64-training.
+
+## 2026-10-23 7:0x PM PDT - restart; cache state corrected, tokenizer fit redone, decision rule written
+Live check: wrx-lead says the Q9B cache stopped at chunk 13 (floor stop at 77 tok/s under GLM load); my "mirror lag" reading was wrong. Decisions: 3090 stays GLM's, cache to a 4090 after the 21:05-21:10 receipt (C3 conditions), Runpod driver live (t64-training). Plan note s15 (teacher-derived students, paired bootstrap; corrects s8's tokenizer-fit comparison), s16 (decision rule before the receipt), hardware-lane ticket e669046a. Cursor UPDATE 7:0x appended.
