@@ -137,7 +137,7 @@ def _release_index(dag: Dag) -> dict[int, int]:
 
 
 def _period(starts: list[int]) -> float:
-    return (starts[3] - starts[1]) / 2
+    return (starts[3] - starts[1]) / 2 if len(starts) >= 4 else float("nan")   # steady period needs tokens 1..3
 
 
 def asap_longest_path(dag: Dag, ring_slots: int | None = None) -> dict:
@@ -404,13 +404,17 @@ def _window(dag: HoldDag, t: int, win: int) -> list[int]:
 
 
 def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: IsrPins | None = None, win: int = 6,
-               finish_ub: int | None = None, hint_sd: dict[int, int] | None = None,
-               time_limit_s: float = 120.0, workers: int = 8) -> dict:
+               finish_ub: int | None = None, hint_sd: dict[int, int] | None = None, fix_sd: dict[int, int] | None = None,
+               hint_all: list[int] | None = None, time_limit_s: float = 120.0, workers: int = 8,
+               log_search: bool = False, solver_params: dict | None = None) -> dict:
     """One CP-SAT solve for fixed ISR pins. sd: "hold" = Tick's rule (service at token start iff the PI is idle then, else at the
     deadline), "free" = any hook. router: "tick" = greedy (every fence runs chunks until its PI load completes), "free" = any count.
     Minimises the finish time of the last token; all event times are exact functions of the choices.
     `finish_ub` (a known feasible finish) lets propagation bound every event time from above, which decides the
-    reified comparisons without search; `hint_sd` maps token -> hook event of a known feasible solution."""
+    reified comparisons without search; `hint_sd` maps token -> hook event of a known feasible solution. `fix_sd` pins the SD
+    hook of the listed tokens (the model keeps all candidate variables, so its structure does not change). `hint_all` is the
+    `values` list of an earlier solve of the same DAG and options: every variable is hinted, so the solver starts from a
+    complete incumbent (an SD-only hint is not enough once `finish_ub` excludes the hinted solution's finish)."""
     from ortools.sat.python import cp_model
     if sd not in ("hold", "free") or router not in ("tick", "free"):
         raise CpsatError("sd must be hold|free and router tick|free")
@@ -601,12 +605,24 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
     if finish_ub is not None:
         m.Add(finish <= finish_ub)
     for (t, p), xv in x.items():
-        if hint_sd is not None:
+        if fix_sd is not None and t in fix_sd:
+            m.Add(xv == int(fix_sd[t] == p))
+        if hint_sd is not None and hint_all is None:   # a full hint already covers the SD variables (duplicates are invalid)
             m.AddHint(xv, int(hint_sd.get(t) == p))
+    if hint_all is not None:
+        if len(hint_all) != len(m.Proto().variables):
+            raise CpsatError("hint_all comes from a model with a different structure")
+        for i, v in enumerate(hint_all):
+            m.AddHint(m.GetIntVarFromProtoIndex(i), v)
     m.Minimize(finish)
     s = cp_model.CpSolver()
     s.parameters.max_time_in_seconds = time_limit_s
     s.parameters.num_workers = workers
+    s.parameters.log_search_progress = log_search
+    # Probing and symmetry detection dominate presolve on the sched model (> 70 s of a 74 s budget with them, 7.5 s without) and
+    # change no constraint, so they are off by default.
+    for key, v in {"cp_model_probing_level": 0, "symmetry_level": 0, **(solver_params or {})}.items():
+        setattr(s.parameters, key, v)
     st = s.Solve(m)
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         raise CpsatError(f"CP-SAT status {s.StatusName(st)}")
@@ -626,7 +642,8 @@ def solve_hold(dag: HoldDag, *, sd: str = "hold", router: str = "tick", pins: Is
             "token_starts": starts, "period_ticks": _period(starts), "sd": sd_choice, "chunks": chunks, "wall_s": s.WallTime(),
             "S": [val(v) for v in S], "A": [val(v) for v in A], "T": [val(v) for v in T],
             "load_issue": {k: val(v) for k, v in issue.items()}, "load_end": {k: val(v) for k, v in end.items()},
-            "pre": {k: bool(val(v)) for k, v in pre.items()}}
+            "pre": {k: bool(val(v)) for k, v in pre.items()},
+            "values": [val(m.GetIntVarFromProtoIndex(i)) for i in range(len(m.Proto().variables))]}
 
 
 def landings(dag: HoldDag, sol: dict) -> IsrPins:
@@ -653,19 +670,24 @@ def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True
     if warm and (kw.get("sd", "hold") == "free" or kw.get("router", "tick") == "free"):
         base_kw = {k: v for k, v in kw.items() if k not in ("sd", "router", "finish_ub", "hint_sd")}
         tick_rule = solve_hold_fixed_point(dag, max_iter=max_iter, warm=False, sd="hold", router="tick", **base_kw)
-        kw = dict(kw, hint_sd={t: v["event"] for t, v in tick_rule["sd"].items()})
+        fix = {t: v["event"] for t, v in tick_rule["sd"].items()}
+        # anchor: the Tick-rule schedule re-solved in the FREE model (same structure), so all its variables can seed the search
+        anchor_kw = {k: v for k, v in kw.items() if k not in ("finish_ub", "hint_sd", "fix_sd", "hint_all")}
+        anchor = solve_hold(dag, pins=tick_rule["isr_pins"], fix_sd=fix, **anchor_kw)
+        kw = dict(kw, hint_sd=fix, hint_all=anchor["values"])
         if kw.get("finish_ub") is None:
             kw["finish_ub"] = tick_rule["makespan_ticks"] + 20 * dag.isr_ticks
-    pins, seen = IsrPins(), []
+    pins, seen, history = (tick_rule["isr_pins"] if tick_rule else IsrPins()), [], []   # the hint is exactly feasible only under its own pins
     for it in range(1, max_iter + 1):
         sol = solve_hold(dag, pins=pins, **kw)
+        history.append({"iteration": it, "makespan_ticks": sol["makespan_ticks"], "period_ticks": sol["period_ticks"]})
         new = landings(dag, sol)
-        sol["isr_iterations"], sol["isr_pins"], sol["tick_rule"] = it, pins, tick_rule
+        sol["isr_iterations"], sol["isr_pins"], sol["tick_rule"], sol["isr_history"] = it, pins, tick_rule, history
         if new.key() == pins.key():
             sol["isr_converged"] = True
             return sol
         if new.key() in seen:
-            sol["isr_converged"] = False
+            sol["isr_converged"] = False   # the pin sets cycle: the optimum depends on the assumed ISR landings (see isr_history)
             return sol
         seen.append(pins.key())
         pins = new
@@ -673,6 +695,63 @@ def solve_hold_fixed_point(dag: HoldDag, *, max_iter: int = 8, warm: bool = True
     return sol
 
 
+HOLD_MODES = {   # name -> (hooks, sd, router): which choices CP-SAT is free to make
+    "tick_rule": ("hold", "hold", "tick"),
+    "hold_hooks_free_sd": ("hold", "free", "tick"),
+    "hold_hooks_free_sd_router": ("hold", "free", "free"),
+    "sched_hooks_free_sd": ("sched", "free", "tick"),
+    "sched_hooks_free_sd_router": ("sched", "free", "free"),
+}
+
+
+def report_hold(time_limit_s: float = 3600.0, modes: tuple[str, ...] = tuple(HOLD_MODES)) -> dict:
+    """Tick hold p5 (A2 deferred router, freeze a2_pifast_v2_passend calibration P1G + P2G) against CP-SAT in every mode of
+    `HOLD_MODES` (SIM-CPSAT vs SIM-TICK). Per mode: period, status and proven bound, headroom against Tick's hold and sched
+    policies, the SD hook chosen per token (us after token begin) and the router chunk counts. Long solves are fine: the
+    limit is per CP-SAT call (an ISR fixed point makes several), and a bound that is not closed is reported, never hidden."""
+    from .calibration import calibrate
+    from .freeze_c import CROOT, P1, P2
+    from .resim import TokenSim
+    from .router_extension import RouterPlacement, router_calibration
+    c1 = calibrate("p5_sd8_hold_steady", capture_root=CROOT, sessions=P1)
+    c2 = calibrate("p5_sd8_hold_steady", capture_root=CROOT, sessions=P2)
+    rt = router_calibration(c1, c2)
+
+    def tick(policy: str, **kw):
+        sim = TokenSim(c1, policy, extension=RouterPlacement(rt, "defer", forced_at="pass_end"), **kw)
+        return sim.run(), sim
+    t_hold, _ = tick("hold", stage_check=False)
+    t_sched, sim_sched = tick("sched", stage_check=True)
+    us = TICKS_HZ / 1e6
+    out = {"label": "SIM-CPSAT vs SIM-TICK", "case": "p5_sd8_hold_steady", "calibration": "P1G+P2G (freeze a2_pifast_v2_passend)",
+           "tick_hold_ms": t_hold.ms(), "tick_sched_ms": t_sched.ms(),
+           "tick_sched_sd": [{"token": r["token"], "reason": r["reason"],
+                              "us_after_token_begin": round((r["start_tick"] - t_sched.token_starts[min(r["token"], 3)]) / us)}
+                             for r in sim_sched.sd_service_records],
+           "modes": {}}
+    dags: dict[str, HoldDag] = {}
+    for name in modes:
+        hooks, sd, router = HOLD_MODES[name]
+        dag = dags.setdefault(hooks, extract_hold(c1, rt, hooks=hooks))
+        sol = solve_hold_fixed_point(dag, sd=sd, router=router, time_limit_s=time_limit_s)
+        row = {"hooks": hooks, "sd": sd, "router": router, "status": sol["status"],
+               "proven_optimal": sol["makespan_bound_ticks"] == sol["makespan_ticks"],
+               "period_ms": ms(sol["period_ticks"]), "makespan_ticks": sol["makespan_ticks"],
+               "makespan_bound_ticks": sol["makespan_bound_ticks"],
+               "headroom_vs_tick_hold_ms": t_hold.ms() - ms(sol["period_ticks"]),
+               "headroom_vs_tick_sched_ms": t_sched.ms() - ms(sol["period_ticks"]),
+               "isr_converged": sol["isr_converged"], "isr_iterations": sol["isr_iterations"], "wall_s": sol["wall_s"],
+               "isr_period_range_ms": [ms(min(h["period_ticks"] for h in sol["isr_history"])), ms(max(h["period_ticks"] for h in sol["isr_history"]))],
+               "sd_choice": {t: {"hook": v["hook"], "us_after_token_begin": round((v["start_tick"] - sol["token_starts"][t]) / us)}
+                             for t, v in sol["sd"].items()},
+               "chunks": {t: [v["in_fence_waits"], v["forced"]] for t, v in sol["chunks"].items()}}
+        if name == "tick_rule":
+            row["token_start_diff_vs_tick_hold_ticks"] = [a - b for a, b in zip(sol["token_starts"], t_hold.token_starts)]
+        out["modes"][name] = row
+    return out
+
+
 if __name__ == "__main__":
     import json
-    print(json.dumps(report(), indent=2))
+    import sys
+    print(json.dumps(report_hold(float(sys.argv[2]) if len(sys.argv) > 2 else 3600.0) if sys.argv[1:2] == ["hold"] else report(), indent=2))

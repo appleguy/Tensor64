@@ -1,0 +1,312 @@
+{
+  "label": "SIM-CPSAT vs SIM-TICK",
+  "case": "p5_sd8_hold_steady",
+  "calibration": "P1G+P2G (freeze a2_pifast_v2_passend)",
+  "tick_hold_ms": 956.38544,
+  "tick_sched_ms": 946.439968,
+  "tick_sched_sd": [
+    {
+      "token": 0,
+      "reason": "token_start_idle",
+      "us_after_token_begin": 0
+    },
+    {
+      "token": 1,
+      "reason": "stage_checkpoint",
+      "us_after_token_begin": 26875
+    },
+    {
+      "token": 2,
+      "reason": "stage_checkpoint",
+      "us_after_token_begin": 26937
+    },
+    {
+      "token": 3,
+      "reason": "stage_checkpoint",
+      "us_after_token_begin": 27100
+    }
+  ],
+  "modes": {
+    "tick_rule": {
+      "hooks": "hold",
+      "sd": "hold",
+      "router": "tick",
+      "status": "OPTIMAL",
+      "proven_optimal": true,
+      "period_ms": 956.38544,
+      "makespan_ticks": 178714156,
+      "makespan_bound_ticks": 178714156.0,
+      "headroom_vs_tick_hold_ms": 0.0,
+      "headroom_vs_tick_sched_ms": -9.945471999999995,
+      "isr_converged": true,
+      "isr_iterations": 2,
+      "wall_s": 7.544272,
+      "isr_period_range_ms": [
+        956.357792,
+        956.38544
+      ],
+      "sd_choice": {
+        "0": {
+          "hook": "token_start_idle",
+          "us_after_token_begin": 0
+        },
+        "1": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42111
+        },
+        "2": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42170
+        },
+        "3": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42317
+        }
+      },
+      "chunks": {
+        "0": [
+          400,
+          0
+        ],
+        "1": [
+          400,
+          0
+        ],
+        "2": [
+          400,
+          0
+        ],
+        "3": [
+          400,
+          0
+        ]
+      },
+      "token_start_diff_vs_tick_hold_ticks": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "hold_hooks_free_sd": {
+      "hooks": "hold",
+      "sd": "free",
+      "router": "tick",
+      "status": "OPTIMAL",
+      "proven_optimal": true,
+      "period_ms": 956.38544,
+      "makespan_ticks": 178714156,
+      "makespan_bound_ticks": 178714156.0,
+      "headroom_vs_tick_hold_ms": 0.0,
+      "headroom_vs_tick_sched_ms": -9.945471999999995,
+      "isr_converged": true,
+      "isr_iterations": 1,
+      "wall_s": 8.630952,
+      "isr_period_range_ms": [
+        956.38544,
+        956.38544
+      ],
+      "sd_choice": {
+        "0": {
+          "hook": "token_start_idle",
+          "us_after_token_begin": 0
+        },
+        "1": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42111
+        },
+        "2": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42170
+        },
+        "3": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42317
+        }
+      },
+      "chunks": {
+        "0": [
+          400,
+          0
+        ],
+        "1": [
+          400,
+          0
+        ],
+        "2": [
+          400,
+          0
+        ],
+        "3": [
+          400,
+          0
+        ]
+      }
+    },
+    "hold_hooks_free_sd_router": {
+      "hooks": "hold",
+      "sd": "free",
+      "router": "free",
+      "status": "OPTIMAL",
+      "proven_optimal": true,
+      "period_ms": 956.38544,
+      "makespan_ticks": 178714156,
+      "makespan_bound_ticks": 178714156.0,
+      "headroom_vs_tick_hold_ms": 0.0,
+      "headroom_vs_tick_sched_ms": -9.945471999999995,
+      "isr_converged": true,
+      "isr_iterations": 1,
+      "wall_s": 8.280111,
+      "isr_period_range_ms": [
+        956.38544,
+        956.38544
+      ],
+      "sd_choice": {
+        "0": {
+          "hook": "token_start_idle",
+          "us_after_token_begin": 0
+        },
+        "1": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42111
+        },
+        "2": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42170
+        },
+        "3": {
+          "hook": "pass1_deadline",
+          "us_after_token_begin": 42317
+        }
+      },
+      "chunks": {
+        "0": [
+          400,
+          0
+        ],
+        "1": [
+          400,
+          0
+        ],
+        "2": [
+          400,
+          0
+        ],
+        "3": [
+          400,
+          0
+        ]
+      }
+    },
+    "sched_hooks_free_sd": {
+      "hooks": "sched",
+      "sd": "free",
+      "router": "tick",
+      "status": "OPTIMAL",
+      "proven_optimal": true,
+      "period_ms": 946.439968,
+      "makespan_ticks": 177314600,
+      "makespan_bound_ticks": 177314600.0,
+      "headroom_vs_tick_hold_ms": 9.945471999999995,
+      "headroom_vs_tick_sched_ms": 0.0,
+      "isr_converged": true,
+      "isr_iterations": 4,
+      "wall_s": 16.07074,
+      "isr_period_range_ms": [
+        946.41232,
+        946.439968
+      ],
+      "sd_choice": {
+        "0": {
+          "hook": "token_start_idle",
+          "us_after_token_begin": 0
+        },
+        "1": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 26875
+        },
+        "2": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 26937
+        },
+        "3": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 27100
+        }
+      },
+      "chunks": {
+        "0": [
+          400,
+          0
+        ],
+        "1": [
+          400,
+          0
+        ],
+        "2": [
+          400,
+          0
+        ],
+        "3": [
+          400,
+          0
+        ]
+      }
+    },
+    "sched_hooks_free_sd_router": {
+      "hooks": "sched",
+      "sd": "free",
+      "router": "free",
+      "status": "OPTIMAL",
+      "proven_optimal": true,
+      "period_ms": 946.426144,
+      "makespan_ticks": 177313304,
+      "makespan_bound_ticks": 177313304.0,
+      "headroom_vs_tick_hold_ms": 9.959295999999995,
+      "headroom_vs_tick_sched_ms": 0.013823999999999614,
+      "isr_converged": false,
+      "isr_iterations": 4,
+      "wall_s": 14.02468,
+      "isr_period_range_ms": [
+        946.41232,
+        946.426144
+      ],
+      "sd_choice": {
+        "0": {
+          "hook": "token_start_idle",
+          "us_after_token_begin": 0
+        },
+        "1": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 30882
+        },
+        "2": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 30196
+        },
+        "3": {
+          "hook": "stage_checkpoint",
+          "us_after_token_begin": 30358
+        }
+      },
+      "chunks": {
+        "0": [
+          400,
+          0
+        ],
+        "1": [
+          400,
+          0
+        ],
+        "2": [
+          400,
+          0
+        ],
+        "3": [
+          400,
+          0
+        ]
+      }
+    }
+  }
+}

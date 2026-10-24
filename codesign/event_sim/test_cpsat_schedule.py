@@ -4,12 +4,15 @@ Needs ortools (no cp315 wheel yet): /Volumes/NVM/AI_Agent_Runtime/python/tick-cp
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
 pytest.importorskip("ortools")
 
 from .calibration import CAP_ROOT  # noqa: E402
-from .cpsat_schedule import CpsatError, Dag, Event, asap_longest_path, extract, ms, solve  # noqa: E402
+from .cpsat_schedule import (CpsatError, Dag, Event, HoldDag, TokenIdx, asap_longest_path, extract, extract_hold, ms,  # noqa: E402
+                             solve, solve_hold, solve_hold_fixed_point)
 
 
 def mini(token0_end_work: int) -> Dag:
@@ -83,3 +86,108 @@ def test_p5_steady_is_pi_bound_with_no_ring_headroom():
                   dag.isr_ticks, dag.ring_slots, dag.token_begin, dag.token_end)
     floor = solve(free_pi, time_limit_s=60)["period_ticks"]
     assert ms(base - floor) == pytest.approx(109.6, abs=0.1)   # fence-wait total Tick reports for the baseline
+
+
+# ---- v2: SD service placement (hold program) --------------------------------------------------------------------------
+def hook_dag() -> HoldDag:
+    """One token, one 1000-tick PI load (id 2) that the SD hold delays; SD takes 40 ticks, ISR 5, no RSP, no router chunks.
+
+    CPU chain (work before each event): 0 token_beg 10 | 1 hook 100 | 2 sd_deadline 200 | 3 pass_end 0 | 4 forced_done 0 |
+    5 fence(load 2) 0 | 6 token_end 10. The load is issued when the SD ends, the fence waits for load end + ISR, so the finish
+    is SD start + 40 + 1000 + 5 + 10, and every tick the SD starts earlier is a tick saved."""
+    ev = [Event("token_beg", 10, token=0, hook="token_start_idle"), Event("hook", 100, token=0, hook="stage_checkpoint"),
+          Event("sd_deadline", 200, token=0, hook="pass1_deadline"), Event("pass_end", 0, token=0),
+          Event("forced_done", 0, token=0), Event("fence", 0, load=2, token=0), Event("token_end", 10, token=0)]
+    tk = TokenIdx(begin=0, deadline=2, anchor=-1, pass_end=3, forced_done=4, end=6, fences=[], hooks=[1, 2])
+    return HoldDag(ev, [], {2: 1000}, 0, 2, 3, 1, 5, 40, 3, [0], 1, [tk])
+
+
+def test_hook_placement_hand_computed():
+    d = hook_dag()
+    free = solve_hold(d, sd="free", time_limit_s=10)
+    assert free["status"] == "OPTIMAL" and free["makespan_ticks"] == 1165           # SD at the stage hook: starts 10+100, ends 150
+    assert free["sd"][0]["event"] == 1 and free["sd"][0]["start_tick"] == 110
+    late = solve_hold(d, sd="free", fix_sd={0: 2}, time_limit_s=10)                  # forced to the deadline: starts 310
+    assert late["makespan_ticks"] == 1365 and late["sd"][0]["start_tick"] == 310
+    assert late["makespan_ticks"] - free["makespan_ticks"] == 200                    # the 200-tick deadline wait is the headroom
+    hold = solve_hold(d, sd="hold", time_limit_s=10)                                 # Tick's rule: PI idle at token start -> SD there
+    assert hold["makespan_ticks"] == 1065 and hold["sd"][0]["event"] == 0 and hold["sd"][0]["start_tick"] == 10
+
+
+def test_full_hint_starts_from_the_hold_schedule():
+    d = hook_dag()
+    anchor = solve_hold(d, sd="free", fix_sd={0: 2}, time_limit_s=10)
+    hinted = solve_hold(d, sd="free", hint_all=anchor["values"], finish_ub=anchor["makespan_ticks"], time_limit_s=10)
+    assert hinted["status"] == "OPTIMAL" and hinted["makespan_ticks"] == 1165
+    with pytest.raises(CpsatError, match="different structure"):
+        solve_hold(d, sd="free", hint_all=anchor["values"][:-1], time_limit_s=10)
+
+
+def test_unsupported_hold_programs_raise():
+    class Cal:
+        case, program = "p5_steady", []
+    with pytest.raises(CpsatError, match="p5_sd8_hold_steady"):
+        extract_hold(Cal(), {})
+
+
+# ---- v2 on the real A2 hold program (needs the Private calibration captures) -------------------------------------------------
+def hold_setup():
+    from .calibration import calibrate
+    from .freeze_c import CROOT, P1, P2
+    from .resim import TokenSim
+    from .router_extension import RouterPlacement, router_calibration
+    c1 = calibrate("p5_sd8_hold_steady", capture_root=CROOT, sessions=P1)
+    rt = router_calibration(c1, calibrate("p5_sd8_hold_steady", capture_root=CROOT, sessions=P2))
+
+    def tick(policy, **kw):
+        sim = TokenSim(c1, policy, extension=RouterPlacement(rt, "defer", forced_at="pass_end"), **kw)
+        return sim.run(), sim
+    return c1, rt, tick
+
+
+def _have_hold_captures() -> bool:
+    try:
+        from .freeze_c import CROOT
+        return CROOT.exists()
+    except Exception:   # noqa: BLE001
+        return False
+
+
+needs_hold = pytest.mark.skipif(not _have_hold_captures(), reason="Private calibration captures not mounted")
+
+
+@needs_hold
+def test_tick_rule_reproduces_tick_hold_period_exactly():
+    c1, rt, tick = hold_setup()
+    t_hold, sim = tick("hold", stage_check=False)
+    sol = solve_hold_fixed_point(extract_hold(c1, rt, "hold"), sd="hold", router="tick")
+    assert sol["status"] == "OPTIMAL" and sol["isr_converged"]
+    assert sol["token_starts"] == t_hold.token_starts                                # 0 ticks of difference
+    assert ms(sol["period_ticks"]) == pytest.approx(t_hold.ms(), abs=1e-9) and t_hold.ms() == pytest.approx(956.38544, abs=1e-6)
+    tick_sd = {r["token"]: r["start_tick"] for r in sim.sd_service_records}
+    assert all(sol["sd"][t]["start_tick"] == tick_sd[t] for t in sol["sd"] if t in tick_sd and t > 0)
+    assert {t: (v["in_fence_waits"], v["forced"]) for t, v in sol["chunks"].items()} == {t: (400, 0) for t in range(4)}
+
+
+@needs_hold
+def test_free_sd_over_hold_hooks_has_no_headroom():
+    c1, rt, tick = hold_setup()
+    t_hold, _ = tick("hold", stage_check=False)
+    sol = solve_hold_fixed_point(extract_hold(c1, rt, "hold"), sd="free", router="tick", time_limit_s=300)
+    assert sol["status"] == "OPTIMAL" and sol["makespan_bound_ticks"] == sol["makespan_ticks"]
+    assert ms(sol["period_ticks"]) == pytest.approx(t_hold.ms(), abs=1e-9)           # token start or deadline only: Tick's rule is optimal
+
+
+@pytest.mark.skipif(not os.environ.get("T64_CPSAT_LONG"), reason="~2 min; set T64_CPSAT_LONG=1")
+@needs_hold
+def test_free_sd_over_sched_hooks_beats_hold_and_matches_tick_sched():
+    c1, rt, tick = hold_setup()
+    t_hold, _ = tick("hold", stage_check=False)
+    t_sched, _ = tick("sched", stage_check=True)
+    sol = solve_hold_fixed_point(extract_hold(c1, rt, "sched"), sd="free", router="tick", time_limit_s=900)
+    assert sol["status"] == "OPTIMAL" and sol["makespan_bound_ticks"] == sol["makespan_ticks"]   # proven for the final ISR pin set
+    # The ISR landings depend on the SD hook, so the pin sets can cycle (isr_converged False): the optimum is then a RANGE.
+    periods = [ms(h["period_ticks"]) for h in sol["isr_history"]]
+    assert 0.0 <= max(periods) - min(periods) < 0.05                                 # observed spread 0.028 ms across iterates
+    assert all(9.9 < t_hold.ms() - p < 10.0 for p in periods)                        # headroom over hold reachable by stage-checkpoint hooks
+    assert all(abs(t_sched.ms() - p) < 0.05 for p in periods)                        # Tick's sched policy is within the ISR-pin spread of optimum
