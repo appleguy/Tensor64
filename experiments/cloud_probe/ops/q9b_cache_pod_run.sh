@@ -18,9 +18,11 @@ setup)
   # R2: exact engine pins; if torch 2.11.0+cu128 cannot be installed, keep the image torch and say so (pod chunks then need R3 with the version difference reported)
   $PY -m pip install --no-cache-dir -q torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128 2>&1 | tail -2 || echo TORCH_PIN_FAILED
   # the classic image ships torchvision/torchaudio built for torch 2.4.1; with torch 2.11 they break transformers' Qwen import ("operator torchvision::nms does not exist"), pin the matching torchvision into the venv
-  $PY -m pip install --no-cache-dir -q --no-deps torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128 2>&1 | tail -2
+  $PY -m pip install --no-cache-dir -q --no-deps torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128 2>&1 | tail -2
   $PY -m pip install --no-cache-dir -q transformers==5.20.2 flash-linear-attention numpy tokenizers huggingface_hub safetensors 2>&1 | tail -2
   $PY -c "import torch,transformers;print('ENGINE torch',torch.__version__,'transformers',transformers.__version__,'cuda',torch.cuda.is_available(),torch.cuda.get_device_name(0))"
+  # fail fast (before the weight download) if the Qwen3.5 modeling import still breaks on a leftover torchvision/torchaudio build
+  $PY -c "from transformers.models.qwen3_5 import modeling_qwen3_5;print('IMPORT_OK')" || { echo IMPORT_FAILED; exit 1; }
   $PY - <<PY
 from huggingface_hub import snapshot_download
 snapshot_download("Qwen/Qwen3.5-9B-Base", revision="$REV", local_dir="$Q/weights")
