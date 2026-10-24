@@ -86,6 +86,16 @@ static const soak_config_t g_configs[] = {
     TIM(4, 4, 15, 0, 65536, 0), TIM(3, 4, 15, 0, 65536, 0), TIM(5, 4, 15, 0, 65536, 0),
     CTL(65536, 0),
 };
+#elif defined(T64_SOAK_RLS)
+#define SET_NAME "R"
+/* RLS isolation: 64 KiB DMAs, +0, no load. RLS 0..3 at PWD 4 and PWD 5 (one field changes against the (5,4,15,0) candidate). Controls bracket every group. */
+static const soak_config_t g_configs[] = {
+    CTL(65536, 0),
+    TIM(5, 4, 15, 0, 65536, 0), TIM(5, 4, 15, 1, 65536, 0), TIM(5, 4, 15, 2, 65536, 0), TIM(5, 4, 15, 3, 65536, 0),
+    CTL(65536, 0),
+    TIM(5, 5, 15, 0, 65536, 0), TIM(5, 5, 15, 1, 65536, 0), TIM(5, 5, 15, 2, 65536, 0), TIM(5, 5, 15, 3, 65536, 0),
+    CTL(65536, 0),
+};
 #else
 #define SET_NAME "S"
 /* Candidate variants, each followed by a control at the same size/alignment. */

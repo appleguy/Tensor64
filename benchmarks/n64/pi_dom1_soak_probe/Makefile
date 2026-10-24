@@ -19,6 +19,10 @@ ifeq ($(SWEEP_SET),H)
 CFLAGS += -DT64_SOAK_HEADROOM=1
 endif
 
+ifeq ($(SWEEP_SET),R)
+CFLAGS += -DT64_SOAK_RLS=1
+endif
+
 ifneq ($(MAKECMDGOALS),clean)
 ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the native libdragon installation prefix)
@@ -66,6 +70,7 @@ $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c $
 roms:
 	$(MAKE) SWEEP_SET=S
 	$(MAKE) SWEEP_SET=H
+	$(MAKE) SWEEP_SET=R
 
 clean:
 	rm -rf build_* pi_dom1_soak_probe*.z64 __pycache__

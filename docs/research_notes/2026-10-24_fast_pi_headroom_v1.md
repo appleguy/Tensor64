@@ -13,3 +13,15 @@
 
 ## Reading
 (5,4,15,0) at 19.46 MB/s is the practical optimum for stock SC64 gateware: every PI-register neighbour is either identical or slower, and the next cycle count fails. Remaining upside: +7% if the unexplained 13.8 us per 4 KiB can be removed (unknown lever), and up to 5 cycles/word (+20%, 23.0 MB/s) only with faster cart gateware. Production keeps an integrity check on streamed weights. Together with the soak (note 2026-10-24_fast_pi_soak_v1.md: 1.9 GiB, 0 errors at the candidate).
+
+## Addendum 2026-10-24 ~9:4x AM PDT: RLS and SC64 FIFO / SDRAM side (owner then moved priorities away from FPGA work)
+**RLS (MEASURED-PHYS).** Probe set R (`benchmarks/n64/pi_dom1_soak_probe`, `make SWEEP_SET=R`), capture `/Volumes/NVM/Tensor64-Private/working/pi_timing_sweep_probe/captures/20261024T162450Z_S` (the runner names every soak capture `_S`; `verify_summary.json` says FAIL only because the verifier expects set S: 11 configs vs 29; the raw `T64BENCH,PI_SWEEP_DONE,pass=1,dom1_bad=0` is the physical result). 64 KiB DMAs, 32 MiB per config, LAT 5, PGS 15, 0 bad words and 0 timeouts in all 11 configs:
+
+| PWD | RLS 0 | RLS 1 | RLS 2 | RLS 3 |
+|---|---|---|---|---|
+| 4 | 19.466 MB/s (80,800,920 ticks) | 16.74 (93,965,131) | 14.83 (106,080,148) | 13.22 (118,951,310) |
+| 5 | 16.74 (93,964,779) | 14.83 (106,080,141) | 13.22 (118,955,466) | 11.99 (131,199,256) |
+
+Each RLS step costs exactly one PI cycle per word, and PWD and RLS are interchangeable (equal PWD+RLS gives equal ticks to within 0.001%). RLS 0 is the register floor, so **RLS as a headroom lever is REFUTED** (already at the minimum; it is not a correctness lever either: RLS 1-3 all read clean).
+
+**SC64 FIFO / SDRAM side (SOURCE-DERIVED, SIM-class arithmetic, no physical test).** Pinned source `n64-reference/flashcarts/sc64/branches/verilator-b37d687ed3456b5a692d32c39b0be1b4caf1cc97/fw/rtl/`: `n64/n64_pi_fifo.sv:16` (`fifo_mem [0:3]`, four 16-bit words); `n64/n64_pi.sv:284-336` (`read_fifo_wait` raised when the FIFO is empty at a read, data out registered from `read_fifo_rdata`); `memory/memory_sdram.sv:27-30` (T_RC 60 ns, T_RCD 15 ns, T_REF 7,812.5 ns, T_RP 15 ns, 100 MHz); `memory/memory_arbiter.sv` (N64 first, other requesters gated while PI SDRAM is active). Cost bound at 96 ns per word: refresh <= 60 ns per 7,812.5 ns = 0.77%; a row change every 2 KiB costs <= 60 ns per 98 us = 0.06%. Together <= 0.83% against a measured 6.6% gap to the 6-cycle ideal (19.466 vs 20.83 MB/s), so **the SDRAM/FIFO side does not explain the 13.8 us per 4 KiB: REFUTED as the main cause, residual ~5.8% still UNDECIDED** (N64-side PI/RDRAM remains the candidate). Firmware (the MCU) is not in the RTL PI read path per the files above; not independently tested: UNDECIDED. Custom gateware stays a note only (owner moved priorities away from FPGA work 10-24).
