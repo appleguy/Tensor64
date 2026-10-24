@@ -55,3 +55,7 @@ Pods that delivered an accepted result: 0 of 79; pods that reached chunk 0: 2 (A
 
 ## Open questions (see the research note)
 Whether a pod with a byte-identical driver/cuBLAS stack could pass R3; whether Secure Cloud 4090 (~$0.69/h, TCP-enabled by default) beats Community on cost per delivered result; whether `ssh.direct` ever appears after the 150 s deadline; any pre-create signal of a host's public-IP support or network speed.
+
+## Cleanup journal and reaper (added 10-24, commit of the hardening cherry-pick)
+- All three drivers (q16_train_smoke_pod, q9b_cache_pod, community_watcher) now journal intent + hard deadline BEFORE create and the pod id after, and delete through `pod_lifecycle.terminate_and_poll` (retries delete, polls until the API says absent). Journal: /Volumes/NVM/AI_Agent_Runtime/state/runpod/pod_journal.jsonl.
+- After any crash/SIGKILL/Mac reboot run `python3 experiments/cloud_probe/ops/pod_lifecycle.py reap` (dry-run lists expired journaled pods); `--live` deletes them (reads the owner-provided key file; only with the owner's spend authority in force). No standing daemon; a Mac crash still needs this manual run (no provider-side max lifetime found, survey 2026-10-24).
