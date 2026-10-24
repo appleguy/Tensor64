@@ -26,6 +26,9 @@ REPO = Path(__file__).resolve().parents[3]
 LEDGER = REPO / "docs/research_notes/ULTRA_DECISION_LEDGER.md"
 AUTH_TEXT = ("Relaxes your 10-20 one-pod-at-a-time rule: up to two 4090 pods, plus one 80 GB pod (A100 $1.19/h or H100 $2.69/h) "
              "to try the Qwen3.5-35B-A3B bf16 teacher cache. Needs new untested tooling; up to $40 total; same public-data and delete-after rules.")
+AUTH2_TEXT = ("Widens the pool: 4090 $0.34, 3090 $0.22, A5000 $0.16, 3090 Ti $0.27, A6000 $0.33, 5090 $0.69, L40 $0.69, RTX 6000 Ada $0.74, "
+              "RTX PRO 5000 48 GB $0.82, A100 40 GB $1.00. CUDA 12.8+ hosts (was 13.2 only). Cheapest in stock first, 3 h per pod "
+              "(max about $3 per pod), up to two pods, same delete-after and verify-every-chunk rules.")
 PRIVATE = Path("/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022")
 PACKET = PRIVATE / "cache_writer_20261023"
 PROJ = PRIVATE / "conditioning_audit_20261023/corrected_projection_20261023/CORRECTED_PROJECTION_P1.npy"
@@ -33,7 +36,8 @@ PROJ_SHA = "3e895319596c64cf4f9103f4dc1dc12d657c6421152291bad7a0a7894ddac255"
 WORK = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q9b_pod")
 MIRROR = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/q9b_cache/chunks")
 SPEND = cw.STATE / "q9b_pod_spend.json"
-CAP_TOTAL, PRICE_CEIL, POD_HOURS = 40.0, 0.34, 3.0
+CAP_TOTAL, PRICE_CEIL, POD_HOURS = 40.0, 1.00, 3.0
+MIN_GB, MIN_CUDA = 24, (12, 8)  # owner selector 10-23 19:2x: any 24 GB+ card up to $1/h, CUDA 12.8+ hosts
 CODE = ["t64_cache_hf.py", "teacher_bpb.py", "tt_common.py"]
 
 
@@ -58,9 +62,9 @@ def add(usd: float, note: str) -> None:
 
 def check_authority() -> None:
     txt = LEDGER.read_text()
-    if AUTH_TEXT not in txt:
+    if AUTH_TEXT not in txt or AUTH2_TEXT not in txt:
         sys.exit("authority text not found verbatim in the ledger: stop")
-    cw.log(f"AUTHORITY re-read: '{AUTH_TEXT}' | quoted price ceiling ${PRICE_CEIL}/h, total spent under it ${spent():.4f} of ${CAP_TOTAL}")
+    cw.log(f"AUTHORITY re-read: '{AUTH_TEXT}' + '{AUTH2_TEXT}' | quoted price ceiling ${PRICE_CEIL}/h, total spent under it ${spent():.4f} of ${CAP_TOTAL}")
 
 
 def build_bundle() -> Path:
@@ -113,6 +117,20 @@ def verify_and_mirror(local: Path) -> list[str]:
     return ok
 
 
+def pick_card(cat: dict):
+    """Cheapest Community card in stock: memory >= MIN_GB, price <= PRICE_CEIL, an available CUDA >= MIN_CUDA. (id, price, cuda list) or None."""
+    best = None
+    for g in cat.get("gpus", []):
+        if not g.get("community") or g.get("availability") in (None, "NONE") or g.get("id") == "unknown" or (g.get("memory") or 0) < MIN_GB:
+            continue
+        price = g["price"]["community"]
+        cuda = [c["version"] for c in g.get("cudaVersions", []) if c.get("available")
+                and tuple(int(x) for x in c["version"].split(".")) >= MIN_CUDA]
+        if cuda and 0 < price <= PRICE_CEIL and (best is None or price < best[1]):
+            best = (g["id"], price, cuda)
+    return best
+
+
 def run_live(a) -> str:
     check_authority()
     if spent() >= CAP_TOTAL - 1.0:
@@ -124,17 +142,17 @@ def run_live(a) -> str:
     while time.time() < t_end:
         st, cat = api.catalog()
         if st == 200:
-            pick = cw.pick(cat, ["NVIDIA GeForce RTX 4090"])
-            if pick and pick[1] <= PRICE_CEIL and "13.2" in pick[2]:
+            pick = pick_card(cat)
+            if pick:
                 break
         pick = None
         time.sleep(120)
     if not pick:
-        return "no 4090 <= $0.34/h with CUDA 13.2 before max wait"
-    gpu, price, _ = pick
+        return "no 24 GB+ card <= $1.00/h with CUDA 12.8+ before max wait"
+    gpu, price, cuda = pick
     check_authority()
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
-    body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": ["13.2"]},
+    body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": cuda},
             "image": cw.IMAGE, "disk": 60, "ports": ["22/tcp"], "startSsh": True}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
