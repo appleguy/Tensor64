@@ -10,6 +10,7 @@ cap (own spend file), 4090 Community <= $0.34/h and 3 h per pod. Reuses the comm
 from __future__ import annotations
 
 import argparse
+import os
 import hashlib
 import json
 import subprocess
@@ -117,6 +118,10 @@ def verify_and_mirror(local: Path) -> list[str]:
     return ok
 
 
+# printed to the pod log before sshd starts; read with MCP stream-pod-logs when there is no 22/tcp (SKILL rule 3)
+START_ID = ("echo T64ID host=$(hostname) egress=$(curl -s -m 6 ifconfig.me) gpus=$(nvidia-smi -L | tr '\\n' ';') "
+            "drv=$(nvidia-smi --query-gpu=driver_version,compute_mode --format=csv,noheader | tr '\\n' ';') ts=$(date +%FT%T)")
+LOG_GRACE_S = int(os.environ.get("T64_LOG_GRACE_S", "0"))
 IDENTITY_LOG = cw.STATE / "pod_identity.jsonl"
 PROBE = ("hostname; echo EGRESS=$(curl -s -m 8 ifconfig.me); nvidia-smi -L; "
          "nvidia-smi --query-gpu=driver_version,compute_mode,ecc.errors.uncorrected.aggregate.total,retired_pages.pending,clocks.max.sm --format=csv,noheader; "
@@ -182,7 +187,8 @@ def run_live(a) -> str:
     check_authority()
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
     body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "minCudaVersion": "12.8"},
-            "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True}
+            "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True,
+            "dockerStartCmd": ["bash", "-c", START_ID + "; exec /start.sh"]}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
@@ -202,6 +208,9 @@ def run_live(a) -> str:
         if not host:  # no shell to probe: keep whatever get-pod says about the host (machine id, public IP, mappings) so repeats become countable
             keep = {k: p.get(k) for k in ("machineId", "publicIp", "portMappings", "costPerHr", "gpu", "status", "desiredStatus", "lastStatusChange", "ssh") if isinstance(p, dict)}
             log_identity({"pod": pid, "gpu": gpu, "usd_per_h": price, "outcome": "no direct 22/tcp", "get_pod": keep, "t_waited_s": round(time.time() - t0)})
+            if LOG_GRACE_S:  # lets the lead read the pod log via MCP stream-pod-logs before the delete
+                (cw.STATE / "pending_logs.json").write_text(json.dumps({"pod": pid, "ts": time.strftime("%FT%T%z"), "grace_s": LOG_GRACE_S}))
+                time.sleep(LOG_GRACE_S)
             return (result := "no direct 22/tcp")
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
         if host in bad:
