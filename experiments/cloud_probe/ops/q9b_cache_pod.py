@@ -153,7 +153,7 @@ def run_live(a) -> str:
     check_authority()
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
     body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": cuda},
-            "image": cw.IMAGE, "disk": 60, "ports": ["22/tcp"], "startSsh": True}
+            "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
