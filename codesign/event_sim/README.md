@@ -43,10 +43,16 @@ Open the `*.sim_tick.json` in <https://ui.perfetto.dev>. It contains tokens
 Tick's four-token simulation ends at token 3, so its final window is
 `TOKEN_BEG` to `TOKEN_END`, **not an invented next token period**.
 
-When `--capture` is supplied, the verifier's `trace/<case>.json` adds
-SIM-TICK versus MEAS-PHYS overlays for complete windows 1 and 2, with each
-source in a separate process and its own timestamp origin. Captures never
-feed simulation scheduling. Supported frozen adapters are
+When `--capture` is supplied, the exporter **requires a completed physical
+run receipt, `strict.json` PASS, matching freeze ROM SHA / PI mode, and all
+expected cases** before accepting the verifier's `trace/<case>.json`.
+Failed/incomplete captures may contain JSON but cannot carry the MEAS-PHYS
+evidence label. Accepted captures add SIM-TICK versus MEAS-PHYS overlays for
+complete windows 1 and 2, with each source in a separate process and its own
+timestamp origin. The bundle pins receipt and strict-report SHA-256 hashes.
+Captures never feed simulation scheduling. Future callers of the lower-level
+`publish_freeze_runs(captures=...)` must separately verify their own capture
+provenance. Supported frozen adapters are
 `a2_pifast_v1` and `a2_pifast_v2_passend`; add adapters and pinned-input
 tests for future freeze families. No retrospective Perfetto rendering
 converts a post-hoc freeze into an independently pre-registered holdout.

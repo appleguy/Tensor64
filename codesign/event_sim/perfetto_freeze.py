@@ -105,6 +105,57 @@ def _freeze_inputs(name: str):
     return fz, ratio, digest
 
 
+def _verified_capture(fz, directory: Path, pi: str) -> tuple[dict, dict]:
+    """Trust MEAS-PHYS labels only for a completed, strict-PASS, ROM-matched run.
+
+    A trace JSON can exist after a failed or partial capture. The verifier's
+    emitted JSON is not, by itself, proof that physical measurement passed.
+    """
+    receipt_path = directory / "run_receipt.json"
+    strict_path = directory / "strict.json"
+    manifest_path = directory / "manifest.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf8"))
+    # Check receipt first. Failed captures often have trace JSON but no
+    # strict.json; report the real reason instead of a missing-file error.
+    if (receipt.get("status") != "completed"
+            or receipt.get("physical_upload_performed") is not True
+            or receipt.get("physical_measurement_taken") is not True
+            or receipt.get("strict_report") != "strict.json"):
+        raise FreezeTraceError(f"capture is not a completed physical run: {directory}")
+
+    strict = json.loads(strict_path.read_text(encoding="utf8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf8"))
+    if strict.get("passed") is not True or strict.get("errors"):
+        raise FreezeTraceError(f"capture strict verification did not PASS: {directory}")
+    cases = set(fz.CASES)
+    if not cases.issubset(strict.get("cases", {})):
+        raise FreezeTraceError(f"capture strict report missing cases: {directory}")
+    if not cases.issubset(manifest.get("case_ids", ())):
+        raise FreezeTraceError(f"capture manifest missing cases: {directory}")
+
+    rom = receipt.get("rom_sha256")
+    if (not isinstance(rom, str) or len(rom) != 64
+            or not rom.startswith(fz.ROMS[pi][1])
+            or manifest.get("rom_sha256") != rom):
+        raise FreezeTraceError(f"capture ROM does not match {pi} freeze: {directory}")
+    fast = bool((manifest.get("pi_fast") or {}).get("enabled"))
+    if fast != (pi == "fast"):
+        raise FreezeTraceError(f"capture PI mode disagrees with requested {pi}: {directory}")
+
+    measured = {}
+    for case in fz.CASES:
+        measured[case] = json.loads(
+            (directory / "trace" / f"{case}.json").read_text(encoding="utf8")
+        )
+    provenance = {
+        "capture_rom_sha256": rom,
+        "capture_receipt_sha256": hashlib.sha256(receipt_path.read_bytes()).hexdigest(),
+        "capture_strict_sha256": hashlib.sha256(strict_path.read_bytes()).hexdigest(),
+        "capture_verification": "completed physical run, strict PASS, matching ROM and PI mode",
+    }
+    return measured, provenance
+
+
 def _safe_output(out: Path) -> Path:
     target = out.resolve()
     for protected in _FORBIDDEN:
@@ -176,7 +227,8 @@ class FreezeRun:
 
 def publish_freeze_runs(freeze: str, runs: list[FreezeRun], out: str | Path, *,
                         captures: dict[str, dict] | None = None,
-                        capture_label: str = "capture", capture_pi: str = "fast"
+                        capture_label: str = "capture", capture_pi: str = "fast",
+                        capture_provenance: dict | None = None
                         ) -> list[ExportedTrace]:
     """Default writer for NEW Tick freezes: SIM traces + manifest, overlay if capture supplied.
 
@@ -227,7 +279,8 @@ def publish_freeze_runs(freeze: str, runs: list[FreezeRun], out: str | Path, *,
                     sim_label=f"{freeze} {run.case} {run.pi} token {token}",
                     meas_label=f"{capture_label} {run.case} token {token}",
                 )
-                overlay["metadata"].update({"freeze": freeze, "pi_mode": run.pi})
+                overlay["metadata"].update({"freeze": freeze, "pi_mode": run.pi,
+                                            **(capture_provenance or {})})
                 filename = f"{freeze}.{run.case}.{run.pi}.token{token}.sim_vs_meas.json"
                 docs[filename] = _trace_bytes(overlay)
 
@@ -235,6 +288,7 @@ def publish_freeze_runs(freeze: str, runs: list[FreezeRun], out: str | Path, *,
         "freeze": freeze,
         "source": "SIM-TICK",
         "capture_source": "MEAS-PHYS" if captures is not None else None,
+        "capture_provenance": capture_provenance if captures is not None else None,
         "note": "SIM is a modeled schedule, never physical measured timing.",
         "traces": [
             {"file": name, "bytes": len(content),
@@ -273,11 +327,9 @@ def export_freeze(name: str, out: str | Path, *, capture: str | Path | None = No
     expected = frozen["forecast"]
     pinned_inputs = frozen["input_sha256"]
     capture_dir = Path(capture) if capture is not None else None
-    measured = {}
+    measured, capture_provenance = ({}, None)
     if capture_dir is not None:
-        for case in fz.CASES:
-            path = capture_dir / "trace" / f"{case}.json"
-            measured[case] = json.loads(path.read_text(encoding="utf8"))
+        measured, capture_provenance = _verified_capture(fz, capture_dir, capture_pi)
     # Validate every calibrated source and forecast before writing anything.
     pending = []
     for case, policy in fz.CASES.items():
@@ -305,7 +357,7 @@ def export_freeze(name: str, out: str | Path, *, capture: str | Path | None = No
     return publish_freeze_runs(
         name, pending, dest, captures=measured if capture_dir is not None else None,
         capture_label=capture_dir.name if capture_dir is not None else "capture",
-        capture_pi=capture_pi,
+        capture_pi=capture_pi, capture_provenance=capture_provenance,
     )
 
 

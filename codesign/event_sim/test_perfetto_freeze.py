@@ -87,7 +87,8 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
                      for c in cases},
     }))
     fz = SimpleNamespace(CASES=cases, CROOT=tmp_path, P1=("s1",), P2=("s2",),
-                         OUT=frozen_path)
+                         OUT=frozen_path, ROMS={"fast": ("rom", "aaaa", True),
+                                                "ctrl": ("rom", "bbbb", False)})
     monkeypatch.setattr(pf, "_freeze_inputs", lambda name: (fz, 0.75, "sha"))
     def fake_cal(case, *, capture_root, sessions):
         return SimpleNamespace(case=case, input_paths=[tmp_path / sessions[0]])
@@ -107,6 +108,15 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
            "tid": LANES["PI"], "ts": 11000.0, "dur": 100.0}]}
     for case in fz.CASES:
         (capture / "trace" / (case + ".json")).write_text(json.dumps(measured))
+    receipt = {"status": "completed", "physical_upload_performed": True,
+               "physical_measurement_taken": True, "strict_report": "strict.json",
+               "rom_sha256": "a" * 64}
+    manifest_in = {"rom_sha256": "a" * 64, "case_ids": list(cases),
+                   "pi_fast": {"enabled": True}}
+    strict = {"passed": True, "errors": [], "cases": dict.fromkeys(cases, {})}
+    (capture / "run_receipt.json").write_text(json.dumps(receipt))
+    (capture / "manifest.json").write_text(json.dumps(manifest_in))
+    (capture / "strict.json").write_text(json.dumps(strict))
     out = tmp_path / "out"
     results = pf.export_freeze("a2_pifast_v2_passend", out, capture=capture)
     assert len(results) == 4
@@ -126,6 +136,28 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
     assert len(manifest["traces"]) == 8
     assert {tuple(t["sources"]) for t in manifest["traces"]} == {
         ("SIM-TICK",), ("SIM-TICK", "MEAS-PHYS")}
+    assert manifest["capture_provenance"]["capture_rom_sha256"] == "a" * 64
+    assert both["metadata"]["capture_verification"].startswith("completed physical")
+    receipt["status"] = "failed"
+    (capture / "run_receipt.json").write_text(json.dumps(receipt))
+    with pytest.raises(pf.FreezeTraceError, match="not a completed physical run"):
+        pf.export_freeze("a2_pifast_v2_passend", tmp_path / "failed-cap", capture=capture)
+    assert not (tmp_path / "failed-cap").exists()
+    receipt["status"] = "completed"
+    (capture / "run_receipt.json").write_text(json.dumps(receipt))
+    manifest_in["rom_sha256"] = "b" * 64
+    (capture / "manifest.json").write_text(json.dumps(manifest_in))
+    with pytest.raises(pf.FreezeTraceError, match="ROM does not match"):
+        pf.export_freeze("a2_pifast_v2_passend", tmp_path / "wrong-rom", capture=capture)
+    assert not (tmp_path / "wrong-rom").exists()
+    manifest_in["rom_sha256"] = "a" * 64
+    manifest_in["pi_fast"]["enabled"] = False
+    (capture / "manifest.json").write_text(json.dumps(manifest_in))
+    with pytest.raises(pf.FreezeTraceError, match="PI mode disagrees"):
+        pf.export_freeze("a2_pifast_v2_passend", tmp_path / "wrong-pi", capture=capture)
+    assert not (tmp_path / "wrong-pi").exists()
+    manifest_in["pi_fast"]["enabled"] = True
+    (capture / "manifest.json").write_text(json.dumps(manifest_in))
     freeze = json.loads(frozen_path.read_text())
     freeze["forecast"]["p5_steady"]["ctrl"]["wall_ms_per_token"] = 11.0
     frozen_path.write_text(json.dumps(freeze))
@@ -215,6 +247,29 @@ def test_future_freeze_scripts_must_call_default_publisher():
                         or getattr(node.func, "attr", None) == "publish_freeze_runs")
                    for node in ast.walk(tree)), f"new freeze must publish Perfetto SIM by default: {script}"
 
+
+
+
+@pytest.mark.skipif(
+    not Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/"
+             "20261022T222735Z_a2f_r1/run_receipt.json").exists()
+    or not Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/"
+                "20261024T064738Z_a2f_r3b/run_receipt.json").exists(),
+    reason="private A2 fast-PI completed and failed capture receipts not mounted",
+)
+def test_real_failed_a2_capture_cannot_be_labelled_meas_phys():
+    root = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures")
+    fz, _, _ = pf._freeze_inputs("a2_pifast_v2_passend")
+    bad = root / "20261024T064738Z_a2f_r3b"
+    assert (bad / "trace" / "p5_steady.json").is_file()
+    with pytest.raises(pf.FreezeTraceError, match="not a completed physical run"):
+        pf._verified_capture(fz, bad, "fast")
+    good = root / "20261022T222735Z_a2f_r1"
+    measured, provenance = pf._verified_capture(fz, good, "fast")
+    assert set(fz.CASES) <= set(measured)
+    assert provenance["capture_rom_sha256"].startswith("accaf187")
+    with pytest.raises(pf.FreezeTraceError, match="ROM does not match"):
+        pf._verified_capture(fz, good, "ctrl")
 
 @pytest.mark.skipif(
     not pf.RATE_FILE.exists()
