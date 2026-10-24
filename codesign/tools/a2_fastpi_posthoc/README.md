@@ -11,3 +11,4 @@ Run the SIM ones from the repo root with `PYTHONPATH=.` (needs simpy; Private ca
 - `stage_cost_fast_vs_ctrl.py CASE INDEX.jsonl [POS]`: per-stage summed span in one token period, a2f minus a2c. Result: the ~3 ms is spread over CPU stages (ASOFT +1.3 ms largest). Spans enclose waits; read sign/size only.
 - `pi_issue_windows.py CASE CAPTURE...`: PI_ISSUE events inside the M8 (last PASS_END to TOKEN_END) and M1 (group-boundary PASS_END to FENCE_BEG) windows.
 Findings: `docs/research_notes/2026-10-24_tick_hook_order_audit_v1.md`.
+- `stage_vs_pi_overlap.py CASE INDEX.jsonl [STAGE...]` (2026-10-24): matched-pair (round, stage, ordinal) fast-minus-control stage duration against the share of the fast instance with a weight PI load in flight. Result: ~85% of the softmax gap exists with the PI idle, so contention is refuted as the main cause. Note `2026-10-24_fastpi_bias_layout_vs_contention_v1.md`.
