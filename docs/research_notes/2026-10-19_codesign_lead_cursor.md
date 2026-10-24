@@ -113,3 +113,5 @@ Owner asked why I forgot the ChatGPT threads: I answered from the driver log sta
 
 ## UPDATE 10-24 ~12:4x PDT: A47 smoke attempt 1 FAILED (my bug)
 mac-lead ran the smoke 11:49-11:51 (queue drained 11:48): rc=1, TypeError t64_cache_hf.py:64 MPS tensor to float64. Fixed fc56c392 (projection runs on CPU float64 when device is mps; regression test; 81 tests pass). Rerun requested from mac-lead by peer mail (same command, same chunk-dir); trigger = its finish mail -> read smoke.log + meta.verify + tok/s -> mail t64-training. Mamba-2 reference-scan speed still unknown (mamba_ssm/causal_conv1d fall back to slow PyTorch). Also: prereg draft docs/research_notes/2026-10-24_q16_trial_prereg_draft_v1.md (bd773129, NOT frozen).
+
+BLOCKER 10-24 ~12:0x PDT (mac-lead mail 11:55): owner paused distillation experiments (relayed via t64-training); mac-lead cancelled the smoke rerun. Trigger: "resume" from t64-training -> mac-lead reruns the same command (fix fc56c392) -> finish mail -> I judge and mail t64-training. I do not ask for resume myself. Pre-registration drafting and review are not experiments and continue.
