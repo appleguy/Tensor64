@@ -36,6 +36,7 @@ IDENTITY_LOG = STATE / "q16_train_smoke_identity.jsonl"
 CAP_TOTAL = 6.0
 PRICE_CEIL = 1.00
 POD_HOURS = 3.0
+SSH_WAIT_S = int(os.environ.get("T64_SSH_WAIT_S", 480))  # 10-24: 150 s deleted a fresh pod still pulling its image (ledger 0e2922d7 follow-up)
 MIN_GB = 24
 MIN_CUDA = (12, 8)
 IMAGE = "runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404"
@@ -240,12 +241,12 @@ def dry_run(tokenizer: str | None = None) -> dict:
     return output
 
 
-def add_spend(usd: float, gpu: str, card_index: int, path: Path = SPEND) -> None:
+def add_spend(usd: float, gpu: str, card_index: int, path: Path = SPEND, ok: bool = False) -> None:
     record = load_spend(path)
     record["total_usd"] = round(float(record.get("total_usd", 0)) + usd, 4)
     record.setdefault("used_gpu_ids", []).append(gpu)
     record.setdefault("runs", []).append({"ts": time.strftime("%FT%T%z"), "gpu_id": gpu,
-                                             "card_index": card_index, "usd": round(usd, 4)})
+                                             "card_index": card_index, "usd": round(usd, 4), "ok": ok})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=2) + "\n")
 
@@ -273,9 +274,9 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
     check_authority()
     record = load_spend()
     used = set(record.get("used_gpu_ids", []))
-    if any(int(r.get("card_index", 0)) == card_index for r in record.get("runs", [])):
+    if any(int(r.get("card_index", 0)) == card_index and r.get("ok") for r in record.get("runs", [])):
         raise RuntimeError(f"card-index {card_index} already recorded")
-    if card_index == 2 and not any(int(r.get("card_index", 0)) == 1 for r in record.get("runs", [])):
+    if card_index == 2 and not any(int(r.get("card_index", 0)) == 1 and r.get("ok") for r in record.get("runs", [])):
         raise RuntimeError("card-index 1 must run before card-index 2")
     bundle, code_sums = build_bundle()
     data_files, tok = build_data_manifest(tokenizer)
@@ -307,7 +308,7 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
                                 "gpu": gpu, "usd_per_h": price, "tool": "q16_train_smoke_pod.py"}) + "\n")
         pod = {}
         host = port = None
-        ssh_deadline = min(start + cw.SSH_WAIT_S, start + POD_HOURS * 3600)
+        ssh_deadline = min(start + SSH_WAIT_S, start + POD_HOURS * 3600)
         while time.time() < ssh_deadline:
             status, pod = api.pod(pod_id)
             direct = (pod.get("ssh") or {}).get("direct") if status == 200 else None
@@ -401,7 +402,7 @@ def run_live(card_index: int, api=None, tokenizer: str | None = None) -> dict:
             deleted = False
             report["delete_error"] = repr(exc)
         try:
-            add_spend(billed, gpu, card_index)
+            add_spend(billed, gpu, card_index, ok=outcome == "completed")
         except Exception as exc:
             report["spend_log_error"] = repr(exc)
         try:

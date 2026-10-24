@@ -39,7 +39,7 @@ class PodDriverTests(unittest.TestCase):
     def test_live_precreate_refuses_reusing_card_model(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            record = {"total_usd": 0, "used_gpu_ids": ["cardA"], "runs": [{"card_index": 1, "gpu_id": "cardA"}]}
+            record = {"total_usd": 0, "used_gpu_ids": ["cardA"], "runs": [{"card_index": 1, "gpu_id": "cardA", "ok": True}]}
             class FakeApi:
                 created = False
                 def catalog(self):
