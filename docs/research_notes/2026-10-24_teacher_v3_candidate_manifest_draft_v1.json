@@ -1,0 +1,686 @@
+{
+  "schema_version": 1,
+  "title": "Tensor64 v3 teacher candidate manifest draft v1",
+  "retrieved_at": "2026-10-24T13:13:00-07:00",
+  "method": {
+    "metadata_source": "Hugging Face model info API at main, recording the returned full commit SHA and fetch timestamp",
+    "pinned_files": "README.md, config.json, and tokenizer.json/tokenizer.model fetched at the returned SHA",
+    "tree_source": "Hugging Face recursive tree API queried at the pinned SHA; safetensors sizes are API tree values",
+    "weight_downloads": false,
+    "tokenizer_hash_scope": "Only the selected tokenizer.json or tokenizer.model file is hashed; config.json is hashed separately as requested."
+  },
+  "candidates": [
+    {
+      "hf_id": "Qwen/Qwen3.5-35B-A3B-Base",
+      "revision": {
+        "ref": "main",
+        "sha": "0f0813072d2358973511097385626f21fcb6d422",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-02-24T09:42:42.000Z",
+      "lastModified": "2026-04-23T11:21:45.000Z",
+      "license": {
+        "id": "apache-2.0",
+        "name": "MISSING",
+        "uri": "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/blob/main/LICENSE",
+        "card_link": "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/blob/main/LICENSE",
+        "license_file_url": "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/LICENSE"
+      },
+      "stage": "base",
+      "stage_evidence": "The card calls this a pre-trained-only model and lists Training Stage: Pre-training.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "qwen3_5_moe",
+        "architectures": [
+          "Qwen3_5MoeForConditionalGeneration"
+        ],
+        "description_from_card": "Hybrid architecture: Gated Delta Networks combined with sparse Mixture-of-Experts."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "35B",
+        "active": "3B",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card states 35B total and 3B activated."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927"
+      },
+      "config_json_sha256": "5e4d7f74fec2f360eb9cfbfcd6ec0c4c76e684d3a11caaed259d9fd9bfbc7944",
+      "safetensors_files": [
+        {
+          "name": "model.safetensors-00001-of-00014.safetensors",
+          "size_bytes": 5368709808
+        },
+        {
+          "name": "model.safetensors-00002-of-00014.safetensors",
+          "size_bytes": 5368709808
+        },
+        {
+          "name": "model.safetensors-00003-of-00014.safetensors",
+          "size_bytes": 5368709808
+        },
+        {
+          "name": "model.safetensors-00004-of-00014.safetensors",
+          "size_bytes": 5368709816
+        },
+        {
+          "name": "model.safetensors-00005-of-00014.safetensors",
+          "size_bytes": 5368709816
+        },
+        {
+          "name": "model.safetensors-00006-of-00014.safetensors",
+          "size_bytes": 5368709816
+        },
+        {
+          "name": "model.safetensors-00007-of-00014.safetensors",
+          "size_bytes": 5368709816
+        },
+        {
+          "name": "model.safetensors-00008-of-00014.safetensors",
+          "size_bytes": 5368709816
+        },
+        {
+          "name": "model.safetensors-00009-of-00014.safetensors",
+          "size_bytes": 5255463928
+        },
+        {
+          "name": "model.safetensors-00010-of-00014.safetensors",
+          "size_bytes": 5368710456
+        },
+        {
+          "name": "model.safetensors-00011-of-00014.safetensors",
+          "size_bytes": 5368710464
+        },
+        {
+          "name": "model.safetensors-00012-of-00014.safetensors",
+          "size_bytes": 5368710464
+        },
+        {
+          "name": "model.safetensors-00013-of-00014.safetensors",
+          "size_bytes": 5367839480
+        },
+        {
+          "name": "model.safetensors-00014-of-00014.safetensors",
+          "size_bytes": 2224764664
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [],
+      "quantization_note": "No GGUF/quant files or linked GGUF/quant repository listed in the pinned card/tree.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-35B-A3B-Base"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-35B-A3B-Base",
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/README.md",
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/LICENSE"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-35B-A3B-Base",
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/README.md",
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-35B-A3B-Base/tree/0f0813072d2358973511097385626f21fcb6d422?recursive=true&expand=true",
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-35B-A3B-Base/tree/0f0813072d2358973511097385626f21fcb6d422?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/resolve/0f0813072d2358973511097385626f21fcb6d422/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+      "revision": {
+        "ref": "main",
+        "sha": "434456c9a6753f29d24e23c95d622aaf17111b3b",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-08-05T22:50:37.000Z",
+      "lastModified": "2026-08-11T11:52:10.000Z",
+      "license": {
+        "id": "other",
+        "name": "openmdw-1.1",
+        "uri": "https://openmdw.ai/license/1-1/",
+        "card_link": "https://openmdw.ai/license/1-1/",
+        "license_file_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/LICENSE"
+      },
+      "stage": "base",
+      "stage_evidence": "The card calls this the base (pre-trained) checkpoint and says no SFT, RL, or distillation was applied.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "nemotron_h",
+        "architectures": [
+          "NemotronHForCausalLM"
+        ],
+        "description_from_card": "Mamba2-Transformer Hybrid Mixture of Experts (MoE) with Multi-Token Prediction (MTP) layers."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "30B",
+        "active": "3B",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card states 30B total and 3B active."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      },
+      "config_json_sha256": "a3827a0f5e311547b40943dc081e3ff2f8a277466e8c1a3df2291e8db8a7617c",
+      "safetensors_files": [
+        {
+          "name": "model-00001-of-00014.safetensors",
+          "size_bytes": 4991210024
+        },
+        {
+          "name": "model-00002-of-00014.safetensors",
+          "size_bytes": 4992601016
+        },
+        {
+          "name": "model-00003-of-00014.safetensors",
+          "size_bytes": 4992601368
+        },
+        {
+          "name": "model-00004-of-00014.safetensors",
+          "size_bytes": 4995692800
+        },
+        {
+          "name": "model-00005-of-00014.safetensors",
+          "size_bytes": 4980553832
+        },
+        {
+          "name": "model-00006-of-00014.safetensors",
+          "size_bytes": 4989423536
+        },
+        {
+          "name": "model-00007-of-00014.safetensors",
+          "size_bytes": 4992601488
+        },
+        {
+          "name": "model-00008-of-00014.safetensors",
+          "size_bytes": 4992601520
+        },
+        {
+          "name": "model-00009-of-00014.safetensors",
+          "size_bytes": 4995692800
+        },
+        {
+          "name": "model-00010-of-00014.safetensors",
+          "size_bytes": 4992601520
+        },
+        {
+          "name": "model-00011-of-00014.safetensors",
+          "size_bytes": 4995692800
+        },
+        {
+          "name": "model-00012-of-00014.safetensors",
+          "size_bytes": 4995692816
+        },
+        {
+          "name": "model-00013-of-00014.safetensors",
+          "size_bytes": 3249723504
+        },
+        {
+          "name": "model-00014-of-00014.safetensors",
+          "size_bytes": 2670685240
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [
+        {
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+          "format": "NVFP4",
+          "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4",
+          "listed_as": "optimized inference model repository"
+        }
+      ],
+      "quantization_note": "The card links an official NVFP4 optimized-inference model repository.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/README.md",
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/LICENSE"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/README.md",
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/tree/434456c9a6753f29d24e23c95d622aaf17111b3b?recursive=true&expand=true",
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/tree/434456c9a6753f29d24e23c95d622aaf17111b3b?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/resolve/434456c9a6753f29d24e23c95d622aaf17111b3b/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "google/gemma-4-26B-A4B",
+      "revision": {
+        "ref": "main",
+        "sha": "24548b62aa021d562695c04aaf7758a1ea47990b",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-03-12T00:38:03.000Z",
+      "lastModified": "2026-07-15T16:41:43.000Z",
+      "license": {
+        "id": "apache-2.0",
+        "name": "MISSING",
+        "uri": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "card_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "license_file_url": "MISSING"
+      },
+      "stage": "base",
+      "stage_evidence": "The paired -it repository's API cardData.base_model points to this repository; the card describes the family as having pre-trained and instruction-tuned variants.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "gemma4",
+        "architectures": [
+          "Gemma4ForConditionalGeneration"
+        ],
+        "description_from_card": "26B A4B Mixture-of-Experts model; Gemma 4 card describes hybrid sliding-window and full attention."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "25.2B",
+        "active": "3.8B",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card's 26B A4B MoE table states 25.2B total and 3.8B active."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6"
+      },
+      "config_json_sha256": "0364256c5de7863a22b5dd666043d542d42b681c02fd83eb67dc7b483d859e96",
+      "safetensors_files": [
+        {
+          "name": "model-00001-of-00002.safetensors",
+          "size_bytes": 49907246508
+        },
+        {
+          "name": "model-00002-of-00002.safetensors",
+          "size_bytes": 1704763408
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [],
+      "quantization_note": "No GGUF/quant files or linked GGUF/quant repository listed in the pinned card/tree.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B",
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/README.md"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B",
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/README.md",
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/config.json",
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B/tree/24548b62aa021d562695c04aaf7758a1ea47990b?recursive=true&expand=true",
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B/tree/24548b62aa021d562695c04aaf7758a1ea47990b?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/google/gemma-4-26B-A4B/resolve/24548b62aa021d562695c04aaf7758a1ea47990b/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "google/gemma-4-26B-A4B-it",
+      "revision": {
+        "ref": "main",
+        "sha": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-03-11T21:25:57.000Z",
+      "lastModified": "2026-07-20T16:42:12.000Z",
+      "license": {
+        "id": "apache-2.0",
+        "name": "MISSING",
+        "uri": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "card_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "license_file_url": "MISSING"
+      },
+      "stage": "it",
+      "stage_evidence": "The repo is the -it variant; its API cardData.base_model points to google/gemma-4-26B-A4B and its tags identify a fine-tune.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "gemma4",
+        "architectures": [
+          "Gemma4ForConditionalGeneration"
+        ],
+        "description_from_card": "26B A4B Mixture-of-Experts model; Gemma 4 card describes hybrid sliding-window and full attention."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "25.2B",
+        "active": "3.8B",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card's 26B A4B MoE table states 25.2B total and 3.8B active."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+      },
+      "config_json_sha256": "ed0c1eb3633de771906e9ba004a44cc5635bcc06ee2062077c3d2e88a50707d3",
+      "safetensors_files": [
+        {
+          "name": "model-00001-of-00002.safetensors",
+          "size_bytes": 49907246508
+        },
+        {
+          "name": "model-00002-of-00002.safetensors",
+          "size_bytes": 1704763408
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [],
+      "quantization_note": "No GGUF/quant files or linked GGUF/quant repository listed in the pinned card/tree.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/README.md"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/README.md",
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52?recursive=true&expand=true",
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/4d7ae4984b7db7de8f8457170b3f1a419ee76d52/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "LiquidAI/LFM2.5-8B-A1B-Base",
+      "revision": {
+        "ref": "main",
+        "sha": "6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-05-28T10:01:08.000Z",
+      "lastModified": "2026-05-28T20:22:31.000Z",
+      "license": {
+        "id": "other",
+        "name": "lfm1.0",
+        "uri": "MISSING",
+        "card_link": "LICENSE",
+        "license_file_url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/LICENSE"
+      },
+      "stage": "base",
+      "stage_evidence": "The card lists this as a pre-trained base model for fine-tuning.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "lfm2_moe",
+        "architectures": [
+          "Lfm2MoeForCausalLM"
+        ],
+        "description_from_card": "Hybrid LFM2.5 architecture; card lists 24 layers (18 double-gated LIV conv + 6 GQA)."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "8.3B",
+        "active": "1.5B",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card states 8.3B total and 1.5B active."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689"
+      },
+      "config_json_sha256": "95073c73f8c3e2ff746a562cf5953059859db53620ebfe6f575430f6567e5aa3",
+      "safetensors_files": [
+        {
+          "name": "model.safetensors",
+          "size_bytes": 16936006912
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [
+        {
+          "name": "LFM2.5-8B-A1B-GGUF",
+          "format": "GGUF",
+          "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF",
+          "listed_as": "quantized format for llama.cpp and compatible tools"
+        }
+      ],
+      "quantization_note": "The card links an official GGUF repository.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/LiquidAI/LFM2.5-8B-A1B-Base"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/LiquidAI/LFM2.5-8B-A1B-Base",
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/README.md",
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/LICENSE"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/LiquidAI/LFM2.5-8B-A1B-Base",
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/README.md",
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/LiquidAI/LFM2.5-8B-A1B-Base/tree/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8?recursive=true&expand=true",
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/LiquidAI/LFM2.5-8B-A1B-Base/tree/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/resolve/6cfb83b04b0f0f12a64cb38ab553275d3ffe95d8/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "allenai/Olmo-Hybrid-7B",
+      "revision": {
+        "ref": "main",
+        "sha": "4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-01-28T00:33:58.000Z",
+      "lastModified": "2026-05-26T22:25:27.000Z",
+      "license": {
+        "id": "apache-2.0",
+        "name": "MISSING",
+        "uri": "MISSING",
+        "card_link": "MISSING",
+        "license_file_url": "MISSING"
+      },
+      "stage": "base",
+      "stage_evidence": "The card's stage table lists Olmo-Hybrid-7B under Base Model for both Hybrid Think and Hybrid Instruct variants.",
+      "stage_caveat": "MISSING",
+      "architecture": {
+        "model_type": "olmo_hybrid",
+        "architectures": [
+          "OlmoHybridForCausalLM"
+        ],
+        "description_from_card": "Hybrid RNN; card says 75% of layers use gated DeltaNet heads and the remaining 25% use multihead attention."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "MISSING",
+        "active": "MISSING",
+        "nominal_size_label": "7B (model-card title; not an exact parameter tally)",
+        "evidence": "The card title says Olmo Hybrid (7B); no explicit total/active parameter tally is provided."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "73fd5254624f39a88e3faac6a8e11300fc3c735ed37880d4f4f08db898eaecca"
+      },
+      "config_json_sha256": "00bdf5c713c1be5c10498de8e248b6a47e132e0c3636b1c7015b4dc55ebe568e",
+      "safetensors_files": [
+        {
+          "name": "model.safetensors",
+          "size_bytes": 14861802680
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [],
+      "quantization_note": "The card gives an 8-bit bitsandbytes loading example, but lists no separate quantized model repository or quant file.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/allenai/Olmo-Hybrid-7B"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/allenai/Olmo-Hybrid-7B",
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/README.md"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/allenai/Olmo-Hybrid-7B",
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/README.md",
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/allenai/Olmo-Hybrid-7B/tree/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf?recursive=true&expand=true",
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/allenai/Olmo-Hybrid-7B/tree/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/allenai/Olmo-Hybrid-7B/resolve/4f1cc566f9fdf3ce68da2ab6a788a83d89896dcf/README.md"
+        ]
+      }
+    },
+    {
+      "hf_id": "Qwen/Qwen3.5-9B-Base",
+      "revision": {
+        "ref": "main",
+        "sha": "68c46c4b3498877f3ef123c856ecfde50c39f404",
+        "fetched_at": "2026-10-24T13:13:00-07:00"
+      },
+      "createdAt": "2026-02-26T16:20:10.000Z",
+      "lastModified": "2026-04-23T12:04:39.000Z",
+      "license": {
+        "id": "apache-2.0",
+        "name": "MISSING",
+        "uri": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+        "card_link": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/main/LICENSE",
+        "license_file_url": "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/LICENSE"
+      },
+      "stage": "base",
+      "stage_evidence": "The card calls this a pre-trained-only model.",
+      "stage_caveat": "The repository note calls this pre-trained-only, while the Model Overview lists Training Stage: Pre-training & Post-training; stage is labeled base from the -Base repository and the pre-trained-only note.",
+      "architecture": {
+        "model_type": "qwen3_5",
+        "architectures": [
+          "Qwen3_5ForConditionalGeneration"
+        ],
+        "description_from_card": "Causal language model with vision encoder; card gives 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) layout."
+      },
+      "parameter_counts_as_stated_by_card": {
+        "total": "9B",
+        "active": "MISSING",
+        "nominal_size_label": "MISSING",
+        "evidence": "The card states Number of Parameters: 9B; it does not state active parameters."
+      },
+      "tokenizer": {
+        "file": "tokenizer.json",
+        "sha256": "fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927"
+      },
+      "config_json_sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05",
+      "safetensors_files": [
+        {
+          "name": "model.safetensors-00001-of-00004.safetensors",
+          "size_bytes": 5276436216
+        },
+        {
+          "name": "model.safetensors-00002-of-00004.safetensors",
+          "size_bytes": 5335161576
+        },
+        {
+          "name": "model.safetensors-00003-of-00004.safetensors",
+          "size_bytes": 5368717376
+        },
+        {
+          "name": "model.safetensors-00004-of-00004.safetensors",
+          "size_bytes": 3325995704
+        }
+      ],
+      "quant_files_in_this_repo_tree": [],
+      "official_quant_artifacts_linked_in_card": [],
+      "quantization_note": "No GGUF/quant files or linked GGUF/quant repository listed in the pinned card/tree.",
+      "source_urls": {
+        "identity_revision_createdAt_lastModified": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-9B-Base"
+        ],
+        "license": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-9B-Base",
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/README.md",
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/LICENSE"
+        ],
+        "stage_architecture_and_parameter_claims": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-9B-Base",
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/README.md",
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/config.json"
+        ],
+        "tokenizer_filename_and_sha256": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-9B-Base/tree/68c46c4b3498877f3ef123c856ecfde50c39f404?recursive=true&expand=true",
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/tokenizer.json"
+        ],
+        "config_json_sha256": [
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/config.json"
+        ],
+        "safetensors_sizes_and_repo_quant_files": [
+          "https://huggingface.co/api/models/Qwen/Qwen3.5-9B-Base/tree/68c46c4b3498877f3ef123c856ecfde50c39f404?recursive=true&expand=true"
+        ],
+        "official_quant_artifacts": [
+          "https://huggingface.co/Qwen/Qwen3.5-9B-Base/resolve/68c46c4b3498877f3ef123c856ecfde50c39f404/README.md"
+        ]
+      }
+    }
+  ],
+  "history_checks": [
+    {
+      "hf_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+      "requested_prefix": "434456c9…",
+      "exists_in_main_commit_history": true,
+      "matching_full_sha": "434456c9a6753f29d24e23c95d622aaf17111b3b",
+      "returned_commit_records": 7,
+      "checked_at": "2026-10-24T13:15:54-07:00",
+      "source_url": "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16/commits/main?limit=1000"
+    }
+  ]
+}
