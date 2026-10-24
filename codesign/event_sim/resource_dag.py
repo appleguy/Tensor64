@@ -244,7 +244,7 @@ def chrome_trace(schedule: Schedule, ticks_per_second: int,
     for span in schedule.spans:
         for resource in span.resources:
             events.append({
-                "name": span.name, "cat": "SIM-UNVALIDATED", "ph": "X",
+                "name": span.name, "cat": schedule.evidence, "ph": "X",
                 "pid": 1, "tid": tracks.index(resource) + 1,
                 "ts": span.start * 1_000_000 / ticks_per_second,
                 "dur": (span.end-span.start) * 1_000_000 / ticks_per_second,
