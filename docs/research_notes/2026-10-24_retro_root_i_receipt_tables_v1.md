@@ -64,3 +64,13 @@ retro_screen_v2.py (agy-written) only reformatted rows and added MinHash sigs th
 | super-mario-64-official-players-guide | 9 | 8 | 8 |
 
 Locked-eval for root_i was re-run by calling the Rust binary directly (no Python wrapper); same result, 0 hits.
+
+## Go replication of the Python screen step (experiments/t64_quality/go/cleancheck)
+retro_screen_v2.py clean_text = CRLF/CR->LF + NFC + strip. Go (no NFC) applied to the raw inputs and compared with every root_i row's text:
+| source | root_i rows | text identical to Go clean | differ |
+| --- | --- | --- | --- |
+| gamefaqs | 45,271 | 45,268 | 3 (NFC-only candidates) |
+| textfiles | 48,953 | 48,953 | 0 |
+| strategywiki | 33,788 | 33,788 | 0 |
+| datacrystal | 1,607 | 1,607 | 0 |
+So 129,616 of 129,619 rows (99.998%) are reproduced by a Go step; the 562 IA rows come from different inputs and were not compared. The Python MinHash sig is recomputed by Rust pass A. No document selection depended on the Python step (0 screen rejects).
