@@ -413,3 +413,10 @@ Owner asked why no new goal (answered: I filed the console ticket as t64-lead's;
 - A2 fast-PI n=3 scored (33d8be70): v1 p5 +10.42 ms FAIL reproduces, hold PASS; v2 pass_end check -2.76 PASS; verifier bug fixed 6e2313ba; a2f_r3/r3b re-verified offline; a2c_r3 captured strict PASS. New: fast ROM ~3 ms/token slower than Tick v2 (hypothesis: per-load DOM1 cost).
 - Owner asks A37/A38: Perfetto SIM-vs-MEAS export e96e6f39 and CP-SAT SIM-CPSAT 59571b46 (reproduces Tick 933.347 ms; baseline PI-bound; ring depth no headroom); Private-concept restriction dropped for Tensor64 AI-service use. Goal replaced (849 chars).
 - Next: hook-order audit M1-M8 verification (zd 20261023-232037-07ad), CP-SAT v2.
+
+## 2026-10-24 00:4x PDT (restart after handoff 9; goal kept)
+- Goal review: KEEP. Proofs 1-2 already met (33d8be70, e96e6f39, 59571b46); proof 3 (hook-order audit) was the only open item and is my own action, no clock/agent gate.
+- Hook-order audit zd 20261023-232037-07ad: re-read x5v6_main.c, x5v6_overlap.h, x5v6_sd_stage_gate.h, x5v6_ring_sched.h, x5v6_chain.h vs resim.py. All 8 (M1-M8) hold. Applied as default-off `TokenSim(rom_order=...)` (92ae9598), 23 synthetic tests, mutation-checked (options as no-ops -> 10 assertions fail); 136 event_sim tests pass, freezes replay to the digit (A2 v1 895.099/-41.046, v2 881.920/-54.226). Draft patch not used (single flag, never run).
+- Post-hoc A2 fast PI (no refit): M1/M8 0.000 ms; M6 +0.235 ms hold-fast; others sched-only. ~3 ms bias is not call order, not per-DMA PI cost (span ratio 0.76418 vs 0.76406), spread over CPU stages (ASOFT +1.3 ms). Physical windows: M8 window had PI_ISSUE in 2/3 a2f tokens (+13.8, +32.3 ms after PASS_END); M1 windows 0/12.
+- Records: note 2026-10-24_tick_hook_order_audit_v1.md, ledger entry, zagent model_fit b776b0e1 (unpushed), scripts in codesign/tools/a2_fastpi_posthoc (ca32eb3d). Cursor compacted 42->38 KB (handoff 9 archived).
+- Next: M1/M8-exercising case and sched case as new pre-registered checks; CPU-stage bias (layout/contention); CP-SAT v2; tell mac-lead about tick-cpsat env.
