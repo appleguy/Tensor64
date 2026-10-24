@@ -68,3 +68,23 @@ Calibrate each stage with opt-in `LIFE_PIPELINE_PROFILE=1` per tile or band, dis
 ## Coordination / integration
 
 Send the commit SHA and independent checkout path to `t64-codesign` via Claude Herdr. The lead can review and cherry-pick if appropriate. Avoid editing active `codesign/event_sim/cpsat_schedule.py`; generic improvements can be accepted without rebasing any frozen token data. If the lead has already built a similar DAG, prefer deduplication or port only the tests, API design and evidence protections.
+
+## Physical evidence reader extension (2026-10-24, independent commit)
+
+The optional `codesign.event_sim.life_physical_profile` module ingests a *physical* Neural Life SC64 capture folder without altering `engine.Machine` or Sum. Given the original `usb_log.txt`, `result.json`, `meta.json`, it verifies raw-log SHA-256, successful parked hardware session, SCv2 identity, tile/cell geometry, and absence of guest errors before emitting `physical_windows.json`. It can also compare two same-geometry physically recorded arms with `--against` and emit a separate `physical_pair.json`. These outputs use **MEASURED-PHYS-USB** for original hardware stage windows but *never* claim the generic task simulator has been calibrated.
+
+Checks on actual captured logs (the tests skip if their private archive is not mounted):
+
+- V27 at 512x240 internal / 512x480i output: median per-tile CPU submit **2,117**, overlapping CPU preparation **13,410**, post-preparation join+cache handling **893**, scatter **5,135** Count ticks. Aggregate **21,555** ticks/tile × 24 tiles per display iteration = **517,320** Count ticks, **96.44%** of independent physical fine-stage median **536,410**. The **19,090-tick residual** is *not* proof of idle RSP cycles. RSP compute, SP DMA and actual sync wait remain unidentifiable from these windows.
+- V28 sparse-afterglow real hardware: 8.0833 → 14.6722 display iterations/sec (+81.51%, ABBA control/optimized means); macro bucket 3.657M → 1.287M Count ticks/display, afterglow CPU stage ~7.33M → ~0.41M per model update. The active set is approximately 3,100 out of 122,880 pixels.
+- V29 four-neuron contiguous INT8 loads: 14.6677 → 15.0541 display iterations/sec (+2.6345%, ABBA means), macro bucket 1.288M → 1.218M ticks/display, neural/chemistry ~3.121M → ~2.909M ticks/model update. Two original-N64 512x240 RSP generations independently pass exact oracle but no physical 32x32 recurrent chemistry hash comparison has yet been run.
+
+CLI:
+
+```sh
+python -m codesign.event_sim.life_physical_profile \
+  --capture /path/to/measured/life-v29-archive \
+  --arm 1_control --against 2_group4 --out /tmp/unique-physical-report
+```
+
+The CLI refuses to overwrite existing reports, never merges physical timings into the synthetic `resource_dag.py` tasks, and emits explicit unknowns for RSP service and SP DMA occupancy. This is intentional. Next fidelity gates require measured RSP start/finish/DMEM DMA timing plus a held-out host/console scheduling variation; until then task-graph event simulations remain **SIM-UNVALIDATED**. The CPU performance contribution is independently committed on `agent/life-v29-neural-layout` rather than embedded in Tick.
