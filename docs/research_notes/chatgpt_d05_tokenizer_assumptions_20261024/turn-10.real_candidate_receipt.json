@@ -1,0 +1,130 @@
+{
+  "baseline": {
+    "byte_per_token_by_arm": {
+      "fresh8": 2.2146515598323764,
+      "frozen8": 2.291104688503532,
+      "qwen12": 2.4127494081839704,
+      "qwen16": 2.446254071661238
+    },
+    "canonical_bytes": 14269,
+    "document_count": 13,
+    "failures": [],
+    "policy": "greedy_UAX29",
+    "span_count": 82,
+    "token_total_by_arm": {
+      "fresh8": 6443,
+      "frozen8": 6228,
+      "qwen12": 5914,
+      "qwen16": 5833
+    }
+  },
+  "candidate_artifacts": {
+    "fresh8": {
+      "bos_eos_id": 0,
+      "decoder_class": "ByteLevel",
+      "disk_bytes": 231668,
+      "expected_raw_sha_verified": false,
+      "merge_count": 7934,
+      "merge_string_to_pair_representation_converted": true,
+      "normalizer_class": "NFC",
+      "on_disk_sha256": "349c13e4a1e43d990416b5051eb938fc84954ea8cc4eb7687b04485e780904cc",
+      "pad_id": 1,
+      "parsed_json_equivalent": false,
+      "pretokenizer_class": "Sequence",
+      "serialized_byte_identical": false,
+      "serialized_sha256": "052faa544508e60123844f04d5140bd22008fc6ac0ec1e548c57ff7424b44bcb",
+      "source_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/tokenizer_design_v1/t64_qwen_mix_8192.tokenizer.json",
+      "structurally_equal_after_merge_representation_normalization": true,
+      "vocab_size": 8192
+    },
+    "frozen8": {
+      "bos_eos_id": 0,
+      "decoder_class": "ByteLevel",
+      "disk_bytes": 549633,
+      "expected_raw_sha_verified": true,
+      "merge_count": 7934,
+      "merge_string_to_pair_representation_converted": false,
+      "normalizer_class": null,
+      "on_disk_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+      "pad_id": 1,
+      "parsed_json_equivalent": true,
+      "pretokenizer_class": "ByteLevel",
+      "serialized_byte_identical": false,
+      "serialized_sha256": "b2502f96b751569ff4a32fd01faa80f6f48816b4c10f5011d64097adb57ea1e6",
+      "source_path": "/Volumes/NVM/AI Coding Projects/Tensor64/experiments/t64_quality/tokenizer.json",
+      "structurally_equal_after_merge_representation_normalization": true,
+      "vocab_size": 8192
+    },
+    "qwen12": {
+      "bos_eos_id": 0,
+      "decoder_class": "ByteLevel",
+      "disk_bytes": 356826,
+      "expected_raw_sha_verified": false,
+      "merge_count": 12030,
+      "merge_string_to_pair_representation_converted": true,
+      "normalizer_class": "NFC",
+      "on_disk_sha256": "f9dfeb3c0395198d51202312fca78744ac3056cfb138af46036dad471e17ba5e",
+      "pad_id": 1,
+      "parsed_json_equivalent": false,
+      "pretokenizer_class": "Sequence",
+      "serialized_byte_identical": false,
+      "serialized_sha256": "bf92033115076f0b5de73d5ea682fdfecc2daae9f04e1c70136993729c03b757",
+      "source_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/tokenizer_design_v1/t64_qwen_mix_12288.tokenizer.json",
+      "structurally_equal_after_merge_representation_normalization": true,
+      "vocab_size": 12288
+    },
+    "qwen16": {
+      "bos_eos_id": 0,
+      "decoder_class": "ByteLevel",
+      "disk_bytes": 483586,
+      "expected_raw_sha_verified": true,
+      "merge_count": 16126,
+      "merge_string_to_pair_representation_converted": true,
+      "normalizer_class": "NFC",
+      "on_disk_sha256": "69582074375f349f9233cac95cd5f8e554cb6f8c2f5d32c45a26c0efaf17ed8a",
+      "pad_id": 1,
+      "parsed_json_equivalent": false,
+      "pretokenizer_class": "Sequence",
+      "serialized_byte_identical": false,
+      "serialized_sha256": "369dbc6d1c810942dcba0b1e53059d39bf32894eae2eb20b56104cdb8566463b",
+      "source_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_landscape_20261023/tokenizer_design_v1/t64_qwen_mix_16384.tokenizer.json",
+      "structurally_equal_after_merge_representation_normalization": true,
+      "vocab_size": 16384
+    }
+  },
+  "errors": 0,
+  "evidence_class": "REAL_PROJECT_TOKENIZER_JSON_SYNTHETIC_TEXT_CPU_ONLY",
+  "failures": 0,
+  "limitations": [
+    "Real tokenizer files only; synthetic public-literal text, not training/validation corpus",
+    "No model checkpoint or teacher probability, and no answer-quality metric",
+    "The fresh 8K shares the Qwen-derived builder family but is NOT frozen8K",
+    "Qwen 12K and 16K are candidate tokenizer artifacts, not trained student checkpoints",
+    "Byte-per-token numbers are illustrative corpus-specific fragmentation, not a distributional benchmark",
+    "Never infer N64 latency or student KD performance from these CPU results"
+  ],
+  "regex_version": "2026.9.29",
+  "sensitivity": {
+    "byte_per_token_by_arm": {
+      "fresh8": 2.229879668698234,
+      "frozen8": 2.305542090806269,
+      "qwen12": 2.431663258350375,
+      "qwen16": 2.465698980473475
+    },
+    "canonical_bytes": 14269,
+    "document_count": 13,
+    "failures": [],
+    "policy": "semantic_lookback_UAX29",
+    "span_count": 86,
+    "token_total_by_arm": {
+      "fresh8": 6399,
+      "frozen8": 6189,
+      "qwen12": 5868,
+      "qwen16": 5787
+    }
+  },
+  "synthetic_text_document_count": 13,
+  "tests_run": 17,
+  "tokenizer_runtime_version": "0.23.2",
+  "unicode_normalization_version": "16.0.0"
+}
