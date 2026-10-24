@@ -1,0 +1,47 @@
+# Arm pre-registration DRAFT: instruction mix in late pretraining vs base-then-SFT (t64-codesign, 2026-10-24 PDT) - NOT FROZEN, no GPU run authorized
+
+Owner words (12:47 PM): "Is it right to say we need to pretrain and then instruction tune separate stages for this small model?"; selector 1:0x PM: "Instruction mix in late pretraining (Recommended), Mamba2/SSM hybrid arm". Design and CPU work only until a GPU is admitted and the owner lifts the distillation pause (CE-only stages were authorized by the 12:4x selector, A49; this arm is CE-only, no teacher, no KD).
+Reuses the Q16 compact-trunk harness unchanged (`2026-10-24_q16_trial_prereg_freeze_packet_v1.md`, packet 74dd44e8): seeds 1996/1997, exposure in original NFC UTF-8 bytes, exact-once scorer (heldout candidate SHA a151d87a..., plan SHA c1256290..., policy `Q16_BPB_256_CHUNK_RESET_EOS0_BOS_NO_EOS_TARGET_v1`), paired bootstrap by document (10,000 draws, fixed bootstrap seed, strata kept), trunk d_model 512, 8 heads, kv 2, head_dim 64, ctx 256, 5 physical layers, shared FFN 1536. Labels: HOST = checked in the repo on the Mac, ANALYTIC = arithmetic, HYPOTHESIS = my expectation, nothing here is MEAS-PHYS or a GPU measurement. Published-literature claims are deliberately absent: they arrive with d02 (`arms_evidence_v1.md`, ChatGPT thread running) and are amended in as a dated section, with large-model-only evidence labelled.
+
+## Question and what each outcome falsifies
+Does moving instruction/chat data out of a separate assistant-masked SFT stage and into the last fraction of pretraining give a better small model at **equal total bytes and equal instruction bytes**? Falsified if the control (C) is at least as good on the assistant stratum with general-text BPB no worse: then the current separate-stage path stays. Supported if M-late beats C on the assistant stratum without a general-text regression. Instruction bytes are held equal across C and M arms, so the comparison isolates schedule and loss masking, not data quantity.
+
+## Current path (the control, HOST facts)
+`experiments/t64_quality/train_sft_v5_from_base_v1.py` (docstring, principal decision 2026-10-14): init from a pretraining `final.pt` (SHA checked), **fresh AdamW**, SHA-pinned SFT v5 (252,886 dialogues / 270 M positions, persona-free, code-free, screened against 48 locked prompts), **assistant-only loss** (`DocumentMaskedSamplerV2`, labels -100 on user turns), chat format `User: ...\nAssistant: ...`, trailing EOS a target, INT4 fake-quant on from step 0 of SFT (base was QAT'd at the end), lr 3e-4 cosine to 0.1, warmup 100, wd 0.01, clip 1.0, default 2,336 steps (about 1 epoch of real positions).
+
+## Fixed
+- Total exposure per arm-seed B = 200 M original bytes (Q16 stage-1 cap; the pre-declared 800 M extension applies if INCONCLUSIVE at 200 M, same rule as the Q16 packet). Instruction share s = 10% of B = 20 M bytes (about 4.7 M tokens at 4.28 B/token, roughly 4,400 dialogues at SFT v5's mean of about 1,070 positions per dialogue: HOST ratio 270 M positions / 252,886 dialogues; both ANALYTIC conversions use the 16K density and must be re-measured at freeze). One create-only instruction subset with a SHA receipt, identical documents and order in every arm that sees instruction data. 10% is a proposal sized so the stream is non-trivial at 200 M bytes; the current production ratio is not known to me (base token count of the L10 base not checked), so s is a sensitivity follow-up, not swept here.
+- Head and tokenizer: the stage-1 winner of the Q16 head screen; if this arm runs first, A2 (dense tied 16K). The choice is written into the freeze manifest and is the same for every arm.
+- Optimizer/LR family: whatever the Q16 freeze records (stage 0.5 decision); identical across arms, except C's SFT phase, which keeps its own fresh-AdamW cosine as in the production path (that difference IS the thing under test).
+- QAT mode: whatever the compact-trunk manifest states, identical in every phase of every arm (the control's SFT phase also runs QAT as today).
+
+## Arms (4 core, 1 optional; each seed 1996 and 1997 from the start)
+| arm | recipe | purpose |
+|---|---|---|
+| P0 | pretraining stream only, B bytes, no instruction data, no SFT | reference: what the web-style stream alone gives on the assistant stratum |
+| C (control) | (B - s) pretrain, then s of assistant-masked SFT as a separate stage (fresh AdamW, own cosine) | the current base-then-SFT path, scaled to the harness |
+| M-late | same (B - s) pretrain bytes plus the same s instruction bytes, but the instruction stream is interleaved into the final 20% of B (decay window; batches mix pretrain and instruction documents at the ratio that spends exactly s there), one LR schedule, no optimizer reset, assistant-only loss on instruction documents | the owner-selected arm |
+| M-late-full | as M-late but loss on all tokens of instruction documents | isolates loss masking (instruction-augmented pretraining style) |
+| M-uniform (optional) | instruction stream spread uniformly over all of B at share s | only if M-late is INCONCLUSIVE; shows whether placement matters |
+Bytes per update fixed in bytes, as in the Q16 packet (`q16_batch_plan_v1.py`), so arms stay equal regardless of tokenizer density.
+
+## Metrics and gates (upper paired 95% CI on arm minus C; straddle = INCONCLUSIVE; no favourable seed)
+- Primary: bits per byte on the Q16 assistant stratum. Let D = BPB(M-late) - BPB(C) (negative = M-late better), margin delta = 0.010 BPB. ADOPT-MIX if the upper CI of D < -delta (and retention below holds); KEEP-SEQUENTIAL if the lower CI of D > -delta (any benefit is smaller than delta); otherwise INCONCLUSIVE. Thresholds are predeclared tolerances, not power-justified (same convention as the Q16 packet); d08 (paired-seed power) may change them before freeze.
+- Retention (separate gate, must hold for ADOPT): overall BPB and the educational-web, narrative, factual and rare-token strata: upper CI of (M-late - C) <= +0.010 BPB (factual <= +0.015 as in the head screen).
+- Task metrics (Q16 head-screen set): four-choice knowledge and instruction following each regress <= 2.0 points vs C. HYPOTHESIS: at a 12-18 M trunk and 200 M bytes, instruction-following accuracy sits near its floor, so this gate will probably be INCONCLUSIVE by floor effect; the BPB gates carry the decision. State the floor (score of P0) next to every task number.
+- Guards (failure modes, any hit = report as a finding, not a tuning knob): the model emitting `Assistant:` framing in web strata (check web-stratum BPB and a 200-sample format-leak count on pure-web prompts), instruction documents leaking into the heldout or eval sets, loss mask applied to the wrong span (unit test on the sampler: label count equals assistant-token count), stale optimizer state in M arms.
+
+## Dependencies (new work flagged; I write none of it)
+1. Q16 stage 0 deliverables (export root/selected-document receipt, disjointness gate PASS, scorer parity, compact-trunk manifest, admission) - unchanged owners (t64-training, wrx-lead).
+2. **New for this arm (t64-training):** a sampler that interleaves the raw token-only Q16 export (the `--data-dir` raw format has no per-token masks) with masked instruction documents (`DocumentMaskedSamplerV2` labels) on a byte schedule, plus a re-tokenised instruction subset in the 16K vocabulary with a SHA receipt. Neither exists today (HOST: the SFT trainer imports `DocumentMaskedSamplerV2`; the Q16 trainer-support task covers raw token-only export reading only).
+3. t64-data: confirm the instruction source for the subset (SFT v5 pinned manifest is the control's data; S4 `2026-10-17_sft_s4_dataset_receipt_v1.md` is the newer 127,437-dialogue set) and decontamination against the Q16 heldout (run `q16_disjointness_gate.py` with the instruction subset as a second train-side source) and against the IFEval 541-prompt set and SmolTalk test first-prompt lock (S4 receipt hashes).
+4. Verify that the scorer's assistant stratum is rendered in the `User:/Assistant:` framing the SFT uses; if not, the primary metric is not measuring what the SFT optimises. Open question for the freeze.
+
+## Cost and stop rules
+ANALYTIC, no throughput measured: 4 core arms x 2 seeds x 200 M bytes is the same order as the Q16 head screen (about 1-4 GPU-hours total at the packet's crude arithmetic; the control has two phases but the same bytes). Stop rules identical to the Q16 packet: non-finite loss, scorer-parity or disjointness failure, peak VRAM above the admitted share, free disk below 40 GiB, or 6 GPU-hours on one arm-seed: stop, keep complete checkpoints, report INCONCLUSIVE; a crashed arm is rerun once.
+
+## N64 reading
+Training-recipe-only: the deployed graph (trunk, head, QAT mode, weights per token) is identical for C and M-late, so per-token RSP/PI cost is unchanged by construction. N64 gate = none needed; any claim that a mixed-trained checkpoint is more or less quantisation-friendly is a separate QAT-penalty measurement (the Q16 FP-to-INT4 head-penalty gate style), not a console job. Nothing here is MEAS-PHYS.
+
+## Unfrozen; freeze rule
+This draft becomes a frozen pre-registration only when (a) Q16 stage 0 exists, (b) t64-training accepts the sampler work and recipe, (c) the owner lifts the experiment pause, (d) wrx-lead admits a GPU, (e) I add the hashes and write the freeze record. Amend with d02 and d08 results (dated section) before freezing; do not edit gates after the freeze record.
