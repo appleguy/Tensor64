@@ -1,0 +1,13 @@
+class: writeup
+decision: Whether a 16K vocabulary with a rank-128 factorised head is viable on the N64 (RDRAM fit, ms/token, quality) and what to pre-register; t64-codesign applies it with t64-training running the GPU trial.
+
+# Factorised LM head for a 16K vocabulary: GPU quality test design and RSP command plan
+
+Project: Tensor64 runs a small language model on a physical Nintendo 64 (Expansion Pak, SummerCart64 streaming INT4 weights over the PI bus, RSP vector microcode, an Engram table on MicroSD). Targets: 1-2 tok/s at high quality, maximum cartridge capacity (64-512 MB). Read through Desktop Commander on the Mac Pro; repo root /Volumes/NVM/AI_Coding_Projects/Tensor64. Read first: AGENTS.md, docs/USER_REQUIREMENTS.md, docs/CURRENT_PROGRAM_STATUS.md, codesign/event_sim/README.md (Tick, the event simulator) and docs/research_notes/2026-10-24_tick_stack_report_v1.md (glossary: Hold, Sched, hook, ring, PI, SD job, router).
+
+Evidence labels: keep SIM-TICK (event simulator), SIM-SUM (old analytical, frozen), SIM-CPSAT, EMU (emulator) and MEAS-PHYS (physical console) strictly separate; never present a simulation as a measurement; say HYPOTHESIS for anything untested. Cite file paths and line numbers or commit ids for every factual claim.
+
+Never touch: the physical console or SummerCart64 (no serial ports, no sc64 tools), any remote host (WRX80), cloud or paid services, API keys, mail, git history, the canonical checkout's tracked files, and the frozen predictions under codesign/event_sim/frozen and codesign/event_sim_freezes. Do not spend anything. Put drafts, scripts and outputs under your task directory and report their paths.
+
+Write a 5,000-word design. Read: docs/research_notes/2026-10-10_vocab_compression_and_lm_head.md, 2026-10-13_G11_head_INT4_causal_ablation_v1.json, docs/research_notes/2026-10-23_*vocab* and the capacity plan docs, codesign/event_sim/vocab_whatif.py and its results (results/vocab_whatif_v2.csv), the probe benchmarks/n64/vocab_head_probe (physical result: head GEMV and logits loop linear in rows). Facts: a dense 16K head costs about +35 ms/token and +2.1 MB RDRAM in Tick's what-if; the candidate is head_a 128x512 followed by head_b Vx128 (two RSP commands); head quality is untested.
+Deliver: (1) quality trial design for one GPU (student sizes, factorisation variants incl. tied embeddings, adaptive/clustered softmax, rank sweep, training budget, metric bits/byte, pre-registered acceptance); (2) RSP microcode and command-sequence plan for the two-stage head (DMEM layout, DMA, where the second command's overhead goes) with a cycle estimate labelled HYPOTHESIS and the console probe that would ground it; (3) a recommended vocabulary size ladder with the decision rule. Read-only on the repository.

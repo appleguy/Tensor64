@@ -1,0 +1,14 @@
+class: repo-work
+decision: Whether every future Tick freeze ships a Perfetto SIM-vs-MEAS view by default (owner ask A37: Perfetto emitted per freeze automatically); t64-codesign integrates.
+repo: /Volumes/NVM/AI_Coding_Projects/Tensor64
+
+# Tick: emit the Perfetto SIM trace automatically for every freeze, with tests
+
+Project: Tensor64 runs a small language model on a physical Nintendo 64 (Expansion Pak, SummerCart64 streaming INT4 weights over the PI bus, RSP vector microcode, an Engram table on MicroSD). Targets: 1-2 tok/s at high quality, maximum cartridge capacity (64-512 MB). Read through Desktop Commander on the Mac Pro; repo root /Volumes/NVM/AI_Coding_Projects/Tensor64. Read first: AGENTS.md, docs/USER_REQUIREMENTS.md, docs/CURRENT_PROGRAM_STATUS.md, codesign/event_sim/README.md (Tick, the event simulator) and docs/research_notes/2026-10-24_tick_stack_report_v1.md (glossary: Hold, Sched, hook, ring, PI, SD job, router).
+
+Evidence labels: keep SIM-TICK (event simulator), SIM-SUM (old analytical, frozen), SIM-CPSAT, EMU (emulator) and MEAS-PHYS (physical console) strictly separate; never present a simulation as a measurement; say HYPOTHESIS for anything untested. Cite file paths and line numbers or commit ids for every factual claim.
+
+Never touch: the physical console or SummerCart64 (no serial ports, no sc64 tools), any remote host (WRX80), cloud or paid services, API keys, mail, git history, the canonical checkout's tracked files, and the frozen predictions under codesign/event_sim/frozen and codesign/event_sim_freezes. Do not spend anything. Put drafts, scripts and outputs under your task directory and report their paths.
+
+Work in the worktree the driver gives you. Read codesign/event_sim/perfetto_sim_vs_phys.py, perfetto_bridge.py, perfetto_overlay.py, test_perfetto_sim_vs_phys.py, codesign/tools/a2_fastpi_posthoc/perfetto_a2.py, docs/research_notes/2026-10-24_tick_perfetto_cpsat_v1.md and the freeze scripts under codesign/event_sim_freezes/*/freeze.py. Today a Perfetto export of the SIM next to a capture needs a per-case driver.
+Definition of done: a new module codesign/event_sim/perfetto_freeze.py with (1) a function that, given a freeze script's run inputs (calibration, policy, extension) produces the SIM-TICK Chrome trace JSON for tokens 1-3 with lanes CPU, ISR, RSP, PI, SD, CPU wait and an args.source tag; (2) a CLI `python -m codesign.event_sim.perfetto_freeze --freeze a2_pifast_v2_passend --out DIR` that writes the trace without altering any frozen file (never edit anything under codesign/event_sim_freezes or codesign/event_sim/frozen; write only to --out); (3) an optional capture overlay when a capture directory is given; (4) tests (hermetic, plus a skip-if-missing test on the real A2 freeze), existing perfetto tests still green; (5) a short README section. Commit only inside the worktree; report git rev-parse HEAD, test output and the output trace size.

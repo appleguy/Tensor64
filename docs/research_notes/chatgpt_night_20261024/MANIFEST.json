@@ -1,0 +1,114 @@
+[
+ {
+  "slot": "01",
+  "time": "02:00",
+  "cls": "repo-work",
+  "slug": "cpsat_v2_finish",
+  "title": "CP-SAT v2: prove the sched-hook optimum quickly, run free router counts, add tests",
+  "decision": "Whether Tick's Sched SD policy (946.440 ms/token on A2 hold) is optimal or leaves headroom over every SD hook choice, and whether router chunk placement has any headroom; t64-codesign (Tensor64 co-design Lead) integrates and applies the result."
+ },
+ {
+  "slot": "02",
+  "time": "02:30",
+  "cls": "writeup",
+  "slug": "tick_fidelity_experiments",
+  "title": "Tick fidelity gaps and the next console experiments ranked by information value",
+  "decision": "Which 6 physical console experiments t64-codesign and t64-lead schedule next to close Tick's known gaps (fast-ROM ~3 ms bias, overlap replication, Sched policy, MoE general shapes); t64-codesign applies the result as pre-registered checks."
+ },
+ {
+  "slot": "03",
+  "time": "03:00",
+  "cls": "deep-review",
+  "slug": "rsp_gemv_microcode_review",
+  "title": "Review of the INT4 RSP GEMV microcode: correctness, cycle-level inefficiencies, candidate patch",
+  "decision": "Whether a patched RSP GEMV kernel is worth a console microbenchmark; t64-lead (hardware lane) schedules it, t64-codesign feeds the cycle model into Tick."
+ },
+ {
+  "slot": "04",
+  "time": "03:30",
+  "cls": "writeup",
+  "slug": "kd_experiment_matrix",
+  "title": "Distillation: pre-registered experiment matrix for the Qwen-derived 16K tokenizer student",
+  "decision": "The pre-registration t64-codesign hands to t64-training and wrx-lead for the next knowledge-distillation experiments (arms, budgets, stop rules, evaluation); applied after the Qwen-derived 16K tokenizer exists."
+ },
+ {
+  "slot": "05",
+  "time": "04:00",
+  "cls": "writeup",
+  "slug": "factorised_head_plan",
+  "title": "Factorised LM head for a 16K vocabulary: GPU quality test design and RSP command plan",
+  "decision": "Whether a 16K vocabulary with a rank-128 factorised head is viable on the N64 (RDRAM fit, ms/token, quality) and what to pre-register; t64-codesign applies it with t64-training running the GPU trial."
+ },
+ {
+  "slot": "06",
+  "time": "04:30",
+  "cls": "repo-work",
+  "slug": "perfetto_per_freeze",
+  "title": "Tick: emit the Perfetto SIM trace automatically for every freeze, with tests",
+  "decision": "Whether every future Tick freeze ships a Perfetto SIM-vs-MEAS view by default (owner ask A37: Perfetto emitted per freeze automatically); t64-codesign integrates."
+ },
+ {
+  "slot": "07",
+  "time": "05:00",
+  "cls": "writeup",
+  "slug": "pipe_v0_design",
+  "title": "Pipe v0: instruction-level VR4300 pipeline/hazard model for the softmax stage, and the one console experiment to calibrate it",
+  "decision": "Whether to build Pipe (instruction-level pipeline tool feeding Tick) or to add measured per-stage constants instead; t64-codesign decides and applies."
+ },
+ {
+  "slot": "08",
+  "time": "05:30",
+  "cls": "repo-work",
+  "slug": "repo_hygiene",
+  "title": "Repository hygiene pass: ignore rules, artifact inventory, stale-tool index (no evidence deleted)",
+  "decision": "Which untracked build outputs and stale tools t64-codesign can ignore, archive or retire without touching evidence; applied by t64-codesign after review."
+ },
+ {
+  "slot": "09",
+  "time": "06:00",
+  "cls": "deep-review",
+  "slug": "scoring_methodology",
+  "title": "Review of the freeze/score machinery: statistical validity and an uncertainty-aware acceptance rule",
+  "decision": "Whether the current acceptance rule (10% of the measured delta, n=3 rounds, min/max bands) should be replaced before the next freeze; t64-codesign pre-registers the revised rule and applies it."
+ },
+ {
+  "slot": "10",
+  "time": "06:30",
+  "cls": "writeup",
+  "slug": "contention_and_pi_microarch",
+  "title": "RDRAM, PI and I-cache microarchitecture: mechanisms behind the fast-ROM ~3 ms bias and the probes that isolate them",
+  "decision": "Which hardware microbenchmarks the hardware lane builds to isolate PI, RSP and CPU contention and I-cache aliasing effects, and which Tick extensions they would justify; t64-lead builds, t64-codesign applies."
+ },
+ {
+  "slot": "11",
+  "time": "07:00",
+  "cls": "writeup",
+  "slug": "capacity_rederivation",
+  "title": "Capacity maximization: re-derive the best N64-native model at 1-2 tok/s with the current Tick and measured constants",
+  "decision": "Which architecture candidates (dense vs MoE, Engram size, vocabulary, head) t64-codesign pre-registers next for GPU training and Tick pricing; applied by t64-codesign and t64-training."
+ },
+ {
+  "slot": "12",
+  "time": "07:30",
+  "cls": "writeup",
+  "slug": "engram_sd_strategy",
+  "title": "Engram on SD: layout, packing and service-policy strategy for larger tables",
+  "decision": "The SD table layout and service policy for the next Engram ROM and the 512 MiB capacity goal; t64-lead (ROM) and t64-codesign (Tick pricing) apply it."
+ },
+ {
+  "slot": "13",
+  "time": "08:00",
+  "cls": "repo-work",
+  "slug": "differential_tick_cpsat",
+  "title": "Differential testing: Tick versus the independent CP-SAT v2 semantics on randomized synthetic programs",
+  "decision": "Whether Tick and the CP-SAT v2 model agree on hold/sched semantics beyond the one A2 program; every disagreement is a Tick or CP-SAT bug to fix; t64-codesign applies the fixes."
+ },
+ {
+  "slot": "14",
+  "time": "08:30",
+  "cls": "writeup",
+  "slug": "night_synthesis",
+  "title": "Overnight synthesis: reconcile the night's ChatGPT results into one prioritized plan for the co-design lane",
+  "decision": "The prioritized next-day plan for t64-codesign (what to apply, reject, verify and run on the console), written for the owner's morning report."
+ }
+]
