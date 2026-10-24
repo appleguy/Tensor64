@@ -239,7 +239,8 @@ def publish_freeze_runs(freeze: str, runs: list[FreezeRun], out: str | Path, *,
         "traces": [
             {"file": name, "bytes": len(content),
              "sha256": hashlib.sha256(content).hexdigest(),
-             "source": "SIM-TICK+MEAS-PHYS" if ".sim_vs_meas." in name else "SIM-TICK"}
+             "sources": (["SIM-TICK", "MEAS-PHYS"] if ".sim_vs_meas." in name
+                         else ["SIM-TICK"])}
             for name, content in sorted(docs.items())
         ],
     }

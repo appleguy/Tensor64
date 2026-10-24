@@ -124,7 +124,8 @@ def test_export_only_writes_under_out_and_keeps_sources_separate(tmp_path, monke
     assert not list(out.glob("*.ctrl.token*.sim_vs_meas.json"))
     manifest = json.loads((out / "a2_pifast_v2_passend.perfetto_manifest.json").read_text())
     assert len(manifest["traces"]) == 8
-    assert {t["source"] for t in manifest["traces"]} == {"SIM-TICK", "SIM-TICK+MEAS-PHYS"}
+    assert {tuple(t["sources"]) for t in manifest["traces"]} == {
+        ("SIM-TICK",), ("SIM-TICK", "MEAS-PHYS")}
     freeze = json.loads(frozen_path.read_text())
     freeze["forecast"]["p5_steady"]["ctrl"]["wall_ms_per_token"] = 11.0
     frozen_path.write_text(json.dumps(freeze))
