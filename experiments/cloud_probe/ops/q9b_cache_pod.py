@@ -156,6 +156,7 @@ def log_identity(d: dict) -> None:
     cw.log("IDENTITY " + json.dumps({k: v for k, v in d.items() if k != "raw"}))
 
 
+IMAGES = [cw.IMAGE, "runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"]
 FP_FILE = cw.STATE / "host_fingerprints.json"
 
 
@@ -215,14 +216,18 @@ def run_live(a) -> str:
     gpu, price, cuda = pick
     check_authority()
     cw.log(f"CREATING {gpu} at ${price}/h (ceiling ${PRICE_CEIL}); per-pod cap {POD_HOURS} h = ${POD_HOURS * price:.2f}")
+    # 10-23 21:5x: 3090 pods stall pulling the 1.0.3 image; alternate with the classic tag to test whether a more commonly cached image shortens time-to-mapping
+    n_creates = sum('"event": "create"' in l for l in cw.LAUNCH_LOG.read_text().splitlines())
+    image = IMAGES[n_creates % len(IMAGES)]
+    cw.log(f"IMAGE {image}")
     body = {"name": f"t64-q9b-cache-{time.strftime('%Y%m%d-%H%M')}", "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "minCudaVersion": "12.8"},
-            "image": cw.IMAGE, "disk": 100, "ports": ["22/tcp"], "startSsh": True,
+            "image": image, "disk": 100, "ports": ["22/tcp"], "startSsh": True,
             "cmd": ["bash", "-c", START_ID + "; exec /start.sh"]}
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         return f"create refused {st}: {str(resp)[:160]} (nothing billed; if a balance error, STOP and ask the owner)"
     pid, t0 = resp["id"], time.time()
-    cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "gpu": gpu, "usd_per_h": price, "tool": "q9b_cache_pod.py"}) + "\n")
+    cw.LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "gpu": gpu, "usd_per_h": price, "image": image, "tool": "q9b_cache_pod.py"}) + "\n")
     result, got = "created", []
     try:
         host = port = None
