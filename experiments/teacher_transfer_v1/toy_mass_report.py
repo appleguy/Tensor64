@@ -43,9 +43,12 @@ def main():
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     for k, r in data["rows"].items():
-        print(k, "P1 TV", r["p1_vs_exact_boundary_tv"], "top3 TV",
-              r["top3_vs_exact_boundary_tv"], "reused-mid-token TV",
-              r["reused_boundary_p1_vs_inside_a_tv"], flush=True)
+        print(k, "P1 boundary TV", r["p1_vs_exact_full_sequence_boundary_tv"],
+              "top3 boundary TV", r["top3_vs_exact_boundary_tv"],
+              "P1 vs exact IID string-prefix TV after a",
+              r["reused_boundary_p1_vs_exact_full_sequence_after_a_tv"],
+              "continuation-only vs exact IID TV after a",
+              r["continuation_only_vs_exact_full_sequence_after_a_tv"], flush=True)
 
 
 if __name__ == "__main__":

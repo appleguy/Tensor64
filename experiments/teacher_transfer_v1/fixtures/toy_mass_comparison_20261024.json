@@ -2,11 +2,29 @@
   "meaning": "synthetic fixed probabilities, not teacher logits; single-token boundary first-piece exactness",
   "rows": {
     "gemma": {
+      "continuation_only_vs_exact_full_sequence_after_a_tv": 0.1333333333333334,
       "exact_boundary": {
         "0": 0.6000000000000001,
         "1": 0.2,
         "2": 0.2
       },
+      "full_sequence_after_a_exact": {
+        "0": 0.1,
+        "1": 0.8666666666666666,
+        "2": 0.03333333333333333
+      },
+      "full_sequence_after_ab_exact": {
+        "0": 0.2365384615384616,
+        "1": 0.07884615384615386,
+        "2": 0.6846153846153845
+      },
+      "full_sequence_boundary_exact": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "full_sequence_prefix_mass_a": 0.6000000000000001,
+      "full_sequence_prefix_mass_ab": 0.52,
       "inside_a_END_mass": 0.16666666666666669,
       "inside_a_exact_continuation": {
         "1": 1.0
@@ -17,6 +35,7 @@
         "2": 0.2
       },
       "p1_vs_exact_boundary_tv": 0.0,
+      "p1_vs_exact_full_sequence_boundary_tv": 0.0,
       "pieces": [
         "a",
         "ab",
@@ -25,7 +44,8 @@
         "bc",
         "c"
       ],
-      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "qualification": "exact over all IID teacher-token sequences for string prefixes; synthetic stationary teacher only; NOT model logits",
+      "reused_boundary_p1_vs_exact_full_sequence_after_a_tv": 0.6666666666666666,
       "reused_boundary_p1_vs_inside_a_tv": 0.8,
       "teacher_ids": [
         335,
@@ -33,7 +53,7 @@
         28180,
         236763,
         17027,
-        236755
+        337
       ],
       "teacher_tokenizer_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
       "top3_vs_exact_boundary_tv": 0.19999999999999998,
@@ -47,11 +67,29 @@
       ]
     },
     "nemotron": {
+      "continuation_only_vs_exact_full_sequence_after_a_tv": 0.1333333333333334,
       "exact_boundary": {
         "0": 0.6000000000000001,
         "1": 0.2,
         "2": 0.2
       },
+      "full_sequence_after_a_exact": {
+        "0": 0.1,
+        "1": 0.8666666666666666,
+        "2": 0.03333333333333333
+      },
+      "full_sequence_after_ab_exact": {
+        "0": 0.2365384615384616,
+        "1": 0.07884615384615386,
+        "2": 0.6846153846153845
+      },
+      "full_sequence_boundary_exact": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "full_sequence_prefix_mass_a": 0.6000000000000001,
+      "full_sequence_prefix_mass_ab": 0.52,
       "inside_a_END_mass": 0.16666666666666669,
       "inside_a_exact_continuation": {
         "1": 1.0
@@ -62,6 +100,7 @@
         "2": 0.2
       },
       "p1_vs_exact_boundary_tv": 0.0,
+      "p1_vs_exact_full_sequence_boundary_tv": 0.0,
       "pieces": [
         "a",
         "ab",
@@ -70,7 +109,8 @@
         "bc",
         "c"
       ],
-      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "qualification": "exact over all IID teacher-token sequences for string prefixes; synthetic stationary teacher only; NOT model logits",
+      "reused_boundary_p1_vs_exact_full_sequence_after_a_tv": 0.6666666666666666,
       "reused_boundary_p1_vs_inside_a_tv": 0.8,
       "teacher_ids": [
         1097,
@@ -92,11 +132,29 @@
       ]
     },
     "qwen": {
+      "continuation_only_vs_exact_full_sequence_after_a_tv": 0.1333333333333334,
       "exact_boundary": {
         "0": 0.6000000000000001,
         "1": 0.2,
         "2": 0.2
       },
+      "full_sequence_after_a_exact": {
+        "0": 0.1,
+        "1": 0.8666666666666666,
+        "2": 0.03333333333333333
+      },
+      "full_sequence_after_ab_exact": {
+        "0": 0.2365384615384616,
+        "1": 0.07884615384615386,
+        "2": 0.6846153846153845
+      },
+      "full_sequence_boundary_exact": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "full_sequence_prefix_mass_a": 0.6000000000000001,
+      "full_sequence_prefix_mass_ab": 0.52,
       "inside_a_END_mass": 0.16666666666666669,
       "inside_a_exact_continuation": {
         "1": 1.0
@@ -107,6 +165,7 @@
         "2": 0.2
       },
       "p1_vs_exact_boundary_tv": 0.0,
+      "p1_vs_exact_full_sequence_boundary_tv": 0.0,
       "pieces": [
         "a",
         "ab",
@@ -115,7 +174,8 @@
         "bc",
         "c"
       ],
-      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "qualification": "exact over all IID teacher-token sequences for string prefixes; synthetic stationary teacher only; NOT model logits",
+      "reused_boundary_p1_vs_exact_full_sequence_after_a_tv": 0.6666666666666666,
       "reused_boundary_p1_vs_inside_a_tv": 0.8,
       "teacher_ids": [
         64,

@@ -53,12 +53,56 @@ def account_topk(projection, ids, log_probs, tail_mass: float, *, student_vocab:
                 comparable_kl=False)
 
 
+def exact_iid_teacher_string_next(decompositions, probs, prefix, alphabet=(0, 1, 2)):
+    """Exact student-symbol conditional across ALL tokenizations of a string prefix.
+
+    Toy-only assumption: teacher tokens are IID, each teacher step has the same
+    categorical distribution. This lets us integrate teacher-token sequences,
+    including prefix paths that end at a teacher boundary and sample ANOTHER
+    teacher token. This differs from marginal_next, which treats END as unknown.
+    The recursion terminates because teacher token strings are nonempty.
+    """
+    from functools import lru_cache
+
+    if len(decompositions) != len(probs):
+        raise ValueError("decomposition/probability lengths differ")
+    if any(not pieces for pieces in decompositions.values()):
+        raise ValueError("empty teacher token would make recursion nonterminating")
+    if not math.isclose(sum(float(probs[tid]) for tid in decompositions), 1.0, abs_tol=1e-12):
+        raise ValueError("IID teacher probabilities must sum to one")
+    prefix = tuple(prefix)
+    alphabet = tuple(alphabet)
+
+    @lru_cache(None)
+    def prefix_probability(rest):
+        if not rest:
+            return 1.0
+        total = 0.0
+        for tid, pieces in decompositions.items():
+            pieces = tuple(pieces)
+            p = float(probs[tid])
+            if len(pieces) <= len(rest) and rest[:len(pieces)] == pieces:
+                total += p * prefix_probability(rest[len(pieces):])
+            elif len(pieces) > len(rest) and pieces[:len(rest)] == rest:
+                total += p  # one token already covers the entire required prefix
+        return total
+
+    parent = prefix_probability(prefix)
+    if not parent:
+        raise ValueError("prefix has zero probability under toy teacher")
+    nxt = {symbol: prefix_probability(prefix + (symbol,)) / parent for symbol in alphabet}
+    if not math.isclose(sum(nxt.values()), 1.0, abs_tol=1e-12):
+        raise ValueError("alphabet does not cover teacher strings")
+    return dict(prefix_probability=parent, next=nxt)
+
+
 def toy_comparison(token_ids: list[int]):
     """Six actual teacher vocab IDs over a synthetic a/b/c student alphabet.
 
-    P1 at a boundary is identical to exact one-step prefix marginal (under this
-    single-teacher-token toy). Mid-token reuse of P1 is NOT a valid conditional.
-    END mass is not marginalised over the following teacher step.
+    At an initial teacher boundary, P1 equals the exact first-character
+    marginal. The IID-teacher string DP then computes exact multi-token
+    string-prefix conditionals, including END paths continuing to another
+    teacher step. This assumption is synthetic, not true language-model logits.
     """
     if len(token_ids) != 6 or len(set(token_ids)) != 6:
         raise ValueError("need six distinct teacher IDs")
@@ -81,6 +125,10 @@ def toy_comparison(token_ids: list[int]):
     top_mask[top3ids] = True
     trunc, _, _ = marginal_next(p, d, index, (), keep=top_mask)
     inside, end_inside, tot_inside = marginal_next(p, d, index, (0,))
+    iid_probs = {tid: float(p[tid]) for tid in d}
+    full_boundary = exact_iid_teacher_string_next(d, iid_probs, ())
+    full_a = exact_iid_teacher_string_next(d, iid_probs, (0,))
+    full_ab = exact_iid_teacher_string_next(d, iid_probs, (0, 1))
     return dict(teacher_ids=token_ids, toy_teacher_probs=probs,
                 p1_boundary=dict(p1), exact_boundary=exact,
                 p1_vs_exact_boundary_tv=tv(p1, exact),
@@ -88,4 +136,12 @@ def toy_comparison(token_ids: list[int]):
                 inside_a_exact_continuation=_normalise(inside),
                 reused_boundary_p1_vs_inside_a_tv=tv(_normalise(p1), _normalise(inside)),
                 inside_a_END_mass=end_inside / tot_inside,
-                qualification="one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits")
+                full_sequence_boundary_exact=full_boundary["next"],
+                full_sequence_after_a_exact=full_a["next"],
+                full_sequence_after_ab_exact=full_ab["next"],
+                full_sequence_prefix_mass_a=full_a["prefix_probability"],
+                full_sequence_prefix_mass_ab=full_ab["prefix_probability"],
+                p1_vs_exact_full_sequence_boundary_tv=tv(p1, full_boundary["next"]),
+                reused_boundary_p1_vs_exact_full_sequence_after_a_tv=tv(p1, full_a["next"]),
+                continuation_only_vs_exact_full_sequence_after_a_tv=tv(_normalise(inside), full_a["next"]),
+                qualification="exact over all IID teacher-token sequences for string prefixes; synthetic stationary teacher only; NOT model logits")

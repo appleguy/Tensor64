@@ -75,6 +75,15 @@ def test_prefix_toy_error_is_reported_not_hidden():
     assert x["top3_vs_exact_boundary_tv"] > 0.05
     assert x["reused_boundary_p1_vs_inside_a_tv"] > 0.5
     assert x["inside_a_END_mass"] == pytest.approx(1/6)
+    # True IID string-prefix marginalisation includes the END -> next-teacher step.
+    # P(a)=.6, P(ab)=.2+.3+.1*(.05+.15)=.52, P(aa)=.1*.6=.06,
+    # P(ac)=.1*.2=.02. Hence P(next|a)=[.1, 13/15, 1/30].
+    assert x["full_sequence_prefix_mass_a"] == pytest.approx(.6)
+    assert x["full_sequence_prefix_mass_ab"] == pytest.approx(.52)
+    assert x["full_sequence_after_a_exact"] == pytest.approx({0: .1, 1: 13/15, 2: 1/30})
+    assert x["p1_vs_exact_full_sequence_boundary_tv"] == pytest.approx(0.)
+    assert x["reused_boundary_p1_vs_exact_full_sequence_after_a_tv"] == pytest.approx(2/3)
+    assert x["continuation_only_vs_exact_full_sequence_after_a_tv"] == pytest.approx(2/15)
     assert "NOT model logits" in x["qualification"]
 
 
@@ -128,20 +137,23 @@ def test_gemma_real_p1_map_integrity_and_explicit_specials():
     assert meta["teacher_added_excluded"] == len(teacher.get_added_tokens_decoder())
     assert meta["nonprojectable_partial_utf8_ids"] >= 0
     assert projection[teacher.token_to_id("<eos>")] == -1
-    for piece, tid in list(teacher.get_vocab().items())[::127]:
+    # Check EVERY teacher vocab ID against bytes and control/partial-UTF8
+    # exclusions. Deep-check the BPE first-piece tiling on a deterministic
+    # sample to keep this large-tokenizer regression affordable.
+    added = set(teacher.get_added_tokens_decoder())
+    for n, (piece, tid) in enumerate(teacher.get_vocab().items()):
         sid = int(projection[tid])
-        raw, _ = sp.sp_piece_bytes(piece, added=tid in teacher.get_added_tokens_decoder())
+        raw, _ = sp.sp_piece_bytes(piece, added=tid in added)
         if raw is None:
             assert sid == -1
-        elif sid >= 0:
+        else:
+            assert sid >= 0
             sb = token_bytes(student.id_to_token(sid))
-            if sb != raw:
-                # Documented first-piece exception; all student pieces MUST tile bytes.
+            assert sb is not None and raw.startswith(sb), (tid, piece, sid)
+            if sb != raw and n % 127 == 0:
                 seq = sp.student_tiling(student, raw)
                 assert seq and seq[0] == sid
                 assert b"".join(token_bytes(student.id_to_token(i)) for i in seq) == raw
-            else:
-                assert sb == raw
     eos = int(teacher.token_to_id("<eos>"))
     x, emeta = sp.build_p1(STUDENTS["frozen8k"], TEACHERS["gemma"], projection.size, {eos: 0})
     assert x[eos] == 0 and emeta["eos_pairs"] == {str(eos): 0}
@@ -179,3 +191,20 @@ def test_frozen_qwen_and_nemotron_p1_byte_identical_without_producer_edits():
     for name, size, pairs, expected in cases:
         _, meta = old_build_p1(STUDENTS["frozen8k"], TEACHERS[name], size, pairs)
         assert meta["projection_sha256"] == expected
+
+
+@pytest.mark.skipif(not all(p.is_file() for p in TEACHERS.values()),
+                    reason="pinned teacher tokenizers unavailable")
+def test_pinned_exact_iid_string_marginal_fixture_for_each_vocab():
+    report = json.loads((HERE / "fixtures/toy_mass_comparison_20261024.json").read_text())
+    assert set(report["rows"]) == set(TEACHERS)
+    for name, path in TEACHERS.items():
+        row = report["rows"][name]
+        assert row["teacher_tokenizer_sha256"] == sha256_file(path)
+        assert row["p1_vs_exact_full_sequence_boundary_tv"] == pytest.approx(0.0)
+        assert row["top3_vs_exact_boundary_tv"] == pytest.approx(.2)
+        assert row["full_sequence_prefix_mass_ab"] == pytest.approx(.52)
+        assert row["reused_boundary_p1_vs_exact_full_sequence_after_a_tv"] == pytest.approx(2/3)
+        assert row["continuation_only_vs_exact_full_sequence_after_a_tv"] == pytest.approx(2/15)
+        assert row["full_sequence_after_a_exact"] == pytest.approx(
+            {"0": .1, "1": 13/15, "2": 1/30})
