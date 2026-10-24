@@ -1,0 +1,33 @@
+{
+ "card_index": 1,
+ "cuda": "13.2",
+ "deleted_and_absent": true,
+ "driver": "595.91.07",
+ "gpu_id": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 1g.24gb",
+ "losses": {
+  "10": 8.9713,
+  "20": 8.3497,
+  "30": 7.5844,
+  "40": 7.2168
+ },
+ "minutes_billed": 2.92,
+ "outcome": "completed",
+ "peak_gb": [
+  12.55,
+  12.55,
+  12.55,
+  12.55
+ ],
+ "pod_id": "nsdjoz43yob834",
+ "price_per_hour": 0.69,
+ "result_dir": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q16_smoke_pod/results/card1-1g.24gb-1792879001",
+ "returncode": 0,
+ "tok_s": [
+  119742,
+  119654,
+  119613,
+  118786
+ ],
+ "torch": "2.11.0+cu128",
+ "usd": 0.0336
+}
