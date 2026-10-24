@@ -19,3 +19,20 @@ Both sessions: all 33 configs readback_ok, 0 bad words and 0 timeouts at the can
 4. PI writes at the new timing untested (x5v6 restores (5,5,15,1) before USB/SD traffic).
 
 Next steps and the headroom question (PGS/LAT variants, other DMA sizes and cart offsets, SC64 firmware/FIFO side) are tracked in cursor row A44.
+
+## Part 2: DMA sizes, cart alignments, 24 MiB cart span, RDRAM load (2026-10-24 ~2:4x AM PDT, MEASURED-PHYS)
+New probe `benchmarks/n64/pi_dom1_soak_probe` (ROM set S, build id `pi-dom1-soak-v1`; verifier `experiments/t64_quality/verify_pi_dom1_soak.py`; runner `scripts/run_pi_timing_sweep_physical.py --probe soak`). A 24 MiB PRNG payload in cart SDRAM (cart base 0x1002E680 in S1, 0x1002E8B0 in S2); each config moves 32 MiB walking the whole payload (wraps once), every DMA word-compared (byte-compared when the cart start is not word-aligned); each candidate config is followed by a control at the same size/alignment/load. Captures: `20261024T094233Z_S` (S1, 21 configs; the verifier's first FAIL was my expected-list bug: duplicate first variant; data untouched, re-verified PASS in `verify_summary_reverified.json`) and `20261024T094731Z_S` (S2, 29 configs, PASS). Full 50-row table: `captures/SOAK_TABLE_20261024.md`. The console was held by another lane's reservation for about a minute first; I waited on the lock.
+
+| variable | candidate (5,4,15,0) MB/s | control MB/s | bad words (cand / ctl) |
+|---|---|---|---|
+| DMA 256 KiB, +0 | 19.466 | 14.820 | 0 / 0 |
+| DMA 64 KiB, +0 (5 runs) | 19.459 to 19.462 | 14.814 to 14.815 | 0 / 0 |
+| DMA 16 KiB, +0 / +2 | 19.433 to 19.444 | 14.795 to 14.799 | 0 / 0 |
+| DMA 4 KiB, +0 / +6 | 19.297 to 19.336 | 14.735 to 14.747 | 0 / 0 |
+| 64 KiB, cart start +2 / +4 / +6 | 19.457 to 19.462 | 14.814 to 14.817 | 0 / 0 (byte-compared at +2, +6) |
+| 64 KiB + CPU uncached RDRAM RMW during the DMA | 19.012 (-2.3%) | 14.579 (-1.6%) | 0 / 0 |
+| 64 KiB + SP DMA RDRAM<->DMEM ping-pong (4 KiB) | 18.587 (-4.5%) | 14.274 (-3.7%) | 0 / 0 |
+| 64 KiB + both | 18.656 (-4.1%) | 14.344 (-3.2%) | 0 / 0 |
+| 16 KiB, +4, both | 18.596 | 14.308 | 0 / 0 |
+
+Candidate bytes this round: 320 MiB (S1) + 448 MiB (S2) = 768 MiB, 0 bad words, 0 timeouts; with Part 1 (1 GiB) and 10-22 (128 MiB): 1.9 GiB at (5,4,15,0), 0 errors. Readings: (1) the 19.46 MB/s holds for 4 KiB to 256 KiB DMAs (4 KiB loses 0.7%: about 4 us fixed cost per DMA), at halfword-shifted cart starts, and across 24 MiB of cart SDRAM. (2) RDRAM traffic from the CPU or the SP DMA engine slows the PI DMA a few percent at both timings without errors: the extra PI time is about the same at candidate and control (hence a smaller relative hit for the control), a MEASURED-PHYS contention data point, not a Tick input (no contention term is added). (3) Still open: cold start (needs a physical power cycle), multi-hour soak, temperature, PI writes at the new timing.

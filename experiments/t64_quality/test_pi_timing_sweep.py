@@ -143,3 +143,24 @@ def test_runner_imports_and_marker():
     spec.loader.exec_module(mod)
     assert mod.DONE_MARKER == "T64BENCH,PI_SWEEP_DONE,"
     assert mod.DEFAULT_ROM.name == "pi_timing_sweep_probe.z64"
+
+
+def test_pi_dom1_soak_verifier_accepts_expected_log_and_flags_control_errors():
+    from verify_pi_dom1_soak import CAN, CTL, EXPECTED, verify
+
+    def log(bad_ctl=0):
+        lines = ["T64BENCH,PI_SWEEP_META,rom_build_id=x,set=S,configs=%d" % len(EXPECTED)]
+        for i, (tim, sz, off, ld) in enumerate(EXPECTED):
+            bad = bad_ctl if (i == 2 and tim == CTL) else 0
+            lines.append(
+                "T64BENCH,PI_SWEEP,cfg=%d,lat=%d,pwd=%d,pgs=%d,rls=%d,dma_bytes=%d,start_off=%d,load=%d,"
+                "readback_ok=1,dmas=%d,timeouts=0,ticks_total=100000000,ticks_min=1,ticks_max=2,bytes=33554432,"
+                "bad_words=%d,bad_dmas=0,first_bad_dma=-1,first_bad_byte=-1,bad_bits_or=0x0"
+                % (i, *tim, sz, off, ld, 33554432 // sz, bad)
+            )
+        lines.append("T64BENCH,PI_SWEEP_DONE,pass=1,dom1_bad=0")
+        return "\n".join(lines)
+
+    assert verify(log())["verdict"] == "PASS"
+    assert any("control config 2" in r for r in verify(log(bad_ctl=3))["reasons"])
+    assert CAN != CTL

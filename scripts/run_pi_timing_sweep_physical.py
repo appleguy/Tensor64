@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "experiments/t64_quality"))
 
 from sc64_lock import sc64_session  # noqa: E402
-from verify_pi_timing_sweep import verify  # noqa: E402
+from verify_pi_timing_sweep import verify as verify_sweep  # noqa: E402
+from verify_pi_dom1_soak import verify as verify_soak  # noqa: E402
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 PROBE_DIR = ROOT / "benchmarks/n64/pi_timing_sweep_probe"
@@ -125,7 +126,8 @@ def stop_debug_process(proc: subprocess.Popen | None) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, default=DEFAULT_ROM, help="path to probe ROM")
-    ap.add_argument("--set", choices=["A", "B", "C", "D", "E"], default=None, help="config set (A-E)")
+    ap.add_argument("--probe", choices=["sweep", "soak"], default="sweep", help="soak = pi_dom1_soak_probe (ROM set S)")
+    ap.add_argument("--set", choices=["A", "B", "C", "D", "E", "S"], default=None, help="config set (A-E)")
     ap.add_argument("--timeout", type=float, default=600.0, help="seconds to wait for ROM completion")
     ap.add_argument("--wait-lock", type=float, default=300.0, help="seconds to wait for the SC64 lock")
     ap.add_argument("--output-root", type=Path, default=CAPTURE_ROOT)
@@ -137,19 +139,20 @@ def main() -> int:
     if not DEPLOYER.is_file():
         raise SystemExit(f"SC64 deployer missing: {DEPLOYER}")
 
-    sweep_set = a.set or detect_rom_set(rom)
+    sweep_set = "S" if a.probe == "soak" else (a.set or detect_rom_set(rom))
+    verify = verify_soak if a.probe == "soak" else verify_sweep
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = a.output_root / f"{stamp}_{sweep_set}"
     out.mkdir(parents=True, exist_ok=False)
 
     shutil.copy2(rom, out / rom.name)
-    elf = rom.parent / f"build_{sweep_set}" / f"pi_timing_sweep_probe_{sweep_set}.elf"
+    elf = rom.parent / f"build_{sweep_set}" / (f"pi_dom1_soak_probe_{sweep_set}.elf" if a.probe == "soak" else f"pi_timing_sweep_probe_{sweep_set}.elf")
     if elf.is_file():
         shutil.copy2(elf, out / elf.name)
 
     meta = {
         "evidence_class": "physical-hardware observation",
-        "benchmark": "pi_timing_sweep_probe",
+        "benchmark": "pi_dom1_soak_probe" if a.probe == "soak" else "pi_timing_sweep_probe",
         "set": sweep_set,
         "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "rom_sha256": sha256_file(rom),
@@ -172,7 +175,7 @@ def main() -> int:
             # Upload ROM
             up = subprocess.run([str(DEPLOYER), "-p", ftdi, "upload", "--reboot",
                                  "--save-type", "sram", "--no-shadow", str(rom)],
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True, timeout=300)
             (out / "upload.log").write_text(up.stdout + up.stderr)
             if up.returncode != 0:
                 raise RuntimeError(f"upload failed; see {out / 'upload.log'}")
