@@ -377,6 +377,8 @@ class TokenSim:
                     # following token's preload before sd_token_start().
                     if not self.legacy_sd_boundary and self.policy!="none" and arg==self.passes_per_token-1:
                         self.held=True
+                    if self.extension is not None and arg==self.passes_per_token-1 and hasattr(self.extension,"at_last_pass_end"):
+                        yield from self.extension.at_last_pass_end(self,self.current_token)
                 elif k=="TOKEN_END":
                     if self.extension is not None:
                         yield from self.extension.before_token_end(self,arg)

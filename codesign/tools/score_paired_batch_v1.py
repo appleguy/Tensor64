@@ -6,7 +6,7 @@ strict-PASS sessions; paired delta = per-round (B - A) wall, median over rounds.
 paired delta |SIM - MEASURED| <= 10% of |MEASURED| (p5, hold; sched report-only), B hold wall within 1%, A hold wall within
 `--ctrl-tol` (shape: 0.5%; pifast: report-only).
 
-Usage: score_paired_batch_v1.py --index BATCH.jsonl --a LABELPREFIX --b LABELPREFIX --frozen FROZEN.json --kind shape|pifast
+Usage: score_paired_batch_v1.py --index BATCH.jsonl --a LABELPREFIX --b LABELPREFIX --frozen FROZEN.json --kind shape|pifast|overlap
 """
 from __future__ import annotations
 
@@ -34,6 +34,10 @@ def frozen_points(fz: dict, kind: str) -> dict:
             raise ValueError(f"missing required frozen case: {case}")
         if kind == "shape":
             a, b = (fz["forecast"][n][case]["wall_ms_per_token"] for n in ("g5l2", "g4l3"))
+        elif kind == "overlap":
+            # Overlap freeze (cb26f2f3): forecast[case] is the overlap ROM alone; its stated deltas are against the
+            # MEASURED fv3 control, so A = that measured baseline and B - A reproduces the freeze's own delta.
+            a, b = fz["baseline_MEASURED_PHYS_fast_v3"][case], fz["forecast"][case]["wall_ms_per_token"]
         else:
             a, b = (fz["forecast"][case][n]["wall_ms_per_token"] for n in ("ctrl", "fast"))
         out[case] = (a, b, b - a)
@@ -46,7 +50,7 @@ def main() -> int:
     ap.add_argument("--a", required=True, help="label prefix of the control ROM (e.g. ctrl)")
     ap.add_argument("--b", required=True, help="label prefix of the test ROM (e.g. g4l3, fast)")
     ap.add_argument("--frozen", type=Path, required=True)
-    ap.add_argument("--kind", choices=("shape", "pifast"), required=True)
+    ap.add_argument("--kind", choices=("shape", "pifast", "overlap"), required=True)
     ap.add_argument("--ctrl-tol", type=float, default=None, help="relative tolerance for the control hold wall (None = report)")
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()

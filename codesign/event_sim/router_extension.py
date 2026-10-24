@@ -56,11 +56,19 @@ def router_calibration(p1, p2):
             "per_layer_chunks":CHUNKS_PER_LAYER}
 
 class RouterPlacement:
-    def __init__(self,cal,placement):
+    def __init__(self,cal,placement,forced_at="token_end"):
+        """forced_at: where the ROM's router_finish() forced block sits in the token.
+        "token_end" (default) = after the head, at the TOKEN_END trace event; reproduces every freeze made before 2026-10-23.
+        "pass_end" = ROM order: stream_token_end() runs router_finish() right after the last layer pass, BEFORE the final
+        norm/head; the CPU is inside the chunk loop (not polling), so the next token's first load issues only after the whole
+        block returns (measured: a2f_r1 p5_steady PASS_END -52.3 ms, PI_ISSUE -38.6 ms, 13.7 ms apart)."""
         if placement not in ("block","defer"):
             raise ValueError("unsupported A2 router placement")
+        if forced_at not in ("token_end","pass_end"):
+            raise ValueError("unsupported forced_at")
         self.cal=cal
         self.placement=placement
+        self.forced_at=forced_at
         self.model=None
         self.started={}
         self.done=defaultdict(int)
@@ -100,8 +108,8 @@ class RouterPlacement:
         else:
             self.forced_chunks[token]+=1
             self.forced_spans.append((start,stop,token,index))
-        if self.done[token]%CHUNKS_PER_LAYER==0:
-            model._try_issue() # ROM's gate becomes issuable after layer final
+        if self.done[token]%CHUNKS_PER_LAYER==0 and not (self.forced_at=="pass_end" and where=="token_end_forced"):
+            model._try_issue() # ROM's gate becomes issuable after layer final (not while router_finish() hogs the CPU)
         if self.done[token]>=CHUNKS_PER_JOB:
             self.routes_ready.add(token)
             self.pending_token=None
@@ -134,14 +142,22 @@ class RouterPlacement:
         while self.placement=="defer" and self.pending_token is not None and not event.triggered:
             yield from self._chunk(model,"fence_wait")
     def before_token_end(self,model,token):
+        if self.forced_at=="pass_end":return # already finished at the last PASS_END
+        yield from self._finish(model)
+    def at_last_pass_end(self,model,token):
+        if self.forced_at!="pass_end":return
+        yield from self._finish(model)
+        model._try_issue() # PI issue happens once the CPU leaves router_finish()
+    def _finish(self,model):
         if self.placement!="defer" or self.pending_token is None:return
-        # Exact ROM token_end router_finish(): loop until all 400 chunks done.
+        # Exact ROM router_finish(): loop until all 400 chunks done.
         while self.pending_token is not None:
             yield from self._chunk(model,"token_end_forced")
     def facts(self,model):
         starts=model.token_starts
         return {
           "placement":self.placement,
+          "forced_at":self.forced_at,
           "chunks_per_token":CHUNKS_PER_JOB,
           "chunks_per_layer":CHUNKS_PER_LAYER,
           "jobs_started":len(self.started),
