@@ -260,6 +260,8 @@ def run_live(a) -> str:
         bad = json.loads(cw.BAD_HOSTS.read_text()) if cw.BAD_HOSTS.exists() else {}
         if host in bad and "|" not in host:  # legacy whole-IP block (38.65.239.56); newer entries are ip|fingerprint
             return (result := f"known bad host {host}")
+        if sum(k.startswith(host + "|") for k in bad) >= 2:  # two different machine profiles failed behind this IP (10-23: 3090 and 5090 at one site, cuInit 999)
+            return (result := f"known bad host site {host}")
         for _ in range(12):
             if cw.rssh(host, port, "true", 30).returncode == 0:
                 break
