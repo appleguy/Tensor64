@@ -106,3 +106,36 @@ def test_g1_policy_license_wording_is_frozen():
     assert registry_tool.SOURCE_METADATA_V1["cosmopedia0"]["license"] == (
         "ODC-BY corpus; generator Mixtral-8x7B-Instruct"
     )
+
+
+def test_g4a_shard_resolution(tmp_path):
+    stem = "common_corpus_10__subset_100_2.parquet"
+    sha = "c" * 64
+    pin = {
+        "name": "common_corpus",
+        "repo": "PleIAs/common_corpus",
+        "rev": "307910e4a7a8f94d13f9f8266453663675034638",
+        "path": "common_corpus_10/subset_100_2.parquet",
+        "sha256": sha,
+        "license": "CC0",
+    }
+    filename = tmp_path / "common_corpus_10__subset_100_2.jsonl"
+    filename.write_text(
+        json.dumps({
+            "id": "normalized_g1_v1:common_corpus:sn83030214_1881-07-29_1_5_1",
+            "meta": {"source": "common_corpus"},
+            "text": "sample text",
+        })
+        + "\n",
+        encoding="utf-8",
+    )
+
+    registry = registry_tool.build_registry([str(filename)], pinned_entries=[pin], inventory_entries=[])
+
+    assert [s["name"] for s in registry["sources"]] == ["common_corpus0"]
+    assert registry["sources"][0]["license"] == "CC0"
+    assert registry["sources"][0]["revision"] == "307910e4a7a8f94d13f9f8266453663675034638"
+    assert registry["shards"] == {
+        f"common_corpus0/{stem}": {"lfs_sha256": sha},
+    }
+

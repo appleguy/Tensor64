@@ -29,6 +29,12 @@ PIN_LISTS = tuple(
         "g3b_fetch_list_p1.json",
         "g3b_fetch_list_p2.json",
         "g3b_fetch_list_p3.json",
+        "g4a_fetch_list_cc_v1.json",
+        "g4a_fetch_list_cp_v1.json",
+        "g4a_fetch_list_cc_p0_v1.json",
+        "g4a_fetch_list_cc_p1_v1.json",
+        "g4a_fetch_list_cc_p2_v1.json",
+        "g4a_fetch_list_cc_p3_v1.json",
     )
 )
 DEFAULT_INVENTORY = Path(
@@ -171,10 +177,17 @@ def _source_hint(path: str) -> str | None:
                 if not line.strip():
                     continue
                 row = json.loads(line)
-                doc_id = row.get("id") if isinstance(row, dict) else None
-                if not isinstance(doc_id, str) or ":" not in doc_id:
-                    raise RegistryError(f"first JSONL row has no source-prefixed id: {path}")
-                return doc_id.split(":", 1)[0]
+                if isinstance(row, dict):
+                    meta = row.get("meta")
+                    if isinstance(meta, dict) and meta.get("source"):
+                        return str(meta["source"])
+                    doc_id = row.get("id")
+                    if isinstance(doc_id, str) and ":" in doc_id:
+                        parts = doc_id.split(":")
+                        if parts[0] == "normalized_g1_v1" and len(parts) > 1 and parts[1]:
+                            return parts[1]
+                        return parts[0]
+                raise RegistryError(f"first JSONL row has no source-prefixed id: {path}")
     except (OSError, json.JSONDecodeError) as exc:
         raise RegistryError(f"cannot inspect first row of {path}: {exc}") from exc
     return None
@@ -228,6 +241,13 @@ def build_registry(
     for name, values in canonical_identities.items():
         if len(values) == 1:
             aliases.setdefault(name, values[0])
+    if "pre_1929_books_filtered" in aliases:
+        aliases.setdefault("public_library_1929", aliases["pre_1929_books_filtered"])
+        aliases.setdefault("public_library_1929_dolma", aliases["pre_1929_books_filtered"])
+    if "stackexchange_filtered" in aliases:
+        aliases.setdefault("stackexchange", aliases["stackexchange_filtered"])
+    if "pubmed_filtered" in aliases:
+        aliases.setdefault("pubmed", aliases["pubmed_filtered"])
 
     for row in pins:
         license_value = row.get("license")
@@ -243,13 +263,27 @@ def build_registry(
             metadata[identity] = {"license": next(iter(values)), "revision": identity[2]}
 
     pin_shards: defaultdict[tuple[tuple[str, str, str], str], list[str | None]] = defaultdict(list)
+    pins_by_stem: defaultdict[str, set[tuple[str, str, str]]] = defaultdict(set)
     for row in pins:
         identity = _identity(row)
-        filename = Path(str(row["path"])).name
-        pin_shards[(identity, filename)].append(_sha_or_none(row.get("sha256")))
-    pins_by_stem: defaultdict[str, set[tuple[str, str, str]]] = defaultdict(set)
-    for (identity, filename) in pin_shards:
-        pins_by_stem[Path(filename).stem].add(identity)
+        sha = _sha_or_none(row.get("sha256"))
+        p = Path(str(row["path"]))
+        names = {p.name}
+        if p.parent.name:
+            names.add(f"{p.parent.name}__{p.name}")
+            names.add(f"{p.parent.name}__{p.stem}.parquet")
+        stem = p.name
+        while stem.endswith((".gz", ".json", ".parquet")):
+            stem = stem.rsplit(".", 1)[0]
+        names.add(f"{stem}.parquet")
+        if p.parent.name:
+            names.add(f"{p.parent.name}__{stem}.parquet")
+        for n in names:
+            pin_shards[(identity, n)].append(sha)
+            pins_by_stem[Path(n).stem].add(identity)
+        pins_by_stem[stem].add(identity)
+        if p.parent.name:
+            pins_by_stem[f"{p.parent.name}__{stem}"].add(identity)
 
     inventory_by_source_file: defaultdict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     inventory_by_stem: defaultdict[str, set[tuple[str, str, str]]] = defaultdict(set)
@@ -295,6 +329,8 @@ def build_registry(
                 shard_sha = G1_EXISTING_SHA256.get((source_name, parquet_filename))
         else:
             records = pin_shards.get((identity, parquet_filename), [])
+            if not records:
+                records = pin_shards.get((identity, Path(input_file).name), [])
             hashes = {sha for sha in records if sha}
             if len(hashes) > 1:
                 raise RegistryError(f"{input_file}: conflicting pinned hashes for {key}")
