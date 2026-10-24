@@ -65,3 +65,27 @@ Owner pause scope: CE-only stages 0-1 may run; KD stage 2 and the Nemotron smoke
 
 ## 4. Reproduce
 `python3 experiments/teacher_transfer_v1/tokenizer_compat_v3.py --texts <jsonl with "text"> --out result.json --student LABEL=PATH ... --teacher LABEL=PATH[=PROXY note] ...` (Python because the HF `tokenizers` library is the work; aggregates only, excerpts stay in Private). Teacher paths: Private `.../teacher_landscape_20261023/downloads/{qwen3.5-35B-A3B-Base,nemotron-3.5-lightning-30B-A3B-Base,gemma-4-26B-A4B}/tokenizer.json`; OLMo proxy: `AI_Agent_Runtime/tmp/t64-codesign/tokx/tk/allenai_Olmo-3-1025-7B/tokenizer.json`.
+
+## Part 2 (2:23 PM PDT 10-24): d01 sweep tokenizers added; LFM disqualification reversed (t64-codesign)
+
+Owner OK for tokenizer-only fetch (selector, "Yes, tokenizer files only"; no weights). Source: ChatGPT d01 (zd 20261024-132159-702d, `model_sweep_v1.md`, turns 2-6), whose file claims I re-read against the Hub API (metadata only) before fetching. Fetched `tokenizer.json` from the public Hub at pinned revisions into `AI_Agent_Runtime/tmp/t64-codesign/tokx/tk/pinned_20261024/` (scratch, README there). Hashes: LFM2.5-8B-A1B-Base rev 6cfb83b0 and LFM2.5-24B-A2B-Base rev 9156f24f: both sha256 `c4687c00...` (17,905,589 B, equal to the Hub LFS hash and to each other); Ling-3.0-tiny-base rev bab7297f `69b270ec...` (12,205,755 B, equals Hub LFS hash); OLMo-Hybrid-7B rev 4f1cc566 `73fd5254...` (7,137,177 B). Same tool, same 1,920 excerpts, same two students as Part 1 (13 s). Result JSON (aggregates only): Private `teacher_landscape_20261023/tokenizer_compat_v3_20261024/result_new_teachers_d01.json` (sha 400eb709...).
+
+| Teacher | Student | Boundary coverage [95% CI] | Teacher kept | Exact occ | Excluded occ | Exact bytes | Vocab exact | Teacher tok / student tok |
+|---|---|---|---|---|---|---|---|---|
+| LFM2.5-8B-A1B-Base = LFM2.5-24B-A2B-Base (same tokenizer.json) | frozen 8K | 81.44% [81.23-81.65] | 97.94% | 81.86% | 18.14% | 75.94% | 7894/8192 | 0.832 |
+| LFM2.5-8B-A1B-Base = LFM2.5-24B-A2B-Base (same tokenizer.json) | Qwen-mix 16K | 88.55% [88.31-88.78] | 98.89% | 90.14% | 9.86% | 89.18% | 15600/16384 | 0.895 |
+| Ling-3.0-tiny-base | frozen 8K | 81.4% [81.2-81.62] | 97.08% | 83.16% | 16.84% | 74.79% | 7857/8192 | 0.839 |
+| Ling-3.0-tiny-base | Qwen-mix 16K | 89.79% [89.58-90] | 99.44% | 91.6% | 8.4% | 88.02% | 15974/16384 | 0.903 |
+| OLMo-Hybrid-7B | frozen 8K | 80.38% [80.18-80.58] | 97.84% | 81.09% | 18.91% | 74.68% | 7799/8192 | 0.822 |
+| OLMo-Hybrid-7B | Qwen-mix 16K | 88.37% [88.16-88.58] | 99.89% | 89.67% | 10.33% | 88.2% | 16341/16384 | 0.885 |
+
+Label: MEASURED-CPU token-string projection and boundary agreement, same caveats as Part 1 (not marginalisation, not probability mass).
+
+### What changed from Part 1
+- **LFM2.5-8B-A1B-Base is no longer disqualified on the tokenizer axis.** The Part 1 "MISSING" line meant "not in the local caches", not "not published": the Hub model repo carries `tokenizer.json`. Its boundary coverage (81.44% at 8K, 88.55% at 16K) is within 1.2 points of the three priority teachers at 8K and between Nemotron and Gemma at 16K. LFM2.5-24B-A2B-Base shares the byte-identical tokenizer, so the pair isolates checkpoint, not tokenizer (ChatGPT's turn-2 idea; matched-tokenizer study is a hypothesis for t64-training, not a finding). ChatGPT's own measurement of the same numbers (81.44/88.55, 97.94, 81.86) is reproduced exactly.
+- **OLMo-Hybrid-7B is not a proxy row any more.** The OLMo-3-1025-7B proxy file and the published OLMo-Hybrid-7B `tokenizer.json` have the same sha256 (`73fd5254...`), so the Part 1 numbers were already the real tokenizer's. Weights/runtime are still unmeasured.
+- **Ling-3.0-tiny-base** (new candidate from d01) has the best 16K coverage of the new rows (89.79%) but is not above Qwen-mix 16K's own-teacher number (90.77%, Qwen-derived by construction).
+- Local Qwen3.5-35B, Nemotron and Gemma tokenizer files equal the Hub's current Base-repo hashes (Qwen fe000e3e..., Nemotron 623c3456..., Gemma 12bac982...). ChatGPT's observation that Gemma Base and -it tokenizer.json differ does not touch the Gemma row: the file measured is the Base one.
+
+### Reproduce (Part 2)
+`python3 experiments/teacher_transfer_v1/tokenizer_compat_v3.py --texts <Private common_train.jsonl> --out result.json --student frozen8K=experiments/t64_quality/tokenizer.json --student qwenmix16K=<Private tokenizer_design_v1/t64_qwen_mix_16384.tokenizer.json> --teacher "LFM2.5-8B-A1B-Base=<pinned lfm25.tokenizer.json>" --teacher "Ling-3.0-tiny-base=<...>" --teacher "OLMo-Hybrid-7B=<...>"`
