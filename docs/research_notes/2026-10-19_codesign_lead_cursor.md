@@ -115,3 +115,11 @@ Owner asked why I forgot the ChatGPT threads: I answered from the driver log sta
 mac-lead ran the smoke 11:49-11:51 (queue drained 11:48): rc=1, TypeError t64_cache_hf.py:64 MPS tensor to float64. Fixed fc56c392 (projection runs on CPU float64 when device is mps; regression test; 81 tests pass). Rerun requested from mac-lead by peer mail (same command, same chunk-dir); trigger = its finish mail -> read smoke.log + meta.verify + tok/s -> mail t64-training. Mamba-2 reference-scan speed still unknown (mamba_ssm/causal_conv1d fall back to slow PyTorch). Also: prereg draft docs/research_notes/2026-10-24_q16_trial_prereg_draft_v1.md (bd773129, NOT frozen).
 
 BLOCKER 10-24 ~12:0x PDT (mac-lead mail 11:55): owner paused distillation experiments (relayed via t64-training); mac-lead cancelled the smoke rerun. Trigger: "resume" from t64-training -> mac-lead reruns the same command (fix fc56c392) -> finish mail -> I judge and mail t64-training. I do not ask for resume myself. Pre-registration drafting and review are not experiments and continue.
+
+Review verdicts per finding (zd 20261024-092915-3251 and -92928-97bb; full table in 2026-10-24_q16_head16k_prereg_review_v1.md, 7257d770):
+- APPLY: Q16-ROOT/SELECT/EXPORT builder stages (old exporter hardcodes 8192; owner t64-training); exact-once scorer policy + 1,024-doc heldout as the single scorer; KD arms C0/K0/C1/K1/E0/C2/K2/A0/P0 with 64 x 131,072 positions as the KD screen design; head decision A9 (separate 128-d input) first, A3 (tied) challenger, no PI win claimed.
+- KEEP AS BACKLOG: Tick v3 head16k event sidecar (all new durations UNKNOWN until a physical input-row probe exists).
+- HOLD: head trial budget 20/80/200M bytes, 8 arm-seeds, 48 GPU-hour cap (ANALYTIC, not admitted, about 5.6x the KD screen exposure).
+- CONFLICTS to merge (done as draft bd773129, not frozen): seeds 1996/1997 vs 42/1337 (propose 1996/1997); heldout/metric (propose the exact-once plan, bits per byte); exposure units (bytes across arms); GPU order (wrx-lead).
+- NEXT pre-registration step: freeze the merged draft only after t64-training delivers the Q16 export + disjointness receipt and the owner lifts the distillation-experiment pause; then hand to t64-training.
+Smoke blocker re-read from mac-lead 11:55 mail: rerun cancelled by the owner's distillation-experiment pause; resume comes via t64-training.
