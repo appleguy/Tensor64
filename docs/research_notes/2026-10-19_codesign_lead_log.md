@@ -359,11 +359,11 @@ Goal review KEEP. Cursor archived 42 KB -> 32 KB (rows 10-19..10-22 verbatim in 
 ## 2026-10-23 5:1x PM PDT — GPU teacher-cache executor, 9B pre-registration draft, handoff at ~251k
 Report republished 5:00 PM (bake-off section, stale parts corrected). Verified Qwen-family input identity (vocab/merges/pre-tokenizer equal Flash-Next; no added-token id in any of the 154 request bodies; P1 width 248,320 = Qwen3.5 logit width). Built t64_cache_hf.py (bd4587e3; 8 tests; fp32 head; float64 projection; NumPy stride check; atomic chunks) and ran ONE real-model smoke on the Mac (Qwen3.5-0.8B fp32, 1 sentinel sample, 2 CPU threads, 3 s): 207 rows, max diff 2.9e-8 (disclose to mac-lead). Drafted KD row B2-50-Q9B (f45fa3d8). Sent t64-training (freeze) and wrx-lead (executor, files, sentinel now, chunks after freeze + my go). Handoff 2 in the cursor; self-clear next.
 
-## 2026-10-23 17:4x PDT — restart, sentinel read, gate (0), GO mailed
+## 2026-10-23 17:1x PDT — restart, sentinel read, gate (0), GO mailed
 Restart prompt read. Verified: B2-50-Q9B frozen (f98d820f). Read the WRX sentinel (17:08): 6,476 rows, engine verify clean; CPU stats median top-32 mass 0.9506, top-1 0.4435, pos 0-31 .858 / 32-127 .955 / 128-255 .960. Gate (0): vocab_size 248,320, bos null, eos 248044, prompts start 248044, 154 bodies = 153 chunks + sentinel (receipt in Private). Mailed wrx-lead the GO (device and admission theirs). Goal text updated to the owner's relaxed teacher floor (queued via herdr-goal replace). No GPU used by me; no download except two config files (20 KB).
 
 ## 2026-10-23 5:2x PM PDT — chunk 0 verified, k = 32
 wrx-lead admitted WRX-Q9B-CACHE-20261023-1 (3090, GLM held idle, ETA ~03:15). Chunk 0: 231,132 rows, 229.6 s, 1,053 tok/s, peak 19.04 GB; verify clean; sentinel reproduces 6,476/6,476 rows diff 0.0; median top-32 mass 0.9522 (k=32); position groups .791/.871/.961. No STOP sent. Plan note section 9.
 
-## 2026-10-23 5:4x PM PDT — four-way tie, selection-mix result, owner call on question 2
+## 2026-10-23 5:3x PM PDT — four-way tie, selection-mix result, owner call on question 2
 Owner (A28): "On second question you make the call, also can use 3090 unless GLM is making headway". Call: 3090 keeps the 9B cache (GLM idle); one-24GB 35B-A3B/Gemma GGUF scoring on a free 4090 after the 21:05 receipt (mradermacher Base GGUF Q4_K_S 19.9 GB; Gemma mradermacher/gemma-4-26B-A4B-GGUF); Mac Flash-Next hold; mailed wrx-lead. Selector A27 answered (Qwen-derived tokenizer candidate; 35B route). Mac Nemotron scored 0.6679 bf16 (118 GB RSS): top tier now four-way tie (bootstrap CIs all contain 0). E8 selection-mix: FW+SFT 16K candidate gains +5.1 points chat alignment for -0.24 on web; plan note section 10.
