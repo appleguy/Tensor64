@@ -1,0 +1,141 @@
+{
+  "meaning": "synthetic fixed probabilities, not teacher logits; single-token boundary first-piece exactness",
+  "rows": {
+    "gemma": {
+      "exact_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "inside_a_END_mass": 0.16666666666666669,
+      "inside_a_exact_continuation": {
+        "1": 1.0
+      },
+      "p1_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "p1_vs_exact_boundary_tv": 0.0,
+      "pieces": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "reused_boundary_p1_vs_inside_a_tv": 0.8,
+      "teacher_ids": [
+        335,
+        596,
+        28180,
+        236763,
+        17027,
+        236755
+      ],
+      "teacher_tokenizer_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+      "top3_vs_exact_boundary_tv": 0.19999999999999998,
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    },
+    "nemotron": {
+      "exact_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "inside_a_END_mass": 0.16666666666666669,
+      "inside_a_exact_continuation": {
+        "1": 1.0
+      },
+      "p1_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "p1_vs_exact_boundary_tv": 0.0,
+      "pieces": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "reused_boundary_p1_vs_inside_a_tv": 0.8,
+      "teacher_ids": [
+        1097,
+        1401,
+        35416,
+        1098,
+        32052,
+        1099
+      ],
+      "teacher_tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "top3_vs_exact_boundary_tv": 0.19999999999999998,
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    },
+    "qwen": {
+      "exact_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "inside_a_END_mass": 0.16666666666666669,
+      "inside_a_exact_continuation": {
+        "1": 1.0
+      },
+      "p1_boundary": {
+        "0": 0.6000000000000001,
+        "1": 0.2,
+        "2": 0.2
+      },
+      "p1_vs_exact_boundary_tv": 0.0,
+      "pieces": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "qualification": "one-token prefix toy, exact only at boundary; END needs future teacher step; NOT model logits",
+      "reused_boundary_p1_vs_inside_a_tv": 0.8,
+      "teacher_ids": [
+        64,
+        365,
+        13290,
+        65,
+        8635,
+        66
+      ],
+      "teacher_tokenizer_sha256": "fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927",
+      "top3_vs_exact_boundary_tv": 0.19999999999999998,
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    }
+  },
+  "schema": "xtok-toy-mass-v1"
+}
