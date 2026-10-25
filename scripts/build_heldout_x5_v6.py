@@ -536,7 +536,7 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
             raise ValueError(f"overlap OFF source stripping drift: {n} blocks")
     if not wcheck:
         raw, n = re.subn(r"(?s)/\* X5V6_WCHECK_BLOCK_BEGIN \*/\n.*?/\* X5V6_WCHECK_BLOCK_END \*/\n", "", raw)
-        if n != 8:
+        if n != 9:
             raise ValueError(f"wcheck OFF source stripping drift: {n} blocks")
     else:
         old = "w7_phys24(m->scales), w7_phys24(q->sums), m->cols / 64, 0);"
