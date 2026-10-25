@@ -1,0 +1,30 @@
+---
+title: Plan for three ChatGPT Web Pro (GPT-6 Astra) prompts
+summary: Options for using the Pro model on ChatGPT Web, the three prompts judged most useful for Tensor64, how each is checked, and what must be settled before anything is sent. Plan only; nothing sent.
+---
+Written 2026-10-25 04:31 PM PDT by t64-codesign. Plan only. No thread was opened, nothing was sent, no spend. The owner pause on new ChatGPT threads stands until the owner approves by selector.
+
+## What limits this
+- Astra is the Pro choice in ChatGPT Chat. It has its own weekly message allowance, separate from High and from Codex. The zagent transcript (zagent/docs/research/chatgpt-pro-chat-codex-quota-transcript-20261025.md) quotes 50 per week at the 100 dollar tier and 200 at the 200 dollar tier, nothing published at 500; UNVERIFIED, the owner can read the real figure in Settings, Usage. Every follow-up is another message, so each prompt is built to be answered in one turn, with at most one follow-up.
+- The dispatch tool cannot pick it today: zd accepts power Low, Medium or High only, and its page preparation (never sends, fails closed) requires the page to show the exact requested model and a power step in that set. Pro is a model choice. Two ways: (a) the owner sends by hand from a packet and prompt text I prepare; (b) zagent-lead adds a Pro probe to zd (the probe sends nothing, so it costs nothing). Whether a Pro send counts against the 20 per day cap is a policy question; default yes.
+- Pro may not have the Desktop Commander file read the High threads use, and inline prompts stop at 12,000 characters. Test first with a harmless packet read, or fall back to a condensed inline prompt plus an uploaded packet (standing upload approval).
+- A ChatGPT answer is a proposal until I re-read its cited facts. Latency numbers come only from Tick or the console, never from the model (owner rule): every prompt asks for structure, ordering and formulas, and takes any timing from the packet.
+
+## Options considered
+| option | verdict |
+|---|---|
+| Find the flaw in the distillation trial before GPU is spent | **chosen (prompt 2)** |
+| Choose which student architectures to train, with kill criteria | **chosen (prompt 3)** |
+| Explain the CPU-cost kink and design probes that pin the simulator down | **chosen (prompt 1)** |
+| Teacher ranking | cut: decided by student per GPU hour, scoring only shortlists |
+| Survey of what we missed (2026 small-model distillation, new teachers) | reserve: its facts arrive unverified and High did similar surveys |
+| Data mix and leakage red team | cut: High queue D holds leakage and eval-signal files; run those first |
+| Cartridge capacity and Engram row design | cut: High queue D files 15, 19, 20 cover it; wait for them |
+
+## The three prompts (suggested order: 1, 2, 3)
+**1. Explain the CPU-cost kink and design the probes.** Why first: the third FFN width test is the next console work and its predictions are committed before any ROM; a better design helps it, and it serves the stated aim of a simulator that prices architectures never built. Packet: the measured width tables for 1344, 1152 and 960 (registered vs measured, CPU busy vs RSP busy, notes 02a2f922 and 2d7ef5bb), the Tick stage list, cache and DMA facts quoted from the n64-research corpus with locators. Ask: rank the mechanisms that could bend CPU stage cost between 1152 and 960 (cache capacity, direct-mapped conflicts, loop or unroll boundaries, RDRAM page alignment, DMA overlap timing); for each, one console probe that separates it from the others with the predicted numbers written first; a CPU-stage model form that extrapolates to unbuilt shapes and which probe identifies which parameter; a held-out test. Check: I run the probes on the console under the lock when the pause lifts; predictions committed first. Fails if: no probe separates two mechanisms, or the model has more free parameters than probes.
+**2. Find the flaw in the distillation trial.** Why: it is the first irreversible GPU spend and the headline quality claim; the drafts are still unfrozen, so fixes are cheap now. Packet: KD draft v3, instruction-mix Amendment 4, eval note, plan note, containment table, Qwen score table, power tables, dispositions of the High reports behind them. Ask: re-derive the rule delta, the sigma_plan table, seed count, alpha spending and the smallest p a sign-flip test can reach; list the ten likeliest ways the trial gives a confident wrong answer, ranked by likelihood times cost, each with its cheapest detector and where the packet would catch it; give edits as a diff to the draft; say what a 200-step smoke must show. No new trials. Check: I reproduce every number with the existing scripts and accept an edit only after re-reading. Optional control: the same prompt on a High thread, to learn what Pro adds for the allowance it uses.
+**3. Choose which student architectures to train.** Why: the program ends in a choice of what Tensor64 becomes, and 20 High reports pull in different directions (looped depth, mixture of experts, Mamba2, Engram, shape pair). Packet: physical constants with evidence class, the shapes with Tick prices, capacity limits (the 1152 ROM sits 79,928 B over the strict RDRAM tier, 960 fits), fast PI 19.46 MB/s, the student-quality predictor output, token budget, and a one-line disposition (accepted, open, rejected) for each High conclusion. Ask: at most three architectures for CE-only trials, in order, each with capacity, quality hypothesis, kill criterion, and the cheapest experiment that could kill it before training; name which report conflicts drive the order; say what evidence would change the slate. Check: I rerun the arithmetic, and any new shape is priced by Tick before adoption. Send last; fold in queue D answers if they have landed.
+
+## Before anything is sent
+Owner selector answers (below in chat): which prompts, and who sends. Then I build the packets and prompt text under AI_Agent_Runtime/tmp/t64-codesign/astra_pro, check lengths, and wait for the owner go. Total cost at most 3 Pro messages, plus at most 2 follow-ups.
