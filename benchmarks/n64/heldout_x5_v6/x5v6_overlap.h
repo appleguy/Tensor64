@@ -35,6 +35,7 @@ static bool x5o_sig_chunk(unsigned up, unsigned chunk) {
     if (chunk + 1 != X5O_CHUNKS) return true;
     memcpy(wc_sig, acc, WC_SIG_BYTES);
     unsigned idx = x5o_layer * E_NMAT + (up ? 5u : 4u);
+    wc_cnt.cmds++;  /* one logical matrix check spans seven chunk commands */
     if (wc_sig_ok((int)idx)) return true;
     wc_cnt.sig_mismatch++;
     x5o_sig_bad = true;
@@ -114,9 +115,6 @@ static bool x5o_ffn_issue(unsigned chunk, bool up) {
                w7_phys24(x5o_sig_parts[up ? 1u : 0u][chunk]));
 #else
                0);
-#endif
-#if X5V6_WCHECK
-    wc_cnt.cmds++;
 #endif
     x5t(EV_RSP_SUBMIT, rsp_arg(0));
     x5t(EV_OVL_FFN_ISSUE, (uint16_t)((chunk << 1) | (unsigned)up));
