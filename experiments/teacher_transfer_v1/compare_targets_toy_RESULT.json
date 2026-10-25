@@ -1,0 +1,438 @@
+{
+  "contexts": [
+    "at boundary",
+    "after a",
+    "after ab"
+  ],
+  "fixture": "experiments/teacher_transfer_v1/fixtures/toy_mass_comparison_20261024.json",
+  "label": "SYNTHETIC/TOY",
+  "method": "CPU deterministic fixed probability and repo fixtures",
+  "teachers": {
+    "gemma": {
+      "after_student_prefix_a": {
+        "continuation_only_TV_vs_full_exact": 0.13333333333333333,
+        "end_mass_among_teacher_tokens_matching_a": 0.16666666666666669,
+        "exact_next": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "one_teacher_token_continuation_only": {
+          "0": 0.0,
+          "1": 1.0,
+          "2": 0.0
+        },
+        "pruned_TV_vs_original_exact": 0.7238095238095238,
+        "pruned_iid_teacher_next_AFTER_REWRITING_PROCESS": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        },
+        "reused_p1_TV_vs_exact": 0.6666666666666667,
+        "unmodified_boundary_p1_reused_INELIGIBLE": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        }
+      },
+      "after_student_prefix_ab": {
+        "exact_next": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        }
+      },
+      "alm": {
+        "categorical_TV_vs_exact": null,
+        "categorical_next_token_distribution": null,
+        "main_path_vs_exact_string_prefix_events": [
+          {
+            "absolute_path_vs_prefix_gap": 0.5000000000000001,
+            "exact_decoded_prefix_probability": 0.6000000000000001,
+            "main_path_teacher_likelihood": 0.1,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "a"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.32,
+            "exact_decoded_prefix_probability": 0.52,
+            "main_path_teacher_likelihood": 0.2,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "ab"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.055999999999999994,
+            "exact_decoded_prefix_probability": 0.356,
+            "main_path_teacher_likelihood": 0.3,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "abc"
+          }
+        ],
+        "reason": "ALM matches a selected chunk event via binary likelihood divergence; not a next-piece categorical target",
+        "shared_chunk_alignment_ab": {
+          "byte_span": 2,
+          "chunks": 1,
+          "student_tokens": 2,
+          "teacher_tokens": 1
+        }
+      },
+      "byte_string_marginal": {
+        "TV_against_itself": 0.0,
+        "after_a": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "after_ab": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        },
+        "initial_boundary": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "qualification": "EXACT for IID fixture only; general autoregressive teacher requires all relevant prefix branch conditionals"
+      },
+      "initial_boundary": {
+        "exact_next": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_TV_vs_exact": 0.0,
+        "p1_full_distribution": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_top3_TV_vs_exact": 0.19999999999999998,
+        "pruned_TV_vs_exact": 0.37142857142857144,
+        "pruned_deleted_teacher_mass": 0.6499999999999999,
+        "pruned_retained_teacher_mass": 0.35000000000000003,
+        "pruned_teacher_distribution": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        }
+      },
+      "student_pieces": [
+        "a",
+        "b",
+        "c"
+      ],
+      "teacher_ids": [
+        335,
+        596,
+        28180,
+        236763,
+        17027,
+        337
+      ],
+      "teacher_token_strings": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    },
+    "nemotron": {
+      "after_student_prefix_a": {
+        "continuation_only_TV_vs_full_exact": 0.13333333333333333,
+        "end_mass_among_teacher_tokens_matching_a": 0.16666666666666669,
+        "exact_next": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "one_teacher_token_continuation_only": {
+          "0": 0.0,
+          "1": 1.0,
+          "2": 0.0
+        },
+        "pruned_TV_vs_original_exact": 0.7238095238095238,
+        "pruned_iid_teacher_next_AFTER_REWRITING_PROCESS": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        },
+        "reused_p1_TV_vs_exact": 0.6666666666666667,
+        "unmodified_boundary_p1_reused_INELIGIBLE": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        }
+      },
+      "after_student_prefix_ab": {
+        "exact_next": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        }
+      },
+      "alm": {
+        "categorical_TV_vs_exact": null,
+        "categorical_next_token_distribution": null,
+        "main_path_vs_exact_string_prefix_events": [
+          {
+            "absolute_path_vs_prefix_gap": 0.5000000000000001,
+            "exact_decoded_prefix_probability": 0.6000000000000001,
+            "main_path_teacher_likelihood": 0.1,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "a"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.32,
+            "exact_decoded_prefix_probability": 0.52,
+            "main_path_teacher_likelihood": 0.2,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "ab"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.055999999999999994,
+            "exact_decoded_prefix_probability": 0.356,
+            "main_path_teacher_likelihood": 0.3,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "abc"
+          }
+        ],
+        "reason": "ALM matches a selected chunk event via binary likelihood divergence; not a next-piece categorical target",
+        "shared_chunk_alignment_ab": {
+          "byte_span": 2,
+          "chunks": 1,
+          "student_tokens": 2,
+          "teacher_tokens": 1
+        }
+      },
+      "byte_string_marginal": {
+        "TV_against_itself": 0.0,
+        "after_a": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "after_ab": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        },
+        "initial_boundary": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "qualification": "EXACT for IID fixture only; general autoregressive teacher requires all relevant prefix branch conditionals"
+      },
+      "initial_boundary": {
+        "exact_next": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_TV_vs_exact": 0.0,
+        "p1_full_distribution": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_top3_TV_vs_exact": 0.19999999999999998,
+        "pruned_TV_vs_exact": 0.37142857142857144,
+        "pruned_deleted_teacher_mass": 0.6499999999999999,
+        "pruned_retained_teacher_mass": 0.35000000000000003,
+        "pruned_teacher_distribution": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        }
+      },
+      "student_pieces": [
+        "a",
+        "b",
+        "c"
+      ],
+      "teacher_ids": [
+        1097,
+        1401,
+        35416,
+        1098,
+        32052,
+        1099
+      ],
+      "teacher_token_strings": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    },
+    "qwen": {
+      "after_student_prefix_a": {
+        "continuation_only_TV_vs_full_exact": 0.13333333333333333,
+        "end_mass_among_teacher_tokens_matching_a": 0.16666666666666669,
+        "exact_next": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "one_teacher_token_continuation_only": {
+          "0": 0.0,
+          "1": 1.0,
+          "2": 0.0
+        },
+        "pruned_TV_vs_original_exact": 0.7238095238095238,
+        "pruned_iid_teacher_next_AFTER_REWRITING_PROCESS": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        },
+        "reused_p1_TV_vs_exact": 0.6666666666666667,
+        "unmodified_boundary_p1_reused_INELIGIBLE": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        }
+      },
+      "after_student_prefix_ab": {
+        "exact_next": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        }
+      },
+      "alm": {
+        "categorical_TV_vs_exact": null,
+        "categorical_next_token_distribution": null,
+        "main_path_vs_exact_string_prefix_events": [
+          {
+            "absolute_path_vs_prefix_gap": 0.5000000000000001,
+            "exact_decoded_prefix_probability": 0.6000000000000001,
+            "main_path_teacher_likelihood": 0.1,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "a"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.32,
+            "exact_decoded_prefix_probability": 0.52,
+            "main_path_teacher_likelihood": 0.2,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "ab"
+          },
+          {
+            "absolute_path_vs_prefix_gap": 0.055999999999999994,
+            "exact_decoded_prefix_probability": 0.356,
+            "main_path_teacher_likelihood": 0.3,
+            "not_an_ALM_next_token_TV": true,
+            "note": "main-path factor only; actual ALM may add boundary debiasing and merge chunks",
+            "text": "abc"
+          }
+        ],
+        "reason": "ALM matches a selected chunk event via binary likelihood divergence; not a next-piece categorical target",
+        "shared_chunk_alignment_ab": {
+          "byte_span": 2,
+          "chunks": 1,
+          "student_tokens": 2,
+          "teacher_tokens": 1
+        }
+      },
+      "byte_string_marginal": {
+        "TV_against_itself": 0.0,
+        "after_a": {
+          "0": 0.10000000000000002,
+          "1": 0.8666666666666667,
+          "2": 0.03333333333333334
+        },
+        "after_ab": {
+          "0": 0.2365384615384616,
+          "1": 0.07884615384615386,
+          "2": 0.6846153846153845
+        },
+        "initial_boundary": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "qualification": "EXACT for IID fixture only; general autoregressive teacher requires all relevant prefix branch conditionals"
+      },
+      "initial_boundary": {
+        "exact_next": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_TV_vs_exact": 0.0,
+        "p1_full_distribution": {
+          "0": 0.6000000000000001,
+          "1": 0.2,
+          "2": 0.2
+        },
+        "p1_top3_TV_vs_exact": 0.19999999999999998,
+        "pruned_TV_vs_exact": 0.37142857142857144,
+        "pruned_deleted_teacher_mass": 0.6499999999999999,
+        "pruned_retained_teacher_mass": 0.35000000000000003,
+        "pruned_teacher_distribution": {
+          "0": 0.2857142857142857,
+          "1": 0.14285714285714285,
+          "2": 0.5714285714285714
+        }
+      },
+      "student_pieces": [
+        "a",
+        "b",
+        "c"
+      ],
+      "teacher_ids": [
+        64,
+        365,
+        13290,
+        65,
+        8635,
+        66
+      ],
+      "teacher_token_strings": [
+        "a",
+        "ab",
+        "abc",
+        "b",
+        "bc",
+        "c"
+      ],
+      "toy_teacher_probs": [
+        0.1,
+        0.2,
+        0.3,
+        0.05,
+        0.15,
+        0.2
+      ]
+    }
+  }
+}
