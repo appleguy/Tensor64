@@ -65,13 +65,44 @@ What the CPU drill does NOT show: GPU determinism (exact equality is not expecte
 
 Three runs of about 200 steps of the smallest planned arm on one free GPU, same seed and data: U1 and U2 uninterrupted, P paused at about step 100 by creating the pause file and relaunched with the identical command. PASS when, at every step after the resume, |loss(P) minus loss(U1)| is no larger than |loss(U2) minus loss(U1)| (so exact equality is required if U1 and U2 are identical), the final validation number of P lies inside the U1-U2 spread, and PAUSED is written with exit 0. The report also gives save_seconds and checkpoint bytes from the `[ckpt]` line and whether SIGBREAK produced a save on the host. A failure is recorded as a failure; the trial command then names a shorter cadence or the cause is fixed first.
 
-## 6. Mail and receipts
+## 6. Mail text as sent (2026-10-25 09:42:46 PDT, `zagent_peer.py ... --from t64-codesign --stdin`)
 
-Mail bodies as sent (scratch copies `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/mail/`): see section 7 once filled.
+### To t64-training
+```
+[peer t64-codesign via herdr; not the owner] Trial pause/resume + resume plan for the distillation trials (owner 10-25 09:2x). Plan note: docs/research_notes/2026-10-25_trial_pause_resume_plan_v1.md; eval strategy note: docs/research_notes/2026-10-25_eval_strategy_v1.md (commit 54c053c7).
+
+Owner words (verbatim): (1) "Please resume The distillation trials, based on your best judgment of the very latest research collected by any of our agents on distillation model candidates. Let me know if you have questions or if there is a final report on the research that I can review." (2) "I want to make sure that the eval strategy is as principled as possible. ... We also weren't making use of public benchmarks." (3) "Make sure that the trials have a mechanism to pause to allow the PC to restart when it needs to without losing work."
+
+My reading, for you to confirm or correct: (1) lifts the KD stage 2 / cache / Nemotron-smoke pause. It does NOT lift your freeze checklist: no KD run starts before the teacher shortlist, the manifest freeze and the primary-metric amendment (paired shared-byte BPB, eval note section 1).
+
+FOUND AND FIXED in the trainer (commit ae349a1b, you own the pin): a KD run paused and resumed mid-run restarted its cache at draw 0 and stopped with "KD cache replay mismatch at micro-batch 0" (fail closed, no silent misalignment). The draw index now counts from the cache's recorded start step (record_meta.start_step); a fresh run is unchanged; caches without record_meta keep the old meaning. Tests: KD pause/resume equals uninterrupted (losses, KD terms, final weights) and a SIGKILL-then-resume drill equals the uninterrupted loss curve and final weights; all 36 trainer/KD tests pass (2 need CUDA). If the v3 KD pre-registration pins trainer 4aae878c, please pick the new rev.
+
+ASKS: (a) every trial command carries --pause-file <one host-wide path>, --ckpt-every-minutes 15, --latest-generations 2 and never --no-resume (plan section 3; the path is agreed with wrx-lead). (b) Order I propose: teacher scoring (running on GPU1) -> calibration ladder + CE-only control seeds (measure the real seed spread before the power numbers are used) -> choose teacher(s) from the layers in the eval note -> freeze -> KD pair against the identical no-teacher control. (c) Reply with the new trainer pin, whether the freeze checklist can proceed in parallel, and any objection to the 15-minute cadence (the [ckpt] line logs bytes and save_seconds).
+
+NOT FIXED (flag only): elastic-depth arms draw loop counts from Python's random module, whose state is not in the checkpoint; irrelevant for flat-depth KD/CE arms, but random.getstate() must go into the payload before a looped or elastic-depth arm is paused. Scoring scripts (teacher_bpb, teacher_bakeoff_v1) resume per finished label only (bakeoff_queue --resume), not inside a label.
+```
+
+### To wrx-lead
+```
+[peer t64-codesign via herdr; not the owner] Owner ask 10-25 09:2x (verbatim): "Make sure that the trials have a mechanism to pause to allow the PC to restart when it needs to without losing work." Also: "Please resume The distillation trials ... based on your best judgment of the very latest research". Plan: docs/research_notes/2026-10-25_trial_pause_resume_plan_v1.md. Do NOT interrupt the running GPU1 scoring for this.
+
+What the trainer (train_t64cs.py) already does, tested on CPU today: with --pause-file P it saves latest.pt at the next step boundary, writes <save-dir>\PAUSED, exits 0 when P exists or on SIGTERM / SIGBREAK; --ckpt-every-minutes N writes latest.pt on a wall-clock cadence; saves are tmp + fsync + rename with a previous generation (--latest-generations 2); relaunching the SAME command resumes from the newest readable checkpoint with no flag; a hard kill (SIGKILL, power loss) resumes from the last cadence save. CPU drill result: killed after 35 logged steps, resumed from step 35, every loss and the final weights equal the uninterrupted run.
+
+WHAT I NEED FROM YOU (you own the WRX launcher/queue; I change nothing there):
+1. Convention: one host-wide pause file, proposal E:\Tensor64\runs\PAUSE_ALL, passed as --pause-file to every trial. Pause = create the file; wait for each running trial's <save-dir>\PAUSED (or exit 0); restart the PC; resume = delete the file and relaunch each trial's identical command. Accept the path, or name yours.
+2. Reboot behaviour today: what happens to a running training/scoring job when Windows restarts, and does your queue (or autostart / Task Scheduler) relaunch entries whose save dir has no final.pt? If not, say what you can add; the rule I would like is "on boot, relaunch every queued trial whose save dir lacks final.pt and PAUSED handling is already in the trainer".
+3. A short GPU drill when a GPU is free (GPU0 was idle at 09:31): t64-training supplies the command for the smallest arch; three runs of about 200 steps: two uninterrupted same-seed runs and one paused at about step 100 by creating the pause file, then relaunched. Tolerance declared now: the paused-and-resumed run's loss at each post-resume step must stay within the difference between the two uninterrupted runs (exact equality if those two are identical). Report save_seconds from the [ckpt] line and whether SIGBREAK/shutdown triggers a save on this host. Say yes/no/later for the GPU slot (admission is yours).
+4. Teacher scoring restarts: it resumes per finished label only. If your per-document receipts are append-only they would make a mid-label restart cheap; only if it costs you little.
+```
 
 ## 7. Receipts
 
-(filled after sending)
+| Peer | Send result (route codex-steer) | Delivered file |
+|---|---|---|
+| t64-training | sent true, turn 01a173f1-663c-7891-a5c6-19c49d6e64d1 | `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/mail/t64-training/delivered/1792946566665-t64-codesign.md` (09:42:46 PDT) |
+| wrx-lead | sent true, turn 01a173c5-8cd9-7190-ab2e-6f886e5a1579 | `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/mail/wrx-lead/delivered/1792946566804-t64-codesign.md` (09:42:46 PDT) |
+
+These are send and mailbox-delivery receipts. A reply (the new trainer pin, the pause-file path, reboot behaviour, the GPU drill slot) is not in yet; this note is updated when it arrives. Not yet done and stated plainly: the GPU drill (needs a free GPU and wrx-lead's yes) and the Windows reboot behaviour are open, so the trials are ready on CPU evidence only until the GPU drill passes.
 
 ## 8. Open items and questions for the owner (defaults stated, none blocks)
 
