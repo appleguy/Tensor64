@@ -82,6 +82,16 @@ while true; do
       WAIT_NOTICE=1
     fi
   fi
+  # A deliberate fail-closed WCheck cell writes its failure record and a
+  # SAVE_DMA_COMPLETE,RUN marker, then leaves the guest in its error state.
+  # Treat that persisted diagnostic as terminal for the emulator-only run.
+  if [ "$WAIT_SRAM_DONE" -eq 0 ] && [ -f "$NAME.log" ] && \
+    grep -q "STATUS,heldout_x5_v6,failed" "$NAME.log" 2>/dev/null && \
+    grep -q "T64BENCH,SAVE_DMA_COMPLETE,RUN" "$NAME.log" 2>/dev/null; then
+    echo "Completed with the expected fail-closed ROM status."
+    SAVE_DONE=1
+    break
+  fi
   if [ $(( $(date +%s) - START )) -ge $TIMEOUT ]; then
     echo "Timeout after ${TIMEOUT}s!"
     TIMED_OUT=1
