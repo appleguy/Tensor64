@@ -10,7 +10,7 @@ import torch
 
 from experiments.t64_quality import q16_exact_once_scorer as scorer
 from experiments.t64_quality.q16_score_checkpoint_v1 import (
-    load_model, score_documents,
+    load_model, score_documents, validate_frozen_compact_config,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -97,3 +97,18 @@ FROZEN_ABS_TOLERANCE = 1e-5
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrozenConfigGuardTests(unittest.TestCase):
+    BASE = {"vocab_size": 16384, "d_model": 512, "n_heads": 8, "n_kv_heads": 2, "head_dim": 64,
+            "n_physical_layers": 5, "loops": 1, "shared_ffn_hidden": 1536, "use_moe": False, "use_engram": False}
+
+    def test_trainer_forced_max_seq_len_512_accepted(self):
+        for m in (256, 512):
+            validate_frozen_compact_config({**self.BASE, "max_seq_len": m})
+
+    def test_other_max_seq_len_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_frozen_compact_config({**self.BASE, "max_seq_len": 1024})
+        with self.assertRaises(ValueError):
+            validate_frozen_compact_config({**self.BASE})

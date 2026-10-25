@@ -46,13 +46,17 @@ def load_model(checkpoint_path: Path) -> tuple[T64CSHybrid, str, dict]:
 
 def validate_frozen_compact_config(config: dict) -> None:
     expected = {"vocab_size": 16384, "d_model": 512, "n_heads": 8,
-                "n_kv_heads": 2, "head_dim": 64, "max_seq_len": 256,
+                "n_kv_heads": 2, "head_dim": 64,
                 "n_physical_layers": 5, "loops": 1,
                 "shared_ffn_hidden": 1536, "use_moe": False,
                 "use_engram": False}
     for key, value in expected.items():
         if config.get(key) != value:
             raise ValueError(f"checkpoint is outside frozen Q16 compact trunk: {key}")
+    # The trainer forces max_seq_len=max(512, seq_len) and --arch cannot set it; RoPE has no max_seq_len-shaped
+    # state, so 256 and 512 give identical state keys and logits (checked 10-24, torch.equal on CPU).
+    if config.get("max_seq_len") not in (256, 512):
+        raise ValueError("checkpoint is outside frozen Q16 compact trunk: max_seq_len")
     if config.get("engram_v2") is not None:
         raise ValueError("checkpoint has Engram v2 enabled")
 
