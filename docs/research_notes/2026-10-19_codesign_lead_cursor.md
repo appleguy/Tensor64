@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 14:53 PDT (restart 75)
+Updated: 2026-10-25 16:45 PDT (restart 76)
 
 ## Goal
 Active goal file: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt (pause goal: owner pause stands except the owner directions of 1:53 to 1:58 PM, which are routed to wrx-lead and t64-training; this lane runs no console, GPU, tape, ZFS, new ChatGPT thread or Mac heavy job).
@@ -29,6 +29,7 @@ when the owner or zagent-lead lifts the pause, replace (never clear) the goal wi
 | O4 | Owner 1:53 PM: why Qwen 35B fits and Nemotron 30B does not; try a 500 MB gate | t64-codesign, wrx-lead, t64-training | waiting | Answered; scoring-context re-probe mailed 13:56 and queued by t64-training after the overclock hold; fill the protocol note when it reports |
 | O5 | Owner 1:57 PM: compare logit-saving speed per top teacher on 4090 and 3090, short runs between overclock reboots | wrx-lead, t64-training | waiting | Protocol written before any run; throughput-only raw top-32 proxy agreed; queued after the hold; label the route on every number |
 | O6 | Owner 1:58 PM: is training directly on an instruction-tuned teacher viable | t64-codesign | watch | Answered in chat: viable as a separate pre-registered arm on chat-formatted data, not the first trial; nothing started; needs GPU approval |
+| O10 | Owner 4:01 PM: any sense in instruction-tuned teachers or must they be base, why | t64-codesign | watch | Answered in chat 4:45 PM: base for the first raw-text trial, tuned only as a separate chat-data arm or matched-family test; no clean base-vs-tuned number yet; same stance as O6 |
 | O7 | Owner 2:40 PM via fleet-operator: check all ChatGPT web runs integrated; reply with runs, integrated, gaps | t64-codesign | watch | Done 14:43: manifest recheck plus dispositions for 12 archive-only threads; reply mailed; repeat of O2 |
 | O8 | Owner 2:47 PM via fleet-operator: answer the 5 waiting ChatGPT threads; Qwen decode is mac-lead; queue C 18-20 on 10-26; queue D unsent | t64-codesign | waiting | 4 of 5 closed in zd; owner 2:51 PM (relay): paired-seed thread DROPPED, no new thread or reopen; Qwen decode relayed to mac-lead by fleet-operator 14:51, wait for their yes; result mailed 14:49 |
 | A64 | Resume the distillation trials on the latest research and give the owner a report to review | t64-codesign, t64-training, wrx-lead | waiting | Plan note and both drafts carry owner questions with defaults; freeze needs owner approval of the exact teacher screen and data; GPU drill and scoring wait on wrx-lead |
