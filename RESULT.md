@@ -51,11 +51,18 @@
 ## Verification / remaining
 
 - New synthetic tests: **9 passed**, includes known gain, null false-positive tolerance, reproducibility, exact config-hash rejection via CLI, equal-hour and doc-ID guards, multi-teacher differences, sequential early stop.
-- CPU-only previous tests + new tests: **18 passed**, no pre-existing tests edited.
+- CPU-only previous tests + new tests: **23 passed**, no pre-existing tests edited.
 - Whole `experiments/teacher_transfer_v1/tests` collection: **14 pre-existing import/dependency errors**, including absent `torch` in available `.venv` and existing `teacher_sp_p1_map.py` relative import under top-level import. No downloads/reinstall or shared environment changes attempted.
 - **UNKNOWN / gate:** no actual held-out student CE/KD per-document runs, variance components unmeasured for KD, cache throughput/cost not measured, fresh target-domain test panel needs disjointness; Q16 canonical exact-once scorer currently hard-codes two seeds and is read-only by this task. Separate t64-training frozen scorer/manifest extension needed before a 3/5/8 experiment can be scored.
 - **Repo policy wrinkle:** provided worktree is locked, clean, detached HEAD. The repo `scripts/check_upstream_main_only.sh` refuses detached worktrees without a named leased `agent/*` branch. Owner explicitly required detached HEAD and no branch/tag, so the check could not pass; no canonical changes or push were performed.
 
 **Handoff:** t64-codesign reviews and integrates this detached-worktree diff; t64-training freezes fresh v3 manifest, scorer and per-document receipt bridge after owner permission and GPU admission. Do not treat this as permission to restart paused KD.
+
+## Follow-up hardening (turn 3)
+
+- Eight-seed analyses now **fail closed** before computing eight-seed effect estimates when the frozen five-seed primary contrast already passed. The prior five-seed data are tested first; an early-stop outcome is not silently treated as a post-hoc eight-seed result.
+- Every analysis result now includes the canonical SHA256 of its frozen config and the exact canonical score-input JSON, allowing offline receipts to bind results to input content.
+- **Selected CPU suite: 23 passed in 3.51 s** (includes existing `test_marginalization_fixture.py`); `py_compile` succeeded. Full teacher-transfer suite collection still exits 2 with 14 dependency/import errors (missing host `torch`, existing unrelated adapter import). Existing tests remain unchanged.
+- No real CE/KD data, teacher/GPU/WRX run, N64 access, download, canonical checkout change, branch, or push.
 
 STATUS: CONTINUE

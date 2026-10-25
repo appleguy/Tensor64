@@ -207,12 +207,27 @@ def _hours(cfg: dict, index: dict, seeds: list, family: str) -> dict:
 def analyze(cfg: dict, data: dict) -> dict:
     index, seeds = _validate_rows(cfg, data)
     n = len(seeds)
+    if n == 8:
+        # Resolve the binding 5-seed stop BEFORE using any eight-seed effect
+        # estimates. A passed early look makes later unblinding invalid.
+        prior_cfg = dict(cfg, families={"equal_step": cfg["families"]["equal_step"]})
+        prefix = set(cfg["seeds"][:5])
+        subset = dict(data, runs=[r for r in data["runs"]
+                                  if r["seed"] in prefix and r["family"] == "equal_step"])
+        prior = analyze(prior_cfg, subset)
+        if any(r["verdict"] == "PASS_STATISTICAL_ONLY"
+               for fr in prior["families"].values()
+               for r in fr["contrasts"].values()):
+            raise ValueError("five-seed early stop already PASSED; eight-seed unblinding is prohibited")
     current = next(l for l in cfg["looks"] if l["n_seeds"] == n)
     refs = sorted(index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"],
                   key=lambda d: (str(d["id"]), str(d["domain"])))
     weights = np.array([float(x["bytes"]) for x in refs])
     domains = [str(x["domain"]) for x in refs]
-    result = {"trial_id": cfg["trial_id"], "seeds": seeds, "n_documents": len(refs),
+    result = {"trial_id": cfg["trial_id"],
+              "config_sha256": hashlib.sha256(canonical_bytes(cfg)).hexdigest(),
+              "score_input_sha256": hashlib.sha256(canonical_bytes(data)).hexdigest(),
+              "seeds": seeds, "n_documents": len(refs),
               "look": n, "alpha_spent_at_look": current["alpha"],
               "min_gain_bpb": cfg["min_gain_bpb"], "families": {},
               "warning": "Statistical evidence only; independent confirmation, behavior, ROM, and physical-N64 gates remain external."}
@@ -269,20 +284,6 @@ def analyze(cfg: dict, data: dict) -> dict:
                 "verdict": "EXPLORATORY_NO_DECISION"}
         result["families"][family] = {"gpu_hours": hours, "contrasts": results,
                                       "kd_pairwise_exploratory": pairwise}
-    # The confirmatory family is equal_step. A cache paid once for eight
-    # seeds cannot be sliced into a five-seed equal-hour budget retroactively.
-    if n == 8:
-        prefix = cfg["seeds"][:5]
-        prior_cfg = dict(cfg, families={"equal_step": cfg["families"]["equal_step"]})
-        subset = dict(data, runs=[r for r in data["runs"]
-                                  if r["seed"] in prefix and r["family"] == "equal_step"])
-        prior = analyze(prior_cfg, subset)
-        winners = [(f, a) for f, fr in prior["families"].items() for a, r in fr["contrasts"].items()
-                   if r["verdict"] == "PASS_STATISTICAL_ONLY"]
-        if winners:
-            result["prior_look_passed"] = winners
-            for family, arm in winners:
-                result["families"][family]["contrasts"][arm]["verdict"] = "STOP_AT_FIVE_SEEDS"
     return result
 
 

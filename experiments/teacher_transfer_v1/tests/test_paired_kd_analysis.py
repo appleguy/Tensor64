@@ -63,8 +63,11 @@ def test_known_positive_gain_and_sequential_early_stop():
     assert contrast["descriptive_95pct_bootstrap_ci"][0] > cfg["min_gain_bpb"]
     assert contrast["verdict"] == "PASS_STATISTICAL_ONLY"
     assert result["families"]["equal_gpu_hour"]["contrasts"]["KD"]["verdict"] == "EXPLORATORY_NO_DECISION"
-    eight = analyze(cfg, synthetic(cfg, count=8))
-    assert eight["families"]["equal_step"]["contrasts"]["KD"]["verdict"] == "STOP_AT_FIVE_SEEDS"
+    with pytest.raises(ValueError, match="five-seed early stop already PASSED"):
+        analyze(cfg, synthetic(cfg, count=8))
+    # A failed five-seed look may legitimately reach the eight-seed look.
+    eight = analyze(cfg, synthetic(cfg, count=8, gain=0.0))
+    assert eight["families"]["equal_step"]["contrasts"]["KD"]["verdict"] == "INCONCLUSIVE"
 
 
 def test_three_seed_pilot_never_claims_win():
@@ -124,6 +127,8 @@ def test_identical_deterministic_output_and_paired_positive_ci():
     first = analyze(cfg, raw)
     second = analyze(cfg, raw)
     assert canonical_bytes(first) == canonical_bytes(second)
+    assert first["config_sha256"] == hashlib.sha256(canonical_bytes(cfg)).hexdigest()
+    assert first["score_input_sha256"] == hashlib.sha256(canonical_bytes(raw)).hexdigest()
     assert first["families"]["equal_step"]["contrasts"]["KD"]["mean_gain_bpb"] > .01
 
 
