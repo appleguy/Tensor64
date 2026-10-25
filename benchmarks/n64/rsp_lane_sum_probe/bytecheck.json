@@ -1,0 +1,58 @@
+{
+  "evidence": "ASSEMBLED-HOST-NO-GUEST-PROOF",
+  "harness_text_bytes": {
+    "baseline": 1048,
+    "merged": 1048,
+    "sig": 1128,
+    "empty": 184
+  },
+  "harness_body_words": {
+    "baseline": 218,
+    "merged": 218,
+    "sig": 234,
+    "empty": 3
+  },
+  "vaddc_words": {
+    "baseline": 4,
+    "merged": 4,
+    "sig": 20
+  },
+  "extra_vaddc_words_in_sig_vs_merged": 16,
+  "overlay_text_bytes": {
+    "production": 3664,
+    "lane_sum_variant": 3744,
+    "delta": 80,
+    "delta_vaddc_only_expected": 64,
+    "delta_signature_store_tail": 16,
+    "imem_limit": 4096,
+    "margin_after": 352
+  },
+  "overlay_sections": {
+    "prod": {
+      ".text": 3664,
+      ".data": 3968,
+      ".reginfo": 24,
+      ".gnu.attributes": 16,
+      ".symtab": 2000,
+      ".strtab": 1444,
+      ".shstrtab": 69
+    },
+    "prodsig": {
+      ".text": 3744,
+      ".data": 4032,
+      ".reginfo": 24,
+      ".gnu.attributes": 16,
+      ".symtab": 2016,
+      ".strtab": 1465,
+      ".shstrtab": 69
+    }
+  },
+  "sha256_elf": {
+    "baseline": "95bbda534b092f631757afe07484c9a5363459f71b048f7d00e96d9c10d69b96",
+    "merged": "20f92ed615cc49ac9a6b169e7a1bed820070215487b2aa7addd4fdf71e69b4ad",
+    "sig": "48386bf2bfcd459f059a234f1172aee44ce0db2c9e2291c5d5270d89d34ec09f",
+    "empty": "f96ff3391f7a9ae56cb291bb0721944795483454b2da938d38c783785f2a80b3",
+    "prod": "bffa2b9825a970b1b45c10c405b5e243b31bbb08d46a6f7ad17ae89d1c840f07",
+    "prodsig": "003f3a7f7f5b7a71b6dd8a312bf7182066e7cb9af9f4b27c8d9c8b1224f2dece"
+  }
+}
