@@ -592,3 +592,5 @@ Goal kept (residual accounting). Owner mid-turn "Come to a pause point so you ca
 2026-10-25 12:53 PDT restart 73: pause goal auto-cleared as MET; fleet-watch mail 12:53 (peer) suggested setting the next goal; decided NOT to while the owner pause stands (no lift found in owner words or zagent-lead mail); trigger in cursor updated to set goal 5 on a real lift.
 
 2026-10-25 13:31 PDT restart 73: owner asked to verify ChatGPT web collection and allowed follow-ups (max 2 live, no new threads). Collection check + durable archive done (f1aeb244). Follow-up sent on looped-depth thread dfb0 (turn 2); no second follow-up judged worth its cost (other open rows are Tick/console items or verified by me directly).
+
+2026-10-25 13:43 PDT restart 73: geometry thread turn 2 answered in 576 s, harvested (rows G-F1..G-F5, report copied, Private archive sha list rebuilt 2944 files, thread closed). Looped-depth follow-up refused by zd (task closed). New finding: FFN-1152 ROM high-water is 79,928 B over the strict RDRAM tier. Context ~215k: self-clear next.
