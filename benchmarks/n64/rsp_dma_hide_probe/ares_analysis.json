@@ -1,0 +1,455 @@
+{
+  "evidence": "ARES-EMU-v148; never MEASURED-PHYS",
+  "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+  "samples": 384,
+  "errors": 0,
+  "dma_proof_failures": 0,
+  "fixtures": 4,
+  "oracle_output_hash_by_fixture": {
+    "0": "c58c6dfd",
+    "1": "7a82998d",
+    "2": "70bf21e1",
+    "3": "326b4fe1"
+  },
+  "slope_ticks_per_tile_mean": {
+    "nodma": 650.2693,
+    "pf8": 683.199,
+    "pf": 683.206,
+    "pfact": 721.5508,
+    "pfout": 712.4891,
+    "all": 750.7217,
+    "pfhide": 711.774,
+    "pfout8": 690.6999,
+    "prod": 719.1332
+  },
+  "slope_rsp_clk_equiv_per_tile_mean": {
+    "nodma": 867.026,
+    "pf8": 910.932,
+    "pf": 910.941,
+    "pfact": 962.068,
+    "pfout": 949.985,
+    "all": 1000.962,
+    "pfhide": 949.032,
+    "pfout8": 920.933,
+    "prod": 958.844
+  },
+  "arm_minus_nodma": {
+    "pf8": {
+      "per_fixture": [
+        32.9021,
+        32.9328,
+        32.9328,
+        32.951
+      ],
+      "mean_ticks": 32.9297,
+      "ci95_ticks": 0.0323,
+      "mean_rsp_clk": 43.906,
+      "ci95_rsp_clk": 0.043
+    },
+    "pf": {
+      "per_fixture": [
+        32.9307,
+        32.9323,
+        32.9323,
+        32.9516
+      ],
+      "mean_ticks": 32.9367,
+      "ci95_ticks": 0.0158,
+      "mean_rsp_clk": 43.916,
+      "ci95_rsp_clk": 0.021
+    },
+    "pfact": {
+      "per_fixture": [
+        71.2396,
+        71.2891,
+        71.2891,
+        71.3083
+      ],
+      "mean_ticks": 71.2815,
+      "ci95_ticks": 0.0468,
+      "mean_rsp_clk": 95.042,
+      "ci95_rsp_clk": 0.062
+    },
+    "pfout": {
+      "per_fixture": [
+        62.2115,
+        62.2161,
+        62.2161,
+        62.2354
+      ],
+      "mean_ticks": 62.2198,
+      "ci95_ticks": 0.0169,
+      "mean_rsp_clk": 82.96,
+      "ci95_rsp_clk": 0.023
+    },
+    "all": {
+      "per_fixture": [
+        100.4359,
+        100.4516,
+        100.4516,
+        100.4708
+      ],
+      "mean_ticks": 100.4525,
+      "ci95_ticks": 0.0227,
+      "mean_rsp_clk": 133.937,
+      "ci95_rsp_clk": 0.03
+    },
+    "pfhide": {
+      "per_fixture": [
+        61.4698,
+        61.5099,
+        61.5099,
+        61.5292
+      ],
+      "mean_ticks": 61.5047,
+      "ci95_ticks": 0.0397,
+      "mean_rsp_clk": 82.006,
+      "ci95_rsp_clk": 0.053
+    },
+    "pfout8": {
+      "per_fixture": [
+        40.3563,
+        40.449,
+        40.449,
+        40.4682
+      ],
+      "mean_ticks": 40.4306,
+      "ci95_ticks": 0.0802,
+      "mean_rsp_clk": 53.907,
+      "ci95_rsp_clk": 0.107
+    },
+    "prod": {
+      "per_fixture": [
+        68.8755,
+        68.8536,
+        68.8536,
+        68.8729
+      ],
+      "mean_ticks": 68.8639,
+      "ci95_ticks": 0.019,
+      "mean_rsp_clk": 91.819,
+      "ci95_rsp_clk": 0.025
+    }
+  },
+  "cause_deltas": {
+    "dma_issue_path_pf8_minus_nodma": {
+      "per_fixture": [
+        32.9021,
+        32.9328,
+        32.9328,
+        32.951
+      ],
+      "mean_ticks": 32.9297,
+      "ci95_ticks": 0.0323,
+      "mean_rsp_clk": 43.906,
+      "ci95_rsp_clk": 0.043
+    },
+    "1KiB_transfer_exposure_pf_minus_pf8": {
+      "per_fixture": [
+        0.0286,
+        -0.0005,
+        -0.0005,
+        0.0005
+      ],
+      "mean_ticks": 0.007,
+      "ci95_ticks": 0.0229,
+      "mean_rsp_clk": 0.009,
+      "ci95_rsp_clk": 0.031
+    },
+    "weight_prefetch_total_pf_minus_nodma": {
+      "per_fixture": [
+        32.9307,
+        32.9323,
+        32.9323,
+        32.9516
+      ],
+      "mean_ticks": 32.9367,
+      "ci95_ticks": 0.0158,
+      "mean_rsp_clk": 43.916,
+      "ci95_rsp_clk": 0.021
+    },
+    "blocking_128B_activation_pfact_minus_pf": {
+      "per_fixture": [
+        38.3089,
+        38.3568,
+        38.3568,
+        38.3568
+      ],
+      "mean_ticks": 38.3448,
+      "ci95_ticks": 0.0381,
+      "mean_rsp_clk": 51.126,
+      "ci95_rsp_clk": 0.051
+    },
+    "output_128B_dma_pfout_minus_pf": {
+      "per_fixture": [
+        29.2807,
+        29.2839,
+        29.2839,
+        29.2839
+      ],
+      "mean_ticks": 29.2831,
+      "ci95_ticks": 0.0025,
+      "mean_rsp_clk": 39.044,
+      "ci95_rsp_clk": 0.003
+    },
+    "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+      "per_fixture": [
+        -0.0844,
+        -0.1214,
+        -0.1214,
+        -0.1214
+      ],
+      "mean_ticks": -0.1121,
+      "ci95_ticks": 0.0294,
+      "mean_rsp_clk": -0.149,
+      "ci95_rsp_clk": 0.039
+    },
+    "all_dma_minus_nodma": {
+      "per_fixture": [
+        100.4359,
+        100.4516,
+        100.4516,
+        100.4708
+      ],
+      "mean_ticks": 100.4525,
+      "ci95_ticks": 0.0227,
+      "mean_rsp_clk": 133.937,
+      "ci95_rsp_clk": 0.03
+    },
+    "hide_async_activation_issue_pfhide_minus_pf": {
+      "per_fixture": [
+        28.5391,
+        28.5776,
+        28.5776,
+        28.5776
+      ],
+      "mean_ticks": 28.568,
+      "ci95_ticks": 0.0307,
+      "mean_rsp_clk": 38.091,
+      "ci95_rsp_clk": 0.041
+    },
+    "saving_hide_vs_block_pfact_minus_pfhide": {
+      "per_fixture": [
+        9.7698,
+        9.7792,
+        9.7792,
+        9.7792
+      ],
+      "mean_ticks": 9.7768,
+      "ci95_ticks": 0.0075,
+      "mean_rsp_clk": 13.036,
+      "ci95_rsp_clk": 0.01
+    },
+    "amortized_output_pfout8_minus_pf": {
+      "per_fixture": [
+        7.4255,
+        7.5167,
+        7.5167,
+        7.5167
+      ],
+      "mean_ticks": 7.4939,
+      "ci95_ticks": 0.0725,
+      "mean_rsp_clk": 9.992,
+      "ci95_rsp_clk": 0.097
+    },
+    "saving_amortize_vs_per_tile_pfout_minus_pfout8": {
+      "per_fixture": [
+        21.8552,
+        21.7672,
+        21.7672,
+        21.7672
+      ],
+      "mean_ticks": 21.7892,
+      "ci95_ticks": 0.07,
+      "mean_rsp_clk": 29.052,
+      "ci95_rsp_clk": 0.093
+    },
+    "production_faithful_prod_minus_nodma": {
+      "per_fixture": [
+        68.8755,
+        68.8536,
+        68.8536,
+        68.8729
+      ],
+      "mean_ticks": 68.8639,
+      "ci95_ticks": 0.019,
+      "mean_rsp_clk": 91.819,
+      "ci95_rsp_clk": 0.025
+    },
+    "saving_prod_vs_all_all_minus_prod": {
+      "per_fixture": [
+        31.5604,
+        31.5979,
+        31.5979,
+        31.5979
+      ],
+      "mean_ticks": 31.5885,
+      "ci95_ticks": 0.0298,
+      "mean_rsp_clk": 42.118,
+      "ci95_rsp_clk": 0.04
+    },
+    "interaction_prod_minus_pfhide_minus_pfout8_plus_pf": {
+      "per_fixture": [
+        -0.0198,
+        -0.1729,
+        -0.1729,
+        -0.1729
+      ],
+      "mean_ticks": -0.1346,
+      "ci95_ticks": 0.1218,
+      "mean_rsp_clk": -0.18,
+      "ci95_rsp_clk": 0.162
+    }
+  },
+  "abba_A_last_minus_A_first_ticks": {
+    "pf8_tiles64": [
+      -872,
+      0,
+      0,
+      37
+    ],
+    "pf8_tiles256": [
+      38,
+      -11,
+      -11,
+      -11
+    ],
+    "pf8_tiles1024": [
+      -37,
+      0,
+      0,
+      0
+    ],
+    "pf_tiles64": [
+      0,
+      37,
+      37,
+      37
+    ],
+    "pf_tiles256": [
+      -27,
+      -38,
+      -38,
+      -38
+    ],
+    "pf_tiles1024": [
+      37,
+      0,
+      0,
+      0
+    ],
+    "pfact_tiles64": [
+      -37,
+      -37,
+      -37,
+      -37
+    ],
+    "pfact_tiles256": [
+      -27,
+      -38,
+      -38,
+      -38
+    ],
+    "pfact_tiles1024": [
+      -64,
+      0,
+      0,
+      0
+    ],
+    "pfout_tiles64": [
+      37,
+      27,
+      27,
+      27
+    ],
+    "pfout_tiles256": [
+      -38,
+      0,
+      0,
+      0
+    ],
+    "pfout_tiles1024": [
+      -26,
+      -27,
+      -27,
+      -27
+    ],
+    "all_tiles64": [
+      -38,
+      -38,
+      -38,
+      -38
+    ],
+    "all_tiles256": [
+      -27,
+      38,
+      38,
+      38
+    ],
+    "all_tiles1024": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "pfhide_tiles64": [
+      -38,
+      -38,
+      -38,
+      -38
+    ],
+    "pfhide_tiles256": [
+      -38,
+      -27,
+      -27,
+      -27
+    ],
+    "pfhide_tiles1024": [
+      37,
+      37,
+      37,
+      37
+    ],
+    "pfout8_tiles64": [
+      -37,
+      -37,
+      -37,
+      -37
+    ],
+    "pfout8_tiles256": [
+      -64,
+      -38,
+      -38,
+      -38
+    ],
+    "pfout8_tiles1024": [
+      -38,
+      11,
+      11,
+      11
+    ],
+    "prod_tiles64": [
+      -27,
+      -38,
+      -38,
+      -38
+    ],
+    "prod_tiles256": [
+      -64,
+      -64,
+      -64,
+      -64
+    ],
+    "prod_tiles1024": [
+      -65,
+      -65,
+      -65,
+      -65
+    ]
+  },
+  "warnings": [
+    "CP0 Count wall is not an active RSP issue counter; tile includes harness reset/preload/store",
+    "pfout is one 128 B output DMA per tile (worst case); pfout8/prod issue it once per 8 tiles with an s6 counter whose cost is inside the arm; pfhide/prod issue the activation DMA async to a spare buffer without modeling a pointer swap",
+    "Ares is an emulator; its DMA timing is not hardware evidence"
+  ]
+}
