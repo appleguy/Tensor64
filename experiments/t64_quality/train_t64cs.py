@@ -1251,6 +1251,8 @@ def main() -> None:
         if not is_distributed:
             sampler.set_state(ck["sampler_state"])
             torch.set_rng_state(ck["torch_rng"].cpu())
+            if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
+                random.setstate(ck["python_rng"])
         start_step, tokens_seen = ck["step"], ck["tokens_seen"]
         if ck.get("finite_guard", "off") != "off" and args.finite_guard != "off" and ck.get("finite_guard_start_step") is not None:
             nf_base = int(ck.get("nonfinite_total", 0))
@@ -1292,6 +1294,10 @@ def main() -> None:
             else:
                 # Preserve historical field order and serialization for the single-GPU checkpoint path.
                 d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
+                if cfg.train_loops_min > 0 or cfg.loops_train_range is not None:
+                    # Elastic depth draws its loop count from Python's random (t64cs_hybrid._loops); the DDP path reseeds
+                    # it every step and micro-batch, the single-process path must carry it across a pause or kill.
+                    d["python_rng"] = random.getstate()
         return d
 
     if args.val_record is not None:
