@@ -1,5 +1,5 @@
 # T64 training — current execution cursor
-Updated: 2026-10-25 11:13 PDT | Agent: Codex Luna xhigh | Status: active; WRX scoring in progress
+Updated: 2026-10-25 11:19 PDT | Agent: Codex Luna xhigh | Status: active; WRX scoring in progress
 
 ## Objective and authority
 Complete the owner-approved teacher comparison and one profile-informed single-flag screen. Repo `AGENTS.md`, the decision ledger, owner selectors, and WRX queue admission govern. Do not redo A/C: MoE+Engram helps at 3B tokens (N3B VERDICT); seed 1997, >3B and upcycling remain untested. Cloud path is `.agents/skills/runpod-community-pods`.
@@ -11,9 +11,10 @@ Complete the owner-approved teacher comparison and one profile-informed single-f
 - Hold Gemma until GGUF conversion lineage to HF base `24548b62` is verified. No cloud spend for the current local trainer comparison; do not access the owner's account, funds, or keys.
 
 ## Current state (last verified; recheck before acting)
-- Git: canonical main is `2cf16fff`; origin/main is `f28d29fe` (includes the pushed t64-codesign containment note). This refresh is in leased worktree `agent/t64-training-qwen1111-progress`, based on `f28d29fe`. Canonical unrelated dirt remains (cache-sentinel README, PI probe outputs, cursor rewrite prompt, vocab-map script); preserve it.
-- WRX last reported Qwen35 Base Q4_K_M on GPU1/4090, scorer PID 17004, at 1231/1575 batches (11:11:14 PDT). Event 17 was 6/15m (buses 0x02:1, 0x70:5), matching run-start baseline 6; no fatal/uncorrected WHEA, reset, nonfinite/retry signal, or guard stop. Final finite/retry receipt and score are pending. Treat as a timestamped report, not live state.
+- Git: canonical main/origin main were `35e9b822` at refresh start. This refresh is in leased worktree `agent/t64-training-qwen1116-profstep`, based on `35e9b822`. Canonical unrelated dirt remains (cache-sentinel README, PI probe outputs, cursor rewrite prompt, vocab-map script); preserve it.
+- WRX last reported Qwen35 Base Q4_K_M on GPU1/4090, scorer PID 17004, at 1291/1575 batches (11:16 PDT). Event 17 was 4/15m vs baseline 6; no hard/fatal WHEA, reset, nonfinite/retry signal, or guard stop. Final score/health receipt is pending. Treat as a timestamped report, not live state.
 - WRX sequence: finish Qwen cleanly, then GPU0 L6/L7 log-only 100-step profile after queue/window admission, then shard hash list, then controlled local trainer/llm.c comparison without overlap. Event 17 count does not gate these; host/GPU admission still does.
+- Profile semantics confirmed from `train_t64cs.py`/`step_profiler.py`: `--torch-profile-dir` records one complete optimizer step, then continues. For this requested 100-step run, use `--steps 100 --torch-profile-step 20` (step 20 is zero-based/the 21st update). Capturing at step 100 needs 101 total steps; default LR warmup is 1,000 steps, so neither point is post-LR-ramp. WRX acknowledged this command and will run after Qwen exits, GPU0 is available, and no host gate is active.
 - Gemma GGUF SHA `6991c775c658917fd144e3bdf14c9c40f09b3622049cdeb2e543135e74724508` lacks source revision/base marker. Local HF snapshot `24548b62` and tokenizer match do not prove conversion lineage. Evidence: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/gemma_gguf_metadata.json`, `gemma_provenance_assessment.txt`.
 - Panels: Stage A clean 499; Stage B full 2,499; unflagged 2,420. Five domains are web-edu, books, QA, science, recent encyclopedic. Existing raw-byte totals: A 2,588,362; B full 8,661,677. B unflagged weights need exact 79-ID containment sidecar and recomputation. Training strata General/SimpleWiki/Facts remain unmapped. Missing item receipts/disjointness proof affects all relevant results; retain the 178-hit disclosure.
 - Existing selector proposal: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-091647-3046/teacher_ranking_selector_proposal.md`; public AA values are estimated assistant variants, not exact base scores. Preserve PUBLIC MEASUREMENT label.
@@ -25,7 +26,7 @@ Complete the owner-approved teacher comparison and one profile-informed single-f
 ## Open items and next actions
 | Item | State | Next action |
 |---|---|---|
-| Qwen score | WRX active; last 1231/1575 | Await final score/health receipt; retain UNCLEAN data disclosure |
+| Qwen score | WRX active; last 1291/1575 | Await final score/health receipt; retain UNCLEAN data disclosure |
 | Gemma | Held | Obtain conversion record tying GGUF SHA to HF base `24548b62`; then score only if verified |
 | Panels and freeze | No scores / no freeze | Obtain exact 79-ID sidecar; compute unflagged weights; report all panels, then freeze manifest SHA |
 | GPU0 profile and local comparison | Queued behind Qwen | Follow WRX order and host/GPU/window admission; no overlap or cloud spend |
