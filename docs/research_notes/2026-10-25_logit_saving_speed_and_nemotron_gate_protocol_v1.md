@@ -1,8 +1,8 @@
 ---
 title: Logit-saving speed on the 4090 and 3090, and the Nemotron memory-gate question (protocol, written before any run)
-summary: Two owner requests of 2026-10-25 about 1:55 and 1:58 PM PDT. Why Qwen 35B fits one 24 GB card and Nemotron 30B does not, what a 500 MiB gate would allow, and the fixed protocol for short top-k logit-saving speed runs per teacher per card. No number below is from a new run.
+summary: Two owner requests of 2026-10-25 about 1:53 and 1:57 PM PDT. Why Qwen 35B fits one 24 GB card and Nemotron 30B does not, what a 500 MiB gate would allow, and the fixed protocol for short top-k logit-saving speed runs per teacher per card. No number below is from a new run.
 ---
-Written 2026-10-25 1:59 PM PDT by t64-codesign. Both requests are routed to wrx-lead (admits and runs GPU work) and t64-training (owns the cache writer and the fit gate) by peer mail sent 1:56 and 1:57 PM PDT. I run no GPU job and write nothing on the WRX80.
+Written 2026-10-25 1:58 PM PDT by t64-codesign. Both requests are routed to wrx-lead (admits and runs GPU work) and t64-training (owns the cache writer and the fit gate) by peer mail sent 1:56 and 1:57 PM PDT. I run no GPU job and write nothing on the WRX80.
 
 ## Owner requests (exact)
 1. "How does Qwen 35B fit but not Nemotron 30B? Can we try running it with the 500MB gate instead of 1.5GB?"
