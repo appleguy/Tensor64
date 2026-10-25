@@ -18,6 +18,9 @@ Do, in order:
 5. Recommend a primary design and a fallback, and the single physical probe or Tick run that would decide between them.
 Done when: report of at least 2,500 words with the comparison table.
 
+## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+- The per-pack weight check is measured: +36.69 ms/token end to end at fast PI (PHYS, 5 paired sessions; docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_console_v1.md). A head streamed from the cartridge pays it per pack: show head bytes per token with and without it. Owner decision on record (2026-10-23): design around a Qwen-mix 16K tokenizer with 12K then 8K fallback; 8K stays the shipping size until a factorised-head quality test exists.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.

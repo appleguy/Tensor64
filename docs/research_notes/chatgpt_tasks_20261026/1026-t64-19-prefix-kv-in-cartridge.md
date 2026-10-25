@@ -17,6 +17,9 @@ Do, in order:
 4. Recommend whether to adopt, the first prefix length, and the host-side generator plus verification test to write (design only).
 Done when: report of at least 2,500 words with the cost table.
 
+## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+- The per-pack weight check is now measured, not only designed: +36.69 ms/token end to end at fast PI (paired ABBA, 5 sessions, PHYS; the design note registered +33.4): docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_console_v1.md, commit 1fcdeced. Any cartridge-resident prefix KV needs the same integrity story; say whether it is checked per pack (and what that costs per prefill-free token) or checked once at load.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.

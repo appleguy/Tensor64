@@ -18,6 +18,9 @@ Do, in order:
 4. Return a ranked defect list with the exact edit proposed for each, no more than ten items.
 Done when: the defect list and the decision table are in RESULT; do not edit the packet itself.
 
+## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+- Review the packet as it is when you start, not as the paths above describe it from memory: several of today's ChatGPT threads (code review of the cache and power code, the fair bits-per-byte scorer) may land fixes before this task is dispatched; their dispositions are appended to docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md. Also check the packet against the KD recipe draft docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md only where the trial involves a teacher (the CE-only trial does not).
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
