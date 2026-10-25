@@ -1,0 +1,36 @@
+{
+ "chosen_placement": "P2_one_per_quad",
+ "clk_per_tile": {
+  "baseline": 827,
+  "merged": 827,
+  "sig": 891
+ },
+ "decision_rule_phys": {
+  "bit_exact": "output hash of sig and merged equals baseline for all 4 fixtures; sig accumulators v25/v26/v27 equal the Python lane sums of the tile exactly",
+  "cheaper_than_pipe": "point estimate < 56: some signature adds are absorbed (stall slots or dual issue); the 27.2 ms/token price is then an upper bound",
+  "dearer_than_pipe": "point estimate > 72: the adds create a hazard Pipe does not model (VCO or accumulator interlock); the route price must be re-derived",
+  "merged_alone": "merged minus baseline within +/- 2 clk/tile (Pipe: 0)",
+  "metric": "paired slope difference sig minus baseline, CPU Count ticks per tile x 4/3 = RSP clk/tile, 4 fixtures, ABBA, 95% CI (t, df 3), same estimator as the stopwatch note",
+  "within_prediction": "point estimate in [56, 72] clk/tile (64 +/- 8, 12.5%)"
+ },
+ "delta_clk_per_tile_vs_baseline": {
+  "baseline": 0,
+  "merged": 0,
+  "sig": 64
+ },
+ "evidence": "SIM-PIPE-UNVALIDATED; registered before any build or console use",
+ "imem_delta_bytes_expected": 64,
+ "instructions_per_tile": {
+  "baseline": 872,
+  "merged": 872,
+  "sig": 936
+ },
+ "placement_deltas_all": {
+  "P1_after_first_quad": 96,
+  "P2_one_per_quad": 64,
+  "P3_one_per_quad_late": 64,
+  "P4_spread": 112
+ },
+ "price_if_confirmed": "weight_check_price_v1: 1,328 tiles x 10 packs x 2 passes x 64 clk / 62.5 MHz = 27.2 ms/token (G5L2)",
+ "unit": "RSP clk per 2,048-MAC tile (loop body only, 4 inner blocks)"
+}
