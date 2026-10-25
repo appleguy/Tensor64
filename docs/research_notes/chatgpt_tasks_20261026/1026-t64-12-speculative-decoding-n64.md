@@ -17,6 +17,10 @@ Do, in order:
 4. The smallest physical probe that would settle feasibility (what to time, with which existing kernels) and the stop rule.
 Done when: report of at least 3,000 words, the model with numbers, and a probe proposal under 300 words.
 
+## Latest evidence (added 2026-10-25 12:2x AM PDT, after this task was drafted; read before the steps above and use it)
+- The streamed-weight dense token now includes a per-pack weight check at fast PI: +36.69 ms/token measured end to end (paired ABBA, 5 sessions, PHYS; registered +33.4; docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_console_v1.md, commit 1fcdeced). The check cost is per streamed pack, so a verify-k pass that reuses each streamed block for k tokens amortises it too: in your closed form, state the check cost as a separate per-pack term and show the break-even with and without it.
+- Mamba2 or linear-recurrent layers change what a verify-k pass can reuse (the state update is sequential across the k tokens): see docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md and 2026-10-24_mamba2_fixed_point_scan_reference.md. Say what your model assumes for a hybrid.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
