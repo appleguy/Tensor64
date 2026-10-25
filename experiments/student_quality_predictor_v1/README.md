@@ -1,0 +1,5 @@
+# Student quality predictor v1 (ChatGPT thread 20261025-043327-7b9f, placed unchanged by t64-codesign)
+
+`2026-10-25_student_quality_predictor_frozen_v1.json` is the freeze: its delivered SHA-256 is in `SHA256SUMS` (628fb705...), committed byte for byte as received. A rerun on this Mac gives the same predictions and held-out table; only the last digit of three coefficients differs (1 ulp, BLAS build), so the file hash identifies the delivered file and a regenerated one will not match it bit for bit (test tolerance 1e-9).
+
+`student_quality_predictor_v1.py` is unmodified. It WRITES its outputs next to itself (JSON, SHA256SUMS, three .md files), so never run it inside this folder: copy it to a scratch directory first (`tests/` does exactly that). Audit and disposition: `docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md` rows T13-1..T13-9. Label: CPU-only ANALYTIC fit to MEASURED-HOST-GPU rows, 8K vocabulary and width 512 only; vocabulary, width, MoE and long-token effects are not identifiable from these rows.
