@@ -179,3 +179,7 @@ Rule: before asking any selector, first write the question (full text, options w
 - 2026-10-24 16:04 PDT: mac-lead VLM window GO; bake-off dispatched zd 20261024-160413-07a6 (agy-flash) -> ocr_work/vlm/README.md. root_h build pid 33003 still running (poll root_h_chain.log).
 - 2026-10-24 16:55 PDT: VLM bake-off delivered (ocr_work/vlm/README.md; peak-mem caveat; child-inclusive re-measure owed), mailed mac-lead. Waiting on root_h build.
 - 2026-10-24 18:2x PDT: root_h DONE+staged F: g4a_root_h (10/10): 4,697,202 docs, 14,780,047,161 tok, locked-eval 0 hits, receipt 2026-10-24_g4a_root_h_receipt_tables_v1.md, mailed t64-training; root_e deleted (Mac+F:). VLM bake-off delivered to mac-lead. Open: t64-training ack to delete root_c/g3c/g1fix_root; Surya child-inclusive mem; G4a mix cap 4%.
+- 2026-10-24 18:3x PDT: Surya child-inclusive peak 2.58 GB measured; VLM table complete. t64-training ack: root_c/g3c deletable; g1fix_root check F:\Tensor64uns2_cdb3moe* first; keep g1_root_20261018.
+- 18:4x PDT: no run file on F:\Tensor64uns references g1fix_root (rg-equivalent scan depth 3); deleted F: g1fix_root (Mac master g2/out/g1fix_root kept, restage possible). root_c/g3c already gone.
+- 18:5x PDT: g1fix_root deleted prematurely, RESTAGED to F: (10/10). Awaiting confirmations: t64-training (root_h + g1fix_root run dirs), mac-lead (OCR/VLM receipt).
+- 18:1x PDT: t64-training CONFIRMED root_h receipt; g1fix_root HOLD: do not delete until wrx-lead confirms A2/N3B data dirs (restaged on F:). mac-lead confirmed OCR/VLM receipt.
