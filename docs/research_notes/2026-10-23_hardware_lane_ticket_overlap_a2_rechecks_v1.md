@@ -1,3 +1,5 @@
+**STATUS 2026-10-24 9:0x PM: DONE (both parts). Overlap n=3: `2026-10-23_overlap_heldout_n3_result_v1.md` (4207fd1f). A2 fast-PI n=3: `2026-10-24_a2_fastpi_heldout_n3_result_v1.md` (33d8be70). The State lines below are the 10-23 7:0x PM snapshot, kept for history.**
+
 # Hardware-lane ticket: overlap replication and A2 MoE fast-PI re-check (Lane H; written by t64-codesign 2026-10-23 7:0x PM PDT)
 
 Source: owner selector 2026-10-23 ~6:3x PM, option "Overlap + A2 MoE re-checks" (description: "Replicate the overlap timing (frozen 761.0 ms prediction) and re-run the A2 fast-PI case that failed at 20% error. Needs console time and the hardware lane; I would hand it off, not run it."), chosen together with the Tick vocabulary sweep and the head-GEMV probe (both done). Standing console permission: use the physical console as needed (physical reset is the only thing to ask for); `sc64_session`, strict verifier, SC64 lock, `scripts/check_upstream_main_only.sh` at unit start, `t64_crash_recovery_install();` required in every ROM entry (AGENTS.md). No git work while holding the lock. Nothing here is urgent; it competes with no distillation resource (console only).
