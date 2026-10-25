@@ -32,7 +32,6 @@ sys.path.insert(0, str(HERE.parent.parent))
 from tt_common import token_bytes  # noqa: E402
 
 PROTOCOL = "window-reset-v1_diagnostic-approved"
-STUDENT_VOCAB = 8192
 PAD_LABEL = 65535
 
 
@@ -43,6 +42,8 @@ def micro_sha(x_u16: np.ndarray) -> bytes:
 def plan_window(ids, student: Tokenizer, teacher: Tokenizer, bos_t: int, eos_t: int):
     """Returns (teacher prompt ids, teacher prompt index per student token or -1). Student EOS is translated, not rendered."""
     eos_s = student.token_to_id("<|endoftext|>")
+    if eos_s is None:
+        raise ValueError("student EOS missing")
     specials = set(student.get_added_tokens_decoder())
     vocab = student.get_vocab_size(with_added_tokens=True)
     added_t = set(teacher.get_added_tokens_decoder())
@@ -101,6 +102,7 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
     left = np.load(record / "left.npy", mmap_mode="r")
     lens = np.load(record / "y_len.npy")
     sha = np.load(record / "sha.npy")
+    student_vocab = student.get_vocab_size(with_added_tokens=True)
     n_micro = n_micro or x.shape[0]
     assert x.shape == y.shape and x.shape[1:] == (32, 256) and left.shape[:2] == x.shape[:2] and n_micro <= x.shape[0]
     bad = [i for i in range(n_micro) if not np.array_equal(sha[i], np.frombuffer(micro_sha(x[i]), dtype=np.uint8))]
@@ -120,10 +122,10 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
                 reasons["no_labels"] += 1
                 continue
             xx = np.asarray(x[micro, row, :n])
-            if np.any(left[micro, row] > STUDENT_VOCAB):
+            if np.any(left[micro, row] > student_vocab):
                 reasons["unknown_left_id"] += 1
                 continue
-            if np.any(yy[lab] >= STUDENT_VOCAB):
+            if np.any(yy[lab] >= student_vocab):
                 raise ValueError("invalid_label_id")
             adjacent = np.ones(n, dtype=bool)
             adjacent[:-1] = (yy[:n - 1] == xx[1:]) | ~lab[:n - 1]
@@ -188,7 +190,7 @@ def _ceil_to(v: float, q: int) -> int:
 
 
 def build_spec(plan: dict, *, teacher: Tokenizer, projection_npy: Path, projection_meta: dict, model_id: str, out_dir: str,
-               teacher_vocab: int) -> dict:
+               teacher_vocab: int, student_vocab: int) -> dict:
     """Host-pinned cache spec CANDIDATE (schema t64-projection-cache-v1); the host pins its own sha256 of the written file."""
     chunks = {plan["sentinel"]["request_sha256"]: dict(chunk_id="sentinel", micro_lo=0, micro_hi=1, verify_stride=1, kind="sentinel")}
     for c in plan["chunks"]:
@@ -203,7 +205,7 @@ def build_spec(plan: dict, *, teacher: Tokenizer, projection_npy: Path, projecti
                 projection_policy=projection_meta["policy"], projection_sha256=projection_meta["projection_sha256"],
                 shared_special_map={str(k): v for k, v in sorted(keep.items())},
                 excluded_teacher_special_ids=[i for i in added if i not in keep], require_student_positions=True,
-                student_vocab=STUDENT_VOCAB, teacher_vocab=int(teacher_vocab), teacher_bos_id=int(plan["teacher_bos_id"]),
+                student_vocab=int(student_vocab), teacher_vocab=int(teacher_vocab), teacher_bos_id=int(plan["teacher_bos_id"]),
                 teacher_eos_id=int(plan["teacher_eos_id"]), request_sha256=sorted(chunks), limits=lim,
                 cache=dict(top_k=32, out_dir=out_dir, min_free_bytes=40 * 1024 ** 3, chunks=chunks),
                 host_note="CANDIDATE, not admitted. Cache chunks are written under a Private path and never returned.")
@@ -231,7 +233,8 @@ def main(argv=None) -> int:
     meta = json.loads(a.projection_meta.read_text())
     plan = build_plan(a.record, student, teacher, a.bos_id, a.eos_id, a.out, n_micro=a.n_micro or None)
     spec = build_spec(plan, teacher=teacher, projection_npy=a.projection, projection_meta=meta, model_id=a.model_id,
-                      out_dir=a.chunk_out_dir, teacher_vocab=meta["logits_dim"])
+                      out_dir=a.chunk_out_dir, teacher_vocab=meta["logits_dim"],
+                      student_vocab=student.get_vocab_size(with_added_tokens=True))
     assert plan["max_prompt"] <= spec["limits"]["max_prompt_tokens"] and plan["max_selected_rows"] <= spec["limits"]["max_selected_rows"]
     (a.out / "SPEC_CANDIDATE_NOT_ADMITTED.json").write_text(json.dumps(spec, indent=1, sort_keys=True) + "\n")
     files = sorted(p for p in a.out.rglob("*") if p.is_file() and p.name != "SHA256SUMS")

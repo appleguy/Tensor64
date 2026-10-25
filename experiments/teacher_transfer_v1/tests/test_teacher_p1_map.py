@@ -169,3 +169,13 @@ def test_lfm_policy_digests_reproduce_chatgpt_d01_audit():
     assert tmeta["projection_sha256"] == "d796d7ffbe71752e082a2d66fc462b978c3d542dd8539e134d2b4cd23077f850"
     assert tmeta["mapped_rows"] == 124893 and tmeta["teacher_added_excluded"] == 124 and tmeta["shared_special_kept"] == {}
     assert np.flatnonzero(hist != text).tolist() == [124893, 124895, 124900]
+
+
+def test_logits_dim_below_the_tokenizer_vocab_is_refused(pair):
+    """d10 F07: a head narrower than the tokenizer used to map the first `logits_dim` ids and report 0 unmapped rows."""
+    teacher, _, tp, sp = pair
+    size = teacher.get_vocab_size(with_added_tokens=True)
+    with pytest.raises(ValueError, match="below the teacher tokenizer size"):
+        pm.build_p1(sp, tp, size - 1)
+    proj, meta = pm.build_p1(sp, tp, size)                       # equal width stays legal
+    assert proj.shape == (size,) and meta["unmapped_padded_rows"] == 0

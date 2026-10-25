@@ -165,3 +165,40 @@ def test_qwen_ids_reproduce_the_existing_chunk_000_and_sentinel_bytes(tmp_path):
     old = PRIV / "distillation_tokenizer_20261022/cache_writer_20261023/requests"
     for name in ("chunk-000.json", "sentinel.json"):
         assert (tmp_path / "requests" / name).read_bytes() == (old / name).read_bytes()
+
+
+@pytest.fixture(scope="module")
+def wide_toks(tmp_path_factory):
+    """Student vocab 600: neither 8192 nor the 330 of `toks`, so any hardcoded student width shows."""
+    teacher = _bpe(700, ["<unk>", "<s>", "</s>", "<think>"])
+    student = _bpe(600, ["<|endoftext|>", "<|pad|>"])
+    p = tmp_path_factory.mktemp("cpw")
+    teacher.save(str(p / "t.json"))
+    student.save(str(p / "s.json"))
+    return teacher, student, p / "t.json", p / "s.json"
+
+
+def _packet_argv(tmp_path, teacher, tp, sp, rec, name):
+    pdir = tmp_path / f"map-{name}"
+    assert pm.main(["--teacher-tokenizer", str(tp), "--student-tokenizer", str(sp), "--logits-dim", str(teacher.get_vocab_size(True)),
+                    "--eos-pair", "2:0", "--label", "m", "--out", str(pdir)]) == 0
+    return ["--record", str(rec), "--student-tokenizer", str(sp), "--teacher-tokenizer", str(tp), "--bos-id", "1", "--eos-id", "2",
+            "--projection", str(pdir / "m.P1_projection.npy"), "--projection-meta", str(pdir / "m.P1_meta.json"), "--model-id", "tiny",
+            "--chunk-out-dir", str(tmp_path / "chunks"), "--out", str(tmp_path / f"packet-{name}")]
+
+
+def test_spec_and_label_check_follow_the_actual_student_vocab(wide_toks, tmp_path):
+    """d10 F03: the producer certified 8192 student bins for any student (a 16K head winner would pass unchecked)."""
+    teacher, student, tp, sp = wide_toks
+    width = student.get_vocab_size(with_added_tokens=True)
+    assert width not in (8192, 16384)
+    rec = _record(tmp_path, student)
+    assert cp.main(_packet_argv(tmp_path, teacher, tp, sp, rec, "ok")) == 0
+    spec = json.loads((tmp_path / "packet-ok" / "SPEC_CANDIDATE_NOT_ADMITTED.json").read_text())
+    assert spec["student_vocab"] == width
+    # a label id outside this student's vocabulary but below the old 8192 constant is now refused
+    y = np.array(np.load(rec / "y.npy"))
+    y[0, 0, 0] = width + 5
+    np.save(rec / "y.npy", y)
+    with pytest.raises(ValueError, match="invalid_label_id"):
+        cp.main(_packet_argv(tmp_path, teacher, tp, sp, rec, "bad"))

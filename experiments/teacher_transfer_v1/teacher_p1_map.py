@@ -45,6 +45,9 @@ def build_p1(student_json, teacher_json, logits_dim: int, eos_pairs: dict[int, i
     if policy == "text-no-added-v1" and eos_pairs:
         raise ValueError("text-no-added-v1 forbids EOS pairs; all teacher added IDs are excluded")
     teacher_tok = Tokenizer.from_file(str(teacher_json))
+    tsize = teacher_tok.get_vocab_size(with_added_tokens=True)
+    if logits_dim < tsize:
+        raise ValueError(f"logits_dim {logits_dim} is below the teacher tokenizer size {tsize}: live teacher rows would be dropped silently")
     stud = Tokenizer.from_file(str(student_json))
     m = build_map(student_json, teacher_json, teacher_tok)
     old = build_projection(m, teacher_json, student_json, logits_dim)
