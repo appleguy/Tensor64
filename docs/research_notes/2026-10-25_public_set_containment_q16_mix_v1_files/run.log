@@ -1,0 +1,60 @@
+start 2026-10-25 11:11:16 PDT
+44baede7074d7bf4cc31f41e3686d329b124864255f6bb82cd04e1682a0eaff2  q16_train_text/q16_train_text_00.jsonl
+96e8bb281eccd4df177bc5163a46ec8eff9570724955651091fe1cd4735d8d4b  q16_train_text/q16_train_text_01.jsonl
+35ffb97ae9b66b4cda657502344f86fbdadf6097283e477d1fc1749bf2ee251d  q16_train_text/q16_train_text_02.jsonl
+b7067633ae23b2beac49d0008cea324d261ccbcba7d0326b85cb3fc676cdda46  q16_train_text/q16_train_text_03.jsonl
+0db86ed55ac70e52e9c1e4b70ee067417720493873ec4ebb983fd84cb8768fc9  q16_train_text/q16_train_text_04.jsonl
+9ce960721c3ad4cfc83b8e8dc82bf2757910e00d350912db6136af2b3ee842c1  q16_train_text/q16_train_text_05.jsonl
+462b8f1c9bdea93a988c8650adc3034fa23c910c4e242642744698263882001a  q16_train_text/q16_train_text_06.jsonl
+dcce3e52b2e48723f85c1775568b59f17d8665b33380aa8031db380f1dded7ee  q16_train_text/q16_train_text_07.jsonl
+46ad59ae04f33780fd1420e220222a781f5ea0e7d4be7ad86d99b1f7b30d177f  q16_train_text/q16_train_text_08.jsonl
+dafa1cc382a6ffd69b983b1ca4deaf2b50b66651d9d99a1cd1a42ceccdd6ca59  q16_train_text/q16_train_text_09.jsonl
+1c6c930eb68a0669422ed8a40c4c6e21002b9cd8ff20871f59bfb1d43e25fd36  q16_train_text/q16_train_text_10.jsonl
+11b5f61870ca1df7636c64f3b02576f5ad185b023433cb7673d312ae9e7d88ab  q16_train_text/q16_train_text_11.jsonl
+--- exact
+input docs 179604, scanned as whole strings 173618 (min words 4), prefix lengths [4 5 6 7 8], ref files 12
+done q16_train_text_01.jsonl local hits 9
+done q16_train_text_00.jsonl local hits 13
+done q16_train_text_03.jsonl local hits 8
+done q16_train_text_02.jsonl local hits 10
+done q16_train_text_05.jsonl local hits 12
+done q16_train_text_04.jsonl local hits 7
+done q16_train_text_06.jsonl local hits 8
+done q16_train_text_07.jsonl local hits 14
+done q16_train_text_08.jsonl local hits 7
+done q16_train_text_09.jsonl local hits 5
+done q16_train_text_10.jsonl local hits 14
+done q16_train_text_11.jsonl local hits 9
+arc_challenge docs 2344  >=1 match   10  >=3    0  >=10    0  >=50% of shingles   10
+arc_easy   docs 4752  >=1 match   14  >=3    0  >=10    0  >=50% of shingles   14
+blimp      docs 134000  >=1 match   10  >=3    0  >=10    0  >=50% of shingles   10
+csqa       docs 2442  >=1 match    2  >=3    0  >=10    0  >=50% of shingles    2
+hellaswag  docs 20084  >=1 match    0  >=3    0  >=10    0  >=50% of shingles    0
+lambada    docs 10306  >=1 match    0  >=3    0  >=10    0  >=50% of shingles    0
+piqa       docs 3676  >=1 match   23  >=3    0  >=10    0  >=50% of shingles   23
+sciq_cb    docs 2000  >=1 match    0  >=3    0  >=10    0  >=50% of shingles    0
+nice -n 10 ./contain -mode exact -w 4 -in items -out scan_out/exact.json   29.78s user 0.61s system 501% cpu 6.065 total
+--- shingle 8
+input docs 179604, distinct 8-word shingles 1118112, ref files 12
+done q16_train_text_01.jsonl local hits 144
+done q16_train_text_00.jsonl local hits 108
+done q16_train_text_02.jsonl local hits 129
+done q16_train_text_03.jsonl local hits 102
+done q16_train_text_05.jsonl local hits 226
+done q16_train_text_04.jsonl local hits 157
+done q16_train_text_07.jsonl local hits 113
+done q16_train_text_06.jsonl local hits 92
+done q16_train_text_08.jsonl local hits 114
+done q16_train_text_09.jsonl local hits 144
+done q16_train_text_10.jsonl local hits 86
+done q16_train_text_11.jsonl local hits 128
+arc_challenge docs 2344  >=1 match   77  >=3   14  >=10    4  >=50% of shingles    7
+arc_easy   docs 4752  >=1 match  123  >=3   20  >=10    6  >=50% of shingles   13
+blimp      docs 134000  >=1 match    0  >=3    0  >=10    0  >=50% of shingles    0
+csqa       docs 2442  >=1 match    4  >=3    2  >=10    0  >=50% of shingles    1
+hellaswag  docs 20084  >=1 match  572  >=3   59  >=10    8  >=50% of shingles    8
+lambada    docs 10306  >=1 match   82  >=3    8  >=10    0  >=50% of shingles    0
+piqa       docs 3676  >=1 match   20  >=3    3  >=10    0  >=50% of shingles    4
+sciq_cb    docs 2000  >=1 match   30  >=3   16  >=10    2  >=50% of shingles   10
+nice -n 10 ./contain -mode shingle -n 8 -w 4 -in items -out scan_out/sh8.json  22.42s user 0.74s system 494% cpu 4.685 total
+end 2026-10-25 11:11:29 PDT

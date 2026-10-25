@@ -1,0 +1,10 @@
+| set | items | flagged exact | flagged 8-word (>=50%) | both | flagged total | kept | flagged % | items not scannable by exact | items not scannable by 8-word |
+|---|---|---|---|---|---|---|---|---|---|
+| arc_challenge | 1172 | 10 | 2 | 1 | 11 | 1161 | 0.94 | 0 | 11 |
+| arc_easy | 2376 | 12 | 4 | 3 | 13 | 2363 | 0.55 | 0 | 32 |
+| blimp | 67000 | 10 | 0 | 0 | 10 | 66990 | 0.01 | 2599 | 39654 |
+| csqa | 1221 | 2 | 0 | 0 | 2 | 1219 | 0.16 | 0 | 41 |
+| hellaswag | 10042 | 0 | 4 | 0 | 4 | 10038 | 0.04 | 0 | 0 |
+| lambada | 5153 | 0 | 0 | 0 | 0 | 5153 | 0.00 | 0 | 0 |
+| piqa | 1838 | 23 | 1 | 0 | 24 | 1814 | 1.31 | 10 | 151 |
+| sciq_cb | 1000 | 0 | 5 | 0 | 5 | 995 | 0.50 | 0 | 20 |

@@ -1,0 +1,4 @@
+arc_challenge: exact stem hits 9, with stem of at least 8 words 2, at least 13 words 1
+arc_easy: exact stem hits 12, with stem of at least 8 words 4, at least 13 words 3
+csqa: exact stem hits 2, with stem of at least 8 words 1, at least 13 words 0
+piqa: exact stem hits 23, with stem of at least 8 words 0, at least 13 words 0
