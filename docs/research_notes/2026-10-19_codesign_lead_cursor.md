@@ -47,7 +47,6 @@ Simulator names (owner 10-22 15:4x): **Tick** = event-based sim (`codesign.event
 | 10-19..10-22 older rows (verbatim: archive/2026-10-19_codesign_lead_cursor-closedrows-20261023-1650b.md) | see archive | archive | STANDING rules still in force: (a) memory/time overshoot is OK, never drop a quality win (Engram on SD) for a small overshoot: list overshoot + recovery levers (10-19 23:5x, 10-20 20:3x); (b) backlog <= 4 ranked rows, stale_if + reviewed_at; t64-lead pulls top valid row (10-21 09:2x); (c) predictions come from the simulator, never LLM ms estimates; GLM/DS for SIM dev/audits (10-21 13:5x); (d) improve n64-research/.agents skills each time used (10-21 11:4x); (e) GLM always means GLM Flash (10-22); (f) Sum frozen, Tick the only simulator I refine, Pipe separate tool (10-22 15:4x); (g) send z-agent-lead a short ChatGPT usefulness note by class every so often (10-21 16:2x); OPEN: Qwen 3.8 Next runs (10-19 21:10, T7 owns), capacity Q1-Q8 tracker (10-19 14:5x), MoE+Engram long-run and distillation top priority as senior principal (10-21 23:1x). |
 
 
-
 ## Evidence and historical continuation
 
 The previous NOW block is superseded by the checkpoint above and preserved verbatim in archive/2026-10-19_codesign_lead_cursor-checkpoint-20261022-2304.md (section NOW). Read it only for a targeted historical question.
@@ -57,60 +56,10 @@ The previous NOW block is superseded by the checkpoint above and preserved verba
 - Public action: 2026-10-22_distillation_tokenizer_action_v1.md; A2 verdict: 2026-10-22_a2_3b_fixedset_verdict_v1.md; source truth recipes in .agents/skills/t64-training-knowledge. Tick codesign.event_sim, Sum frozen.
 - WRX live owner: wrx-lead, native Luna xhigh, Herdr --machine WRX80, pane w1:p1C, thread01a16695-fc7c-7052-beaf-9cc6ef68f952. Use safe peer queue, no pane typing. Root model/identity unchanged.
 
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-20261024-0150.md: closed ask rows A38, A35, A32, A31, A13, A25 (DONE/APPLIED/ANSWERED).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-20261024-1230.md: closed ask rows A39, A40, A41, A42, A43 (DONE/ACKNOWLEDGED).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-20261024-1850.md: closed ask rows A48 (dual issue + Neural Life; result harvested and integrated) and A36 (no-goal reason / Tick state; DONE).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-20261024-1450.md: closed ask rows A46 (cold-start soak, DONE) and A37 (CP-SAT + Perfetto, DONE v1/v2).
 
-Older handoff (15:05 PDT, O-046 soft handoff at ~255k) moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff1505-20261023-1640.md (closed history; search with rg, do not read at restart).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff1610-closedrows-20261023-1650.md: DONE rows A10/A11 and the 16:1x handoff.
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoffs2and3-20261023-1815.md: HANDOFF 16:3x (with UPDATE and RESTART record) and HANDOFF 2 (5:1x PM). Their open items are carried in HANDOFF 3 below.
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-update1720-handoff3-20261023-1855.md: UPDATE 17:2x and HANDOFF 3 (their open items are carried in HANDOFF 4 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff4-20261023-2036.md: HANDOFF 4 (its open items are carried in UPDATE 7:0x PM and HANDOFF 5 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-update0700-handoff5-20261023-2045.md: UPDATE 7:0x PM and HANDOFF 5 (their open items are carried in UPDATE 8:4x PM below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-update2040-handoff6-20261023-2142.md: UPDATE 8:4x PM, the 9:1x/9:3x PM additions and HANDOFF 6 (their open items are carried in UPDATE 9:4x PM below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-update2140-20261023-2300.md: UPDATE 9:4x PM (restart after handoff 6; probe v2, Tick vocab v2, s19 and the gated-trigger list; open items carried in HANDOFF 7 below and in the TRIGGERS line, which stays here):
+Earlier 'Moved verbatim to archive/...' pointer lines (about 30) live verbatim in archive/2026-10-19_codesign_lead_cursor-pointers-20261024-2350.md; search the archive/ folder with rg for any past handoff, ask row or update.
 TRIGGERS (from 21:48 and 22:24): (1) Q9B cache chunks 14..152 -> wrx-lead admission mail (GPU1 freed by the owner's dense-control cancel; trainopt screens first, then the cache ascending from 14); run q9b_check.sh per chunk batch, at 153/153 assemble and hand to wrx-lead for KD+CE (trainer rev 4aae878c, no flags, seed 1996, band +-0.0079). (2) rank-128 head quality student trial -> cache row finished and a GPU admitted. When a trigger fires set a goal with outcome + <=3 own-action proofs (<=900 chars) via herdr-goal.
 
-
-
-
-
-HANDOFF 16-19, ask rows A1-A9 and early rows moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-handoffs16to18-20261024-1400.md (HANDOFF 19 appended there; its open items are carried in HANDOFF 20 below).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff25-20261024-1738.md: HANDOFF 25 (its open items are carried in HANDOFF 26 below).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff26-20261024-1810.md: HANDOFF 26 (its open items are carried in HANDOFF 27 below).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff29and31-20261024-1920.md: HANDOFF 29 and HANDOFF 31 (their open items are carried in HANDOFF 32 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff32-20261024-1930.md: HANDOFF 32 (its open items are carried in HANDOFF 33 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-closedrows-20261024-1955.md: closed ask rows A45, A52, A51-progress, A54, A55, A56 (DONE/ANSWERED/DECIDED/REVERSED).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff33-20261024-1945.md: HANDOFF 33 (its open items are carried in HANDOFF 34 below).
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff34-20261024-1955.md: HANDOFF 34 (balance review text, Tick-DMA goal facts b0b507c6 / 26a03001, hazards); its open items are carried below.
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff36-20261024-2020.md: HANDOFF 36 (its open items are closed or carried in HANDOFF 37 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff37-38-20261024-2032.md: HANDOFF 37 (residual accounting; probe arms S/C/D/T/P in note 788a10ea) and HANDOFF 38 (x5v6 facts for the per-pack check, now in the design note).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff39-20261024-2040.md: HANDOFF 39 (its open items are carried in HANDOFF 40 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff41-20261024-2058.md: HANDOFF 41 (per-pack weight check goal met; its open items are carried in HANDOFF 42 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff42-20261024-2100.md: HANDOFF 42 (lane-sum probe built, Ares 108/0; console session pending; now MET, see HANDOFF 43).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff43-20261024-2105.md: HANDOFF 43 (lane-sum kernel PHYS +64.06 clk/tile met; stale-row correction; open items carried in HANDOFF 44).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff44-20261024-2118.md: HANDOFF 44 (code facts for the per-pack check; carried and extended below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff47-20261024-2205.md: HANDOFF 47 (Ares cells failed at the first command; cause found and fixed, see HANDOFF 48).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff48-20261024-2250.md: HANDOFF 48 (per-pack check Ares cells; console steps; its open items are DONE, see HANDOFF 49 below).
-
-Moved verbatim to archive/2026-10-19_codesign_lead_cursor-handoff49-20261024-2300.md: HANDOFF 49 (per-pack weight check DONE; its facts are in the ledger entry 2026-10-24 22:4x and the console note; the owner redirect is carried below).
 
 ## HANDOFF 52 - 2026-10-24 ~11:3x PM PDT (Sonnet 5.5, low)
 GOAL REVIEW 10-24 11:3x PM (restart 53): KEEP, outcome still the owner's redirect; only the 00:00 queue release (clock-gated, job pid 97140 alive, runner bug patched in zagent 4219a63d) is outstanding. GOAL (file /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt): owner redirect to distillation + architecture; ChatGPT 20 threads/day, 8 follow-ups ("Key rule!", relayed by zagent-lead; policy zagent docs/CHATGPT_CHANNEL_POLICY.md). Owner selector this session: unanswered question = 'Distillation guidance' (answered in chat: I guide teacher/tokenizer/design checks, not the runs).
@@ -123,4 +72,8 @@ Hazards: absolute paths; python for cursor edits; commit own paths with -m befor
 ## UPDATE 11:4x PM 10-24 (restart 53; self-clear at ~200k context)
 DONE this session: Ares count definition + expected table for probe arms S/C/D (e4ce914c, pushed); Luna restarted them as zd 758a (worktree Tensor64-luna-probe-probe-arms-20261024, HEAD 9d66971b sits on my table). Mail receipts for the goal: zagent-lead/delivered 1792907507977 (plan change + 3 nominations), 1792907673918 (runner bug; patched zagent 4219a63d), mailbox 1792910270622 (Ares table).
 REVIEWED Luna wcheck on the overlap-chunk ROM (zd fe0e; worktree Tensor64-luna-wcheck-wcheck-ares-20261024, branch agent/luna-wcheck-wcheck-ares: 2b308bfe d1b3d0d1 60db903c 92260ae6): its seven-cell table equals my committed table field for field (persist 1,254 packs / 15,035 cmds / fail 1; clean 15,360 cmds); counts are LOGICAL (one per matrix signature, 60db903c); runner change d1b3d0d1 is x5v6-specific and sets no pass. OPEN BEFORE CHERRY-PICK: x5o_ffn gained an UNCONDITIONAL `for attempt<2` loop and `x5o_layer = layer`; code layout alone moved a softmax term 0.67 ms/token before, so build the plain overlap ROM (no --wcheck) at main vs 92260ae6 and compare the ELF .text hash (build_command in Private heldout_x5_v6_wcheck_overlap_20261024/builds_final/clean/g5l2/manifest.json). Identical -> cherry-pick the 4 commits with -x (wt integrate refuses: foreign dirty tools/cache_sentinel/README.md). Different -> ask Luna to guard the loop with #if X5V6_WCHECK.
-NEXT, in order: (1) 00:00 PDT 10-25: job pid 97140 returns the 20 held files; run `ls chatgpt-queue`, header check (class:, decision:, repo:) of all 20, tail dispatch.log; ~00:30 audit dispatch.log vs done/ (a refused file in done/ must be restored). (2) the ELF .text check above, then cherry-pick. (3) harvest zd 758a Ares counts against the table (differences between G cells are the gate). (4) build the 10-26 stock of 20 files (no repeats of queue B/C). (5) teacher selection v3 Stage B read-only check with t64-training.
+NEXT (SUPERSEDED by UPDATE 11:5x PM below; item 2 is done): (1) 00:00 PDT 10-25: job pid 97140 returns the 20 held files; run `ls chatgpt-queue`, header check (class:, decision:, repo:) of all 20, tail dispatch.log; ~00:30 audit dispatch.log vs done/ (a refused file in done/ must be restored). (2) the ELF .text check above, then cherry-pick. (3) harvest zd 758a Ares counts against the table (differences between G cells are the gate). (4) build the 10-26 stock of 20 files (no repeats of queue B/C). (5) teacher selection v3 Stage B read-only check with t64-training.
+
+## UPDATE 11:5x PM 10-24 (restart 53, continued; context ~75k)
+DONE: (a) ELF .text check of the overlap-chunk wcheck branch: plain overlap ROM (no --wcheck) built at main vs 92260ae6 into the SAME output path (python3 scripts/build_heldout_x5_v6.py --builds g5l2 --engram real --emu --overlap --pi-fast; Luna's tree for the --wcheck cells needs the default interpreter /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 because Tick imports simpy): .text size equal (212,400 B) but SHA differed (main 3146060b... vs Luna e75a274e..., diff only in x5o_ffn: extra store x5o_layer and register allocation). So I cherry-picked the four reviewed commits with -x (dcda8723 d37e205f 1ddf99fc 2f8810a4) and added the guard 0db648e9 (retry loop and x5o_layer store only under X5V6_WCHECK): guarded plain .text = 3146060b (identical to main), guarded --wcheck .text = Luna's --wcheck .text (1264e1cc...); 12 wcheck tests pass; pushed. Luna worktree Tensor64-luna-wcheck-wcheck-ares-20261024 is now fully integrated (leased to 10-26; t64-training's consolidation pass retires it). (b) zd 758a (Luna probe arms S/C/D) FAILED: no S/C/D probe ROM builders or run artifacts exist in its checkout, arms unverified; the arms stay low priority (lower than the redirect), re-nominate only if the owner returns to RSP probes. (c) Queue D (10-26 stock, 20 files, 10 distillation + 10 architecture, none repeating B or C; every cited repo path checked to exist): provenance docs/research_notes/chatgpt_tasks_20261026 (commit ea3718b2), staged in state/z-agent/chatgpt-queue/hold-until-1026/, release job script /Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/release_queue_1026.sh (refuses unless started on 10-25; START IT after 00:00 10-25). RE-REVIEW the 20 files against the 10-25 results before the 10-26 midnight release (owner: tasks must be high value or updated before sending).
+NEXT, in order: (1) 00:00 PDT 10-25: confirm job pid 97140 returned the 20 held files; `ls chatgpt-queue`, header check, tail dispatch.log; start release_queue_1026.sh in the background; ~00:30 audit dispatch.log vs done/ (a refused file in done/ must be restored). (2) harvest 10-25 results as they land (disposition note 2026-10-25_chatgpt_queue_c_disposition_v1.md). (3) re-review queue D against results, refresh evidence blocks. (4) teacher selection v3 Stage B read-only check with t64-training. (5) own CPU step candidates: Tick scan stage (queue C row 18 covers it), ~3 ms fast-ROM bias trace check.
