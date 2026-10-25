@@ -1,0 +1,328 @@
+{
+ "label": "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED. Unit: RSP clk (nominal 62.5 MHz) per 2,048-MAC tile above the nodma control. Summary numbers only; raw captures stay in Tensor64-Private (never staged).",
+ "roms": {
+  "hide": {
+   "probe_commit": "0fbef07e",
+   "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+   "sessions": {
+    "run_20261024_192136": {
+     "analysis_sha256": "f601a1becf90c978218e5e8cf2f18d8022d1330e500f66f9f79acb7713f494e6",
+     "arm_minus_nodma": {
+      "all": {
+       "ci95_rsp_clk": 0.35,
+       "mean_rsp_clk": 164.066
+      },
+      "pf": {
+       "ci95_rsp_clk": 0.017,
+       "mean_rsp_clk": 60.608
+      },
+      "pf8": {
+       "ci95_rsp_clk": 0.104,
+       "mean_rsp_clk": 44.264
+      },
+      "pfact": {
+       "ci95_rsp_clk": 0.093,
+       "mean_rsp_clk": 129.096
+      },
+      "pfhide": {
+       "ci95_rsp_clk": 0.109,
+       "mean_rsp_clk": 106.578
+      },
+      "pfout": {
+       "ci95_rsp_clk": 0.096,
+       "mean_rsp_clk": 106.765
+      },
+      "pfout8": {
+       "ci95_rsp_clk": 0.087,
+       "mean_rsp_clk": 69.788
+      },
+      "prod": {
+       "ci95_rsp_clk": 0.745,
+       "mean_rsp_clk": 118.032
+      }
+     },
+     "cause_deltas": {
+      "1KiB_transfer_exposure_pf_minus_pf8": {
+       "ci95_rsp_clk": 0.119,
+       "mean_rsp_clk": 16.344
+      },
+      "all_dma_minus_nodma": {
+       "ci95_rsp_clk": 0.35,
+       "mean_rsp_clk": 164.066
+      },
+      "amortized_output_pfout8_minus_pf": {
+       "ci95_rsp_clk": 0.081,
+       "mean_rsp_clk": 9.18
+      },
+      "blocking_128B_activation_pfact_minus_pf": {
+       "ci95_rsp_clk": 0.083,
+       "mean_rsp_clk": 68.488
+      },
+      "dma_issue_path_pf8_minus_nodma": {
+       "ci95_rsp_clk": 0.104,
+       "mean_rsp_clk": 44.264
+      },
+      "hide_async_activation_issue_pfhide_minus_pf": {
+       "ci95_rsp_clk": 0.115,
+       "mean_rsp_clk": 45.97
+      },
+      "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+       "ci95_rsp_clk": 0.297,
+       "mean_rsp_clk": -11.186
+      },
+      "interaction_prod_minus_pfhide_minus_pfout8_plus_pf": {
+       "ci95_rsp_clk": 0.876,
+       "mean_rsp_clk": 2.274
+      },
+      "output_128B_dma_pfout_minus_pf": {
+       "ci95_rsp_clk": 0.112,
+       "mean_rsp_clk": 46.157
+      },
+      "production_faithful_prod_minus_nodma": {
+       "ci95_rsp_clk": 0.745,
+       "mean_rsp_clk": 118.032
+      },
+      "saving_amortize_vs_per_tile_pfout_minus_pfout8": {
+       "ci95_rsp_clk": 0.147,
+       "mean_rsp_clk": 36.976
+      },
+      "saving_hide_vs_block_pfact_minus_pfhide": {
+       "ci95_rsp_clk": 0.097,
+       "mean_rsp_clk": 22.518
+      },
+      "saving_prod_vs_all_all_minus_prod": {
+       "ci95_rsp_clk": 0.706,
+       "mean_rsp_clk": 46.034
+      },
+      "weight_prefetch_total_pf_minus_nodma": {
+       "ci95_rsp_clk": 0.017,
+       "mean_rsp_clk": 60.608
+      }
+     },
+     "nodma_slope_rsp_clk": 867.052,
+     "samples": 384
+    },
+    "run_20261024_192215": {
+     "analysis_sha256": "9ef058c7812a66bcf1818f45de5e4e9a023a803449e2d57bc9f3797009990cd4",
+     "arm_minus_nodma": {
+      "all": {
+       "ci95_rsp_clk": 0.387,
+       "mean_rsp_clk": 164.203
+      },
+      "pf": {
+       "ci95_rsp_clk": 0.168,
+       "mean_rsp_clk": 60.574
+      },
+      "pf8": {
+       "ci95_rsp_clk": 0.053,
+       "mean_rsp_clk": 44.273
+      },
+      "pfact": {
+       "ci95_rsp_clk": 0.117,
+       "mean_rsp_clk": 129.051
+      },
+      "pfhide": {
+       "ci95_rsp_clk": 0.09,
+       "mean_rsp_clk": 106.548
+      },
+      "pfout": {
+       "ci95_rsp_clk": 0.147,
+       "mean_rsp_clk": 106.76
+      },
+      "pfout8": {
+       "ci95_rsp_clk": 0.072,
+       "mean_rsp_clk": 69.81
+      },
+      "prod": {
+       "ci95_rsp_clk": 0.912,
+       "mean_rsp_clk": 118.146
+      }
+     },
+     "cause_deltas": {
+      "1KiB_transfer_exposure_pf_minus_pf8": {
+       "ci95_rsp_clk": 0.118,
+       "mean_rsp_clk": 16.302
+      },
+      "all_dma_minus_nodma": {
+       "ci95_rsp_clk": 0.387,
+       "mean_rsp_clk": 164.203
+      },
+      "amortized_output_pfout8_minus_pf": {
+       "ci95_rsp_clk": 0.163,
+       "mean_rsp_clk": 9.236
+      },
+      "blocking_128B_activation_pfact_minus_pf": {
+       "ci95_rsp_clk": 0.148,
+       "mean_rsp_clk": 68.477
+      },
+      "dma_issue_path_pf8_minus_nodma": {
+       "ci95_rsp_clk": 0.053,
+       "mean_rsp_clk": 44.273
+      },
+      "hide_async_activation_issue_pfhide_minus_pf": {
+       "ci95_rsp_clk": 0.218,
+       "mean_rsp_clk": 45.974
+      },
+      "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+       "ci95_rsp_clk": 0.278,
+       "mean_rsp_clk": -11.035
+      },
+      "interaction_prod_minus_pfhide_minus_pfout8_plus_pf": {
+       "ci95_rsp_clk": 0.683,
+       "mean_rsp_clk": 2.362
+      },
+      "output_128B_dma_pfout_minus_pf": {
+       "ci95_rsp_clk": 0.214,
+       "mean_rsp_clk": 46.186
+      },
+      "production_faithful_prod_minus_nodma": {
+       "ci95_rsp_clk": 0.912,
+       "mean_rsp_clk": 118.146
+      },
+      "saving_amortize_vs_per_tile_pfout_minus_pfout8": {
+       "ci95_rsp_clk": 0.107,
+       "mean_rsp_clk": 36.95
+      },
+      "saving_hide_vs_block_pfact_minus_pfhide": {
+       "ci95_rsp_clk": 0.131,
+       "mean_rsp_clk": 22.503
+      },
+      "saving_prod_vs_all_all_minus_prod": {
+       "ci95_rsp_clk": 0.727,
+       "mean_rsp_clk": 46.057
+      },
+      "weight_prefetch_total_pf_minus_nodma": {
+       "ci95_rsp_clk": 0.168,
+       "mean_rsp_clk": 60.574
+      }
+     },
+     "nodma_slope_rsp_clk": 867.066,
+     "samples": 384
+    }
+   },
+   "source_dir_private": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe"
+  },
+  "stopwatch": {
+   "probe_commit": "f4d173f8",
+   "rom_sha256": "c256b6d11a0a89d2ea457b627e735c7c0438b5ea873250a45908732abe1f8531",
+   "sessions": {
+    "run_20261024_1912": {
+     "analysis_sha256": "6d7d27fbdef7b1627e4bedb36ddb9eaf21c01ec212390b3079e096ae06596536",
+     "arm_minus_nodma": {
+      "all": {
+       "ci95_rsp_clk": 0.02,
+       "mean_rsp_clk": 165.985
+      },
+      "pf": {
+       "ci95_rsp_clk": 0.092,
+       "mean_rsp_clk": 64.614
+      },
+      "pf8": {
+       "ci95_rsp_clk": 0.062,
+       "mean_rsp_clk": 44.323
+      },
+      "pfact": {
+       "ci95_rsp_clk": 0.108,
+       "mean_rsp_clk": 133.312
+      },
+      "pfout": {
+       "ci95_rsp_clk": 0.059,
+       "mean_rsp_clk": 109.767
+      }
+     },
+     "cause_deltas": {
+      "1KiB_transfer_exposure_pf_minus_pf8": {
+       "ci95_rsp_clk": 0.107,
+       "mean_rsp_clk": 20.291
+      },
+      "all_dma_minus_nodma": {
+       "ci95_rsp_clk": 0.02,
+       "mean_rsp_clk": 165.985
+      },
+      "blocking_128B_activation_pfact_minus_pf": {
+       "ci95_rsp_clk": 0.06,
+       "mean_rsp_clk": 68.697
+      },
+      "dma_issue_path_pf8_minus_nodma": {
+       "ci95_rsp_clk": 0.062,
+       "mean_rsp_clk": 44.323
+      },
+      "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+       "ci95_rsp_clk": 0.115,
+       "mean_rsp_clk": -12.479
+      },
+      "output_128B_dma_pfout_minus_pf": {
+       "ci95_rsp_clk": 0.134,
+       "mean_rsp_clk": 45.153
+      },
+      "weight_prefetch_total_pf_minus_nodma": {
+       "ci95_rsp_clk": 0.092,
+       "mean_rsp_clk": 64.614
+      }
+     },
+     "nodma_slope_rsp_clk": 866.982,
+     "samples": 240
+    },
+    "run_20261024_1913": {
+     "analysis_sha256": "7a923de8b4eefe14cb205e865b6ca9efd0785bd0632785b9789db610d75e20ad",
+     "arm_minus_nodma": {
+      "all": {
+       "ci95_rsp_clk": 0.081,
+       "mean_rsp_clk": 165.939
+      },
+      "pf": {
+       "ci95_rsp_clk": 0.045,
+       "mean_rsp_clk": 64.601
+      },
+      "pf8": {
+       "ci95_rsp_clk": 0.068,
+       "mean_rsp_clk": 44.339
+      },
+      "pfact": {
+       "ci95_rsp_clk": 0.173,
+       "mean_rsp_clk": 133.271
+      },
+      "pfout": {
+       "ci95_rsp_clk": 0.205,
+       "mean_rsp_clk": 109.82
+      }
+     },
+     "cause_deltas": {
+      "1KiB_transfer_exposure_pf_minus_pf8": {
+       "ci95_rsp_clk": 0.031,
+       "mean_rsp_clk": 20.262
+      },
+      "all_dma_minus_nodma": {
+       "ci95_rsp_clk": 0.081,
+       "mean_rsp_clk": 165.939
+      },
+      "blocking_128B_activation_pfact_minus_pf": {
+       "ci95_rsp_clk": 0.183,
+       "mean_rsp_clk": 68.67
+      },
+      "dma_issue_path_pf8_minus_nodma": {
+       "ci95_rsp_clk": 0.068,
+       "mean_rsp_clk": 44.339
+      },
+      "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+       "ci95_rsp_clk": 0.279,
+       "mean_rsp_clk": -12.552
+      },
+      "output_128B_dma_pfout_minus_pf": {
+       "ci95_rsp_clk": 0.196,
+       "mean_rsp_clk": 45.219
+      },
+      "weight_prefetch_total_pf_minus_nodma": {
+       "ci95_rsp_clk": 0.045,
+       "mean_rsp_clk": 64.601
+      }
+     },
+     "nodma_slope_rsp_clk": 866.976,
+     "samples": 240
+    }
+   },
+   "source_dir_private": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_stopwatch_probe"
+  }
+ },
+ "ticks_per_clk": 0.75
+}
