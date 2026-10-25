@@ -83,6 +83,31 @@ def validate_frozen_q16_arm_config(config: dict, arm: str) -> None:
         raise ValueError(f"{arm}: head_tied_input does not match frozen head: {config.get('head_tied_input')!r} != {abi['head_tied_input']!r}")
 
 
+def validate_candidate_plan(candidate_path: Path, plan: dict, arm: str) -> dict:
+    """Rebuild the arm-specific source plan and reject caller-edited windows."""
+    if arm not in Q16_ARM_HEAD_ABI:
+        raise ValueError(f"unsupported arm for frozen Q16 evaluation: {arm}")
+    candidate_path = Path(candidate_path)
+    candidate = json.loads(candidate_path.read_text(encoding="utf8"))
+    candidate_sha = sha_file(candidate_path)
+    if candidate_sha != plan.get("candidate_sha256"):
+        raise ValueError("candidate SHA differs from plan")
+    anchor = arm == "A0'"
+    student = "8k" if anchor else "16k"
+    tokenizer_field = "frozen8k_tokenizer_sha256" if anchor else "q16_tokenizer_sha256"
+    tokenizer_sha = candidate.get(tokenizer_field)
+    if tokenizer_sha != plan.get("tokenizer_sha256"):
+        raise ValueError("candidate tokenizer SHA differs from arm-specific plan")
+    expected_plan = scorer.build_plan(
+        scorer.iter_source_docs(candidate_path, student=student),
+        candidate_sha,
+        tokenizer_sha,
+    )
+    if plan != expected_plan:
+        raise ValueError("scorer window plan differs from source/tokenizer re-derivation")
+    return candidate
+
+
 def _score_batch(model: T64CSHybrid, items: Sequence[tuple[dict, list[int], list[int]]]) -> list[list[float]]:
     if not items:
         return []
@@ -169,14 +194,8 @@ def main() -> None:
         p.error("--threads must be >= 1")
     torch.set_num_threads(a.threads)
     plan = json.loads(a.plan.read_text(encoding="utf8"))
-    candidate = json.loads(a.candidate.read_text(encoding="utf8"))
-    candidate_sha = sha_file(a.candidate)
-    if candidate_sha != plan.get("candidate_sha256"):
-        raise ValueError("candidate SHA differs from plan")
+    candidate = validate_candidate_plan(a.candidate, plan, a.arm)
     anchor = a.arm == "A0'"
-    tokenizer_field = "frozen8k_tokenizer_sha256" if anchor else "q16_tokenizer_sha256"
-    if candidate.get(tokenizer_field) != plan.get("tokenizer_sha256"):
-        raise ValueError("candidate tokenizer SHA differs from plan")
     model, checkpoint_sha, ckpt = load_model(a.checkpoint)
     validate_frozen_q16_arm_config(ckpt["arch_config"], a.arm)
     a.output.parent.mkdir(parents=True, exist_ok=True)

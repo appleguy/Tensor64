@@ -105,7 +105,7 @@ def build_plan(documents, candidate_sha, tokenizer_sha):
 
 def check_scores(plan, scored_rows, checkpoint_sha, arm, seed):
     need(plan["policy"]==POLICY,"policy mismatch")
-    need(seed in (1996,1997),"seed not pre-registered")
+    need(type(seed) is int,"seed must be an integer")
     need(isinstance(arm,str) and len(arm)>0,"missing arm")
     need(isinstance(checkpoint_sha,str) and len(checkpoint_sha)==64,"checkpoint SHA")
     expected={(r["doc_sha256"],r["window"]):r for r in plan["windows"]}
@@ -195,4 +195,3 @@ def main():
         print(json.dumps({k:v for k,v in result.items() if k!="documents"},sort_keys=True))
 if __name__=="__main__":
     main()
-

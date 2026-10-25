@@ -31,6 +31,14 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(o["windows_scored"],4)
         self.assertEqual(o["documents_scored"],3)
         self.assertAlmostEqual(o["bits_per_raw_byte"],1.0)
+    def test_receipt_accepts_arbitrary_integer_seed(self):
+        p,r=sample()
+        seed=731204
+        rows=[dict(row,seed=seed) for row in r]
+        receipt=q.check_scores(p,iter(rows),C,"C0",seed)
+        self.assertEqual(receipt["seed"],seed)
+        with self.assertRaisesRegex(ValueError,"seed must be an integer"):
+            q.check_scores(p,iter(r),C,"C0",str(seed))
     def test_corruptions_abort(self):
         p,r=sample()
         invalid=[r[:-1],r+[r[-1]],

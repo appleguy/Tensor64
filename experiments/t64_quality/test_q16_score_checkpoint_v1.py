@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
 
 from experiments.t64_quality import q16_exact_once_scorer as scorer
 from experiments.t64_quality.q16_score_checkpoint_v1 import (
     load_model, score_documents, validate_frozen_compact_config,
-    validate_frozen_q16_arm_config, Q16_ARM_HEAD_ABI,
+    validate_frozen_q16_arm_config, validate_candidate_plan,
 )
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
 
@@ -190,6 +193,34 @@ class Q16ArmHeadBindingTests(unittest.TestCase):
         # A9 with head_tied_input True (A3 geometry)
         with self.assertRaises(ValueError):
             validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128, "head_tied_input": True}, "A9")
+
+
+class Q16CanonicalPlanTests(unittest.TestCase):
+    def test_rederives_full_8k_plan_and_rejects_window_tampering(self):
+        candidate = {"frozen8k_tokenizer_sha256": "8" * 64,
+                     "q16_tokenizer_sha256": "1" * 64}
+        info = {"doc_sha256": "d" * 64, "q16_tokens_excluding_eos": 2,
+                "source_doc_ordinal": 0, "source_id": 5, "utf8_bytes": 7}
+        docs = [(info, [2, 3, 4])]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "candidate.json"
+            path.write_text(json.dumps(candidate), encoding="utf8")
+            candidate_sha = sha_file(path)
+            with patch.object(scorer, "iter_source_docs", return_value=iter(docs)):
+                plan = scorer.build_plan(docs, candidate_sha, candidate["frozen8k_tokenizer_sha256"])
+            with patch.object(scorer, "iter_source_docs", return_value=iter(docs)):
+                checked = validate_candidate_plan(path, plan, "A0'")
+            self.assertEqual(checked, candidate)
+            forged = json.loads(json.dumps(plan))
+            forged["windows"][0]["target_sha256"] = "f" * 64
+            with patch.object(scorer, "iter_source_docs", return_value=iter(docs)):
+                with self.assertRaisesRegex(ValueError, "re-derivation"):
+                    validate_candidate_plan(path, forged, "A0'")
+            wrong_tokenizer = json.loads(json.dumps(plan))
+            wrong_tokenizer["tokenizer_sha256"] = candidate["q16_tokenizer_sha256"]
+            with patch.object(scorer, "iter_source_docs", return_value=iter(docs)):
+                with self.assertRaisesRegex(ValueError, "tokenizer SHA"):
+                    validate_candidate_plan(path, wrong_tokenizer, "A0'")
 
 
 class Q16Scorer8KPathTests(unittest.TestCase):
