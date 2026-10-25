@@ -1,0 +1,47 @@
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T01:37:10-0700 runner start pid 44355
+2026-10-24T02:00:11-0700 dispatch slot 01 cpsat_v2_finish (repo-work, max 4 turns)
+2026-10-24T02:30:11-0700 dispatch slot 02 tick_fidelity_experiments (writeup, max 3 turns)
+2026-10-24T03:00:11-0700 dispatch slot 03 rsp_gemv_microcode_review (deep-review, max 3 turns)
+2026-10-24T03:04:56-0700 finished slot 01 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T03:30:11-0700 dispatch slot 04 kd_experiment_matrix (writeup, max 3 turns)
+2026-10-24T03:30:59-0700 finished slot 02 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T04:00:12-0700 dispatch slot 05 factorised_head_plan (writeup, max 3 turns)
+2026-10-24T04:11:02-0700 finished slot 03 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T04:15:53-0700 finished slot 04 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T04:30:12-0700 dispatch slot 06 perfetto_per_freeze (repo-work, max 4 turns)
+2026-10-24T04:50:11-0700 finished slot 05 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T05:00:12-0700 dispatch slot 07 pipe_v0_design (writeup, max 3 turns)
+2026-10-24T05:18:08-0700 finished slot 06 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T05:30:12-0700 dispatch slot 08 repo_hygiene (repo-work, max 4 turns)
+2026-10-24T05:39:10-0700 finished slot 07 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T05:58:22-0700 finished slot 08 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T06:00:12-0700 dispatch slot 09 scoring_methodology (deep-review, max 3 turns)
+2026-10-24T06:30:13-0700 dispatch slot 10 contention_and_pi_microarch (writeup, max 3 turns)
+2026-10-24T06:41:21-0700 finished slot 09 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T07:00:13-0700 dispatch slot 11 capacity_rederivation (writeup, max 3 turns)
+2026-10-24T07:17:59-0700 finished slot 10 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T07:30:13-0700 dispatch slot 12 engram_sd_strategy (writeup, max 3 turns)
+2026-10-24T07:41:55-0700 finished slot 11 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T08:00:13-0700 dispatch slot 13 differential_tick_cpsat (repo-work, max 4 turns)
+2026-10-24T08:11:28-0700 finished slot 12 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T08:30:13-0700 dispatch slot 14 night_synthesis (writeup, max 3 turns)
+2026-10-24T09:00:32-0700 finished slot 14 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T09:17:50-0700 finished slot 13 rc=0
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+2026-10-24T09:18:00-0700 all slots finished
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
+/Volumes/NVM/AI_Agent_Runtime/owner-reports/tensor64-night-20261024.html
