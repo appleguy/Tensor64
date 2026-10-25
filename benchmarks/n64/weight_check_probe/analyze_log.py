@@ -3,7 +3,7 @@
 
 Predictions: docs/research_notes/2026-10-24_fast_pi_per_pack_check_design_v1.md, section "Predictions" (written before any
 build). A log from Ares is EMULATOR evidence (functional counts only; ticks are not physical timing). A console capture
-must carry the line `CONSOLE_CAPTURE` (written by the console runner) and is labelled PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED.
+must start with the line `PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED` (written by run_console.py), which switches the label.
 Exit status 0 only if every one of the 12 (kind, phase) cells equals the prediction and the PACK lines agree with the PHASE lines.
 """
 from __future__ import annotations
@@ -100,7 +100,7 @@ def cross_check(phase: dict, packs: list) -> None:
 
 def analyze(path: Path) -> dict:
     digest, lines, phases, packs = parse(path)
-    console = "CONSOLE_CAPTURE" in lines
+    console = any(l.startswith("PHYSICAL-CONSOLE-CAPTURE") for l in lines)
     evidence = "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED" if console else "ARES-EMU-v148; never MEASURED-PHYS"
     want = predictions()
     cells, mismatches = [], []

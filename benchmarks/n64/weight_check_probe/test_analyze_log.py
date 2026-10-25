@@ -52,7 +52,7 @@ class AnalyzerTests(unittest.TestCase):
         self.check(t.replace(rr, rr.replace("pi=5.5.15.1", "pi=5.4.15.0")), False)              # re-read still at fast timing
 
     def test_console_marker_changes_label_only(self):
-        r = self.check(LOG.read_text() + "\nCONSOLE_CAPTURE\n", True)
+        r = self.check("PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED\n" + LOG.read_text(), True)
         self.assertTrue(r["evidence"].startswith("PHYSICAL-CONSOLE-CAPTURE"))
 
 
