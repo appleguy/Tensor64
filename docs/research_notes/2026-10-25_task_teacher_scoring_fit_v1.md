@@ -5,3 +5,5 @@ Priority: after the N3B rescoring and any queued S3 slot; never preempt N3B. Use
 2. Provenance before scoring: Gemma: source repo + sha of the GGUF (base vs -it); Nemotron snapshot 434456c9; LFM revs 9156f24f (24B), 8B rev from Hub.
 3. Score: bits per byte per document on /Volumes/NVM/Tensor64-Data/v3_eval_work/stageA_clean (499) and stageB_final (2,499) (docs.jsonl + manifest.jsonl; pull from the Mac; verify manifest sha256 files), one JSON receipt per document {doc id, domain, bytes, nll, model, quant sha}. Same windowing for every model; score by original UTF-8 bytes.
 4. Mail t64-training the receipt paths + per-model tok/s and peak VRAM. No KD, no cache, no cloud. Receipt to me by peer mail is authorized.
+
+**HOLD (00:4x PDT):** stageB_final is being rebuilt by t64-data (stale wiki top-up). Do fit checks and the stageA_clean (499) scoring now; do NOT pull or score stageB_final until I mail the new manifest sha256.
