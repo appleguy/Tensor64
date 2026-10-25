@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 10:38 PDT (restart 70 pending self-clear)
+Updated: 2026-10-25 10:38 PDT (restart 70)
 
 ## Goal
 Active goal file /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt (goal 2, set 10:25, containment scan; proofs 1-3 open, scan gated by mac-lead): gap F2 goal MET 10-25 10:24 (trainer 03bab9263240a22168132021753d1426d945e71b; test failed 5 of 7 before, passes 7 of 7 after; t64-training mailed 10:24; plan note c5f4ba56). Next goal is the containment scan on the training windows plus pinning the three remaining public sets (see Triggers).
