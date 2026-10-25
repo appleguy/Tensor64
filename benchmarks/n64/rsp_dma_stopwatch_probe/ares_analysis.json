@@ -1,0 +1,275 @@
+{
+  "evidence": "ARES-EMU-v148; never MEASURED-PHYS",
+  "rom_sha256": "c256b6d11a0a89d2ea457b627e735c7c0438b5ea873250a45908732abe1f8531",
+  "samples": 240,
+  "errors": 0,
+  "dma_proof_failures": 0,
+  "fixtures": 4,
+  "oracle_output_hash_by_fixture": {
+    "0": "c58c6dfd",
+    "1": "7a82998d",
+    "2": "70bf21e1",
+    "3": "326b4fe1"
+  },
+  "slope_ticks_per_tile_mean": {
+    "nodma": 650.2396,
+    "pf8": 683.2638,
+    "pf": 683.2609,
+    "pfact": 721.4941,
+    "pfout": 712.4513,
+    "all": 750.7993
+  },
+  "slope_rsp_clk_equiv_per_tile_mean": {
+    "nodma": 866.986,
+    "pf8": 911.018,
+    "pf": 911.015,
+    "pfact": 961.992,
+    "pfout": 949.935,
+    "all": 1001.066
+  },
+  "arm_minus_nodma": {
+    "pf8": {
+      "per_fixture": [
+        32.9948,
+        33.0432,
+        33.0286,
+        33.0302
+      ],
+      "mean_ticks": 33.0242,
+      "ci95_ticks": 0.0329,
+      "mean_rsp_clk": 44.032,
+      "ci95_rsp_clk": 0.044
+    },
+    "pf": {
+      "per_fixture": [
+        33.0391,
+        33.0047,
+        33.0208,
+        33.0208
+      ],
+      "mean_ticks": 33.0214,
+      "ci95_ticks": 0.0223,
+      "mean_rsp_clk": 44.028,
+      "ci95_rsp_clk": 0.03
+    },
+    "pfact": {
+      "per_fixture": [
+        71.2609,
+        71.2547,
+        71.251,
+        71.2516
+      ],
+      "mean_ticks": 71.2546,
+      "ci95_ticks": 0.0072,
+      "mean_rsp_clk": 95.006,
+      "ci95_rsp_clk": 0.01
+    },
+    "pfout": {
+      "per_fixture": [
+        62.2214,
+        62.201,
+        62.2125,
+        62.212
+      ],
+      "mean_ticks": 62.2117,
+      "ci95_ticks": 0.0132,
+      "mean_rsp_clk": 82.949,
+      "ci95_rsp_clk": 0.018
+    },
+    "all": {
+      "per_fixture": [
+        100.5448,
+        100.5573,
+        100.5687,
+        100.5682
+      ],
+      "mean_ticks": 100.5598,
+      "ci95_ticks": 0.018,
+      "mean_rsp_clk": 134.08,
+      "ci95_rsp_clk": 0.024
+    }
+  },
+  "cause_deltas": {
+    "dma_issue_path_pf8_minus_nodma": {
+      "per_fixture": [
+        32.9948,
+        33.0432,
+        33.0286,
+        33.0302
+      ],
+      "mean_ticks": 33.0242,
+      "ci95_ticks": 0.0329,
+      "mean_rsp_clk": 44.032,
+      "ci95_rsp_clk": 0.044
+    },
+    "1KiB_transfer_exposure_pf_minus_pf8": {
+      "per_fixture": [
+        0.0443,
+        -0.0385,
+        -0.0078,
+        -0.0094
+      ],
+      "mean_ticks": -0.0029,
+      "ci95_ticks": 0.0548,
+      "mean_rsp_clk": -0.004,
+      "ci95_rsp_clk": 0.073
+    },
+    "weight_prefetch_total_pf_minus_nodma": {
+      "per_fixture": [
+        33.0391,
+        33.0047,
+        33.0208,
+        33.0208
+      ],
+      "mean_ticks": 33.0214,
+      "ci95_ticks": 0.0223,
+      "mean_rsp_clk": 44.028,
+      "ci95_rsp_clk": 0.03
+    },
+    "blocking_128B_activation_pfact_minus_pf": {
+      "per_fixture": [
+        38.2219,
+        38.25,
+        38.2302,
+        38.2307
+      ],
+      "mean_ticks": 38.2332,
+      "ci95_ticks": 0.0189,
+      "mean_rsp_clk": 50.978,
+      "ci95_rsp_clk": 0.025
+    },
+    "output_128B_dma_pfout_minus_pf": {
+      "per_fixture": [
+        29.1823,
+        29.1964,
+        29.1917,
+        29.1911
+      ],
+      "mean_ticks": 29.1904,
+      "ci95_ticks": 0.0093,
+      "mean_rsp_clk": 38.92,
+      "ci95_rsp_clk": 0.012
+    },
+    "interaction_all_minus_pfact_minus_pfout_plus_pf": {
+      "per_fixture": [
+        0.1016,
+        0.1062,
+        0.126,
+        0.1255
+      ],
+      "mean_ticks": 0.1148,
+      "ci95_ticks": 0.0203,
+      "mean_rsp_clk": 0.153,
+      "ci95_rsp_clk": 0.027
+    },
+    "all_dma_minus_nodma": {
+      "per_fixture": [
+        100.5448,
+        100.5573,
+        100.5687,
+        100.5682
+      ],
+      "mean_ticks": 100.5598,
+      "ci95_ticks": 0.018,
+      "mean_rsp_clk": 134.08,
+      "ci95_rsp_clk": 0.024
+    }
+  },
+  "abba_A_last_minus_A_first_ticks": {
+    "pf8_tiles64": [
+      -850,
+      -321,
+      -294,
+      -295
+    ],
+    "pf8_tiles256": [
+      47,
+      20,
+      20,
+      20
+    ],
+    "pf8_tiles1024": [
+      19,
+      20,
+      19,
+      21
+    ],
+    "pf_tiles64": [
+      19,
+      20,
+      19,
+      21
+    ],
+    "pf_tiles256": [
+      20,
+      20,
+      58,
+      57
+    ],
+    "pf_tiles1024": [
+      20,
+      20,
+      -7,
+      -7
+    ],
+    "pfact_tiles64": [
+      19,
+      20,
+      58,
+      57
+    ],
+    "pfact_tiles256": [
+      58,
+      -8,
+      20,
+      20
+    ],
+    "pfact_tiles1024": [
+      -7,
+      31,
+      30,
+      31
+    ],
+    "pfout_tiles64": [
+      57,
+      -7,
+      -7,
+      -7
+    ],
+    "pfout_tiles256": [
+      -6,
+      -6,
+      -8,
+      -6
+    ],
+    "pfout_tiles1024": [
+      57,
+      57,
+      58,
+      57
+    ],
+    "all_tiles64": [
+      20,
+      20,
+      20,
+      20
+    ],
+    "all_tiles256": [
+      57,
+      47,
+      47,
+      47
+    ],
+    "all_tiles1024": [
+      -7,
+      20,
+      20,
+      20
+    ]
+  },
+  "warnings": [
+    "CP0 Count wall is not an active RSP issue counter; tile includes harness reset/preload/store",
+    "pfout is one 128 B output DMA per tile (1 group per chunk): production amortizes it over K/64 groups",
+    "Ares is an emulator; its DMA timing is not hardware evidence"
+  ]
+}

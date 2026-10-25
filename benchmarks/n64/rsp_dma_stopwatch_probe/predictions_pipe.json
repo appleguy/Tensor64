@@ -1,0 +1,33 @@
+{
+  "label": "SIM-PIPE-UNVALIDATED instruction path only; unit = RSP clocks per tile; DMA engine/latency/contention not modeled",
+  "blocks": {
+    "wait_idle_poll": {
+      "cycles": 6,
+      "instructions": 4
+    },
+    "prefetch_issue": {
+      "cycles": 35,
+      "instructions": 28
+    },
+    "activation_blocking_dma_in": {
+      "cycles": 35,
+      "instructions": 28
+    },
+    "output_dma_out_async": {
+      "cycles": 38,
+      "instructions": 29
+    }
+  },
+  "predicted_rsp_clk_per_tile": {
+    "pf8_minus_nodma": 41,
+    "pf_minus_pf8": 0,
+    "pfact_minus_pf": 35,
+    "pfout_minus_pf": 38,
+    "all_minus_nodma": 114
+  },
+  "other_priors_to_test": {
+    "ares_emulator_run_20261024_1909_rsp_clk": "see ares_analysis.json (EMU, DMA timing not authoritative)",
+    "old_measured_phys_1KiB_issue_to_drain_36_to_39_MB_per_s": "would put 1 KiB at ~26-28 us ~ 1,640-1,770 RSP clk > tile: pf_minus_pf8 would be ~ +800 clk/tile if it applied here",
+    "production_stage_upper_bound": "1060.815 - 867.96 = 192.9 clk/tile above the no-DMA standalone tile (includes everything outside the body)"
+  }
+}
