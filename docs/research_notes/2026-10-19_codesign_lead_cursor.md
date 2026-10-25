@@ -2,8 +2,8 @@
 Updated: 2026-10-25 09:46 PDT (restart 68)
 
 ## Goal
-Active goal file /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt: resume the distillation trials on a principled eval strategy with public benchmarks and a pause and resume mechanism (owner 10-25 09:2x).
-Proofs 1 and 2 are done and committed (eval note 54c053c7; plan note 2026-10-25_trial_pause_resume_plan_v1.md, mails delivered 09:42:46, CPU drill passed); proof 3 is the plain-words chat message to the owner with the report path. When met, replace the goal with the next own-action goal from Open items, never clear.
+Active goal file /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt (replaced 09:47 10-25): evaluation instruments ready on CPU (containment exact-string mode, pinned public item sets with gold-answer scoring, calibration runner) so the calibration ladder and control seeds start when a GPU is admitted.
+Previous goal MET 10-25: eval note 54c053c7, plan note 2026-10-25_trial_pause_resume_plan_v1.md, mails delivered 09:42:46, CPU drill passed, owner message sent in chat (text in the transcript of session 744f7bc9); old goal text kept in AI_Agent_Runtime/tmp/t64-codesign/goal_met_20261025_0948.txt.
 
 ## Now
 - Eval strategy note 2026-10-25_eval_strategy_v1.md (54c053c7): one primary metric, paired shared-byte BPB; teacher layers G0, G1, G2, S1, S2, S3 (description only), D (causal transfer picks the teacher); public benchmarks are calibrated guards. Findings: BLiMP was never scored on a checkpoint; assumed seed SD 0.008 BPB versus one measured pair 0.00036, so run CE-only control seeds first.
