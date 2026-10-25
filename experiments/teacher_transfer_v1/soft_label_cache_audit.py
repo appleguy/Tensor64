@@ -294,6 +294,78 @@ def synthetic_teacher(coverage, vocab=8192, excluded_mass=0.0001, *, seed=22):
     return p, proj, beta
 
 
+def topk_extension_bounds(top_values, residual, vocab_size, k):
+    """Rigorous conditional top-k mass bounds from sorted top32 ONLY.
+
+    No distributional assumption: every omitted student bin is nonnegative
+    and bounded by the last observed top32 value. Bounds are mathematically
+    sharp, up to ties and floating-point rounding.
+    """
+    top = np.asarray(top_values, np.float64)
+    if top.shape != (32,) or not np.all(np.isfinite(top)) or (top < 0).any():
+        raise ValueError("expected 32 finite nonnegative probabilities")
+    if np.any(np.diff(top) > 1e-8):
+        raise ValueError("top32 must be sorted descending")
+    remain = vocab_size - len(top)
+    t = float(residual)
+    if remain < 1 or k < 32 or k > vocab_size or not np.isfinite(t) or t < 0:
+        raise ValueError("invalid omitted complement or k")
+    if abs(float(top.sum()) + t - 1) > 2e-5 or t > remain * top[-1] + 2e-5:
+        raise ValueError("observed top32 and tail are infeasible")
+    extra = min(k-32, remain)
+    lower = float(top.sum()) + extra * t / remain
+    upper = float(top.sum()) + min(t, extra * float(top[-1]))
+    return min(1.0, lower), min(1.0, upper)
+
+
+def complete_top32_tail(top_values, residual, vocab_size, shape):
+    """Construct explicitly SYNTHETIC full student targets consistent with a stored top32.
+
+    Shapes: flat is the lowest possible top64 mass, frontloaded maximizes it,
+    and capped-Zipf (1/r rank) supplies an intermediate nonparametric stress
+    family. This is not a reconstruction of any real teacher's unseen tail.
+    """
+    observed = np.asarray(top_values, np.float64)
+    if shape not in ("flat", "frontloaded", "capped_zipf"):
+        raise ValueError("unknown synthetic omitted-tail shape")
+    topk_extension_bounds(observed, residual, vocab_size, 32)
+    n = vocab_size - 32
+    tail = float(residual)
+    if shape == "flat":
+        unseen = np.full(n, tail/n, dtype=np.float64)
+    elif shape == "frontloaded":
+        # Tiny nonzero floor allows log-prob encoding even if most of the
+        # unseen distribution is concentrated in <=96 additional bins.
+        floor = min(tail / (n*1e6), observed[-1] * 1e-9)
+        unseen = np.full(n, floor, dtype=np.float64)
+        left = max(0.0, tail - n*floor)
+        capacity = max(0.0, float(observed[-1]) - floor)
+        if capacity == 0 and left > 1e-12:
+            raise ValueError("no tail capacity")
+        full = min(n, int(left / capacity)) if capacity else 0
+        unseen[:full] = float(observed[-1])
+        left -= full * capacity
+        if full < n:
+            unseen[full] += left
+    else:
+        ranks = np.arange(1, n+1, dtype=np.float64)
+        cap = float(observed[-1])
+        lo, hi = 0.0, max(tail, cap * n)
+        for _ in range(64):
+            mid = (lo+hi)*0.5
+            if np.minimum(cap, mid/ranks).sum() < tail:
+                lo = mid
+            else:
+                hi = mid
+        unseen = np.minimum(cap, hi/ranks)
+        unseen *= tail/unseen.sum()
+    if np.any(unseen < 0) or np.any(np.diff(unseen) > 1e-10) or (unseen > observed[-1]+1e-10).any():
+        raise ValueError("bad synthetic tail construction")
+    result = np.concatenate((observed, unseen))
+    result /= result.sum()  # correct <=float32 stored-row mass drift only
+    return _prob(result)
+
+
 def _student_control(p):
     # Fixed, independent student probability predictor. Can be calibrated later.
     n = len(p)
@@ -343,6 +415,41 @@ def audit(sample_npz=None, *, vocab=8192):
                         host["coverage_by_student_position"][key] = dict(
                             rows=int(mask.sum()), top32_median=float(np.median(c)),
                             top32_p10=float(np.quantile(c, .1)))
+            # Rigorous, distribution-free k64/k128 bounds from the host
+            # top32 boundary probability and omitted mass. These are bounded
+            # extrapolations, emphatically NOT measured k64/k128.
+            host["topk_mass_bounds_from_top32"] = {}
+            full_top = v.sum(axis=1, dtype=np.float64)
+            for kk in (64, 128):
+                # Stored float32 top32+tail closure may slightly exceed 1.
+                # Clip mathematical bounds to the probability simplex.
+                lo = np.clip(full_top + (kk-32)*tail/(vocab-32), 0.0, 1.0)
+                hi = np.clip(full_top + np.minimum(tail, (kk-32)*v[:, -1]), 0.0, 1.0)
+                if np.any(lo > hi + 2e-5):
+                    raise ValueError("impossible measured top32 tail bounds")
+                host["topk_mass_bounds_from_top32"][str(kk)] = {
+                    "evidence": "BOUNDED, not measured at this k",
+                    "lower_quantiles_p10_p50_p90": [float(x) for x in np.quantile(lo, (.1, .5, .9))],
+                    "upper_quantiles_p10_p50_p90": [float(x) for x in np.quantile(hi, (.1, .5, .9))],
+                    "max_bound_width": float(np.max(hi-lo)),
+                    "median_bound_width": float(np.median(hi-lo))}
+            host["synthetic_tail_completion_stress"] = []
+            for label, frac in (("p10", .1), ("p50", .5), ("p90", .9)):
+                ix = int(np.argmin(np.abs(full_top - np.quantile(full_top, frac))))
+                for shape in ("flat", "capped_zipf", "frontloaded"):
+                    complete = complete_top32_tail(v[ix], float(tail[ix]), vocab, shape)
+                    sp = _student_control(complete)
+                    for kk in (32, 64, 128):
+                        rec = make_record(complete, kk, "fp16", "single_residual_bucket",
+                                          space="student:p1:synthetic-tail-only")
+                        met = metrics(complete, rec, sp)
+                        host["synthetic_tail_completion_stress"].append({
+                            "evidence": "SYNTHETIC-TAIL-COMPLETION, not measured full distribution",
+                            "observed_top32_quantile": label,
+                            "shape": shape, "k": kk,
+                            "retained_conditional_mass": float(1-rec["tail"]),
+                            "tv": met["tv"], "kl": met["kl"],
+                            "gradient_cosine": met["gradient_cosine"]})
             host["quantization_top32"] = {}
             for quant in QUANTS:
                 errors, closure = [], []

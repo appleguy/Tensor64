@@ -86,6 +86,24 @@ loads safe NPZ arrays (`ids,values,tail,projectable_mass,reference,student_probs
 
 **Turn-2 verification (final working-tree code):** `python3 -m pytest experiments/teacher_transfer_v1/tests --basetemp=/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-163246-d47e/pytest-turn2-final` using the repository's pinned Python environment: **122 passed, 1 pre-existing PyTorch warning, exit 0, 90.31 s**; see `pytest-turn2-final.log` in the task state directory. Focused audit suite: **20 passed**. Verifier CLI now prints strict JSON `"INF"` for structurally valid infinite-KL support truncation. No pre-existing test was modified.
 
+## Turn-3 adversarial tail identifiability audit
+
+**HOST-MEASURED INPUT, BOUNDED OUTPUT (not k64/k128 measurement):** Given a sorted projected top32 row `q_1..q_32`, its measured residual `T`, and student width `V=8192`, the possible top-k conditional mass for k>=32 is bounded by
+`S32 + (k-32)*T/(V-32) <= S_k <= S32 + min(T, (k-32)*q_32)`, clipped to the probability simplex for stored float32 closure drift. Both extremes are constructive: spread the unseen mass flat across V-32 bins for the lower edge; pack it from the first remaining rank at the last observed top32 probability for the upper edge. These bounds require only sorted top32 + residual; **they do not assume Zipf or any student model**.
+
+| Bound across 6,476 sentinel rows | lower p10 / p50 / p90 | upper p10 / p50 / p90 | median rowwise uncertainty width | largest rowwise width |
+|---|---|---|---:|---:|
+| k64 **BOUNDED** | .73978 / .95081 / .99849 | .86992 / .98964 / ~1.00000 | .03571 | .26949 |
+| k128 **BOUNDED** | .74183 / .95120 / .99850 | ~1.00000 / ~1.00000 / 1.00000 | .04844 | .58012 |
+
+The quantiles of lower/upper bounds are computed **separately**, not interpreted as paired confidence intervals. The rowwise uncertainty width is upper minus lower, then summarized. The ~1.0 k128 upper bounds are largely vacuous. Thus **top32 alone does not qualify k64** even when median coverage is high.
+
+**SYNTHETIC-TAIL-COMPLETION:** For one existing host row selected near each of the observed top32 p10/median/p90, preserve all 32 stored probabilities exactly (up to existing float32 closure) and fill only the unseen student bins with (a) uniform/flat, (b) capped rank-1 Zipf, or (c) frontloaded/maximally concentrated tail. The resulting **27 synthetic** k32/64/128 bucket comparisons are in `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-163246-d47e/audit-turn3.json`. On the selected **median-top32 host row**, simulated k64 retention under flat / capped-Zipf / frontloaded omitted tails is **.95084 / .96559 / .97722**, with fp16 residual-bucket TV **.02796 / .02420 / .02284**. These numbers are **not actual k64 teacher probabilities**. They demonstrate non-identifiability using the same observed head. No private row arrays, IDs, or logits enter Git.
+
+**Turn-3 gate:** Keep **k64/fp16/residual bucket** as a *preregistered ablation hypothesis*, not a confirmed default. Require a pinned, canonically conditioned, full-softmax and P1-projected stratified reference (domain, student position, entropy, held-out documents) and paired k32/64/128 student results before v3 writer adoption. The lack of representative real teacher tails and measurable student utility **remains UNKNOWN**, not a license to extrapolate from the sentinel.
+
+**Turn-3 final verification:** `python3 -m pytest experiments/teacher_transfer_v1/tests --basetemp=/Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-163246-d47e/pytest-turn3-full` using pinned Mac Python: **124 passed, 1 pre-existing PyTorch warning, 100.75 seconds, exit 0**. The focused audit suite passed **22 tests**; `audit-turn3.json` contains 240 SYNTHETIC matrix rows, 27 SYNTHETIC-TAIL-COMPLETION rows, and BOUNDED k64/k128 evidence from the 6,476-row HOST-MEASURED top32 sentinel. No existing tests, private data, writer or frozen packet was changed.
+
 **Lead handoff:** t64-codesign reviews the audit math, strict ID spaces, synthetic-only claims, and verifier before integration; t64-training preregisters k64/fp16+bucketing as a hypothesis in v3, schedules paired k32/k128 checks after full-logit reference sampling and alignment, and implements actual writer/schema only after those measurements. **No GPU/SC64/private writes/process changes** were used.
 
 STATUS: DONE

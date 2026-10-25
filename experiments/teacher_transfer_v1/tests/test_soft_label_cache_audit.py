@@ -236,12 +236,52 @@ def test_host_top16_recovered_from_stored_top32(tmp_path):
     assert k16["median"] == pytest.approx(np.median(np.sum(np.array(rows)[:, :16], axis=1)))
     assert k16["median"] < k32["median"]
     assert {x["rows"] for x in result["coverage_by_student_position"].values()} == {1}
+    bounds = result["topk_mass_bounds_from_top32"]
+    assert set(bounds) == {"64", "128"}
+    for at_k in bounds.values():
+        assert all(0 <= x <= 1 for x in at_k["lower_quantiles_p10_p50_p90"])
+        assert all(0 <= x <= 1 for x in at_k["upper_quantiles_p10_p50_p90"])
+        assert at_k["median_bound_width"] >= 0
+    assert len(result["synthetic_tail_completion_stress"]) == 27
+    assert all(x["evidence"].startswith("SYNTHETIC-TAIL") for x in result["synthetic_tail_completion_stress"])
     invalid = np.array(ids)
     invalid[0, -1] = invalid[0, 0]
     np.savez(path, ids=invalid, vals=np.array(rows),
              tail=np.array(tails), mass=np.ones(3))
     with pytest.raises(ValueError, match="repeats"):
         sl.audit(path, vocab=256)
+
+
+def test_top64_bounds_and_three_adversarial_tail_completions():
+    raw = np.concatenate((np.linspace(10, 5, 32), np.full(64, .6)))
+    p = raw/raw.sum()
+    seen, omitted = p[:32], float(p[32:].sum())
+    low64, high64 = sl.topk_extension_bounds(seen, omitted, 96, 64)
+    low128_error = pytest.raises(ValueError, sl.topk_extension_bounds, seen, omitted, 96, 128)
+    assert low128_error is not None
+    outcomes = {}
+    for shape in ("flat", "frontloaded", "capped_zipf"):
+        q = sl.complete_top32_tail(seen, omitted, 96, shape)
+        assert q.sum() == pytest.approx(1)
+        np.testing.assert_allclose(q[:32], seen)
+        assert np.all(np.diff(q) <= 1e-10)
+        outcomes[shape] = float(q[:64].sum())
+        assert low64-1e-8 <= outcomes[shape] <= high64+1e-8
+    assert outcomes["flat"] == pytest.approx(low64, abs=1e-8)
+    assert outcomes["frontloaded"] == pytest.approx(high64, abs=1e-6)
+    assert outcomes["flat"] < outcomes["capped_zipf"] < outcomes["frontloaded"]
+
+
+def test_bound_refuses_unsorted_or_impossible_rows():
+    top = np.full(32, .029, dtype=float)
+    with pytest.raises(ValueError, match="infeasible"):
+        sl.topk_extension_bounds(top, .072, 33, 33)
+    with pytest.raises(ValueError, match="sorted"):
+        bad = top.copy()
+        bad[0] = .028
+        sl.topk_extension_bounds(bad, .072, 96, 64)
+    with pytest.raises(ValueError):
+        sl.complete_top32_tail(top, .072, 96, "invented")
 
 
 def test_synthetic_audit_matrix_small():
