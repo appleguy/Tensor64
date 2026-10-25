@@ -306,3 +306,31 @@ def test_power_model_rejects_unmodeled_multiple_confirmatory_arms():
         simulate(cfg, scenario={"name": "null", "seed_sd_bpb": 0.008,
                                 "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
                  trials=100, boot_draws=100, rng_seed=7, gains=(0.01,), doc_counts=(1024,))
+
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -0.5, "1.0", True])
+def test_confirmation_alpha_weights_must_be_finite_positive_numbers(bad):
+    cfg = config()
+    cfg["confirmatory_contrasts"][0]["alpha_weight"] = bad
+    with pytest.raises(ValueError, match="alpha weights must be finite"):
+        validate_config(cfg)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("bootstrap_seed", 7.2), ("bootstrap_seed", True), ("bootstrap_seed", -1),
+    ("bootstrap_draws", 199.9), ("bootstrap_draws", True), ("bootstrap_draws", 99),
+])
+def test_frozen_bootstrap_settings_require_valid_integers(field, bad):
+    cfg = config()
+    cfg[field] = bad
+    with pytest.raises(ValueError, match=field):
+        validate_config(cfg)
+
+
+def test_boolean_train_steps_cannot_pass_integer_check():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["train_steps"] = True
+    with pytest.raises(ValueError, match="positive integer training steps"):
+        analyze(cfg, raw)

@@ -55,8 +55,12 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("KD arms must be nonempty and unique")
     if cfg["control"] in cfg["kd_arms"]:
         raise ValueError("control duplicated in KD arms")
-    if not 0 < float(cfg["min_gain_bpb"]) < 1 or cfg["bootstrap_draws"] < 100:
-        raise ValueError("invalid minimum gain or bootstrap repetitions")
+    if not 0 < float(cfg["min_gain_bpb"]) < 1:
+        raise ValueError("invalid minimum gain")
+    if type(cfg["bootstrap_draws"]) is not int or cfg["bootstrap_draws"] < 100:
+        raise ValueError("bootstrap_draws must be an integer >= 100")
+    if type(cfg["bootstrap_seed"]) is not int or not 0 <= cfg["bootstrap_seed"] <= 2**63-1:
+        raise ValueError("bootstrap_seed must be a nonnegative integer <= 2**63-1")
     looks = cfg["looks"]
     if [l["n_seeds"] for l in looks] != [3, 5, 8]:
         raise ValueError("only preregistered 3/5/8 looks permitted")
@@ -75,7 +79,11 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("invalid confirmatory contrast")
     if len({(c["family"], c["arm"]) for c in contrasts}) != len(contrasts):
         raise ValueError("duplicate confirmatory contrast")
-    if any(c["alpha_weight"] <= 0 for c in contrasts) or abs(sum(c["alpha_weight"] for c in contrasts) - 1) > 1e-12:
+    weights = [c["alpha_weight"] for c in contrasts]
+    if any(type(weight) not in (int, float) or
+           not math.isfinite(weight) or weight <= 0 for weight in weights):
+        raise ValueError("confirmatory alpha weights must be finite and strictly positive")
+    if abs(sum(weights) - 1) > 1e-12:
         raise ValueError("confirmatory alpha weights must sum to 1")
 
 
@@ -108,7 +116,7 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
                 raise ValueError(f"{field} differs from frozen trial configuration")
         for field in ("init_weights_sha256", "training_stream_sha256"):
             _validate_sha(row.get(field), field)
-        if not isinstance(row["train_steps"], int) or row["train_steps"] <= 0:
+        if type(row["train_steps"]) is not int or row["train_steps"] <= 0:
             raise ValueError("positive integer training steps required")
         if row["cache_gpu_hours"] > 0 and not row.get("cache_id"):
             raise ValueError("nonzero cache cost must have stable cache ID")

@@ -88,4 +88,11 @@
 - **37 CPU regression tests passed in 7.42 s** (23 paired-analysis tests and 14 existing CPU tests), \`py_compile\` and \`git diff --check\` passed. Full teacher-transfer collection still exits 2 on **14 pre-existing dependency/import errors** (including PyTorch absent in the available Python environment).
 - No new real CE/KD data or authorization to train, run GPUs, touch the physical N64, or modify canonical workspaces. Await fresh trial scorer/manifests, real paired measurements, and t64-codesign review before claiming a production decision.
 
+## Numeric preregistration validation (turn 7)
+
+- Frozen confirmation weights now must be strictly positive, finite numeric values; NaN/Infinity and nonnumeric strings are rejected instead of escaping the sum-to-one check. Bootstrap seed and draw count must be bounded explicit integers, not truncated floats or booleans. Training step counts also reject booleans.
+- **Selected CPU suite: 50 passed in 6.07 s**, including 36 paired-analysis regression cases; Python compilation and diff whitespace checks passed.
+- **Full teacher-transfer test collection remains blocked: exit 2, 14 dependency/import errors** (including absent PyTorch and existing adapter import problems); no dependencies were downloaded/installed, and no unrelated tests changed.
+- Pending for genuine DONE: frozen independent v3 train/score manifests, authenticated exact-once per-document CE/KD receipts for 3/5/8 seeds, measured variance/GPU cache economics, restored full-suite dependencies, behavior/ROM/physical-N64 acceptance and integration review. No GPU, WRX80, or console work performed.
+
 STATUS: CONTINUE
