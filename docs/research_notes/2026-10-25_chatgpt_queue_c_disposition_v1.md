@@ -8,7 +8,7 @@ Rule (same as queue B): a ChatGPT result is a proposal until I re-read its cited
 | task | thread (zd id) | state | disposition |
 |---|---|---|---|
 | 01 KD loss recipe | 20261025-001102-ea45; 1 turn, DONE (STATUS: DONE), dispatched 00:11:15, result 00:21 PDT | report 50,838 B (copied unmodified to `2026-10-25_kd_loss_schedule_chatgpt_report_v1.md`) + `kd_toy_losses.py` + `kd_toy_results.json` | **harvested** 00:4x AM PDT (rows 1-9 below) |
-| 02 target construction | 20261025-003115-822b; 1 turn, DONE (STATUS: DONE), dispatched 00:31:26, result 00:42 PDT | report 44,514 B (copied unmodified to `2026-10-25_target_construction_chatgpt_report_v1.md`) + `compare_targets_toy.py` + `toy_results.json` | **harvested** 00:5x AM PDT (rows T2-1..T2-6 below) |
+| 02 target construction | 20261025-003115-822b; 1 turn, DONE (STATUS: DONE), dispatched 00:31:26, result 00:42 PDT | report 44,514 B (copied unmodified to `2026-10-25_target_construction_chatgpt_report_v1.md`) + `compare_targets_toy.py` + `toy_results.json` | **harvested** 00:4x AM PDT (rows T2-1..T2-6 below) |
 | 03-20 | not yet dispatched | queued (one per 20 min; 03 next, due ~00:51) | open |
 
 ## Task 01 rows (KD loss, schedule and arms)
