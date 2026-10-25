@@ -936,3 +936,14 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 | Total | 499 / 2,588,362 / 100% | 2,499 / 8,661,677 / 100% | 79 / 370,953 | 2,420 / 8,290,724 / 100% |
 
 - These raw-byte shares are panel weighting inputs only, not BPB results or proof of training-item disjointness. The sidecar and manifests resolve the previous missing-weight input; the separate item-receipt/disjointness gap remains owner-authorized for scoring with `UNCLEAN` labels.
+
+## 2026-10-25 11:47 PDT t64-training: Qwen teacher panels measured; GPU0 profile retry active
+- WRX completed the Qwen3.5-35B-A3B-Base Q4_K_M owner retry on GPU1/RTX 4090 at 11:39:02 PDT, exit 0, finite scores, retries=0, no nonfinite/guard stop/fatal or uncorrected WHEA/driver reset. Stage A clean: 499 docs, 2,588,362 bytes, BPB 0.839243058963; Stage B full: 2,499 docs, 8,661,677 bytes, 0.818059832311; Stage B unflagged: 2,420 docs, 8,290,724 bytes, 0.818206050628. All three are UNCLEAN for the missing item-level training/eval disjointness receipt and 178 locked-eval hits. Detailed domain rows and provenance: `docs/research_notes/2026-10-25_teacher_score_qwen_owner_retry_v1.md`; run manifest SHA-256 `52055134e36008433f7c644928c8deecd055b3a8bdec7d2b43bb90fb297ccf75`.
+- Gemma remains eligible but unscored pending GGUF lineage to HF base 24548b62; no composite/shortlist/freeze. General/SimpleWiki/Facts remain unmapped, no crosswalk claimed.
+- GPU0 profile run1 failed before training (preexisting nonempty save directory; rc=1, zero steps/trace/GPU residency), preserved at `F:\z-tmp\s1\profile_logonly_gpu0_20261025_run1_failed_nonempty_savedir\`. Corrected run2 started 11:46:24 PDT with launcher PID 111768 and Python PIDs 115924/118536, 100 total steps and `--torch-profile-step 20`; await WRX completion/health/throughput receipt before other GPU work.
+
+## 2026-10-25 11:49 PDT t64-training: GPU0 profile step trace captured; training continues
+- WRX reports run2 `trace_step20.json` present at 116,019,236 bytes. At 11:48:37 PDT trainer PIDs 115924/118536 remained live after profiler_stop, GPU0 allocation was 9,358 MiB with 0% sampled utilization, compile recompilation warnings appeared, and no failure/nonfinite signal was seen. Await the 100-step exit and full trace/finite/WHEA/throughput receipt; no other GPU work until then.
+
+## 2026-10-25 11:50 PDT t64-training: GPU0 profile reached step 50
+- WRX reports at 11:49:28 PDT logged step 50 with `nonfinite_total=0`, loss 7.4735, 6,553,600 tokens seen, logged throughput 67,507 tok/s, and peak memory 8.49 GB. The captured step-20 update measured 5.911 s wall time, 2.501 s CUDA kernel time, and 0.423 busy fraction; 49.8 KB summary is present. This is an interim 50-step checkpoint, not the final profile result; await 100-step completion and health/WHEA receipt.
