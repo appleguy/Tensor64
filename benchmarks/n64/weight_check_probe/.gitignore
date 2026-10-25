@@ -1,0 +1,5 @@
+build/
+*.z64
+__pycache__/
+.pytest_cache/
+ares_run.log.tmp

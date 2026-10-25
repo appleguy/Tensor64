@@ -1,0 +1,374 @@
+{
+  "evidence": "ARES-EMU-v148; never MEASURED-PHYS",
+  "rom_sha256": "04c4658eb6656e6e2783d908e97bb4a3805dc93b8025d22f29b43626ffb2532c",
+  "cells": 12,
+  "all_cells_match_prediction": true,
+  "pack_lines": 77,
+  "cells_detail": [
+    {
+      "kind": "crc32",
+      "phase": "C",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.032,
+        "verify_ms": 202.305
+      },
+      "reread_ms_total": 0.0
+    },
+    {
+      "kind": "crc32",
+      "phase": "R",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.031,
+        "verify_ms": 202.303
+      },
+      "reread_ms_total": 608.802
+    },
+    {
+      "kind": "crc32",
+      "phase": "U",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.868,
+        "verify_ms": 202.3
+      },
+      "reread_ms_total": 303.622
+    },
+    {
+      "kind": "crc32",
+      "phase": "M",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 3,
+        "detected": 3,
+        "rereads": 3,
+        "recovered": 3,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 3,
+        "detected": 3,
+        "rereads": 3,
+        "recovered": 3,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.757,
+        "verify_ms": 202.349
+      },
+      "reread_ms_total": 912.299
+    },
+    {
+      "kind": "fl64",
+      "phase": "C",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.032,
+        "verify_ms": 47.807
+      },
+      "reread_ms_total": 0.0
+    },
+    {
+      "kind": "fl64",
+      "phase": "R",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.031,
+        "verify_ms": 47.807
+      },
+      "reread_ms_total": 299.782
+    },
+    {
+      "kind": "fl64",
+      "phase": "U",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.868,
+        "verify_ms": 47.808
+      },
+      "reread_ms_total": 149.072
+    },
+    {
+      "kind": "fl64",
+      "phase": "M",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 3,
+        "detected": 3,
+        "rereads": 3,
+        "recovered": 3,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 3,
+        "detected": 3,
+        "rereads": 3,
+        "recovered": 3,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.757,
+        "verify_ms": 47.814
+      },
+      "reread_ms_total": 448.853
+    },
+    {
+      "kind": "sig16",
+      "phase": "C",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 0,
+        "rereads": 0,
+        "recovered": 0,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.032,
+        "verify_ms": 136.775
+      },
+      "reread_ms_total": 0.0
+    },
+    {
+      "kind": "sig16",
+      "phase": "R",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 6,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 80.031,
+        "verify_ms": 136.774
+      },
+      "reread_ms_total": 477.715
+    },
+    {
+      "kind": "sig16",
+      "phase": "U",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "predicted": {
+        "packs": 5,
+        "detected": 1,
+        "rereads": 1,
+        "recovered": 0,
+        "failed": 1,
+        "undetected": 0,
+        "false_pos": 0,
+        "residual_words": 0
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.868,
+        "verify_ms": 136.776
+      },
+      "reread_ms_total": 238.038
+    },
+    {
+      "kind": "sig16",
+      "phase": "M",
+      "matches_prediction": true,
+      "counts": {
+        "packs": 3,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 1,
+        "false_pos": 0,
+        "residual_words": 2
+      },
+      "predicted": {
+        "packs": 3,
+        "detected": 2,
+        "rereads": 2,
+        "recovered": 2,
+        "failed": 0,
+        "undetected": 1,
+        "false_pos": 0,
+        "residual_words": 2
+      },
+      "per_pack_first_read": {
+        "dma_ms": 79.757,
+        "verify_ms": 136.78
+      },
+      "reread_ms_total": 477.715
+    }
+  ],
+  "warnings": [
+    "Counts are functional (Ares) unless the evidence label says PHYSICAL; Ares ticks are not hardware timing",
+    "Faults are injected through the uncached alias after a correct DMA; no real PI bit error has been observed (0 in 2,816 MiB)",
+    "sig16 is the lane sum computed on the CPU (the value the RSP lqv+vaddc sequence would produce), not an RSP run"
+  ]
+}
