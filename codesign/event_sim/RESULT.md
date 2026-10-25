@@ -186,3 +186,73 @@ New focused tests: **26 passed, 14 subtests passed**. Unmodified prior HEAD full
 (`codesign/event_sim/frozen` + `codesign/event_sim_freezes`) stayed
 `46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a`.
 No canonical checkout, GPU, SC64, private data or running agents touched.
+
+### Turn-3 capacity correction and staging/PI sensitivity (2026-10-24)
+
+**Bug fixed:** a spec with `staging_slots > layers` formerly allocated the requested number of stage buffers, even though no more than `layers` can be live. `staging_slots_allocated=min(staging_slots,layers)` now governs the ANALYTIC RDRAM subtotal, while the requested scheduling parameter is preserved. This prevents artificial strict-budget rejections. No frozen decoder scheduling, memory allocator, or measured anchor was changed.
+
+The previously missing *decision-facing sensitivity* is available as `resource_margin_table_markdown()`: all nine existing Q16/SSM/MoE proxy arms × both PI profiles × one/two staging slots. The displayed 667/1000-ms margins are **conditional scenario headroom** against SIM-TICK *known-work subtotals*, NOT physical decoder headroom, finite bounds for the UNKNOWN CPU/scan/SD/PI-short costs, a quality result, or an N64 pass. Signed strict RDRAM margins apply only to the analytical floorplan (resident head, INT8 KV, INT16 SSM state, `float32` logits, and provisional staging) and exclude code, scratch, fragmentation, linker and all true high-water receipts. The fast PI profile is a measured sustained transfer-rate input only, **not production authorization**.
+
+At control PI, switching to one staged layer saves 1.45 MiB for dense Q16 A0/A2/A3/A9 but raises the synthetic subtotal ~99.9 ms/token; H3/H1/H5 save ~1.55 MiB and add 103.3/104.9/106.6 ms/token. MoE+Engram top-1 saves ~1.31 MiB / adds 32.6 ms; top-2 saves ~1.78 MiB / adds 65.2 ms. These tradeoffs are **SIM-TICK/ANALYTIC**, and are not proof of actual optimal streaming or free-space availability. For a spec with more slots than layers, allocating extra buffers no longer creates a false capacity refusal. Example: `staging_slots=100` on five-layer A2 accounts for only five simultaneous buffers.
+
+**SSM state-work ledger extension:** one INT16 state-update touches at least one two-byte read and one two-byte write in the candidate recurrence storage representation; the module now exposes `ssm_state_updates_per_token`, `ssm_int16_state_read_write_payload_bytes` (=4× updates), and `ssm_conv_macs_per_token` as **ANALYTIC** counts, with the RSP scan, conv latency, and RDRAM/cache contention still **UNKNOWN [0,unbounded]**. This is a geometry counting aid for a future RSP kernel probe, *not* an inferred throughput or DMA byte tally.
+
+| Screen result | Label | Caveat |
+|---|---|---|
+| One vs two staging slots | SIM-TICK known-work subtotal and ANALYTIC RAM | No full-token/physical latency or linker occupancy |
+| Fast vs control PI | ANALYTIC scaling from MEASURED-PHYS sustained rates | Short DMA, contention, thermal qualification missing |
+| Negative strict RAM margin | ANALYTIC assumed floorplan exceeds strict budget | A different buffer layout can change result |
+| Positive RAM or token margin | **UNKNOWN physical fit** | Missing allocations and work may overturn screening verdict |
+
+| Arm | PI profile | Staging slots | SIM-TICK known work ms/token | Conditional 667ms margin | Conditional 1000ms margin | Accounted RDRAM MiB | Strict RAM margin KiB |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A0_frozen_8K | ctrl | 1 | 673.9 | -7.3 | 326.1 | 3.81 | 3519.9 |
+| A0_frozen_8K | ctrl | 2 | 574.0 | 92.7 | 426.0 | 5.26 | 2036.4 |
+| A2_dense_tied_16K | ctrl | 1 | 708.4 | -41.7 | 291.6 | 5.85 | 1423.9 |
+| A2_dense_tied_16K | ctrl | 2 | 608.4 | 58.2 | 391.6 | 7.30 | -59.6 |
+| A3_tied_r128 | ctrl | 1 | 657.3 | 9.4 | 342.7 | 2.86 | 4487.7 |
+| A3_tied_r128 | ctrl | 2 | 557.3 | 109.3 | 442.7 | 4.31 | 3004.2 |
+| A9_separate_r128 | ctrl | 1 | 657.3 | 9.4 | 342.7 | 2.86 | 4487.4 |
+| A9_separate_r128 | ctrl | 2 | 557.3 | 109.3 | 442.7 | 4.31 | 3003.9 |
+| H3_Mamba2_SASAS | ctrl | 1 | 734.3 | -67.6 | 265.7 | 5.95 | 1323.4 |
+| H3_Mamba2_SASAS | ctrl | 2 | 631.0 | 35.7 | 369.0 | 7.50 | -260.6 |
+| H1_Mamba2_SSASS | ctrl | 1 | 742.9 | -76.2 | 257.1 | 5.95 | 1323.4 |
+| H1_Mamba2_SSASS | ctrl | 2 | 638.0 | 28.7 | 362.0 | 7.50 | -260.6 |
+| H5_Mamba2_SSSSS | ctrl | 1 | 751.5 | -84.9 | 248.5 | 5.95 | 1323.4 |
+| H5_Mamba2_SSSSS | ctrl | 2 | 645.0 | 21.7 | 355.0 | 7.50 | -260.6 |
+| MoE10_top1_Engram | ctrl | 1 | 645.8 | 20.9 | 354.2 | 5.71 | 1569.0 |
+| MoE10_top1_Engram | ctrl | 2 | 613.2 | 53.5 | 386.8 | 7.02 | 230.7 |
+| MoE10_top2_Engram | ctrl | 1 | 854.3 | -187.7 | 145.7 | 6.19 | 1085.3 |
+| MoE10_top2_Engram | ctrl | 2 | 789.2 | -122.5 | 210.8 | 7.97 | -736.8 |
+| A0_frozen_8K | fast | 1 | 549.7 | 117.0 | 450.3 | 3.81 | 3519.9 |
+| A0_frozen_8K | fast | 2 | 449.7 | 216.9 | 550.3 | 5.26 | 2036.4 |
+| A2_dense_tied_16K | fast | 1 | 584.1 | 82.6 | 415.9 | 5.85 | 1423.9 |
+| A2_dense_tied_16K | fast | 2 | 484.1 | 182.5 | 515.9 | 7.30 | -59.6 |
+| A3_tied_r128 | fast | 1 | 533.0 | 133.7 | 467.0 | 2.86 | 4487.7 |
+| A3_tied_r128 | fast | 2 | 433.0 | 233.6 | 567.0 | 4.31 | 3004.2 |
+| A9_separate_r128 | fast | 1 | 533.0 | 133.7 | 467.0 | 2.86 | 4487.4 |
+| A9_separate_r128 | fast | 2 | 433.0 | 233.6 | 567.0 | 4.31 | 3003.9 |
+| H3_Mamba2_SASAS | fast | 1 | 604.9 | 61.7 | 395.1 | 5.95 | 1323.4 |
+| H3_Mamba2_SASAS | fast | 2 | 501.7 | 165.0 | 498.3 | 7.50 | -260.6 |
+| H1_Mamba2_SSASS | fast | 1 | 611.9 | 54.8 | 388.1 | 5.95 | 1323.4 |
+| H1_Mamba2_SSASS | fast | 2 | 507.0 | 159.7 | 493.0 | 7.50 | -260.6 |
+| H5_Mamba2_SSSSS | fast | 1 | 618.8 | 47.8 | 381.2 | 5.95 | 1323.4 |
+| H5_Mamba2_SSSSS | fast | 2 | 512.2 | 154.4 | 487.8 | 7.50 | -260.6 |
+| MoE10_top1_Engram | fast | 1 | 533.7 | 133.0 | 466.3 | 5.71 | 1569.0 |
+| MoE10_top1_Engram | fast | 2 | 501.1 | 165.6 | 498.9 | 7.02 | 230.7 |
+| MoE10_top2_Engram | fast | 1 | 701.7 | -35.0 | 298.3 | 6.19 | 1085.3 |
+| MoE10_top2_Engram | fast | 2 | 636.5 | 30.2 | 363.5 | 7.97 | -736.8 |
+
+**Verification scope:** the unchanged legacy `codesign/event_sim/test_*.py` and frozen artifact digest are the regression gates. New targeted tests require excess staging slots to behave exactly like `layers` slots in accounted memory and known-work scheduling; cover one/two-slot RAM/overlap tradeoff, margin arithmetic, SSM state-read/write byte geometry and deterministic 36-row control/fast scenario table. No GPU, SC64, WRX80, private asset or external repo touched.
+
+**Turn-3 regression receipt (detached task worktree, before commit):** previous
+HEAD unchanged suite **215 passed, 2 skipped, 24 subtests passed in
+213.63s** (exit 0); after the opt-in resource sensitivity/capacity fix the
+complete `codesign/event_sim/test_*.py` suite gave **220 passed, 2 skipped,
+36 subtests passed in 206.86s** (exit 0). New pricing tests alone:
+**31 passed, 26 subtests passed**. Commands:
+`PYTHONDONTWRITEBYTECODE=1 /Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv/bin/python -m pytest -q -p no:cacheprovider codesign/event_sim/test_*.py`
+and the same command with `codesign/event_sim/test_arm_pricing_v1.py` only.
+The prior frozen digest was
+`46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a`;
+no frozen file was changed. Full-token/RDRAM physical gates stay UNKNOWN.

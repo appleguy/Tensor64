@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from .arm_pricing_v1 import (ArmSpec, CONTEXT, _ssm, int4_bytes, price_arm,
                              q16_arms, table_markdown, vocab_head_arms,
-                             vocab_head_table_markdown)
+                             vocab_head_table_markdown, resource_margin_table_markdown)
 from .capacity import STRICT, STRETCH, ROM_CAP
 
 
@@ -272,6 +272,68 @@ class TestPricingFollowup(unittest.TestCase):
         for spec in vocab_head_arms() + q16_arms():
             self.assertEqual(json.loads(json.dumps(price_arm(spec)))["schema"],
                              "tick-arm-pricing.v1")
+
+
+class TestPricingMargins(unittest.TestCase):
+    def test_staging_slots_never_allocate_more_than_physical_layers(self):
+        spec = q16_arms()[1]
+        for slots in (spec.layers, spec.layers + 1, 100):
+            with self.subTest(slots=slots):
+                got = price_arm(replace(spec, staging_slots=slots))
+                self.assertEqual(got["rdram_peak"]["staging_slots_requested"], slots)
+                self.assertEqual(got["rdram_peak"]["staging_slots_allocated"], spec.layers)
+                self.assertEqual(got["rdram_peak"]["staging_bytes_accounted"],
+                                 spec.layers * price_arm(replace(spec, staging_slots=1))[
+                                     "rdram_peak"]["staging_bytes_accounted"])
+                self.assertEqual(got["rdram_peak"]["accounted_analytic_bytes"],
+                                 price_arm(replace(spec, staging_slots=spec.layers))[
+                                     "rdram_peak"]["accounted_analytic_bytes"])
+                self.assertEqual(got["known_work_tick_floor"]["value_ms"],
+                                 price_arm(replace(spec, staging_slots=spec.layers))[
+                                     "known_work_tick_floor"]["value_ms"])
+
+    def test_one_slot_reduces_analytic_ram_but_loses_pipeline_overlap(self):
+        for arm in q16_arms():
+            with self.subTest(arm=arm.name):
+                two = price_arm(arm)
+                one = price_arm(replace(arm, staging_slots=1))
+                self.assertGreater(one["known_work_tick_floor"]["value_ms"],
+                                   two["known_work_tick_floor"]["value_ms"])
+                self.assertLess(one["rdram_peak"]["accounted_analytic_bytes"],
+                                two["rdram_peak"]["accounted_analytic_bytes"])
+                self.assertIsNone(one["ms_token"]["value"])
+
+    def test_headroom_is_only_a_conditional_sensitivity(self):
+        for arm in q16_arms():
+            result = price_arm(arm)
+            elapsed = result["known_work_tick_floor"]["value_ms"]
+            margin = result["known_work_tick_floor"]["conditional_budget_headroom_ms"]
+            self.assertAlmostEqual(margin["667ms"], 1000/1.5 - elapsed, delta=.002)
+            self.assertAlmostEqual(margin["1000ms"], 1000 - elapsed, delta=.002)
+            self.assertIn("conditional", result["known_work_tick_floor"]["headroom_qualifier"])
+            self.assertIsNone(result["ms_token"]["value"])
+
+    def test_ssm_int16_state_io_geometry_is_not_bandwidth_time(self):
+        for spec in q16_arms()[4:7]:
+            result = price_arm(spec)
+            n = len(spec.ssm_layers) * spec.ssm_inner * spec.ssm_state_size
+            d = result["unknown_sensitivity"]
+            self.assertEqual(d["ssm_state_updates_per_token"], n)
+            self.assertEqual(d["ssm_int16_state_read_write_payload_bytes"], 4*n)
+            self.assertEqual(d["ssm_conv_macs_per_token"],
+                             len(spec.ssm_layers) * spec.conv_width *
+                             (spec.ssm_inner + 2*spec.ssm_groups*spec.ssm_state_size))
+            self.assertIsNone(d["ssm_recurrence_plus_state_io_ms"]["range_ms"][1])
+
+    def test_full_margin_sweep_covers_all_configs_without_pass_claim(self):
+        table = resource_margin_table_markdown()
+        self.assertEqual(table, resource_margin_table_markdown())
+        self.assertEqual(len(table.splitlines()), 38)  # header, rule, 9x2x2
+        self.assertIn("Strict RAM margin KiB", table)
+        self.assertIn("| A2_dense_tied_16K | ctrl | 1 |", table)
+        self.assertIn("| MoE10_top2_Engram | fast | 2 |", table)
+        self.assertNotIn("PASS", table)
+        self.assertNotIn("MEASURED-PHYS", table)
 
 
 if __name__ == "__main__":

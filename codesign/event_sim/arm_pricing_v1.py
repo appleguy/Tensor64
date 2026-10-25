@@ -334,7 +334,11 @@ def price_arm(s: ArmSpec) -> dict[str, Any]:
                         FALCON_CPU_CYCLES_PER_STATE_UPDATE / CPU_HZ_FALCON_REFERENCE * 1000)
     kv_bytes = (s.layers-len(s.ssm_layers)) * s.context * 2 * s.kv_heads * s.kv_head_dim
     state_bytes = len(s.ssm_layers) * ssm["state_updates"] * 2  # illustrative INT16 state
-    staging = s.staging_slots * max(streamed_bytes)
+    # At most L weights can be simultaneously staged in an L-layer token.
+    # The user may request more slots than layers as a scheduling what-if,
+    # but those extra slots never become allocations or cause a false RAM FAIL.
+    allocated_staging_slots = min(s.staging_slots, s.layers)
+    staging = allocated_staging_slots * max(streamed_bytes)
     # This does NOT claim to account for scratch, code, stack, metadata or alignment.
     accounted = resident_head + kv_bytes + state_bytes + staging + 4*s.vocab + (272 if input_rom else 0)
     eram = None
@@ -351,11 +355,21 @@ def price_arm(s: ArmSpec) -> dict[str, Any]:
                      **_range_status(known_floor_ms)},
         "known_work_tick_floor": {"value_ms": round(known_floor_ms, 3),
                                    "evidence": "SIM-TICK",
+                                   "conditional_budget_headroom_ms": {
+                                       "667ms": round(1000 / 1.5 - known_floor_ms, 3),
+                                       "1000ms": round(1000 - known_floor_ms, 3),
+                                   },
+                                   "headroom_qualifier": "conditional additional serial work only; not a validated whole-token slack or guaranteed bound",
                                    "method": f"resource_dag: {s.staging_slots}-slot opt-in streamed-weight PI/RSP overlap; no CPU/SD/row-read unknown costs",
                                    "validation": "UNVALIDATED for Q16 trunk"},
         "rdram_peak": {"value": None, "evidence": "UNKNOWN",
                        "range_bytes": [accounted, None],
                        "accounted_analytic_bytes": accounted,
+                       "staging_slots_requested": s.staging_slots,
+                       "staging_slots_allocated": allocated_staging_slots,
+                       "staging_bytes_accounted": staging,
+                       "strict_analytic_headroom_bytes": STRICT - accounted,
+                       "stretch_analytic_headroom_bytes": STRETCH - accounted,
                        "strict_status": "IMPOSSIBLE_WITH_ASSUMED_STAGING" if accounted > STRICT else "UNKNOWN",
                        "stretch_status": "IMPOSSIBLE_WITH_ASSUMED_STAGING" if accounted > STRETCH else "UNKNOWN",
                        "missing": "code/stack/scratch/temporary GEMV buffers/fragmentation and actual linker high-water"},
@@ -371,7 +385,10 @@ def price_arm(s: ArmSpec) -> dict[str, Any]:
             "bytes_per_token": eram["SD_bytes_read_per_token"]},
         "unknown_sensitivity": {
             "ssm_cpu_falcon_reference_ms": round(cpu_reference_ms, 3),
-            "evidence": "ANALYTIC sensitivity, not physical scan",
+            "ssm_state_updates_per_token": len(s.ssm_layers) * ssm["state_updates"],
+            "ssm_int16_state_read_write_payload_bytes": len(s.ssm_layers) * ssm["state_updates"] * 4,
+            "ssm_conv_macs_per_token": len(s.ssm_layers) * ssm["conv_macs"],
+            "evidence": "ANALYTIC geometry and CPU-Falcon sensitivity; not physical RSP scan",
             "ssm_recurrence_plus_state_io_ms": {"evidence": "UNKNOWN", "range_ms": [0, None],
                     "scenario_cpu_falcon_ms": round(cpu_reference_ms, 3)},
             "ssm_conv_ms": {"evidence": "UNKNOWN", "range_ms": [0, None]},
@@ -424,6 +441,34 @@ def vocab_head_table_markdown(pi: str = "ctrl") -> str:
             f"{result['rdram_peak']['accounted_analytic_bytes']/2**20:.2f} | "
             f"{result['cartridge_bytes']['minimum_analytic_bytes']/2**20:.2f} | UNKNOWN |")
     return "\n".join(rows)
+
+def resource_margin_table_markdown(pi: str = "ctrl") -> str:
+    """Sensitivity to one vs two staged layers and measured PI profiles.
+
+    Margins are projections from a conditional resource schedule. They
+    reveal which layout assumptions change the *screening* decision, not
+    which arms have passed the physical N64 gate.
+    """
+    rows = [
+        "| Arm | PI profile | Staging slots | SIM-TICK known work ms/token | Conditional 667ms margin | Conditional 1000ms margin | Accounted RDRAM MiB | Strict RAM margin KiB |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for mode in ("ctrl", "fast"):
+        for spec in q16_arms(mode):
+            for slots in (1, 2):
+                priced = price_arm(replace(spec, staging_slots=slots))
+                tick = priced["known_work_tick_floor"]
+                ram = priced["rdram_peak"]
+                margins = tick["conditional_budget_headroom_ms"]
+                rows.append(
+                    f"| {spec.name} | {mode} | {slots} | "
+                    f"{tick['value_ms']:.1f} | {margins['667ms']:.1f} | "
+                    f"{margins['1000ms']:.1f} | "
+                    f"{ram['accounted_analytic_bytes']/2**20:.2f} | "
+                    f"{ram['strict_analytic_headroom_bytes']/1024:.1f} |"
+                )
+    return "\n".join(rows)
+
 
 def table_markdown(pi: str = "ctrl") -> str:
     rows = ["| Arm | SIM-TICK known-work floor ms/tok | Whole-token range ms/tok | RDRAM accounted MiB / strict | ROM payload min MiB | 667-1000 ms gate |",
