@@ -74,6 +74,9 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("alpha spending MUST be 0/0.03125/0.01875 for the frozen 3/5/8 trial")
     if set(cfg["families"]) != {"equal_step", "equal_gpu_hour"}:
         raise ValueError("must register both causal and economic experiment families")
+    tolerance = cfg["families"]["equal_gpu_hour"]["relative_budget_tolerance"]
+    if type(tolerance) not in (int, float) or not math.isfinite(tolerance) or not 0 <= tolerance <= 0.25:
+        raise ValueError("invalid hour budget matching tolerance")
     contrasts = cfg["confirmatory_contrasts"]
     if not contrasts or any(c["family"] != "equal_step" or c["arm"] not in cfg["kd_arms"] for c in contrasts):
         raise ValueError("invalid confirmatory contrast")
@@ -88,9 +91,15 @@ def validate_config(cfg: dict) -> None:
 
 
 def _finite_nonnegative(x: object, field: str) -> float:
-    value = float(x)
+    # Reject coercions: "0.0" and True are not measured GPU-hour receipts.
+    if type(x) not in (int, float):
+        raise ValueError(f"{field} must be a finite, non-negative numeric receipt")
+    try:
+        value = float(x)
+    except OverflowError as exc:
+        raise ValueError(f"{field} must be a finite, non-negative numeric receipt") from exc
     if not math.isfinite(value) or value < 0:
-        raise ValueError(f"{field} must be finite and non-negative")
+        raise ValueError(f"{field} must be a finite, non-negative numeric receipt")
     return value
 
 
@@ -118,7 +127,10 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
             _validate_sha(row.get(field), field)
         if type(row["train_steps"]) is not int or row["train_steps"] <= 0:
             raise ValueError("positive integer training steps required")
-        if row["cache_gpu_hours"] > 0 and not row.get("cache_id"):
+        cache_id = row.get("cache_id")
+        if cache_id is not None and (not isinstance(cache_id, str) or not cache_id.strip()):
+            raise ValueError("cache_id must be a nonblank string or null")
+        if row["cache_gpu_hours"] > 0 and cache_id is None:
             raise ValueError("nonzero cache cost must have stable cache ID")
         index[key] = row
     observed = set()
@@ -228,13 +240,15 @@ def _hours(cfg: dict, index: dict, seeds: list, family: str) -> dict:
                     + float(r["other_gpu_hours"]) + cache_share
                     for seed, r in zip(seeds, rows)}
         total = noncache + sum(cache.values())
+        if not math.isfinite(total) or any(not math.isfinite(v) for v in per_seed.values()):
+            raise ValueError(f"GPU-hour sum overflow for {family}/{arm}")
         totals[arm] = {"total_gpu_hours": total, "per_seed_gpu_hours": total / len(seeds),
                        "per_seed_allocated_gpu_hours": per_seed,
                        "cache_gpu_hours_unique": sum(cache.values()),
                        "train_steps_by_seed": [r["train_steps"] for r in rows]}
     if family == "equal_gpu_hour":
-        tolerance = float(cfg["families"][family]["relative_budget_tolerance"])
-        if not 0 <= tolerance <= 0.25:
+        tolerance = cfg["families"][family]["relative_budget_tolerance"]
+        if type(tolerance) not in (int, float) or not math.isfinite(tolerance) or not 0 <= tolerance <= 0.25:
             raise ValueError("invalid hour budget matching tolerance")
         for arm in cfg["kd_arms"]:
             for seed in seeds:

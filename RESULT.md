@@ -108,4 +108,11 @@
 - **Full teacher-transfer collection: exit 2, 14 pre-existing dependency/import errors** including absent PyTorch and import-path limitations. No dependency installs or shared changes.
 - Remaining: frozen independent v3 manifest and untouched heldout panel, authenticated 3/5/8 exact-once CE/KD receipts, measured teacher-cache/GPU costs and student variance, full-suite environment restoration, t64-codesign integration, behavior/ROM/physical-N64 gates. No real runs have been initiated.
 
+## Numeric GPU-hour/cache receipt consistency (turn 10)
+
+- GPU-hour receipts now reject numeric strings, booleans, NaNs, infinities and negatives; cache IDs must be nonblank strings or null. The analyzer **rejects overflow in accumulated per-seed and total GPU-hours**, rather than reporting false finite/economic parity.
+- The equal-GPU-hour tolerance is validated in the frozen config before result hashing; its numeric type, finiteness and allowed range are checked. Added synthetic tests for invalid hours, cache identifiers, overflowing sums, and tolerance inputs.
+- **Selected CPU suite: 77 passed in 6.65 seconds**, comprising 63 paired-analysis tests and 14 existing CPU tests. Python compilation and staged diff checks passed. Whole teacher-transfer collection still exits **2 with 14 dependency/import errors**, including PyTorch unavailable in the provided local environment.
+- Remaining for genuine completion: fresh frozen independent v3 train/eval manifests, authenticated exact-once per-document 3/5/8-seed CE/KD receipts, measured training/cache economics, full suite in compatible environment, t64-codesign review/integration, behavior/ROM/physical-N64 gates. No GPU/WRX/console work or canonical edits.
+
 STATUS: CONTINUE

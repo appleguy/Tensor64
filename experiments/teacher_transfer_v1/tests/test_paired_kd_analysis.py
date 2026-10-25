@@ -386,3 +386,40 @@ def test_unrepresentable_or_coerced_document_byte_counts_are_rejected(bad):
     raw["runs"][0]["documents"][0]["bytes"] = bad
     with pytest.raises(ValueError, match="exactly representable integers"):
         analyze(cfg, raw)
+
+
+
+@pytest.mark.parametrize("bad", ["1.0", True, float("nan"), float("inf"), -1.0])
+def test_gpu_hour_receipts_require_finite_nonnegative_numbers(bad):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["train_gpu_hours"] = bad
+    with pytest.raises(ValueError, match="numeric receipt"):
+        analyze(cfg, raw)
+
+
+def test_gpu_hour_aggregate_overflow_rejected():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    for row in raw["runs"]:
+        if row["family"] == "equal_step":
+            row["train_gpu_hours"] = 1.5e308
+    with pytest.raises(ValueError, match="GPU-hour sum overflow"):
+        analyze(cfg, raw)
+
+
+@pytest.mark.parametrize("bad", ["", 123, True])
+def test_cache_id_must_be_stable_string_or_null(bad):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    next(r for r in raw["runs"] if r["arm"] == "KD")["cache_id"] = bad
+    with pytest.raises(ValueError, match="cache_id must be"):
+        analyze(cfg, raw)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), "0.01", True])
+def test_equal_gpu_hour_tolerance_cannot_be_nonfinite_or_coerced(bad):
+    cfg = config()
+    cfg["families"]["equal_gpu_hour"]["relative_budget_tolerance"] = bad
+    with pytest.raises(ValueError, match="invalid hour budget"):
+        analyze(cfg, synthetic(cfg, count=3))
