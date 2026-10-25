@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 13:59 PDT (restart 74)
+Updated: 2026-10-25 14:05 PDT (restart 74)
 
 ## Goal
 OWNER DIRECTIONS 13:53 to 13:58 PDT (partial, exact scope only): (a) Nemotron gate question and (b) short logit-saving speed runs on the 4090s and 3090 are routed to wrx-lead and t64-training by mail (note 2026-10-25_logit_saving_speed_and_nemotron_gate_protocol_v1.md); I run no GPU job; the rest of the pause stands (console, new goals, ChatGPT threads) until the owner or zagent-lead lifts it.
@@ -60,7 +60,7 @@ when t64-training sends the frozen student shard manifest AND a Mac-readable tok
 when 10-26 00:00 PDT arrives -> confirm release job pid 70472 returned the 20 queue D files, else move hold-until-1026 files up one level; re-review D against all results.
 when a ChatGPT thread lands -> harvest it into the disposition note, re-read before trusting, add evidence blocks to the staged D files.
 when the KD freeze packet is ready -> pin trainer ae349a1b for flat-depth KD and CE arms (elastic or looped arms: 03bab926 or later; t64-training mailed 10-25 10:24), apply the 5a rule to the measured CE-only control seeds, list the owner questions of draft v3 section 9.
-when wrx-lead replies on the short logit-saving runs or the Nemotron re-probe -> fill the result table in 2026-10-25_logit_saving_speed_and_nemotron_gate_protocol_v1.md (route label on every number), update the teacher report v2 row for Nemotron, tell the owner by chat; never compare speeds across routes.
+when wrx-lead replies on the short logit-saving runs or the Nemotron re-probe -> fill the result table in 2026-10-25_logit_saving_speed_and_nemotron_gate_protocol_v1.md (route label on every number), update the teacher report v2 row for Nemotron, tell the owner by chat; never compare speeds across routes. State 14:04: t64-training (peer relay of an owner clarification, not owner words to me) says non-overclock WRX work stays held during the pause, the approved overclock rung proceeds, and the Nemotron re-probe plus the raw top-32 write comparison (throughput-only proxy, agreed; evidence dir .../teacher_scoring/evidence/teacher_logit_write_benchmark_20261025/) are queued for after that hold opens; no GPU work during the overclock window.
 when the owner returns to RSP probes -> re-nominate the S, C, D arms.
 when the owner lifts the pause (owner or zagent-lead words only, not a peer relay) -> the pause goal auto-cleared as MET at 12:53 (fleet-watch mail 12:53 asked to decide deliberately; decision: no new goal while paused). Write goal 5 text (third FFN width test, see Goal section) to goals/t64-codesign.txt, then herdr-goal set self FILE (replace if a goal is active); until then a restart re-applies the pause goal from that file.
 
