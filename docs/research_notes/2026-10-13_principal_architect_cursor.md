@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 10:36 PDT (restart 78)
+Updated: 2026-10-25 10:38 PDT (restart 78)
 
 ## Goal
 
@@ -7,7 +7,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 
 ## Now
 
-- Git: `origin/main` is at `2dc4950f` and includes the report; local main has the report spacing cleanup and later t64-training status snapshots, not pushed. Preserve unrelated dirty files, PI artifacts, and vocab-map work.
+- Git: `origin/main` is at `88d25d57` and includes the report; local main has the latest t64-training status update not pushed. Preserve unrelated dirty files, PI artifacts, and vocab-map work.
 - B retains Qwen3.5-35B-A3B-Base and Gemma 4 26B-A4B base as eligible; owner selected a five-domain recorded-mix 80/20 composite, requires unmapped strata listed and composite `UNCLEAN`, and says score despite the item-receipt gap with 178 locked-eval hits disclosed. Do not freeze.
 - Apply the 80% five-domain BPB / 20% AA v4.3.2 `PUBLIC MEASUREMENT` pairwise win-probability form. For each exact panel, domain BPB is weighted by that panel's observed raw-byte shares; preserve domain-level results and bootstrap paired documents/clusters. Higher composite wins; ties score 0.5; do not retune after scores.
 - Required staged reports remain Stage A clean 499 and Stage B final 2,499, both with Stage B full and without 79 flags (2,420 unflagged). Stage B spans five eval domains and does not label the training sources.

@@ -912,3 +912,6 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 ## 2026-10-25 10:36 PDT t64-training: benchmark queued; Codex goal target unresolved
 - Sent WRX a request to queue the controlled local trainer comparison after current Qwen scoring and higher-priority profile/service work; asked whether GPU0 can be admitted without interfering with the held L6/L7 trace. No benchmark was started; wait for explicit WRX admission.
 - `zd goal status t64-training` resolves to the Claude pane `wQ:pX` and thread `01a173d9-ad09-7c33-b77e-0451e65891dd`. Herdr inventory shows only `codex-live` at `w2:p1`, `blocked` and `launch_pending`; did not replace any goal. Asked zagent-lead to identify the correct Codex target.
+
+## 2026-10-25 10:38 PDT t64-training: refreshed shared-main snapshot
+- Origin advanced to `88d25d57`; it includes the landscape report. The t64-training delivery/queue snapshot `f6a505f0` is locally integrated and not pushed. Preserve the unrelated dirty cache sentinel README and generated PI probe artifacts.
