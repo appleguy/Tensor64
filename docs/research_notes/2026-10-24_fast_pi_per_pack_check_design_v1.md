@@ -62,3 +62,6 @@ Host oracle (native C of the same check headers vs Python `zlib.crc32` and refer
 
 ## What this does not establish
 No ROM, kernel or console run exists yet: the +64 clk/tile and the 4.0% total are instruction-path SIM and HEUR sums; the bit-exact merged-constant kernel, SP DMA contention, CPU/RSP overlap of the companion check (Tick has no CPU/RSP concurrency; the CPU figures above are fully exposed upper bounds, a hidden fraction would need a console arm) and the rollback path in the overlap code are open. The probe validates the detect, re-read at slow timing, recover protocol and the check functions; the kernel signature is the next build.
+
+## Update 2026-10-24 ~8:45 PM PDT: probe results
+Ares run (031a27a2): 12 of 12 predicted cells match (EMULATOR counts). Physical console run (same ROM): 12 of 12 cells match, and the CPU prices are measured: Fletcher-64 40.7 ms/pack (HEUR 43.2), CRC32 slice-by-4 178.4 ms/pack (HEUR 143.4, outside the stated range), recommendation unchanged. See `2026-10-24_fast_pi_per_pack_check_console_v1.md`.
