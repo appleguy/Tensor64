@@ -1,0 +1,11 @@
+# x5v6 overlap-chunk per-pack check: Ares cells
+
+This run validates the seven-chunk W7 per-pack signature accumulation on the overlap-chunk x5v6 ROM builder. The builder accepts `--overlap --wcheck` for dense g5l2 F1344 real-Engram builds with `--pi-fast`, and combines each of seven 192-row gate/up chunk signatures modulo 2^16 before comparing against the full-matrix directory signature.
+
+The seven g5l2 ROMs and raw emulator outputs are retained outside Git at `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_wcheck_overlap_20261024/`. Each ROM was built with seed `20261019`, prompts from the heldout x5 v6 g5l2 build r1, real Engram, overlap chunks, per-pack checking, and PI fast mode. The `builds_final/<cell>/g5l2/` directories include ROMs, manifests, expected outputs, and build logs. The corresponding `quit_test/<cell>/` directories hold Ares logs, patched emulator ROM copies, and persisted SRAM captures. SHA-256 digests of the unpatched ROMs are recorded in [the seven-cell report](2026-10-24_x5v6_overlap_wcheck_ares_v1.json).
+
+The report was produced with `benchmarks/n64/wcheck_v1/ares_cells_report.py` using Ares v148. All seven rows have zero violations and match the committed registered table in `2026-10-24_fast_pi_per_pack_check_integration_ares_v1.json` after excluding the expected per-ROM SHA-256 field. The clean and four recoverable injection cells emit the same four production-oracle tokens (`token_hash16=087b8c8be55a2116`); code and late inject a signature mismatch, while scale, norm, and embed inject a CPU Fletcher mismatch. Each recoverable cell rereads once and recovers. The persist cell stops at pack 1,254 / command 15,035 with `wcheck_unrecoverable_cmd`, one signature mismatch, two injections, no recovery, and no token output.
+
+Evidence scope: emulator functional behavior only. No physical console was used. Ares command counts and outputs are not physical N64 timing evidence. SRAM persistence was verified by gracefully quitting Ares after the ROM's save-DMA marker and checking the resulting T64HW02 image.
+
+Implementation commits: `2b308bfe` enables the overlap + WCheck builder and seven-chunk accumulation; `d1b3d0d1` recognizes the fail-closed Ares result; `60db903c` counts one logical command per checked matrix signature.
