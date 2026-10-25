@@ -1,7 +1,8 @@
 # Trainer models, base checkpoints, and open benchmarks
 
-**Prepared:** 2026-10-25 PDT  
-**Status:** research synthesis; no new GPU benchmark was run. WRX last reported Qwen scoring active at 691/1,575 batches on GPU1 at 10:30 PDT.  
+**Prepared:** 2026-10-25 PDT
+
+**Status:** research synthesis; no new GPU benchmark was run. WRX last reported Qwen scoring active at 691/1,575 batches on GPU1 at 10:30 PDT.
 **Evidence labels:** `MEASURED` means a Tensor64 run or inventory; `EXTERNAL` means an outside report/model card or benchmark; `DERIVED` is arithmetic from named inputs; `HYPOTHESIS` is a proposed transfer. A public score is not a Tensor64 measurement.
 
 ## Executive answer: what “need a base model” means
