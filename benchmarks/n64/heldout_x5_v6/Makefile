@@ -28,6 +28,13 @@ endif
 ifeq ($(X5V6_PI_FAST),1)
 CFLAGS += -DX5V6_PI_FAST=1
 endif
+# Opt-in per-pack weight check (RSP lane-sum signature + CPU Fletcher + slow re-read). No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_WCHECK),1)
+CFLAGS += -DX5V6_WCHECK=1
+ifneq ($(X5V6_WCHECK_INJECT),)
+CFLAGS += -DX5V6_WCHECK_INJECT=$(X5V6_WCHECK_INJECT) -DX5V6_WCHECK_INJ_STEP=$(X5V6_WCHECK_INJ_STEP)u -DX5V6_WCHECK_INJ_LAYER=$(X5V6_WCHECK_INJ_LAYER)u -DX5V6_WCHECK_INJ_MAT=$(X5V6_WCHECK_INJ_MAT)u -DX5V6_WCHECK_INJ_WORD=$(X5V6_WCHECK_INJ_WORD)u
+endif
+endif
 # Opt-in 12x Engram rows packed 15 rows/sector. No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_ENGRAM_ROWS12),1)
 CFLAGS += -DX5V6_ENGRAM_ROWS12=1

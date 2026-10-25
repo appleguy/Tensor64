@@ -284,9 +284,18 @@ static bool guards_ok(void) {
         if (p[i] != 0xa5 || p[GUARD_BYTES + DOT_BYTES + i] != 0xa5) return false;
     return true;
 }
+/* X5V6_WCHECK_BLOCK_BEGIN */
+#include "x5v6_wcheck.h"
+/* X5V6_WCHECK_BLOCK_END */
 static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
     if (m->rows % 32 || m->cols % 32 || m->rows * 4u > DOT_BYTES) return false;
+/* X5V6_WCHECK_BLOCK_BEGIN */
+    int wc_idx = wc_mat_index(m);
+    unsigned wc_try = 0;
+wc_retry:
+    wc_inject_gemv(wc_idx);
+/* X5V6_WCHECK_BLOCK_END */
     kernel_cache_wb(q->act, m->cols * sizeof(int16_t));
     kernel_cache_wb(q->sums, ((m->cols + 63) / 64) * sizeof(int32_t));
     rspq_write(scaled_overlay, 1, w7_phys24(m->codes), w7_phys24(q->act), w7_phys24(raw), m->rows,
@@ -294,6 +303,22 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     uint16_t id = rsp_arg(rsp_kind_next); rsp_kind_next = 0;
     x5t(EV_RSP_SUBMIT, id);
     rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+/* X5V6_WCHECK_BLOCK_BEGIN */
+    if (wc_idx >= 0) {
+        if (!wc_try) wc_cnt.cmds++;
+        kernel_cache_inv(wc_sig, WC_SIG_BYTES);
+        if (!wc_sig_ok(wc_idx)) {
+            if (!wc_try) wc_cnt.sig_mismatch++;
+            if (wc_try++ || !wc_recover_idx(wc_idx)) {
+                wc_cnt.fail++;
+                X5_STEP_FAIL("wcheck_unrecoverable_cmd", "idx=%d,pass=%u,try=%u", wc_idx, stream.model_pass_index, wc_try);
+                return false;
+            }
+            goto wc_retry;
+        }
+        if (wc_try) wc_cnt.recovered++;
+    }
+/* X5V6_WCHECK_BLOCK_END */
     /* Capture the earliest idle gap: hold prevents another PI issue after ISR
      * finishes the previous load. SD API executes on the main thread only. */
     if (stream.policy == POL_SD_SCHED && sd_pending &&
@@ -728,6 +753,9 @@ static bool x5_pi_fast_set(bool on) {
     return ok;
 }
 #endif
+/* X5V6_WCHECK_BLOCK_BEGIN */
+#include "x5v6_wcheck_recover.h"
+/* X5V6_WCHECK_BLOCK_END */
 /* ---- Engram SD jobs (8 x 512 B reads per token) ---- */
 /* One-time SD bring-up in ROM A's order: default PI timing for cart_card_init and the sector-0 geometry guard, then the
  * fast DOM1 timing again. Lazy (first SD case) so the non-SD cases keep the accepted v3 PI state. */
@@ -1220,6 +1248,9 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
         }
         x5t(EV_FENCE_END, (uint16_t)k);
         if (irq) chain_cache_finalize(k);
+/* X5V6_WCHECK_BLOCK_BEGIN */
+        if (!wc_check_pack(k, group, layer)) return false;
+/* X5V6_WCHECK_BLOCK_END */
         uint32_t t = TICKS_READ();
         bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]);
         map_ticks = TICKS_READ() - t; s->map_ticks += map_ticks;
@@ -1427,6 +1458,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
 #endif
     eng_timed = false; eng_apply = false; eng_tok_j = 0; memset(eng_rec, 0, sizeof eng_rec);
     x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;
+/* X5V6_WCHECK_BLOCK_BEGIN */
+    wc_case_reset();
+/* X5V6_WCHECK_BLOCK_END */
     if (sd && !sd_init_done) {
         if (!sd_bringup()) goto fail;
         sd_init_done = true;
@@ -1437,6 +1471,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     for (unsigned g = 0; g < X5_GROUPS; ++g) {
         char core_name[32]; snprintf(core_name, sizeof core_name, "x5v6_core_%u.bin", g);
         if (!load_core_directory(core_name, &stream.images[g])) goto fail;
+/* X5V6_WCHECK_BLOCK_BEGIN */
+        if (!wc_load_dir(g)) goto fail;
+/* X5V6_WCHECK_BLOCK_END */
         for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l)
             if (stream.images[g].layer_bytes[l]
 #if X5V6_MOE_E
@@ -1802,6 +1839,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         (unsigned long long)stream.pre_ticks, (unsigned long long)stream.post_ticks, (unsigned long long)stream.map_ticks,
         polls, irq ? chain.isr_issued : 0u, polls, irq ? chain.isr_completed : 0u, irq ? chain.poll_completed : 0u,
         irq ? chain.isr_stale : 0u, max_inflight, rdram_peak, w7_window_prints, (unsigned)TICKS_PER_SECOND);
+/* X5V6_WCHECK_BLOCK_BEGIN */
+    wc_log_case(name, rep);
+/* X5V6_WCHECK_BLOCK_END */
     if (!guards_ok()) { X5_STEP_FAIL("case_guards", "case=%s,rep=%u", name, rep); goto fail; }
     if (irq) p5_stop();
     for (unsigned k = 0; k < 3; ++k) {
