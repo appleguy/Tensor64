@@ -1,0 +1,39 @@
+{
+  "candidate_max_bytes_ceiling": 1024,
+  "candidates_examined_descending": 482,
+  "document_count": 499,
+  "document_set_sha256": "6b3714ee101b4f1a86af02001baaeecd9478ff2122c6af22c24dd2178d57b5b5",
+  "per_arm_p99": {
+    "12k": {
+      "max_tokens_per_window": 317,
+      "p99_tokens_per_window": 239,
+      "windows": 5022
+    },
+    "16k": {
+      "max_tokens_per_window": 300,
+      "p99_tokens_per_window": 232,
+      "windows": 5022
+    },
+    "8k": {
+      "max_tokens_per_window": 343,
+      "p99_tokens_per_window": 256,
+      "windows": 5022
+    }
+  },
+  "policy": {
+    "boundary": "grapheme",
+    "max_bytes": 543,
+    "max_target_tokens": 256,
+    "oversize": "error",
+    "p99_method": "nearest_rank_ceil_0.99_n",
+    "reset": "shared_bytes",
+    "retokenization": "score_reset"
+  },
+  "quality_scores_used": false,
+  "schema": "t64-shared-byte-feasibility-v1",
+  "tokenizer_sha256": {
+    "12k": "f9dfeb3c0395198d51202312fca78744ac3056cfb138af46036dad471e17ba5e",
+    "16k": "69582074375f349f9233cac95cd5f8e554cb6f8c2f5d32c45a26c0efaf17ed8a",
+    "8k": "349c13e4a1e43d990416b5051eb938fc84954ea8cc4eb7687b04485e780904cc"
+  }
+}
