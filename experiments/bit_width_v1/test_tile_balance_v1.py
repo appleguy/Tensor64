@@ -24,13 +24,23 @@ def test_int4_tile_vu_issue_dominates_pipe_body():
     assert 0.5 < m["decode_share_of_vu_ops"] < 0.55
 
 
-def test_int3_gives_no_speedup_at_fast_pi():
+def test_tile_bytes_are_the_repo_2048_mac_tile_not_a_quarter_tile():
+    # CORRECTED 2026-10-25 (thread 17): 258 / 194 B was one 512-weight quarter-tile
+    assert t.TILE_BYTES == {"INT4": 4 * 258, "INT3": 4 * 194} == {"INT4": 1032, "INT3": 776}
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from codesign.event_sim import weight_check_price_v1 as w
+    g = w.geometry()
+    assert (g["codes_bytes"] + g["scales_bytes"]) / g["tiles"] == t.TILE_BYTES["INT4"]
+
+
+def test_int4_tile_is_pi_bound_at_both_pi_settings_and_one_or_two_passes():
     for key, row in t.balance().items():
-        if key.startswith("fast_19.46"):
-            for extra in t.EXTRA_INT3:
-                assert row[f"int3_extra_{extra}"]["ratio_vs_int4"] >= 0.998
+        assert row["int4_tile_clocks"] == row["pi_clocks_int4"], key
+    assert abs(t.balance()["fast_19.46|sol5_stage_1060.82|x1"]["pi_clocks_int4"] - 3314.5) < 0.1
 
 
-def test_tile_pi_time_matches_rsp_body_at_fast_pi():
-    row = t.balance()["fast_19.46|pipe_hot_body_827"]
-    assert abs(row["pi_clocks_int4"] - 827) < 3
+def test_int3_shortens_the_streamed_tile_by_about_a_quarter_even_with_extra_decode():
+    for key, row in t.balance().items():
+        for extra in t.EXTRA_INT3:
+            ratio = row[f"int3_extra_{extra}"]["ratio_vs_int4"]
+            assert 0.75 <= ratio <= 0.80, (key, extra)

@@ -4,7 +4,10 @@
 1. tile_mix(): static instruction mix of one 2,048-MAC INT4 tile in rsp_gemv_pipeline_cached_wait.S
    (loop .Lbatch_inner_block runs 4 times, `li t6, 4`; the unpack_preloaded macro is expanded).
 2. balance(): roofline-style per-tile time max(PI transfer, RSP clocks + extra decode) for INT4 versus packed INT3 at slow and fast PI.
-   Constants: 62.5 MHz RSP clock; PI 14.81 and 19.46 MB/s (fast-PI notes); tile bytes 258 / 194 (512 weights + 2 B scale);
+   Constants: 62.5 MHz RSP clock; PI 14.81 and 19.46 MB/s (fast-PI notes); tile bytes 1,032 / 776 per 2,048-MAC tile
+   (1,024 / 768 B of codes + 8 B of scales; the report's 258 / 194 B is one 512-weight quarter-tile, CORRECTED 10-25 after
+   thread 17: the RSP clocks below are per 2,048-MAC tile, and codesign/event_sim/weight_check_price_v1.py gives 1,032 B/tile);
+   passes = executions per streamed tile (G5L2 runs 2 passes per pack stream);
    RSP-side clocks 827 (SIM-PIPE hot body), 985.99 (stopwatch + async DMA composite, PHYS), 1060.82 (SOL5 stage, PHYS-derived).
    Extra INT3 decode clocks per tile are a free parameter (the thread's +64/+128/+256 scenario bookends), not a prediction.
 This is a bound under perfect PI/RSP overlap, not a latency; ms/token comes from the simulator or the console.
@@ -18,7 +21,8 @@ REPO = Path(__file__).resolve().parents[2]
 KERNEL = REPO / "benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S"
 RSP_HZ = 62.5e6
 PI_MBPS = {"slow_14.81": 14.81, "fast_19.46": 19.46}
-TILE_BYTES = {"INT4": 258, "INT3": 194}
+TILE_BYTES = {"INT4": 1032, "INT3": 776}
+PASSES = (1, 2)
 RSP_CLOCKS = {"pipe_hot_body_827": 827.0, "async_composite_985.99": 985.99, "sol5_stage_1060.82": 1060.82}
 EXTRA_INT3 = (0, 64, 128, 256)
 
@@ -64,12 +68,13 @@ def balance():
     out = {}
     for pi_name, mbps in PI_MBPS.items():
         pi_clk = {f: TILE_BYTES[f] / (mbps * 1e6) * RSP_HZ for f in TILE_BYTES}
-        for rsp_name, rsp in RSP_CLOCKS.items():
+        for (rsp_name, clk), passes in ((rc, p) for rc in RSP_CLOCKS.items() for p in PASSES):
+            rsp_name, rsp = f"{rsp_name}|x{passes}", clk * passes
             t4 = max(pi_clk["INT4"], rsp)
             row = {"pi_clocks_int4": round(pi_clk["INT4"], 1), "pi_clocks_int3": round(pi_clk["INT3"], 1),
                    "int4_tile_clocks": round(t4, 1)}
             for extra in EXTRA_INT3:
-                t3 = max(pi_clk["INT3"], rsp + extra)
+                t3 = max(pi_clk["INT3"], rsp + extra * passes)
                 row[f"int3_extra_{extra}"] = {"tile_clocks": round(t3, 1), "ratio_vs_int4": round(t3 / t4, 4)}
             out[f"{pi_name}|{rsp_name}"] = row
     return out
