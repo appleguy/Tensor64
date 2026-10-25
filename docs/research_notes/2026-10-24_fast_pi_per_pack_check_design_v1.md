@@ -1,4 +1,4 @@
-# Fast-PI per-pack weight check: design and bottom-up pricing v1 (t64-codesign, 2026-10-24 ~8:40 PM PDT)
+# Fast-PI per-pack weight check: design and bottom-up pricing v1 (t64-codesign, 2026-10-24 ~8:30 PM PDT)
 
 Owner decision (selector 2026-10-24, "Per-pack CRC + re-read"): production ROMs verify a check per weight pack and re-read at the slow timing (5,5,15,1) on mismatch; fast PI (5,4,15,0) to production is the immediate priority (A44). This note prices the check options BEFORE any ROM exists. CPU only, nothing on the console. Script: `codesign/event_sim/weight_check_price_v1.py` (6 tests in `test_weight_check_price_v1.py`); run `python3 -m codesign.event_sim.weight_check_price_v1`. Labels: SOURCE (file), PHYS (console), SIM-PIPE (rsp_pipe), SIM-TICK (frozen Tick), HEUR (assumption). Every input and its locator is in `INPUTS` of the script.
 

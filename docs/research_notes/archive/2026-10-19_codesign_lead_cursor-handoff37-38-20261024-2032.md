@@ -1,4 +1,4 @@
-# Archived verbatim from the cursor 2026-10-24 ~8:45 PM PDT: HANDOFF 37 and 38
+# Archived verbatim from the cursor 2026-10-24 ~8:32 PM PDT: HANDOFF 37 and 38
 
 ## HANDOFF 37 - 2026-10-24 8:16 PM PDT (Sonnet 5.5, low)
 Residual-accounting goal MET (CPU only, nothing on the console). Proof: script `codesign/event_sim/rsp_residual_account_v1.py` (run it; `--arms` prints the probe predictions) commits e177373e + ec9edd5c, 25 tests, Tick suite 256 passed / 2 skipped, design note `2026-10-24_rsp_residual_account_and_probe_design_v1.md` commit 788a10ea. All LOCAL on main (not pushed; canonical is ahead of origin with others' commits).
