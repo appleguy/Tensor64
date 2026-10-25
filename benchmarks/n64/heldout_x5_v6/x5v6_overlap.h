@@ -155,16 +155,22 @@ static bool x5o_ffn(void *ctx, const void *mp, void *sp, unsigned layer) {
     (void)ctx;
     const e_model *m = (const e_model *)mp;
     x5o_fs_state = (e_state *)sp;
+#if X5V6_WCHECK
     x5o_layer = layer;
+#endif
     x5o_wg = &m->w[layer][M_WG]; x5o_wu = &m->w[layer][M_WU];
     if (x5o_wg->rows != E_F || x5o_wu->rows != E_F ||
         x5o_wg->cols != E_D || x5o_wu->cols != E_D) return false;
     kernel_cache_wb(x5o_fs_state->quant.act, E_D * sizeof(int16_t));
     kernel_cache_wb(x5o_fs_state->quant.sums, (E_D / 64) * sizeof(int32_t));
-    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+    /* The retry loop exists only with WCHECK: plain builds keep the single
+     * straight-line pass so their code is unchanged. */
 #if X5V6_WCHECK
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
         memset(x5o_sig_acc, 0, sizeof x5o_sig_acc);
         x5o_sig_bad = false;
+#else
+    {
 #endif
         /* Queue all 14 commands to disjoint buffers, then consume completed
          * chunks on CPU while the RSP works through later commands. */
@@ -185,8 +191,8 @@ static bool x5o_ffn(void *ctx, const void *mp, void *sp, unsigned layer) {
             wc_cnt.recovered++;
             continue;
         }
-#endif
         break;
+#endif
     }
     if (stream.policy == POL_SD_SCHED && sd_pending &&
         w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;
