@@ -65,14 +65,14 @@ What the CPU drill does NOT show: GPU determinism (exact equality is not expecte
 
 Three runs of about 200 steps of the smallest planned arm on one free GPU, same seed and data: U1 and U2 uninterrupted, P paused at about step 100 by creating the pause file and relaunched with the identical command. PASS when, at every step after the resume, |loss(P) minus loss(U1)| is no larger than |loss(U2) minus loss(U1)| (so exact equality is required if U1 and U2 are identical), the final validation number of P lies inside the U1-U2 spread, and PAUSED is written with exit 0. The report also gives save_seconds and checkpoint bytes from the `[ckpt]` line and whether SIGBREAK produced a save on the host. A failure is recorded as a failure; the trial command then names a shorter cadence or the cause is fixed first.
 
-### 5.1 GPU resume drill command (pre-registered 2026-10-25 12:07 PDT)
+### 5.1 GPU resume drill command (revised and pre-registered 2026-10-25 12:11 PDT)
 
-Purpose is the trainer's GPU pause/resume path only; these three 200-step runs are not a Q16 quality result and do not freeze the Q16 manifest. Use GPU0 (RTX 4090), one process at a time, the same Python executable that completed the 11:46 GPU0 profile, and no competing GPU work. The architecture is the smallest planned 8K compact anchor: width 512, 8 query / 2 KV heads, head dimension 64, five physical layers, one pass, FFN 1536, dense tied 8192 vocabulary head, no MoE or Engram. `core_resident=false` and `n_groups=1` are explicit. The shape is a technical drill proxy; no quality conclusions follow.
+Purpose is the trainer's GPU pause/resume path only; these three 200-step runs are not a Q16 quality result and do not freeze the Q16 manifest. This revision supersedes the 12:07 flat-depth command, which WRX was told to hold before launch. Use GPU0 (RTX 4090), one process at a time, the same Python executable that completed the 11:46 GPU0 profile, and no competing GPU work. The architecture is the smallest planned 8K compact anchor geometry with two maximum recurrent passes and elastic depth 1-2: width 512, 8 query / 2 KV heads, head dimension 64, five physical layers, FFN 1536, dense tied 8192 vocabulary head, no MoE or Engram, `core_resident=false`, and `n_groups=1`. It keeps the anchor's parameter count while exercising the Python RNG checkpoint path; `loops_train_dist=geometric`. This remains a technical drill proxy; no quality conclusions follow. Use trainer code at `03bab926` or later (current WRX main inventory says `2dfcf999`), which includes Python RNG save/restore for elastic-depth resumes.
 
 Common PowerShell argument vector (keep exactly the same for U1, U2, P and P's relaunch; append only the per-run `--save-dir`):
 
 ```powershell
-$arch = '{"d_model":512,"n_heads":8,"n_kv_heads":2,"head_dim":64,"n_groups":1,"n_physical_layers":5,"loops":1,"shared_ffn_hidden":1536,"use_moe":false,"use_engram":false,"core_resident":false}'
+$arch = '{"d_model":512,"n_heads":8,"n_kv_heads":2,"head_dim":64,"n_groups":1,"n_physical_layers":5,"loops":2,"loops_train_range":[1,2],"loops_train_dist":"geometric","shared_ffn_hidden":1536,"use_moe":false,"use_engram":false,"core_resident":false}'
 $common = @(
   '--data-dir','T:\z-scratch\t64q1\data_nr',
   '--v2-corpus-root','E:\Tensor64\corpus-cache\compiled\english_facts_refined_v2',
