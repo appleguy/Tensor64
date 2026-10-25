@@ -18,7 +18,8 @@ INPUTS = {
     "nemotron_4090_decode_tok_s": (224.7, "EXTERNAL family quant; v3 report line 113"),
     "gemma_4090_pp_tok_s": (9970.0, "EXTERNAL family quant; v3 report line 114"),
     "gemma_4090_decode_tok_s": (194.1, "EXTERNAL family quant; v3 report line 114"),
-    "bytes_per_position_top32": (32 * (4 + 2), "ANALYTIC uint32 id + fp16 log prob, no metadata; v3 report line 148"),
+    "bytes_per_position_top32": (4 * 32 + 3, "ANALYTIC actual repo writer: uint16 student id + fp16 log prob per entry, fp16 tail, uint8 valid = 4k+3; kd_cache_v1.py lines 136 and 187-190"),
+    "bytes_per_position_top32_teacher_id_alt": (32 * (4 + 2), "ANALYTIC alternative only (uint32 teacher id + fp16, no tail or valid); v3 report line 148; NOT what the writer stores"),
     "aligned_fraction_replay": (35_379_365 / 44_542_471, "REPO-MEASURED old Mac replay plan (8K student); 2026-10-23_teacher_cache_writer_v1.md line 11"),
 }
 
@@ -32,7 +33,12 @@ def hours_generate(accepted_student_tokens: float, rate: float, tau: float = 1.0
     return accepted_student_tokens * tau / yield_ / rate / 3600.0
 
 
-def payload_gb(positions: float, per_position: int = 192) -> float:
+def repo_bytes_per_position(k: int) -> int:
+    """Array bytes per allocated position of the repo cache writer: uint16 ids + fp16 values (2 x 2k), fp16 tail, uint8 valid."""
+    return 4 * k + 3
+
+
+def payload_gb(positions: float, per_position: int = repo_bytes_per_position(32)) -> float:
     return positions * per_position / 1e9
 
 
@@ -74,6 +80,8 @@ def table(n_student: float = 50e6, cache_fraction: float = 0.20, gen_fraction: f
         "payload_gb_41_6m": payload_gb(41.6e6),
         "qwen_cache_hours_650m": hours_cache(650e6, rate),
         "payload_gb_650m": payload_gb(650e6),
+        "payload_gb_41_6m_teacher_id_alt": payload_gb(41.6e6, 192),
+        "payload_gb_650m_teacher_id_alt": payload_gb(650e6, 192),
         "amortized_hours_per_seed_3_seeds": hours_cache(cached, rate) / 3,
     }
     return out

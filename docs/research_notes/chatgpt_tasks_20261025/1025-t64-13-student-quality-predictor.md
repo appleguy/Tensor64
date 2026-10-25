@@ -15,6 +15,9 @@ Do, in order:
 4. List the missing measurements that would most change the predictions.
 Done when: script, JSON, held-out table and note exist in the task output directory.
 
+## Latest evidence (added 2026-10-25 02:5x AM PDT, after this task was drafted; read before the steps above and use it)
+- Token-budget thread landed (docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md rows T7-1..T7-9; report docs/research_notes/2026-10-25_token_budget_full_report_chatgpt_v1.md): the student exposure intervals in that report (90M student 4B-10B exposures = 44.44-111.11 tokens per parameter; 200M student 8B-20B = 40-100) are planning HYPOTHESES that no cited paper prescribes. Use them only as the grid a predictor must be validated on, never as measured saturation points, and say where your fit extrapolates beyond the measured Tensor64 runs.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
