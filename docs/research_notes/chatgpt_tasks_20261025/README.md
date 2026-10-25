@@ -1,0 +1,5 @@
+# ChatGPT queue C: 20 distillation and architecture task files (t64-codesign, 2026-10-24 late evening)
+
+Owner key rule (relayed by zagent-lead, owner words): "Make sure we continue to use the 20 threads a day, with up to 8 follow-ups each, on ChatGPT High! Key rule!" and "I asked codesign hours ago to start shifting focus to distillation and model architecture again".
+These are the provenance copies of the files placed in /Volumes/NVM/AI_Agent_Runtime/state/z-agent/chatgpt-queue (run by ops/fleet/chatgpt_overnight.sh in name order). Ten on distillation (01-10), ten on model architecture (11-20); none repeats the eleven threads of queue B (see 2026-10-24_chatgpt_queue_b_disposition_v1.md). make_tasks.py is the generator (headers, shared rules footer, bodies).
+Results land in /Volumes/NVM/AI_Agent_Runtime/state/zd/<task id>/ (findings and result.json); t64-codesign reads each result, re-checks its cited facts, and records an accepted/rejected/open disposition before anything is applied. Frozen-prediction outputs (tasks 07 and 15) are committed unchanged on receipt, so their hashes are the freeze.
