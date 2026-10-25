@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Monte Carlo planning for the preregistered 3/5/8 paired-seed KD analysis.
 
-Hierarchical Gaussian sensitivity model, NOT empirical power calibration.
-Shared document effects persist across training seeds; seeds are paired.
+Hierarchical Gaussian sensitivity model with optional Student-t3 seed-effect stress,
+NOT empirical power calibration. Shared document effects persist across seeds.
 """
 from __future__ import annotations
 
