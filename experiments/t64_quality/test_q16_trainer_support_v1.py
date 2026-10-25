@@ -155,6 +155,16 @@ def test_moe_telemetry_log_only_arg_and_run_meta():
         assert "moe_telemetry_log_only" in meta["active_opt_flags"]
 
 
+def test_s2_no_sync_arg_and_run_meta():
+    with tempfile.TemporaryDirectory(dir=SCRATCH_DIR) as directory:
+        arch = dict(TRAIN_ARCH, use_moe=True, moe_telemetry=True)
+        save = _train_export(Path(directory), arch=arch, steps=1,
+                             extra_args=("--s2-no-sync",))
+        meta = json.loads((save / "run_meta.json").read_text(encoding="utf-8"))
+        assert meta["args"]["s2_no_sync"] == "True"
+        assert "s2_no_sync" in meta["active_opt_flags"]
+
+
 def test_export_manifest_vocab_dtype_checks():
     with tempfile.TemporaryDirectory(dir=SCRATCH_DIR) as directory:
         data_dir = _write_export(Path(directory))

@@ -353,7 +353,7 @@ class _DeferredEmbedding(torch.autograd.Function):
 
 # Only implemented flags are accepted. Alternative implementations are mutually exclusive.
 MODEL_OPT_FLAGS = frozenset({
-    "defer_telemetry", "moe_telemetry_log_only", "sdpa_flash", "sdpa_mem_efficient", "sdpa_cudnn", "sdpa_math", "sdpa_enable_gqa",
+    "defer_telemetry", "moe_telemetry_log_only", "s2_no_sync", "sdpa_flash", "sdpa_mem_efficient", "sdpa_cudnn", "sdpa_math", "sdpa_enable_gqa",
     "fused_ce_chunked", "fused_ce_bf16", "fused_ce_triton", "liger_flce", "cut_ce",
     "qat_fast", "qat_loop_cache", "engram_fast", "engram_sparse_adam", "engram_defer_scatter",
     "engram_vector_hash", "engram_pack_projections", "pack_projections",
@@ -607,6 +607,9 @@ def apply_optimizations(
     if "defer_telemetry" in flag_set:
         model._defer_telemetry_opt = True
     if "moe_telemetry_log_only" in flag_set:
+        model.moe_telemetry_log_only = True
+    if "s2_no_sync" in flag_set:
+        model.s2_no_sync = True
         model.moe_telemetry_log_only = True
 
     # 3. QAT fast fake-quantization (Triton on CUDA when qat_fast is set, permutation-free PyTorch fallback)

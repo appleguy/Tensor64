@@ -798,6 +798,8 @@ def main() -> None:
                     help="Opt-in: defer MoE/Engram per-microbatch telemetry syncs to logging micro-batches only (default off)")
     ap.add_argument("--moe-telemetry-log-only", action="store_true",
                     help="Opt-in: compute MoE route telemetry and expert cosine only on logging micro-batches (default off)")
+    ap.add_argument("--s2-no-sync", action="store_true",
+                    help="Opt-in: remove non-numeric host syncs and stat reductions on non-logging micro-batches (default off)")
     ap.add_argument("--sdpa-backend", choices=("auto", "flash", "mem_efficient", "cudnn", "math"), default="auto",
                     help="Opt-in: select CUDA SDPA kernel backend (default auto)")
     ap.add_argument("--sdpa-enable-gqa", action="store_true",
@@ -1012,6 +1014,8 @@ def main() -> None:
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
     model.device_telemetry = bool(args.device_telemetry)
+    model.moe_telemetry_log_only = bool(args.moe_telemetry_log_only or args.s2_no_sync)
+    model.s2_no_sync = bool(args.s2_no_sync)
     if model.engram is not None and hasattr(model.engram, "device_telemetry"):
         model.engram.device_telemetry = bool(args.device_telemetry)
     model.moe_dispatch = args.moe_dispatch
@@ -1045,6 +1049,8 @@ def main() -> None:
         active_opt_flags.append("defer_telemetry")
     if args.moe_telemetry_log_only:
         active_opt_flags.append("moe_telemetry_log_only")
+    if args.s2_no_sync:
+        active_opt_flags.append("s2_no_sync")
     if args.sdpa_backend != "auto":
         active_opt_flags.append(f"sdpa_{args.sdpa_backend}")
     if args.sdpa_enable_gqa:
@@ -1155,7 +1161,8 @@ def main() -> None:
     if args.accum_ramp is None:
         meta_args.pop("accum_ramp", None)
     for k_opt, d_opt in (
-        ("opt_flags", ""), ("defer_telemetry", False), ("moe_telemetry_log_only", False), ("sdpa_backend", "auto"),
+        ("opt_flags", ""), ("defer_telemetry", False), ("moe_telemetry_log_only", False),
+        ("s2_no_sync", False), ("sdpa_backend", "auto"),
         ("sdpa_enable_gqa", False), ("fused_ce", "off"), ("moe_fast", "off"),
         ("qat_fast", False), ("qat_loop_cache", False), ("engram_fast", False),
         ("engram_sparse_adam", False), ("pack_projections", False), ("adamw_capturable", False),
@@ -1403,8 +1410,8 @@ def main() -> None:
                             if ddp_model is not None and micro < eff_accum - 1
                             else contextlib.nullcontext())
             if (args.defer_stats or args.device_telemetry or args.defer_telemetry
-                    or args.moe_telemetry_log_only or "defer_telemetry" in active_opt_flags
-                    or "moe_telemetry_log_only" in active_opt_flags):
+                    or args.moe_telemetry_log_only or args.s2_no_sync or "defer_telemetry" in active_opt_flags
+                    or "moe_telemetry_log_only" in active_opt_flags or "s2_no_sync" in active_opt_flags):
                 model.collect_stats = engram_stats_on = bool(micro == eff_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on

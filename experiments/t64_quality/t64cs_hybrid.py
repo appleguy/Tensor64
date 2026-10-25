@@ -261,7 +261,8 @@ class StreamedExpertPool(nn.Module):
         weights: torch.Tensor,
         capacity: int,
         qat: bool = False,
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        collect_stats: bool = True,
+    ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         """x: (N, d); idx/weights: (N, k).  Returns (N, d) output and dropped fraction."""
         n, d = x.shape
         k = idx.shape[1]
@@ -309,7 +310,7 @@ class StreamedExpertPool(nn.Module):
         else:
             contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
             y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
-        dropped = 1.0 - keep.float().mean()
+        dropped = (1.0 - keep.float().mean()) if collect_stats else None
         return y, dropped
 
 
@@ -420,6 +421,7 @@ class T64CSHybrid(nn.Module):
         self.compile_block = False
         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
         self.moe_telemetry_log_only = False
+        self.s2_no_sync = False
         self.moe_dispatch = "legacy"
         # Evaluation-only ablations. These are plain attributes, not checkpoint
         # parameters, so the saved model shape and the default forward stay fixed.
@@ -475,12 +477,12 @@ class T64CSHybrid(nn.Module):
                 self.head_b.detach().to(dtype=torch.float16),
             )
 
-    def _route(self, router: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
         with no_autocast(h.device):
             logits = F.linear(h.float(), self.routers[router].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
-        ptop = w.detach().float().mean()
+        ptop = w.detach().float().mean() if collect_stats else None
         if self.cfg.top_k > 1 or not self.cfg.moe_top1_raw_gate:
             w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
         elif self.cfg.moe_top1_st_gate:
@@ -563,6 +565,7 @@ class T64CSHybrid(nn.Module):
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
         capacity = max(1, math.ceil(cfg.capacity_factor * n * cfg.top_k / cfg.num_experts)) if self.training else n
+        stats_enabled = not self.s2_no_sync or self.collect_stats
         drops, balances, zs, reuse, ptops, rmss = [], [], [], [], [], []
         gate_mean = None
         loops = self._loops()
@@ -598,23 +601,25 @@ class T64CSHybrid(nn.Module):
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
                             if la is None:
-                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1))
+                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled)
                             elif la.mode == "prev_token":
-                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled)
                             elif rctx.source is not None:
-                                idx, w, balance, z, pt = self._route(ridx, rctx.source)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled)
                             else:  # early_layer, step 0: route after the first resident pass below
                                 deferred = True
                             if not deferred:
                                 balances.append(balance)
-                                ptops.append(pt)
+                                if stats_enabled and pt is not None:
+                                    ptops.append(pt)
                                 zs.append(z)
                                 tied[layer] = (idx, w)
                             if not deferred:
                                 with torch.no_grad():
-                                    if layer in prev_idx:
+                                    if stats_enabled and layer in prev_idx:
                                         reuse.append((idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean())
-                                    prev_idx[layer] = idx
+                                    if stats_enabled:
+                                        prev_idx[layer] = idx
                         else:
                             idx, w = tied[layer]
                     shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
@@ -627,22 +632,26 @@ class T64CSHybrid(nn.Module):
                     if deferred:
                         la.set_source(rctx, x + ffn)
                         ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                        idx, w, balance, z, pt = self._route(ridx, rctx.source)
+                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled)
                         balances.append(balance)
-                        ptops.append(pt)
+                        if stats_enabled and pt is not None:
+                            ptops.append(pt)
                         zs.append(z)
                         tied[layer] = (idx, w)
                         with torch.no_grad():
-                            prev_idx[layer] = idx
+                            if stats_enabled:
+                                prev_idx[layer] = idx
                     if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
                             and (cfg.route_mode == "per_step" or r == 0)
-                            and (not self.moe_telemetry_log_only or self.collect_stats)):
+                            and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
                         rctx.tele.append(idx.detach())
                     if cfg.use_moe:
-                        routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
+                        routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat, collect_stats=stats_enabled)
                         ffn = ffn + routed.view(b, s, -1)
-                        drops.append(dropped)
-                        rmss.append(routed.detach().float().pow(2).mean().sqrt())
+                        if stats_enabled and dropped is not None:
+                            drops.append(dropped)
+                        if stats_enabled:
+                            rmss.append(routed.detach().float().pow(2).mean().sqrt())
                     x = x + ffn
                     if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
                         x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
@@ -675,7 +684,8 @@ class T64CSHybrid(nn.Module):
                     hb = fake_quantize_tile_int4(hb.t()).t()
                 logits = F.linear(F.linear(x, ha.t()), hb.t())
 
-        self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
+        if stats_enabled:
+            self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
         if cfg.use_moe:
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
@@ -684,7 +694,7 @@ class T64CSHybrid(nn.Module):
                 self.last_stats.update({
                     "router_balance": float(balance.detach()),
                     "router_z": float(zloss.detach()),
-                    "expert_drop_frac": float(torch.stack(drops).mean().detach()),
+                    "expert_drop_frac": float(torch.stack(drops).mean().detach()) if drops else 0.0,
                     "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
                     "moe_ptop_mean": float(torch.stack(ptops).mean().detach()) if ptops else 0.0,
                     "moe_expert_out_rms": float(torch.stack(rmss).mean().detach()) if rmss else 0.0,
@@ -695,7 +705,7 @@ class T64CSHybrid(nn.Module):
                 if getattr(self.engram, "stats", None):
                     self.last_stats.update(self.engram.stats)
         if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
-                and (not self.moe_telemetry_log_only or self.collect_stats)):
+                and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             self._record_moe_telemetry(rctx, b, s)
         return logits, aux, h_final
 
@@ -731,7 +741,7 @@ class T64CSHybrid(nn.Module):
         stats = dict(self.last_stats)
         if (self.cfg.use_moe and self.cfg.moe_telemetry and self.expert_cos_every
                 and self._stats_calls % self.expert_cos_every == 0
-                and (not self.moe_telemetry_log_only or self.collect_stats)):
+                and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             stats["moe_expert_cos_mean"] = self.expert_cosine_mean()
         self._stats_calls += 1
         if self.device_telemetry and self.engram is not None and hasattr(self.engram, "read_device_stats"):
