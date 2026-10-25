@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 11:50 PDT (restart 1)
+Updated: 2026-10-25 11:54 PDT (restart 1)
 
 ## Goal
 
@@ -17,7 +17,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - Corrected PCIe Event 17 is machine baseline; use baseline-plus-delta, do not block on it alone. Fatal or uncorrected WHEA or driver reset stops. Keep host/GPU admission gates.
 - Stage A/B manifests and sidecar checksums are verified. Stage B uses `matched >= 80` for 79 flagged IDs; the unflagged panel contains 2,420 docs.
 - Public benchmark containment is INTERIM for the Q16 head-screen mix; rerun after final shard list. MMLU, WinoGrande and BoolQ are NOT SCANNED. Evidence is in `docs/research_notes/2026-10-25_public_set_containment_q16_mix_v1.md`.
-- Goal replacement was scheduled for this Codex lane but `zd goal status` still returned the prior objective; verify delivery when the pane becomes idle.
+- Goal replacement was scheduled for this Codex lane but `zd goal status` still returned the prior objective; verify delivery when the pane becomes idle. Fleet-operator says landscape push requests were already sent twice and Qwen report push was requested now; delivery is unconfirmed, and no further request should be sent.
 - Preserve unrelated canonical dirt: cache-sentinel README, PI probe builds and ROMs, cursor rewrite prompt, and vocab-map script. Continue editing only in the leased worktree and integrate only owned paths.
 
 ## Open items
@@ -31,7 +31,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 | T5 | Pre-register one profile-informed single-flag screen with float-resolution rule | t64-training | waiting | Set flag, arms, and decision rule after profile analysis, before run |
 | T6 | Run controlled local trainer comparison on 4090 and 3090 without overlap | wrx-lead | waiting | After profile and shard hash list, with WRX host/GPU admission |
 | T7 | Verify delivery of replacement active goal | t64-training | waiting | Recheck `zd goal status t64-training` after pane becomes idle |
-| T8 | Confirm fleet-operator sent report-link push notification | fleet-operator | waiting | Delivery remains unconfirmed; trainer landscape report is available |
+| T8 | Track delivery of requested report-link push notifications | fleet-operator | watch | Landscape and Qwen report pushes were requested; delivery unconfirmed; do not resend |
 | T9 | Re-run public benchmark containment against final training shard list | t64-codesign | waiting | Start after shard list is frozen; preserve current scan as interim |
 | T10 | Open Mac CPU containment scan quiet window | mac-lead | blocked | Remain idle until mac-lead explicitly opens a quiet window |
 
@@ -41,7 +41,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - When profile and shard list are available -> pre-register the single-flag screen and decision rule before running it.
 - When Gemma lineage is verified -> resume its scoring and produce paired results and composite; preserve UNCLEAN labels.
 - When all required panels are reported -> freeze the v3 manifest and ledger its SHA.
-- When this pane becomes idle -> verify goal replacement and requested report notification.
+- When this pane becomes idle -> verify goal replacement; wait for push-delivery status without resending.
 
 ## Standing rules
 
