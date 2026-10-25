@@ -921,3 +921,18 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 - Rewrote the goal file under the 2,000-character CLI limit and called `zd goal replace`. The helper scheduled delivery but currently sees the lane working; the subsequent `zd goal status` still returned the prior objective. Verify delivery after this turn becomes idle; do not claim replacement applied yet.
 ## 2026-10-25 10:55 PDT t64-training: owner selector reaffirmation and PCIe baseline
 - OWNER SELECTORS REAFFIRMED (fleet-operator relay via zagent-lead; verbatim relay in docs/research_notes/t64-training/LOG.md): 80% recorded-mix DW-BPB + 20% AA v4.3.2 PUBLIC MEASUREMENT; “0%” was clipped text, not a selector change. Corrected PCIe Event 17 is machine baseline: monitor baseline-plus-delta and do not block trainer comparison, GPU0 profile or overclock ladder on Event 17 counts; fatal/uncorrected WHEA still stops. Retain host/GPU admission and t64-training window gates. Disposition: both teachers remain eligible; score panels/composite UNCLEAN with missing item-receipt/disjointness proof and 178 locked-eval hits disclosed; list General/SimpleWiki/Facts as unmapped and claim no crosswalk; no early freeze. Gemma remains held for verified GGUF lineage to HF base 24548b62.
+
+## 2026-10-25 11:29 PDT t64-training: Stage A/B byte weights verified before scoring
+- Owner-selected formula remains `Composite(i) = 0.80 × p_mix(i) + 0.20 × p_AA(i)`, where `p_mix` is the 10,000-replicate paired document/source-cluster bootstrap probability of lower five-domain DW-BPB; `p_AA` is pairwise win on AA v4.3.2 `PUBLIC MEASUREMENT`. Scores remain pending; do not rank or freeze until Qwen scoring/reporting is complete and Gemma lineage is established. All affected scores/composite remain `UNCLEAN` with missing item receipt and 178 locked-eval hits disclosed. General/SimpleWiki/Facts are unmapped; do not claim a crosswalk.
+- Verified manifests with `zhash -c`: Stage A clean manifest `8b1fb7e22343f5b45a6a0e7997a00ec49b14e667431213eb8408a90ef6a636ee`; Stage B full manifest `0ffd757a2170dbe634921a34635517103ae0e7f3e853b240ba5e0946d569b360`. Stage B flagged-ID source is `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_inputs/2026-10-25_stage_b_containment_flags_v1.csv`, SHA-256 `f98545b19a9f18cd6a34826908337cbe8bb2003f6bbac6ff5c284761f9eaa933`: 279 candidate rows; `matched >= 80` selects 79 unique IDs, all present in the 2,499-row Stage B manifest with matching domains. Flagged docs total 370,953 bytes; unflagged Stage B is 2,420 docs / 8,290,724 bytes.
+
+| Domain | Stage A docs / bytes / share | Stage B full docs / bytes / share | Stage B flagged docs / bytes | Stage B unflagged docs / bytes / share |
+|---|---:|---:|---:|---:|
+| web-edu | 102 / 429,792 / 16.6048% | 499 / 1,780,902 / 20.5607% | 0 / 0 | 499 / 1,780,902 / 21.4807% |
+| books | 103 / 790,463 / 30.5391% | 500 / 2,254,723 / 26.0310% | 71 / 334,538 | 429 / 1,920,185 / 23.1606% |
+| QA | 101 / 287,759 / 11.1174% | 500 / 1,545,257 / 17.8402% | 1 / 4,933 | 499 / 1,540,324 / 18.5789% |
+| science | 100 / 513,949 / 19.8561% | 500 / 1,486,297 / 17.1595% | 7 / 31,482 | 493 / 1,454,815 / 17.5475% |
+| recent encyclopedic | 93 / 566,399 / 21.8825% | 500 / 1,594,498 / 18.4087% | 0 / 0 | 500 / 1,594,498 / 19.2323% |
+| Total | 499 / 2,588,362 / 100% | 2,499 / 8,661,677 / 100% | 79 / 370,953 | 2,420 / 8,290,724 / 100% |
+
+- These raw-byte shares are panel weighting inputs only, not BPB results or proof of training-item disjointness. The sidecar and manifests resolve the previous missing-weight input; the separate item-receipt/disjointness gap remains owner-authorized for scoring with `UNCLEAN` labels.
