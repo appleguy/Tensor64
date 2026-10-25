@@ -108,8 +108,8 @@ The two best cycles are tied, even though the early-load variant has more dual-i
 | H3 S-A-S-A-S | 631.0 | UNKNOWN (631.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.57 | UNKNOWN; may flip |
 | H1 S-S-A-S-S | 638.0 | UNKNOWN (638.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.67 | UNKNOWN; may flip |
 | H5 S-S-S-S-S | 645.0 | UNKNOWN (645.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.77 | UNKNOWN; may flip |
-| MoE E10 top-1 + Engram slot128 | 555.6 | UNKNOWN (555.6 .. unbounded) | 7.02 / UNKNOWN peak | 31.82 | UNKNOWN; may flip |
-| MoE E10 top-2 + Engram slot128 | 731.6 | UNKNOWN (731.6 .. unbounded) | 7.97 / exceeds strict with two slots | 31.82 | UNKNOWN; may flip |
+| MoE E10 top-1 + Engram slot128 | 613.2 | UNKNOWN (613.2 .. unbounded) | 7.02 / UNKNOWN peak | 31.82 | UNKNOWN; may flip |
+| MoE E10 top-2 + Engram slot128 | 789.2 | UNKNOWN (789.2 .. unbounded) | 7.97 / exceeds strict with two slots | 31.82 | UNKNOWN; may flip |
 
 **Interpretation:** Every subtotal is an **unvalidated SIM-TICK projection**, not measured latency. **No arm has established 1–1.5 tok/s or RDRAM fit**. All nine could cross the 1,000-ms limit once UNKNOWN work is included, and their actual ranking can reverse (for instance A9 needs a 272-B PI DMA and CPU decode per token; A3 needs an unimplemented tiled-B gather and A-transpose). All minimum cartridge payloads fit the `ROM_CAP = 64 MiB - 128 KiB` **on payload alone**, but complete ROM/linker layout and the USB-debug window need verification. Unknown package overhead means no full-build ROM PASS. The MoE+Engram cases also need explicit SD/PI cart arbitration; 138,422,272 B is **ANALYTIC** SD occupancy including the 4-MiB prefix, within 512 MiB; eight 512-B sector requests per token do not have certified latency.
 
@@ -148,8 +148,41 @@ The two best cycles are tied, even though the early-load variant has more dual-i
 
 ### Verification and integration
 
-- New test module: `test_arm_pricing_v1.py`, 19 tests covering shapes, source format, 8K/16K geometry route, rank heads/input paths, causal DAG, SSM, MoE top-k, Engram layout, PI selection, budgets, unknown propagation, fail-closed validation, deterministic table and staging assumptions. The public frozen/legacy simulation files are not written.
+- New test module: `test_arm_pricing_v1.py`, 26 tests covering shapes, source format, 8K/12K/16K geometry route, rank heads/input paths, causal DAG, SSM, MoE top-k, Engram layout, PI selection, budgets, unknown propagation, fail-closed validation, deterministic table and staging assumptions. The public frozen/legacy simulation files are not written.
 - Baseline existing suite **before changes**: `189 passed, 2 skipped, 10 subtests passed in 266.24s` using `/Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv/bin/python -m pytest -q -p no:cacheprovider codesign/event_sim/test_*.py` (test runner exit 0).
 - Post-change full event_sim regression: `208 passed, 2 skipped, 21 subtests passed in 246.66s` (exit 0). The 19 new tests passed separately (11 subtests).
 - Frozen tree SHA-256 composite before changes: `46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a` over sorted per-file digests from `codesign/event_sim/frozen` and `codesign/event_sim_freezes`.
 - Before the physical N64 gate can **approve** an arm: pin its model pack, Q16 input/head numerical ABI and trained weights; implement the real loader/RDRAM plan and measure high-water; stopwatch 272-B PI row reads under SD coexistence, dynamic A→B quant and per-SSM scan/conv/state kernels; then freeze Tick parameters **before** a held-out console run. Next CPU-only step is a sweep of `staging_slots=1 vs 2`, fast/control PI and parameter-matched SSM/MoE geometry, with explicitly distinct throughput assumptions.
+
+### Turn-2 refinement (detached-head follow-up, 2026-10-24)
+
+This section amends the initial synthetic MoE subtotal: the original task allowed an expert PI prefetch **before routing selected an expert**, an inadmissible causal schedule. The corrected opt-in resource DAG now splits each MoE layer's common PI/RSP work and the chosen expert's PI/RSP work; expert PI is gated by completion of shared FFN and the (still UNKNOWN) router. The known-work conditional subtotal therefore rises from 555.6 to **613.2 ms/token** for E10 top-1 and from 731.6 to **789.2 ms/token** for E10 top-2 (control PI, two staging slots). No CPU router, SD arbitration, cache or short-transfer setup cost was guessed. At the assumed GEMV/PI rates, top-2's known subtotal exceeds the 667-ms threshold for 1.5 tok/s; that is **EXCEEDS_ASSUMED_BUDGET**, not a physical impossibility. Whole-token, RDRAM peak and the 1 tok/s gate remain UNKNOWN.
+
+The symbolic SSM causal path is now explicitly **SSM_IN_PROJ → SSM_CONV → SSM_SELECTIVE_SCAN_STATE_RW → SSM_OUT_PROJ → FFN_ACTIVE_GEMV**. The two projection costs are individually ANALYTIC INT4 GEMV work; conv/scan/state traffic stays UNKNOWN [0, unbounded] ms. The MoE symbolic path similarly enforces shared FFN → UNKNOWN router → chosen expert PI → expert GEMV. The conditional resource-DAG subtotal excludes all UNKNOWN work rather than silently giving it zero-cost Task nodes.
+
+**Full head sweep** (control PI, five-layer compact Q16 geometry, the same provisional two-slot layout; all ms are synthetic SIM-TICK work subtotals and all bytes are ANALYTIC minimum/accounted values, never physical decoder measurements):
+
+| Vocab | Head/input | SIM-TICK work subtotal ms/tok | RDRAM accounted MiB | Cartridge payload minimum MiB | Whole-token timing |
+|---:|---|---:|---:|---:|---|
+| 8192 | dense_tied | 574.0 | 5.26 | 9.26 | UNKNOWN |
+| 8192 | factor128_tied | 548.7 | 3.78 | 7.78 | UNKNOWN |
+| 8192 | factor128_separate | 548.7 | 3.78 | 9.90 | UNKNOWN |
+| 12288 | dense_tied | 591.2 | 6.28 | 10.27 | UNKNOWN |
+| 12288 | factor128_tied | 553.0 | 4.04 | 8.03 | UNKNOWN |
+| 12288 | factor128_separate | 553.0 | 4.04 | 11.22 | UNKNOWN |
+| 16384 | dense_tied | 608.4 | 7.30 | 11.27 | UNKNOWN |
+| 16384 | factor128_tied | 557.3 | 4.31 | 8.28 | UNKNOWN |
+| 16384 | factor128_separate | 557.3 | 4.31 | 12.53 | UNKNOWN |
+
+The 12K row is a hardware what-if, **not** an extra authorized Q16 training arm. A3 and A9 have equal projected GEMV work but the tied A-transpose versus 272-B cartridge-row input costs are *both* UNKNOWN, so the apparent tie is not a deployment recommendation. The 12K/16K RAM columns are conditional on resident output matrices and the two-staging-slot design. All nine head variants' true whole-token latency, linker high-water, cart packing and actual quality remain UNKNOWN. Neither this sweep nor the revised MoE schedule has a held-out physical token capture.
+
+New tests enforce the full 3×3 head grid, monotonic vocabulary work, the SSM and MoE causal edges, expert PI after selection, variable staging, rejected invalid top-k, source labels, JSON serialization and persistent UNKNOWNs. Existing frozen files are unmodified. The physical acceptance queue remains: short cart-row DMA+cache, dynamic head A→B requant, recurrent conv/scan state traffic, MoE routing and SD contention, then Q16 linker/ROM+console verification before any physical pass or training-prune decision.
+
+**Turn-2 deterministic verification:** exact command
+`PYTHONDONTWRITEBYTECODE=1 /Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv/bin/python -m pytest -q -p no:cacheprovider codesign/event_sim/test_*.py`
+returned **215 passed, 2 skipped, 24 subtests passed in 217.55s**, exit 0.
+New focused tests: **26 passed, 14 subtests passed**. Unmodified prior HEAD full suite:
+**208 passed, 2 skipped, 21 subtests passed**, exit 0. Frozen-file digest
+(`codesign/event_sim/frozen` + `codesign/event_sim_freezes`) stayed
+`46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a`.
+No canonical checkout, GPU, SC64, private data or running agents touched.

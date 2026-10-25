@@ -7,7 +7,7 @@ Task objects. Provenance on inputs is not the provenance of derived estimates.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
-from math import ceil, isfinite
+from math import ceil
 from typing import Any
 
 from .capacity import ROM_CAP, STRICT, STRETCH
@@ -94,8 +94,11 @@ def validate(s: ArmSpec) -> None:
         raise ValueError("SSM layer indices must be distinct and in-range")
     if s.ssm_inner % s.ssm_head_dim:
         raise ValueError("SSM inner must divide head dim")
-    if s.moe_experts < 0 or (s.moe_experts and s.moe_top_k > s.moe_experts):
-        raise ValueError("invalid expert count or top_k")
+    if type(s.moe_experts) is not int or s.moe_experts < 0:
+        raise ValueError("invalid expert count")
+    if ((s.moe_experts == 0 and s.moe_top_k != 1) or
+            (s.moe_experts and s.moe_top_k > s.moe_experts)):
+        raise ValueError("invalid top_k for expert count")
     if len(s.engram_rows) not in (0, 2) or any(type(x) is not int or x <= 0 for x in s.engram_rows):
         raise ValueError("Engram requires 2 positive row counts or none")
     if s.engram_layout not in ("slot128", "packed15"):
@@ -117,7 +120,8 @@ def _ssm(s: ArmSpec) -> dict[str, int]:
     out_proj = s.ssm_inner * s.hidden
     conv = (s.conv_width + 1) * (s.ssm_inner + 2 * s.ssm_groups * s.ssm_state_size)
     other = s.ssm_inner + 3 * (s.ssm_inner // s.ssm_head_dim)
-    return {"gemv_macs": in_proj + out_proj,
+    return {"in_proj_macs": in_proj, "out_proj_macs": out_proj,
+            "gemv_macs": in_proj + out_proj,
             "params": in_proj + out_proj + conv + other,
             "conv_macs": s.conv_width * (s.ssm_inner + 2 * s.ssm_groups * s.ssm_state_size),
             "state_updates": s.ssm_inner * s.ssm_state_size}
@@ -137,9 +141,9 @@ def _event(events: list[dict[str, Any]], kind: str, deps: tuple[str, ...],
 def _range_status(lower: float) -> dict[str, Any]:
     # Range is [known-work lower-bound, infinity), not a statistical CI.
     return {"range_ms": [round(lower, 3), None],
-            "within_667_1000": "IMPOSSIBLE" if lower > 1000 else "UNKNOWN",
-            "at_least_1_tok_s": "IMPOSSIBLE" if lower > 1000 else "UNKNOWN",
-            "at_least_1_5_tok_s": "IMPOSSIBLE" if lower > 1000 / 1.5 else "UNKNOWN",
+            "within_667_1000": "EXCEEDS_ASSUMED_BUDGET" if lower > 1000 else "UNKNOWN",
+            "at_least_1_tok_s": "EXCEEDS_ASSUMED_BUDGET" if lower > 1000 else "UNKNOWN",
+            "at_least_1_5_tok_s": "EXCEEDS_ASSUMED_BUDGET" if lower > 1000 / 1.5 else "UNKNOWN",
             "flips_with_unknowns": lower <= 1000}
 
 
@@ -214,44 +218,89 @@ def price_arm(s: ArmSpec) -> dict[str, Any]:
         all_rom_weights += stored
         streamed_bytes.append(streamed)
         pi_name, rsp_name = f"layer{i}_pi", f"layer{i}_rsp"
-        deps = (() if prev_pi is None else (prev_pi,))
+        deps = () if prev_pi is None else (prev_pi,)
         if i >= s.staging_slots:
-            deps += (f"layer{i-s.staging_slots}_rsp",)
-        task_list.append(Task(pi_name, ceil(streamed / rate * 1000 * TICKS_PER_MS),
+            deps += (f"layer{i-s.staging_slots}_rsp_done",) if s.moe_experts else (
+                f"layer{i-s.staging_slots}_rsp",)
+        if s.moe_experts:
+            # A selected expert is unknown until *after* the shared FFN and
+            # CPU router. Do not optimistically preload expert weights.
+            shared_macs = mixer_macs + 3 * s.hidden * s.moe_shared_ffn
+            shared_bytes = (int4_bytes(mixer_params-mixer_params%256)
+                            + int4_bytes(3*s.hidden*s.moe_shared_ffn))
+            expert_macs = 3*s.hidden*s.moe_top_k*s.moe_expert_ffn
+            expert_bytes = int4_bytes(expert_macs)
+        else:
+            shared_macs = mixer_macs + active_ffn_params
+            shared_bytes = streamed
+        task_list.append(Task(pi_name, ceil(shared_bytes/rate*1000*TICKS_PER_MS),
                               ("PI", "cart"), deps))
-        rsp_macs = mixer_macs + active_ffn_params
-        task_list.append(Task(rsp_name, ceil(rsp_macs / (GEMV_BODY_MMAC_S * 1e6) * 1000 * TICKS_PER_MS),
+        task_list.append(Task(rsp_name,
+                              ceil(shared_macs/(GEMV_BODY_MMAC_S*1e6)*1000*TICKS_PER_MS),
                               ("RSP",), (pi_name,) if prev_rsp is None else (pi_name, prev_rsp)))
-        prev_pi, prev_rsp = pi_name, rsp_name
+        if s.moe_experts:
+            expert_pi_name = f"layer{i}_expert_pi"
+            done_name = f"layer{i}_rsp_done"
+            task_list.append(Task(expert_pi_name,
+                                  ceil(expert_bytes/rate*1000*TICKS_PER_MS),
+                                  ("PI", "cart"), (rsp_name,)))
+            task_list.append(Task(done_name,
+                                  ceil(expert_macs/(GEMV_BODY_MMAC_S*1e6)*1000*TICKS_PER_MS),
+                                  ("RSP",), (expert_pi_name, rsp_name)))
+            prev_pi, prev_rsp = expert_pi_name, done_name
+        else:
+            prev_pi, prev_rsp = pi_name, rsp_name
         load_deps = (prev_load_event,) if prev_load_event else prev_layer_event
         if i >= s.staging_slots:
             load_deps += finished_layer_events[i-s.staging_slots]
         pi_ev = _event(ev, "WEIGHT_PI_STREAM", load_deps, "PI+cart",
-                       ms=streamed / rate * 1000, evidence="ANALYTIC",
-                       why="INT4+scale geometry / long-transfer PI rate; short commands unknown",
-                       bytes_dma=streamed)
-        rsp_ev = _event(ev, "SSM_PROJECTIONS_GEMV" if is_ssm else "ATTENTION_GEMV",
-                        (pi_ev,) + prev_layer_event,
-                        "RSP", ms=mixer_macs / GEMV_BODY_MMAC_S / 1000,
-                        evidence="ANALYTIC", why="projection MACs / physical body GEMV rate, shape extrapolation")
-        ffn_ev = _event(ev, "FFN_ACTIVE_GEMV", (rsp_ev,), "RSP",
-               ms=active_ffn_params / GEMV_BODY_MMAC_S / 1000,
-               evidence="ANALYTIC", why="active FFN MACs / measured body GEMV rate")
-        tail_events = [ffn_ev]
+                       ms=shared_bytes / rate * 1000, evidence="ANALYTIC",
+                       why="known common INT4+scale geometry / long-transfer PI rate",
+                       bytes_dma=shared_bytes)
+        mixer_deps = (pi_ev,) + prev_layer_event
         if is_ssm:
-            conv_ev = _event(ev, "SSM_CONV", (rsp_ev,), "RSP?", ms=None,
-                   evidence="UNKNOWN", why=f"{ssm['conv_macs']} elementwise convolution MACs; GEMV throughput inapplicable")
-            scan_ev = _event(ev, "SSM_SELECTIVE_SCAN_STATE_RW", (conv_ev,), "RSP+RDRAM",
-                   ms=None, evidence="UNKNOWN",
-                   why=f"{ssm['state_updates']} recurrence updates, state read/write/cache and precision unmeasured")
-            tail_events.append(scan_ev)
+            # The output GEMV cannot precede scan/state IO. No UNKNOWN stage
+            # is silently represented as a zero-time scheduled task.
+            in_ev = _event(ev, "SSM_IN_PROJ", mixer_deps, "RSP",
+                           ms=ssm["in_proj_macs"] / GEMV_BODY_MMAC_S / 1000,
+                           evidence="ANALYTIC", why="input projection MACs / SOL5 body GEMV rate")
+            conv_ev = _event(ev, "SSM_CONV", (in_ev,), "RSP?", ms=None,
+                             evidence="UNKNOWN",
+                             why=f"{ssm['conv_macs']} elementwise convolution MACs; GEMV rate inapplicable")
+            scan_ev = _event(ev, "SSM_SELECTIVE_SCAN_STATE_RW", (conv_ev,),
+                             "RSP+RDRAM", ms=None, evidence="UNKNOWN",
+                             why=f"{ssm['state_updates']} recurrence updates, state read/write/cache unmeasured")
+            mixer_done = _event(ev, "SSM_OUT_PROJ", (scan_ev,), "RSP",
+                                ms=ssm["out_proj_macs"] / GEMV_BODY_MMAC_S / 1000,
+                                evidence="ANALYTIC", why="output projection MACs / SOL5 body GEMV rate")
+        else:
+            mixer_done = _event(ev, "ATTENTION_GEMV", mixer_deps, "RSP",
+                                ms=mixer_macs / GEMV_BODY_MMAC_S / 1000,
+                                evidence="ANALYTIC",
+                                why="attention projection MACs / SOL5 body GEMV rate; non-GEMV attention UNKNOWN")
         if s.moe_experts:
-            router_ev = _event(ev, "MOE_ROUTER_AND_DISPATCH", (rsp_ev,), "CPU+RDRAM",
-                   ms=None, evidence="UNKNOWN", why="routing/top-k expert scheduling uncalibrated")
-            tail_events.append(router_ev)
+            shared_ev = _event(ev, "FFN_SHARED_GEMV", (mixer_done,), "RSP",
+                               ms=3*s.hidden*s.moe_shared_ffn/GEMV_BODY_MMAC_S/1000,
+                               evidence="ANALYTIC", why="shared FFN INT4 GEMV MACs")
+            router_ev = _event(ev, "MOE_ROUTER_AND_DISPATCH", (shared_ev,),
+                               "CPU+RDRAM", ms=None, evidence="UNKNOWN",
+                               why="routing after shared FFN; top-k scheduling uncalibrated")
+            expert_pi_ev = _event(ev, "MOE_EXPERT_PI_STREAM", (router_ev,),
+                                  "PI+cart", ms=expert_bytes/rate*1000,
+                                  evidence="ANALYTIC",
+                                  why="expert selection precedes PI; long-transfer bandwidth only",
+                                  bytes_dma=expert_bytes)
+            ffn_ev = _event(ev, "FFN_EXPERT_GEMV", (expert_pi_ev,), "RSP",
+                            ms=expert_macs/GEMV_BODY_MMAC_S/1000,
+                            evidence="ANALYTIC", why="selected expert INT4 GEMV work; staging UNKNOWN")
+        else:
+            ffn_ev = _event(ev, "FFN_ACTIVE_GEMV", (mixer_done,), "RSP",
+                           ms=active_ffn_params / GEMV_BODY_MMAC_S / 1000,
+                           evidence="ANALYTIC", why="active FFN INT4 GEMV MACs")
+        tail_events = [ffn_ev]
         prev_layer_event = tuple(tail_events)
         finished_layer_events.append(prev_layer_event)
-        prev_load_event = pi_ev
+        prev_load_event = expert_pi_ev if s.moe_experts else pi_ev
         prev = prev_layer_event
 
     # No unknown event ever becomes a zero-time Tick Task. Known-work DAG
@@ -302,7 +351,7 @@ def price_arm(s: ArmSpec) -> dict[str, Any]:
                      **_range_status(known_floor_ms)},
         "known_work_tick_floor": {"value_ms": round(known_floor_ms, 3),
                                    "evidence": "SIM-TICK",
-                                   "method": "resource_dag: 2-slot opt-in streamed-weight PI/RSP overlap; no CPU/SD/row-read unknown costs",
+                                   "method": f"resource_dag: {s.staging_slots}-slot opt-in streamed-weight PI/RSP overlap; no CPU/SD/row-read unknown costs",
                                    "validation": "UNVALIDATED for Q16 trunk"},
         "rdram_peak": {"value": None, "evidence": "UNKNOWN",
                        "range_bytes": [accounted, None],
@@ -352,6 +401,29 @@ def q16_arms(pi: str = "ctrl") -> list[ArmSpec]:
             replace(a2, name="MoE10_top2_Engram", moe_experts=10, moe_top_k=2,
                     engram_rows=DEFAULT_ROWS)]
 
+
+
+def vocab_head_arms(pi: str = "ctrl") -> list[ArmSpec]:
+    """Full 8K/12K/16K by dense/tied-128/separate-128 head grid.
+
+    These are hardware what-ifs, NOT extra pre-registered Q16 training arms.
+    """
+    return [ArmSpec(name=f"V{v}_{head}", vocab=v, head=head, pi=pi)
+            for v in (8192, 12288, 16384)
+            for head in ("dense_tied", "factor128_tied", "factor128_separate")]
+
+
+def vocab_head_table_markdown(pi: str = "ctrl") -> str:
+    rows = ["| Vocab | Head/input | SIM-TICK work subtotal ms/tok | RDRAM accounted MiB | Cartridge payload minimum MiB | Whole-token timing |",
+            "|---:|---|---:|---:|---:|---|"]
+    for spec in vocab_head_arms(pi):
+        result = price_arm(spec)
+        rows.append(
+            f"| {spec.vocab} | {spec.head} | "
+            f"{result['known_work_tick_floor']['value_ms']:.1f} | "
+            f"{result['rdram_peak']['accounted_analytic_bytes']/2**20:.2f} | "
+            f"{result['cartridge_bytes']['minimum_analytic_bytes']/2**20:.2f} | UNKNOWN |")
+    return "\n".join(rows)
 
 def table_markdown(pi: str = "ctrl") -> str:
     rows = ["| Arm | SIM-TICK known-work floor ms/tok | Whole-token range ms/tok | RDRAM accounted MiB / strict | ROM payload min MiB | 667-1000 ms gate |",

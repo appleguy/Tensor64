@@ -3,7 +3,8 @@ import unittest
 from dataclasses import replace
 
 from .arm_pricing_v1 import (ArmSpec, CONTEXT, _ssm, int4_bytes, price_arm,
-                             q16_arms, table_markdown)
+                             q16_arms, table_markdown, vocab_head_arms,
+                             vocab_head_table_markdown)
 from .capacity import STRICT, STRETCH, ROM_CAP
 
 
@@ -184,6 +185,93 @@ class TestArmPricing(unittest.TestCase):
         self.assertEqual(table_markdown(), table_markdown())
         self.assertIn("A9_separate_r128", table_markdown())
         self.assertIn("UNKNOWN", table_markdown())
+
+
+class TestPricingFollowup(unittest.TestCase):
+    def test_complete_vocab_head_grid_and_row_payload(self):
+        specs = vocab_head_arms()
+        self.assertEqual(len(specs), 9)
+        self.assertEqual({x.vocab for x in specs}, {8192, 12288, 16384})
+        self.assertEqual({x.head for x in specs},
+                         {"dense_tied", "factor128_tied", "factor128_separate"})
+        for vocab in (8192, 12288, 16384):
+            matched = {x.head: price_arm(x) for x in specs if x.vocab == vocab}
+            dense, tied, separate = (matched[k] for k in
+                                     ("dense_tied", "factor128_tied", "factor128_separate"))
+            self.assertGreater(dense["known_work_tick_floor"]["value_ms"],
+                               tied["known_work_tick_floor"]["value_ms"])
+            self.assertEqual(tied["known_work_tick_floor"],
+                             separate["known_work_tick_floor"])
+            self.assertEqual(
+                separate["cartridge_bytes"]["minimum_analytic_bytes"] -
+                tied["cartridge_bytes"]["minimum_analytic_bytes"], 272 * vocab)
+            self.assertEqual(next(e for e in separate["event_plan"]
+                                  if e["kind"] == "EMBED_PI_ROW_READ")["bytes_dma"], 272)
+            self.assertIsNone(separate["ms_token"]["value"])
+
+    def test_vocab_head_monotonic_and_deterministic(self):
+        by_head = {h: [] for h in ("dense_tied", "factor128_tied", "factor128_separate")}
+        for spec in vocab_head_arms():
+            by_head[spec.head].append(price_arm(spec)["known_work_tick_floor"]["value_ms"])
+        for head, values in by_head.items():
+            with self.subTest(head=head):
+                self.assertEqual(values, sorted(values))
+                self.assertEqual(len(set(values)), 3)
+        table = vocab_head_table_markdown()
+        self.assertEqual(table, vocab_head_table_markdown())
+        self.assertIn("| 12288 | factor128_separate |", table)
+
+    def test_ssm_in_conv_scan_out_ffn_causal_path(self):
+        events = price_arm(q16_arms()[4])["event_plan"]
+        for event in [x for x in events if x["kind"] == "SSM_OUT_PROJ"]:
+            scan = next(x for x in events if x["event_id"] == event["deps"][0])
+            self.assertEqual(scan["kind"], "SSM_SELECTIVE_SCAN_STATE_RW")
+            conv = next(x for x in events if x["event_id"] == scan["deps"][0])
+            self.assertEqual(conv["kind"], "SSM_CONV")
+            proj = next(x for x in events if x["event_id"] == conv["deps"][0])
+            self.assertEqual(proj["kind"], "SSM_IN_PROJ")
+            self.assertEqual(scan["evidence"], "UNKNOWN")
+            self.assertIsNone(scan["duration_ms"])
+            self.assertTrue(any(x["kind"] == "FFN_ACTIVE_GEMV" and
+                                event["event_id"] in x["deps"] for x in events))
+
+    def test_moe_selected_expert_pi_only_after_router(self):
+        one, two = (price_arm(x) for x in q16_arms()[7:])
+        for spec, result in zip(q16_arms()[7:], (one, two)):
+            events = result["event_plan"]
+            expert_reads = [x for x in events if x["kind"] == "MOE_EXPERT_PI_STREAM"]
+            self.assertEqual(len(expert_reads), spec.layers)
+            self.assertEqual(len([x for x in events if x["kind"] == "WEIGHT_PI_STREAM"]),
+                             spec.layers)
+            for read in expert_reads:
+                router = next(x for x in events if x["event_id"] == read["deps"][0])
+                self.assertEqual(router["kind"], "MOE_ROUTER_AND_DISPATCH")
+                shared = next(x for x in events if x["event_id"] == router["deps"][0])
+                self.assertEqual(shared["kind"], "FFN_SHARED_GEMV")
+                expert = next(x for x in events if x["kind"] == "FFN_EXPERT_GEMV"
+                              and read["event_id"] in x["deps"])
+                self.assertGreater(expert["duration_ms"], 0)
+                self.assertIsNone(router["duration_ms"])
+        self.assertGreater(one["known_work_tick_floor"]["value_ms"], 555.6)
+        self.assertGreater(two["known_work_tick_floor"]["value_ms"], 731.6)
+        self.assertEqual(two["ms_token"]["at_least_1_5_tok_s"],
+                         "EXCEEDS_ASSUMED_BUDGET")
+        self.assertEqual(one["ms_token"]["at_least_1_5_tok_s"], "UNKNOWN")
+
+    def test_staging_mode_is_in_provenance(self):
+        for slots in (1, 2, 3):
+            spec = replace(q16_arms()[1], staging_slots=slots)
+            self.assertIn(f"{slots}-slot", price_arm(spec)["known_work_tick_floor"]["method"])
+
+    def test_rejects_topk_when_moe_disabled(self):
+        with self.assertRaisesRegex(ValueError, "top_k"):
+            price_arm(replace(q16_arms()[1], moe_top_k=2))
+
+    def test_prices_are_json_serializable(self):
+        import json
+        for spec in vocab_head_arms() + q16_arms():
+            self.assertEqual(json.loads(json.dumps(price_arm(spec)))["schema"],
+                             "tick-arm-pricing.v1")
 
 
 if __name__ == "__main__":
