@@ -30,4 +30,4 @@
 
 Consequence: only D is priced by calibrated Tick. A, B, C and H can receive known-work lower bounds from `price_arm` (prune-only) and nothing registrable as a whole-token prediction. Registering predictions for them first requires a Tick extension per row above, each with held-out validation against a built ROM, which is a new CPU-only increment, not a re-run. The geometry thread's first pair (A against D) therefore needs the odd-block extension before the console probe; the lowest-cost fallback is A' = 10 blocks at FFN 1152 (calibrated shape, scaled FFN), which Tick can already price and which isolates the FFN width effect without the odd block.
 
-Open: choose between the extension work and the A' fallback before any hardware slot is requested. Hand-off: none yet (CPU lane; no console needed).
+Decided 2026-10-25 10:41 PDT: the A' fallback; Tick prediction registered in `2026-10-25_tick_aprime_prediction_registered_v1.md` (A' 774.5 ms against D 836.2 ms, EXTRAPOLATED). The extensions for A, B, C and H remain open. Hand-off: none yet (CPU lane; no console needed).
