@@ -1,0 +1,28 @@
+{
+  "label": "HOST/ANALYTIC (energy shares, not model quality)",
+  "model_dir": "/Volumes/NVM/models/huggingface/teacher_bakeoff/Qwen3.5-0.8B-Base",
+  "tensor": "model.language_model.embed_tokens.weight",
+  "table_shape": [
+    248320,
+    1024
+  ],
+  "student_rows_mapped": 16383,
+  "teacher_width": 1024,
+  "student_width": 512,
+  "input_centred_variance_kept": {
+    "128": 0.3219178470043753,
+    "256": 0.4857309467123974,
+    "512": 0.7333700292497844
+  },
+  "projected_table_rank_energy": {
+    "64": 0.3508594126538059,
+    "128": 0.47972102924756926,
+    "256": 0.6868801632316976
+  },
+  "random_gaussian_same_shape_rank_energy": {
+    "64": 0.16150242862765943,
+    "128": 0.30927556171467885,
+    "256": 0.5747475335028747
+  },
+  "random_seed": 1996
+}

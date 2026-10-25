@@ -1,0 +1,58 @@
+[
+  {
+    "label": "SYNTHETIC/TOY",
+    "seed": 1996,
+    "vocab": 96,
+    "teacher_width": 32,
+    "student_width": 16,
+    "head_rank": 8,
+    "positions": 2048,
+    "teacher_input_pca_variance_retained": 0.9998895978502336,
+    "frozen_trunk": "identity_plus_0.02_tanh_W",
+    "head_logit_scale": 3.0,
+    "arms": {
+      "R0_random_separate_input_rank_r": {
+        "initial_ce_nats": 4.710418374508926,
+        "top1": 0.04248046875
+      },
+      "P1_teacher_projection_separate_input_rank_r": {
+        "initial_ce_nats": 2.2384561872807716,
+        "top1": 1.0
+      }
+    },
+    "delta_projected_minus_random_ce_nats": -2.4719621872281543,
+    "limitations": [
+      "toy labels derive from invented teacher geometry",
+      "initial CE is not trained LM BPB",
+      "no evidence for 16K Qwen quality or N64 timing"
+    ]
+  },
+  {
+    "label": "SYNTHETIC/TOY",
+    "seed": 1997,
+    "vocab": 96,
+    "teacher_width": 32,
+    "student_width": 16,
+    "head_rank": 8,
+    "positions": 2048,
+    "teacher_input_pca_variance_retained": 0.9998724937256392,
+    "frozen_trunk": "identity_plus_0.02_tanh_W",
+    "head_logit_scale": 3.0,
+    "arms": {
+      "R0_random_separate_input_rank_r": {
+        "initial_ce_nats": 4.733437119851567,
+        "top1": 0.0
+      },
+      "P1_teacher_projection_separate_input_rank_r": {
+        "initial_ce_nats": 2.2697093768500585,
+        "top1": 1.0
+      }
+    },
+    "delta_projected_minus_random_ce_nats": -2.4637277430015088,
+    "limitations": [
+      "toy labels derive from invented teacher geometry",
+      "initial CE is not trained LM BPB",
+      "no evidence for 16K Qwen quality or N64 timing"
+    ]
+  }
+]
