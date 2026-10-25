@@ -23,6 +23,7 @@ def config():
         "scorer_policy_sha256": "f" * 64,
         "control": "CE",
         "kd_arms": ["KD"],
+        "paired_identity_fields": ["init_weights_sha256", "training_stream_sha256"],
         "seeds": [1996, 1997, 2027, 2028, 2029, 2030, 2031, 2032],
         "min_gain_bpb": 0.01,
         "bootstrap_seed": 14159,
@@ -42,9 +43,9 @@ def synthetic(cfg, count=5, gain=0.03, seed_noise=0.0, doc_noise=0.0):
         for seed in cfg["seeds"][:count]:
             effect = gain + rng.normal(0, seed_noise)
             by_doc = rng.normal(0, doc_noise, 40)
-            for arm in ["CE", "KD"]:
+            for arm in [cfg["control"], *cfg["kd_arms"]]:
                 docs = [{"id": f"doc-{i:03d}", "domain": "assistant" if i % 2 else "factual",
-                         "bytes": 100 + i, "bpb": 1.2 - (effect + by_doc[i] if arm == "KD" else 0)}
+                         "bytes": 100 + i, "bpb": 1.2 - (effect + by_doc[i] if arm != cfg["control"] else 0)}
                         for i in range(40)]
                 rows.append({"family": family, "seed": seed, "arm": arm,
                              **{field: cfg[field] for field in (
@@ -52,12 +53,12 @@ def synthetic(cfg, count=5, gain=0.03, seed_noise=0.0, doc_noise=0.0):
                                  "optimizer_schedule_sha256", "scorer_policy_sha256")},
                              "init_weights_sha256": hashlib.sha256(f"init/{family}/{seed}".encode()).hexdigest(),
                              "training_stream_sha256": hashlib.sha256(f"stream/{family}/{seed}".encode()).hexdigest(),
-                             "train_steps": 100 if family == "equal_step" else (120 if arm == "CE" else 90),
+                             "train_steps": 100 if family == "equal_step" else (120 if arm == cfg["control"] else 90),
                              "train_gpu_hours": (1.0 if family == "equal_step" else
-                                                 2.0 if arm == "CE" else 1.0),
+                                                 2.0 if arm == cfg["control"] else 1.0),
                              "eval_gpu_hours": 0.0, "other_gpu_hours": 0.0,
-                             "cache_id": ("cache-kd" if arm == "KD" else None),
-                             "cache_gpu_hours": (0.0 if family == "equal_step" or arm == "CE" else count * 1.0),
+                             "cache_id": (f"cache-{arm}" if arm != cfg["control"] else None),
+                             "cache_gpu_hours": (0.0 if family == "equal_step" or arm == cfg["control"] else count * 1.0),
                              "documents": docs})
     return {"trial_id": cfg["trial_id"], "score_panel_sha256": cfg["score_panel_sha256"],
             "train_manifest_sha256": cfg["train_manifest_sha256"], "runs": rows}
@@ -145,20 +146,34 @@ def test_teacher_vs_teacher_descriptive_only():
     cfg = config()
     cfg["kd_arms"].append("KD_B")
     raw = synthetic(cfg, count=5)
-    import copy
-    for row in list(raw["runs"]):
-        if row["arm"] == "KD":
-            alt = copy.deepcopy(row)
-            alt["arm"] = "KD_B"
-            alt["cache_id"] = "cache-kd-b"
-            for doc in alt["documents"]:
+    for row in raw["runs"]:
+        if row["arm"] == "KD_B":
+            for doc in row["documents"]:
                 doc["bpb"] += .004  # KD_B consistently worse than KD
-            raw["runs"].append(alt)
     result = analyze(cfg, raw)
     for fam in cfg["families"]:
         pair = result["families"][fam]["kd_pairwise_exploratory"]["KD__vs__KD_B"]
         assert pair["mean_bpb_difference"] == pytest.approx(-.004)
         assert pair["verdict"] == "EXPLORATORY_NO_DECISION"
+
+
+def test_ce_vs_ce_recipe_arms_allow_explicitly_unshared_receipts():
+    cfg = config()
+    cfg["control"] = "CE_BASE"
+    cfg["kd_arms"] = ["CE_MIXED"]
+    cfg["paired_identity_fields"] = []
+    cfg["confirmatory_contrasts"][0]["arm"] = "CE_MIXED"
+    raw = synthetic(cfg, count=8, gain=0.005)
+    # Distinct CE recipes can use distinct initialization and data-stream receipts;
+    # seed order, score panel, model/scorer contract, and per-document coverage
+    # remain paired and validated.
+    for row in raw["runs"]:
+        if row["arm"] == "CE_MIXED":
+            row["init_weights_sha256"] = hashlib.sha256(b"mixed-init").hexdigest()
+            row["training_stream_sha256"] = hashlib.sha256(b"mixed-stream").hexdigest()
+    out = analyze(cfg, raw)
+    assert out["look"] == 8
+    assert out["families"]["equal_step"]["contrasts"]["CE_MIXED"]["mean_gain_bpb"] == pytest.approx(0.005)
 
 
 def test_cli_roundtrip_and_external_hash_refusal(tmp_path):

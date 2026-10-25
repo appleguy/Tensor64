@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Frozen, CPU-only, per-document paired-seed CE/KD trial analysis.
+"""Frozen, CPU-only, per-document paired-seed arm analysis.
 
 All scores are bits per original UTF-8 byte, lower is better. Positive gain
-means CE BPB minus KD BPB. No training or evaluation is run here.
+means control BPB minus candidate-arm BPB. No training or evaluation is run here.
 """
 from __future__ import annotations
 
@@ -52,9 +52,19 @@ def validate_config(cfg: dict) -> None:
     if len(cfg["seeds"]) < 8 or not all(type(s) is int for s in cfg["seeds"]):
         raise ValueError("freeze >=8 unique integer seeds in advance")
     if not cfg["kd_arms"] or len(set(cfg["kd_arms"])) != len(cfg["kd_arms"]):
-        raise ValueError("KD arms must be nonempty and unique")
+        raise ValueError("candidate arms must be nonempty and unique")
     if cfg["control"] in cfg["kd_arms"]:
-        raise ValueError("control duplicated in KD arms")
+        raise ValueError("control duplicated in candidate arms")
+    # These are receipt identities that must match within each paired seed.
+    # The default preserves the original CE/KD contract. CE-vs-CE recipe or
+    # architecture contrasts may deliberately choose a different pairing set.
+    identity_fields = cfg.get("paired_identity_fields", ["init_weights_sha256", "training_stream_sha256"])
+    allowed_identity_fields = {"init_weights_sha256", "training_stream_sha256"}
+    if (not isinstance(identity_fields, list) or
+            any(not isinstance(field, str) for field in identity_fields) or
+            len(identity_fields) != len(set(identity_fields)) or
+            any(field not in allowed_identity_fields for field in identity_fields)):
+        raise ValueError("paired_identity_fields must be a unique list of supported receipt fields")
     if type(cfg["min_gain_bpb"]) not in (int, float) or not 0 < cfg["min_gain_bpb"] < 1:
         raise ValueError("minimum gain must be a numeric BPB threshold strictly between 0 and 1")
     if type(cfg["bootstrap_draws"]) is not int or cfg["bootstrap_draws"] < 100:
@@ -150,9 +160,9 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
             ce = index[family, cfg["control"], seed]
             for arm in cfg["kd_arms"]:
                 kd = index[family, arm, seed]
-                for field in ("init_weights_sha256", "training_stream_sha256"):
+                for field in cfg.get("paired_identity_fields", ["init_weights_sha256", "training_stream_sha256"]):
                     if kd[field] != ce[field]:
-                        raise ValueError(f"paired seed {seed}, family {family}, arm {arm}: {field} differs from CE")
+                        raise ValueError(f"paired seed {seed}, family {family}, arm {arm}: {field} differs from control")
             control_steps = ce["train_steps"]
             if family == "equal_step" and any(index[family, a, seed]["train_steps"] != control_steps for a in arms):
                 raise ValueError("equal_step family has unmatched train_steps")
@@ -261,7 +271,7 @@ def _hours(cfg: dict, index: dict, seeds: list, family: str) -> dict:
                 ce = totals[cfg["control"]]["per_seed_allocated_gpu_hours"][str(seed)]
                 kd = totals[arm]["per_seed_allocated_gpu_hours"][str(seed)]
                 if abs(kd-ce) > tolerance * max(kd, ce, 1e-12):
-                    raise ValueError(f"equal_gpu_hour family unbalanced at seed {seed}: {arm}={kd:.6g} vs CE={ce:.6g}; no interpolation")
+                    raise ValueError(f"equal_gpu_hour family unbalanced at seed {seed}: {arm}={kd:.6g} vs control={ce:.6g}; no interpolation")
     return totals
 
 
@@ -343,6 +353,7 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
             lower = float(np.quantile(boot, alpha)) if alpha > 0 else None
             # The three-seed look spends no alpha. Unregistered contrasts are descriptive.
             pass_now = bool(alpha > 0 and p <= alpha and lower > cfg["min_gain_bpb"])
+            hour_difference = hours[arm]["total_gpu_hours"] - hours[cfg["control"]]["total_gpu_hours"]
             results[arm] = {"mean_gain_bpb": mean, "seed_gains_bpb": list(map(float, seed_gains)),
                             "descriptive_95pct_bootstrap_ci": interval,
                             "by_domain_descriptive": by_domain,
@@ -352,8 +363,9 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                                         "PILOT_NO_DECISION" if n == 3 else
                                         "EXPLORATORY_NO_DECISION" if alpha_weight is None else
                                         "INCONCLUSIVE"),
-                            "gpu_hour_difference_vs_ce": hours[arm]["total_gpu_hours"] - hours[cfg["control"]]["total_gpu_hours"]}
-        # Teacher-vs-teacher is always descriptive in v1. No extra alpha
+                            "gpu_hour_difference_vs_control": hour_difference,
+                            "gpu_hour_difference_vs_ce": hour_difference}
+        # Candidate-vs-candidate is always descriptive in v1. No extra alpha
         # allocation or post-pilot winner selection is concealed here.
         pairwise = {}
         for first, second in itertools.combinations(cfg["kd_arms"], 2):
@@ -377,6 +389,8 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                 "descriptive_95pct_bootstrap_ci": list(map(float, np.quantile(draws, [0.025, 0.975]))),
                 "verdict": "EXPLORATORY_NO_DECISION"}
         result["families"][family] = {"gpu_hours": hours, "contrasts": results,
+                                      "candidate_pairwise_exploratory": pairwise,
+                                      # Kept for readers of existing CE/KD result receipts.
                                       "kd_pairwise_exploratory": pairwise}
     return result
 

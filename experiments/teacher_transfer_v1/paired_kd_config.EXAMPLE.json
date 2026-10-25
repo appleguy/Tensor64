@@ -6,6 +6,10 @@
   "kd_arms": [
     "KD_A"
   ],
+  "paired_identity_fields": [
+    "init_weights_sha256",
+    "training_stream_sha256"
+  ],
   "seeds": [
     1996,
     1997,
