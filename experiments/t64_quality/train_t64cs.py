@@ -739,6 +739,13 @@ def main() -> None:
                     help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
                          "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
     ap.add_argument("--kd-lambda", type=float, default=0.5, help="loss = (1 - lambda) * CE + lambda * KD (with --kd-cache)")
+    ap.add_argument("--kd-exclude-target-id", type=int, default=None,
+                    help="Experimental: keep this labelled student target CE-only; requires --kd-cache "
+                         "and --kd-semantics per-position. Example: 0 for the frozen 8K EOS.")
+    ap.add_argument("--kd-require-projection-policy", type=str, default=None,
+                    help="Fail unless KDCache.meta teacher.projection_policy exactly matches this value")
+    ap.add_argument("--kd-require-projection-sha256", type=str, default=None,
+                    help="Fail unless KDCache.meta teacher.projection_sha256 exactly matches this value")
     ap.add_argument("--rewarm-steps", type=int, default=0,
                     help="Multiply the LR by min(1, (step - resume_step + 1) / N) for the first N steps after a resume (default 0 = off)")
     ap.add_argument("--optimizer", choices=("adamw", "muon", "normuon"), default="adamw")
@@ -825,6 +832,13 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.kd_exclude_target_id is not None and (
+        args.kd_exclude_target_id < 0 or args.kd_cache is None or args.kd_semantics != "per-position"
+        or not args.kd_require_projection_policy or not args.kd_require_projection_sha256
+    ):
+        ap.error("--kd-exclude-target-id requires per-position KD, --kd-cache, and explicit projection policy/SHA pins")
+    if (args.kd_require_projection_policy or args.kd_require_projection_sha256) and args.kd_cache is None:
+        ap.error("--kd-require-projection-* requires --kd-cache")
     try:
         validate_general_view_options(args)
         if args.training_order_file is not None:
@@ -1337,6 +1351,13 @@ def main() -> None:
             raise ValueError("--kd-cache needs a single-process run without --accum-ramp")
         from experiments.t64_quality.kd_loss_v1 import KDCache, kd_term
         kd_cache = KDCache(args.kd_cache, args.batch_size, args.seq_len)
+        pins = kd_cache.meta.get("teacher", {})
+        for key, expected in (
+            ("projection_policy", args.kd_require_projection_policy),
+            ("projection_sha256", args.kd_require_projection_sha256),
+        ):
+            if expected is not None and pins.get(key) != expected:
+                raise ValueError(f"KD cache {key} {pins.get(key)!r} != required {expected!r}")
         if kd_cache.n_micro < (args.steps - start_step) * args.grad_accum:
             raise ValueError("KD cache is shorter than the run")
 
@@ -1428,6 +1449,8 @@ def main() -> None:
                     nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
                     kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
+                    if args.kd_exclude_target_id is not None:
+                        kd_valid = kd_valid & (y != args.kd_exclude_target_id)
                     if args.kd_semantics == "per-position":
                         from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
                         mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, args.kd_lambda)
