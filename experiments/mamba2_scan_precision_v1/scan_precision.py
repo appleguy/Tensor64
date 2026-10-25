@@ -41,12 +41,14 @@ def float_scan(r, c, B, C, heads, P, N, T):
     return y, hmax
 
 
-def scales(c, B, C, hmax, mult):
+def scales(c, B, C, hmax, mult, clip_sigma=None):
     """Per-head scales (oracle-calibrated on the float pass). State full scale = SB*Sc; mult is the float max|state|
     divided by the wanted full scale (0.5 = one bit of headroom, 1 = tight, 2 = saturates where the float state exceeds
     half scale). Sc is floored at the largest |c| of the head so the injection coefficient itself never clips: the
     overlay has no extra shift between B*c and the state, so state scale = SB*Sc is forced."""
     SB = np.abs(B).max(); SC = np.abs(C).max()
+    if clip_sigma:                                          # intervention: B and C full scale at k*rms, outliers saturate
+        SB = min(SB, clip_sigma * np.sqrt(np.mean(B ** 2))); SC = min(SC, clip_sigma * np.sqrt(np.mean(C ** 2)))
     cmax = np.abs(c).max(axis=(0, 2))                       # (H,)
     Sc = np.maximum(np.maximum(hmax / mult, 1e-30) / SB, cmax)
     return SB, SC, Sc, SB * Sc                              # last = full-scale state value per head
@@ -57,9 +59,9 @@ def overlay_step(st, r_q, B_q, c_q):
     return (st * r_q + B_q * c_q + 0x4000) >> 15
 
 
-def fixed_scan(r, c, B, C, hmax, mult, bits, heads, P, N, T):
+def fixed_scan(r, c, B, C, hmax, mult, bits, heads, P, N, T, clip_sigma=None):
     """Emulate the overlay arithmetic exactly (see module docstring); bits < 16 rounds the state to a multiple of 2^(16-bits)."""
-    SB, SC, Sc, rng_h = scales(c, B, C, hmax, mult)
+    SB, SC, Sc, rng_h = scales(c, B, C, hmax, mult, clip_sigma)
     r_q = np.minimum(np.rint(r * Q), Q - 1).astype(np.int64)                         # (T,H)
     c_q = np.clip(np.rint(c / Sc[None, :, None] * 32767), -32768, 32767).astype(np.int64)  # (T,H,P)
     B_q = np.clip(np.rint(B / SB * 32767), -32768, 32767).astype(np.int64)         # (T,N)

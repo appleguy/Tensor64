@@ -58,8 +58,9 @@ def main():
             rec["err"].setdefault("coef_only_m1", []).append([sp.rel_rms(yc[:, h], yf[:, h]) for h in range(H)])
             rec.setdefault("B_peak_over_rms", []).append(float(np.abs(cap["B"]).max() / np.sqrt(np.mean(cap["B"] ** 2))))
             rec.setdefault("C_peak_over_rms", []).append(float(np.abs(cap["C"]).max() / np.sqrt(np.mean(cap["C"] ** 2))))
-            for tag, bits, mult in (("i16_m1", 16, 1.0), ("i16_m0.5", 16, 0.5), ("i16_m0.25", 16, 0.25), ("i8_m1", 8, 1.0)):
-                yx, clips = sp.fixed_scan(r, c, cap["B"], cap["C"], hmax, mult, bits, H, P, N, T)
+            for tag, bits, mult, clip in (("i16_m1", 16, 1.0, None), ("i16_m0.5", 16, 0.5, None), ("i16_m0.25", 16, 0.25, None),
+                                          ("i8_m1", 8, 1.0, None), ("i16_m1_clipBC8", 16, 1.0, 8.0), ("i16_m1_clipBC5", 16, 1.0, 5.0)):
+                yx, clips = sp.fixed_scan(r, c, cap["B"], cap["C"], hmax, mult, bits, H, P, N, T, clip)
                 errs = [sp.rel_rms(yx[:, h], yf[:, h]) for h in range(H)]
                 rec["err"].setdefault(tag, []).append(errs)
         print("window", w, "done", flush=True)
