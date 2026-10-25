@@ -1,5 +1,6 @@
 {
   "assumptions": "Normal random effects; approximate Gaussian conditional document bootstrap; one confirmatory contrast and the frozen .03125/.01875 alpha spending; real analyzer uses an exact crossed nonparametric bootstrap.",
+  "config_sha256": "89cc1433fa647f9846abce2d05bf227f725f7ab396dae061f939f96bcd5c15cd",
   "null_at_min_gain": {
     "bootstrap_draws_per_trial": 400,
     "preregistered_min_gain_bpb": 0.01,

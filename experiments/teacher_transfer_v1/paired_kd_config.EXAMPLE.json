@@ -45,5 +45,9 @@
       "arm": "KD_A",
       "alpha_weight": 1
     }
-  ]
+  ],
+  "student_arch_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "student_tokenizer_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "optimizer_schedule_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "scorer_policy_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 }

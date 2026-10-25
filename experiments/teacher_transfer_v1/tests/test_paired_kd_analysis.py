@@ -17,6 +17,10 @@ def config():
         "trial_id": "SYNTHETIC_UNIT_TEST_ONLY",
         "score_panel_sha256": "a" * 64,
         "train_manifest_sha256": "b" * 64,
+        "student_arch_sha256": "c" * 64,
+        "student_tokenizer_sha256": "d" * 64,
+        "optimizer_schedule_sha256": "e" * 64,
+        "scorer_policy_sha256": "f" * 64,
         "control": "CE",
         "kd_arms": ["KD"],
         "seeds": [1996, 1997, 2027, 2028, 2029, 2030, 2031, 2032],
@@ -43,6 +47,11 @@ def synthetic(cfg, count=5, gain=0.03, seed_noise=0.0, doc_noise=0.0):
                          "bytes": 100 + i, "bpb": 1.2 - (effect + by_doc[i] if arm == "KD" else 0)}
                         for i in range(40)]
                 rows.append({"family": family, "seed": seed, "arm": arm,
+                             **{field: cfg[field] for field in (
+                                 "student_arch_sha256", "student_tokenizer_sha256",
+                                 "optimizer_schedule_sha256", "scorer_policy_sha256")},
+                             "init_weights_sha256": hashlib.sha256(f"init/{family}/{seed}".encode()).hexdigest(),
+                             "training_stream_sha256": hashlib.sha256(f"stream/{family}/{seed}".encode()).hexdigest(),
                              "train_steps": 100 if family == "equal_step" else (120 if arm == "CE" else 90),
                              "train_gpu_hours": (1.0 if family == "equal_step" else
                                                  2.0 if arm == "CE" else 1.0),
@@ -219,3 +228,54 @@ def test_domain_specific_paired_gains_do_not_change_primary_verdict():
         v["original_utf8_bytes"] for v in by.values())
     assert weighted == pytest.approx(contrast["mean_gain_bpb"])
     assert canonical_bytes(analyze(cfg, raw)) == canonical_bytes(out)
+
+
+
+@pytest.mark.parametrize("field", [
+    "init_weights_sha256", "training_stream_sha256",
+    "student_arch_sha256", "student_tokenizer_sha256",
+    "optimizer_schedule_sha256", "scorer_policy_sha256",
+])
+def test_frozen_paired_identity_fail_closed(field):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    kd = next(r for r in raw["runs"] if r["arm"] == "KD" and r["family"] == "equal_step")
+    kd[field] = hashlib.sha256(f"wrong/{field}".encode()).hexdigest()
+    with pytest.raises(ValueError, match=field):
+        analyze(cfg, raw)
+
+
+def test_missing_or_malformed_pair_hash_fails():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    row = raw["runs"][0]
+    del row["init_weights_sha256"]
+    with pytest.raises(ValueError, match="init_weights_sha256"):
+        analyze(cfg, raw)
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["training_stream_sha256"] = "not-a-sha"
+    with pytest.raises(ValueError, match="training_stream_sha256"):
+        analyze(cfg, raw)
+
+
+
+def test_power_cli_pins_config_and_refuses_overwrite(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    cfg = config()
+    conf = tmp_path / "frozen.json"
+    dest = tmp_path / "power.json"
+    conf.write_text(json.dumps(cfg))
+    digest = hashlib.sha256(canonical_bytes(cfg)).hexdigest()
+    runner = Path(__file__).resolve().parents[1] / "paired_kd_power.py"
+    command = [sys.executable, str(runner), "--config", str(conf),
+               "--expected-config-sha256", digest,
+               "--output", str(dest), "--trials", "100", "--bootstrap-draws", "100"]
+    first = subprocess.run(command, capture_output=True, text=True, check=True)
+    assert "power scenarios" in first.stdout
+    assert json.loads(dest.read_text())["config_sha256"] == digest
+    repeated = subprocess.run(command, capture_output=True, text=True)
+    assert repeated.returncode != 0
+    assert "output already exists" in repeated.stderr

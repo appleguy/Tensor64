@@ -7,12 +7,13 @@ Shared document effects persist across training seeds; seeds are paired.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 
-from paired_kd_analysis import load_frozen, paired_permutation
+from paired_kd_analysis import canonical_bytes, load_frozen
 
 
 def _signflip_p_batch(seeds: np.ndarray, threshold: float) -> np.ndarray:
@@ -106,6 +107,7 @@ def main() -> None:
          "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
     ]
     all_results = {"status": "SYNTHETIC_SENSITIVITY_NOT_MEASURED_POWER",
+                   "config_sha256": hashlib.sha256(canonical_bytes(cfg)).hexdigest(),
                    "assumptions": "Normal random effects; approximate Gaussian conditional document bootstrap; "
                                   "one confirmatory contrast and the frozen .03125/.01875 alpha spending; "
                                   "real analyzer uses an exact crossed nonparametric bootstrap.",
@@ -118,7 +120,12 @@ def main() -> None:
                     boot_draws=args.bootstrap_draws, rng_seed=int(cfg["bootstrap_seed"])+599,
                     gains=(float(cfg["min_gain_bpb"]),), doc_counts=(1024,))
     all_results["null_at_min_gain"] = null
-    args.output.write_text(json.dumps(all_results, indent=2, sort_keys=True) + "\n")
+    if args.output.resolve() == args.config.resolve():
+        p.error("output must differ from the frozen configuration")
+    if args.output.exists():
+        p.error("output already exists; refusing to overwrite a power receipt")
+    with args.output.open("x", encoding="utf8") as f:
+        f.write(json.dumps(all_results, indent=2, sort_keys=True, allow_nan=False) + "\n")
     print(f"power scenarios and null written: {args.output}")
     for scenario in all_results["scenarios"]:
         print(scenario["scenario"]["name"])

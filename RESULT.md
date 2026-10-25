@@ -73,4 +73,12 @@
 - Full teacher-transfer suite `--collect-only` remains **blocked by 14 existing dependency/import errors**, including the local Python environment missing PyTorch, not observed failures in the new CPU analysis.
 - No real held-out CE/KD scores, independent v3 confirmation panel or 3/5/8-seed scorer authorization exists in this task; no hardware or GPU work attempted.
 
+## Follow-up: paired-run receipt identity and power provenance (turn 5)
+
+- Every analysis now **requires frozen SHA256s** for the student architecture, student tokenizer, optimizer schedule and exact scorer policy in both the preregistration and every arm/seed receipt. Every KD arm must match CE **within its family and seed** on initial-student weights and training-stream identity; absence or drift fails closed. These validate supplied receipt consistency only; external audit must verify that the trainer actually loaded the assets.
+- The sensitivity power JSON is regenerated from the updated illustrative config and embeds that config's canonical SHA256; the CPU simulator refuses to overwrite a previous receipt or its config. Simulation statistics did not change (least-favorable gain=0.010 false declaration 4.76% over 5,000 synthetic trials).
+- **Selected CPU suite: 32 passed in 6.33 s**, comprising **18 new paired-analysis tests** and 14 existing CPU-only tests; Python compile and git diff checks pass, all existing tests unchanged.
+- **Whole teacher-transfer collection: exit 2 / 14 existing environment and import errors**, including unavailable PyTorch in available local Python. No dependency installs, downloads, GPU training, console work or canonical checkout edits.
+- Remaining before confirmation: real independent/disjoint held-out test set and exact-once score receipts, extension or replacement of older two-seed scorer, frozen trainer provenance pinned independently of reported hashes, cache/GPU-hour measurements, behavior and physical N64 gates, t64-codesign integration.
+
 STATUS: CONTINUE

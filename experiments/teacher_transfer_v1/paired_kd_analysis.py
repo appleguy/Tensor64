@@ -29,13 +29,24 @@ def load_frozen(path: Path, expected_sha: str) -> dict:
     return cfg
 
 
+def _validate_sha(value: object, field: str) -> None:
+    if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+        raise ValueError(f"{field}: expected lowercase SHA256 hex")
+
+
 def validate_config(cfg: dict) -> None:
     required = ("trial_id", "score_panel_sha256", "train_manifest_sha256",
+                "student_arch_sha256", "student_tokenizer_sha256",
+                "optimizer_schedule_sha256", "scorer_policy_sha256",
                 "control", "kd_arms", "seeds", "min_gain_bpb",
                 "bootstrap_seed", "bootstrap_draws", "families", "looks",
                 "confirmatory_contrasts")
     if any(k not in cfg for k in required):
         raise ValueError(f"config missing keys: {sorted(set(required) - set(cfg))}")
+    for field in ("score_panel_sha256", "train_manifest_sha256",
+                  "student_arch_sha256", "student_tokenizer_sha256",
+                  "optimizer_schedule_sha256", "scorer_policy_sha256"):
+        _validate_sha(cfg[field], field)
     if not isinstance(cfg["seeds"], list) or len(set(cfg["seeds"])) != len(cfg["seeds"]):
         raise ValueError("ordered seeds must be unique")
     if len(cfg["seeds"]) < 8 or not all(type(s) is int for s in cfg["seeds"]):
@@ -86,6 +97,13 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
             raise ValueError(f"unregistered run {key}")
         for name in ("train_gpu_hours", "eval_gpu_hours", "other_gpu_hours", "cache_gpu_hours"):
             _finite_nonnegative(row[name], name)
+        for field in ("student_arch_sha256", "student_tokenizer_sha256",
+                      "optimizer_schedule_sha256", "scorer_policy_sha256"):
+            _validate_sha(row.get(field), field)
+            if row[field] != cfg[field]:
+                raise ValueError(f"{field} differs from frozen trial configuration")
+        for field in ("init_weights_sha256", "training_stream_sha256"):
+            _validate_sha(row.get(field), field)
         if not isinstance(row["train_steps"], int) or row["train_steps"] <= 0:
             raise ValueError("positive integer training steps required")
         if row["cache_gpu_hours"] > 0 and not row.get("cache_id"):
@@ -103,7 +121,13 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
         raise ValueError("observed seeds must be EXACT preregistered 3/5/8 prefix")
     for family in cfg["families"]:
         for seed in seeds:
-            control_steps = index[family, cfg["control"], seed]["train_steps"]
+            ce = index[family, cfg["control"], seed]
+            for arm in cfg["kd_arms"]:
+                kd = index[family, arm, seed]
+                for field in ("init_weights_sha256", "training_stream_sha256"):
+                    if kd[field] != ce[field]:
+                        raise ValueError(f"paired seed {seed}, family {family}, arm {arm}: {field} differs from CE")
+            control_steps = ce["train_steps"]
             if family == "equal_step" and any(index[family, a, seed]["train_steps"] != control_steps for a in arms):
                 raise ValueError("equal_step family has unmatched train_steps")
     # Never truncate fractional/string byte counts: BPB depends on exact
