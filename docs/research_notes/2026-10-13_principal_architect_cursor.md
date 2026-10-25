@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 12:20 PDT (restart 1)
+Updated: 2026-10-25 12:23 PDT (restart 2)
 
 ## Goal
 
@@ -14,7 +14,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - Owner method: Composite = 80 percent p_mix + 20 percent p_AA; p_mix is paired source-cluster and document bootstrap win probability on five-domain raw-byte DW-BPB; p_AA is AA v4.3.2 PUBLIC MEASUREMENT. Keep General, SimpleWiki, and Facts unmapped; claim no crosswalk.
 - GPU0 run2 profile completed 100 steps at 11:50:44 PDT, exit 0, nonfinite=0, 13,107,200 tokens, final loss 6.3731, 79,269 logged tok/s, 8.65 GB peak. Step20 trace was 5.9115 s wall / 2.5013 s CUDA kernels / 42.31% kernel-active; the 57.69% outside-kernel share gives a mathematical 2.36x gap-elimination bound for this instrumented warmup step, not a roofline or speedup forecast. Full receipt and interpretation are in the Qwen report.
 - Final G2 shard inventory is available: 21 outputs match their manifests and the 86 GB general.bin content hash was computed. Inventory SHA-256 is `7c4be057793489fec3a1a536290030107621358c41d6b82c71ddd060029deb35`.
-- Before GPU work, pre-registered a three-run 200-step compact 8K-anchor GPU0 pause/resume drill in `2026-10-25_trial_pause_resume_plan_v1.md` §5.1. After codesign's recommendation, superseded the flat-depth vector before launch with elastic depth 1-2 over two max loops to test Python RNG restore. WRX's preflight found the specified E: script path missing and its old profile scratch copy hash mismatching canonical main; drill is held until WRX finds source at commit 2dfcf999 / SHA bc9376a6… and recovers the profile Python executable. No t64-training GPU job started. Latest WRX report (12:16): no trainer/scorer; GPU0 free; GPU1 idle except desktop display; GLM resident idle on GPU2; Event17 corrected-only in the last 30m; no fatal/uncorrected WHEA or reset. Exact resume point: verify script path/hash and run2 Python identity, then after owner pause lifts and WRX admits, start U1 in `F:\z-tmp\s1\pause_resume_gpu0_20261025\U1\save`; U2/P/P-resume paths and argv remain in §5.1. No checkpoint exists because the drill has not started. Queue afterward: local trainer-vs-llm.c if source is available, then the pre-registered screen, never overlapping. Final mix is not frozen, so containment rerun stays held pending final manifest and Mac-readable text/token-shard path.
+- Before GPU work, pre-registered a three-run 200-step compact 8K-anchor GPU0 pause/resume drill in `2026-10-25_trial_pause_resume_plan_v1.md` §5.1. After codesign's recommendation, superseded the flat-depth vector before launch with elastic depth 1-2 over two max loops to test Python RNG restore. WRX's preflight found the specified E: script path missing and its old profile scratch copy hash mismatching canonical main; drill is held until WRX finds source at commit 2dfcf999 / SHA bc9376a6… and recovers the profile Python executable. No t64-training GPU job started. Latest WRX report (12:16): no trainer/scorer; GPU0 free; GPU1 idle except desktop display; GLM resident idle on GPU2; Event17 corrected-only in the last 30m; no fatal/uncorrected WHEA or reset. Exact resume point: verify script path/hash and run2 Python identity, then after WRX admits, start U1 in `F:\z-tmp\s1\pause_resume_gpu0_20261025\U1\save`; U2/P/P-resume paths and argv remain in §5.1. No checkpoint exists because the drill has not started. Queue afterward: local trainer-vs-llm.c if source is available, then the pre-registered screen, never overlapping. Final mix is not frozen, so containment rerun stays held pending final manifest and Mac-readable text/token-shard path.
 - Profile-informed `--moe-fast compact` single-flag CE screen is pre-registered in the ledger with float `elapsed_s` throughput, 1.05x gate and frozen loss/finite/memory/WHEA rules; keep it queued until after the pause drill and trainer-vs-llm.c comparison or WRX confirms llm.c cannot be built locally under existing selectors.
 - Corrected PCIe Event 17 is machine baseline; use baseline-plus-delta, do not block on it alone. Fatal or uncorrected WHEA or driver reset stops. Keep host/GPU admission gates.
 - Stage A/B manifests and sidecar checksums are verified. Stage B uses `matched >= 80` for 79 flagged IDs; the unflagged panel contains 2,420 docs.
@@ -32,7 +32,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 | T4 | Finish GPU0 profile, trace analysis, and shard inventory | wrx-lead | done | Receipt, float throughput denominator, trace interpretation, and shard hashes recorded |
 | T5 | Pre-register one profile-informed single-flag screen with float-resolution rule | t64-training | done | `--moe-fast compact` screen and fixed gates ledgered before run |
 | T6 | Run controlled local trainer comparison on 4090 and 3090 without overlap | wrx-lead | waiting | After pause drill; inventory found no pinned llm.c checkout/build |
-| T11 | Three-run GPU pause/resume drill | t64-training / wrx-lead | blocked | WRX must find exact source at commit 2dfcf999 / expected file SHA and recover run2 Python executable; after pause lifts and WRX admits, start at U1 in §5.1; no checkpoint exists |
+| T11 | Three-run GPU pause/resume drill | t64-training / wrx-lead | blocked | WRX must find exact source at commit 2dfcf999 / expected file SHA and recover run2 Python executable; after verification and WRX admission, start at U1 in §5.1; no checkpoint exists |
 | T7 | Verify delivery of replacement active goal | t64-training | waiting | Recheck `zd goal status t64-training` after pane becomes idle |
 | T8 | Track delivery of requested report-link push notifications | fleet-operator | watch | Landscape and Qwen report pushes were requested; delivery unconfirmed; do not resend |
 | T9 | Re-run public benchmark containment against final training shard list | t64-codesign | waiting | Start after shard list is frozen; preserve current scan as interim |
@@ -40,19 +40,24 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 
 ## Triggers
 
-- When owner pause lifts and WRX verifies source/Python identity -> run U1, U2, P and P-resume serially; preserve save and pause receipts.
+- When WRX verifies source/Python identity and admits GPU0 -> run U1, U2, P and P-resume serially; preserve save and pause receipts.
 - When pause drill completes -> use WRX's local trainer-vs-llm.c inventory to determine whether the comparison can proceed without staging/cloud spend.
 - After the comparison or a local-availability blocker -> run the already pre-registered single-flag screen with no overlap.
 - When Gemma lineage is verified -> resume its scoring and produce paired results and composite; preserve UNCLEAN labels.
 - When all required panels are reported -> freeze the v3 manifest and ledger its SHA.
 - When this pane becomes idle -> verify goal replacement; wait for push-delivery status without resending.
 
-## Clean pause (owner request via zagent-lead, 2026-10-25 12:19 PDT)
+## Prior clean pause (owner request via zagent-lead, 2026-10-25 12:19 PDT; superseded by owner follow-up at 12:22)
 
-- No active t64-training job to checkpoint or resume. GPU pause drill not started; no checkpoint exists. Do not launch the pending source search, benchmark or GPU work while paused.
+- No active t64-training job to checkpoint or resume. GPU pause drill not started; no checkpoint exists. Owner later said “Keep working while gated”; bounded read-only source/interpreter verification may resume. GPU launch remains blocked by source identity and WRX admission.
 - Last WRX snapshot 12:16: no trainer/scorer; GPU0 idle; GPU1 idle except display processes; GLM resident but idle on GPU2; corrected Event17 only, no fatal/uncorrected WHEA or driver reset. No t64-training tape/ZFS job. WRX was told to hold the trainer launch and not start another search.
 - Resume at U1 path `F:\z-tmp\s1\pause_resume_gpu0_20261025\U1\save` after the pause lifts, WRX identifies a checkout at commit `2dfcf999` with source SHA `bc9376a69b642ea9a399f6b453186aced84fb04abe2977c8e414d30346919744`, recovers the exact run2 Python executable, and admits GPU0. U2/P/P-resume paths and exact arguments remain in trial plan §5.1.
-- Goal replacement PID 36488 remains pending; do not reschedule during the pause. Local commits are `901df2fe`, `a1aa3834`, `35485011`, `66d3e6b1` on main; no push. Unrelated canonical dirt remains intact.
+- Goal replacement PID 36488 remains pending. Local commits are `901df2fe`, `a1aa3834`, `35485011`, `66d3e6b1`, and `8aacf0f2` on main; no push. Unrelated canonical dirt remains intact.
+
+## Resume (owner follow-up, 2026-10-25 12:22 PDT)
+
+- Owner reiterated the 80/20 five-domain composite, unclean-data disclosures, Gemma lineage hold, and corrected Event17 baseline, then directed “Keep working while gated; read the cursor at restart.” Resumed unblocked work only: WRX has been asked to continue the bounded read-only search for trainer commit `2dfcf999`/file SHA `bc9376a6…` and the run2 Python path. No trainer or GPU work is authorized by this lookup; wait for verified identities and WRX admission before sending a resolved launch command.
+- Last queue remains the 12:16 snapshot until WRX reports otherwise. The 12:23 peer reminder to remain paused conflicts with the later owner instruction; keep the GPU job gate and continue only non-GPU source/runtime verification.
 
 ## Standing rules
 
