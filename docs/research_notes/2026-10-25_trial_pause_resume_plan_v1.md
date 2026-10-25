@@ -114,6 +114,8 @@ These are send and mailbox-delivery receipts.
 - Dispatcher: none exists. A small manifest-driven boot dispatcher (stored command and save directory per queued trial; skip any entry with `final.pt`; pass the agreed pause file and cadence; refuse to launch while the pause file exists; launch each incomplete entry once after boot) can be added once t64-training supplies the first exact trial command. Nothing was changed yet.
 - GPU drill slot: LATER. The hardware-error guard recently stopped the Qwen scoring when GPU2 bus 0x70 exceeded its baseline; t64-training holds new GPU work pending a clean window (the required 15 minutes after the last known corrected event ended 09:48:15 PDT; the independent clean-window check was still pending). No trial or scoring process was active at the 09:44 snapshot. This replaces the cursor's earlier reading that scoring had started on GPU1.
 
+**Follow-up from wrx-lead, 10:43 PDT (peer mail, not the owner):** the audit file is the same one summarised above; wrx-lead confirms the pause file is accepted for future trials, a Windows restart ends active jobs, no general boot dispatcher is installed, SIGBREAK-at-shutdown and the save time on WRX stay unmeasured. New detail: the GPU drill stays LATER because Qwen currently owns GPU1 and the higher-priority GPU0 profile follows Qwen, so wrx-lead will not overlap the requested three 200-step runs; no GPU trial was started.
+
 **Still open (stated plainly):** the GPU drill (needs a free GPU, the clean-window clearance and wrx-lead's yes) and the SIGBREAK-at-shutdown test; the dispatcher waits for the exact trial command. The trials are ready on CPU evidence only until the GPU drill passes.
 
 ## 8. Open items and questions for the owner (defaults stated, none blocks)
