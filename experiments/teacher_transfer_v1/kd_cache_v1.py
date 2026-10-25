@@ -26,6 +26,10 @@ from subset_exact_scorer import SubsetMap, build_map  # noqa: E402
 from tt_common import load_tokenizer, sha256_file  # noqa: E402
 
 
+# Policy choice to freeze with the cache manifest; placeholder until the floor is calibrated.
+DEFAULT_MASS_FLOOR = 1e-3
+
+
 class Tables:
     """Vectorised SubsetMap: counts[s] teacher tokens per student id, flat/offs expansion table, slice <-> student ids."""
 
@@ -90,9 +94,10 @@ def build_projection(m: SubsetMap, teacher_json, student_json, logits_dim: int) 
 
 @torch.no_grad()
 def teacher_topk(model, tab: Tables, windows: list[np.ndarray], bos_id: int, k: int, proj: np.ndarray, student_vocab: int,
-                 device="cpu", stats: dict | None = None):
+                 device="cpu", stats: dict | None = None, *, mass_floor: float = DEFAULT_MASS_FLOOR):
     """windows: list of student-id arrays. Returns list of (topi uint16 [n,k], topl float16 [n,k], tail float16 [n], valid bool [n]).
-    topl are log-probs of the projected, renormalised target (so exp(topl).sum() + tail == 1)."""
+    topl are log-probs of the projected, renormalised target (so exp(topl).sum() + tail == 1) for usable positions.
+    Positions with projectable mass below mass_floor are invalidated instead of treated as confident labels."""
     exp = [tab.expand(w.astype(np.int64)) for w in windows]
     tmax = max(len(t) for t, _ in exp)
     ids = torch.full((len(windows), 1 + tmax), bos_id, dtype=torch.long)
@@ -112,19 +117,36 @@ def teacher_topk(model, tab: Tables, windows: list[np.ndarray], bos_id: int, k: 
         tgt = tgt / mass.clamp_min(1e-12)[:, None]
         kk = min(k, student_vocab)
         top = torch.topk(tgt, kk, dim=-1)
-        valid = torch.from_numpy(tab.counts[w] > 0).to(device)
+        has_student = torch.from_numpy(tab.counts[w] > 0).to(device)
+        low_mass = (mass < mass_floor) | (mass == 0)
+        valid = has_student & ~low_mass
         topl = torch.log(top.values.clamp_min(1e-30))
         tail = (1.0 - top.values.sum(-1)).clamp_min(0.0)
         topi = top.indices
         if stats is not None:
-            vm = valid
-            stats["pos"] = stats.get("pos", 0) + int(vm.sum())
-            stats["mass_in_proj_sum"] = stats.get("mass_in_proj_sum", 0.0) + float(mass[vm].sum())
-            stats["topk_mass_sum"] = stats.get("topk_mass_sum", 0.0) + float((1 - tail)[vm].sum())
-            stats.setdefault("topk_mass_samples", []).extend((1 - tail)[vm][::16].cpu().tolist())
+            stats.setdefault("mass_floor", mass_floor)
+            stats["pos"] = stats.get("pos", 0) + int(has_student.sum())
+            stats["dropped_no_student_count"] = stats.get("dropped_no_student_count", 0) + int((~has_student).sum())
+            stats["dropped_low_mass"] = stats.get("dropped_low_mass", 0) + int((has_student & low_mass).sum())
+            stats["kept"] = stats.get("kept", 0) + int(valid.sum())
+            stats["mass_in_proj_sum"] = stats.get("mass_in_proj_sum", 0.0) + float(mass[has_student].sum())
+            stats.setdefault("mass_in_proj_samples", []).extend(mass[has_student][::16].cpu().tolist())
+            stats["topk_mass_sum"] = stats.get("topk_mass_sum", 0.0) + float((1 - tail)[valid].sum())
+            stats.setdefault("topk_mass_samples", []).extend((1 - tail)[valid][::16].cpu().tolist())
         out.append((topi.cpu().numpy().astype(np.uint16), topl.clamp(min=-1e4).half().cpu().numpy(),
                     tail.half().cpu().numpy(), valid.cpu().numpy()))
     return out
+
+
+def mass_summary(stats: dict) -> dict:
+    """Summarize sampled projectable mass values for the cache manifest."""
+    samples = stats.get("mass_in_proj_samples", [])
+    return {
+        "mass_in_proj_p01": float(np.percentile(samples, 1)) if samples else None,
+        "mass_in_proj_p05": float(np.percentile(samples, 5)) if samples else None,
+        "mass_in_proj_p50": float(np.percentile(samples, 50)) if samples else None,
+        "mass_in_proj_min": float(np.min(samples)) if samples else None,
+    }
 
 
 def main() -> None:
@@ -187,7 +209,11 @@ def main() -> None:
             "projection_coverage": float((proj >= 0).mean()), "trainer_commit": a.trainer_commit, "dtype": a.dtype,
             "record_meta": json.loads((a.record / "record_meta.json").read_text()) if (a.record / "record_meta.json").exists() else None,
             "mean_mass_in_proj": stats.get("mass_in_proj_sum", 0.0) / max(stats.get("pos", 0), 1),
-            "mean_topk_mass": stats.get("topk_mass_sum", 0.0) / max(stats.get("pos", 0), 1),
+            "dropped_no_student_count": stats.get("dropped_no_student_count", 0),
+            "dropped_low_mass": stats.get("dropped_low_mass", 0), "kept": stats.get("kept", 0),
+            **mass_summary(stats),
+            "mass_floor": stats.get("mass_floor", DEFAULT_MASS_FLOOR),
+            "mean_topk_mass": stats.get("topk_mass_sum", 0.0) / max(stats.get("kept", 0), 1),
             "median_topk_mass": float(np.median(stats["topk_mass_samples"])) if stats.get("topk_mass_samples") else None}
     (a.out / "meta.json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta, indent=1))
