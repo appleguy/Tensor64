@@ -247,6 +247,22 @@ def analyze(cfg: dict, data: dict) -> dict:
             rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(f"{family}/{arm}/{n}".encode()).hexdigest()[:8], 16)
             boot = nested_bootstrap(diff, weights, domains, int(cfg["bootstrap_draws"]), rng_seed)
             interval = [float(x) for x in np.quantile(boot, [0.025, 0.975])]
+            by_domain = {}
+            for domain in sorted(set(domains)):
+                ix = np.asarray([j for j, label in enumerate(domains) if label == domain], dtype=int)
+                seed_domain = diff[:, ix] @ weights[ix] / weights[ix].sum()
+                tag = f"{family}/{arm}/{n}/domain/{domain}"
+                domain_rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(tag.encode()).hexdigest()[:8], 16)
+                dom_boot = nested_bootstrap(diff[:, ix], weights[ix], [domain] * len(ix),
+                                            int(cfg["bootstrap_draws"]), domain_rng_seed)
+                by_domain[domain] = {
+                    "documents": int(len(ix)),
+                    "original_utf8_bytes": int(weights[ix].sum()),
+                    "mean_gain_bpb": float(seed_domain.mean()),
+                    "seed_gains_bpb": list(map(float, seed_domain)),
+                    "descriptive_95pct_bootstrap_ci": list(map(float, np.quantile(dom_boot, [0.025, 0.975]))),
+                    "verdict": "DESCRIPTIVE_NO_DECISION",
+                }
             alpha_weight = lookup.get((family, arm))
             alpha = current["alpha"] * alpha_weight if alpha_weight is not None else 0.0
             p = paired_permutation(seed_gains, cfg["min_gain_bpb"])
@@ -255,6 +271,7 @@ def analyze(cfg: dict, data: dict) -> dict:
             pass_now = bool(alpha > 0 and p <= alpha and lower > cfg["min_gain_bpb"])
             results[arm] = {"mean_gain_bpb": mean, "seed_gains_bpb": list(map(float, seed_gains)),
                             "descriptive_95pct_bootstrap_ci": interval,
+                            "by_domain_descriptive": by_domain,
                             "permutation_p_vs_min_gain": p,
                             "alpha_allocated": alpha, "one_sided_lower_bound": lower,
                             "verdict": ("PASS_STATISTICAL_ONLY" if pass_now else
@@ -294,9 +311,16 @@ def main() -> None:
     ap.add_argument("--scores", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
+    if args.output.resolve() in (args.config.resolve(), args.scores.resolve()):
+        ap.error("output must differ from the frozen configuration and score inputs")
+    if args.output.exists():
+        ap.error("output already exists; refusing to overwrite a prior unblinded analysis")
     cfg = load_frozen(args.config, args.expected_config_sha256)
     result = analyze(cfg, json.loads(args.scores.read_text()))
-    args.output.write_text(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    # 'x' is create-only; fail instead of replacing another result from an
+    # earlier preregistered look or accidentally destroying provenance.
+    with args.output.open("x", encoding="utf8") as handle:
+        handle.write(json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n")
     print(f"wrote {args.output}, seeds={result['seeds']}")
 
 

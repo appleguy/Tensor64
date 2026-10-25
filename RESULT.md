@@ -65,4 +65,12 @@
 - **Selected CPU suite: 23 passed in 3.51 s** (includes existing `test_marginalization_fixture.py`); `py_compile` succeeded. Full teacher-transfer suite collection still exits 2 with 14 dependency/import errors (missing host `torch`, existing unrelated adapter import). Existing tests remain unchanged.
 - No real CE/KD data, teacher/GPU/WRX run, N64 access, download, canonical checkout change, branch, or push.
 
+## Follow-up hardening (turn 4)
+
+- Added descriptive **per-domain CE-minus-KD estimates**, paired-seed gains, original-byte totals and crossed-bootstrap 95% intervals. Synthetic fixture shows an assistant-domain regression even when the pooled result improves. These domain intervals have no confirmation alpha and cannot independently declare wins.
+- Analyzer CLI now refuses to overwrite existing results or to write over its immutable frozen config or score input. The same test proves old config SHA enforcement still rejects changed config when writing to a fresh output path.
+- Selected CPU regressions: **24 passed in 7.69 seconds** (10 new paired-analysis tests); all three new Python files pass `py_compile`; repository worktree tests left unchanged.
+- Full teacher-transfer suite `--collect-only` remains **blocked by 14 existing dependency/import errors**, including the local Python environment missing PyTorch, not observed failures in the new CPU analysis.
+- No real held-out CE/KD scores, independent v3 confirmation panel or 3/5/8-seed scorer authorization exists in this task; no hardware or GPU work attempted.
+
 STATUS: CONTINUE

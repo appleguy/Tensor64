@@ -172,9 +172,18 @@ def test_cli_roundtrip_and_external_hash_refusal(tmp_path):
     assert "seeds=" in proc.stdout
     data = json.loads(out_path.read_text())
     assert data["look"] == 3
+    repeat = subprocess.run(argv, capture_output=True, text=True)
+    assert repeat.returncode != 0
+    assert "output already exists" in repeat.stderr
+    redirect = argv[:-1] + [str(config_path)]
+    blocked = subprocess.run(redirect, capture_output=True, text=True)
+    assert blocked.returncode != 0
+    assert "output must differ" in blocked.stderr
+    assert json.loads(config_path.read_text()) == cfg
     cfg["min_gain_bpb"] += .001
     config_path.write_text(json.dumps(cfg))
-    refusal = subprocess.run(argv, capture_output=True, text=True)
+    refusal = subprocess.run(argv[:-1] + [str(tmp_path / "new-output.json")],
+                            capture_output=True, text=True)
     assert refusal.returncode != 0
     assert "CONFIG HASH MISMATCH" in refusal.stderr
 
@@ -185,3 +194,28 @@ def test_fractional_original_byte_count_refused():
     raw["runs"][0]["documents"][0]["bytes"] = 100.5
     with pytest.raises(ValueError, match="positive integers"):
         analyze(cfg, raw)
+
+
+def test_domain_specific_paired_gains_do_not_change_primary_verdict():
+    cfg = config()
+    raw = synthetic(cfg, count=5, gain=0.03)
+    for row in raw["runs"]:
+        if row["arm"] == "KD":
+            for doc in row["documents"]:
+                # Factual docs benefit; assistant docs regress. The pooled
+                # treatment remains a weighted document-and-seed average.
+                if doc["domain"] == "assistant":
+                    doc["bpb"] += 0.05
+                else:
+                    doc["bpb"] -= 0.01
+    out = analyze(cfg, raw)
+    contrast = out["families"]["equal_step"]["contrasts"]["KD"]
+    by = contrast["by_domain_descriptive"]
+    assert by["assistant"]["mean_gain_bpb"] == pytest.approx(-0.02)
+    assert by["factual"]["mean_gain_bpb"] == pytest.approx(0.04)
+    assert by["assistant"]["documents"] == by["factual"]["documents"] == 20
+    assert all(r["verdict"] == "DESCRIPTIVE_NO_DECISION" for r in by.values())
+    weighted = sum(v["mean_gain_bpb"] * v["original_utf8_bytes"] for v in by.values()) / sum(
+        v["original_utf8_bytes"] for v in by.values())
+    assert weighted == pytest.approx(contrast["mean_gain_bpb"])
+    assert canonical_bytes(analyze(cfg, raw)) == canonical_bytes(out)
