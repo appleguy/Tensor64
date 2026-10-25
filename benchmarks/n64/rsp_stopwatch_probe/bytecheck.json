@@ -1,0 +1,61 @@
+baseline: rsp_stopwatch_baseline.S, 5839 source bytes
+early: rsp_stopwatch_early.S, 5780 source bytes
+hoist: rsp_stopwatch_hoist.S, 5839 source bytes
+empty: rsp_stopwatch_empty.S, 3 source instructions
+    [RSP] rsp_stopwatch_baseline.S
+      text       data        bss      total filename
+      1048          8          0       1056 obj/rsp_stopwatch_baseline.elf
+    [RSP] rsp_stopwatch_early.S
+      text       data        bss      total filename
+      1048          8          0       1056 obj/rsp_stopwatch_early.elf
+    [RSP] rsp_stopwatch_hoist.S
+      text       data        bss      total filename
+      1048          8          0       1056 obj/rsp_stopwatch_hoist.elf
+    [RSP] rsp_stopwatch_empty.S
+      text       data        bss      total filename
+       184          8          0        192 obj/rsp_stopwatch_empty.elf
+{
+  "evidence": "ASSEMBLED-HOST-NO-GUEST-PROOF",
+  "variants": [
+    {
+      "name": "baseline",
+      "sha256_elf": "c65782d3e62155d042704f43edc6eeca35cf93b63b3fe2afbde4cc94f8e6aede",
+      "imem_bytes": 1048,
+      "backedge_pc": "0x3f8",
+      "backedge_target_pc": "0x98",
+      "body_instruction_words": 218,
+      "instruction_words": 262,
+      "instruction_word_multiset_equals_baseline": true
+    },
+    {
+      "name": "early",
+      "sha256_elf": "0640cabadca0fb707a0ddfad7b2129d887375fe192af114f3366c84b47a9e736",
+      "imem_bytes": 1048,
+      "backedge_pc": "0x3f8",
+      "backedge_target_pc": "0x98",
+      "body_instruction_words": 218,
+      "instruction_words": 262,
+      "instruction_word_multiset_equals_baseline": true
+    },
+    {
+      "name": "hoist",
+      "sha256_elf": "c100915aefe8eb4b0554d6c8f62188e94760562946102bdbd98512d2c57d4f4a",
+      "imem_bytes": 1048,
+      "backedge_pc": "0x3f8",
+      "backedge_target_pc": "0x98",
+      "body_instruction_words": 218,
+      "instruction_words": 262,
+      "instruction_word_multiset_equals_baseline": true
+    },
+    {
+      "name": "empty",
+      "sha256_elf": "9c7c54c322eb7e1bbec693dc7e42f3f1cd111701cbe30a2b8a51a8a24b8165b5",
+      "imem_bytes": 184,
+      "backedge_pc": "0x9c",
+      "backedge_target_pc": "0x98",
+      "body_instruction_words": 3,
+      "instruction_words": 46,
+      "instruction_word_multiset_equals_baseline": false
+    }
+  ]
+}

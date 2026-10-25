@@ -1,0 +1,140 @@
+{
+  "evidence": "ARES-EMU-v148; never MEASURED-PHYS",
+  "samples": 81,
+  "errors": 0,
+  "medians_cpu_count_ticks": {
+    "baseline": {
+      "64": 42211.0,
+      "256": 167224.0,
+      "1024": 667185.0
+    },
+    "early": {
+      "64": 42237.0,
+      "256": 167226.0,
+      "1024": 667185.0
+    },
+    "hoist": {
+      "64": 42255.5,
+      "256": 167212.5,
+      "1024": 667185.5
+    },
+    "empty": {
+      "64": 3725,
+      "256": 11883,
+      "1024": 45849
+    }
+  },
+  "slopes_cpu_count_ticks_per_2048mac_tile": {
+    "baseline": 651.01458,
+    "early": 650.9875,
+    "hoist": 650.96875,
+    "empty": 43.87917
+  },
+  "slope_nominal_rsp_equiv_clocks_per_tile_INCLUDES_outer_setup": {
+    "baseline": 868.01944,
+    "early": 867.98333,
+    "hoist": 867.95833,
+    "empty": 58.50556
+  },
+  "paired_candidate_minus_baseline_cpu_count_ticks": {
+    "early": [
+      {
+        "fixture": 0,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 51.0
+      },
+      {
+        "fixture": 0,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": 0.5
+      },
+      {
+        "fixture": 0,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": 0.5
+      },
+      {
+        "fixture": 1,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 7.0
+      },
+      {
+        "fixture": 1,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": 14.0
+      },
+      {
+        "fixture": 1,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": 0.5
+      },
+      {
+        "fixture": 2,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 25.0
+      },
+      {
+        "fixture": 2,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": -0.5
+      },
+      {
+        "fixture": 2,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": -0.5
+      }
+    ],
+    "hoist": [
+      {
+        "fixture": 0,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 50.5
+      },
+      {
+        "fixture": 0,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": 14.0
+      },
+      {
+        "fixture": 0,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": 0.0
+      },
+      {
+        "fixture": 1,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 0.0
+      },
+      {
+        "fixture": 1,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": -31.5
+      },
+      {
+        "fixture": 1,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": -13.5
+      },
+      {
+        "fixture": 2,
+        "length": 64,
+        "candidate_minus_baseline_count_ticks": 51.5
+      },
+      {
+        "fixture": 2,
+        "length": 256,
+        "candidate_minus_baseline_count_ticks": 13.0
+      },
+      {
+        "fixture": 2,
+        "length": 1024,
+        "candidate_minus_baseline_count_ticks": 0.0
+      }
+    ]
+  },
+  "warnings": [
+    "CP0 Count wall is not an active RSP issue counter",
+    "Each 2048-MAC tile also repeats fixture reset/preload/output store; the empty-loop slope can bound setup overhead but does not prove which RSP hazards consume specific clocks",
+    "Ares is an emulator, not hardware timing evidence"
+  ]
+}

@@ -256,3 +256,61 @@ and the same command with `codesign/event_sim/test_arm_pricing_v1.py` only.
 The prior frozen digest was
 `46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a`;
 no frozen file was changed. Full-token/RDRAM physical gates stay UNKNOWN.
+
+
+## 2026-10-24 stopwatch implementation and Pipe residual correction (later addendum)
+
+**Supersedes the unassembled ranking and proposal above.** The user-requested detached
+worktree `Tensor64-chatgpt-d11-dual-issue-gap-20261024` now has a built
+RSP-only ABBA ROM at `benchmarks/n64/rsp_stopwatch_probe/`, with exact source
+and executable-byte audits plus Ares-only emulator evidence in its `RESULT.md`.
+The original repository checkout and physical console were not touched.
+
+**Bug fixed in ranking:** `rsp_pipe_rank.py` attempted to remove the original
+`lhu t7,0(t4)` using an exact string without its trailing comment; it therefore
+left that instruction and inserted a duplicate. The corrected same-multiset
+instruction schedule changes the Pipe estimate from **827 to 823** RSP cycles
+for early interleave. New order of opt-in **SIM-PIPE-UNVALIDATED** schedules:
+early **823**, unmodified Batch **827**, pointer hoist **831**,
+changed-contract carry-wrap concept **847**. Dual-issue occupancy alone does
+not rank correctness or performance. The old tie table above is historical and
+must not be used as the latest ranking.
+
+**Linked, executable-byte-checkable evidence:** baseline, early interleave and
+pointer hoist each 262 IMEM words / 1048 B, with 218 machine words in the
+statically repeated 512-MAC body, aligned inner target PC `0x98`, identical
+whole-program instruction-word multisets across all three. A fourth, shorter
+empty-loop ucode calibrates the outer fixture/setup cost. The native
+production C oracle passed **2432 rows** over 19 seeds × four scales; Ares v148
+passed **81 samples**, with all 72 nonempty full 32-row outputs exact and 9
+empty controls zero, `T64RSP,DONE,ok=1`. No silicon was used.
+The first Ares attempt failed (RSP watchdog) because cache-dirty fixture
+bytes were not written back before SP DMA. Accepted run fixes cache coherence
+and a constants/output DMEM collision; rejected failure retained only in task
+development history, not in accepted timing evidence.
+
+**Scope correction of original 233.815 clocks:** `827` is one 2048-MAC Pipe
+*hot inner body*, while `1060.815` is a nominal RSP-clock equivalent of
+the measured *wider* 120.662 MMAC/s physical stage throughput. Their 233.815
+difference is not a physically observed 233.815-cycle RSP stall; RSPQ/CPU
+command setup, async SP DMA/busy polling, repeated activation/scale loads,
+outer chunk loops, output DMA/stores, interference and timer boundaries are
+inside the physical numerator but outside that Pipe loop.
+Ares matched RSP-only slope is **651.015 CPU Count ticks / 2048-MAC
+tile**, nominally **868.019 RSP-clock equivalents** including repeated
+outer setup; matched empty control **43.879 Count ticks / tile**. The two
+rerankings show only near-noise differences in Ares. This is EMULATOR, not a
+physical estimate; subtracting the empty control cannot fully certify every
+VU/SU hazard. See `rsp_stopwatch_probe/RESULT.md` for source:line-ranked
+hypotheses and falsification tests. A single RSP-only hardware ABBA can check
+the slope and reordered arithmetic but **cannot partition DMA/queue/PI/CPU
+contention** or certify per-instruction dual-issue timing. Default calibrated
+Tick must remain unchanged; all Pipe rows remain SIM-PIPE-UNVALIDATED.
+
+**Test receipt:** full `codesign/event_sim/test_*.py` suite 189 passed, 2
+skipped, 10 subtests passed; native probe oracle and guest Ares exact. This
+detached worktree fails `scripts/check_upstream_main_only.sh` start gate
+because that gate demands a named leased branch. Per explicit owner scope no
+branch was created and the guard was not bypassed or edited. Therefore
+t64-codesign must review/integrate into a clean guard-approved worktree before
+the separately authorized SC64-console run. No physical SC64 access here.
