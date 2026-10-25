@@ -65,3 +65,6 @@ No ROM, kernel or console run exists yet: the +64 clk/tile and the 4.0% total ar
 
 ## Update 2026-10-24 ~8:45 PM PDT: probe results
 Ares run (031a27a2): 12 of 12 predicted cells match (EMULATOR counts). Physical console run (same ROM): 12 of 12 cells match, and the CPU prices are measured: Fletcher-64 40.7 ms/pack (HEUR 43.2), CRC32 slice-by-4 178.4 ms/pack (HEUR 143.4, outside the stated range), recommendation unchanged. See `2026-10-24_fast_pi_per_pack_check_console_v1.md`.
+
+## Update 2026-10-24 ~9:0x PM PDT: RSP lane-sum kernel body now PHYS
+The SIM-PIPE +64 clk/tile for the lane-sum signature is confirmed on the console (+64.06 +/- 0.04, DMA-free harness; 27.22 ms/token kernel-body price). Everything about integration into the real streaming loop stays open as listed above. See `2026-10-24_rsp_lane_sum_kernel_physical_v1.md`.

@@ -1,0 +1,113 @@
+{
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED",
+  "rom_sha256": "f34d8e71ab5d60229886d760b5c0dbd258bb509a49cab674964766a366bb17c5",
+  "samples": 108,
+  "errors": 0,
+  "fixtures": 4,
+  "oracle_output_hash_by_fixture": {
+    "0": "c58c6dfd",
+    "1": "a3a70245",
+    "2": "b48aeccd",
+    "3": "a7b537c5"
+  },
+  "signature_hex_by_fixture_python_reference": {
+    "0": "456097b08780595089a05b704b409590d700fb20d2406ee04f8072a05ac0e76081a0d3f0cb401d90c5e017300f8051d0",
+    "1": "b45086a07670484078904a60bab084802d605080b920c540b4e0d90031a04cc0f8104a6032b084003c508ea076f0c840",
+    "2": "9ab064805450a6a05670a84098906a6070a014c0ed601080e9208c4074e099005e70a0c09810ea6092b0e400dc502ea0",
+    "3": "fff0fff0fff0fff0fff0fff0fff0fff0ffe0ffe0ffe0ffe0ffe0ffe0ffe0ffe0fff0fff0fff0fff0fff0fff0fff0fff0"
+  },
+  "medians_cpu_count_ticks": {
+    "baseline": {
+      "64": 42236.0,
+      "256": 167206.0,
+      "1024": 667141.0
+    },
+    "merged": {
+      "64": 42236.0,
+      "256": 167210.5,
+      "1024": 667131.0
+    },
+    "sig": {
+      "64": 45312.0,
+      "256": 179508.5,
+      "1024": 716354.5
+    },
+    "empty": {
+      "64": 3367.0,
+      "256": 11862.5,
+      "1024": 45847.5
+    }
+  },
+  "slope_ticks_per_tile_by_fixture": {
+    "baseline": [
+      650.94531,
+      650.94427,
+      650.94115,
+      650.9375
+    ],
+    "merged": [
+      650.93438,
+      650.92396,
+      650.92188,
+      650.92031
+    ],
+    "sig": [
+      699.01979,
+      698.98385,
+      698.98438,
+      698.96823
+    ],
+    "empty": [
+      43.11042,
+      44.24688,
+      44.25208,
+      44.25208
+    ]
+  },
+  "slope_ticks_per_tile_mean": {
+    "baseline": 650.94206,
+    "merged": 650.92513,
+    "sig": 698.98906,
+    "empty": 43.96536
+  },
+  "slope_rsp_equiv_clk_per_tile_INCLUDES_outer_setup": {
+    "baseline": 867.9227,
+    "merged": 867.9002,
+    "sig": 931.9854,
+    "empty": 58.6205
+  },
+  "paired_candidate_minus_baseline": {
+    "merged": {
+      "per_fixture_ticks_per_tile": [
+        -0.0109,
+        -0.0203,
+        -0.0193,
+        -0.0172
+      ],
+      "mean_ticks_per_tile": -0.0169,
+      "ci95_halfwidth_ticks": 0.0067,
+      "mean_rsp_clk_per_tile": -0.023,
+      "ci95_halfwidth_rsp_clk": 0.009,
+      "pipe_predicted_clk_per_tile": 0.0,
+      "registered_verdict": "WITHIN_PREDICTION (registered: +/-2 clk/tile around Pipe 0)"
+    },
+    "sig": {
+      "per_fixture_ticks_per_tile": [
+        48.0745,
+        48.0396,
+        48.0432,
+        48.0307
+      ],
+      "mean_ticks_per_tile": 48.047,
+      "ci95_halfwidth_ticks": 0.0303,
+      "mean_rsp_clk_per_tile": 64.063,
+      "ci95_halfwidth_rsp_clk": 0.04,
+      "pipe_predicted_clk_per_tile": 64.0,
+      "registered_verdict": "WITHIN_PREDICTION (registered: 56..72 clk/tile around Pipe +64)"
+    }
+  },
+  "warnings": [
+    "CP0 Count wall is not an active RSP issue counter; the sig minus baseline difference cancels the shared harness setup",
+    "Physical console USB capture; unreviewed until raw Count clocks, ROM identity, sample integrity and console metadata are audited"
+  ]
+}

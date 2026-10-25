@@ -30,3 +30,6 @@ Ares (EMULATOR, not physical) over-stated the CPU rows: verify 202.3 / 47.8 / 13
 
 ## What this does not establish
 Faults are injected through the uncached alias after a correct DMA: no real PI bit error was produced (0 in 2,894.9 MiB), so detection of real PI corruption patterns is by construction of the check, not observed. The lane sum here is computed on the CPU, not by the RSP. No chained-DMA recovery (in-flight next load), no overlap with RSP work, no cold start, no thermal soak. PHYS numbers are one warm session on one console.
+
+## Update 2026-10-24 ~9:0x PM PDT: RSP lane-sum kernel measured
+The lane-sum `vaddc` variant of the GEMV kernel was built, run on Ares (bit-exact, +63.89 clk/tile) and measured on the console: PHYS +64.06 +/- 0.04 clk/tile against the registered +64 (band 56..72), merged constants alone -0.02 clk/tile, output hashes unchanged, signature equals the Python lane sum on all 108 samples; kernel-body price 27.22 ms/token (was 27.20, total 33.3 unchanged). IMEM 3,664 -> 3,744 B of 4,096. Integration into the streaming loop (signature DMA out, reset, SP DMA contention, overlap) is still unmeasured. See `2026-10-24_rsp_lane_sum_kernel_physical_v1.md`.
