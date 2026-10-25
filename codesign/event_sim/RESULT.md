@@ -88,3 +88,68 @@ The two best cycles are tied, even though the early-load variant has more dual-i
 ## Integration handoff
 
 **t64-codesign** owns review and integration. This branch is a locked leased worktree and is **not** merged or pushed. Recommended next action: review the parser and source/ELF provenance, then run the single physical stopwatch ROM after the hardware owner grants the SC64 lock. Keep the opt-in feature default off until held-out physical validation.
+
+---
+
+# Opt-in Q16 / Mamba2 / MoE arm pricing v1 (2026-10-24, d09)
+
+**Scope:** `codesign/event_sim/arm_pricing_v1.py` is a synthetic **SIM-TICK / ANALYTIC / UNKNOWN** screening tool, invoked explicitly via `python -m codesign.event_sim.arm_pricing_v1` or `price_arm(ArmSpec(...))`. This is **NOT** a trained-checkpoint timing prediction, verified console execution, complete v3 head ABI, or replacement for frozen Tick. No physical experiment, GPU run, SD write, or canonical checkout change was performed.
+
+**Critical distinction:** Q16 has five *physical* layers, one pass, width 512, FFN 1536, context 256 (compact-trunk manifest). The previously calibrated CDB3 Tick case has a different geometry (G5 × L2 × R2, FFN 1344). Its 836 ms/token forecast is **not** transferred to Q16. Here the `resource_dag.schedule_tasks` engine prices an opt-in synthetic weight-stream / RSP-GEMV pipeline, permitting at most two unconsumed layer slots by default. The numerical floor column is only the *conditional, known-work scheduling subtotal under the cited transfer-rate and MAC-throughput assumptions*. It is not a guaranteed universal mathematical bound on real hardware, nor a whole-token `ms/token` estimate. All omitted CPU, sync, PI-small, KV, scan, router, SD and cache work remains `UNKNOWN`, rather than a fictitious 0-ms Tick task.
+
+## Candidate screen (control PI 14.76 MB/s, conditional layout: two staging slots)
+
+| Arm | SIM-TICK known-work subtotal, ms/token | Whole token, ms/token | Accounted RDRAM MiB / **strict** 7,597,480 B | Cart minimum MiB | 667–1,000 ms/token verdict |
+|---|---:|---|---|---:|---|
+| Q16 A0' 8K dense tied | 574.0 | UNKNOWN (conditional modeled range 574.0 .. unbounded) | 5.26 / UNKNOWN peak | 9.26 | UNKNOWN; may flip |
+| Q16 A2 16K dense tied | 608.4 | UNKNOWN (608.4 .. unbounded) | 7.30 / exceeds strict with two slots | 11.27 | UNKNOWN; may flip |
+| Q16 A3 16K tied rank-128 | 557.3 | UNKNOWN (557.3 .. unbounded) | 4.31 / UNKNOWN peak | 8.28 | UNKNOWN; may flip |
+| Q16 A9 16K separate-input rank-128 | 557.3 | UNKNOWN (557.3 .. unbounded) | 4.31 / UNKNOWN peak | 12.53 | UNKNOWN; may flip |
+| H3 S-A-S-A-S | 631.0 | UNKNOWN (631.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.57 | UNKNOWN; may flip |
+| H1 S-S-A-S-S | 638.0 | UNKNOWN (638.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.67 | UNKNOWN; may flip |
+| H5 S-S-S-S-S | 645.0 | UNKNOWN (645.0 .. unbounded) | 7.50 / exceeds strict with two slots | 11.77 | UNKNOWN; may flip |
+| MoE E10 top-1 + Engram slot128 | 555.6 | UNKNOWN (555.6 .. unbounded) | 7.02 / UNKNOWN peak | 31.82 | UNKNOWN; may flip |
+| MoE E10 top-2 + Engram slot128 | 731.6 | UNKNOWN (731.6 .. unbounded) | 7.97 / exceeds strict with two slots | 31.82 | UNKNOWN; may flip |
+
+**Interpretation:** Every subtotal is an **unvalidated SIM-TICK projection**, not measured latency. **No arm has established 1–1.5 tok/s or RDRAM fit**. All nine could cross the 1,000-ms limit once UNKNOWN work is included, and their actual ranking can reverse (for instance A9 needs a 272-B PI DMA and CPU decode per token; A3 needs an unimplemented tiled-B gather and A-transpose). All minimum cartridge payloads fit the `ROM_CAP = 64 MiB - 128 KiB` **on payload alone**, but complete ROM/linker layout and the USB-debug window need verification. Unknown package overhead means no full-build ROM PASS. The MoE+Engram cases also need explicit SD/PI cart arbitration; 138,422,272 B is **ANALYTIC** SD occupancy including the 4-MiB prefix, within 512 MiB; eight 512-B sector requests per token do not have certified latency.
+
+**RDRAM interpretation:** `rdram_peak.value = UNKNOWN` for all rows. `accounted_analytic_bytes` includes head, INT8 KV for attention layers, INT16 recurrent states, **two resident active-layer staging slots**, one `float32` logit buffer and optional 272-B row staging. The true peak also needs code, stack, alignment, intermediate activations, DMA/dot buffers, routing and linker allocations. Strict overages are **only violations of this provisional two-slot layout**, not architecture-level impossibility: using one staging slot, streaming a different tensor, or a redesigned runtime can change the answer. Stretch budget 8,357,228 B is **not** automatically approved by passing the arithmetic. The reference E2E dense high-water actually exceeded its manifest estimate by 671,824 B (`codesign/event_sim/README.md`), which is a warning, **not** a uniform correction to apply to Q16.
+
+## Provenance ledger (inputs are not output evidence)
+
+| Constant / geometry | Value | Input evidence and locator | Limit |
+|---|---|---|---|
+| RSP INT4 GEMV body rate | 120.662 MMAC/s | **MEASURED-PHYS**, `docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md:8,18` (SOL5) | Different Q16/SSM projection shapes extrapolate analytically |
+| RSP INT4 head rate | 121.866 MMAC/s | **MEASURED-PHYS**, `docs/research_notes/2026-10-20_vocab_cost_n64_v1.md:10-11` | Assumed for new V and rank geometry, not a new decoder capture |
+| Control PI transfer rate | 14.760 MB/s | **MEASURED-PHYS long DMA**, `docs/research_notes/2026-10-14_trained_G3_PI_PWD5_physical_v1.md`, also `2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md:26` | **Not** short-read throughput |
+| Fast PI what-if rate | 19.460 MB/s | **MEASURED-PHYS long DMA**, `docs/research_notes/2026-10-24_fast_pi_soak_v1.md:27-47` | Fast timing not the deployed default, contention and multihour soak open |
+| INT4 packed with group scales | `N/2 + N/256` B | **SOURCE/ANALYTIC**, `codesign/event_sim/vocab_whatif.py:int4_bytes`, `experiments/t64_quality/e2e_decoder_v1/blobfmt.py` | Counts known 256-element groups only; excludes layout overhead |
+| Q16 baseline shape / KV | d512, L5, FFN1536, 2 KV heads ×64, ctx256 | **SOURCE/ANALYTIC**, `docs/research_notes/2026-10-24_q16_compact_trunk_manifest_v1.md:4-6` | Frozen trainer topology may be revised; no Q16 target runtime |
+| 16K separate-input embedding row | 272 B ×16,384 = 4,456,448 B | **SOURCE/ANALYTIC**, `head16k_tick_and_hardware_handoff.md:8-14` (zd `20261024-092928-97bb`) | New SC64 row DMA and 272-byte packing not built |
+| Rank-128 A + B head | 33,024 + 1,056,768 = 1,089,792 B | **SOURCE/ANALYTIC**, same handoff and `vocab_whatif.py:76-93` | Requires output A→CPU_QUANT→B, not one fused existing Tick command |
+| SSM mixer | 859,800 parameters, example inner512 / state64 / conv4 | **ANALYTIC**, `docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md` Amendment 2 | In/out GEMV MACs map to INT4 rate; convolution and recurrence **do not** |
+| Falcon CPU recurrence reference | 75 CPU cycles/state update at 93.75 MHz nominal | **HISTORICAL CPU/ARES PROFILE**, `docs/HANDOFF_FALCON_RSP_SCAN_2026-10-03.md:44-60` | Not RSP timing, not a validated upper bound for Q16 |
+| Engram | real-v2 rows (98,317,163,841), 4 heads, 128-B slots, 8 reads | **SOURCE/ANALYTIC**, `codesign/event_sim/engram_capacity.py`; `x5v6_engram_real.h` | Packed15 layout is analytical; SD timing independent of capacity |
+| Limits | 7,597,480 B strict, 8,357,228 B stretch, ROM 64 MiB less 128 KiB | **PROJECT POLICY**, `codesign/event_sim/capacity.py:18-23` | Not a linker/ROM acceptance report |
+| Scheduling integer timebase | 46,875 COP0 ticks/ms | **SOURCE**, `codesign/event_sim/trace.py`, `resource_dag.py` | SIM-TICK time units, not a new physical stopwatch |
+| Capacity staging | two (configurable `staging_slots`) | **ANALYTIC IMPLEMENTATION ASSUMPTION** in this opt-in model | Not established by a Q16 linker map or scratch-floorplan |
+
+## Explicit UNKNOWNs and sensitivity
+
+- **Input:** `EMBED_PI_ROW_READ` (272-B transfer + bus acquisition, cart row/page crossing, cache invalidation) and `EMBED_CPU_DECODE` are each **UNKNOWN [0, unbounded] ms**, mathematical nonnegative bounds only. Tied rank-128 input instead requires `EMBED_B_ROW_GATHER`, `EMBED_RSP_A_TRANSPOSE` and conversion, all **UNKNOWN [0, unbounded]**. The measured ~18.4 microseconds computed from long-transfer throughput is *payload-only*, not a service-time estimate.
+- **Head:** `HEAD_A` and `HEAD_B` MAC-based work is **ANALYTIC**; their causal dependency passes through `CPU_QUANT` **UNKNOWN [0, unbounded] ms**, never represented as 0-duration in an executable plan. The probe fixed-shift 0.141-ms conversion is **MEASURED-PHYS of another numerical contract**, not the dynamic CPU_QUANT cost. `HEAD_OUTPUT_CPU`, full-token sampling, norm, cache maintenance and synchronization also **UNKNOWN [0, unbounded]**.
+- **SSM:** in/out projections are **ANALYTIC** INT4 GEMV projections. `SSM_CONV` (width × channels elementwise operations), `SSM_SELECTIVE_SCAN_STATE_RW` (32,768 recurrences per SSM layer, state read/write/cache, chosen precision and RSP microcode) each **UNKNOWN [0, unbounded] ms** because the existing GEMV throughput is **not** a scan/conv rate. For sensitivity only, the unrelated Falcon **CPU** baseline yields 78.643 / 104.858 / 131.072 ms over H3/H1/H5 state updates; *neither an RSP forecast nor an upper bound*. All unknown ranges are open-ended because no defensible physical upper exists.
+- **MoE/Engram:** router/top-k dispatch and expert resident staging, SD request setup and coexistence with PI, sector cache and state are **UNKNOWN [0, unbounded] ms**. Setting top-k=2 raises the known active GEMV/stream subtotal, but it is not a measured MoE runtime or validated timing interpolation.
+- **Non-SSM trunk:** CPU layer norm, attention/softmax, quantization, cache/DMA fences, buffer synchronization, PI+RDRAM contention and all real-runtime command overhead are **UNKNOWN [0, unbounded]**. As a result the `ms_token.value` and `rdram_peak.value` fields deliberately remain `null`.
+
+**Flip conditions:** All nine latency verdicts are explicitly **UNKNOWN** (possible both below and above 1,000 ms if the missing work is small/large enough). For the stated two-slot memory implementation, A2/H3/H1/H5/MoE top-2 exceed **strict**, but a different slot policy can flip the memory decision. None is declared physically **PASS** or **FAIL**. H3/H1/H5 are geometry what-ifs, **not** matched-parameter Q16 training arms: the draft reports +4.07%, +5.42%, +6.78% nonhead parameters prior to freeze-time matching; matching could change performance and weight bytes. Q16 experiment pause remains in force.
+
+**Event discipline:** `event_plan` uses opt-in semantic kinds `EMBED_PI_ROW_READ`, `EMBED_CPU_DECODE`, `EMBED_B_ROW_GATHER`, `EMBED_RSP_A_TRANSPOSE`, `HEAD_A`, `CPU_QUANT`, `HEAD_B`, `HEAD_OUTPUT_CPU`, `SSM_CONV`, `SSM_SELECTIVE_SCAN_STATE_RW`, `MOE_ROUTER_AND_DISPATCH`, `ENGRAM_SD_READ` and weight/RSP stages. IDs/dependencies are validated by tests; unresolved durations are literal `None`. This is a **symbolic pricing sidecar**, not the proposed full v3 ABI with buffer leases, RSP command IDs, calibrated runtimes and trace serialization. In particular, the conditional known-work resource-DAG schedule intentionally excludes unknown semantic tasks rather than substituting made-up timings.
+
+### Verification and integration
+
+- New test module: `test_arm_pricing_v1.py`, 19 tests covering shapes, source format, 8K/16K geometry route, rank heads/input paths, causal DAG, SSM, MoE top-k, Engram layout, PI selection, budgets, unknown propagation, fail-closed validation, deterministic table and staging assumptions. The public frozen/legacy simulation files are not written.
+- Baseline existing suite **before changes**: `189 passed, 2 skipped, 10 subtests passed in 266.24s` using `/Volumes/NVM/AI_Agent_Runtime/tensor64/eventsim-venv/bin/python -m pytest -q -p no:cacheprovider codesign/event_sim/test_*.py` (test runner exit 0).
+- Post-change full event_sim regression: `208 passed, 2 skipped, 21 subtests passed in 246.66s` (exit 0). The 19 new tests passed separately (11 subtests).
+- Frozen tree SHA-256 composite before changes: `46d70857f8ca3c28527b0e70f3201e5a9860b9153f1a20cfe5fe1197af85d63a` over sorted per-file digests from `codesign/event_sim/frozen` and `codesign/event_sim_freezes`.
+- Before the physical N64 gate can **approve** an arm: pin its model pack, Q16 input/head numerical ABI and trained weights; implement the real loader/RDRAM plan and measure high-water; stopwatch 272-B PI row reads under SD coexistence, dynamic A→B quant and per-SSM scan/conv/state kernels; then freeze Tick parameters **before** a held-out console run. Next CPU-only step is a sweep of `staging_slots=1 vs 2`, fast/control PI and parameter-matched SSM/MoE geometry, with explicitly distinct throughput assumptions.
