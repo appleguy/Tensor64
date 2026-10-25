@@ -52,37 +52,6 @@ GV_CONST_MERGED_DATA:
     lqv  $v11, 0, \off2, t8
     lqv  $v15, 0, \off3, t8
 
-    vand  $v00, $v03, $v24.e0
-    vand  $v04, $v07, $v24.e0
-    vand  $v08, $v11, $v24.e0
-    vand  $v12, $v15, $v24.e0
-    vaddc $v25, $v25, $v03
-    vmudl $v01, $v03, $v24.e1
-    vmudl $v05, $v07, $v24.e1
-    vmudl $v09, $v11, $v24.e1
-    vmudl $v13, $v15, $v24.e1
-    vaddc $v26, $v26, $v07
-    vand  $v01, $v01, $v24.e0
-    vand  $v05, $v05, $v24.e0
-    vand  $v09, $v09, $v24.e0
-    vand  $v13, $v13, $v24.e0
-    vaddc $v27, $v27, $v11
-    vmudl $v02, $v03, $v24.e2
-    vmudl $v06, $v07, $v24.e2
-    vmudl $v10, $v11, $v24.e2
-    vmudl $v14, $v15, $v24.e2
-    vaddc $v26, $v26, $v15
-    vand  $v02, $v02, $v24.e0
-    vand  $v06, $v06, $v24.e0
-    vand  $v10, $v10, $v24.e0
-    vand  $v14, $v14, $v24.e0
-    vmudl $v03, $v03, $v24.e3
-    vmudl $v07, $v07, $v24.e3
-    vmudl $v11, $v11, $v24.e3
-    vmudl $v15, $v15, $v24.e3
-.endm
-
-.macro unpack_preloaded
     # Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)
     vand  $v00, $v03, $v24
     vand  $v04, $v07, $v24
@@ -118,6 +87,37 @@ GV_CONST_MERGED_DATA:
     vmudl $v07, $v07, $v27
     vmudl $v11, $v11, $v27
     vmudl $v15, $v15, $v27
+.endm
+
+.macro unpack_preloaded
+    vand  $v00, $v03, $v24.e0
+    vand  $v04, $v07, $v24.e0
+    vand  $v08, $v11, $v24.e0
+    vand  $v12, $v15, $v24.e0
+    vaddc $v25, $v25, $v03
+    vmudl $v01, $v03, $v24.e1
+    vmudl $v05, $v07, $v24.e1
+    vmudl $v09, $v11, $v24.e1
+    vmudl $v13, $v15, $v24.e1
+    vaddc $v26, $v26, $v07
+    vand  $v01, $v01, $v24.e0
+    vand  $v05, $v05, $v24.e0
+    vand  $v09, $v09, $v24.e0
+    vand  $v13, $v13, $v24.e0
+    vaddc $v27, $v27, $v11
+    vmudl $v02, $v03, $v24.e2
+    vmudl $v06, $v07, $v24.e2
+    vmudl $v10, $v11, $v24.e2
+    vmudl $v14, $v15, $v24.e2
+    vaddc $v26, $v26, $v15
+    vand  $v02, $v02, $v24.e0
+    vand  $v06, $v06, $v24.e0
+    vand  $v10, $v10, $v24.e0
+    vand  $v14, $v14, $v24.e0
+    vmudl $v03, $v03, $v24.e3
+    vmudl $v07, $v07, $v24.e3
+    vmudl $v11, $v11, $v24.e3
+    vmudl $v15, $v15, $v24.e3
 .endm
 
 ScaledGemv_Run:

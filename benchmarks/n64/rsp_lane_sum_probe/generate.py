@@ -99,7 +99,10 @@ def overlay_variant(src: str) -> str:
     """Full-overlay lane-sum build of ScaledGemv_Batch (IMEM size check; DMA out of the signature is NOT wired here)."""
     out = src
     mac = macro_text(src)
-    out = out.replace(mac, "\n" + lt.variant_macro(src) + "\n", 1)
+    # Anchor on the macro header: unpack_4words (Run) repeats the same body text, so a bare replace hit Run, not Batch.
+    anchor = ".macro unpack_preloaded" + mac
+    assert out.count(anchor) == 1, "unpack_preloaded anchor"
+    out = out.replace(anchor, ".macro unpack_preloaded\n" + lt.variant_macro(src) + "\n", 1)
     # Batch only: constants block -> merged v24 + zeroed accumulators.  Run keeps its own load of v24..v27 (separate command).
     old = (" li t0, GV_CONSTS\n lqv $v24, 0, 0x00, t0\n lqv $v25, 0, 0x10, t0\n"
            " lqv $v26, 0, 0x20, t0\n lqv $v27, 0, 0x30, t0\n\n move s2, zero\n")
