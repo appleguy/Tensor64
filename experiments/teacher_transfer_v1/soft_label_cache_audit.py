@@ -88,8 +88,9 @@ def quantize_probs(probs, kind):
 
 def storage_bytes(k, quant, student_vocab=8192):
     """Core fixed-record bytes only; two float32 masses (M and conditional tail)."""
-    if k <= 0 or student_vocab <= 0:
-        raise ValueError("invalid dimensions")
+    if (type(k) is not int or type(student_vocab) is not int or
+            k <= 0 or student_vocab <= 0 or k > student_vocab):
+        raise ValueError("invalid dimensions: integral 1 <= k <= student_vocab required")
     if quant not in QUANTS:
         raise ValueError("unknown quantizer")
     value_width = 2 if quant in ("fp16", "bf16") else 1
@@ -122,6 +123,8 @@ def reconstruct(record, student_probs):
     For 'drop', missing mass is deliberately unassigned.
     """
     s = _prob(student_probs)
+    if np.any(s <= 0):
+        raise ValueError("strictly positive student probabilities required; use logits for extreme softmax values")
     ids = np.asarray(record["ids"], np.int64)
     vals = np.asarray(record["values"], np.float64)
     if ids.ndim != 1 or vals.shape != ids.shape or len(set(ids.tolist())) != len(ids) or (ids < 0).any() or (ids >= len(s)).any():
@@ -241,6 +244,8 @@ def verify_record(record, *, reference, student_probs, closure_tol=1e-3, max_tv=
         raise ValueError("cache projectable mass differs from full teacher-P1 reference")
     if np.any(np.asarray(record["values"]) < 0) or not np.all(np.isfinite(record["values"])):
         raise ValueError("invalid cache probabilities")
+    if float(np.sum(record["values"])) <= 0 and float(p[ids].sum()) > 0:
+        raise ValueError("zero retained top-k mass after quantization")
     # Tail in all formats is a FULL-PRECISION diagnostic, so the quantized sum
     # should close approximately. Also check against the reference unquantized tail.
     met = metrics(p, record, student_probs)
@@ -310,7 +315,8 @@ def topk_extension_bounds(top_values, residual, vocab_size, k):
     t = float(residual)
     if remain < 1 or k < 32 or k > vocab_size or not np.isfinite(t) or t < 0:
         raise ValueError("invalid omitted complement or k")
-    if abs(float(top.sum()) + t - 1) > 2e-5 or t > remain * top[-1] + 2e-5:
+    if ((top[-1] <= 0 and t > 0) or
+            abs(float(top.sum()) + t - 1) > 2e-5 or t > remain * top[-1] + 2e-5):
         raise ValueError("observed top32 and tail are infeasible")
     extra = min(k-32, remain)
     lower = float(top.sum()) + extra * t / remain
