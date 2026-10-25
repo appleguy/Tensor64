@@ -91,9 +91,9 @@ def test_entry_detects_single_bit_errors_in_every_covered_region():
 
 
 def test_wcheck_blocks_are_insert_only():
-    """Stripping the eight guarded blocks from x5v6_main.c gives back the pre-wcheck file byte for byte."""
+    """Stripping the nine guarded blocks from x5v6_main.c gives back the pre-wcheck file byte for byte."""
     cur = (ROOT / "benchmarks/n64/heldout_x5_v6/x5v6_main.c").read_text()
     stripped, n = re.subn(r"(?s)/\* X5V6_WCHECK_BLOCK_BEGIN \*/\n.*?/\* X5V6_WCHECK_BLOCK_END \*/\n", "", cur)
-    assert n == 8
+    assert n == 9
     old = subprocess.check_output(["git", "show", f"{PRE_WCHECK_COMMIT}:benchmarks/n64/heldout_x5_v6/x5v6_main.c"], cwd=ROOT, text=True)
     assert stripped == old

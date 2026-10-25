@@ -14,6 +14,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("rom"); ap.add_argument("outdir")
 ap.add_argument("--done", required=True, help="regex in the guest log that ends the run")
 ap.add_argument("--timeout", type=float, default=600)
+ap.add_argument("--ram-wait", type=float, default=0,
+                help="after DONE, wait up to S seconds for a *.ram save file in OUTDIR that is not blank (EMU builds buffer T64BENCH into the save RAM)")
 a = ap.parse_args()
 out = Path(a.outdir); out.mkdir(parents=True, exist_ok=True)
 rom = out / Path(a.rom).name; shutil.copy2(a.rom, rom)
@@ -31,6 +33,10 @@ with log.open("wb") as f:
             if re.search(a.done, log.read_text(errors="replace")): result = "DONE"; break
             if p.poll() is not None: result = "EXITED"; break
         time.sleep(2)  # let the periodic dump settle; unload() dumps again on a clean quit
+        t1 = time.time()
+        while a.ram_wait and time.time() - t1 < a.ram_wait and p.poll() is None:
+            if any(b"T64BENCH" in q.read_bytes() for q in out.glob("*.ram")): break
+            time.sleep(1)
     finally:
         if p.poll() is None:
             p.terminate()

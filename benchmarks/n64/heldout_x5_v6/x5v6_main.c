@@ -1864,6 +1864,9 @@ fail:
     }
     if (stream.pending) { dma_wait(); stream.pending = false; }
     free_case_memory(&resident);
+/* X5V6_WCHECK_BLOCK_BEGIN */
+    wc_log_case(name, rep);
+/* X5V6_WCHECK_BLOCK_END */
     w7_log("ERROR,X5_CASE,case=%s,rep=%u\n", name, rep);
     return CASE_FAIL;
 }

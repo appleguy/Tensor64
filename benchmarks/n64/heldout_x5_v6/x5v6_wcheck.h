@@ -18,18 +18,18 @@ static int wc_mat_index(const e_mat *m) {
     if (d < 0 || d >= (ptrdiff_t)(sizeof(model.w) / sizeof(model.w[0][0]))) return -1;
     return (int)d;
 }
+/* Evidence for the first few mismatches of a case (got = RSP signature, want = directory), printed by wc_log_case after the
+ * timed window; not X5_STEP_FAIL, whose in-window latch keeps only the first error and would hide the real failure record. */
+typedef struct { int idx; uint8_t got[WC_SIG_BYTES], want[WC_SIG_BYTES]; } wc_ev_t;
+static wc_ev_t wc_ev[4];
+static unsigned wc_ev_n;
 static bool wc_sig_ok(int idx) {
     unsigned layer = (unsigned)idx / E_NMAT, mat = (unsigned)idx % E_NMAT;
     const uint8_t *want = wc_dir[layer / LAYERS_PER_GROUP] + (layer % LAYERS_PER_GROUP) * WC_ENTRY_BYTES + mat * WC_SIG_BYTES;
     if (!memcmp(wc_sig, want, WC_SIG_BYTES)) return true;
-    static unsigned logged;   /* evidence for the first few mismatches of a run: got (RSP) vs want (directory) */
-    if (logged++ < 4) {
-        char g[2 * WC_SIG_BYTES + 1], w[2 * WC_SIG_BYTES + 1];
-        for (unsigned i = 0; i < WC_SIG_BYTES; ++i) {
-            snprintf(g + 2 * i, 3, "%02x", wc_sig[i]); snprintf(w + 2 * i, 3, "%02x", want[i]);
-        }
-        X5_STEP_FAIL("wcheck_sig_got", "idx=%d,v=%s", idx, g);
-        X5_STEP_FAIL("wcheck_sig_want", "idx=%d,v=%s", idx, w);
+    if (wc_ev_n < 4) {
+        wc_ev_t *e = &wc_ev[wc_ev_n++];
+        e->idx = idx; memcpy(e->got, wc_sig, WC_SIG_BYTES); memcpy(e->want, want, WC_SIG_BYTES);
     }
     return false;
 }

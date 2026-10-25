@@ -31,6 +31,7 @@ static void wc_case_reset(void) {
         o = align64(o + wc_scale_len[k]);
     }
     memset(&wc_cnt, 0, sizeof wc_cnt);
+    wc_ev_n = 0;
     wc_inj_done = wc_inj_late_seen = wc_inj_persist_done = false;
 }
 static bool wc_load_dir(unsigned g) {
@@ -140,6 +141,13 @@ static bool wc_check_pack(uint64_t k, unsigned group, unsigned layer) {
     return true;
 }
 static void wc_log_case(const char *name, unsigned rep) {
+    for (unsigned i = 0; i < wc_ev_n; ++i) {
+        char g[2 * WC_SIG_BYTES + 1], w[2 * WC_SIG_BYTES + 1];
+        for (unsigned j = 0; j < WC_SIG_BYTES; ++j) {
+            snprintf(g + 2 * j, 3, "%02x", wc_ev[i].got[j]); snprintf(w + 2 * j, 3, "%02x", wc_ev[i].want[j]);
+        }
+        w7_log("T64BENCH,X5_WCHECK_SIG,case=%s,rep=%u,n=%u,idx=%d,got=%s,want=%s\n", name, rep, i, wc_ev[i].idx, g, w);
+    }
     w7_log("T64BENCH,X5_WCHECK,case=%s,rep=%u,packs=%u,cmds=%u,cpu_mismatch=%u,sig_mismatch=%u,rereads=%u,recovered=%u,fail=%u,inject=%u,fast_sets=%u,inject_mode=%u,inj_step=%u,inj_layer=%u,inj_mat=%u,inj_word=%u\n",
            name, rep, wc_cnt.packs, wc_cnt.cmds, wc_cnt.cpu_mismatch, wc_cnt.sig_mismatch, wc_cnt.rereads, wc_cnt.recovered,
            wc_cnt.fail, wc_cnt.inject, wc_cnt.fast_sets, (unsigned)X5V6_WCHECK_INJECT, (unsigned)X5V6_WCHECK_INJ_STEP,
