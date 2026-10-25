@@ -734,7 +734,7 @@ def main() -> None:
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
-    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - resume step) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly")
+    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - step the windows were recorded at) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly, also after a mid-run pause and resume")
     ap.add_argument("--kd-semantics", choices=("global", "per-position"), default="global",
                     help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
                          "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
@@ -1358,7 +1358,12 @@ def main() -> None:
         ):
             if expected is not None and pins.get(key) != expected:
                 raise ValueError(f"KD cache {key} {pins.get(key)!r} != required {expected!r}")
-        if kd_cache.n_micro < (args.steps - start_step) * args.grad_accum:
+        # Draw index counts from the step the windows were recorded at, so a paused KD run resumed mid-run stays aligned.
+        # Caches without record metadata keep the older meaning: the draw index counts from this process's start step.
+        kd_origin = int((kd_cache.meta.get("record_meta") or {}).get("start_step", start_step))
+        if kd_origin > start_step:
+            raise ValueError(f"KD cache was recorded from step {kd_origin}, after this run's start step {start_step}")
+        if kd_cache.n_micro < (args.steps - kd_origin) * args.grad_accum:
             raise ValueError("KD cache is shorter than the run")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
@@ -1448,7 +1453,7 @@ def main() -> None:
                 if nll is None:
                     nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 if kd_cache is not None:
-                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - start_step) * eff_accum + micro, x)
+                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - kd_origin) * eff_accum + micro, x)
                     if args.kd_exclude_target_id is not None:
                         kd_valid = kd_valid & (y != args.kd_exclude_target_id)
                     if args.kd_semantics == "per-position":
