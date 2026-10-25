@@ -15,6 +15,11 @@ Do, in order:
 4. List the three smallest probe ROMs (kernel, input, expected measured quantity, falsifier) that would turn the ANALYTIC numbers into PHYS numbers, ordered by information gain.
 Done when: report of at least 4,000 words; no clk number without its derivation.
 
+## Latest evidence (added 2026-10-24 11:3x PM PDT, after this task was drafted; read before the steps above and use it)
+- Scan-state precision (HOST numerical, no cost): docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md and experiments/mamba2_scan_precision_v1/. The repo's int16 scan arithmetic (Q15 r, c, B; floor((acc+16384)/32768), saturating; exact dot) tracks a float64 scan within a 0.03% median error on the Mamba2 initialisation prior, but on the trained public Mamba2-130M (24 layers, 24 heads x 64, N 128) the median is 0.19% with 5.2% of head-windows above 1%; INT8 state fails (42% median); a 20-bit state removes the excess (median 0.024%); clipping B and C makes it worse. A wider state means 32-bit words (double the state bytes and vector work, cost UNKNOWN), so price the scan both ways.
+- Fixed-point scan-row reference now on main: codesign/mamba2_ref/ (commit 1dba74f1; scan stage only: Q15 state, B, r, c, Q14 C, floor rounding, saturating).
+Owner question (verbatim, 2026-10-24 8:3x PM): "Does the new fast PI enable different model arch? Should Mamba2 be on the list?"
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
