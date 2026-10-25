@@ -81,6 +81,7 @@ class SessionTests(unittest.TestCase):
             log = Path(tmp) / "console.log"
             with (
                 mock.patch.object(sc64_live, "guard"),
+                mock.patch.object(sc64_live, "choose_port", return_value="mock-port"),
                 mock.patch.object(sc64_lock, "sc64_session", side_effect=fake_session),
                 mock.patch.object(sc64_live, "deployer_cmd", side_effect=fake_deployer),
                 mock.patch.object(sc64_live, "debug_process", side_effect=fake_debug),
@@ -113,6 +114,7 @@ class SessionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with (
                 mock.patch.object(sc64_live, "guard"),
+                mock.patch.object(sc64_live, "choose_port", return_value="mock-port"),
                 mock.patch.object(sc64_lock, "sc64_session", side_effect=fake_session),
                 mock.patch.object(sc64_live, "deployer_cmd",
                                   return_value=subprocess.CompletedProcess([], 1, "", "failed")),

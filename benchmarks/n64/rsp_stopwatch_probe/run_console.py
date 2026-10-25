@@ -76,7 +76,8 @@ def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> 
                       teardown_reboot=True) as session:
         # Upload + debug listener share one exclusive session; hardware is
         # automatically parked by sc64_session even on failure.
-        cp = sc64_live.deployer_cmd(session.port,
+        port = sc64_live.choose_port()  # deployer URI (ftdi:// or serial://), not the bare /dev path
+        cp = sc64_live.deployer_cmd(port,
             ["upload", "--reboot", "--save-type", "sram", "--no-shadow", str(rom)],
             timeout=30)
         if cp.returncode:
@@ -87,7 +88,7 @@ def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> 
                 fp.write("PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED\n")
                 fp.write("ROM_SHA256=" + sha + "\n")
                 fp.flush()
-                child = sc64_live.debug_process(session.port)
+                child = sc64_live.debug_process(port)
                 if not capture_lines(child, fp, seconds):
                     raise RuntimeError("missing T64RSP,DONE within capture deadline")
         finally:
