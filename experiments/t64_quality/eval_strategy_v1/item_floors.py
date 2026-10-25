@@ -5,7 +5,9 @@ variance about p_d / n, where p_d is the share of items on which the two models 
 (McNemar). The minimum detectable difference (two-sided alpha 0.05, power 0.80) is
 (z_{1-alpha/2} + z_{power}) * sqrt(p_d / n). This is a floor from item sampling only: seed
 noise and clustering (BLiMP paradigms share templates) come on top, so every number is a lower bound.
-Dataset sizes other than BLiMP are recalled, not read from a pinned harness: UNVERIFIED until the freeze.
+Sizes marked `pinned` were read from the pinned item sets (`eval_instrument_v1/public_sets_manifest_v1.json`, built
+2026-10-25: each is one raw file at a hub revision whose sha256 equals the hub LFS id); MMLU, WinoGrande and BoolQ
+stay recalled, UNVERIFIED until they are pinned.
 """
 import json
 import math
@@ -17,11 +19,13 @@ Z_POWER = 0.8416212335729143  # power 0.80
 # name: (items, chance accuracy, size status)
 EVALS = {
     "BLiMP (67 paradigms x 1,000 pairs)": (67000, 0.50, "verified: arXiv 1912.00582"),
-    "ARC-Easy test": (2376, 0.25, "recalled"),
-    "ARC-Challenge test": (1172, 0.25, "recalled"),
-    "HellaSwag validation": (10042, 0.25, "recalled"),
-    "PIQA validation": (1838, 0.50, "recalled"),
-    "SciQ test": (1000, 0.25, "recalled"),
+    "ARC-Easy test": (2376, 0.25, "pinned"),
+    "ARC-Challenge test": (1172, 0.25, "pinned"),
+    "HellaSwag validation": (10042, 0.25, "pinned"),
+    "PIQA validation": (1838, 0.50, "pinned"),
+    "SciQ test": (1000, 0.25, "pinned (closed-book)"),
+    "CommonsenseQA validation": (1221, 0.20, "pinned; 5 choices"),
+    "LAMBADA test": (5153, 0.0, "pinned; last-word exact match, no multiple-choice chance level"),
     "WinoGrande dev": (1267, 0.50, "recalled"),
     "BoolQ validation": (3270, 0.62, "recalled; majority class 0.62"),
     "MMLU test": (14042, 0.25, "recalled"),
