@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build the held-out X5 v6 ROMs: X5 v5 (G2 combo schedule + sd8_hold + 4-token steady-state mode) with the group count G
-and loops per group R as build parameters, all at FFN 1344 and with only the p5_steady and p5_sd8_hold_steady cases.
+and loops per group R as build parameters, at FFN 1344 (dense --ffn sets another width, multiple of 64) and with only the p5_steady and p5_sd8_hold_steady cases.
 
 Builds: g3l2 (control, v5's shape), g4l2, g3l3, g5l2 (= CDB1/CDB2/CDB3 rows of the co-design backlog S1 ledger).
 Build and host tests only: this script never opens the physical console, cart, USB, serial or SD card.
@@ -403,7 +403,7 @@ def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: 
         if len(line) != 2:
             raise ValueError(f"host oracle line malformed: {line!r}")
         res.append({"token_id": int(line[0]), "logits_crc32": line[1].lower()})
-    if build == "g3l2" and moe_bank is None:      # control: every one of the 4 timed positions equals v5 F1344's
+    if build == "g3l2" and moe_bank is None and f == 1344:      # control: every one of the 4 timed positions equals v5 F1344's
         got = [(r["token_id"], r["logits_crc32"]) for r in res]
         if got != V5_F1344_TOKENS:
             raise ValueError(f"g3l2 host oracle differs from v5 F1344: got {got}, expected {V5_F1344_TOKENS}")
@@ -895,6 +895,7 @@ def main() -> None:
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
     ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 14), default=0, help="0=dense; 8/14 legacy, 10=A2")
+    ap.add_argument("--ffn", type=int, default=1344, help="dense FFN width (multiple of 64); default 1344 builds the existing ROMs byte for byte")
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
@@ -936,6 +937,8 @@ def main() -> None:
         if any(g >= BUILDS[b][0] for b in a.builds):
             raise ValueError(f"--moe-gap {spec}: group out of range for {a.builds}")
         MOE_GAPS[g] = n
+    if a.ffn != 1344 and (a.moe_e or a.ffn % 64 or a.ffn < 64):
+        raise ValueError("--ffn is dense only and must be a positive multiple of 64")
     if a.moe_e == 10 and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
         raise ValueError("MoE FFN widths must be positive multiples of 64")
     if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):
@@ -968,6 +971,8 @@ def main() -> None:
     builder_hashes = {"builder_script": w7.sha256(Path(__file__).read_bytes())}
     for rel in SCRIPT_FILES[1:]:
         builder_hashes[rel] = w7.sha256((ROOT / rel).read_bytes()) if (ROOT / rel).exists() else "absent"
+    global FFN
+    FFN = a.ffn
     set_ffn_width(FFN if not a.moe_e else (704 if a.moe_e in (8,14) else a.moe_shared))
     results = {}
     for b in a.builds:

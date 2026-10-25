@@ -415,7 +415,7 @@ def test_v5_f1344_reference_tokens_match_v5_expected_json() -> None:
     assert want == b.V5_F1344_TOKENS
 
 
-@pytest.mark.parametrize("f", [1024, 1344])
+@pytest.mark.parametrize("f", [1024, 1152, 1344])
 def test_ffn_width_parameter_changes_layer_bytes(f: int) -> None:
     import scripts.build_heldout_x5_v6 as b
     import scripts.build_heldout_x5_pingpong_v3 as base
@@ -503,3 +503,12 @@ def test_bram_telemetry_fails_missing_reread_and_gap_contract() -> None:
     assert "BRAM re-read failures" in str(v.check_bram_telemetry(case,rows,[dict(totals[0],reread_fail="1")],m))
     assert "missing BRAM issues" in str(v.check_bram_telemetry(case,[dict(rows[0],issued="7")]+rows[1:],totals,m))
     assert "missing BRAM schedule receipt" in str(v.check_bram_telemetry(case,rows,totals,{}))
+
+
+def test_ffn_option_rejects_bad_widths_before_any_build(tmp_path: Path) -> None:
+    """--ffn is dense only and a multiple of 64; the check runs before the dirty-tree check and any build."""
+    for extra in (["--ffn", "1000"], ["--ffn", "32"], ["--ffn", "1152", "--moe-e", "10", "--moe-router-gemv"]):
+        cp = subprocess.run([sys.executable, "scripts/build_heldout_x5_v6.py", "--builds", "g5l2", "--output-root", str(tmp_path / "o")] + extra,
+                            cwd=ROOT, capture_output=True, text=True)
+        assert cp.returncode != 0 and "--ffn is dense only" in cp.stderr, (extra, cp.stderr[-300:])
+    assert not (tmp_path / "o").exists()
