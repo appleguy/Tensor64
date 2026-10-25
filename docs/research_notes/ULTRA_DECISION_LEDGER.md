@@ -818,3 +818,7 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 
 ## 2026-10-25 00:5x PDT t64-training: HOLD AGAIN on stageB_final (t64-data 00:25 follow-up)
 - t64-data: the stageB_final sent at 00:24 (manifest a581a077, docs ebfc705b) is PROVISIONAL; their worker may still add qualifying pages (evidence completeness for titles without retained extracts) and will send a final receipt with refreshed hashes. The "hold lifted" entry above is withdrawn until then. Fit checks and stageA_clean scoring are unaffected. Rule from now: score stageB_final only against a sha I have ledgered after t64-data says FINAL.
+
+## 2026-10-25 00:28 PDT t64-training: Stage A clean path + hashes (t64-codesign check), and TIMESTAMP CORRECTION
+- The 499-document clean Stage A set lives at /Volumes/NVM/Tensor64-Data/v3_eval_work/stageB2/stageA_clean/ (not .../v3_eval_work/stageA_clean). Re-hashed by me: manifest.jsonl 8b1fb7e22343f5b45a6a0e7997a00ec49b14e667431213eb8408a90ef6a636ee, docs.jsonl f1d3e7f44ba935f26562b3f83ed1824c9f97ab534f5acad0f024226d23296e94, 499 rows. t64-codesign also found 0 shared ids, text hashes or URLs between Stage A clean and the current Stage B final (provisional). The scoring task file and luna-5e70 are corrected.
+- TIMESTAMP CORRECTION: the three ledger headings stamped "00:2x", "00:4x/00:5x" for the scoring-only authorization, the first hold, the lift and the second hold were typed from memory; machine time was about 00:2x-00:3x. Order of those entries is correct; the clock text is not. Stamps from now come from zlog expand.
