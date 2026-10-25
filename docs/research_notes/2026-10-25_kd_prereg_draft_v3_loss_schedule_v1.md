@@ -28,10 +28,12 @@ SECTIONS MARKED `PENDING 07` WAIT FOR THE TOKEN-BUDGET THREAD (not yet landed wh
 ## 5. Evaluation (rows T3-1..T3-5)
 - Primary metric: shared-byte reset BPB on identical UTF-8 spans (`experiments/teacher_transfer_v1/shared_byte_bpb.py`, 51 tests). Window budget must be below 1,017 bytes so the 8K arm stays under the 256-token context cap; choose it from per-arm 99th-percentile tokens on permissible validation material BEFORE reading any quality number.
 - Paired seeds, exact sign-flip, alpha spending 0.03125 at the middle look and 0.01875 at the final look, minimum practical gain 0.01 BPB, 2,500 documents (the 1,024-document row is an ablation).
+- Evaluation set overlap (MEASURED-CPU, `2026-10-25_stage_b_final_independent_check_v1.md`, commit e3c087f7): 79 of the 2,499 final-set documents (4.3% of bytes; books 71, science 7, question-and-answer 1) share 80 or more distinct 13-word shingles with `g4a_final`, a corpus the student arms may train on (UNKNOWN until the student corpus is fixed). PROPOSED: score the confirmatory contrast on the set without those documents and report the full set beside it, threshold fixed now (the pipeline's existing decontamination rule), and run the same scan on the exact student training shard list before freezing. Teacher-only scoring is not affected.
+- Headline score = pooled bits over pooled bytes (63 documents are under 1,000 B); the encyclopedic arm is one site, so bootstrap over pages, not documents.
 - Cross-tokenizer comparisons only in bits/byte; a tokenizer change before the pair invalidates the 8K baselines (so the pair stays on ONE tokenizer).
 
 ## 6. Teacher and tokenizer
-- Teacher: PENDING the teacher-selection Stage A/B receipts (priority list: Qwen3.5-35B-A3B-Base, Nemotron 3.5 Lightning Base, Gemma 4 26B-A4B; efficient challengers LFM2.5-8B-A1B-Base, OLMo-Hybrid-7B). Stage B manifest hashes were provisional at last check (data lead final receipt owed).
+- Teacher: PENDING the teacher-selection Stage A/B receipts (priority list: Qwen3.5-35B-A3B-Base, Nemotron 3.5 Lightning Base, Gemma 4 26B-A4B; efficient challengers LFM2.5-8B-A1B-Base, OLMo-Hybrid-7B). Stage B final hashes confirmed 10-25: manifest 0ffd757a..., docs bc53d3cb..., receipt 727c6958... (my independent structure check passed; see section 5 for the overlap finding).
 - Tokenizer: frozen 8K stays the shipping size; the pre-registration is designed around Qwen-mix 16K with fallback 12K then 8K (owner selector 10-23); the 16K head needs the factorised-head quality test first.
 
 ## 7. Stop and redesign rules (proposed)
@@ -40,4 +42,4 @@ SECTIONS MARKED `PENDING 07` WAIT FOR THE TOKEN-BUDGET THREAD (not yet landed wh
 - A non-significant 3-seed pilot is not evidence of equality.
 
 ## 8. Open before any freeze
-1. Token budget and pass plan (07). 2. Teacher choice and the full-softmax mass diagnostic (owner-gated GPU). 3. Original receipt of the 1,320 rate (unit, denominator). 4. Disjoint document-to-stratum manifest (t64-data) if the mix is changed. 5. Owner lifting the KD pause. 6. Whether the frozen BPB window budget and the 5-vs-8 seed count are set from a prospective variance estimate.
+1. Token budget and pass plan (07). 2. Teacher choice and the full-softmax mass diagnostic (owner-gated GPU). 3. Original receipt of the 1,320 rate (unit, denominator). 4. Disjoint document-to-stratum manifest (t64-data) if the mix is changed, and the decision on the 79 overlapping final-set documents (sidecar vs redraw). 5. Owner lifting the KD pause. 6. Whether the frozen BPB window budget and the 5-vs-8 seed count are set from a prospective variance estimate.
