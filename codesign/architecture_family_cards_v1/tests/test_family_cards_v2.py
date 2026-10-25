@@ -70,7 +70,9 @@ def test_hybrid_v2_size_match_and_costs_independent():
 
 def test_a2_rdram_budget_sums_and_remaining():
     b = cards()["lookahead_moe_sd_engram"]["state"]["rdram_budget_v2"]
-    items = {i["name"]: i["bytes"]["value"] for i in b["incremental_items"]}
+    items = {i["name"]: i["bytes"]["value"] for i in b["incremental_items"] if i["bytes"] is not None}
+    unquantified = [i for i in b["incremental_items"] if i["bytes"] is None]
+    assert len(unquantified) == 1 and unquantified[0]["evidence"].startswith("UNVERIFIED")  # explicit unknown, not zero
     real_engram = 132_096 + 8_192 + 40_256
     check_dense = 3_520 + 64 + 527
     assert sum(items.values()) - items["per-expert signature directory expansion beyond dense directory"] == real_engram + check_dense == 184_655
@@ -89,7 +91,7 @@ def test_all_expert_signature_bank_erratum_is_pinned():
     corrected = 10 * (37 * 48 + 16) - 10 * 352
     assert delivered == 14_320 and corrected == 14_400
     b = cards()["lookahead_moe_sd_engram"]["state"]["rdram_budget_v2"]
-    assert {i["name"]: i["bytes"]["value"] for i in b["incremental_items"]}[
+    assert {i["name"]: i["bytes"]["value"] for i in b["incremental_items"] if i["bytes"] is not None}[
         "per-expert signature directory expansion beyond dense directory"] == delivered
     assert 184_655 + corrected == 199_055
     assert RDRAM - A2_HIGHWATER - 199_055 == 36_817 and STRETCH - A2_HIGHWATER - 199_055 == 5_437
