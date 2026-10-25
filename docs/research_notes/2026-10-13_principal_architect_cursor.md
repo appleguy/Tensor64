@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 10:32 PDT (restart 78)
+Updated: 2026-10-25 10:36 PDT (restart 78)
 
 ## Goal
 
@@ -7,7 +7,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 
 ## Now
 
-- Git: `origin/main` is at `2dc4950f` and includes the report commits; local main is `427c60e7`, one whitespace-only cleanup commit ahead and not pushed. Preserve unrelated dirty `tools/cache_sentinel/README.md`, PI artifacts, and vocab-map work.
+- Git: `origin/main` is at `2dc4950f` and includes the report; local main has the report spacing cleanup and later t64-training status snapshots, not pushed. Preserve unrelated dirty files, PI artifacts, and vocab-map work.
 - B retains Qwen3.5-35B-A3B-Base and Gemma 4 26B-A4B base as eligible; owner selected a five-domain recorded-mix 80/20 composite, requires unmapped strata listed and composite `UNCLEAN`, and says score despite the item-receipt gap with 178 locked-eval hits disclosed. Do not freeze.
 - Apply the 80% five-domain BPB / 20% AA v4.3.2 `PUBLIC MEASUREMENT` pairwise win-probability form. For each exact panel, domain BPB is weighted by that panel's observed raw-byte shares; preserve domain-level results and bootstrap paired documents/clusters. Higher composite wins; ties score 0.5; do not retune after scores.
 - Required staged reports remain Stage A clean 499 and Stage B final 2,499, both with Stage B full and without 79 flags (2,420 unflagged). Stage B spans five eval domains and does not label the training sources.
@@ -30,7 +30,8 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 | D-profile | Measure 100-step training profile and gap to the 4090 ceiling | wrx-lead | blocked | Wait for Qwen completion, Gemma provenance, and explicit WHEA scope clearance |
 | D-screen | Run one pre-registered single-flag screen at float resolution | t64-training | waiting | Use profile result to choose and register one flag and rule before any arm |
 | containment | Run interim and confirming overlap scans without disturbing host workload | mac-lead / t64-codesign | blocked | Wait for Mac Lead to open a quiet interval; use exact shard list for confirmation |
-| trainer report / benchmark | Synthesize candidate landscape and public suites; prepare controlled 4090/3090 comparison | t64-training / wrx-lead | report available / notification queued / benchmark queued | Report: `docs/research_notes/2026-10-25_trainer_model_landscape_and_base_checkpoints_v1.md`; fleet-operator mailbox accepted the push-notification request but has not confirmed delivery. Run only after WRX confirms the target GPU free and admits the job |
+| trainer report / benchmark | Synthesize candidate landscape and public suites; prepare controlled 4090/3090 comparison | t64-training / wrx-lead | report available / notification queued / benchmark queued | Report: `docs/research_notes/2026-10-25_trainer_model_landscape_and_base_checkpoints_v1.md`; fleet-operator accepted the push-notification request, delivery unconfirmed. WRX was asked to queue the controlled benchmark after active work and admit a safe slot; do not start without admission |
+| Codex goal target | Align the active goal to the owner-selected five-domain scoring method | t64-training / zagent-lead | waiting | `zd goal status t64-training` resolves to Claude pane `wQ:pX`; Codex inventory shows only `codex-live` at `w2:p1`, blocked and launch-pending. Asked zagent-lead to identify the correct target; do not change a goal until confirmed |
 
 ## Triggers
 

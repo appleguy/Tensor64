@@ -908,3 +908,7 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 - The trainer-model landscape report is available at `docs/research_notes/2026-10-25_trainer_model_landscape_and_base_checkpoints_v1.md`. Commits `451a978e` and `08a20b8b` are included in `origin/main` at `2dc4950f`; local main has an additional whitespace-only cleanup (`427c60e7`) not pushed.
 - Per the owner's request, sent fleet-operator a push-notification request with the report link. Mailbox accepted it but reported the Claude agent is working and was not woken; delivery is not yet confirmed.
 - No GPU benchmark ran. Latest WRX state is Qwen 691/1575 on GPU1, GPU0 idle with its L6/L7 trace held, and the 3090 running the GLM service. Await WRX admission for a future benchmark.
+
+## 2026-10-25 10:36 PDT t64-training: benchmark queued; Codex goal target unresolved
+- Sent WRX a request to queue the controlled local trainer comparison after current Qwen scoring and higher-priority profile/service work; asked whether GPU0 can be admitted without interfering with the held L6/L7 trace. No benchmark was started; wait for explicit WRX admission.
+- `zd goal status t64-training` resolves to the Claude pane `wQ:pX` and thread `01a173d9-ad09-7c33-b77e-0451e65891dd`. Herdr inventory shows only `codex-live` at `w2:p1`, `blocked` and `launch_pending`; did not replace any goal. Asked zagent-lead to identify the correct Codex target.
