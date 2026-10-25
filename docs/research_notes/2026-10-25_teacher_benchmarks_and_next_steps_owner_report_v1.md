@@ -52,7 +52,7 @@ Sources with every number are in the [candidates report](2026-10-24_teacher_cand
 5. **Skip paid judges** (MT-Bench, AlpacaEval, Arena-Hard) and do not rank by Artificial Analysis alone.
 
 ## What is ready and what is not
-- Ready: test sets of 499 plus 2,499 documents (five domains, no overlap with training roots; the retro-gaming domain is absent and will be reported as absent); the paired-seed analysis tool; the pre-set rules.
+- Ready: test sets of 499 plus 2,499 documents (five domains; CORRECTED 2026-10-25 02:2x PDT: the earlier wording "no overlap with training roots" was wrong for the larger set, because 79 of its 2,499 documents (4.3% of bytes, mostly books) share 80 or more phrases with the main training corpus, so student results will be reported both on the full set and without those documents, while teacher-only scoring is unaffected; the retro-gaming domain is absent and will be reported as absent); the paired-seed analysis tool; the pre-set rules.
 - Not ready: measured one-card fit and speed for each contender; the owner's go-ahead for GPU scoring; the third Luna code job and the scorer seed extension (queued).
 
 ## Decisions needed from you
