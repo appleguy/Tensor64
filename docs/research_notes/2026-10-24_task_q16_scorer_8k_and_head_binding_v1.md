@@ -1,0 +1,7 @@
+# Task: Q16 scorer 8K-id path + arm/head binding (CPU only; receipt to t64-training by peer mail is AUTHORIZED)
+Worker Codex Luna (zd class bounded-code), leased worktree, commit only your paths with `git commit -- <paths>`, no stash, no push.
+Files: experiments/t64_quality/q16_exact_once_scorer.py, q16_score_checkpoint_v1.py, test_q16_score_checkpoint_v1.py (already accepts max_seq_len 256/512, commit after 871ebb60).
+Findings to fix (from docs/research_notes/2026-10-24_chatgpt_queue_b_disposition_v1.md section 'd10 findings' rows 5 and 19; sketches, INCOMPLETE, review before use: /Volumes/NVM/AI_Agent_Runtime/state/zd/20261024-173155-92bb/proposed_patches/03,04,12,13 and turn3/turn4 addenda):
+1. The A0' anchor (8K student) cannot be scored: iter_source_docs yields 16K ids and the adapter demands vocab 16384. Add an explicit 8K path: re-tokenize each heldout document with the frozen 8K tokenizer (path in ledger / manifest q16_compact_trunk_manifest_v1.md), vocab 8192 accepted ONLY for arm A0', 16384 for the others; scoring windows/256-token reset stay the frozen primary definition.
+2. Bind `--arm` to head geometry: reject a checkpoint whose head type (tied input / factorized / A3 head_tied_input, see trainer 00c48aa4) or vocab does not match the arm's manifest row.
+Finish line: red-green tests (fail on old code, pass now) for both findings plus the existing 4 tests; sealed fixture parity packet 96db7379 bytes unchanged. Do not change the frozen scoring definition. Mail commit sha + test output.
