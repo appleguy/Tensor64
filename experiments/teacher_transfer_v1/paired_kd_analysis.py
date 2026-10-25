@@ -146,17 +146,22 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
     # original UTF-8 byte denominators, not coerced lengths.
     for row in runs:
         for doc in row["documents"]:
-            if type(doc.get("bytes")) is not int or doc["bytes"] <= 0:
-                raise ValueError("original UTF-8 byte lengths must be positive integers")
+            # A document ID is an exact receipt key, not something we should
+            # silently coerce (e.g. integer 1 and string "1" would collide).
+            for field in ("id", "domain"):
+                if not isinstance(doc.get(field), str) or not doc[field].strip():
+                    raise ValueError(f"document {field} must be a nonblank string")
+            # Each per-document byte count enters a float64 weighted mean:
+            # values > 2**53 cannot be represented exactly.
+            if type(doc.get("bytes")) is not int or not 0 < doc["bytes"] <= 2**53:
+                raise ValueError("original UTF-8 byte lengths must be positive exactly representable integers")
     reference = index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"]
-    ref = [(str(d["id"]), str(d["domain"]), int(d["bytes"])) for d in reference]
-    if not ref or len({x[0] for x in ref}) != len(ref) or any(n <= 0 for _, _, n in ref):
-        raise ValueError("document ids must be unique and byte lengths positive")
-    if any(not k or not domain for k, domain, _ in ref):
-        raise ValueError("blank doc identifier or domain")
+    ref = [(d["id"], d["domain"], d["bytes"]) for d in reference]
+    if not ref or len({x[0] for x in ref}) != len(ref):
+        raise ValueError("document ids must be unique")
     ref = sorted(ref)
     for row in runs:
-        actual = sorted((str(d["id"]), str(d["domain"]), int(d["bytes"])) for d in row["documents"])
+        actual = sorted((d["id"], d["domain"], d["bytes"]) for d in row["documents"])
         if actual != ref:
             raise ValueError("document IDs, strata, and original-byte lengths MUST align across every arm/seed/family")
         for doc in row["documents"]:

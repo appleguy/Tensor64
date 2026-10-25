@@ -101,4 +101,11 @@
 - **Selected CPU suite: 55 passed in 5.52 seconds**, comprising 41 paired-analysis tests and 14 existing CPU tests; compile and diff checks passed. Full teacher-transfer test collection still returns **14 dependency/import errors** (including missing local PyTorch and existing mapping imports); no downloads or environment modification.
 - Remaining: real frozen v3 independent CE/KD runs, extended exact-once seed scorer, measured paired-document variance and costs, behavior/ROM/N64 validation, full-suite environment restoration and t64-codesign integration. Synthetic sensitivity power remains illustrative, not measured efficacy.
 
+## Strict per-document receipt identity (turn 9)
+
+- Reject non-string or blank document IDs and domains instead of silently stringifying them (e.g., integer 1 and text "1" would collide). Document byte counts must be positive integers exactly representable in float64 (<= 2**53), avoiding silently rounded original-byte denominators.
+- **Selected CPU suite: 65 passed in 6.56 s**, with 51 paired-analysis tests and 14 existing CPU tests; `py_compile` and `git diff --check` passed.
+- **Full teacher-transfer collection: exit 2, 14 pre-existing dependency/import errors** including absent PyTorch and import-path limitations. No dependency installs or shared changes.
+- Remaining: frozen independent v3 manifest and untouched heldout panel, authenticated 3/5/8 exact-once CE/KD receipts, measured teacher-cache/GPU costs and student variance, full-suite environment restoration, t64-codesign integration, behavior/ROM/physical-N64 gates. No real runs have been initiated.
+
 STATUS: CONTINUE

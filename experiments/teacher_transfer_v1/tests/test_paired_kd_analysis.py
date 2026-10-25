@@ -201,7 +201,7 @@ def test_fractional_original_byte_count_refused():
     cfg = config()
     raw = synthetic(cfg, count=3)
     raw["runs"][0]["documents"][0]["bytes"] = 100.5
-    with pytest.raises(ValueError, match="positive integers"):
+    with pytest.raises(ValueError, match="exactly representable integers"):
         analyze(cfg, raw)
 
 
@@ -364,3 +364,25 @@ def test_direct_power_simulation_cannot_bypass_alpha_validation():
         simulate(cfg, scenario={"name": "null", "seed_sd_bpb": 0.008,
                                 "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
                  trials=100, boot_draws=100, rng_seed=13, gains=(0.01,), doc_counts=(1024,))
+
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("id", 1), ("id", None), ("id", "  "),
+    ("domain", None), ("domain", 0), ("domain", "\t"),
+])
+def test_nonstring_or_blank_document_identity_is_rejected(field, bad):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["documents"][0][field] = bad
+    with pytest.raises(ValueError, match=f"document {field} must be a nonblank string"):
+        analyze(cfg, raw)
+
+
+@pytest.mark.parametrize("bad", [2**53 + 1, 2**64, True, "123"])
+def test_unrepresentable_or_coerced_document_byte_counts_are_rejected(bad):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["documents"][0]["bytes"] = bad
+    with pytest.raises(ValueError, match="exactly representable integers"):
+        analyze(cfg, raw)
