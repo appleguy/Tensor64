@@ -14,10 +14,10 @@ Previous goal MET 10-25: eval note 54c053c7, plan note 2026-10-25_trial_pause_re
 - WRX live state per t64-training 09:31: teacher scoring of Qwen3.5-35B and Gemma 4 started on GPU1; GPU0 idle (profile pending); hardware-error hold on the BIOS step; Nemotron fails the one-card fit check (677 MiB free); LFM2.5 and OLMo-Hybrid files absent on WRX.
 - ChatGPT: queue C threads 01 to 17 harvested; 18 to 20 held by the daily cap until 10-26; queue D (20 files, each with an evidence block) staged in hold-until-1026, release job pid 70472.
 - Containment: Stage B 79 of 2,499 and Stage A 15 of 499 documents flagged at 80 or more shared shingles (sidecar f98545b1); report full and unflagged. The Go tool is 13-word only; exact-string mode is to build.
+- NEW GOAL work order (set 10-25 by the goal file): (1) read experiments/t64_quality/go/contain (13-word shingles, 8 tests) and add shingle-length and exact-string/8-gram modes with tests; (2) pin public item sets (ARC, SciQ, PIQA, HellaSwag, CSQA, LAMBADA) from a harness revision with counts and hashes plus gold-answer bits-per-byte scoring in the per-item scoring tool (eval_instrument_v1); (3) calibration runner for the three tests of eval note section 5 with a toy-checkpoint CPU dry run. Eval note section 8 lists what exists. Commit each with own paths.
 - Identity: Sonnet 5.5 effort low (owner 10-24). Herdr tab renamed to the lane label 09:4x; zagent-lead answered with the exact label.
-- Hazards: Bash cd changes the primary directory (use absolute paths); Edit needs a prior Read; macOS has no timeout; zsh does not word-split variables; default interpreter /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 has numpy, torch, pytest, simpy.
+- Hazards: Mac heavy CPU or pytest over one minute needs a mac-lead quiet window; Bash cd changes the primary directory (use absolute paths); Edit needs a prior Read; macOS has no timeout; zsh does not word-split variables; default interpreter /Volumes/NVM/AI_Agent_Runtime/python/default/bin/python3 has numpy, torch, pytest, simpy.
 - Do not stage foreign dirty files: tools/cache_sentinel/README.md, experiments/teacher_transfer_v1/student_teacher_vocab_map.py, benchmarks/n64 build outputs, docs/research_notes/CURSOR.rewrite-prompt.md.
-- Mac heavy CPU or pytest over one minute needs a quiet window from mac-lead; the 8 second CPU drills ran without one.
 
 ## Open items
 | id | requirement or task | owner | state | next action / trigger |
