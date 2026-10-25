@@ -1,0 +1,1137 @@
+{
+  "cards": [
+    {
+      "analytic_ms_per_token": {
+        "anchored_full_token_decomposition": {
+          "case": "fast-PI G5 p5_sd8_hold_steady with 1x real Engram, checked, as built",
+          "checked_fast_anchor_range_ms": {
+            "evidence": "PHYS same source chk2/chk1",
+            "unit": "ms/token",
+            "value": [
+              875.922,
+              876.073
+            ]
+          },
+          "delta_new_alignment_and_rdram_schedule_ms": null,
+          "delta_packed_15row_12x_engram_ms": null,
+          "delta_real_sd_vs_standin_ms": {
+            "evidence": "ANALYTIC",
+            "unit": "ms/token relative to anchor (already real Engram)",
+            "value": 0
+          },
+          "delta_route_second_pass_ms": {
+            "evidence": "ANALYTIC",
+            "unit": "ms/token relative to anchor (same existing dense two-pass schedule)",
+            "value": 0
+          },
+          "expression": "[875.922,876.073] PHYS + UNKNOWN(15-row packed 12x Engram) + UNKNOWN(if integration changes alignment/layout). Do not independently add +36.689 to checked anchor.",
+          "finite_prediction_interval_ms": null,
+          "paired_check_delta_mean_ms": {
+            "evidence": "PHYS same source paired-ABBA difference",
+            "unit": "ms/token",
+            "value": 36.689
+          },
+          "plain_fast_anchor_range_ms": {
+            "evidence": "PHYS 2026-10-24_fast_pi_per_pack_check_integration_console_v1.md Verdict ctrl2/ctrl1",
+            "unit": "ms/token",
+            "value": [
+              839.298,
+              839.319
+            ]
+          }
+        },
+        "end_to_end_prediction_ms": null,
+        "finite_pi_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            698.588,
+            733.282
+          ]
+        },
+        "finite_rsp_gemv_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            440.604,
+            474.702
+          ]
+        },
+        "lower_bound_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token, NOT end-to-end latency",
+          "value": 698.588
+        },
+        "reason": "PHYS exact G5 checked hold is an anchor interval, not an analytic prediction for future 12x SD packed variant; unknown deltas unbounded.",
+        "upper_bound_ms": null
+      },
+      "benchmark_provenance": "PHYS existing fast-PI G5 dense real Engram 1x plain and checked. Prospective 12x packed SD table is untested.",
+      "binding": {
+        "basis": "SIM-TICK G5 PI 713, CPU 358, RSP 472 ms; ordered CPU+RSP ~830 > PI ~713; new-ROM check changes this",
+        "class": "RSP-dominant serialized CPU/RSP compute-bound (SIM-TICK for exact G5 baseline); not purely PI-bound"
+      },
+      "cartridge_layout": {
+        "PHYS_cart_SDRAM_capacity_B": {
+          "evidence": "PHYS source hardware",
+          "unit": "B",
+          "value": 67108864
+        },
+        "layout": "10 sequential INT4 physical-layer packs loaded once then reused in second pass; resident 8K embedding/head in RDRAM; eight 512 B SD sector fetches from a separate packed Engram image",
+        "raw_core_vocab_codes_B": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 17793024
+        },
+        "sd_engram_table": "HYPOTHESIS 12x repack at ~434 decimal MB / 15 x 34 B rows per sector; distinct from 64 MiB cart SDRAM"
+      },
+      "checkpoint": null,
+      "dma_counts_per_token": {
+        "ANALYTIC_engram_pi_sector_transfers": {
+          "evidence": "ANALYTIC",
+          "unit": "transfers/token",
+          "value": 8
+        },
+        "ANALYTIC_total_pi_jobs_min": {
+          "evidence": "ANALYTIC",
+          "unit": "jobs/token",
+          "value": 18
+        },
+        "PHYS_existing_pack_pi_loads": {
+          "evidence": "SOURCE physical design",
+          "unit": "loads/token",
+          "value": 10
+        },
+        "sp_dma_model": {
+          "evidence": "HYPOTHESIS tile-DMA model, not a production trace",
+          "potential_output_dma_every_8_tiles": {
+            "evidence": "ANALYTIC",
+            "unit": "ops/token",
+            "value": 3240
+          },
+          "potential_weight_plus_activation_dma": {
+            "evidence": "ANALYTIC",
+            "unit": "ops/token",
+            "value": 51840
+          },
+          "rsp_gemv_tiles_prehead": {
+            "evidence": "ANALYTIC",
+            "unit": "2048-MAC tiles",
+            "value": 25920
+          }
+        }
+      },
+      "geometry": {
+        "blocks": 10,
+        "d_model": 512,
+        "engram_reads_per_token": 8,
+        "evidence": "HYPOTHESIS",
+        "ffn_hidden": 1344,
+        "hot_kv_tokens": 256,
+        "kv_heads": 2,
+        "query_heads": 8,
+        "recurrent_passes": 2,
+        "vocab": 8192
+      },
+      "id": "dense_sd_engram",
+      "invalidated_by": [
+        "new geometry fails 120.662 MMAC/s stage-rate transfer; 130 MMAC/s is not console calibrated",
+        "sustained cart PI differs from PHYS 18.545..19.466 MB/s loaded/idle anchors",
+        "INT4 codes need material packing/scales, extra slabs, or PI command splitting",
+        "runtime weight check +36.689 ms/token is PHYS only for exact checked G5 control, not transferable",
+        "CPU/RSP serialization, RI contention, I-cache layout and residual 55..76 clk/tile change scheduling",
+        "Engram 15x34-B packed SD format and SD/PI FIFO arbitration not proven for this family",
+        "dense family already physically controlled but 12x packed Engram and any new geometry require new verification"
+      ],
+      "parameters_by_component": {
+        "attention_kv": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 1310720
+        },
+        "attention_qo": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 5242880
+        },
+        "embedding": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        },
+        "output_head": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        },
+        "swiglu_ffn": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 20643840
+        }
+      },
+      "parameters_total": {
+        "evidence": "ANALYTIC",
+        "unit": "parameters",
+        "value": 35586048
+      },
+      "per_token_pi": {
+        "band_anchors": "PHYS isolated 19.466 MB/s; PHYS Part 4 RDRAM-load 18.545 MB/s; PHYS Part 2 loaded 18.587..18.596; Part 3 18.589. None is a new ROM rate.",
+        "calculated_weight_bus_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional bandwidth floor",
+          "value": [
+            698.588,
+            733.282
+          ]
+        },
+        "raw_code_only_excludes_scales_norm_and_padding": true,
+        "sd_engram_staging_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 4096
+        },
+        "streamed_weight_code_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 13598720
+        }
+      },
+      "quality_evidence": "UNKNOWN: no checkpoint for the specified combined family",
+      "rsp": {
+        "extra_attention_scan_router_mac_equivalents": {
+          "attention_qk_av": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 5242880
+          }
+        },
+        "gemv_macs": {
+          "evidence": "ANALYTIC",
+          "unit": "MAC/token",
+          "value": 57278464
+        },
+        "gemv_rate_transferability": "HYPOTHESIS: measured 120.662 MMAC/s whole-stage SOL5; 130 MMAC/s is an optimistic workload-mix proxy, not a measured rate for this shape",
+        "optimistic_to_measured_stage_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional stage throughput",
+          "value": [
+            440.604,
+            474.702
+          ]
+        }
+      },
+      "sim_tick": "",
+      "state": {
+        "int8_shared_kv_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 655360
+        },
+        "scan_state_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 0
+        },
+        "working_set": "PHYS dense/A2 comparison D high-water 7,932,624 B from slow-PI control; this is not a new-ROM measurement"
+      },
+      "title": "Dense streamed INT4 trunk + SD Engram"
+    },
+    {
+      "already_probed_family": true,
+      "analytic_ms_per_token": {
+        "anchored_full_token_decomposition": {
+          "case": "fast PI A2 P3p top-1 existing ROM (stand-in Engram), p5 no-SD vs SD-hold",
+          "delta_existing_two_phase_dma_and_command_fences_ms": {
+            "evidence": "ANALYTIC",
+            "unit": "ms/token relative to existing A2 anchor; already present; changes on integrating new check UNKNOWN",
+            "value": 0
+          },
+          "delta_extra_buffer_contend_or_icache_ms": null,
+          "delta_per_pack_check_on_moe_two_dma_packs_ms": null,
+          "delta_real_engram_minus_standin_compute_ms": null,
+          "delta_second_pass_route_reuse_ms": {
+            "evidence": "ANALYTIC",
+            "unit": "ms/token relative to existing A2 anchor: route reuses across both loops",
+            "value": 0
+          },
+          "dense_checked_minus_plain_reference_ms": {
+            "evidence": "PHYS dense only: 2026-10-24_fast_pi_per_pack_check_integration_console_v1.md Verdict; do NOT add as known MoE delta",
+            "unit": "ms/token",
+            "value": 36.689
+          },
+          "expression": "913.856 PHYS stand-in hold anchor + UNKNOWN(real Engram compute/gating) + UNKNOWN(MoE per-pack integrity) + UNKNOWN(integration cache/RDRAM/PI effects). 36.689 is dense sibling only, NOT a MoE additive fact.",
+          "fast_no_sd_anchor_ms": {
+            "evidence": "PHYS 2026-10-24_a2_fastpi_heldout_n3_result_v1.md Verdict n=3",
+            "unit": "ms/token",
+            "value": 885.294
+          },
+          "fast_sd8_standin_hold_anchor_ms": {
+            "evidence": "PHYS same source Verdict n=3",
+            "unit": "ms/token",
+            "value": 913.856
+          },
+          "finite_prediction_interval_ms": null,
+          "sd_hold_minus_no_sd_observed_ms": {
+            "evidence": "ANALYTIC of PHYS medians; not isolated SD service cost",
+            "unit": "ms/token paired-case difference",
+            "value": 28.562
+          }
+        },
+        "end_to_end_prediction_ms": null,
+        "finite_pi_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            698.588,
+            733.282
+          ]
+        },
+        "finite_rsp_gemv_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            440.604,
+            474.702
+          ]
+        },
+        "lower_bound_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token, NOT end-to-end latency",
+          "value": 698.588
+        },
+        "reason": "A2 shape, routing and cart fit already PHYS; end-to-end known stand-in sibling anchor, unknown new real-SD and two-DMA checked integration costs.",
+        "upper_bound_ms": null
+      },
+      "benchmark_provenance": "PHYS existing A2 g5l2 P3p top-1 prev_token_early with synthetic weights, real FP32 router, SD stand-in; new integration is real SD Engram and per-pack verification only",
+      "binding": {
+        "basis": "fast A2 hold 913.856 and no-SD 885.294 PHYS n=3; prospective additions uncalibrated",
+        "class": "PHYS A2 fast-PI sibling CPU/RSP scheduling with real route and stand-in SD; combined real-Engram checked build bound UNKNOWN"
+      },
+      "cartridge_layout": {
+        "PHYS_cart_SDRAM_capacity_B": {
+          "evidence": "PHYS source hardware",
+          "unit": "B",
+          "value": 67108864
+        },
+        "fit": "PHYS A2 original cart fit established under 64DD-disabled + --moe-gap + USB logging rules. Do not infer fit for changed check directories/SD staging.",
+        "layout": "PHYS A2 10 physical packs with shared record followed by 10 E=10 expert slabs, 2 PI DMAs per selected pack; reuses route across both loops; --moe-gap excludes USB debug cart address 0x3800000, and scored sessions require 64DD mode Disabled to avoid 0x3BC0000..0x3FC0000 IPL mapping. Fit was physically validated for original A2; expanded SD/check cart layout is UNVERIFIED.",
+        "raw_codes_excluding_router_B": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 62029824
+        },
+        "router_resident_fp32_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 204800
+        },
+        "sd_engram_table": "SOURCE builder line 579 gates MoE to stand-in Engram; physical A2 SD-hold reads 8 sectors per token as stand-in. Combined real SD+MoE not built."
+      },
+      "checkpoint": null,
+      "dma_counts_per_token": {
+        "ANALYTIC_engram_pi_sector_transfers": {
+          "evidence": "ANALYTIC",
+          "unit": "transfers/token",
+          "value": 8
+        },
+        "ANALYTIC_total_pi_jobs_min": {
+          "evidence": "ANALYTIC",
+          "unit": "jobs/token",
+          "value": 28
+        },
+        "ANALYTIC_two_pack_dmas_each_of_10": {
+          "evidence": "SOURCE benchmarks/n64/heldout_x5_v6/README.md two-phase pack and 2026-10-22_a2_cdb3moe_physical_results_v1.md original A2",
+          "unit": "loads/token",
+          "value": 20
+        },
+        "router_chunks_reference": {
+          "evidence": "SOURCE docs/research_notes/2026-10-22_event_token_sim_v1_increment4_heldout_C_results.md 400 deferred chunks/token",
+          "unit": "chunks/token",
+          "value": 400
+        },
+        "sp_dma_model": {
+          "evidence": "HYPOTHESIS tile-DMA model, extra command fences not included",
+          "gemv_commands_excluding_head": {
+            "evidence": "ANALYTIC split FFNs; actual probe trace required",
+            "unit": "commands/token",
+            "value": 180
+          },
+          "potential_weight_plus_activation_dma": {
+            "evidence": "ANALYTIC",
+            "unit": "ops/token",
+            "value": 51840
+          },
+          "rsp_gemv_tiles_prehead": {
+            "evidence": "ANALYTIC",
+            "unit": "2048-MAC tiles",
+            "value": 25920
+          }
+        }
+      },
+      "geometry": {
+        "blocks": 10,
+        "d_model": 512,
+        "engram_reads_per_token": 8,
+        "evidence": "HYPOTHESIS",
+        "expert_ffn_hidden": 640,
+        "experts_per_block": 10,
+        "hot_kv_tokens": 256,
+        "kv_heads": 2,
+        "query_heads": 8,
+        "recurrent_passes": 2,
+        "shared_ffn_hidden": 704,
+        "top_k": 1,
+        "vocab": 8192
+      },
+      "id": "lookahead_moe_sd_engram",
+      "invalidated_by": [
+        "new geometry fails 120.662 MMAC/s stage-rate transfer; 130 MMAC/s is not console calibrated",
+        "sustained cart PI differs from PHYS 18.545..19.466 MB/s loaded/idle anchors",
+        "INT4 codes need material packing/scales, extra slabs, or PI command splitting",
+        "runtime weight check +36.689 ms/token is PHYS only for exact checked G5 control, not transferable",
+        "CPU/RSP serialization, RI contention, I-cache layout and residual 55..76 clk/tile change scheduling",
+        "Engram 15x34-B packed SD format and SD/PI FIFO arbitration not proven for this family",
+        "real SD Engram+MoE unsupported by current builder",
+        "per-pack check not integrated into MoE two-DMA loads",
+        "top-2 or other expert counts are unsupported and do not inherit top-1 timing",
+        "64DD IPL map overlays A2 layer-9 weights if 64DD mode is enabled (only disabled scored)",
+        "USB debug offset 0x3800000 overwrites active layer-9 expert without --moe-gap",
+        "per-expert checksum directory needs more signatures than dense seven-matrix record, and extra RDRAM is not verified"
+      ],
+      "parameters_by_component": {
+        "attention_kv": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 1310720
+        },
+        "attention_qo": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 5242880
+        },
+        "embedding": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        },
+        "expert_bodies": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 98304000
+        },
+        "output_head": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        },
+        "router": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 51200
+        },
+        "shared_ffn": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 10813440
+        }
+      },
+      "parameters_total": {
+        "evidence": "ANALYTIC",
+        "unit": "parameters",
+        "value": 124110848
+      },
+      "per_token_pi": {
+        "band_anchors": "PHYS isolated 19.466 MB/s; PHYS Part 4 RDRAM-load 18.545 MB/s; PHYS Part 2 loaded 18.587..18.596; Part 3 18.589. None is a new ROM rate.",
+        "calculated_weight_bus_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional bandwidth floor",
+          "value": [
+            698.588,
+            733.282
+          ]
+        },
+        "raw_code_only_excludes_scales_norm_and_padding": true,
+        "sd_engram_staging_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 4096
+        },
+        "streamed_weight_code_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 13598720
+        }
+      },
+      "quality_evidence": "UNKNOWN: no checkpoint for the specified combined family",
+      "rsp": {
+        "extra_attention_scan_router_mac_equivalents": {
+          "attention_qk_av": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 5242880
+          },
+          "router_fp32_cpu": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 51200
+          }
+        },
+        "gemv_macs": {
+          "evidence": "ANALYTIC",
+          "unit": "MAC/token",
+          "value": 57278464
+        },
+        "gemv_rate_transferability": "HYPOTHESIS: measured 120.662 MMAC/s whole-stage SOL5; 130 MMAC/s is an optimistic workload-mix proxy, not a measured rate for this shape",
+        "optimistic_to_measured_stage_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional stage throughput",
+          "value": [
+            440.604,
+            474.702
+          ]
+        }
+      },
+      "sim_tick": "",
+      "state": {
+        "highwater_reference": "PHYS A2 P3p 8,152,736 B (slow-PI, stand-in), docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md Results; not an integrated combined ROM",
+        "int8_shared_kv_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 655360
+        },
+        "rdram_budget_v2": {
+          "anchor_a2_standin_highwater": {
+            "evidence": "PHYS A2 P3p slow PI docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md lines 27-41",
+            "unit": "B",
+            "value": 8152736
+          },
+          "free_to_8mib": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 235872
+          },
+          "free_to_stretch": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 204492
+          },
+          "hypothetical_expert_signature_delta_total": {
+            "evidence": "HYPOTHESIS full-bank signature layout",
+            "unit": "B",
+            "value": 198975
+          },
+          "incremental_items": [
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 0
+              },
+              "evidence": "SOURCE benchmarks/n64/heldout_x5_v6/x5v6_main.c lines 175,810",
+              "name": "SD current 8x512-B sector buffer",
+              "resident_already": {
+                "evidence": "ANALYTIC",
+                "unit": "B",
+                "value": 4096
+              }
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 0
+              },
+              "evidence": "SOURCE x5v6_main.c line 176",
+              "name": "SD current second 8x512-B validation buffer",
+              "resident_already": {
+                "evidence": "ANALYTIC",
+                "unit": "B",
+                "value": 4096
+              }
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 0
+              },
+              "evidence": "SOURCE x5v6_main.c line 177: 8*3*4",
+              "name": "SD existing LBA/entry/read tick arrays",
+              "resident_already": {
+                "evidence": "ANALYTIC",
+                "unit": "B",
+                "value": 96
+              }
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental N64 RDRAM B",
+                "value": 0
+              },
+              "evidence": "SOURCE benchmarks/n64/sc64_sd_engram.h lines 22-29; cart, NOT N64 RDRAM; current A2 uses libcart direct RDRAM SD path",
+              "name": "cart-side SD staging 64 KiB",
+              "resident_cart_staging": {
+                "evidence": "ANALYTIC",
+                "unit": "B",
+                "value": 65536
+              }
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 0
+              },
+              "evidence": "PHYS A2 P3p includes router and state; SOURCE x5v6_main.c stream routes/margin fields",
+              "name": "router FP32, routes and INT8 KV existing A2"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 132096
+              },
+              "evidence": "SOURCE x5v6_main.c lines 51,1913-1929; (1024*512/2+1024*512/256)-(512*512/2+512*512/256)",
+              "name": "real fused Engram INT4 projected KV asset minus stand-in projection"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 8192
+              },
+              "evidence": "SOURCE x5v6_main.c lines 52,1918-1924; raw load 4096 + memalign decoded 4096; ignores heap bookkeeping",
+              "name": "real Engram norms raw and decoded copies"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 40256
+              },
+              "evidence": "SOURCE x5v6_main.c lines 180-195,1746-1762, arithmetic net: +16384 eng_q6,+16384 xb/xa,+1088 rows,+256 lba/entry,+4096 pre,+2048 tmp,-2048 old eng_dots,+2048 extra cpu_dots =40256 (layout/alignment UNVERIFIED)",
+              "name": "real Engram per-token evidence BSS net of stand-in"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 3520
+              },
+              "evidence": "SOURCE x5v6_wcheck.h lines 6-12; dense layout only, MoE version needs more expert signatures",
+              "name": "checked dense-style directory minimum 10*352"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 64
+              },
+              "evidence": "SOURCE x5v6_wcheck.h line 12",
+              "name": "checked dense-style signature buffer"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "incremental B",
+                "value": 527
+              },
+              "evidence": "ANALYTIC of SOURCE 36 stats + 400 four events + 4 event count + 84 three 7x4 offset arrays + 3 bool; alignment UNVERIFIED",
+              "name": "checked code stats/event/offset arrays"
+            },
+            {
+              "bytes": {
+                "evidence": "ANALYTIC",
+                "unit": "hypothetical incremental B",
+                "value": 14320
+              },
+              "evidence": "HYPOTHESIS: per layer 7 shared matrices + (3 FFN matrices x10 experts), 37 x 48 signature B + 8 Fletcher B =1784/layer; 10 layers = 17840 vs dense minimum 3520. Exact directory and hashing unimplemented.",
+              "name": "per-expert signature directory expansion beyond dense directory"
+            },
+            {
+              "bytes": null,
+              "evidence": "UNVERIFIED; no combined build",
+              "name": "extra alignment, new stack high-water, heap metadata, new ring slot, SD fuse schedule"
+            }
+          ],
+          "owner_stretch_limit": {
+            "evidence": "SOURCE scripts/build_heldout_x5_v6.py line 62",
+            "unit": "B",
+            "value": 8357228
+          },
+          "physical_8mib_limit": {
+            "evidence": "PHYS console memory capacity",
+            "unit": "B",
+            "value": 8388608
+          },
+          "qualification": "Only incremental bookkeeping on the already measured stand-in A2; real Engram net alloc and checks use source arithmetic, not a linker or console high-water. Threshold can be exceeded by unknown metadata, stacks, alignment and different ring pack. Current A2 P3p measured on slow PI, not integrated fast PI.",
+          "remaining_physical_after_full_bank_hypothesis": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 36897
+          },
+          "remaining_physical_after_minimum": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 51217
+          },
+          "remaining_stretch_after_full_bank_hypothesis": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 5517
+          },
+          "remaining_stretch_after_minimum": {
+            "evidence": "ANALYTIC",
+            "unit": "B",
+            "value": 19837
+          },
+          "source_counted_minimum_delta": {
+            "evidence": "ANALYTIC/source arithmetic conditional on current allocations",
+            "unit": "B",
+            "value": 184655
+          }
+        },
+        "router_resident_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 204800
+        },
+        "scan_state_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 0
+        }
+      },
+      "title": "Top-1 prev_token_early 10-expert MoE + prospective SD Engram"
+    },
+    {
+      "analytic_ms_per_token": {
+        "anchored_full_token_decomposition": {
+          "expression": "UNKNOWN(no PHYS same-family full-token anchor) + scan INT16/INT32 service + projections/FFNs + conv + dt activation + gated norm + sparse QK/AV + RSP/SP DMA + CPU/cache/RI + SD Engram + streamed-weight check; Tick must model scheduling, not sum busy times",
+          "finite_prediction_interval_ms": null,
+          "physical_same_family_anchor": null,
+          "required_tick_stages": [
+            "5x FFN/projection GEMV",
+            "3x Mamba2 INT16 or 32-bit scan state update",
+            "3x conv1d width4",
+            "dt softplus/exp and coefficient quant",
+            "gated RMSNorm/SiLU",
+            "2x attention QKV/O, QK and AV, K/V cache",
+            "head/logit postprocess",
+            "SP DMA and state read/write cache traffic",
+            "PI streamed weights and per-pack checks",
+            "SD Engram retrieval/fusion",
+            "CPU/RSP fence, I-cache/RDRAM/RI contention"
+          ]
+        },
+        "end_to_end_prediction_ms": null,
+        "finite_pi_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            390.298,
+            409.681
+          ]
+        },
+        "finite_rsp_gemv_occupancy_band_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token",
+          "value": [
+            149.063,
+            160.599
+          ]
+        },
+        "lower_bound_ms": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token, NOT end-to-end latency",
+          "value": 390.298
+        },
+        "reason": "No physical same-family anchor or validated scan rate: only PI/GEMV occupancy can be bounded algebraically. End-to-end upper bound remains UNKNOWN.",
+        "upper_bound_ms": null
+      },
+      "binding": {
+        "basis": "no PHYS scan rate; the 120.662 MMAC/s applies to GEMV only, cannot price scan or CPU nonlinearities",
+        "class": "UNKNOWN: PI floor dominant only conditional on scan cost and overlap; INT16 and 32-bit could become RSP/CPU-bound"
+      },
+      "cartridge_layout": {
+        "PHYS_cart_SDRAM_capacity_B": {
+          "evidence": "PHYS source hardware",
+          "unit": "B",
+          "value": 67108864
+        },
+        "layout": "5 streamed 4-bit blocks in S-A-S-A-S order; weights contiguous in cart, 8K embedding/head in RDRAM; state stays in N64 RDRAM across tokens, sparse attention 256-token hot KV in RDRAM; Engram rows served by SD",
+        "raw_core_vocab_codes_B": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 11791844
+        },
+        "state_precision_variants": [
+          "INT16 Q15 rounded saturated reference",
+          "20-bit representable using 32-bit words, kernel UNKNOWN"
+        ]
+      },
+      "checkpoint": null,
+      "dma_counts_per_token": {
+        "ANALYTIC_engram_pi_sector_transfers": {
+          "evidence": "ANALYTIC",
+          "unit": "transfers/token",
+          "value": 8
+        },
+        "ANALYTIC_layer_pi_loads": {
+          "evidence": "HYPOTHESIS one per layer, ignores matrix split",
+          "unit": "loads/token",
+          "value": 5
+        },
+        "ANALYTIC_total_pi_jobs_min": {
+          "evidence": "ANALYTIC",
+          "unit": "jobs/token",
+          "value": 13
+        },
+        "sp_dma_model": {
+          "evidence": "HYPOTHESIS; no physical scan stopwatch",
+          "gemv_tile_equivalent": {
+            "evidence": "ANALYTIC",
+            "unit": "2048-MAC tile-equivalents; nonintegral tails not modeled",
+            "value": 9702
+          },
+          "scan_state_dma_ops": "UNKNOWN: exact 1 KiB tile and 32-bit-limb implementation need probes",
+          "scan_tiles_for_3_layers_at_8_rows_per_tile": {
+            "evidence": "ANALYTIC",
+            "unit": "scan tiles/token",
+            "value": 192
+          }
+        }
+      },
+      "geometry": {
+        "attention_layers": 2,
+        "attention_positions": [
+          2,
+          4
+        ],
+        "attention_positions_reference": "SOURCE draft H3 table amended on 2026-10-25: S-A-S-A-S uses 1-indexed layers 2 and 4; earlier text \"2 and 5\" was a typo",
+        "d_model": 512,
+        "engram_reads_per_token": 8,
+        "evidence": "HYPOTHESIS",
+        "ffn_hidden": 1472,
+        "hot_kv_tokens": 256,
+        "physical_layers": 5,
+        "recurrent_passes": 1,
+        "ssm_head_dim": 64,
+        "ssm_heads": 8,
+        "ssm_inner": 512,
+        "ssm_layers": 3,
+        "ssm_state_N": 64,
+        "vocab": 8192
+      },
+      "id": "ssm_attention_engram",
+      "invalidated_by": [
+        "new geometry fails 120.662 MMAC/s stage-rate transfer; 130 MMAC/s is not console calibrated",
+        "sustained cart PI differs from PHYS 18.545..19.466 MB/s loaded/idle anchors",
+        "INT4 codes need material packing/scales, extra slabs, or PI command splitting",
+        "runtime weight check +36.689 ms/token is PHYS only for exact checked G5 control, not transferable",
+        "CPU/RSP serialization, RI contention, I-cache layout and residual 55..76 clk/tile change scheduling",
+        "Engram 15x34-B packed SD format and SD/PI FIFO arbitration not proven for this family",
+        "old overlay Q15 C/int32 dot differs from main Q14 C/int64-exact scan oracle",
+        "INT16 learned weights require per-layer/decay-class precision gate; INT8 state rejected; 20-bit doubles bytes and vector work UNKNOWN",
+        "hybrid H3 checkpoint unavailable; 5-layer H3 not size/compute matched to dense G5 or 10-expert MoE",
+        "scan tile layout, numerical parity and DMA count not built or validated"
+      ],
+      "parameter_matching": {
+        "change": "only FFN hidden size 1536->1472 in 5 layers; keep scan state N64",
+        "control_non_embedding": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 15073280
+        },
+        "delta_parameters": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 121800
+        },
+        "delta_percent": {
+          "evidence": "ANALYTIC",
+          "unit": "percent",
+          "value": 0.808052
+        },
+        "gate_percent": {
+          "evidence": "SOURCE hybrid pre-registration matching rule",
+          "unit": "percent",
+          "value": [
+            -3,
+            3
+          ]
+        },
+        "hybrid_non_embedding": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 15195080
+        },
+        "within_gate": true
+      },
+      "parameters_by_component": {
+        "embedding": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        },
+        "ffn": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 11304960
+        },
+        "gqa_attention_mixer": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 1310720
+        },
+        "mamba_mixer": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 2579400
+        },
+        "output_head": {
+          "evidence": "ANALYTIC",
+          "unit": "parameters",
+          "value": 4194304
+        }
+      },
+      "parameters_total": {
+        "evidence": "ANALYTIC",
+        "unit": "parameters",
+        "value": 23583688
+      },
+      "per_token_pi": {
+        "band_anchors": "PHYS isolated 19.466 MB/s; PHYS Part 4 RDRAM-load 18.545 MB/s; PHYS Part 2 loaded 18.587..18.596; Part 3 18.589. None is a new ROM rate.",
+        "calculated_weight_bus_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional bandwidth floor",
+          "value": [
+            390.298,
+            409.681
+          ]
+        },
+        "raw_code_only_excludes_scales_norm_and_padding": true,
+        "sd_engram_staging_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 4096
+        },
+        "streamed_weight_code_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 7597540
+        }
+      },
+      "quality_evidence": "UNKNOWN: no checkpoint for the specified combined family",
+      "rsp": {
+        "extra_attention_scan_router_mac_equivalents": {
+          "attention_qk_av": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 524288
+          },
+          "mamba_conv_products": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 7680
+          },
+          "mamba_scan_products_int16": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 294912
+          },
+          "mamba_scan_row_no_pair_account_three_layers": {
+            "evidence": "ANALYTIC",
+            "unit": "RSP issue clocks, NOT ms/token or timing",
+            "value": 156672
+          },
+          "mamba_scan_row_scalar_issue_account_three_layers": {
+            "evidence": "ANALYTIC",
+            "unit": "RSP issue clocks, NOT ms/token or timing",
+            "value": 116736
+          },
+          "mamba_skip_gate_products": {
+            "evidence": "ANALYTIC",
+            "unit": "MAC-equivalent/token",
+            "value": 3072
+          }
+        },
+        "gemv_macs": {
+          "evidence": "ANALYTIC",
+          "unit": "MAC/token",
+          "value": 19378176
+        },
+        "gemv_rate_transferability": "HYPOTHESIS: measured 120.662 MMAC/s whole-stage SOL5; 130 MMAC/s is an optimistic workload-mix proxy, not a measured rate for this shape",
+        "optimistic_to_measured_stage_occupancy_ms_band": {
+          "evidence": "ANALYTIC",
+          "unit": "ms/token ANALYTIC conditional stage throughput",
+          "value": [
+            149.063,
+            160.599
+          ]
+        }
+      },
+      "sim_tick": "",
+      "state": {
+        "conv_causal_cache_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 11520
+        },
+        "int16_read_plus_write_bytes_per_token": {
+          "evidence": "ANALYTIC",
+          "unit": "B/token",
+          "value": 393216
+        },
+        "int16_scan_state_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 196608
+        },
+        "int32_read_plus_write_bytes_per_token": {
+          "evidence": "ANALYTIC",
+          "unit": "B/token",
+          "value": 786432
+        },
+        "int32_scan_state_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 393216
+        },
+        "int8_attention_kv_bytes": {
+          "evidence": "ANALYTIC",
+          "unit": "B",
+          "value": 131072
+        },
+        "note": "HOST trained Mamba2 INT16 scan 0.19% median rel-RMS and 5.2% head-windows >1%; 20-bit 0.024% median; any N64 scan time UNKNOWN This cost is independent of changed FFN width, still unpriced."
+      },
+      "title": "H3: 3 Mamba2 mixers + 2 sparse GQA attention + SD Engram"
+    }
+  ],
+  "changes_against_v1": [
+    "M geometry was already run as physical A2 g5l2; the new work is real SD Engram plus MoE two-DMA pack integrity, not new routing behavior",
+    "Exact prev_token_early has no route misprediction; cached previous-token selection across both loops is present in A2 baseline",
+    "Physically demonstrated A2 cart fit requires 64DD disabled and --moe-gap protecting USB debug cart 0x3800000; new check/SD layouts need revalidation",
+    "A2 remaining RDRAM is 235872 B to 8 MiB and 204492 B to owner stretch; additive source-counted ranges and unverified overhead recorded",
+    "D and M use measured-sibling anchors plus named unknown deltas; H has no anchor and no fabricated latency",
+    "Fast PI loaded worst 18.545 MB/s belongs to Part 4; Part 2 18.587..18.596 MB/s, Part 3 18.589 MB/s",
+    "H attentions layers [2,4] in S-A-S-A-S; draft previously wrote 2 and 5 and was corrected",
+    "H FFN 1536 -> 1472, bringing nonembedding parameters to +0.808% of attention-only control",
+    "Three-layer scan row issue accounts are 116736 and 156672 clocks; these are NOT latency bounds"
+  ],
+  "created": "2026-10-25",
+  "decision": {
+    "hybrid_gate": "Scan strict parity Q14 C/int64 exact first; INT16 and 32-bit limb costs measured before pricing full hybrid; do not run training/KD.",
+    "new_probe_rom_and_sim_priority": [
+      "lookahead_moe_sd_engram",
+      "ssm_attention_engram"
+    ],
+    "reuse_existing_checked_control": "dense_sd_engram",
+    "why": "Existing dense G5 checked ROM has a PHYS baseline; MoE tests prefetch/real-Engram integration and routing scheduling; a minimal hybrid scan ROM measures the largest missing primitive and permits a real Tick scan stage. This is probe-priority, not a model-quality selection."
+  },
+  "evidence_paths": [
+    "AGENTS.md § Current project priority and physical-evidence rules",
+    "docs/CURRENT_PROGRAM_STATUS.md § Prospective N64-native architectures",
+    "docs/USER_REQUIREMENTS.md § 1-3",
+    "docs/research_notes/2026-10-24_fast_pi_headroom_v1.md § Table",
+    "docs/research_notes/2026-10-24_fast_pi_soak_v1.md § Parts 4-5",
+    "docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md § Summary",
+    "docs/research_notes/2026-10-22_capacity_plan_v2_fast_pi.md §§ 1-4",
+    "docs/research_notes/2026-10-14_moe_lookahead_routing_v1.md § prev_token_early",
+    "docs/research_notes/2026-10-16_microsd_engram_architecture_v1.md §§ 1-4",
+    "docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md § Results",
+    "docs/research_notes/2026-10-24_a2_fastpi_heldout_n3_result_v1.md § Verdict",
+    "docs/research_notes/2026-10-22_event_token_sim_v1_increment6_capacity_partial.md § MoE capacity-only rows",
+    "docs/research_notes/2026-10-24_rsp_dma_stopwatch_physical_v1.md § Gap accounting/Amendment 1",
+    "docs/research_notes/2026-10-24_rsp_dma_hide_arms_physical_v1.md § Gap accounting",
+    "docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_console_v1.md § Verdict",
+    "docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md § Trained checkpoint falsifier",
+    "docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md § Task 06 T6-1..T6-14",
+    "docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md § Arms/N64 reading",
+    "experiments/geometry_compute_bound_v1/geometry_matched_compute.py § block_params/active_macs",
+    "docs/research_notes/2026-10-24_fast_pi_soak_v1.md §§Part 2/Part 3/Part 4 (no Part 5)",
+    "benchmarks/n64/heldout_x5_v6/README.md §§two-phase loads, routing reuse, no misprediction",
+    "benchmarks/n64/heldout_x5_v6/x5v6_main.c lines 171-201, 271-277, 1913-1929",
+    "benchmarks/n64/heldout_x5_v6/x5v6_wcheck.h lines 6-24",
+    "benchmarks/n64/heldout_x5_v6/x5v6_wcheck_recover.h lines 23-69",
+    "scripts/build_heldout_x5_v6.py lines 579-584 (real SD+MoE gate, wcheck gate)",
+    "docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md §Arms, H3 attention layers 2 and 4 corrected"
+  ],
+  "freeze_policy": "v1 remains byte-identical; v2 freezes revised cards; revisions require v3",
+  "measured_constants": {
+    "a2_no_sd_fast_ms": {
+      "evidence": "PHYS docs/research_notes/2026-10-24_a2_fastpi_heldout_n3_result_v1.md Verdict p5_steady n=3",
+      "unit": "ms/token",
+      "value": 885.294
+    },
+    "a2_sd8_standin_hold_fast_ms": {
+      "evidence": "PHYS docs/research_notes/2026-10-24_a2_fastpi_heldout_n3_result_v1.md Verdict p5_sd8_hold_steady n=3",
+      "unit": "ms/token",
+      "value": 913.856
+    },
+    "approx_130_MMAC_per_s": {
+      "evidence": "HYPOTHESIS approximate mix only, not measured for new shapes",
+      "unit": "MAC/s",
+      "value": 130000000
+    },
+    "dense_checked_fastpi_hold_ms_observations": {
+      "evidence": "PHYS docs/research_notes/2026-10-24_fast_pi_per_pack_check_integration_console_v1.md Verdict",
+      "unit": "ms/token",
+      "value": [
+        875.922,
+        876.073
+      ]
+    },
+    "fast_pi_bulk_B_per_s": {
+      "evidence": "PHYS 2026-10-24_fast_pi_headroom_v1.md Table/Addendum",
+      "unit": "B/s",
+      "value": 19466000
+    },
+    "loaded_pi_worst_B_per_s": {
+      "evidence": "PHYS docs/research_notes/2026-10-24_fast_pi_soak_v1.md Part 4 line 47 RDRAM-load arm (Part 2 18.587..18.596, Part 3 18.589)",
+      "unit": "B/s",
+      "value": 18545000
+    },
+    "mamba_scan_phys_ms": null,
+    "rsp_gemv_stage_MAC_per_s": {
+      "evidence": "PHYS docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md Summary 120.662 MMAC/s",
+      "unit": "MAC/s",
+      "value": 120662000
+    },
+    "rsp_stage_unexplained_residual_clk_range": {
+      "evidence": "ANALYTIC of PHYS, 2026-10-24_rsp_dma_hide_arms_physical_v1.md Gap accounting",
+      "unit": "RSP clocks/tile",
+      "value": [
+        55,
+        76
+      ]
+    },
+    "rsp_tile_DMA_async_saving_clk": {
+      "evidence": "PHYS 2026-10-24_rsp_dma_hide_arms_physical_v1.md Answer",
+      "unit": "RSP clocks/tile",
+      "value": 22.5
+    },
+    "rsp_tile_DMA_blocking_activation_clk": {
+      "evidence": "PHYS 2026-10-24_rsp_dma_hide_arms_physical_v1.md Per-cause cost",
+      "unit": "RSP clocks/tile",
+      "value": 68.5
+    },
+    "wcheck_delta_on_exact_g5_hold_ms": {
+      "evidence": "PHYS 2026-10-24_fast_pi_per_pack_check_integration_console_v1.md Verdict",
+      "unit": "ms/token",
+      "value": 36.689
+    }
+  },
+  "owner": "t64-codesign",
+  "rules": {
+    "float_versus_codes": "Weights 4 bits => 0.5 B/param for packed neural cores; 8K embedding and head 2,097,152 B each if INT4. Scale/prefix/alignment overhead unpriced.",
+    "integrity": "Baseline card resource bands explicitly EXCLUDE +36.689ms checked-ROM treatment; required for streamed PI, must be separately measured on new families.",
+    "performance": "No synthetic end-to-end latency guesses. ms/token bands are resource occupancy arithmetic only; no finite E2E upper bound. sim_tick intentionally empty.",
+    "physical_scope": "PI and GEMV rates measured on particular N64/SC64, not new schedules; cart 64 MiB physical, N64 RDRAM 8 MiB, SD separate.",
+    "tags": "PHYS/EMU/SIM-TICK/ANALYTIC/EXTERNAL/SYNTHETIC/TOY/HYPOTHESIS; UNKNOWN represented as null or string UNKNOWN"
+  },
+  "schema": "tensor64.architecture_family_cards.frozen.v2",
+  "scope": "C-design analytical cards only; no new console, no GPU, no simulation, no checkpoints",
+  "supersedes_sha256": "09bf7ac4d2447df005114a8659f64d86aed61cc4104339892921b6e600fba2dd"
+}
