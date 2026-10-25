@@ -13,6 +13,7 @@ at the given fresh reset; the CPU toy oracle bundled here demonstrates its contr
 from __future__ import annotations
 
 import argparse
+import bisect
 import hashlib
 import json
 import math
@@ -123,14 +124,13 @@ def plan_windows(raw: bytes, encoders: Mapping[str, Callable[[str], Sequence[Pie
     spans = []
     start = 0
     while start < len(raw):
-        within = [e for e in eligible if start < e <= start + policy.max_bytes]
-        if within:
-            stop = within[-1]
+        hi = bisect.bisect_right(eligible, start + policy.max_bytes)  # latest common boundary within the budget
+        if hi and eligible[hi - 1] > start:
+            stop = eligible[hi - 1]
         else:
-            later = [e for e in eligible if e > start]
             if policy.oversize == "error":
                 raise ValueError(f"no common {policy.boundary} boundary within {policy.max_bytes} bytes at {start}")
-            stop = later[0]
+            stop = eligible[bisect.bisect_right(eligible, start)]
         spans.append((start, stop))
         start = stop
     return spans, full

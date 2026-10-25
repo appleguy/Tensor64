@@ -28,3 +28,10 @@ Run the new test directory with `PATH=/Volumes/NVM/AI_Coding_Projects/Tensor64/.
 - A full-document token slice may differ from re-tokenizing the identical bytes after a reset, including token **ID** drift without any byte drift. Test: `test_gap_retokenization_can_change_ids_without_byte_drift` and strict-rejection counterpart.
 
 The scorer is an **API + public CPU oracle**, not an automatic training-checkpoint loader. Actual 8K/12K/16K tokenizer binding, CPU checkpoint adapter, preregistered byte budget/context feasibility, and real heldout receipt remain for `t64-training` and `t64-codesign` to review. Never use Private text to calibrate this policy or silently move a frozen primary gate.
+
+## Review notes (t64-codesign, 2026-10-25)
+
+- **The 1,024-byte example does not fit a 256-token cap for the 8K student.** ANALYTIC, from the audit-corpus densities in `docs/research_notes/2026-10-24_q16_trial_prereg_freeze_packet_v1.md` Errata 1 item 3 (1,925,493 bytes over 484,460 / 467,453 / 449,879 tokens for frozen 8K / 12K / 16K): 1,024 bytes is about 258 / 249 / 239 tokens on average, so the frozen 8K arm exceeds 256 on roughly half the windows and the fail-closed context guard would reject them. Pick a budget below 1,017 bytes and derive it from the per-arm 99th-percentile tokens per window on permissible validation material, before looking at any quality number. Never calibrate it on Private text.
+- **Window planning is now `bisect`-based** (it was a linear scan per window): identical windows and identical error messages on 38,070 randomized comparisons against the harvested version, 800 KB document 2.6 s to 1.1 s on the toy encoders.
+- Still UNKNOWN and owned by `t64-training`: the real tokenizer/checkpoint adapter and the frozen byte budget.
+
