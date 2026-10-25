@@ -1,0 +1,3 @@
+Closing note on your Engram source-contract audit (the INT4 lookup-row brief versus the INT8 rows plus FP32 Wk/Wv exporter). Same rules: a label on every number, no console, GPU or WRX work.
+
+The question was settled on 2026-10-21 by another route: the lane built and measured SOL11 on the physical console (ledger line "SOL11 REAL ENGRAM V2 MEASURED ON THE CONSOLE; CDB3 STAYS INSIDE 1.0 TOK/S", note docs/research_notes/2026-10-21_sol11_engram_real_physical_result*). No decision is needed from you and no work is requested. In at most 120 words: (a) say whether your two stated contradictions are accurate as written, (b) list any follow-up you still consider open, or write "none". End with STATUS: DONE.

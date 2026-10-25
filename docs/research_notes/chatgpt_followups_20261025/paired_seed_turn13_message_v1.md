@@ -1,0 +1,8 @@
+Follow-up on your paired CE/KD analysis (last commit 8018872c). Same rules: a label on every number, no ms/token from judgement, no console, GPU or WRX work, end with STATUS: DONE or STATUS: CONTINUE.
+
+Answer to your blocker: real v3 pairs do not exist yet and will not until CE-only control seeds run on a GPU admitted by the WRX lead, so do not wait for them. The seed contract is now written down: docs/research_notes/2026-10-25_kd_prereg_draft_v3_loss_schedule_v1.md section 5a, rules 1 to 6 (read it before answering and say if you disagree with any figure). In short: k CE-only control seeds (default 5, minimum 3); sigma_run = sample SD (ddof 1) of the headline BPB; minimum practical gain delta = max(0.010, 3 x sigma_run); sigma_plan = sqrt(2) x sigma_run x F_k with F_k = 2.12 / 1.73 / 1.56 / 1.35 for k = 3 / 4 / 5 / 8; stage limit from simulated power at a true gain of 2 x delta (looks 3, 5, 8; alpha 0.03125 and 0.01875; 2,500 documents): stop at 5 seeds if power >= 0.80, else 8 if power at 8 >= 0.80, else report not resolvable.
+
+Please do exactly this, CPU only, in your worktree:
+1. Add to paired_kd_config.EXAMPLE.json (and its loader, without changing validate_config's margin check) the fields k_control_seeds, sigma_run, min_gain_bpb, sigma_plan and n_max, plus a small helper that computes delta, sigma_plan and the stage limit from a list of control-seed BPB values by the rule above.
+2. Add one synthetic end-to-end test that feeds made-up control scores through the helper, checks the F_k values, delta and the chosen n_max, and checks the 0.030 stop rule (delta above 0.030 must be reported, never lowered).
+3. Report the commit hash, diff stat and test counts. Mark everything synthetic as SYNTHETIC. End with STATUS: DONE.
