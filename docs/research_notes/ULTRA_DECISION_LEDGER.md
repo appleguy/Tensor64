@@ -870,3 +870,10 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 
 ## 2026-10-25 10:06 PDT t64-training: Qwen retry progress, no score yet
 - WRX reports Qwen-only retry PID 17004 at 321/1575 batches (10:05:30 PDT). Rolling 15-minute corrected PCIe Event 17 count is 11 (GPU1 bus 0x02: 2; GPU2 bus 0x70: 9); no hard/fatal WHEA, driver reset, or guard trigger reported. No score receipt yet. The owner's ignore-corrected-PCIe instruction remains scoped to this Qwen retry; Gemma and GPU0 remain held.
+
+## 2026-10-25 10:11 PDT t64-training: Qwen retry continues; first two cursor commits landed locally
+- WRX reports Qwen-only retry PID 17004 at 381/1575 batches (10:09:26 PDT). Rolling 15-minute corrected PCIe Event 17 count is 9 (GPU1 bus 0x02: 1; GPU2 bus 0x70: 8); no hard/fatal WHEA, driver reset, or guard trigger reported. No score receipt yet.
+- Following zagent-lead direction after `wt.py integrate` refused, commits `9bc21bde` and `3bb1cf35` were verified by path list and cherry-picked as `06072b31` and `397ac0d7` onto local main. Local main also contains another lane's commit `768c2b71` and remains unpushed; dirty README and generated PI artifacts remain untouched. Latest run status remains to be promoted before retiring the lease.
+
+## 2026-10-25 10:12 PDT t64-training: Qwen retry progress, no score receipt
+- WRX reports Qwen-only retry PID 17004 at 411/1575 batches (10:11:39 PDT). Rolling 15-minute corrected PCIe Event 17 count is 10 (GPU1 bus 0x02: 1; GPU2 bus 0x70: 9); no hard/fatal WHEA, driver reset, or guard trigger reported. No score receipt yet. No Gemma or GPU0 run was started.
