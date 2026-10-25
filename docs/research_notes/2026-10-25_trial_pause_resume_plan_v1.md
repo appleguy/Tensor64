@@ -65,6 +65,38 @@ What the CPU drill does NOT show: GPU determinism (exact equality is not expecte
 
 Three runs of about 200 steps of the smallest planned arm on one free GPU, same seed and data: U1 and U2 uninterrupted, P paused at about step 100 by creating the pause file and relaunched with the identical command. PASS when, at every step after the resume, |loss(P) minus loss(U1)| is no larger than |loss(U2) minus loss(U1)| (so exact equality is required if U1 and U2 are identical), the final validation number of P lies inside the U1-U2 spread, and PAUSED is written with exit 0. The report also gives save_seconds and checkpoint bytes from the `[ckpt]` line and whether SIGBREAK produced a save on the host. A failure is recorded as a failure; the trial command then names a shorter cadence or the cause is fixed first.
 
+### 5.1 GPU resume drill command (pre-registered 2026-10-25 12:07 PDT)
+
+Purpose is the trainer's GPU pause/resume path only; these three 200-step runs are not a Q16 quality result and do not freeze the Q16 manifest. Use GPU0 (RTX 4090), one process at a time, the same Python executable that completed the 11:46 GPU0 profile, and no competing GPU work. The architecture is the smallest planned 8K compact anchor: width 512, 8 query / 2 KV heads, head dimension 64, five physical layers, one pass, FFN 1536, dense tied 8192 vocabulary head, no MoE or Engram. `core_resident=false` and `n_groups=1` are explicit. The shape is a technical drill proxy; no quality conclusions follow.
+
+Common PowerShell argument vector (keep exactly the same for U1, U2, P and P's relaunch; append only the per-run `--save-dir`):
+
+```powershell
+$arch = '{"d_model":512,"n_heads":8,"n_kv_heads":2,"head_dim":64,"n_groups":1,"n_physical_layers":5,"loops":1,"shared_ffn_hidden":1536,"use_moe":false,"use_engram":false,"core_resident":false}'
+$common = @(
+  '--data-dir','T:\z-scratch\t64q1\data_nr',
+  '--v2-corpus-root','E:\Tensor64\corpus-cache\compiled\english_facts_refined_v2',
+  '--extra-corpus-root','T:\z-scratch\t64q1\corpora\knowledge_v1\compiled',
+  '--general-root','F:\Tensor64\g2\out\g2_root_a',
+  '--general-view-train','F:\Tensor64\g2\out\g2_view_train\train_general.view_doc_ordinals.npy',
+  '--general-view-val','F:\Tensor64\g2\out\g2_view_val\val_general.view_doc_ordinals.npy',
+  '--tokenizer','E:\Tensor64\corpus-cache\frozen8k_tokenizer_with_metadata_v1',
+  '--steps','200','--batch-size','32','--seq-len','256','--grad-accum','16',
+  '--lr','0.002','--min-lr-frac','0.1','--lr-schedule','wsd','--wsd-cooldown-frac','0.1',
+  '--warmup','1000','--weight-decay','0.1','--qat-start-frac','0.85','--qat-bits','4',
+  '--mix','general=0.938407,simplewiki=0.016798,facts=0.044795','--arch',$arch,
+  '--log-every','1','--val-every','200','--val-seqs','64','--seed','1996',
+  '--optimizer','adamw','--compile','model','--moe-dispatch','static','--device','cuda:0',
+  '--finite-guard','abort','--no-persona-eval','--max-exposure','4.0',
+  '--family-max-exposure','simplewiki=6,facts=6.5','--keep-ckpts','1',
+  '--locked-eval-audit-root','T:\z-scratch\t64q1\evals',
+  '--pause-file','E:\Tensor64\runs\PAUSE_ALL',
+  '--ckpt-every-minutes','15','--latest-generations','2'
+)
+```
+
+Invoke through WRX's argument-safe wrapper as `train_t64cs.py @common --save-dir <save>` for U1=`F:\z-tmp\s1\pause_resume_gpu0_20261025\U1\save`, U2=`...\U2\save`, and P=`...\P\save`. The script path is `E:\Tensor64\experiments\t64_quality\train_t64cs.py`; set the wrapper's Python executable to the one used by the completed GPU0 profile, rather than guessing a new environment path. Do not pre-create any save directory. Confirm the shared pause file is absent before U1/U2/P. Run U1, U2, then P serially. While P is running, create the shared pause file after its logged step 100; wait for `<P save>\PAUSED` and exit code 0, record the `[ckpt]` bytes and `save_seconds`, remove the pause file, and relaunch P with the identical argument vector and save directory. Do not reboot or send SIGBREAK; report SIGBREAK-at-shutdown as not tested. Require each P post-resume logged loss to satisfy the existing U1/U2 envelope and all final validation-family NLLs (General, SimpleWiki, Facts) to lie inside the corresponding U1/U2 range; exact U1/U2 equality therefore requires exact P equality. Stop on nonfinite/guard failure, fatal or uncorrected WHEA, or driver reset. No trainer-vs-llm.c run overlaps this drill.
+
 ## 6. Mail text as sent (2026-10-25 09:42:46 PDT, `zagent_peer.py ... --from t64-codesign --stdin`)
 
 ### To t64-training
