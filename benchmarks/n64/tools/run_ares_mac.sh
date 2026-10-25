@@ -26,7 +26,8 @@ elif [ "$#" -eq 4 ]; then
   echo "unknown option: $4" >&2
   exit 2
 fi
-RUN_DIR=/tmp/ares_runs/$NAME
+RUN_ROOT=${T64_ARES_RUN_ROOT:-/tmp/ares_runs}
+RUN_DIR=$RUN_ROOT/$NAME
 mkdir -p "$RUN_DIR"
 
 (cd "$ROOT" && zsh "$GUARD")

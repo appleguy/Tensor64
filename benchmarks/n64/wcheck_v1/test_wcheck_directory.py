@@ -39,6 +39,24 @@ def test_signature_is_order_independent_across_tiles_but_not_across_lanes():
     assert wd.lane_signature(bytes(flipped)) != a
 
 
+def test_overlap_chunk_signatures_combine_to_the_full_matrix_signature():
+    # W7 splits F=1344 rows into seven 192-row chunks. Each chunk starts at a
+    # 1,024-byte boundary, so the three 16-bit lane sums combine modulo 2^16.
+    matrix = os.urandom(1344 * 512 // 2)
+    chunk_bytes = 192 * 512 // 2
+    parts = [wd.lane_signature(matrix[i:i + chunk_bytes])
+             for i in range(0, len(matrix), chunk_bytes)]
+    combined = bytearray(wd.SIG_BYTES)
+    for part in parts:
+        for i in range(0, wd.SIG_BYTES, 2):
+            value = (((combined[i] << 8) | combined[i + 1]) +
+                     ((part[i] << 8) | part[i + 1])) & 0xffff
+            combined[i] = value >> 8
+            combined[i + 1] = value & 0xff
+    assert len(parts) == 7
+    assert bytes(combined) == wd.lane_signature(matrix)
+
+
 def test_fletcher64_known_values_and_wrap():
     assert wd.fletcher64(b"\0" * 16) == (0, 0)
     assert wd.fletcher64(struct.pack(">QQ", 1, 2)) == (3, 4)          # s1 = 1+2, s2 = 1 + 3
