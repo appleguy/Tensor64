@@ -19,7 +19,7 @@ shapes.csv (sha256 `6b55db05a33568b2962605b0e21d7a935a844d41cf1b5fe4353ea5732243
 | D production-like (FFN 1344) | 836.201 | 826.92 - 847.26 | 1.196 | HELD-OUT-VALIDATED (heldout pifast_v2 PASS) | 358.30 / 471.59 / 712.81 / 6.74 | RSP | 35,586,048 |
 | A' (FFN 1152) | 774.476 | 743.28 - 805.67 | 1.291 | EXTRAPOLATED | 341.86 / 426.34 / 635.97 / 6.74 | RSP | 32,636,928 |
 
-Predicted difference A' minus D: -61.7 ms per token (-7.4%). Interval widths do not overlap in a way that supports a claim: the A' interval is EXTRAPOLATED (the FFN scaling in `capacity.scale_dense_calibration` is calibrated at 1344 only and scales stage times and PI bytes linearly), so a probe that lands outside 743 - 806 ms refutes the FFN scaling, not the console. D's 836.2 ms is the Tick value for the matched shape; the measured plain fast-PI figure quoted in the coverage note is 839 ms.
+Predicted difference A' minus D: -61.7 ms per token (-7.4%). The two intervals do not overlap (A' tops out at 805.67 ms, D starts at 826.92 ms), but the A' interval is EXTRAPOLATED (the FFN scaling in `capacity.scale_dense_calibration` is calibrated at 1344 only and scales stage times and PI bytes linearly), so a probe that lands outside 743 - 806 ms refutes the FFN scaling, not the console. D's 836.2 ms is the Tick value for the matched shape; the measured plain fast-PI figure quoted in the coverage note is 839 ms.
 
 ## What this does not do
 
