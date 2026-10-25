@@ -59,7 +59,7 @@ def overlay_step(st, r_q, B_q, c_q):
     return (st * r_q + B_q * c_q + 0x4000) >> 15
 
 
-def fixed_scan(r, c, B, C, hmax, mult, bits, heads, P, N, T, clip_sigma=None):
+def fixed_scan(r, c, B, C, hmax, mult, bits, heads, P, N, T, clip_sigma=None, extra=0):
     """Emulate the overlay arithmetic exactly (see module docstring); bits < 16 rounds the state to a multiple of 2^(16-bits)."""
     SB, SC, Sc, rng_h = scales(c, B, C, hmax, mult, clip_sigma)
     r_q = np.minimum(np.rint(r * Q), Q - 1).astype(np.int64)                         # (T,H)
@@ -67,18 +67,23 @@ def fixed_scan(r, c, B, C, hmax, mult, bits, heads, P, N, T, clip_sigma=None):
     B_q = np.clip(np.rint(B / SB * 32767), -32768, 32767).astype(np.int64)         # (T,N)
     C_q = np.clip(np.rint(C / SC * 32767), -32768, 32767).astype(np.int64)         # (T,N)
     step = 1 << (16 - bits)
+    # extra > 0: hypothetical wider state (16+extra bits) with the same coefficients; B*c enters at 2^extra finer resolution
+    hi = (32767 << extra) + ((1 << extra) - 1)
     st = np.zeros((heads, P, N), dtype=np.int64)
     y = np.empty((T, heads, P))
     clips = 0
     lsb = rng_h / 32766.0                                   # state value per LSB, (H,)
     for t in range(T):
-        new = overlay_step(st, r_q[t][:, None, None], B_q[t][None, None, :], c_q[t][:, :, None])
+        if extra:
+            new = (st * r_q[t][:, None, None] + (B_q[t][None, None, :] * c_q[t][:, :, None] << extra) + 0x4000) >> 15
+        else:
+            new = overlay_step(st, r_q[t][:, None, None], B_q[t][None, None, :], c_q[t][:, :, None])
         if step > 1:
             new = ((new + step // 2) // step) * step        # coarser state: round half up to a multiple of step
-        clips += int(((new > 32767) | (new < -32768)).sum())
-        st = np.clip(new, -32768, 32767)
+        clips += int(((new > hi) | (new < -hi - 1)).sum())
+        st = np.clip(new, -hi - 1, hi)
         dots = st @ C_q[t]                                  # (H,P) exact
-        y[t] = dots * lsb[:, None] * (SC / 32767.0)
+        y[t] = dots * (lsb[:, None] / (1 << extra)) * (SC / 32767.0)
     return y, clips
 
 

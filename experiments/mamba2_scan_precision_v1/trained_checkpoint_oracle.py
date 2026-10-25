@@ -59,8 +59,10 @@ def main():
             rec.setdefault("B_peak_over_rms", []).append(float(np.abs(cap["B"]).max() / np.sqrt(np.mean(cap["B"] ** 2))))
             rec.setdefault("C_peak_over_rms", []).append(float(np.abs(cap["C"]).max() / np.sqrt(np.mean(cap["C"] ** 2))))
             for tag, bits, mult, clip in (("i16_m1", 16, 1.0, None), ("i16_m0.5", 16, 0.5, None), ("i16_m0.25", 16, 0.25, None),
-                                          ("i8_m1", 8, 1.0, None), ("i16_m1_clipBC8", 16, 1.0, 8.0), ("i16_m1_clipBC5", 16, 1.0, 5.0)):
-                yx, clips = sp.fixed_scan(r, c, cap["B"], cap["C"], hmax, mult, bits, H, P, N, T, clip)
+                                          ("i8_m1", 8, 1.0, None), ("i16_m1_clipBC8", 16, 1.0, 8.0), ("i16_m1_clipBC5", 16, 1.0, 5.0),
+                                          ("w20_m1", 16, 1.0, None), ("w24_m1", 16, 1.0, None)):
+                extra = {"w20_m1": 4, "w24_m1": 8}.get(tag, 0)
+                yx, clips = sp.fixed_scan(r, c, cap["B"], cap["C"], hmax, mult, bits, H, P, N, T, clip, extra)
                 errs = [sp.rel_rms(yx[:, h], yf[:, h]) for h in range(H)]
                 rec["err"].setdefault(tag, []).append(errs)
         print("window", w, "done", flush=True)
