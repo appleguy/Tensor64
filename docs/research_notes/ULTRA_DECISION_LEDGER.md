@@ -915,3 +915,7 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 
 ## 2026-10-25 10:38 PDT t64-training: refreshed shared-main snapshot
 - Origin advanced to `88d25d57`; it includes the landscape report. The t64-training delivery/queue snapshot `f6a505f0` is locally integrated and not pushed. Preserve the unrelated dirty cache sentinel README and generated PI probe artifacts.
+
+## 2026-10-25 10:40 PDT t64-training: owner-selected goal replacement scheduled
+- zagent-lead confirmed that the `t64-training` target is this Codex lane at Herdr pane `wQ:pX`, thread `01a173d9-ad09-7c33-b77e-0451e65891dd`; the separate `codex-live` pane is not this lane.
+- Rewrote the goal file under the 2,000-character CLI limit and called `zd goal replace`. The helper scheduled delivery but currently sees the lane working; the subsequent `zd goal status` still returned the prior objective. Verify delivery after this turn becomes idle; do not claim replacement applied yet.
