@@ -52,6 +52,11 @@ def simulate(cfg: dict, *, scenario: dict, trials: int, boot_draws: int, rng_see
     True effects = gain + train-seed random effect + common-doc effect +
     seed-document interaction. Gaussian means replace materializing D docs.
     """
+    # Current power code assumes one confirmatory comparison receiving the
+    # whole look alpha. It is invalid for multiple simultaneous KD arms.
+    contrasts = cfg["confirmatory_contrasts"]
+    if len(contrasts) != 1 or float(contrasts[0]["alpha_weight"]) != 1.0:
+        raise ValueError("power model supports exactly one full-alpha confirmatory contrast; multiple arms require multiplicity-aware simulation")
     if trials < 100 or boot_draws < 100:
         raise ValueError("increase Monte Carlo trials/bootstrap draws")
     sig_seed = float(scenario["seed_sd_bpb"])

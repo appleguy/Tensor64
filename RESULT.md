@@ -81,4 +81,11 @@
 - **Whole teacher-transfer collection: exit 2 / 14 existing environment and import errors**, including unavailable PyTorch in available local Python. No dependency installs, downloads, GPU training, console work or canonical checkout edits.
 - Remaining before confirmation: real independent/disjoint held-out test set and exact-once score receipts, extension or replacement of older two-seed scorer, frozen trainer provenance pinned independently of reported hashes, cache/GPU-hour measurements, behavior and physical N64 gates, t64-codesign integration.
 
+## Alpha-spending and simulator assumption lock (turn 6)
+
+- The config validator now **requires the exact frozen 3/5/8 spending 0 / 0.03125 / 0.01875**. It rejects alternative allocations totaling 0.05, non-finite values, or spending at the three-seed pilot. This closes a flexibility loophole in preregistration validation.
+- The sensitivity power simulator now **rejects multiple/partially weighted confirmatory arms** because its null and power estimates model exactly one contrast receiving all look-specific alpha. A multi-arm design needs a separate multiplicity-aware simulation; old single-contrast numbers cannot be reused.
+- **37 CPU regression tests passed in 7.42 s** (23 paired-analysis tests and 14 existing CPU tests), \`py_compile\` and \`git diff --check\` passed. Full teacher-transfer collection still exits 2 on **14 pre-existing dependency/import errors** (including PyTorch absent in the available Python environment).
+- No new real CE/KD data or authorization to train, run GPUs, touch the physical N64, or modify canonical workspaces. Await fresh trial scorer/manifests, real paired measurements, and t64-codesign review before claiming a production decision.
+
 STATUS: CONTINUE

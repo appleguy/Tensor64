@@ -60,10 +60,14 @@ def validate_config(cfg: dict) -> None:
     looks = cfg["looks"]
     if [l["n_seeds"] for l in looks] != [3, 5, 8]:
         raise ValueError("only preregistered 3/5/8 looks permitted")
-    if abs(sum(l["alpha"] for l in looks) - 0.05) > 1e-12 or looks[0]["alpha"] != 0:
-        raise ValueError("alpha spending must be 0 + 0.05 across confirmation looks")
-    if any(l["alpha"] < 0 or l["alpha"] >= 0.05 for l in looks):
-        raise ValueError("invalid look alpha")
+    # This trial uses the declared 3/5/8 seed spending, not an arbitrary
+    # redistribution of 0.05 after seeing a favorable intermediate look.
+    expected_alpha = (0.0, 0.03125, 0.01875)
+    if any(not isinstance(l["alpha"], (int, float)) or
+           not math.isfinite(l["alpha"]) or
+           abs(l["alpha"] - allowed) > 1e-12
+           for l, allowed in zip(looks, expected_alpha)):
+        raise ValueError("alpha spending MUST be 0/0.03125/0.01875 for the frozen 3/5/8 trial")
     if set(cfg["families"]) != {"equal_step", "equal_gpu_hour"}:
         raise ValueError("must register both causal and economic experiment families")
     contrasts = cfg["confirmatory_contrasts"]

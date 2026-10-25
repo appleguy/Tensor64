@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from paired_kd_analysis import analyze, canonical_bytes, load_frozen, paired_permutation
+from paired_kd_analysis import analyze, canonical_bytes, load_frozen, paired_permutation, validate_config
 from paired_kd_power import simulate
 
 
@@ -279,3 +279,30 @@ def test_power_cli_pins_config_and_refuses_overwrite(tmp_path):
     repeated = subprocess.run(command, capture_output=True, text=True)
     assert repeated.returncode != 0
     assert "output already exists" in repeated.stderr
+
+
+
+@pytest.mark.parametrize("alphas", [
+    [0.0, 0.025, 0.025], [0.0, 0.05, 0.0],
+    [0.01, 0.03125, 0.00875], [0.0, float("nan"), 0.01875],
+])
+def test_preregistered_alpha_spending_cannot_be_reassigned(alphas):
+    cfg = config()
+    for look, alpha in zip(cfg["looks"], alphas):
+        look["alpha"] = alpha
+    with pytest.raises(ValueError, match="alpha spending MUST"):
+        validate_config(cfg)
+
+
+def test_power_model_rejects_unmodeled_multiple_confirmatory_arms():
+    cfg = config()
+    cfg["kd_arms"].append("KD_B")
+    cfg["confirmatory_contrasts"] = [
+        {"family": "equal_step", "arm": name, "alpha_weight": 0.5}
+        for name in cfg["kd_arms"]
+    ]
+    validate_config(cfg)
+    with pytest.raises(ValueError, match="exactly one full-alpha"):
+        simulate(cfg, scenario={"name": "null", "seed_sd_bpb": 0.008,
+                                "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
+                 trials=100, boot_draws=100, rng_seed=7, gains=(0.01,), doc_counts=(1024,))
