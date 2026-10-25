@@ -452,16 +452,21 @@ def test_minimum_practical_gain_cannot_be_coerced(bad):
         validate_config(cfg)
 
 
-def test_aggregated_paired_bpb_overflow_fails_closed():
+def test_byte_weighted_means_avoid_spurious_raw_dot_product_overflow():
     cfg = config()
     raw = synthetic(cfg, count=3)
-    # Each document is finite but the byte-weighted dot product overflows.
+    # Each term 1e307 * 100 bytes exceeds float64 range when 40 documents
+    # are aggregated, but the true byte-weighted mean is still finite.
     for row in raw["runs"]:
         if row["arm"] == "CE":
             for doc in row["documents"]:
-                doc["bpb"] = 1e308
-    with pytest.raises(ValueError, match="nonfinite aggregated paired BPB"):
-        analyze(cfg, raw)
+                doc["bpb"] = 1e307
+    out = analyze(cfg, raw)
+    contrast = out["families"]["equal_step"]["contrasts"]["KD"]
+    assert np.isfinite(contrast["mean_gain_bpb"])
+    assert contrast["mean_gain_bpb"] == pytest.approx(1e307)
+    assert all(np.isfinite(v["mean_gain_bpb"]) for v in contrast["by_domain_descriptive"].values())
+    assert np.isfinite(out["families"]["equal_step"]["contrasts"]["KD"]["descriptive_95pct_bootstrap_ci"]).all()
 
 
 
@@ -470,3 +475,15 @@ def test_numeric_numpy_scalars_allowed_without_accepting_string_scores():
     raw = synthetic(cfg, count=3)
     raw["runs"][0]["documents"][0]["bpb"] = np.float64(1.1)
     assert analyze(cfg, raw)["look"] == 3
+
+
+
+def test_power_vectorized_exact_sign_flip_matches_scalar_seed_test():
+    from paired_kd_power import _signflip_p_batch
+    rng = np.random.default_rng(876)
+    for n in (3, 5, 8):
+        data = rng.normal(0.010, 0.009, (13, n))
+        data[0, :] = 0.010
+        batch = _signflip_p_batch(data, 0.010)
+        reference = np.array([paired_permutation(x, 0.010) for x in data])
+        np.testing.assert_allclose(batch, reference, rtol=0, atol=0)

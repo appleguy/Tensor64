@@ -291,6 +291,7 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
     refs = sorted(index[next(iter(cfg["families"])), cfg["control"], seeds[0]]["documents"],
                   key=lambda d: (str(d["id"]), str(d["domain"])))
     weights = np.array([float(x["bytes"]) for x in refs])
+    normalized_weights = weights / weights.sum()
     domains = [str(x["domain"]) for x in refs]
     result = {"trial_id": cfg["trial_id"],
               "config_sha256": hashlib.sha256(canonical_bytes(cfg)).hexdigest(),
@@ -311,7 +312,7 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                 paired.append([float(ce[str(doc["id"])]["bpb"]) - float(kd[str(doc["id"])]["bpb"]) for doc in refs])
             diff = np.asarray(paired, dtype=float)
             with np.errstate(over="ignore", invalid="ignore"):
-                seed_gains = diff @ weights / weights.sum()
+                seed_gains = diff @ normalized_weights
             if not np.all(np.isfinite(seed_gains)):
                 raise ValueError("nonfinite aggregated paired BPB; check original-byte weights and scores")
             mean = float(seed_gains.mean())
@@ -321,7 +322,9 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
             by_domain = {}
             for domain in sorted(set(domains)):
                 ix = np.asarray([j for j, label in enumerate(domains) if label == domain], dtype=int)
-                seed_domain = diff[:, ix] @ weights[ix] / weights[ix].sum()
+                seed_domain = diff[:, ix] @ (weights[ix] / weights[ix].sum())
+                if not np.all(np.isfinite(seed_domain)):
+                    raise ValueError(f"nonfinite domain BPB aggregate for {domain}")
                 tag = f"{family}/{arm}/{n}/domain/{domain}"
                 domain_rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(tag.encode()).hexdigest()[:8], 16)
                 dom_boot = nested_bootstrap(diff[:, ix], weights[ix], [domain] * len(ix),
@@ -362,7 +365,7 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                                     float(b[str(d["id"])]["bpb"]) for d in refs])
             mat = np.asarray(differences, dtype=float)
             with np.errstate(over="ignore", invalid="ignore"):
-                by_seed = mat @ weights / weights.sum()
+                by_seed = mat @ normalized_weights
             if not np.all(np.isfinite(by_seed)):
                 raise ValueError("nonfinite aggregated KD-to-KD BPB")
             tag = f"{family}/{first}/{second}/{n}"

@@ -123,4 +123,12 @@
 - **Full teacher-transfer collection still exits 2 with 14 existing dependency/import errors**, including missing local PyTorch. No installs, downloads or unrelated test modifications.
 - **Remaining for DONE:** compatible full-suite environment; independent frozen v3 train and held-out eval manifests; real authenticated 3/5/8-seed CE/KD exact-once score receipts; measured student variance and GPU/cache costs; behavior, ROM and physical-N64 gates; t64-codesign integration. No GPU, WRX80, or console work performed.
 
+## Numerically stable weighted BPB and permutation parity (turn 12)
+
+- The pooled CE/KD contrast, per-domain means and exploratory teacher comparisons now **normalize exact original-byte weights before multiplication**, preventing finite true weighted means from overflowing merely because the raw byte numerator is large. Crossed bootstrap already followed this approach. Nonfinite results still fail closed.
+- Added a synthetic large finite BPB case that previously overflowed the raw dot product, plus batched-versus-scalar exact seed sign-flip parity for 3, 5 and 8 seeds, including ties at the minimum-meaningful gain.
+- **Selected CPU regression suite: 90 passed in 7.27 seconds**, comprising 76 paired-analysis tests and 14 existing CPU tests; py_compile and git diff whitespace validation passed.
+- **Entire teacher-transfer test collection: exit 2, 14 pre-existing dependency/import errors**, including missing PyTorch in the available Mac venv and pre-existing adapter imports. No dependency installs or unrelated changes attempted.
+- Remaining: independent frozen training and fresh heldout scoring manifests, authenticated exact-once student CE/KD receipts for 3/5/8 seeds, actual treatment variance and GPU/cache costs, full-suite validation with compatible dependencies, behavior/ROM/physical-N64 acceptance and t64-codesign review. This is synthetic analysis tooling, not a measured KD win.
+
 STATUS: CONTINUE
