@@ -1,0 +1,26 @@
+class: repo-work
+decision: Which on-disk codec the teacher soft-label cache uses (top-k, dtype, tail mass, index width) to fit the planned token budget in the disk caps; t64-codesign reviews the diff and t64-training adopts the codec in the cache writer.
+repo: /Volumes/NVM/AI_Coding_Projects/Tensor64
+power: High
+
+# Soft-label cache codec: bytes per token versus distillation fidelity
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the teacher cache stores a sparse distribution per token position over a 16K-class student vocabulary mapped from a 150K-class teacher vocabulary. The existing writer and audit are in experiments/teacher_transfer_v1; disk caps are about 1 TB per host. A smaller codec means more tokens fit.
+
+Read first: experiments/teacher_transfer_v1/{kd_cache_v1.py,soft_label_mass.py,soft_label_cache_audit.py,soft_label_cache_audit_RESULT.md,teacher_cache_packet.py}, docs/research_notes/2026-10-23_teacher_cache_writer_v1.md.
+
+Do, in order:
+1. State the current record layout and its bytes per position (read the code).
+2. Implement a codec module (new file next to kd_cache_v1.py) with the knobs: top-k, probability dtype (fp16, 8-bit log-scale, 4-bit), index width, tail-mass handling (one residual bucket or none), temperature stored or applied at write. Lossless round trip for the integer parts, a bounded error for the quantised parts, both tested.
+3. A fidelity harness on SYNTHETIC logits from a heavy-tailed generator and on any public fixture already in the repo (no Private reads): KL and top-1 agreement versus bytes per position for at least eight settings.
+4. A table of cache size at 1B, 5B and 20B tokens per setting and a recommendation with its cost.
+Done when: at least 20 tests pass in your worktree (quote counts) and RESULT holds the table.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.
+- Repo-work: work only in your locked worktree; the canonical checkout is never touched. Commit small, logical units in the worktree; never push; keep generated outputs small. Run `python3 -m pytest` on the touched test directories before every commit and quote the pass counts in RESULT.

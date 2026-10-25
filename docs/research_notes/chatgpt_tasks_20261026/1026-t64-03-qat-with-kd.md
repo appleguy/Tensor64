@@ -1,0 +1,24 @@
+class: writeup
+decision: How INT4 quantisation-aware training combines with KD for the cartridge-resident student (when fake-quant switches on, what is learned, which scale form), so the first KD trial does not need a second training run for quantisation; t64-codesign drafts the arm.
+power: High
+
+# Quantisation-aware training together with distillation for INT4 cartridge weights
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the shipped model streams INT4 packed weights from the cartridge; earlier audits tested QAT weight error and a QAT head in isolation. Whether QAT should start from step 0, from a late fraction, or after KD is not decided.
+
+Read first: experiments/t64_quality/{audit_G11_qat_weight_error_v1.py,audit_qat_head_causal_v1.py}, docs/research_notes/2026-10-22_kd_first_plan_v2.md, docs/research_notes/2026-10-24_arm_prereg_draft_instruction_mix_v1.md, docs/T64_Q1_QUALITY_VARIANT_SPEC_2026-10-10.md.
+
+Do, in order:
+1. Evidence table (EXTERNAL, URL and date) on QAT versus post-training quantisation at 4 bits for sub-200M models, QAT plus KD, learned versus fixed scales, group size effects, and straight-through estimator variants.
+2. Read the two audit scripts and state exactly what they did and did not show (UNVERIFIED if not checked).
+3. Propose the QAT schedule for the first KD trial (start step as a fraction of training, scale learning, group size, whether the teacher sees quantised inputs) and the cheapest CPU toy that would catch a bad choice before any GPU time.
+4. List what the physical RSP INT4 path forces (group size, scale format), citing the repo.
+Done when: report of at least 3,000 words and a one-page arm specification.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

@@ -1,0 +1,26 @@
+class: repo-work
+decision: Which Engram table geometry (n-gram orders, rows, hash heads, row dimension, bits per value) maximises quality per cartridge megabyte across 64 MB, 256 MB and 512 MB budgets; t64-codesign reviews the sweep code and uses it to pick probe geometries.
+repo: /Volumes/NVM/AI_Coding_Projects/Tensor64
+power: High
+
+# Engram table geometry sweep: capacity, collisions and bytes per row
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the Engram design stores hashed n-gram rows in cartridge memory (and on microSD for larger tables). Earlier audits measured hash aliasing and collision-aware pilots on small data. A table that is too large wastes capacity; too small collides. The sweep must use the existing audits' definitions of aliasing.
+
+Read first: experiments/t64_quality/{audit_ultra_engram_hash_aliasing.py,audit_engram_v2_compaction_and_collisions.py,audit_collision_aware_engram_lm_pilot.py}, docs/research_notes/2026-10-14_engram_v2_diagnosis_and_design_v1.md, docs/research_notes/2026-10-16_microsd_engram_architecture_v1.md, docs/research_notes/2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md.
+
+Do, in order:
+1. Summarise what each audit established (collision rate, quality effect, assumptions); mark UNVERIFIED if you did not read the code.
+2. Write a CPU sweep tool (new file under experiments/t64_quality) that, given a token stream (use a public fixture already in the repo or SYNTHETIC Zipfian data; no Private reads), orders 2 to 4, row counts, head counts and bits per value, reports the unique n-gram coverage, the collision rate and the cartridge bytes, and ranks configurations at 64 MB, 256 MB and 512 MB.
+3. At least 20 tests, including property tests (a bigger table never collides more; bytes equal the stated formula).
+4. A recommendation table with one geometry per budget and what a trained-quality trial must measure to confirm it.
+Done when: tests pass in your worktree (quote counts) and the recommendation table is in RESULT.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.
+- Repo-work: work only in your locked worktree; the canonical checkout is never touched. Commit small, logical units in the worktree; never push; keep generated outputs small. Run `python3 -m pytest` on the touched test directories before every commit and quote the pass counts in RESULT.

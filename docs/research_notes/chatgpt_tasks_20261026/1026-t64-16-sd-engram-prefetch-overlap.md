@@ -1,0 +1,24 @@
+class: writeup
+decision: Whether microSD-resident Engram lookups can be hidden behind compute by hash-ahead prefetch, and what lookahead depth and cache hit rate are required; the answer decides which Engram-on probe ROM is built first.
+power: High
+
+# Hiding microSD latency for Engram rows: lookahead depth, prefetch cache and the physical evidence
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: large Engram tables would live on the microSD card behind the SummerCart64; physical SD reads are slow and bursty compared with cartridge SDRAM. Because Engram keys depend only on the input token history, rows for upcoming positions can be prefetched during the current token during prefill but not during free-running decode unless drafts are used.
+
+Read first: docs/research_notes/2026-10-16_microsd_engram_architecture_v1.md, docs/research_notes/2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md, docs/research_notes/2026-10-22_sol10_sd_sched_physical_results_v1.md, docs/research_notes/2026-10-22_cdb3_g5l2_sched_physical_results_v1.md, docs/research_notes/2026-10-24_cpsat_v2_sd_router_choices_v1.md.
+
+Do, in order:
+1. Extract the physical SD numbers (PHYS, with file and section): latency, burst throughput, and the measured overlap with compute.
+2. Model (ANALYTIC): for decode and for prefill, the number of rows per token, the exposed SD time per token with and without lookahead d, and the minimum cache hit rate that keeps SD off the critical path.
+3. List the ways to get lookahead in free-running decode (previous-token prediction of keys, speculative drafts, key sets limited to input-token n-grams) and which are valid under the Engram definition.
+4. Recommend the first Engram-on probe ROM design and the single number it must measure.
+Done when: report of at least 2,500 words with the model and the probe design.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

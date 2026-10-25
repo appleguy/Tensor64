@@ -1,0 +1,25 @@
+class: writeup
+decision: Where the embedding table and the output head live (RDRAM, cartridge streamed, factorised or tied) at 8K, 12K and 16K vocabularies, judged by RDRAM bytes, PI bytes per token and quality risk; the answer feeds geometry choices in the next probe ROM.
+power: High
+
+# Embedding and output-head residency at 8K, 12K and 16K vocabularies
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the output head is a matrix-vector product over the whole vocabulary every token; the embedding is a row lookup. A dense 16K head costs real milliseconds and about 2 MB of RDRAM or an extra PI stream; factorised and shortlisted heads change quality in ways not yet tested. Vocabulary pricing in Tick and a head probe already exist.
+
+Read first: docs/research_notes/2026-10-24_chatgpt_task_head16k_bottom_out_v1.md, docs/research_notes/2026-10-24_q16_head16k_prereg_review_v1.md, docs/research_notes/2026-10-22_capacity_plan_v2_fast_pi.md, docs/research_notes/2026-10-23_tokenizer_design_packet_v1.md, docs/research_notes/2026-10-22_event_token_sim_v1_increment6_capacity_partial.md.
+
+Do, in order:
+1. List the head and embedding designs already priced or measured (PHYS or SIM-TICK, file and section) and the numbers.
+2. Enumerate residency options: embedding in RDRAM versus streamed rows; head tied or untied; dense, factorised (rank r), two-stage clustered or adaptive softmax, and candidate shortlist from the Engram or an n-gram draft.
+3. For each, RDRAM bytes, PI bytes per token and RSP ops per token at 8K, 12K and 16K (ANALYTIC from cited constants).
+4. Evidence (EXTERNAL, URL and date) on quality of factorised, clustered and shortlisted heads at 100M scale.
+5. Recommend a primary design and a fallback, and the single physical probe or Tick run that would decide between them.
+Done when: report of at least 2,500 words with the comparison table.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

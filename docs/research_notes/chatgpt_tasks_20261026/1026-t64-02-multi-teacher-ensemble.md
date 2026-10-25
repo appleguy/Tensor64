@@ -1,0 +1,24 @@
+class: writeup
+decision: Whether the Tensor64 student should be distilled from one teacher or from a small ensemble (domain-routed or logit-mixed), given a fixed total teacher-GPU-hour budget; t64-codesign feeds the answer into teacher selection v3 Stage B.
+power: High
+
+# One teacher or several: ensemble, routed and sequential teachers under a fixed cache budget
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the owner has said any model may be a teacher and asked for quality-versus-total-GPU-hour tradeoffs, not a fixed top-k cutoff. Cached logits are teacher-tokenizer specific; a second teacher with a different tokenizer needs its own projection map and cache.
+
+Read first: docs/research_notes/2026-10-24_teacher_selection_v3_fresh_eval_report.md, docs/research_notes/2026-10-24_aggregated_rankings_luna_v1.md, docs/research_notes/2026-10-23_teacher_route_cost_v1.md, docs/research_notes/2026-10-23_teacher_cache_writer_v1.md, experiments/teacher_transfer_v1/{teacher_p1_map.py,tokenizer_compat_v3.py,bakeoff_compare.py}.
+
+Do, in order:
+1. Evidence table (EXTERNAL, URL and date) on multi-teacher KD: averaged logits, per-domain routing, sequential curricula (large then small), and agreement-filtered targets, with sizes and gains reported.
+2. Cost model (ANALYTIC, stated constants): GPU-hours and cache bytes for 1, 2 and 3 teachers over the planned token budget, including the second tokenizer's projection loss.
+3. A decision rule: the marginal quality a second teacher must add (in bits per byte, with the paired-seed noise floor from paired_kd_power.py) to beat spending the same GPU-hours on more tokens from the first.
+4. Recommend one configuration for the first trial and one stopping rule.
+Done when: report of at least 3,000 words, the cost table, and the decision rule as a formula with numbers.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

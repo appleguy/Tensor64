@@ -1,0 +1,24 @@
+class: writeup
+decision: Whether a gated delta-rule, RWKV-7 or xLSTM-style layer should join Mamba2 as a hybrid candidate for the RSP, judged by state size, per-token ops and fixed-point precision; the answer extends the architecture family list.
+power: High
+
+# Recurrent layer alternatives to Mamba2 on the RSP: state size, ops per token and fixed-point behaviour
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: Mamba2 is already a gated architecture arm; its scan reference exists and showed that the state needs about 20-bit precision. Other recurrent or linear-attention layers have different state shapes (matrix-valued states, delta-rule updates) and different fixed-point sensitivity. The RSP has 4 KB of data memory, so state must stream.
+
+Read first: docs/research_notes/2026-10-24_arm_prereg_draft_mamba2_hybrid_v1.md, docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md, docs/research_notes/2026-10-24_mamba2_fixed_point_scan_reference.md, experiments/mamba2_scan_precision_v1, docs/N64_NATIVE_ARCHITECTURE_DESIGN_STUDY_2026-10-03.md.
+
+Do, in order:
+1. Evidence table (EXTERNAL, URL and date): gated DeltaNet, RWKV-7, xLSTM and similar layers at 100M scale, with their reported quality against attention and Mamba2, and their kernels' state shapes.
+2. For each layer type compute (ANALYTIC): recurrent state bytes per layer per token at candidate widths, multiply-accumulates per token, bytes DMA'd per token for the state, and the required state precision if known.
+3. Rank them against Mamba2 on those three costs and on evidence maturity.
+4. Recommend whether any joins the architecture list, and the cheapest toy (SYNTHETIC, numpy) that would test its fixed-point sensitivity the way the existing Mamba2 study did; ship the toy script in your task output.
+Done when: report of at least 3,000 words with the ranked cost table.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

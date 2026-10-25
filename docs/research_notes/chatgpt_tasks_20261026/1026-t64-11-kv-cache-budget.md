@@ -1,0 +1,25 @@
+class: writeup
+decision: Which attention pattern (full, sliding window, global tokens) and KV cache format (grouped-query ratio, INT8 or INT4 KV) fit the Expansion Pak RDRAM budget at the deployed context; the answer feeds the geometry and probe-ROM choices.
+power: High
+
+# KV cache budget in 8 MB of RDRAM: attention pattern, grouped-query ratio and KV precision
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: the N64 with Expansion Pak has 8 MB of RDRAM shared with code, stacks, activation buffers and weight staging; the decoder ROMs already hold a KV cache for their tested contexts. RSP data memory is 4 KB, so KV reads stream through DMA.
+
+Read first: docs/research_notes/2026-10-22_capacity_plan_v2_fast_pi.md, docs/research_notes/2026-10-23_prefix_cache_plan_v1.md, docs/research_notes/2026-10-24_hardware_lane_ticket_rsp_int4_prefix_overflow_v1.md, docs/N64_NATIVE_HYPER_OPTIMIZED_ARCHITECTURE_SPECIFICATION_2026-10-09.md, docs/RESEARCH_512MB_ARCHITECTURES_AND_ADVANCED_COGNITION.md.
+
+Do, in order:
+1. Write the RDRAM budget table (ANALYTIC) with every line sourced to a repo file: what is left for KV at the contexts 256, 512, 1024 and 2048.
+2. KV bytes per token and per layer for MHA, GQA and MQA at the candidate geometries in the repo, in FP16, INT8 and INT4.
+3. Attention read cost: bytes DMA'd per token per layer as a function of window size, and the attention share of a token at fast PI using existing physical or Tick numbers (cite them; none from memory).
+4. Evidence (EXTERNAL, URL and date) on quality cost of sliding-window, attention sinks, GQA ratios and KV quantisation at 100M scale.
+5. Recommend one pattern plus one precision per candidate context, with the quality-risk hypothesis that a student trial would test.
+Done when: report of at least 3,000 words with the budget table.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.

@@ -1,0 +1,24 @@
+class: writeup
+decision: Whether multi-token prediction or self-speculative decoding is worth building into the student because it amortises the cartridge weight stream over several tokens; the answer decides if a verify-k kernel probe is scheduled.
+power: High
+
+# Amortising the weight stream: speculative and multi-token decoding on a PI-bound console
+
+Owner priority (standing, relayed 2026-10-24): shift to distillation and model architecture; use the ChatGPT High threads with follow-ups. This job is for the Tensor64 N64 language-model co-design program; read AGENTS.md and docs/CURRENT_PROGRAM_STATUS.md in the repo first.
+
+Facts: with fast PI the dense token is mostly weight streaming from the cartridge; verifying several candidate tokens in one pass would reuse each streamed weight block for all of them. The RSP then does more compute per block, and compute binds next (see the owner's fast-PI question in the cursor and docs/research_notes/2026-10-24_fast_pi_headroom_v1.md). Acceptance rates of cheap drafts at 90M are the unknown.
+
+Read first: docs/research_notes/2026-10-24_fast_pi_headroom_v1.md, docs/research_notes/2026-10-24_rsp_dma_hide_arms_physical_v1.md, docs/research_notes/2026-10-22_capacity_plan_v2_fast_pi.md, docs/research_notes/2026-10-22_event_token_sim_v1_increment7_pifast_calibration_fix.md, docs/SPECULATIVE_ARCHITECTURES_AND_512MB_INNOVATIONS.md.
+
+Do, in order:
+1. Evidence table (EXTERNAL, URL and date): multi-token prediction heads, Medusa-style heads, self-speculation with early exit or layer skipping, n-gram or Engram-table drafts, and the acceptance rates reported for small models.
+2. A closed-form model (ANALYTIC): tokens per second as a function of draft length k, acceptance rate a, and the PI-bound versus compute-bound split from the cited physical numbers; plot the break-even surface in a table.
+3. The cheapest draft source available to us: could the cartridge Engram table propose the next token? State what accuracy it would need.
+4. The smallest physical probe that would settle feasibility (what to time, with which existing kernels) and the stop rule.
+Done when: report of at least 3,000 words, the model with numbers, and a probe proposal under 300 words.
+
+## Rules for this task
+- Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
+- No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
+- Cite repo evidence as path plus section or line; a claim you did not check against the file is marked UNVERIFIED.
+- End with a RESULT section: what you built or found, evidence paths, what is still UNKNOWN, the decision recommendation, and a last line `STATUS: DONE` or `STATUS: CONTINUE`. Use at most 9 turns; stop earlier when done.
