@@ -471,7 +471,12 @@ def build(table: dict | None = None, phys=PHYS_CMD_TICKS) -> dict:
     scale_A = PHYS_STOPWATCH["A_tile_clk"] / P["nodma"]
     scale_E = PHYS_STOPWATCH["E_tile_clk"] / E
     ov = fit_command_overhead(phys)
-    out = {"label": "SIM (CPU only); no console run; PHYS comparisons are post-hoc (seen before the model)",
+    ref = predict_command(512, 512, paths, rem, heur, "mid", pipe_scale=scale_A)
+    cmd_level = sum(v for k, (v, _) in ref.blocks.items() if k.startswith("command"))
+    cpu_ovh = ov["intercept_clk"] - cmd_level          # HEUR split: fitted intercept minus the model's own command-start RSP cost
+    out = {"cpu_overhead": {"clk_per_command": cpu_ovh, "fitted_intercept_clk": ov["intercept_clk"], "model_command_start_rsp_clk": cmd_level,
+                            "label": "HEUR: PHYS-fit intercept (post-hoc) minus bottom-up command-start RSP cost; CPU submit/rspq/wait latency"},
+           "label": "SIM (CPU only); no console run; PHYS comparisons are post-hoc (seen before the model)",
            "pipe_paths": {k: {"cycles": v.cycles, "instructions": v.instructions, "taken": v.taken, "what": v.name} for k, v in paths.items()},
            "probe_pipe_clk_per_tile": P, "probe_empty_pipe_clk": E,
            "pipe_vs_phys": {"A_tile_pipe": P["nodma"], "A_tile_phys": PHYS_STOPWATCH["A_tile_clk"], "scale_A": scale_A,
@@ -494,7 +499,7 @@ def build(table: dict | None = None, phys=PHYS_CMD_TICKS) -> dict:
         cls = PHYS_CLASS.get(n, "head")
         phys_clk_tile = phys[cls] * TICKS_TO_CLK / row["tiles"]
         row["phys_clk_per_tile_incl_cpu_overhead"] = round(phys_clk_tile, 2)
-        row["model_scaled_mid_plus_cpu_overhead"] = round((mid.clk + ov["intercept_clk"]) / row["tiles"], 2)
+        row["model_scaled_mid_plus_cpu_overhead"] = round((mid.clk + cpu_ovh) / row["tiles"], 2)
         table_rows[n] = row
     out["shapes"] = table_rows
     mixes = {}
@@ -504,11 +509,13 @@ def build(table: dict | None = None, phys=PHYS_CMD_TICKS) -> dict:
             for lvl in LEVELS:
                 cmds, tiles, mean = mix_prediction(ffn, paths, rem, heur, lvl, sc)
                 mixes[name]["%s_%s_rsp_only" % (scale_name, lvl)] = round(mean, 2)
-                mixes[name]["%s_%s_plus_cpu_overhead" % (scale_name, lvl)] = round(mean + 7 * ov["intercept_clk"] / tiles, 2)
+                mixes[name]["%s_%s_plus_cpu_overhead" % (scale_name, lvl)] = round(mean + 7 * cpu_ovh / tiles, 2)
                 mixes[name]["tiles_per_layer"] = tiles
     out["mixes"] = mixes
     comp_async = PHYS_STOPWATCH["A_tile_clk"] + 118.032
     comp_block = PHYS_STOPWATCH["A_tile_clk"] + PHYS_BLOCKING_COMPOSITE
+    for row in out["shapes"].values():       # predicted per-shape gap to the RSP-only async composite (the quantity the 55-76 residual is measured against)
+        row["pred_residual_vs_async_composite"] = round(row["model_scaled_mid_plus_cpu_overhead"] - comp_async, 2)
     sol5 = mixes["SOL5 stage mix (ffn 960)"]
     out["residual_frame"] = {"stage_clk_per_tile": PHYS_STAGE_CLK_PER_TILE, "composite_async_activation": comp_async,
                              "composite_blocking_activation": comp_block,
@@ -537,17 +544,21 @@ def print_report(r: dict) -> None:
     print("SIM-TICK-PHYS-CALIBRATED minus SIM-PIPE remainders (clk per event-tile):", {k: round(v, 2) for k, v in r["remainders"].items()})
     print("HEUR ranges:", r["heur"])
     ov = r["command_overhead_fit"]
+    print("HEUR cpu overhead per command: %.0f clk (fitted intercept %.0f minus model command-start RSP cost %.0f)" % (
+        r["cpu_overhead"]["clk_per_command"], r["cpu_overhead"]["fitted_intercept_clk"], r["cpu_overhead"]["model_command_start_rsp_clk"]))
     print("PHYS fit over G=8 cached commands (post-hoc): intercept %.0f ticks = %.0f clk/command; slope %.1f clk/chunk = %.1f clk/tile" % (
         ov["intercept_ticks"], ov["intercept_clk"], ov["slope_clk_per_chunk"], ov["slope_clk_per_tile_G8"]))
     print("\n== Per-shape model, clk/tile (raw Pipe | Pipe x scale_A [HEUR]; lo-mid-hi = HEUR range) ==")
-    print("%-5s %-10s %-3s %-4s %-6s | %-20s | %-20s | %-9s | %-9s | %-9s" % (
-        "shape", "rows x K", "G", "chks", "mode", "raw lo/mid/hi", "scaled lo/mid/hi", "+cpu ovh", "PHYS", "mid - PHYS"))
+    print("%-5s %-10s %-3s %-4s %-6s | %-20s | %-20s | %-9s | %-9s | %-9s | %-8s" % (
+        "shape", "rows x K", "G", "chks", "mode", "raw lo/mid/hi", "scaled lo/mid/hi", "+cpu ovh", "PHYS", "mid - PHYS", "pred gap"))
     for n, row in r["shapes"].items():
         phys = row["phys_clk_per_tile_incl_cpu_overhead"]
-        print("%-5s %-10s %-3d %-4d %-6s | %7.1f %6.1f %6.1f | %7.1f %6.1f %6.1f | %9.1f | %9.1f | %+9.1f" % (
+        print("%-5s %-10s %-3d %-4d %-6s | %7.1f %6.1f %6.1f | %7.1f %6.1f %6.1f | %9.1f | %9.1f | %+9.1f | %+8.1f" % (
             n, "%dx%d" % tuple(row["shape"]), row["G"], row["chunks"], "cached" if row["cached"] else "stream",
             row["raw_lo"], row["raw_mid"], row["raw_hi"], row["scaled_lo"], row["scaled_mid"], row["scaled_hi"],
-            row["model_scaled_mid_plus_cpu_overhead"], phys, row["model_scaled_mid_plus_cpu_overhead"] - phys))
+            row["model_scaled_mid_plus_cpu_overhead"], phys, row["model_scaled_mid_plus_cpu_overhead"] - phys, row["pred_residual_vs_async_composite"]))
+    print("pred gap = model (scaled Pipe, mid HEUR, + CPU command overhead) minus the RSP-only async composite %.1f clk/tile; the measured SOL5 stage gap is %+.1f" % (
+        r["residual_frame"]["composite_async_activation"], r["residual_frame"]["residual_vs_async"]))
     print("\n== Per-block clk per command, scaled Pipe, mid HEUR, per shape ==")
     for n, row in r["shapes"].items():
         tiles = row["tiles"]
@@ -569,6 +580,18 @@ def print_report(r: dict) -> None:
             k, v["model"], v["model_minus_composite"], 100 * v["share_of_residual_explained"]))
 
 
+def explained_summary(r: dict) -> str:
+    f, e = r["residual_frame"], r["explained"]
+    a = e["scaled_mid_rsp_only vs async composite"]["share_of_residual_explained"]
+    b = e["scaled_mid_plus_cpu_overhead vs async composite"]["share_of_residual_explained"]
+    c = e["scaled_mid_plus_cpu_overhead vs blocking composite"]["share_of_residual_explained"]
+    left = f["residual_vs_async"] * (1 - b)
+    return ("SUMMARY: the kernel's outside-loop blocks explain %.0f%% (RSP only) to %.0f%% (with CPU command overhead) of the %.1f clk/tile gap "
+            "to the async-activation composite and %.0f%% of the %.1f gap to the blocking composite; about %.0f clk/tile stay unexplained "
+            "and are not in these blocks; consistent with a stage-scope difference (HEUR, untested), because the same kernel measures %.0f clk/tile per command in the current decoder."
+            % (100 * a, 100 * b, f["residual_vs_async"], 100 * c, f["residual_vs_blocking"], left, r["mixes"]["x5v6 decoder (ffn 1344)"]["phys_target_clk_per_tile"]))
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     phys = recompute_phys() if "--recompute-phys" in argv else PHYS_CMD_TICKS
@@ -577,6 +600,7 @@ def main(argv=None) -> int:
         print(json.dumps(r, indent=1, default=str))
     else:
         print_report(r)
+        print(explained_summary(r))
     return 0
 
 
