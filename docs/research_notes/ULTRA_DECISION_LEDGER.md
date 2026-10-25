@@ -877,3 +877,6 @@ Owner decision (selector 2026-10-24): "Per-pack CRC + re-read" for fast PI DOM1 
 
 ## 2026-10-25 10:12 PDT t64-training: Qwen retry progress, no score receipt
 - WRX reports Qwen-only retry PID 17004 at 411/1575 batches (10:11:39 PDT). Rolling 15-minute corrected PCIe Event 17 count is 10 (GPU1 bus 0x02: 1; GPU2 bus 0x70: 9); no hard/fatal WHEA, driver reset, or guard trigger reported. No score receipt yet. No Gemma or GPU0 run was started.
+
+## 2026-10-25 10:15 PDT t64-training: Qwen retry progress, no score receipt
+- WRX reports Qwen-only retry PID 17004 at 451/1575 batches (10:14:15 PDT). Rolling 15-minute corrected PCIe Event 17 count is 10 (GPU1 bus 0x02: 2; GPU2 bus 0x70: 8); no hard/fatal WHEA, driver reset, or guard trigger reported. No score receipt yet.
