@@ -29,7 +29,7 @@ bytecheck: $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 
 # Only checks an already captured emulator log; never launches hardware/emulator.
 test: all host-test bytecheck
-	python3 -m unittest -v test_analyze_log.py
+	python3 -m unittest -v test_analyze_log.py test_run_console.py
 all: rsp_stopwatch_probe.z64
 	printf 'NZL' | dd of=rsp_stopwatch_probe.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 generate: $(addsuffix .S,$(UCODES))

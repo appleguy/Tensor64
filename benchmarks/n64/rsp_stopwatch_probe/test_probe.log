@@ -1,23 +1,3 @@
-baseline: rsp_stopwatch_baseline.S, 5839 source bytes
-early: rsp_stopwatch_early.S, 5780 source bytes
-hoist: rsp_stopwatch_hoist.S, 5839 source bytes
-empty: rsp_stopwatch_empty.S, 3 source instructions
-    [RSP] rsp_stopwatch_baseline.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_baseline.elf
-    [RSP] rsp_stopwatch_early.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_early.elf
-    [RSP] rsp_stopwatch_hoist.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_hoist.elf
-    [RSP] rsp_stopwatch_empty.S
-      text       data        bss      total filename
-       184          8          0        192 obj/rsp_stopwatch_empty.elf
-    [LD] obj/rsp_stopwatch_probe.elf
-      text       data        bss      total filename
-    109624      26700       7168     143492 obj/rsp_stopwatch_probe.elf
-    [Z64] rsp_stopwatch_probe.z64
 HOST_Q6_ORACLE PASS checked=2432 rows, seeds=19, scales=1/512/32767/65535
 {
   "evidence": "ASSEMBLED-HOST-NO-GUEST-PROOF",
@@ -67,8 +47,12 @@ HOST_Q6_ORACLE PASS checked=2432 rows, seeds=19, scales=1/512/32767/65535
 test_captured_ares (test_analyze_log.CaptureValidationTests.test_captured_ares) ... ok
 test_corruptions_fail_closed (test_analyze_log.CaptureValidationTests.test_corruptions_fail_closed) ... ok
 test_sequence_length (test_analyze_log.CaptureValidationTests.test_sequence_length) ... ok
+test_default_dry_run_never_calls_hardware (test_run_console.SessionTests.test_default_dry_run_never_calls_hardware) ... ok
+test_failed_upload_never_opens_debug_and_releases_lock (test_run_console.SessionTests.test_failed_upload_never_opens_debug_and_releases_lock) ... ok
+test_in_repo_capture_rejected_before_hardware (test_run_console.SessionTests.test_in_repo_capture_rejected_before_hardware) ... ok
+test_same_session_upload_capture_and_validate (test_run_console.SessionTests.test_same_session_upload_capture_and_validate) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 0.008s
+Ran 7 tests in 0.011s
 
 OK

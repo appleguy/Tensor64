@@ -23,7 +23,10 @@ def expected_sequence(fixture_count: int):
                     yield (fixture, arm, trial, variant, tiles)
 
 
-def analyze(path: Path) -> dict:
+def analyze(path: Path, evidence: str = "ARES-EMU-v148; never MEASURED-PHYS") -> dict:
+    if evidence not in ("ARES-EMU-v148; never MEASURED-PHYS",
+                        "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED"):
+        raise ValueError("invalid evidence label")
     lines = path.read_text().splitlines()
     digests = [s.split("=", 1)[1] for s in lines if s.startswith("ROM_SHA256=")]
     if len(digests) != 1 or not re.fullmatch(r"[0-9a-f]{64}", digests[0]):
@@ -91,7 +94,7 @@ def analyze(path: Path) -> dict:
                 })
         paired[NAMES[vid]] = differences
     return {
-        "evidence": "ARES-EMU-v148; never MEASURED-PHYS",
+        "evidence": evidence,
         "rom_sha256": digests[0],
         "samples": len(rows),
         "errors": 0,
@@ -108,7 +111,10 @@ def analyze(path: Path) -> dict:
             "Each 2048-MAC tile also repeats fixture reset/preload/output store; "
             "the empty-loop slope can bound setup overhead but does not prove "
             "which RSP hazards consume specific clocks",
-            "Ares is an emulator, not hardware timing evidence",
+            ("Ares is an emulator, not hardware timing evidence" if
+             evidence.startswith("ARES-") else
+             "Physical console USB capture; unreviewed until raw Count clocks, "
+             "ROM identity, sample integrity, and console metadata are audited"),
         ],
     }
 

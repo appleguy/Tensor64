@@ -316,3 +316,19 @@ because that gate demands a named leased branch. Per explicit owner scope no
 branch was created and the guard was not bypassed or edited. Therefore
 t64-codesign must review/integrate into a clean guard-approved worktree before
 the separately authorized SC64-console run. No physical SC64 access here.
+
+
+## 2026-10-24 later console-handoff hardening (no hardware run)
+
+The initial instructions invoked `sc64_live.py upload` and `debug` as **two
+separate lock acquisitions**, leaving a possible inter-agent race between
+upload and the short ROM telemetry capture. The committed
+`benchmarks/n64/rsp_stopwatch_probe/run_console.py` replaces those commands
+with a **single** `sc64_session` for upload, USB capture, and guaranteed
+park/teardown. Default execution is dry run with no SC64 access; a separate
+`--execute` flag is required and the repository's lease/cleanliness guard
+runs *before* lock acquisition. New unit tests mock the lock, deployer,
+streaming debug subprocess, and child cleanup, including failed-upload
+cleanup and an in-repo capture-path rejection before lock acquisition. This is source/mock evidence only. The ROM/source binary and its
+existing Ares correctness remain unchanged; Pipe still remains
+SIM-PIPE-UNVALIDATED and physical capture still belongs to t64-codesign.
