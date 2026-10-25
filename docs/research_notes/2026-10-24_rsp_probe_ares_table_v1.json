@@ -1,0 +1,597 @@
+{
+ "label": "STRUCT + SIM-ARES + HEUR; written before any Ares or console run of arms S/C/D",
+ "ares_definition": {
+  "count": "An Ares count is a number the ROM prints from inside the emulator run (emulator_or_console=runtime, scope=cpu-count-wall or a structural counter line), never a physical timing.  Timing counts are CP0 Count ticks (46.875 MHz) between RSP_SUBMIT and RSP_WAIT_END of one command, median of the trials; clk = ticks x 4/3.",
+  "structural_counters": "per command shape: tiles, chunks, G, and DMA issues/bytes by kind from an Ares-only counting build (DMEM counters bumped at each DMA call site; the production and PHYS ROMs are built without them) plus the host-oracle output hash, DMEM canary check and sums/scale/weight read-back (as in the dma-hide probe)",
+  "gates": [
+   "oracle hash equal for every cell",
+   "structural counters equal the STRUCT table exactly",
+   "timing cells inside the SIM-ARES lo..hi band, else report as a finding about the Ares model, not a failure of the ROM",
+   "fit quantities (chunk cost c, per-group cost a) are compared as differences between G cells, which cancel the unknown Ares command overhead K"
+  ]
+ },
+ "layout": {
+  "offsets": {
+   "GV_ACT": 0,
+   "GV_W0": 1024,
+   "GV_W1": 2048,
+   "GV_OUT": 3072,
+   "GV_SUM": 160,
+   "GV_M0": 128,
+   "GV_M1": 144,
+   "GV_CACHE_META": 3200,
+   "GV_CACHE_SUMS": 3264,
+   "GV_PARAM": 3296,
+   "GV_SUMS": 640
+  },
+  "cached_g_max": 8,
+  "streamed_g_max": 64,
+  "kernel_cached_threshold_lt": 9
+ },
+ "ares_calibration": {
+  "remainders_clk": {
+   "issue8": 2.906,
+   "xfer1k": 0.009,
+   "act_blocking": 18.127,
+   "issue128": 3.091,
+   "out_per8": 1.367
+  },
+  "pipe_scale": 0.99544,
+  "rule_check": {
+   "act_blocking_remainder_clk": 18.127,
+   "dma_rule_128B_clk": 16.0,
+   "poll_granularity_clk": 2.127,
+   "xfer1k_exposure_clk": 0.009
+  }
+ },
+ "arm_C": {
+  "cached": {
+   "T": 256,
+   "points": [
+    {
+     "G": 1,
+     "rows": 8192,
+     "cols": 64,
+     "chunks": 256,
+     "tiles": 256,
+     "cached": true,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 8
+      },
+      "act_cache_blocking": {
+       "issues": 1,
+       "bytes": 128
+      },
+      "weights_1KiB_async": {
+       "issues": 256,
+       "bytes": 262144
+      },
+      "scales_2D_async": {
+       "issues": 256,
+       "bytes": 2048
+      },
+      "out_128B_async": {
+       "issues": 256,
+       "bytes": 32768
+      }
+     },
+     "issues_total": 770,
+     "bytes_total": 297096,
+     "ares": {
+      "clk": {
+       "lo": 297648.3,
+       "mid": 299696.3,
+       "hi": 301744.3
+      },
+      "clk_per_tile": {
+       "lo": 1162.69,
+       "mid": 1170.69,
+       "hi": 1178.69
+      },
+      "ticks": {
+       "lo": 223236.2,
+       "mid": 224772.2,
+       "hi": 226308.2
+      },
+      "pipe_floor_clk": 263867.6,
+      "pipe_floor_ticks": 197900.7
+     }
+    },
+    {
+     "G": 2,
+     "rows": 4096,
+     "cols": 128,
+     "chunks": 128,
+     "tiles": 256,
+     "cached": true,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 8
+      },
+      "act_cache_blocking": {
+       "issues": 1,
+       "bytes": 256
+      },
+      "weights_1KiB_async": {
+       "issues": 256,
+       "bytes": 262144
+      },
+      "scales_2D_async": {
+       "issues": 128,
+       "bytes": 2048
+      },
+      "out_128B_async": {
+       "issues": 128,
+       "bytes": 16384
+      }
+     },
+     "issues_total": 514,
+     "bytes_total": 280840,
+     "ares": {
+      "clk": {
+       "lo": 265358.9,
+       "mid": 266382.9,
+       "hi": 267406.9
+      },
+      "clk_per_tile": {
+       "lo": 1036.56,
+       "mid": 1040.56,
+       "hi": 1044.56
+      },
+      "ticks": {
+       "lo": 199019.2,
+       "mid": 199787.2,
+       "hi": 200555.2
+      },
+      "pipe_floor_clk": 247940.6,
+      "pipe_floor_ticks": 185955.4
+     }
+    },
+    {
+     "G": 4,
+     "rows": 2048,
+     "cols": 256,
+     "chunks": 64,
+     "tiles": 256,
+     "cached": true,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 16
+      },
+      "act_cache_blocking": {
+       "issues": 1,
+       "bytes": 512
+      },
+      "weights_1KiB_async": {
+       "issues": 256,
+       "bytes": 262144
+      },
+      "scales_2D_async": {
+       "issues": 64,
+       "bytes": 2048
+      },
+      "out_128B_async": {
+       "issues": 64,
+       "bytes": 8192
+      }
+     },
+     "issues_total": 386,
+     "bytes_total": 272912,
+     "ares": {
+      "clk": {
+       "lo": 249239.0,
+       "mid": 249751.0,
+       "hi": 250263.0
+      },
+      "clk_per_tile": {
+       "lo": 973.59,
+       "mid": 975.59,
+       "hi": 977.59
+      },
+      "ticks": {
+       "lo": 186929.3,
+       "mid": 187313.3,
+       "hi": 187697.3
+      },
+      "pipe_floor_clk": 239977.1,
+      "pipe_floor_ticks": 179982.8
+     }
+    },
+    {
+     "G": 8,
+     "rows": 1024,
+     "cols": 512,
+     "chunks": 32,
+     "tiles": 256,
+     "cached": true,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 32
+      },
+      "act_cache_blocking": {
+       "issues": 1,
+       "bytes": 1024
+      },
+      "weights_1KiB_async": {
+       "issues": 256,
+       "bytes": 262144
+      },
+      "scales_2D_async": {
+       "issues": 32,
+       "bytes": 2048
+      },
+      "out_128B_async": {
+       "issues": 32,
+       "bytes": 4096
+      }
+     },
+     "issues_total": 322,
+     "bytes_total": 269344,
+     "ares": {
+      "clk": {
+       "lo": 241228.5,
+       "mid": 241484.5,
+       "hi": 241740.5
+      },
+      "clk_per_tile": {
+       "lo": 942.3,
+       "mid": 943.3,
+       "hi": 944.3
+      },
+      "ticks": {
+       "lo": 180921.4,
+       "mid": 181113.4,
+       "hi": 181305.4
+      },
+      "pipe_floor_clk": 235995.3,
+      "pipe_floor_ticks": 176996.5
+     }
+    }
+   ],
+   "fit": {
+    "lo": {
+     "chunk_cost_clk": 252.0,
+     "per_group_cost_clk": 910.68
+    },
+    "mid": {
+     "chunk_cost_clk": 260.0,
+     "per_group_cost_clk": 910.68
+    },
+    "hi": {
+     "chunk_cost_clk": 268.0,
+     "per_group_cost_clk": 910.68
+    }
+   }
+  },
+  "streamed": {
+   "T": 1008,
+   "points": [
+    {
+     "G": 9,
+     "rows": 3584,
+     "cols": 576,
+     "chunks": 112,
+     "tiles": 1008,
+     "cached": false,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 40
+      },
+      "weights_1KiB_async": {
+       "issues": 1008,
+       "bytes": 1032192
+      },
+      "scales_2D_async": {
+       "issues": 112,
+       "bytes": 8064
+      },
+      "act_stream_128B_blocking": {
+       "issues": 1008,
+       "bytes": 129024
+      },
+      "out_128B_async": {
+       "issues": 112,
+       "bytes": 14336
+      }
+     },
+     "issues_total": 2241,
+     "bytes_total": 1183656,
+     "ares": {
+      "clk": {
+       "lo": 996557.3,
+       "mid": 997453.3,
+       "hi": 998349.3
+      },
+      "clk_per_tile": {
+       "lo": 988.65,
+       "mid": 989.54,
+       "hi": 990.43
+      },
+      "ticks": {
+       "lo": 747418.0,
+       "mid": 748090.0,
+       "hi": 748762.0
+      },
+      "pipe_floor_clk": 960000.9,
+      "pipe_floor_ticks": 720000.6
+     }
+    },
+    {
+     "G": 12,
+     "rows": 2688,
+     "cols": 768,
+     "chunks": 84,
+     "tiles": 1008,
+     "cached": false,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 48
+      },
+      "weights_1KiB_async": {
+       "issues": 1008,
+       "bytes": 1032192
+      },
+      "scales_2D_async": {
+       "issues": 84,
+       "bytes": 8064
+      },
+      "act_stream_128B_blocking": {
+       "issues": 1008,
+       "bytes": 129024
+      },
+      "out_128B_async": {
+       "issues": 84,
+       "bytes": 10752
+      }
+     },
+     "issues_total": 2185,
+     "bytes_total": 1180080,
+     "ares": {
+      "clk": {
+       "lo": 989547.7,
+       "mid": 990219.7,
+       "hi": 990891.7
+      },
+      "clk_per_tile": {
+       "lo": 981.69,
+       "mid": 982.36,
+       "hi": 983.03
+      },
+      "ticks": {
+       "lo": 742160.8,
+       "mid": 742664.8,
+       "hi": 743168.8
+      },
+      "pipe_floor_clk": 956572.6,
+      "pipe_floor_ticks": 717429.4
+     }
+    },
+    {
+     "G": 16,
+     "rows": 2016,
+     "cols": 1024,
+     "chunks": 63,
+     "tiles": 1008,
+     "cached": false,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 64
+      },
+      "weights_1KiB_async": {
+       "issues": 1008,
+       "bytes": 1032192
+      },
+      "scales_2D_async": {
+       "issues": 63,
+       "bytes": 8064
+      },
+      "act_stream_128B_blocking": {
+       "issues": 1008,
+       "bytes": 129024
+      },
+      "out_128B_async": {
+       "issues": 63,
+       "bytes": 8064
+      }
+     },
+     "issues_total": 2143,
+     "bytes_total": 1177408,
+     "ares": {
+      "clk": {
+       "lo": 984291.3,
+       "mid": 984795.3,
+       "hi": 985299.3
+      },
+      "clk_per_tile": {
+       "lo": 976.48,
+       "mid": 976.98,
+       "hi": 977.48
+      },
+      "ticks": {
+       "lo": 738218.5,
+       "mid": 738596.5,
+       "hi": 738974.5
+      },
+      "pipe_floor_clk": 954001.3,
+      "pipe_floor_ticks": 715501.0
+     }
+    },
+    {
+     "G": 21,
+     "rows": 1536,
+     "cols": 1344,
+     "chunks": 48,
+     "tiles": 1008,
+     "cached": false,
+     "dma": {
+      "sums_blocking": {
+       "issues": 1,
+       "bytes": 88
+      },
+      "weights_1KiB_async": {
+       "issues": 1008,
+       "bytes": 1032192
+      },
+      "scales_2D_async": {
+       "issues": 48,
+       "bytes": 8064
+      },
+      "act_stream_128B_blocking": {
+       "issues": 1008,
+       "bytes": 129024
+      },
+      "out_128B_async": {
+       "issues": 48,
+       "bytes": 6144
+      }
+     },
+     "issues_total": 2113,
+     "bytes_total": 1175512,
+     "ares": {
+      "clk": {
+       "lo": 980537.8,
+       "mid": 980921.8,
+       "hi": 981305.8
+      },
+      "clk_per_tile": {
+       "lo": 972.76,
+       "mid": 973.14,
+       "hi": 973.52
+      },
+      "ticks": {
+       "lo": 735403.4,
+       "mid": 735691.4,
+       "hi": 735979.4
+      },
+      "pipe_floor_clk": 952164.8,
+      "pipe_floor_ticks": 714123.6
+     }
+    }
+   ],
+   "fit": {
+    "lo": {
+     "chunk_cost_clk": 250.3,
+     "per_group_cost_clk": 960.84
+    },
+    "mid": {
+     "chunk_cost_clk": 258.3,
+     "per_group_cost_clk": 960.84
+    },
+    "hi": {
+     "chunk_cost_clk": 266.3,
+     "per_group_cost_clk": 960.84
+    }
+   }
+  },
+  "streamed_minus_cached_per_group_clk": {
+   "lo": 50.16,
+   "mid": 50.16,
+   "hi": 50.16
+  }
+ },
+ "arm_D": {
+  "exposed_clk_vs_nodma_tile": {
+   "D1_blocking_1KiB_read": {
+    "lo": 174.0,
+    "mid": 174.0,
+    "hi": 174.0
+   },
+   "D2a_blocking_2D_scale_8_rows": {
+    "lo": 8.0,
+    "mid": 8.0,
+    "hi": 8.0
+   },
+   "D2b_blocking_2D_scale_21_rows": {
+    "lo": 21.0,
+    "mid": 21.0,
+    "hi": 21.0
+   },
+   "D3_blocking_128B_write": {
+    "lo": 10.0,
+    "mid": 12.0,
+    "hi": 14.0
+   }
+  },
+  "structure": {
+   "D1": {
+    "issues": 1,
+    "bytes": 1024
+   },
+   "D2a": {
+    "issues": 1,
+    "bytes": 64,
+    "lines": 8
+   },
+   "D2b": {
+    "issues": 1,
+    "bytes": 168,
+    "lines": 21
+   },
+   "D3": {
+    "issues": 1,
+    "bytes": 128
+   }
+  },
+  "note": "D1 = Ares pf8 issue-path delta + blocking 1 KiB wait (same formula as the PHYS prediction, Ares terms)"
+ },
+ "arm_S": {
+  "shapes": {
+   "wq": {
+    "rows": 512,
+    "cols": 512,
+    "tiles": 128
+   },
+   "wk": {
+    "rows": 128,
+    "cols": 512,
+    "tiles": 32
+   },
+   "wv": {
+    "rows": 128,
+    "cols": 512,
+    "tiles": 32
+   },
+   "wo": {
+    "rows": 512,
+    "cols": 512,
+    "tiles": 128
+   },
+   "wg": {
+    "rows": 960,
+    "cols": 512,
+    "tiles": 240
+   },
+   "wu": {
+    "rows": 960,
+    "cols": 512,
+    "tiles": 240
+   },
+   "wd": {
+    "rows": 512,
+    "cols": 960,
+    "tiles": 240
+   },
+   "head": {
+    "rows": 8192,
+    "cols": 512,
+    "tiles": 2048
+   }
+  },
+  "ares_rsp_only_mix_clk_per_tile": {
+   "lo": 944.7,
+   "mid": 945.7,
+   "hi": 946.7
+  },
+  "rule": "Let m = Ares sum(per-command submit-to-end ticks)/sum(tiles) in clk (x4/3) and s = Ares stage rate from the same run. o = s - m is the Ares outside-command time.  o >= 40 clk/tile: the PHYS scope gap (76) is reproduced by software/harness work in the emulator, so it is not a silicon effect.  o <= 15: Ares does not reproduce it, so silicon interference (RDRAM/PI/CPU contention) is the remaining candidate.  15..40: split.  m itself should land in mix + K, with K the Ares command overhead measured from the fixed-size empty command of arm C (same session).",
+  "structural": "stage commands and tiles come from the SOL5 harness command table; sum(tiles of stamped commands) must equal the stage tile count exactly"
+ },
+ "not_covered": "arms T and P (RDRAM traffic and placement): Ares has no RDRAM contention model for them; no Ares table is registered"
+}
