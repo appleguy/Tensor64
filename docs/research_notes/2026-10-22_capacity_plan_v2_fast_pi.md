@@ -5,13 +5,15 @@ SIM (event sim, with its own label), ANALYTIC, HYPOTHESIS. Owner goal: largest, 
 1-1.5 tok/s, using CPU, RSP, RDRAM, cart SDRAM and SD as fully as is worth it; every speed claim from strict console runs; the
 simulator within 10% on held-out runs; tradeoffs to the owner as they appear.
 
+> **2026-10-25 arithmetic audit:** See `docs/research_notes/2026-10-25_fast_pi_capacity_headroom_independent_audit_v1.md`. The original simulated table excludes the newly installed streamed-weight integrity check. G5 SIM-TICK hold 836.201 ms/token, no SD hold 822.460 (difference 13.741 ms). New paired **PHYS** G5 production control ~839.309, checked ~875.998 ms/token = 1.142 tok/s; check overhead **+36.689 ms/token**, from `2026-10-24_fast_pi_per_pack_check_integration_console_v1.md` §Console results. This is **not a portable per-shape correction**; other candidates remain unmeasured with this check. `2026-10-24_rsp_dma_hide_arms_physical_v1.md` and `2026-10-24_rsp_residual_account_and_probe_design_v1.md` record PHYS 22.5 clk/tile saved by async activation, up to 68.5 clk/tile if removed, and ~59 clk/tile unexplained; alternative DMA interventions are **not additive**, and no new ms/token is inferred.
+
 ## 1. What changed today
 - PI DOM1 (5,4,15,0) streams cart SDRAM x1.314 faster, byte-exact (MEASURED-PHYS, dc2eb8a2). On the real CDB3 token (g5l2 F1344 +
   real Engram on SD): hold 835.4 ms/token = 1.197 tok/s, p5 821.9 (MEASURED-PHYS; v3 ROM fv3_r1 n=1, v1 n=2). Merged 3e1ce996.
 - The event simulator predicted that ROM before it ran: 836.2 / 822.5 (frozen 5d450d4b). Held-out record: A -7.996 vs -7.976,
   B +0.028 err, C router placement, shape g4l3 provisional, pifast v2 n=1 HIT (registry `codesign/event_sim/heldout_registry.json`
   on agent/codesign-eventsim bcfaa4d8).
-- At fast PI every dense shape is COMPUTE-bound: CPU 358 + RSP 472 run one after the other, PI busy 713, SD 7 (SIM split).
+- At fast PI in the shortlisted SIM-TICK dense rows, CPU and RSP form a **serialized critical path**: G5 CPU 358.298 + RSP 471.587 = 829.885 ms, versus overlapping PI busy 712.805 and SD busy 6.740 ms. PI busy is not the whole critical path; do not add PI busy to CPU+RSP. The CSV `binding_resource=RSP` identifies the exposed compute-wait class, NOT the greatest individual resource occupancy (PI busy actually exceeds RSP busy). The PHYS DMA/residual model remains incomplete.
   Fast-PI dense + real Engram (SIM EXTRAPOLATED except G5; `2026-10-22_capacity_pareto_v4_dense_predict_6292411e.csv`):
 
 | shape | hold ms/token | tok/s | trunk params | RDRAM tier |
@@ -31,15 +33,13 @@ simulator within 10% on held-out runs; tradeoffs to the owner as they appear.
 1. CPU and RSP serialized: the CPU waits ~471 ms/token on the RSP; the RSP waits on the CPU for its 358 ms. Biggest lever.
 2. PI bytes per token: once overlapped, the token floors at PI busy (713 ms for G5 dense, scales with active weight bytes).
 3. Cart SDRAM 64 MiB minus prefix: bounds MoE experts (A2 fills it at G5).
-4. SD capacity: the ROM's 128-B slot layout (4 rows/sector) holds only the 1x Engram table (134 MB). The trained 12x table needs
-   ~1.6 GB in that layout, ~434 MB packed 15 rows/sector, same 8 reads/token (ANALYTIC). Without the repack, the 10B run's Engram
-   cannot run on the console.
+4. SD capacity: the ROM's 128-B slot layout (4 rows/sector) currently implements the 1x Engram table (134.228 MB decimal without reserve). The 12x table needs 1.611 GB decimal in that layout, vs 429.521 MB decimal with 15 rows/sector plus a 4 MiB prefix reserve, **433.715 MB decimal total**, still 8 reads/token by lookup geometry (ANALYTIC, *not* a console timing result). Without the repack, 12x Engram cannot fit the existing 512 MiB SD budget.
 5. RDRAM 8 MiB: F1792 refused; F1600 rows sit in the stretch tier (owner allows +10%).
 
 ## 3. Levers, ranked by params or ms per unit of work
 | # | lever | expected (label) | next proof | owner of work |
 |---|---|---|---|---|
-| L1 | Engram SD repack 15 rows/sector (x5v6_engram_real.h LBA map + builder image) | +~700M params at ~0 ms (ANALYTIC) | strict PASS with the 12x table image; ms unchanged | new bounded task (spec'd, test finish line -> agy Flash via zd while the brake holds; ChatGPT once a slot frees) |
+| L1 | Engram SD repack 15 rows/sector (x5v6_engram_real.h LBA map + builder image) | +738M params (ANALYTIC, exact delta 738,236,928); zero extra ms is HYPOTHESIS | strict PASS with the 12x table image; ms unchanged | new bounded task (spec'd, test finish line -> agy Flash via zd while the brake holds; ChatGPT once a slot frees) |
 | L2 | CPU/RSP overlap (W7 head + FFN-chunk pipelining) | W7 analog -38.6 at 430 ms; at fast PI up to ~-120 (floor = PI busy) (HYPOTHESIS) | event-sim overlap model (turn 10) freeze, then console | ChatGPT 7dac inc 1 (ROM), 0ef0 turn 10 (sim) |
 | L3 | A2 router chunks inside RSP waits | SIM -55.6 at fast PI (P3p fast 911.1 -> 855.5 base) | A2 fast batch must first confirm 911 (wA:t39) | 7dac inc 2 |
 | L4 | RSP GEMV kernel efficiency (0.54 VU ops/cycle, stalls 14.6%, ares a776c509) | 10% RSP = -47 ms (ANALYTIC) | ares profile -> kernel change -> console | Sol/ChatGPT thread with the ares profiler (after a slot frees) |
@@ -48,8 +48,8 @@ simulator within 10% on held-out runs; tradeoffs to the owner as they appear.
 ## 4. Candidate tiers to carry (HYPOTHESIS until built; numbers are SIM where given)
 - T1.5 (<= 667 ms): G4x2x2 F1344 + 12x Engram (+ A2-style MoE if L3 lands). Dense SIM 680 is 13 ms over: needs L2 or L4 margin.
 - T1.2: CDB3 G5 + 12x Engram + A2 MoE (shared 704 + 10 x F640). SIM 911 -> ~856 with L3 -> lower with L2.
-- T1.0 (largest): G6x2x2 + MoE filling the cart (dense G6 uses 19.3 MB; ~45 MB left for experts, about E=7 x F640 per layer:
-  compute with predict once L5 exists) + 12x Engram: ~42M trunk + ~90M experts + ~805M Engram ~= 0.94B unique params near 1.0
+- T1.0 (largest): G6x2x2 + MoE filling the cart (dense G6 uses 19.321728 MB decimal (18.426 MiB); 45.45 MiB / 47.656 MB decimal remain in the 64 MiB minus 128 KiB save budget before placement gaps **if retaining that dense trunk**; the MoE replaces its dense FFN with a smaller shared F704 plus experts, so this is not the MoE expert-room budget. About E=7 x F640 per layer is an unbuilt HYPOTHESIS:
+  compute with predict once L5 exists) + 12x Engram: 30.015M shared-F704 trunk + 82.575M experts + 0.043M router + 805.349M Engram = 0.918B unique params (917,983,232 ANALYTIC, G6 E7 F640), near 1.0
   tok/s after L2/L3 (HYPOTHESIS). This is the answer to "largest" if quality per param holds (A2 verdict, then panel).
 - Rule (owner): never drop a big quality win (Engram on SD, MoE) for a small ms overshoot; list overshoot + recovery levers.
 
