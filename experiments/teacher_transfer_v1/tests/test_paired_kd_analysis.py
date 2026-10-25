@@ -423,3 +423,50 @@ def test_equal_gpu_hour_tolerance_cannot_be_nonfinite_or_coerced(bad):
     cfg["families"]["equal_gpu_hour"]["relative_budget_tolerance"] = bad
     with pytest.raises(ValueError, match="invalid hour budget"):
         analyze(cfg, synthetic(cfg, count=3))
+
+
+
+@pytest.mark.parametrize("bad", ["0.9", True, False, None, -0.1, float("inf")])
+def test_document_bpb_requires_a_finite_numeric_receipt(bad):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["documents"][0]["bpb"] = bad
+    with pytest.raises(ValueError, match="document BPB must be"):
+        analyze(cfg, raw)
+
+
+def test_run_seed_boolean_does_not_alias_integer_seed():
+    cfg = config()
+    cfg["seeds"][0] = 1
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["seed"] = True
+    with pytest.raises(ValueError, match="run seed must be an integer"):
+        analyze(cfg, raw)
+
+
+@pytest.mark.parametrize("bad", ["0.01", True, None])
+def test_minimum_practical_gain_cannot_be_coerced(bad):
+    cfg = config()
+    cfg["min_gain_bpb"] = bad
+    with pytest.raises(ValueError, match="minimum gain must be a numeric"):
+        validate_config(cfg)
+
+
+def test_aggregated_paired_bpb_overflow_fails_closed():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    # Each document is finite but the byte-weighted dot product overflows.
+    for row in raw["runs"]:
+        if row["arm"] == "CE":
+            for doc in row["documents"]:
+                doc["bpb"] = 1e308
+    with pytest.raises(ValueError, match="nonfinite aggregated paired BPB"):
+        analyze(cfg, raw)
+
+
+
+def test_numeric_numpy_scalars_allowed_without_accepting_string_scores():
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    raw["runs"][0]["documents"][0]["bpb"] = np.float64(1.1)
+    assert analyze(cfg, raw)["look"] == 3

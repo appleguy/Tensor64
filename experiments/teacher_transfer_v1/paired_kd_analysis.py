@@ -55,8 +55,8 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("KD arms must be nonempty and unique")
     if cfg["control"] in cfg["kd_arms"]:
         raise ValueError("control duplicated in KD arms")
-    if not 0 < float(cfg["min_gain_bpb"]) < 1:
-        raise ValueError("invalid minimum gain")
+    if type(cfg["min_gain_bpb"]) not in (int, float) or not 0 < cfg["min_gain_bpb"] < 1:
+        raise ValueError("minimum gain must be a numeric BPB threshold strictly between 0 and 1")
     if type(cfg["bootstrap_draws"]) is not int or cfg["bootstrap_draws"] < 100:
         raise ValueError("bootstrap_draws must be an integer >= 100")
     if type(cfg["bootstrap_seed"]) is not int or not 0 <= cfg["bootstrap_seed"] <= 2**63-1:
@@ -92,7 +92,7 @@ def validate_config(cfg: dict) -> None:
 
 def _finite_nonnegative(x: object, field: str) -> float:
     # Reject coercions: "0.0" and True are not measured GPU-hour receipts.
-    if type(x) not in (int, float):
+    if isinstance(x, (bool, np.bool_)) or not isinstance(x, (int, float, np.integer, np.floating)):
         raise ValueError(f"{field} must be a finite, non-negative numeric receipt")
     try:
         value = float(x)
@@ -111,6 +111,8 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
     index = {}
     # No opportunistic seed selection or incomplete pairs; each family must have exactly the same prefix.
     for row in runs:
+        if type(row.get("seed")) is not int:
+            raise ValueError("run seed must be an integer from frozen preregistration")
         key = (row["family"], row["arm"], row["seed"])
         if key in index:
             raise ValueError(f"duplicate arm/seed/family {key}")
@@ -177,8 +179,7 @@ def _validate_rows(cfg: dict, data: dict) -> tuple[dict, list]:
         if actual != ref:
             raise ValueError("document IDs, strata, and original-byte lengths MUST align across every arm/seed/family")
         for doc in row["documents"]:
-            if not math.isfinite(float(doc["bpb"])) or float(doc["bpb"]) < 0:
-                raise ValueError("nonfinite or negative document BPB")
+            _finite_nonnegative(doc.get("bpb"), "document BPB")
     # Cache cost must not be double-counted, and duplicate IDs must have identical costs.
     for family in cfg["families"]:
         charges = {}
@@ -225,7 +226,12 @@ def nested_bootstrap(diff: np.ndarray, weights: np.ndarray, domains: list[str],
         doc_ix = np.concatenate([rng.choice(group, size=len(group), replace=True) for group in groups])
         sampled_weights = weights[doc_ix]
         # Use pooled original-byte BPB within each seed, then average seeds.
-        out[b] = float(np.mean(diff[np.ix_(seed_ix, doc_ix)] @ sampled_weights / sampled_weights.sum()))
+        # Normalize first to avoid needless overflow from multiplying a
+        # finite large per-document BPB by the raw byte count.
+        normalized = sampled_weights / sampled_weights.sum()
+        out[b] = float(np.mean(diff[np.ix_(seed_ix, doc_ix)] @ normalized))
+        if not math.isfinite(out[b]):
+            raise ValueError("nonfinite crossed-bootstrap BPB aggregate")
     return out
 
 
@@ -304,7 +310,10 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                 kd = {str(x["id"]): x for x in index[family, arm, seed]["documents"]}
                 paired.append([float(ce[str(doc["id"])]["bpb"]) - float(kd[str(doc["id"])]["bpb"]) for doc in refs])
             diff = np.asarray(paired, dtype=float)
-            seed_gains = diff @ weights / weights.sum()
+            with np.errstate(over="ignore", invalid="ignore"):
+                seed_gains = diff @ weights / weights.sum()
+            if not np.all(np.isfinite(seed_gains)):
+                raise ValueError("nonfinite aggregated paired BPB; check original-byte weights and scores")
             mean = float(seed_gains.mean())
             rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(f"{family}/{arm}/{n}".encode()).hexdigest()[:8], 16)
             boot = nested_bootstrap(diff, weights, domains, int(cfg["bootstrap_draws"]), rng_seed)
@@ -352,7 +361,10 @@ def _analyze_validated(cfg: dict, data: dict) -> dict:
                 differences.append([float(a[str(d["id"])]["bpb"]) -
                                     float(b[str(d["id"])]["bpb"]) for d in refs])
             mat = np.asarray(differences, dtype=float)
-            by_seed = mat @ weights / weights.sum()
+            with np.errstate(over="ignore", invalid="ignore"):
+                by_seed = mat @ weights / weights.sum()
+            if not np.all(np.isfinite(by_seed)):
+                raise ValueError("nonfinite aggregated KD-to-KD BPB")
             tag = f"{family}/{first}/{second}/{n}"
             rng_seed = int(cfg["bootstrap_seed"]) + int(hashlib.sha256(tag.encode()).hexdigest()[:8], 16)
             draws = nested_bootstrap(mat, weights, domains, int(cfg["bootstrap_draws"]), rng_seed)

@@ -115,4 +115,12 @@
 - **Selected CPU suite: 77 passed in 6.65 seconds**, comprising 63 paired-analysis tests and 14 existing CPU tests. Python compilation and staged diff checks passed. Whole teacher-transfer collection still exits **2 with 14 dependency/import errors**, including PyTorch unavailable in the provided local environment.
 - Remaining for genuine completion: fresh frozen independent v3 train/eval manifests, authenticated exact-once per-document 3/5/8-seed CE/KD receipts, measured training/cache economics, full suite in compatible environment, t64-codesign review/integration, behavior/ROM/physical-N64 gates. No GPU/WRX/console work or canonical edits.
 
+## Strict BPB score receipts and overflow diagnostics (turn 11)
+
+- Per-document BPB now rejects coercible strings, booleans, negatives and nonfinite scores; the frozen meaningful-gain BPB threshold must likewise be genuinely numeric. Run seed IDs reject booleans that could alias integer seeds. Native Python and finite NumPy numeric scalars remain supported.
+- Nonfinite pooled CE/KD and exploratory KD/KD aggregate scores fail closed. Crossed-bootstrap weights are normalized before multiplying to reduce avoidable overflow; remaining nonfinite aggregates produce explicit validation failures instead of a malformed statistical result.
+- **Selected CPU suite: 89 passed in 5.77 s**, including 75 paired-analysis cases and 14 existing CPU tests; Python compilation and diff whitespace checks passed.
+- **Full teacher-transfer collection still exits 2 with 14 existing dependency/import errors**, including missing local PyTorch. No installs, downloads or unrelated test modifications.
+- **Remaining for DONE:** compatible full-suite environment; independent frozen v3 train and held-out eval manifests; real authenticated 3/5/8-seed CE/KD exact-once score receipts; measured student variance and GPU/cache costs; behavior, ROM and physical-N64 gates; t64-codesign integration. No GPU, WRX80, or console work performed.
+
 STATUS: CONTINUE
