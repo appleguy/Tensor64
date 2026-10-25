@@ -9,3 +9,5 @@ Priority: after the N3B rescoring and any queued S3 slot; never preempt N3B. Use
 **HOLD (00:4x PDT):** stageB_final is being rebuilt by t64-data (stale wiki top-up). Do fit checks and the stageA_clean (499) scoring now; do NOT pull or score stageB_final until I mail the new manifest sha256.
 
 **HOLD LIFTED (00:5x PDT):** stageB_final rebuilt; use manifest.jsonl sha256 a581a07727bd7e3c3dcc57b00cc2bb4b1f926fdac232416f98ca25c953c4f37d and docs.jsonl sha256 ebfc705b8b6658fec81f2ea2fefca2810e41d4389aed3c957e63569ba730b461 (2,499 rows). Verify before scoring; any other stageB_final copy is stale.
+
+**HOLD AGAIN (00:5x PDT):** the a581a077 / ebfc705b stageB_final is PROVISIONAL (t64-data still adding pages). Fit checks and stageA_clean only; wait for my mail with a FINAL sha.
