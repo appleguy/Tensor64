@@ -334,3 +334,33 @@ def test_boolean_train_steps_cannot_pass_integer_check():
     raw["runs"][0]["train_steps"] = True
     with pytest.raises(ValueError, match="positive integer training steps"):
         analyze(cfg, raw)
+
+
+
+@pytest.mark.parametrize("tamper", ["alpha", "weights", "bootstrap", "scorer"])
+def test_direct_analyze_does_not_bypass_config_validation(tamper):
+    cfg = config()
+    raw = synthetic(cfg, count=3)
+    if tamper == "alpha":
+        cfg["looks"][1]["alpha"] = 0.024
+    elif tamper == "weights":
+        cfg["confirmatory_contrasts"][0]["alpha_weight"] = float("nan")
+    elif tamper == "bootstrap":
+        cfg["bootstrap_draws"] = 1.25
+    else:
+        cfg["scorer_policy_sha256"] = "not-a-hash"
+    # Previously these direct library calls went straight into row matching
+    # and could produce or attempt to produce an unregistered analysis.
+    with pytest.raises(ValueError):
+        analyze(cfg, raw)
+
+
+
+def test_direct_power_simulation_cannot_bypass_alpha_validation():
+    cfg = config()
+    cfg["looks"][1]["alpha"] = 0.04
+    cfg["looks"][2]["alpha"] = 0.01
+    with pytest.raises(ValueError, match="alpha spending MUST"):
+        simulate(cfg, scenario={"name": "null", "seed_sd_bpb": 0.008,
+                                "shared_doc_sd_bpb": 0.075, "seed_doc_sd_bpb": 0.075},
+                 trials=100, boot_draws=100, rng_seed=13, gains=(0.01,), doc_counts=(1024,))

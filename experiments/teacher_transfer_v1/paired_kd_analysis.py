@@ -241,6 +241,13 @@ def _hours(cfg: dict, index: dict, seeds: list, family: str) -> dict:
 
 
 def analyze(cfg: dict, data: dict) -> dict:
+    """Validate a full frozen trial config even for direct library callers."""
+    validate_config(cfg)
+    return _analyze_validated(cfg, data)
+
+
+def _analyze_validated(cfg: dict, data: dict) -> dict:
+    """Analyze a validated config; an internal five-seed subset is allowed."""
     index, seeds = _validate_rows(cfg, data)
     n = len(seeds)
     if n == 8:
@@ -250,7 +257,7 @@ def analyze(cfg: dict, data: dict) -> dict:
         prefix = set(cfg["seeds"][:5])
         subset = dict(data, runs=[r for r in data["runs"]
                                   if r["seed"] in prefix and r["family"] == "equal_step"])
-        prior = analyze(prior_cfg, subset)
+        prior = _analyze_validated(prior_cfg, subset)
         if any(r["verdict"] == "PASS_STATISTICAL_ONLY"
                for fr in prior["families"].values()
                for r in fr["contrasts"].values()):

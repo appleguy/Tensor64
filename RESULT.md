@@ -85,7 +85,7 @@
 
 - The config validator now **requires the exact frozen 3/5/8 spending 0 / 0.03125 / 0.01875**. It rejects alternative allocations totaling 0.05, non-finite values, or spending at the three-seed pilot. This closes a flexibility loophole in preregistration validation.
 - The sensitivity power simulator now **rejects multiple/partially weighted confirmatory arms** because its null and power estimates model exactly one contrast receiving all look-specific alpha. A multi-arm design needs a separate multiplicity-aware simulation; old single-contrast numbers cannot be reused.
-- **37 CPU regression tests passed in 7.42 s** (23 paired-analysis tests and 14 existing CPU tests), \`py_compile\` and \`git diff --check\` passed. Full teacher-transfer collection still exits 2 on **14 pre-existing dependency/import errors** (including PyTorch absent in the available Python environment).
+- **37 CPU regression tests passed in 7.42 s** (23 paired-analysis tests and 14 existing CPU tests), `py_compile` and `git diff --check` passed. Full teacher-transfer collection still exits 2 on **14 pre-existing dependency/import errors** (including PyTorch absent in the available Python environment).
 - No new real CE/KD data or authorization to train, run GPUs, touch the physical N64, or modify canonical workspaces. Await fresh trial scorer/manifests, real paired measurements, and t64-codesign review before claiming a production decision.
 
 ## Numeric preregistration validation (turn 7)
@@ -94,5 +94,11 @@
 - **Selected CPU suite: 50 passed in 6.07 s**, including 36 paired-analysis regression cases; Python compilation and diff whitespace checks passed.
 - **Full teacher-transfer test collection remains blocked: exit 2, 14 dependency/import errors** (including absent PyTorch and existing adapter import problems); no dependencies were downloaded/installed, and no unrelated tests changed.
 - Pending for genuine DONE: frozen independent v3 train/score manifests, authenticated exact-once per-document CE/KD receipts for 3/5/8 seeds, measured variance/GPU cache economics, restored full-suite dependencies, behavior/ROM/physical-N64 acceptance and integration review. No GPU, WRX80, or console work performed.
+
+## Public library API validation guard (turn 8)
+
+- Public Python `analyze(cfg, data)` and `simulate(cfg, ...)` now validate the frozen preregistration on every call, not only through the CLI. This prevents library use from bypassing the exact alpha schedule, non-finite weight checks, bootstrap settings and scorer-policy SHA controls. The internal already-validated five-seed subset path still handles the binding early-stop check without treating an intentionally partial internal config as a complete trial manifest.
+- **Selected CPU suite: 55 passed in 5.52 seconds**, comprising 41 paired-analysis tests and 14 existing CPU tests; compile and diff checks passed. Full teacher-transfer test collection still returns **14 dependency/import errors** (including missing local PyTorch and existing mapping imports); no downloads or environment modification.
+- Remaining: real frozen v3 independent CE/KD runs, extended exact-once seed scorer, measured paired-document variance and costs, behavior/ROM/N64 validation, full-suite environment restoration and t64-codesign integration. Synthetic sensitivity power remains illustrative, not measured efficacy.
 
 STATUS: CONTINUE

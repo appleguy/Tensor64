@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from paired_kd_analysis import canonical_bytes, load_frozen
+from paired_kd_analysis import canonical_bytes, load_frozen, validate_config
 
 
 def _signflip_p_batch(seeds: np.ndarray, threshold: float) -> np.ndarray:
@@ -52,6 +52,8 @@ def simulate(cfg: dict, *, scenario: dict, trials: int, boot_draws: int, rng_see
     True effects = gain + train-seed random effect + common-doc effect +
     seed-document interaction. Gaussian means replace materializing D docs.
     """
+    # Direct API use must never bypass the frozen trial validation.
+    validate_config(cfg)
     # Current power code assumes one confirmatory comparison receiving the
     # whole look alpha. It is invalid for multiple simultaneous KD arms.
     contrasts = cfg["confirmatory_contrasts"]
