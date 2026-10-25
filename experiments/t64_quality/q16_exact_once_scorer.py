@@ -40,7 +40,9 @@ def windows(docsha, ids, byte_count=None):
                "target_sha256":tok_digest(y),"engram_reset":True,
                "attention_reset":True,"position_base":0}, x, y
 
-def iter_source_docs(candidate_path, root=ROOT, t8=T8, t16=T16):
+def iter_source_docs(candidate_path, root=ROOT, t8=T8, t16=T16, *, student="16k"):
+    if student not in ("16k", "8k"):
+        raise ValueError("student must be 16k or 8k")
     """Source byte-hash verification does not reconstruct from Q16 generated tokens."""
     import numpy as np
     from tokenizers import Tokenizer
@@ -64,10 +66,12 @@ def iter_source_docs(candidate_path, root=ROOT, t8=T8, t16=T16):
         ids8=[int(z) for z in src[lo:hi-1]]
         raw=tok8.decode(ids8,skip_special_tokens=False).encode("utf8","strict")
         need(sha_bytes(raw)==r["doc_sha256"] and len(raw)==r["utf8_bytes"],"raw source hash drift")
+        ids8_re=tok8.encode(raw.decode("utf8"),add_special_tokens=False).ids
+        need(tok8.decode(ids8_re,skip_special_tokens=False).encode("utf8")==raw,"8K roundtrip")
         ids16=tok16.encode(raw.decode("utf8"),add_special_tokens=False).ids
         need(len(ids16)==r["q16_tokens_excluding_eos"],"token count drift")
         need(tok16.decode(ids16,skip_special_tokens=False).encode("utf8")==raw,"Q16 roundtrip")
-        yield r,ids16
+        yield r,(ids16 if student=="16k" else ids8_re)
 
 def build_plan(documents, candidate_sha, tokenizer_sha):
     rows=[]; docs=[]; totalbytes=0; totaltargets=0; longer=0
@@ -75,7 +79,9 @@ def build_plan(documents, candidate_sha, tokenizer_sha):
     for info,ids in documents:
         key=info["doc_sha256"]
         need(key not in seen,"duplicate document")
-        seen.add(key); n=int(info["q16_tokens_excluding_eos"])
+        seen.add(key); n=len(ids)
+        if tokenizer_sha == sha_file(T16):
+            need(n==int(info["q16_tokens_excluding_eos"]),"Q16 token count mismatch")
         need(len(ids)==n and n>0,"doc target count")
         if n>256: longer+=1
         docwins=list(windows(key,ids))
@@ -157,6 +163,7 @@ def main():
     sub=a.add_subparsers(dest="mode",required=True)
     p=sub.add_parser("plan")
     p.add_argument("--candidate",required=True);p.add_argument("--output",required=True)
+    p.add_argument("--student", choices=("16k", "8k"), default="16k")
     v=sub.add_parser("score")
     v.add_argument("--plan",required=True);v.add_argument("--scores-jsonl",required=True)
     v.add_argument("--checkpoint-sha256",required=True)
@@ -165,12 +172,17 @@ def main():
     args=a.parse_args()
     if args.mode=="plan":
         c=json.loads(Path(args.candidate).read_text())
-        result=build_plan(iter_source_docs(args.candidate),
-                          sha_file(args.candidate),c["q16_tokenizer_sha256"])
+        tokenizer_sha = c["frozen8k_tokenizer_sha256"] if args.student=="8k" else c["q16_tokenizer_sha256"]
+        result=build_plan(iter_source_docs(args.candidate, student=args.student),
+                          sha_file(args.candidate),tokenizer_sha)
         need(result["metrics"]["document_count"]==1024,"doc count drift")
-        need(result["metrics"]["docs_over_256"]==908,"long document count drift")
+        if args.student=="16k":
+            need(result["metrics"]["docs_over_256"]==908,"long document count drift")
+            need(result["metrics"]["targets"]==1003132,"Q16 target count drift")
+        elif args.student=="8k":
+            need(result["metrics"]["docs_over_256"]==930,"long document count drift")
+            need(result["metrics"]["targets"]==1083527,"8K target count drift")
         need(result["metrics"]["utf8_bytes"]==4172452,"raw byte count drift")
-        need(result["metrics"]["targets"]==1003132,"Q16 target count drift")
         atomic_json(args.output,result)
         print(json.dumps(result["metrics"],sort_keys=True))
     else:

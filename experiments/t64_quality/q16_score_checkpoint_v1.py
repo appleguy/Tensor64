@@ -44,8 +44,10 @@ def load_model(checkpoint_path: Path) -> tuple[T64CSHybrid, str, dict]:
     return model, sha_file(checkpoint_path), ckpt
 
 
-def validate_frozen_compact_config(config: dict) -> None:
-    expected = {"vocab_size": 16384, "d_model": 512, "n_heads": 8,
+def validate_frozen_compact_config(config: dict, *, expected_vocab: int = 16384) -> None:
+    if expected_vocab not in (8192, 16384):
+        raise ValueError("expected_vocab must be 8192 or 16384")
+    expected = {"vocab_size": expected_vocab, "d_model": 512, "n_heads": 8,
                 "n_kv_heads": 2, "head_dim": 64,
                 "n_physical_layers": 5, "loops": 1,
                 "shared_ffn_hidden": 1536, "use_moe": False,
@@ -59,6 +61,26 @@ def validate_frozen_compact_config(config: dict) -> None:
         raise ValueError("checkpoint is outside frozen Q16 compact trunk: max_seq_len")
     if config.get("engram_v2") is not None:
         raise ValueError("checkpoint has Engram v2 enabled")
+
+
+Q16_ARM_HEAD_ABI = {
+    "A0'": {"vocab_size": 8192, "head_rank": None, "head_tied_input": False},
+    "A2": {"vocab_size": 16384, "head_rank": None, "head_tied_input": False},
+    "A3": {"vocab_size": 16384, "head_rank": 128, "head_tied_input": True},
+    "A9": {"vocab_size": 16384, "head_rank": 128, "head_tied_input": False},
+}
+
+
+def validate_frozen_q16_arm_config(config: dict, arm: str) -> None:
+    """Bind the frozen Q16 compact trunk, vocabulary, and head geometry to arm."""
+    if arm not in Q16_ARM_HEAD_ABI:
+        raise ValueError(f"unsupported arm for frozen Q16 evaluation: {arm}")
+    abi = Q16_ARM_HEAD_ABI[arm]
+    validate_frozen_compact_config(config, expected_vocab=abi["vocab_size"])
+    if config.get("head_rank") != abi["head_rank"]:
+        raise ValueError(f"{arm}: head_rank does not match frozen head: {config.get('head_rank')!r} != {abi['head_rank']!r}")
+    if bool(config.get("head_tied_input", False)) != abi["head_tied_input"]:
+        raise ValueError(f"{arm}: head_tied_input does not match frozen head: {config.get('head_tied_input')!r} != {abi['head_tied_input']!r}")
 
 
 def _score_batch(model: T64CSHybrid, items: Sequence[tuple[dict, list[int], list[int]]]) -> list[list[float]]:
@@ -151,13 +173,15 @@ def main() -> None:
     candidate_sha = sha_file(a.candidate)
     if candidate_sha != plan.get("candidate_sha256"):
         raise ValueError("candidate SHA differs from plan")
-    if candidate.get("q16_tokenizer_sha256") != plan.get("tokenizer_sha256"):
+    anchor = a.arm == "A0'"
+    tokenizer_field = "frozen8k_tokenizer_sha256" if anchor else "q16_tokenizer_sha256"
+    if candidate.get(tokenizer_field) != plan.get("tokenizer_sha256"):
         raise ValueError("candidate tokenizer SHA differs from plan")
     model, checkpoint_sha, ckpt = load_model(a.checkpoint)
-    validate_frozen_compact_config(ckpt["arch_config"])
+    validate_frozen_q16_arm_config(ckpt["arch_config"], a.arm)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     with a.output.open("x", encoding="utf8") as f:
-        for row in score_documents(model, scorer.iter_source_docs(a.candidate),
+        for row in score_documents(model, scorer.iter_source_docs(a.candidate, student="8k" if anchor else "16k"),
                                    mode=a.mode, batch_windows=a.batch_windows,
                                    model_checkpoint_sha256=checkpoint_sha,
                                    arm=a.arm, seed=a.seed,

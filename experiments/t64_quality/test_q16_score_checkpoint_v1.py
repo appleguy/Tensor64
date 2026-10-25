@@ -11,7 +11,9 @@ import torch
 from experiments.t64_quality import q16_exact_once_scorer as scorer
 from experiments.t64_quality.q16_score_checkpoint_v1 import (
     load_model, score_documents, validate_frozen_compact_config,
+    validate_frozen_q16_arm_config, Q16_ARM_HEAD_ABI,
 )
+from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
 
 ROOT = Path(__file__).resolve().parent
 SEALED_CHECKPOINT = ROOT / "q16_tiny_sealed_checkpoint.pt"
@@ -95,10 +97,6 @@ class Q16ScorerAdapterTests(unittest.TestCase):
 FROZEN_ABS_TOLERANCE = 1e-5
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FrozenConfigGuardTests(unittest.TestCase):
     BASE = {"vocab_size": 16384, "d_model": 512, "n_heads": 8, "n_kv_heads": 2, "head_dim": 64,
             "n_physical_layers": 5, "loops": 1, "shared_ffn_hidden": 1536, "use_moe": False, "use_engram": False}
@@ -112,3 +110,143 @@ class FrozenConfigGuardTests(unittest.TestCase):
             validate_frozen_compact_config({**self.BASE, "max_seq_len": 1024})
         with self.assertRaises(ValueError):
             validate_frozen_compact_config({**self.BASE})
+
+    def test_expected_vocab_default_is_16k_and_accepts_16k(self):
+        validate_frozen_compact_config({**self.BASE, "max_seq_len": 256})
+
+    def test_expected_vocab_8k_accepted_when_requested(self):
+        validate_frozen_compact_config({**self.BASE, "vocab_size": 8192, "max_seq_len": 256}, expected_vocab=8192)
+
+    def test_expected_vocab_8k_rejects_16k_config(self):
+        with self.assertRaises(ValueError):
+            validate_frozen_compact_config({**self.BASE, "vocab_size": 16384, "max_seq_len": 256}, expected_vocab=8192)
+
+    def test_expected_vocab_rejects_non_8k_16k(self):
+        with self.assertRaises(ValueError):
+            validate_frozen_compact_config({**self.BASE, "vocab_size": 32000, "max_seq_len": 256}, expected_vocab=32000)
+
+
+class Q16ArmHeadBindingTests(unittest.TestCase):
+    BASE_8K = {"vocab_size": 8192, "d_model": 512, "n_heads": 8, "n_kv_heads": 2, "head_dim": 64,
+               "n_physical_layers": 5, "loops": 1, "shared_ffn_hidden": 1536, "use_moe": False,
+               "use_engram": False, "max_seq_len": 256, "head_rank": None, "head_tied_input": False}
+    BASE_16K = {**BASE_8K, "vocab_size": 16384}
+
+    def test_all_registered_arms_pass_with_exact_manifest_geometry(self):
+        # A0': 8K, dense tied
+        validate_frozen_q16_arm_config(self.BASE_8K, "A0'")
+        # A2: 16K, dense tied
+        validate_frozen_q16_arm_config(self.BASE_16K, "A2")
+        # A3: 16K, rank 128, tied input
+        validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128, "head_tied_input": True}, "A3")
+        # A9: 16K, rank 128, separate input
+        validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128, "head_tied_input": False}, "A9")
+
+    def test_unsupported_arm_rejected(self):
+        for bad_arm in ("UNKNOWN", "A1", "A0", "Q16_TINY_TEST"):
+            with self.assertRaises(ValueError):
+                validate_frozen_q16_arm_config(self.BASE_16K, bad_arm)
+
+    def test_a0_prime_requires_vocab_8192_and_dense_tied(self):
+        # vocab 16384 rejected for A0'
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config(self.BASE_16K, "A0'")
+        # rank 128 rejected for A0'
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_8K, "head_rank": 128}, "A0'")
+        # head_tied_input True rejected for A0'
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_8K, "head_tied_input": True}, "A0'")
+
+    def test_16k_arms_reject_8k_vocab(self):
+        for arm in ("A2", "A3", "A9"):
+            with self.assertRaises(ValueError):
+                validate_frozen_q16_arm_config(self.BASE_8K, arm)
+
+    def test_a2_rejects_factorized_or_tied_input(self):
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128}, "A2")
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_tied_input": True}, "A2")
+
+    def test_a3_rejects_missing_rank_or_untied_input(self):
+        # A3 with head_rank None
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": None, "head_tied_input": True}, "A3")
+        # A3 with head_rank 97
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 97, "head_tied_input": True}, "A3")
+        # A3 with head_tied_input False (A9 geometry)
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128, "head_tied_input": False}, "A3")
+
+    def test_a9_rejects_missing_rank_or_tied_input(self):
+        # A9 with head_rank None
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": None, "head_tied_input": False}, "A9")
+        # A9 with head_rank 97
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 97, "head_tied_input": False}, "A9")
+        # A9 with head_tied_input True (A3 geometry)
+        with self.assertRaises(ValueError):
+            validate_frozen_q16_arm_config({**self.BASE_16K, "head_rank": 128, "head_tied_input": True}, "A9")
+
+
+class Q16Scorer8KPathTests(unittest.TestCase):
+    def test_iter_source_docs_rejects_invalid_student(self):
+        with self.assertRaises(ValueError):
+            list(scorer.iter_source_docs("/dummy", student="32k"))
+
+    def test_build_plan_with_8k_targets_allows_target_count_differing_from_q16(self):
+        info = {"doc_sha256": "d" * 64, "q16_tokens_excluding_eos": 100,
+                "source_doc_ordinal": 0, "source_id": 5, "utf8_bytes": 220}
+        # 8K tokenizer produces 112 tokens, differing from q16_tokens_excluding_eos=100
+        ids8 = [2 + (i % 60) for i in range(112)]
+        plan = scorer.build_plan([(info, ids8)], "cand" * 16, "tok8" * 16)
+        self.assertEqual(plan["metrics"]["targets"], 112)
+        # However, against frozen T16 tokenizer SHA, the mismatch must be caught
+        with self.assertRaises(ValueError):
+            scorer.build_plan([(info, ids8)], "cand" * 16, scorer.sha_file(scorer.T16))
+
+    def test_fake_docs_8k_scalar_and_batched_parity_and_receipt(self):
+        torch.set_num_threads(1)
+        torch.manual_seed(20261024)
+        cfg = T64CSConfig(vocab_size=8192, d_model=64, n_heads=4, n_kv_heads=2, head_dim=16,
+                          n_physical_layers=1, loops=1, shared_ffn_hidden=128,
+                          use_moe=False, use_engram=False, max_seq_len=256)
+        model = T64CSHybrid(cfg).eval()
+        lengths = [256, 12, 1, 257]
+        docs = []
+        for j, n in enumerate(lengths):
+            key = f"8k{j + 1:062x}"
+            info = {"doc_sha256": key, "q16_tokens_excluding_eos": n,
+                    "source_doc_ordinal": j, "source_id": j + 20,
+                    "utf8_bytes": max(1, n * 2)}
+            ids = [2 + ((j * 19 + i * 11) % 5000) for i in range(n)]
+            docs.append((info, ids))
+        ckpt_sha = "c" * 64
+        tok_sha = "t" * 64
+        scalar = list(score_documents(
+            model, docs, mode="scalar", batch_windows=4,
+            model_checkpoint_sha256=ckpt_sha, arm="A0'",
+            seed=1996, tokenizer_sha256=tok_sha))
+        batched = list(score_documents(
+            model, docs, mode="batched", batch_windows=4,
+            model_checkpoint_sha256=ckpt_sha, arm="A0'",
+            seed=1996, tokenizer_sha256=tok_sha))
+        self.assertEqual(len(scalar), 5)  # 256 + 12 + 1 + (256 + 1) = 5 windows
+        self.assertEqual([(r["doc_sha256"], r["window"]) for r in scalar],
+                         [(r["doc_sha256"], r["window"]) for r in batched])
+        a = [v for row in scalar for v in row["target_nll_nats"]]
+        b = [v for row in batched for v in row["target_nll_nats"]]
+        max_abs = max(abs(x - y) for x, y in zip(a, b))
+        self.assertLessEqual(max_abs, FROZEN_ABS_TOLERANCE)
+        plan = scorer.build_plan(docs, "cand" * 16, tok_sha)
+        receipt = scorer.check_scores(plan, iter(scalar), ckpt_sha, "A0'", 1996)
+        self.assertTrue(math.isfinite(receipt["bits_per_raw_byte"]))
+        self.assertEqual(receipt["target_tokens_scored"], sum(lengths))
+        self.assertEqual(receipt["arm"], "A0'")
+
+
+if __name__ == "__main__":
+    unittest.main()
