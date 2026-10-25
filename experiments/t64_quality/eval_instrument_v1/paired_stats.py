@@ -7,7 +7,7 @@ Acceptance rule (survey 2026-10-19 section c): a candidate-vs-baseline delta D o
   (2) |D| > 3 x SD, where SD is the sample SD (ddof=1) of M across the k baseline runs (same recipe, different seeds)
       and D = M(candidate) - mean_k M(baseline).
 With one baseline run only (1) can be evaluated. Metrics: bpb, nll_tok, span_bpb, span_nll_tok (lower is better);
-acc, margin (BLiMP, higher is better). Bootstrap: 10k resamples, fixed seed, resampling items jointly for both runs.
+acc, acc_raw, margin (higher is better; acc_raw = public sets, total rather than per-byte likelihood). Bootstrap: 10k resamples, fixed seed, resampling items jointly for both runs.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ METRICS = {
     "span_bpb": ("span_nll", "span_bytes", 1 / LN2, True),
     "span_nll_tok": ("span_nll", "span_tokens", 1.0, True),
     "acc": ("correct", None, 1.0, False),
+    "acc_raw": ("correct_raw", None, 1.0, False),
     "margin": ("margin", None, 1.0, False),
 }
 

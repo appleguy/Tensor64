@@ -3,7 +3,9 @@
 
 Rebuilds a finished run's model exactly like val_rescore_v1.build_and_score (run_meta args, strict final.pt load) by
 reusing that function, and writes per-item JSONL (+ summary.json) for: val_anchor (+ stratified summary by sampler
-family), blimp (pair scorer), answer_span (cloze, answer tokens scored separately).
+family), blimp (pair scorer), answer_span (cloze, answer tokens scored separately), and the pinned public sets of
+public_sets.py (arc_easy, arc_challenge, sciq_cb, piqa, hellaswag, csqa, lambada: every choice scored, gold span bits
+per byte + accuracy; build them first with `public_sets.py fetch` and `build`).
 
 Text sets: every item is [EOS] + tokens, left-truncated to CONTEXT_LEN=128 (answers kept), scored deterministically
 in length-sorted batches. EOS is prepended because training documents start after EOS and Engram sees the sentinel
@@ -27,6 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from experiments.t64_quality.eval_instrument_v1.public_sets import SET_NAMES as PUBLIC_SETS
 from experiments.t64_quality.t64cs_hybrid import bf16_autocast
 
 CONTEXT_LEN = 128
@@ -119,6 +122,62 @@ def score_answer_span(model, tok, eos: int, items: list[dict], device, batch: in
     return rows
 
 
+def score_choices(model, tok, eos: int, items: list[dict], device, batch: int) -> list[dict]:
+    """Ranked-continuation scoring of public items (public_sets.py): every choice is scored as context + " " + choice,
+    left-truncated like score_answer_span (choice tokens always kept). Row fields for the GOLD choice follow
+    score_answer_span (span_*, ctx_*, nll, n_tokens, n_bytes), so span_bpb works unchanged; per-choice lists and two
+    accuracy flags are added. `correct`: gold has the strictly lowest NLL per byte (acc_norm-like); `correct_raw`:
+    strictly lowest total NLL. Ties count as wrong (a tie must not look like skill). Single-choice items (LAMBADA)
+    carry no accuracy fields."""
+    seqs, n_ans, spans = [], [], []
+    for k, it in enumerate(items):
+        ctx = _enc(tok, it["context"])
+        for ch in it["choices"]:
+            ids, a0 = _truncate([eos] + ctx + _enc(tok, " " + ch), 1 + len(ctx))
+            seqs.append(ids)
+            n_ans.append(len(ids) - a0)
+        spans.append(len(it["choices"]))
+    all_nll = score_token_lists(model, seqs, [1] * len(seqs), device, eos, batch)
+    rows, pos = [], 0
+    for it, n_ch in zip(items, spans):
+        nlls, toks, byts, tots = [], [], [], []
+        for j, ch in enumerate(it["choices"]):
+            al, na = all_nll[pos + j], n_ans[pos + j]
+            nlls.append(sum(al[len(al) - na:]))
+            toks.append(na)
+            byts.append(len((" " + ch).encode("utf-8")))
+            tots.append((sum(al), len(al)))
+        g = it["gold"]
+        cb = len(it["context"].encode("utf-8"))
+        row = {"id": it["id"], "source": it["source"], "category": it["category"], "view": it["view"],
+               "n_choices": n_ch, "gold": g, "choice_nll": nlls, "choice_tokens": toks, "choice_bytes": byts,
+               "span_nll": nlls[g], "span_tokens": toks[g], "span_bytes": byts[g],
+               "ctx_nll": tots[g][0] - nlls[g], "ctx_tokens": tots[g][1] - toks[g], "ctx_bytes": cb,
+               "nll": tots[g][0], "n_tokens": tots[g][1], "n_bytes": byts[g] + cb}
+        if n_ch > 1:
+            per_byte = [a / b for a, b in zip(nlls, byts)]
+            row["correct"] = int(all(per_byte[g] < per_byte[j] for j in range(n_ch) if j != g))
+            row["correct_raw"] = int(all(nlls[g] < nlls[j] for j in range(n_ch) if j != g))
+        rows.append(row)
+        pos += n_ch
+    return rows
+
+
+def summarize_choices(rows: list[dict]) -> dict:
+    """Pooled gold-span bits per byte and accuracy (multi-choice items only), overall and per view."""
+    def one(rs: list[dict]) -> dict:
+        s = summarize("answer_span", rs)
+        multi = [r for r in rs if "correct" in r]
+        if multi:
+            s.update({"acc": sum(r["correct"] for r in multi) / len(multi),
+                      "acc_raw": sum(r["correct_raw"] for r in multi) / len(multi),
+                      "chance": sum(1 / r["n_choices"] for r in multi) / len(multi), "acc_items": len(multi)})
+        return s
+    out = one(rows)
+    out["by_view"] = {v: one([r for r in rows if r["view"] == v]) for v in sorted({r["view"] for r in rows})}
+    return out
+
+
 def score_val_anchor(model, sampler, tok, device, val_seqs: int, batch_size: int) -> tuple[list[dict], str]:
     """Per-sequence NLL on the fixed val sampler (same batches/autocast as train_t64cs.validate)."""
     model.eval()
@@ -201,6 +260,9 @@ def run_sets(model, tok, eos, sets, data_dir, device, text_batch, sampler=None, 
         elif name == "answer_span":
             items, sha = load_set(data_dir, name)
             rows = score_answer_span(model, tok, eos, items, device, text_batch)
+        elif name in PUBLIC_SETS:
+            items, sha = load_set(data_dir, "public_" + name)
+            rows = score_choices(model, tok, eos, items, device, text_batch)
         else:
             raise ValueError("unknown set " + name)
         yield name, sha, rows
@@ -210,7 +272,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run-dir", type=Path, required=True)
     ap.add_argument("--label", required=True, help="output subdirectory name, e.g. L255")
-    ap.add_argument("--sets", default="val_anchor,blimp,answer_span")
+    ap.add_argument("--sets", default="val_anchor,blimp,answer_span",
+                    help="comma list of val_anchor, blimp, answer_span and/or public set names (public_sets.SET_NAMES)")
     ap.add_argument("--data-dir", type=Path, default=DEFAULT_DATA, help="holds sets/ (build_sets.py output)")
     ap.add_argument("--out-dir", type=Path, default=None, help="default <data-dir>/dumps")
     ap.add_argument("--val-seed", type=int, default=1996)
@@ -254,7 +317,7 @@ def main() -> None:
                   "context_len": CONTEXT_LEN, "n_rows": len(rows)}
         write_items(out_dir / f"{name}.items.jsonl", header, rows)
         summary["sets"][name] = {"set_sha256": sha, "items_sha256": file_sha256(out_dir / f"{name}.items.jsonl"),
-                                 **summarize(name, rows)}
+                                 **(summarize_choices(rows) if name in PUBLIC_SETS else summarize(name, rows))}
         print(f"{args.label} {name}: {len(rows)} rows in {time.time()-t0:.1f}s", flush=True)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in summary.items() if k != "sets"}))
