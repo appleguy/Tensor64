@@ -7,3 +7,4 @@
 2026-10-25 10:06 PDT | `wt.py integrate` rebased the leased branch onto origin/main, then refused because repo AGENTS.md has no `wt-check`; canonical also has unrelated tracked dirt. Preserved all files and branch; integration path sent to zagent-lead for direction.
 2026-10-25 10:11 PDT | WRX reports Qwen 381/1575, corrected PCIe Event 17 count 9, no hard event/reset/guard; no receipt. First two cursor commits were cherry-picked to local main per zagent-lead; the branch remains leased until the latest status update is promoted.
 2026-10-25 10:12 PDT | WRX update: Qwen 411/1575, corrected PCIe Event 17 count 10; no hard event/reset/guard or score receipt. Gemma and GPU0 remain held.
+2026-10-25 10:14 PDT | Verified all three selector-cursor commits on local main and origin/main; rescued the leased worktree to AI_Archive after path/patch checks. Unrelated canonical dirty files remain untouched.

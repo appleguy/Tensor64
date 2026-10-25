@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 10:12 PDT (restart 78)
+Updated: 2026-10-25 10:14 PDT (restart 78)
 
 ## Goal
 
@@ -7,7 +7,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 
 ## Now
 
-- Git: leased branch `agent/t64-training-selector-cursor` has two commits already cherry-picked to local main (`06072b31`, `397ac0d7`); a concurrent lane commit `768c2b71` is also on main. The latest Qwen update remains to be promoted before retiring the lease. Do not push other-lane commits; preserve dirty `tools/cache_sentinel/README.md` and PI build outputs.
+- Git: all three selector-cursor commits are verified in local main and `origin/main` (last checked 10:13 PDT). The leased branch was rescued after patch/path verification to `/Volumes/NVM/AI_Archive/worktree-rescue/Tensor64/20261025/agent-t64-training-selector-cursor`. Preserve the unrelated dirty README and PI build outputs.
 - B retains Qwen3.5-35B-A3B-Base and Gemma 4 26B-A4B base as eligible through scoring and reporting. Owner selected 80% recorded-mix DW-BPB and 20% AA v4.3.2 `PUBLIC MEASUREMENT`; score despite the missing item receipt and mark every affected result `UNCLEAN`, disclosing 178 locked-eval hits and the missing receipt.
 - The pairwise win-probability form from the submitted proposal carries forward with the selected 80/20 weights: paired document/cluster-bootstrap win probability for lower DW-BPB plus pairwise AA win. Higher composite wins; ties score 0.5; do not retune after scores.
 - Required staged reports remain Stage A clean 499 and Stage B final 2,499, both with Stage B full and without 79 flags (2,420 unflagged). Stage B spans five eval domains and does not label the training sources.
@@ -27,7 +27,6 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 | B-WRX | Complete eligible scoring and resolve WHEA scope for queued work | wrx-lead | watch | Monitor Qwen retry; hold Gemma and GPU0 until separate owner authorization; preserve health and score receipts |
 | B-Gemma | Resolve Gemma GGUF conversion lineage before scoring | wrx-lead / owner via fleet-operator | waiting | Find a conversion record or get direction on scoring with an unclean provenance caveat; keep Gemma eligible |
 | B-shortlist | Produce the <=2 teacher shortlist and freeze the v3 manifest SHA | t64-training | blocked | Keep both eligible through complete reports; apply 80/20 blend after source mapping selector; label affected results unclean |
-| integration | Verify local-main cherry-picks and retire the lease | t64-training | watch | Promote the latest status update; leave other commits unpushed and preserve unrelated dirt |
 | D-profile | Measure 100-step training profile and gap to the 4090 ceiling | wrx-lead | blocked | Wait for Qwen completion, Gemma provenance, and explicit WHEA scope clearance |
 | D-screen | Run one pre-registered single-flag screen at float resolution | t64-training | waiting | Use profile result to choose and register one flag and rule before any arm |
 | containment | Run interim and confirming overlap scans without disturbing host workload | mac-lead / t64-codesign | blocked | Wait for Mac Lead to open a quiet interval; use exact shard list for confirmation |
@@ -38,7 +37,6 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - When t64-data supplies item manifests and a disjointness receipt -> validate source membership, rights, lockbox exclusions, and the Stage A/B report mapping.
 - When WRX sends Qwen retry receipts -> record score and health as unclean; keep composite and shortlist open until mapping selector.
 - When WRX supplies Gemma conversion lineage or owner direction -> score only under the resulting authorization; when zagent-lead confirms broader WHEA scope -> resume only the specifically cleared Gemma/profile work.
-- After each documented commit is cherry-picked onto current local main -> verify commit paths and status, then retire the worktree lease without pushing other-lane commits.
 - When the GPU profile arrives -> quantify the gap, register one screen and its rule in the ledger, then request the arm.
 - When mac-lead opens a quiet interval -> coordinate the containment scan with t64-codesign.
 
@@ -59,3 +57,4 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - `experiments/t64_quality/s2_verdict.py`
 - `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-091647-3046/teacher_ranking_selector_proposal.md`
 - `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/gemma_source_verification.txt`
+- `/Volumes/NVM/AI_Archive/worktree-rescue/Tensor64/20261025/agent-t64-training-selector-cursor`
