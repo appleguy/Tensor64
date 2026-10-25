@@ -56,11 +56,13 @@ static uint32_t hash32(const void *buf, unsigned count)
 static void init_fixture(unsigned mode)
 {
     fixture_id = mode;
-    const uint16_t scale = mode == 0 ? 512u : mode == 1 ? 1u : 32767u;
+    const uint16_t scale = mode == 0 ? 512u : mode == 1 ? 1u :
+                           mode == 2 ? 32767u : 65535u;
     memset(dmem, 0, sizeof(dmem));
     int32_t sum = 0;
     for (unsigned c = 0; c < NCOLS; ++c) {
-        int16_t x = (int16_t)((c * 173u + 41u) % 4093u - 2046);
+        int16_t x = mode == 3 ? (int16_t)((c & 1u) ? 8191 : -8191) :
+                    (int16_t)((int)((c * 173u + 41u) % 4093u) - 2046);
         act[c] = x;
         sum += x;
         be16(2 * c, (uint16_t)x);
@@ -157,13 +159,13 @@ int main(void)
     rsp_init();
     debugf("T64RSP,START,version=1,clock_count_hz_nominal=46875000,"
            "rsp_hz_nominal=62500000,mac_per_tile=2048,"
-           "fixture_count=3,mode=NO_DMA_IN_BODY\n");
+           "fixture_count=4,mode=NO_DMA_IN_BODY\n");
     /* Allow the host USB debug listener to attach before the first sample. */
     wait_ms(3000);
     bool ok = true;
     const unsigned lens[] = {64, 256, 1024};
     /* ABBA for each A versus B, same body, fixed fixture, stable word layout. */
-    for (unsigned fixture = 0; fixture < 3; ++fixture) {
+    for (unsigned fixture = 0; fixture < 4; ++fixture) {
         init_fixture(fixture);
         for (unsigned length = 0; length < 3; ++length)
             ok &= sample(3, lens[length], 0, length);

@@ -17,7 +17,7 @@ OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o 
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 
 HOST_CC ?= cc
-.PHONY: all clean generate host-test bytecheck
+.PHONY: all clean generate host-test bytecheck test
 host-test:
 	@mkdir -p $(BUILD_DIR)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
@@ -26,6 +26,10 @@ host-test:
 
 bytecheck: $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 	python3 bytecheck.py
+
+# Only checks an already captured emulator log; never launches hardware/emulator.
+test: all host-test bytecheck
+	python3 -m unittest -v test_analyze_log.py
 all: rsp_stopwatch_probe.z64
 	printf 'NZL' | dd of=rsp_stopwatch_probe.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 generate: $(addsuffix .S,$(UCODES))

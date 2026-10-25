@@ -1,20 +1,4 @@
-baseline: rsp_stopwatch_baseline.S, 5839 source bytes
-early: rsp_stopwatch_early.S, 5780 source bytes
-hoist: rsp_stopwatch_hoist.S, 5839 source bytes
-empty: rsp_stopwatch_empty.S, 3 source instructions
-    [RSP] rsp_stopwatch_baseline.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_baseline.elf
-    [RSP] rsp_stopwatch_early.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_early.elf
-    [RSP] rsp_stopwatch_hoist.S
-      text       data        bss      total filename
-      1048          8          0       1056 obj/rsp_stopwatch_hoist.elf
-    [RSP] rsp_stopwatch_empty.S
-      text       data        bss      total filename
-       184          8          0        192 obj/rsp_stopwatch_empty.elf
     [LD] obj/rsp_stopwatch_probe.elf
       text       data        bss      total filename
-    109432      26700       7168     143300 obj/rsp_stopwatch_probe.elf
+    109624      26700       7168     143492 obj/rsp_stopwatch_probe.elf
     [Z64] rsp_stopwatch_probe.z64

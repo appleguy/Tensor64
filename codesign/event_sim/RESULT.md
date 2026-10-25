@@ -282,8 +282,8 @@ statically repeated 512-MAC body, aligned inner target PC `0x98`, identical
 whole-program instruction-word multisets across all three. A fourth, shorter
 empty-loop ucode calibrates the outer fixture/setup cost. The native
 production C oracle passed **2432 rows** over 19 seeds × four scales; Ares v148
-passed **81 samples**, with all 72 nonempty full 32-row outputs exact and 9
-empty controls zero, `T64RSP,DONE,ok=1`. No silicon was used.
+passed **108 samples**, with all 96 nonempty full 32-row outputs exact and 12
+empty controls zero (including a 65535 unsigned-scale, ±8191 input fixture), `T64RSP,DONE,ok=1`. No silicon was used.
 The first Ares attempt failed (RSP watchdog) because cache-dirty fixture
 bytes were not written back before SP DMA. Accepted run fixes cache coherence
 and a constants/output DMEM collision; rejected failure retained only in task
@@ -296,9 +296,11 @@ difference is not a physically observed 233.815-cycle RSP stall; RSPQ/CPU
 command setup, async SP DMA/busy polling, repeated activation/scale loads,
 outer chunk loops, output DMA/stores, interference and timer boundaries are
 inside the physical numerator but outside that Pipe loop.
-Ares matched RSP-only slope is **651.015 CPU Count ticks / 2048-MAC
-tile**, nominally **868.019 RSP-clock equivalents** including repeated
-outer setup; matched empty control **43.879 Count ticks / tile**. The two
+Ares matched RSP-only slope is **651.008 CPU Count ticks / 2048-MAC
+tile**, nominally **868.011 RSP-clock equivalents** including repeated
+outer setup; matched empty control **43.924 Count ticks / tile**.
+The follow-up adds a ROM SHA-256-bound emulator log, a script that terminates
+only its own Ares process, and 3 corruption/sequence fail-closed parser tests. The two
 rerankings show only near-noise differences in Ares. This is EMULATOR, not a
 physical estimate; subtracting the empty control cannot fully certify every
 VU/SU hazard. See `rsp_stopwatch_probe/RESULT.md` for source:line-ranked
