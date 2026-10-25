@@ -295,6 +295,7 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     unsigned wc_try = 0;
 wc_retry:
     wc_inject_gemv(wc_idx);
+    memset(UncachedAddr(wc_sig), 0xA5, WC_SIG_BYTES);   /* sentinel: a signature DMA that never lands cannot match */
 /* X5V6_WCHECK_BLOCK_END */
     kernel_cache_wb(q->act, m->cols * sizeof(int16_t));
     kernel_cache_wb(q->sums, ((m->cols + 63) / 64) * sizeof(int32_t));

@@ -21,5 +21,15 @@ static int wc_mat_index(const e_mat *m) {
 static bool wc_sig_ok(int idx) {
     unsigned layer = (unsigned)idx / E_NMAT, mat = (unsigned)idx % E_NMAT;
     const uint8_t *want = wc_dir[layer / LAYERS_PER_GROUP] + (layer % LAYERS_PER_GROUP) * WC_ENTRY_BYTES + mat * WC_SIG_BYTES;
-    return memcmp(wc_sig, want, WC_SIG_BYTES) == 0;
+    if (!memcmp(wc_sig, want, WC_SIG_BYTES)) return true;
+    static unsigned logged;   /* evidence for the first few mismatches of a run: got (RSP) vs want (directory) */
+    if (logged++ < 4) {
+        char g[2 * WC_SIG_BYTES + 1], w[2 * WC_SIG_BYTES + 1];
+        for (unsigned i = 0; i < WC_SIG_BYTES; ++i) {
+            snprintf(g + 2 * i, 3, "%02x", wc_sig[i]); snprintf(w + 2 * i, 3, "%02x", want[i]);
+        }
+        X5_STEP_FAIL("wcheck_sig_got", "idx=%d,v=%s", idx, g);
+        X5_STEP_FAIL("wcheck_sig_want", "idx=%d,v=%s", idx, w);
+    }
+    return false;
 }
