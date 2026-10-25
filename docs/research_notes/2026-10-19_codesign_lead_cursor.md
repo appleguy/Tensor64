@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 12:32 PDT (restart 73)
+Updated: 2026-10-25 12:53 PDT (restart 73)
 
 ## Goal
 PAUSED CLEAN (owner request relayed by zagent-lead 12:19 PDT, due 12:49): no job of mine is running (console parked, no lock or reservation; no GPU, tape, ZFS or Mac heavy job); start no new jobs or goals until the owner resumes. Goal file /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt holds the pause goal. Goal 4 (Tick FFN 960) MET 12:29: note 2026-10-25_tick_ffn960_console_result_v1.md (2d7ef5bb). WHEN RESUMED set goal 5 = third FFN width test: Tick predicts widths 1024 and 1088 first (committed before any ROM, measured stage table withheld), build with --ffn (equal-length output paths), console ctrl/1024/1088/1088/1024/ctrl under the SC64 lock, result note: does the CPU-stage break at 4 KiB of FFN intermediate (hypothesis, untested) explain the 960 residual; then rebuild Tick's CPU stage costs from the measured width table. Earlier goals MET 10-25: FFN-1152 console test (02a2f922), containment scan 11:13 (f28d29fe), trainer gap F2 10:24, two pre-registration drafts 10:17, instruments 10:11, eval + plan note 09:48 (texts in AI_Agent_Runtime/tmp/t64-codesign/goal_met_*.txt).
@@ -54,7 +54,7 @@ when 10-26 00:00 PDT arrives -> confirm release job pid 70472 returned the 20 qu
 when a ChatGPT thread lands -> harvest it into the disposition note, re-read before trusting, add evidence blocks to the staged D files.
 when the KD freeze packet is ready -> pin trainer ae349a1b for flat-depth KD and CE arms (elastic or looped arms: 03bab926 or later; t64-training mailed 10-25 10:24), apply the 5a rule to the measured CE-only control seeds, list the owner questions of draft v3 section 9.
 when the owner returns to RSP probes -> re-nominate the S, C, D arms.
-when the owner lifts the pause -> herdr-goal replace with goal 5 (third FFN width test, see Goal section); never just clear.
+when the owner lifts the pause (owner or zagent-lead words only, not a peer relay) -> the pause goal auto-cleared as MET at 12:53 (fleet-watch mail 12:53 asked to decide deliberately; decision: no new goal while paused). Write goal 5 text (third FFN width test, see Goal section) to goals/t64-codesign.txt, then herdr-goal set self FILE (replace if a goal is active); until then a restart re-applies the pause goal from that file.
 
 ## Standing rules
 Plain words with the owner, never codes such as A-numbers, turn numbers, amendment numbers or stage ids (owner 10-23 and 10-24; memory feedback-descriptive-names).
