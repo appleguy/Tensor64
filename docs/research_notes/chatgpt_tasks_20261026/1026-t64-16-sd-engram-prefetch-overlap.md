@@ -17,6 +17,10 @@ Do, in order:
 4. Recommend the first Engram-on probe ROM design and the single number it must measure.
 Done when: report of at least 2,500 words with the model and the probe design.
 
+## Latest evidence (added 2026-10-25 02:3x AM PDT, after this task was drafted; read before the steps above and use it)
+- Compute window to hide SD reads behind (docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md rows G2, G3, G6): fast PI moves the token bound from PI to the RSP, so the window a lookahead has to hide behind is the RSP-bound production token; the per-pack weight check measured +36.689 ms/token paired on the console (PHYS, commit 1fcdeced) and the production K/V-first-loop-only semantics give 25,920 tiles per token, kernel body 26.57 ms/token (the earlier 27.22 is stale). Do not add the lane-sum and the check cost twice.
+- The Mamba2 scan thread (rows T6-10..T6-14) shows a recurrent layer adds 52,224..137,216 clk per scan layer on the RSP with no physical timing yet: if the architecture changes the compute window, the lookahead depth you recommend must be stated as a function of window length, not one number.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.

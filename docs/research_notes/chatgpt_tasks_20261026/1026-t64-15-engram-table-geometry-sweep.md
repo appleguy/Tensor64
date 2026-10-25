@@ -18,6 +18,10 @@ Do, in order:
 4. A recommendation table with one geometry per budget and what a trained-quality trial must measure to confirm it.
 Done when: tests pass in your worktree (quote counts) and the recommendation table is in RESULT.
 
+## Latest evidence (added 2026-10-25 02:3x AM PDT, after this task was drafted; read before the steps above and use it)
+- The tokenizer-fair scorer landed and was audited (docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md rows T3-1..T3-6): experiments/teacher_transfer_v1/shared_byte_bpb.py (shared-byte reset bits-per-byte, 51 test cases pass on main). A trained-quality trial that confirms a geometry must report bits per byte on that scorer's contract, not token loss, because the Engram key hash and row count interact with the tokenizer; label the scorer row as a pre-declared secondary sensitivity row next to the frozen primary.
+- The capacity cost model for distillation data landed (rows T5-1..T5-8 in the same note): quality per cartridge megabyte comparisons must say which token budget and which corpus bin mix each row was trained on; the books bin is above the G4a ~4% cap.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
