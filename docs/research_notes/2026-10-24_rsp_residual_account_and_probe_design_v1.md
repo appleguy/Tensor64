@@ -1,6 +1,6 @@
 # RSP GEMV residual: bottom-up accounting and probe design (v1)
 
-2026-10-24 ~8:20 PM PDT, t64-codesign. **SIM (CPU only). No console run was made for this note.** PHYS numbers quoted here were seen before the model was built, so every comparison against them is post-hoc and says so.
+2026-10-24 ~8:15 PM PDT, t64-codesign. **SIM (CPU only). No console run was made for this note.** PHYS numbers quoted here were seen before the model was built, so every comparison against them is post-hoc and says so.
 
 Code: `codesign/event_sim/rsp_residual_account_v1.py` (commits e177373e, ec9edd5c), tests `codesign/event_sim/test_rsp_residual_account_v1.py` (25 pass; Tick suite 256 passed / 2 skipped).
 Run: `python3 -m codesign.event_sim.rsp_residual_account_v1` (report), `... --arms` (the probe predictions below), `--json`, `--recompute-phys` (needs Private).
