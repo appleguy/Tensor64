@@ -777,3 +777,7 @@ CROSS-DEVICE NOTE (wrx-lead 02:48, MEASURED-HOST WRX 4090 vs 3090, chunk 0, 231,
 
 ## 2026-10-24 19:4x PDT t64-training: RunPod re-read (goal C)
 - list-pods: 0 pods. list-billing month 2026-10: total 7.860637132078409 (pods GPU 7.74003527360037, disk 0.1206018584780395), cap $40. Before the smoke it was 7.5380; 7.5380 + driver estimate 0.3164 = 7.8544 vs billed 7.8606 (difference 0.0062): smoke spend is $0.3226 billed-equivalent, inside the owner's $6.00 stop. Skill .agents/skills/runpod-community-pods carries the Secure findings (section "Secure Cloud training smoke, PASSED 10-24", commit 7cc82dd3) and cleanup hardening (bf88fda3).
+
+## 2026-10-24 19:5x PDT t64-training: Q16 scorer 8K path + arm/head binding LANDED (e293c25c, agy-flash zd 20261024-191839-4732)
+- Reviewed the diff; ran the real plans (candidate q16_bpb_candidate_1024.json, CPU, outputs tmp/t64-training/r75): 16K plan unchanged (docs_over_256 908, targets 1,003,132, windows 4,421, utf8 4,172,452); NEW 8K plan docs_over_256 930, targets 1,083,527, windows 4,753 (equals t64-codesign's turn-3 numbers, previously unverified). Tests: q16 scorer 18 pass; sealed fixture 6f405422 unchanged. A0' now scorable; --arm bound to head geometry (A0' 8192/dense, A2 16384/dense, A3 rank128 tied-input, A9 rank128 separate).
+- d10 findings 1, 5, 19 closed; open: 8 (wording decided), Errata items for the freeze packet, Nemotron EOS (KD paused).
