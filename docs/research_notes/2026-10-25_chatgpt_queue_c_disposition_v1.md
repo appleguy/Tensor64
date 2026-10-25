@@ -108,7 +108,7 @@ Hand-offs from task 05: (a) me: the KD draft takes T5-3 (full coverage for the p
 
 Gaps in turn 1 (all four closed by turn 2): 936 words against 4,000; step 2 mapped only the scan row; the 1 KiB PHYS DMA anchor unused; instruction count 101 instead of 102. Turn 2 delivered a 6,724-word report with all four fixed (rows T6-10..T6-14 are the checks of the new material).
 
-Hand-offs from task 06: (a) me (CPU only): Pipe estimate of the row loop with the prediction registered first, then the Tick scan stage through queue row 18; (b) hardware lane: the three probe designs only when a console slot exists and the owner lifts the gate (not now); (c) t64-training: nothing new (the arm's parameter-match and state-precision freeze items stand).
+Hand-offs from task 06: (a) me (CPU only): Pipe estimate of the row loop with the prediction registered first (**DONE 03:15 AM PDT, commit 07770686**: old overlay `.Lrow_loop` 102 instructions = 76 scalar-unit + 26 vector-unit, 102.0 clk first pass, 823 clk per 8-row tile, 52,735 clk per 512-row layer, 3.9% dual-issue; the load-all / compute-all / store-all order does not pair, so the 38,912 clk ideal-overlap floor needs a reordered kernel; SIM-PIPE-UNVALIDATED, instruction path only; 3 tests), then the Tick scan stage through queue row 18; (b) hardware lane: the three probe designs only when a console slot exists and the owner lifts the gate (not now); (c) t64-training: nothing new (the arm's parameter-match and state-precision freeze items stand).
 
 ## Task 07 rows (data-constrained token budget, teacher-covered slice, epochs)
 
