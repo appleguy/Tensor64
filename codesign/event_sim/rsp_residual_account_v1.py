@@ -17,7 +17,7 @@ block, for the real decoder GEMV shapes, from three layers, every input labelled
   HEUR                      exposed-wait terms the probes did not isolate (chunk-start weight+scale DMA, the
                             output DMA at the next chunk's idle poll, CPU/rspq command overhead).  Given as ranges.
 
-Nothing here is a console result.  Run: python3 -m codesign.event_sim.rsp_residual_account_v1 [--json] [--recompute-phys]
+Nothing here is a console result.  Run: python3 -m codesign.event_sim.rsp_residual_account_v1 [--json] [--recompute-phys] [--arms]
 """
 from __future__ import annotations
 
@@ -592,8 +592,109 @@ def explained_summary(r: dict) -> str:
             % (100 * a, 100 * b, f["residual_vs_async"], 100 * c, f["residual_vs_blocking"], left, r["mixes"]["x5v6 decoder (ffn 1344)"]["phys_target_clk_per_tile"]))
 
 
+def _fit_line(xs, ys):
+    n = len(xs)
+    sx, sy = sum(xs), sum(ys)
+    sxx, sxy = sum(x * x for x in xs), sum(x * y for x, y in zip(xs, ys))
+    slope = (n * sxy - sx * sy) / (n * sxx - sx * sx)
+    return slope, (sy - slope * sx) / n
+
+
+def arm_predictions() -> dict:
+    """Console-follow-on probe predictions, computed from the model before any console run (SIM + HEUR; nothing PHYS-new).
+
+    Arm C: real ScaledGemv_Batch commands at a fixed tile count T, group count G varied (chunks = T / G).  The command count and
+    CPU/rspq overhead are constant across G, so differences between G cancel them: the slope of command clk vs chunks is the
+    apparent per-chunk cost c, the remainder per tile is the per-group cost a.
+    Arm D: RSP-only blocking DMA micro-arms; predicted exposed time = PHYS issue path + HEUR transfer (lo/mid/hi).
+    """
+    heur, paths = Heur(), kernel_paths()
+    rem, P, params = remainders()
+    sc = PHYS_STOPWATCH["A_tile_clk"] / P["nodma"]
+    out: dict = {"label": "SIM-PIPE + SIM-TICK-PHYS-CALIBRATED + HEUR; written before any console run of these arms"}
+
+    def sweep(Gs, T):
+        pts = []
+        for G in Gs:
+            rows, cols = 32 * T // G, 64 * G
+            ps = {lvl: predict_command(rows, cols, paths, rem, heur, lvl, pipe_scale=sc) for lvl in LEVELS}
+            pts.append({"G": G, "rows": rows, "cols": cols, "chunks": ps["mid"].chunks, "tiles": T, "cached": ps["mid"].cached,
+                        "clk_per_command": {l: round(p.clk, 1) for l, p in ps.items()},
+                        "clk_per_tile": {l: round(p.clk_per_tile, 2) for l, p in ps.items()}})
+        c, base = _fit_line([p["chunks"] for p in pts], [p["clk_per_command"]["mid"] for p in pts])
+        c_lvl = {l: round(_fit_line([p["chunks"] for p in pts], [p["clk_per_command"][l] for p in pts])[0], 1) for l in LEVELS}
+        return {"T": T, "points": pts, "apparent_chunk_cost_clk": round(c, 1), "apparent_chunk_cost_lo_mid_hi_clk": c_lvl,
+                "apparent_per_group_cost_clk": round(base / T, 2)}
+
+    out["arm_C_cached"] = sweep((1, 2, 4, 8), 256)
+    out["arm_C_streamed"] = sweep((9, 12, 16, 21), 1008)
+    ac, as_ = out["arm_C_cached"]["apparent_per_group_cost_clk"], out["arm_C_streamed"]["apparent_per_group_cost_clk"]
+    out["arm_C_streamed_minus_cached_per_group_clk"] = round(as_ - ac, 2)
+    # Chunk-start wait implied if the PHYS G=8 slope (962.8) were pure kernel: needs the model asymptote at G=8.
+    asym = predict_command(8192, 512, paths, rem, heur, "mid", pipe_scale=sc)
+    w_mid = transfer_clk(1024, rem["act_blocking"], heur, "mid") + 8 * heur.row_2d_clk[1] - heur.chunk_gap_clk
+    slope_phys = fit_command_overhead()["slope_clk_per_tile_G8"]
+    out["chunk_start_wait"] = {"model_mid_clk_per_chunk": round(w_mid, 1), "model_G8_asymptote_clk_per_tile": round(asym.clk_per_tile, 2),
+                               "phys_G8_slope_clk_per_tile_post_hoc": round(slope_phys, 2),
+                               "wait_implied_by_phys_slope_clk_per_chunk": round(w_mid - 8 * (asym.clk_per_tile - slope_phys), 1)}
+    out["chunk_start_wait"]["apparent_chunk_cost_if_phys_slope_implied_clk"] = round(
+        out["arm_C_cached"]["apparent_chunk_cost_clk"] - (w_mid - out["chunk_start_wait"]["wait_implied_by_phys_slope_clk_per_chunk"]), 1)
+    iss = params.issue8
+    xfer = lambda n, l: transfer_clk(n, rem["act_blocking"], heur, l)
+    out["arm_D"] = {
+        "D1_blocking_1KiB_read_delta_vs_nodma": {l: round(iss + xfer(1024, l), 1) for l in LEVELS},
+        "D2a_blocking_2D_scale_read_8_rows_exposed": {l: round(8 * heur.row_2d_clk[i], 1) for l, i in LEVELS.items()},
+        "D2b_blocking_2D_scale_read_21_rows_exposed": {l: round(21 * heur.row_2d_clk[i], 1) for l, i in LEVELS.items()},
+        "D3_blocking_128B_write_exposed": {l: round(heur.out_t_clk[i] - heur.out_gap_clk, 1) for l, i in LEVELS.items()},
+        "labels": "D1 = SIM-TICK-PHYS-CALIBRATED issue8 (pf8 arm) + HEUR transfer; D2, D3 = HEUR only (never isolated on the console)"}
+    shapes960 = decoder_shapes(960)
+    tiles960 = {n: (rr // 32) * (cc // 64) for n, (rr, cc) in shapes960.items()}
+    per_tile = {n: PHYS_CMD_TICKS[PHYS_CLASS[n]] * TICKS_TO_CLK / ((dr // 32) * (dc // 64)) for n, (dr, dc) in decoder_shapes(1344).items()}
+    mix = sum(tiles960[n] * per_tile[n] for n in tiles960) / sum(tiles960.values())
+    out["arm_S_scope"] = {"phys_per_command_mix_ffn960_clk_per_tile": round(mix, 1), "stage_clk_per_tile": PHYS_STAGE_CLK_PER_TILE,
+                          "outside_command_clk_per_tile_if_scope": round(PHYS_STAGE_CLK_PER_TILE - mix, 1),
+                          "label": "PHYS (x5v6 per-command submit-to-end classes, post-hoc) re-weighted to the SOL5 shape mix; wd class per-tile applied to K=960"}
+    out["arm_P_placement"] = {"predicted_abs_spread_clk_per_tile_max": 4.0,
+                              "label": "HEUR: the six old arms moved up to 4 clk between the 10-24 ROMs with unchanged source"}
+    return out
+
+
+def print_arms(a: dict) -> None:
+    print("== Probe-arm predictions (%s) ==" % a["label"])
+    for key in ("arm_C_cached", "arm_C_streamed"):
+        v = a[key]
+        print("\n-- %s: fixed T=%d tiles, G varied; clk per command lo/mid/hi (clk/tile mid)" % (key, v["T"]))
+        for p in v["points"]:
+            cl = p["clk_per_command"]
+            print("   G=%-2d rows=%-5d K=%-5d chunks=%-4d %-8s %10.0f %10.0f %10.0f   (%.2f clk/tile)" % (
+                p["G"], p["rows"], p["cols"], p["chunks"], "cached" if p["cached"] else "streamed", cl["lo"], cl["mid"], cl["hi"], p["clk_per_tile"]["mid"]))
+        cl = v["apparent_chunk_cost_lo_mid_hi_clk"]
+        print("   apparent per-chunk cost c = %.1f clk (lo %.1f / hi %.1f); per-group cost a = %.2f clk/group" % (
+            v["apparent_chunk_cost_clk"], cl["lo"], cl["hi"], v["apparent_per_group_cost_clk"]))
+    print("\nstreamed minus cached per-group cost: %.2f clk (activation transfer 68.48 PHYS + Pipe path difference)" % a["arm_C_streamed_minus_cached_per_group_clk"])
+    w = a["chunk_start_wait"]
+    print("chunk-start exposed wait: model mid %.1f clk/chunk; PHYS G=8 slope (post-hoc) %.1f vs model asymptote %.1f clk/tile => the slope implies %.1f clk/chunk" % (
+        w["model_mid_clk_per_chunk"], w["phys_G8_slope_clk_per_tile_post_hoc"], w["model_G8_asymptote_clk_per_tile"], w["wait_implied_by_phys_slope_clk_per_chunk"]))
+    print("rival prediction if the PHYS slope is right: apparent per-chunk cost c = %.1f clk (model: %.1f)" % (
+        w["apparent_chunk_cost_if_phys_slope_implied_clk"], a["arm_C_cached"]["apparent_chunk_cost_clk"]))
+    print("\n-- arm D (RSP-only blocking DMA micro-arms), exposed clk lo/mid/hi")
+    for k, v in a["arm_D"].items():
+        if isinstance(v, dict):
+            print("   %-46s %7.1f %7.1f %7.1f" % (k, v["lo"], v["mid"], v["hi"]))
+    print("   " + a["arm_D"]["labels"])
+    sc_ = a["arm_S_scope"]
+    print("\narm S (scope): per-command submit-to-end mix at SOL5 shapes %.1f clk/tile vs stage %.1f => %.1f clk/tile would sit outside the commands (%s)" % (
+        sc_["phys_per_command_mix_ffn960_clk_per_tile"], sc_["stage_clk_per_tile"], sc_["outside_command_clk_per_tile_if_scope"], sc_["label"]))
+    print("\narm P (RDRAM placement): |spread| <= %.0f clk/tile across placements (%s)" % (
+        a["arm_P_placement"]["predicted_abs_spread_clk_per_tile_max"], a["arm_P_placement"]["label"]))
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if "--arms" in argv:
+        a = arm_predictions()
+        print(json.dumps(a, indent=1, default=str)) if "--json" in argv else print_arms(a)
+        return 0
     phys = recompute_phys() if "--recompute-phys" in argv else PHYS_CMD_TICKS
     r = build(phys=phys)
     if "--json" in argv:

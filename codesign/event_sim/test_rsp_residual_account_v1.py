@@ -141,3 +141,49 @@ def test_per_shape_predicted_residual_is_model_minus_async_composite(report):
     for row in report["shapes"].values():
         assert row["pred_residual_vs_async_composite"] == pytest.approx(row["model_scaled_mid_plus_cpu_overhead"] - comp, abs=0.01)
     assert report["shapes"]["wk"]["pred_residual_vs_async_composite"] > report["shapes"]["wg"]["pred_residual_vs_async_composite"]  # tiny commands amortise the fixed cost worse
+
+
+@pytest.fixture(scope="module")
+def arms():
+    return r.arm_predictions()
+
+
+def test_arm_c_keeps_total_tiles_fixed_and_geometry_legal(arms):
+    for key, cached in (("arm_C_cached", True), ("arm_C_streamed", False)):
+        for p in arms[key]["points"]:
+            assert p["chunks"] * p["G"] == arms[key]["T"] == p["tiles"]
+            assert p["rows"] % 32 == 0 and p["cols"] % 64 == 0 and p["cached"] is cached
+
+
+def test_arm_c_fewer_chunks_cost_less_per_tile_and_hedges_are_ordered(arms):
+    pts = arms["arm_C_cached"]["points"]
+    per_tile = [p["clk_per_tile"]["mid"] for p in pts]
+    assert per_tile == sorted(per_tile, reverse=True)                      # G = 1, 2, 4, 8: more groups per chunk amortise the chunk cost
+    c = arms["arm_C_cached"]["apparent_chunk_cost_lo_mid_hi_clk"]
+    assert c["lo"] < c["mid"] < c["hi"] and c["mid"] == pytest.approx(arms["arm_C_cached"]["apparent_chunk_cost_clk"], abs=0.11)
+
+
+def test_arm_c_streamed_minus_cached_is_the_activation_transfer_plus_pipe_path(arms):
+    d = arms["arm_C_streamed_minus_cached_per_group_clk"]
+    assert 55 < d < 80                                                     # 68.48 PHYS blocking 128 B read, minus/plus Pipe path differences
+
+
+def test_rival_chunk_cost_from_phys_slope_is_below_the_model_prediction(arms):
+    w = arms["chunk_start_wait"]
+    assert w["wait_implied_by_phys_slope_clk_per_chunk"] < w["model_mid_clk_per_chunk"]
+    assert w["apparent_chunk_cost_if_phys_slope_implied_clk"] < arms["arm_C_cached"]["apparent_chunk_cost_lo_mid_hi_clk"]["lo"]
+
+
+def test_arm_d_predictions_are_issue_plus_transfer_or_heur_only(arms):
+    d, rem, params = arms["arm_D"], *r.remainders()[0::2]
+    for k, v in d.items():
+        if isinstance(v, dict):
+            assert v["lo"] < v["mid"] < v["hi"], k
+    assert d["D1_blocking_1KiB_read_delta_vs_nodma"]["mid"] == pytest.approx(params.issue8 + r.transfer_clk(1024, rem["act_blocking"], r.Heur(), "mid"), abs=0.1)
+    assert d["D2b_blocking_2D_scale_read_21_rows_exposed"]["mid"] == pytest.approx(21 * r.Heur().row_2d_clk[1])
+
+
+def test_arm_s_scope_split_adds_up_to_the_stage_figure(arms):
+    s = arms["arm_S_scope"]
+    assert s["phys_per_command_mix_ffn960_clk_per_tile"] + s["outside_command_clk_per_tile_if_scope"] == pytest.approx(s["stage_clk_per_tile"], abs=0.1)
+    assert 975 < s["phys_per_command_mix_ffn960_clk_per_tile"] < 995
