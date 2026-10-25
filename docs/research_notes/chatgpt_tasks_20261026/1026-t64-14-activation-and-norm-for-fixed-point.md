@@ -17,7 +17,7 @@ Do, in order:
 4. Recommend one block recipe, and name the cheapest check on a real checkpoint that would confirm it.
 Done when: report of at least 2,500 words, the toy runs, and the recommendation is explicit.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - Measured state precision for a scan layer (docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md, re-read 2026-10-25): int16 state with a calibrated per-head range stays near 0.2% rms error on the initialisation prior, but on a trained public Mamba2-130M the median is 0.19% with 5.2% of head-windows above 1% and INT8 state fails (median 42%); the init prior was about 10x optimistic because the trained B and C projections have heavy outliers. A fixed-point Mamba2 scan reference passes its host oracle (docs/research_notes/2026-10-24_mamba2_fixed_point_scan_reference.md, commit 1dba74f1). Your normalisation and activation advice should say what it does to such outliers.
 
 ## Rules for this task

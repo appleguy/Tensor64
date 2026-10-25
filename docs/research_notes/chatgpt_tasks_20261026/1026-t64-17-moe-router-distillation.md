@@ -17,7 +17,7 @@ Do, in order:
 4. Give the experiment on the cheapest GPU-free surrogate (a toy MoE on SYNTHETIC data with CPU numpy) that shows whether prefetch-friendly routing costs quality; ship the toy script in your task output.
 Done when: report of at least 2,500 words, the toy runs, and a recommendation on whether the MoE arm adds a router loss.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The KD baseline keeps the router architecture fixed in the first contrast and measures expert load and reachability only: docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md section 7 (no validated teacher-to-router alignment exists). Say what evidence would justify a router-specific loss as a later arm, and what the single-teacher top-64 cache would have to carry to support it.
 
 ## Rules for this task

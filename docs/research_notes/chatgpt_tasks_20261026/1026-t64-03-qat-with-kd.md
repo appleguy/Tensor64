@@ -17,7 +17,7 @@ Do, in order:
 4. List what the physical RSP INT4 path forces (group size, scale format), citing the repo.
 Done when: report of at least 3,000 words and a one-page arm specification.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The base KD recipe is now drafted (audited, not frozen; KD stays paused): docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md with the audit in docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md (task 01 rows). Default: offline teacher-forced forward KL on canonical teacher tokenisation, projected top-64 plus one tail bucket, temperature 1, per-position loss (1 - lambda*M) CE + lambda*M KD with M the exact byte-boundary eligibility, lambda ramp 0 to 0.50 over the first 10%, hold, ramp to 0 over the last 10%. Toy: experiments/teacher_transfer_v1/kd_toy_losses.py (SYNTHETIC). The report adds two requirements that bear on QAT: compute the KD loss on the exact inference-compatible student logits (float-only KD can look good while the quantised model regresses), and compute the tail bucket with a stable log-sum-exp over all student ids outside the top-k, never one minus a rounded sum.
 
 ## Rules for this task

@@ -17,7 +17,7 @@ Do, in order:
 4. Flag any eval whose items overlap the planned training corpora (state how you checked).
 Done when: report of at least 3,000 words and the table of evals with item counts.
 
-## Latest evidence (added 2026-10-25 12:2x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The teacher bake-off will score a fresh bits-per-byte set: 2,998 documents (Stage A clean 499 + Stage B final 2,499; per-document NLL and byte counts, same windowing for every model; receipts docs/research_notes/2026-10-24_v3_stageA_eval_manifest_receipt_v1.md and 2026-10-24_v3_stageB_final_receipt_v1.md). Per-domain counts are about 500 each (web-edu, books, qa, science, recent encyclopedic). In step 2 also derive the number of documents per domain needed to separate two teachers (or two students) by 0.01 bits per byte given the per-document spread the repo has measured (experiments/t64_quality/bpb_perdoc_diag_v1.py; cite the measured spread or mark UNVERIFIED), and say whether 500 per domain is enough.
 - The student-side paired comparison machinery is experiments/teacher_transfer_v1/paired_kd_analysis.py with the power study paired_kd_power.py and paired_kd_RESULT.md; reuse its formulas rather than inventing new ones.
 

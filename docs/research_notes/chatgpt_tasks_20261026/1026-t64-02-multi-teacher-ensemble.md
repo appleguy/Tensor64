@@ -17,7 +17,7 @@ Do, in order:
 4. Recommend one configuration for the first trial and one stopping rule.
 Done when: report of at least 3,000 words, the cost table, and the decision rule as a formula with numbers.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The owner approved GPU teacher SCORING ONLY on 2026-10-25 (docs/research_notes/2026-10-25_task_teacher_scoring_fit_v1.md): wrx-lead measures one-card fit for the five contenders plus LFM2.5-24B-A2B-Base, then scores 2,998 staged documents (Stage A clean 499 + Stage B final 2,499) in bits per byte per document; no distillation, no cache, no cloud. Design your ensemble comparison so it can be read directly from those per-document receipts (same windowing for every model, original-byte denominators), and say which ensemble questions need receipts that do not exist yet.
 - The KD baseline is drafted: docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md (single teacher, top-64 plus tail). State what a second teacher would change in its cache and loss.
 

@@ -17,7 +17,7 @@ Do, in order:
 4. Recommend a default recipe and one ablation to confirm it.
 Done when: report of at least 2,500 words and the ranked table.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The base KD recipe is now drafted (audited, not frozen; KD stays paused): docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md with the audit in docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md (task 01 rows). Default: offline teacher-forced forward KL on canonical teacher tokenisation, projected top-64 plus one tail bucket, temperature 1, per-position loss (1 - lambda*M) CE + lambda*M KD with M the exact byte-boundary eligibility, lambda ramp 0 to 0.50 over the first 10%, hold, ramp to 0 over the last 10%. Toy: experiments/teacher_transfer_v1/kd_toy_losses.py (SYNTHETIC). For this task note that the CE control and every KD arm must share the same learning-rate schedule; the report found (Peng et al., ACL 2025, Table 5, re-read) that coupling the KD-weight schedule with a warmup-stable-decay learning rate was the best tested combination at 1.9B, so a decay-shape or averaging choice made here changes what the KD comparison means. Say which end-of-training steps are neutral across arms.
 
 ## Rules for this task

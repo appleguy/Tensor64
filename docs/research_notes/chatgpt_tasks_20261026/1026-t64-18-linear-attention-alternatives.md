@@ -17,7 +17,7 @@ Do, in order:
 4. Recommend whether any joins the architecture list, and the cheapest toy (SYNTHETIC, numpy) that would test its fixed-point sensitivity the way the existing Mamba2 study did; ship the toy script in your task output.
 Done when: report of at least 3,000 words with the ranked cost table.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - Measured state precision for the Mamba2 scan (docs/research_notes/2026-10-24_mamba2_scan_state_precision_v1.md, re-read 2026-10-25): on a trained public Mamba2-130M, int16 state has median 0.19% rms error with 5.2% of head-windows above 1%; INT8 state fails (median 42%). A fixed-point scan reference passes its host oracle (2026-10-24_mamba2_fixed_point_scan_reference.md, commit 1dba74f1). Use these as the bar a delta-rule, RWKV-7 or xLSTM layer must meet or beat for state size and precision.
 
 ## Rules for this task

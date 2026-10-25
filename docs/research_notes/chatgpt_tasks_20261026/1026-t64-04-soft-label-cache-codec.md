@@ -18,7 +18,7 @@ Do, in order:
 4. A table of cache size at 1B, 5B and 20B tokens per setting and a recommendation with its cost.
 Done when: at least 20 tests pass in your worktree (quote counts) and RESULT holds the table.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The recipe now asks for top-64 plus one tail value per aligned position at temperature 1 (docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md sections 3-4, 11): a cache built at T = 1 cannot be re-tempered exactly from sparse entries, so T must be fixed before the build. Record the original teacher token ids (never decoded strings), the projection-map hash, the projectable mass M separately from the conditional tail, and fail closed on NaN, duplicate ids or inconsistent sums. Top-32, top-64 and top-128 are all candidates until a bounded mass diagnostic exists on the final teacher: price all three bytes per position and say which the codec must support.
 - Eligibility is byte-boundary exact; 81.6% to 87.9% of student positions qualify on the audit corpus (2026-10-23_kd_teacher_conditioning_v1.md), so size the cache per eligible position, not per token.
 

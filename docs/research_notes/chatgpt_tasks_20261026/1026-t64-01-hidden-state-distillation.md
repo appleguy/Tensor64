@@ -16,7 +16,7 @@ Do, in order:
 3. Decide: logit-only, or add ONE intermediate loss. Name the arm, the layer-mapping rule, the projector, the loss weight schedule, and the measurement that separates it from logit-only given the effect sizes in experiments/teacher_transfer_v1/paired_kd_power.py.
 Done when: a report of at least 3,000 words with citations and a one-paragraph recommendation that a pre-registration could copy.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The base KD recipe is now drafted (audited, not frozen; KD stays paused): docs/research_notes/2026-10-25_kd_loss_schedule_chatgpt_report_v1.md with the audit in docs/research_notes/2026-10-25_chatgpt_queue_c_disposition_v1.md (task 01 rows). Default: offline teacher-forced forward KL on canonical teacher tokenisation, projected top-64 plus one tail bucket, temperature 1, per-position loss (1 - lambda*M) CE + lambda*M KD with M the exact byte-boundary eligibility, lambda ramp 0 to 0.50 over the first 10%, hold, ramp to 0 over the last 10%. Toy: experiments/teacher_transfer_v1/kd_toy_losses.py (SYNTHETIC). Your question is what a hidden-state or attention-relation loss adds ON TOP of that baseline. Teacher hidden states exist only at canonical teacher positions, and only 81.6% (current 8K), 82.6% (Qwen-derived 8K) and 87.9% (12K) of student positions align exactly at byte boundaries (docs/research_notes/2026-10-23_kd_teacher_conditioning_v1.md, lines 24-34): say what an intermediate loss does at the unaligned positions.
 
 ## Rules for this task

@@ -17,7 +17,7 @@ Do, in order:
 4. State how teacher-covered tokens (KD) and CE-only tokens should be mixed differently.
 Done when: report of at least 3,000 words, the mixture table and the proxy-run plan.
 
-## Latest evidence (added 2026-10-25 12:4x AM PDT, after this task was drafted; read before the steps above and use it)
+## Latest evidence (added 2026-10-25 00:2x AM PDT, after this task was drafted; read before the steps above and use it)
 - The teacher-evaluation panel is fixed at five domains of about 500 documents each (web-edu, books, StackExchange question-answer, science, recent encyclopedic), retro gaming MISSING by design: docs/research_notes/2026-10-24_v3_stageB_final_receipt_v1.md. Your proxy experiments should be able to say how the training mixture relates to those five evaluation domains, and the held-out evaluation documents must stay disjoint from whatever training mixture you propose.
 
 ## Rules for this task
