@@ -1,0 +1,277 @@
+{
+  "cases": [
+    {
+      "case": "starved_tail",
+      "runs": [
+        {
+          "initial_gradient_l2_error_vs_full": 0.0,
+          "initial_tail_gradient_l1": 0.2429724,
+          "loss": "full_fkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.6717281,
+              "full_reverse_kl": 0.3943709,
+              "step": 0,
+              "student_entropy_nats": 1.4286384,
+              "student_tail_mass": 0.0352415,
+              "student_topk_mass": 0.9647585
+            },
+            {
+              "full_forward_kl": 0.0037266,
+              "full_reverse_kl": 0.0038041,
+              "step": 30,
+              "student_entropy_nats": 3.032381,
+              "student_tail_mass": 0.2680026,
+              "student_topk_mass": 0.7319974
+            },
+            {
+              "full_forward_kl": 0.0015132,
+              "full_reverse_kl": 0.0016022,
+              "step": 120,
+              "student_entropy_nats": 3.0595915,
+              "student_tail_mass": 0.279367,
+              "student_topk_mass": 0.720633
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.0078622,
+          "initial_tail_gradient_l1": 0.2429724,
+          "loss": "bucket_fkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.6717281,
+              "full_reverse_kl": 0.3943709,
+              "step": 0,
+              "student_entropy_nats": 1.4286384,
+              "student_tail_mass": 0.0352415,
+              "student_topk_mass": 0.9647585
+            },
+            {
+              "full_forward_kl": 0.0054057,
+              "full_reverse_kl": 0.0054755,
+              "step": 30,
+              "student_entropy_nats": 3.0346587,
+              "student_tail_mass": 0.2657989,
+              "student_topk_mass": 0.7342011
+            },
+            {
+              "full_forward_kl": 0.0046749,
+              "full_reverse_kl": 0.0049625,
+              "step": 120,
+              "student_entropy_nats": 3.0770295,
+              "student_tail_mass": 0.2780321,
+              "student_topk_mass": 0.7219679
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.1167164,
+          "initial_tail_gradient_l1": 0.0,
+          "loss": "renorm_topk",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.6717281,
+              "full_reverse_kl": 0.3943709,
+              "step": 0,
+              "student_entropy_nats": 1.4286384,
+              "student_tail_mass": 0.0352415,
+              "student_topk_mass": 0.9647585
+            },
+            {
+              "full_forward_kl": 0.0694741,
+              "full_reverse_kl": 0.0570181,
+              "step": 30,
+              "student_entropy_nats": 2.5017903,
+              "student_tail_mass": 0.143354,
+              "student_topk_mass": 0.856646
+            },
+            {
+              "full_forward_kl": 0.0611509,
+              "full_reverse_kl": 0.0504171,
+              "step": 120,
+              "student_entropy_nats": 2.5547828,
+              "student_tail_mass": 0.1501681,
+              "student_topk_mass": 0.8498319
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.165895,
+          "initial_tail_gradient_l1": 0.0857202,
+          "loss": "full_rkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.6717281,
+              "full_reverse_kl": 0.3943709,
+              "step": 0,
+              "student_entropy_nats": 1.4286384,
+              "student_tail_mass": 0.0352415,
+              "student_topk_mass": 0.9647585
+            },
+            {
+              "full_forward_kl": 0.0061277,
+              "full_reverse_kl": 0.0059885,
+              "step": 30,
+              "student_entropy_nats": 2.9736618,
+              "student_tail_mass": 0.2542867,
+              "student_topk_mass": 0.7457133
+            },
+            {
+              "full_forward_kl": 0.001613,
+              "full_reverse_kl": 0.0016982,
+              "step": 120,
+              "student_entropy_nats": 3.0559638,
+              "student_tail_mass": 0.2781618,
+              "student_topk_mass": 0.7218382
+            }
+          ]
+        }
+      ],
+      "teacher_tail_mass": 0.2782139,
+      "teacher_topk_mass": 0.7217861
+    },
+    {
+      "case": "starved_head",
+      "runs": [
+        {
+          "initial_gradient_l2_error_vs_full": 0.0,
+          "initial_tail_gradient_l1": 0.2295014,
+          "loss": "full_fkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.5112897,
+              "full_reverse_kl": 0.4108432,
+              "step": 0,
+              "student_entropy_nats": 3.7782003,
+              "student_tail_mass": 0.503942,
+              "student_topk_mass": 0.496058
+            },
+            {
+              "full_forward_kl": 0.004583,
+              "full_reverse_kl": 0.004126,
+              "step": 30,
+              "student_entropy_nats": 3.0250158,
+              "student_tail_mass": 0.2843867,
+              "student_topk_mass": 0.7156133
+            },
+            {
+              "full_forward_kl": 0.002807,
+              "full_reverse_kl": 0.0024809,
+              "step": 120,
+              "student_entropy_nats": 3.01248,
+              "student_tail_mass": 0.2767764,
+              "student_topk_mass": 0.7232236
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.0067986,
+          "initial_tail_gradient_l1": 0.2257281,
+          "loss": "bucket_fkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.5112897,
+              "full_reverse_kl": 0.4108432,
+              "step": 0,
+              "student_entropy_nats": 3.7782003,
+              "student_tail_mass": 0.503942,
+              "student_topk_mass": 0.496058
+            },
+            {
+              "full_forward_kl": 0.0056236,
+              "full_reverse_kl": 0.0050813,
+              "step": 30,
+              "student_entropy_nats": 3.0234275,
+              "student_tail_mass": 0.2863759,
+              "student_topk_mass": 0.7136241
+            },
+            {
+              "full_forward_kl": 0.0052717,
+              "full_reverse_kl": 0.0046134,
+              "step": 120,
+              "student_entropy_nats": 3.0006023,
+              "student_tail_mass": 0.2783468,
+              "student_topk_mass": 0.7216532
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.1621156,
+          "initial_tail_gradient_l1": 0.0,
+          "loss": "renorm_topk",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.5112897,
+              "full_reverse_kl": 0.4108432,
+              "step": 0,
+              "student_entropy_nats": 3.7782003,
+              "student_tail_mass": 0.503942,
+              "student_topk_mass": 0.496058
+            },
+            {
+              "full_forward_kl": 0.0525584,
+              "full_reverse_kl": 0.0581356,
+              "step": 30,
+              "student_entropy_nats": 3.4299684,
+              "student_tail_mass": 0.4222125,
+              "student_topk_mass": 0.5777875
+            },
+            {
+              "full_forward_kl": 0.0508822,
+              "full_reverse_kl": 0.056272,
+              "step": 120,
+              "student_entropy_nats": 3.4192986,
+              "student_tail_mass": 0.4194798,
+              "student_topk_mass": 0.5805202
+            }
+          ]
+        },
+        {
+          "initial_gradient_l2_error_vs_full": 0.1106437,
+          "initial_tail_gradient_l1": 0.1371454,
+          "loss": "full_rkl",
+          "trajectory": [
+            {
+              "full_forward_kl": 0.5112897,
+              "full_reverse_kl": 0.4108432,
+              "step": 0,
+              "student_entropy_nats": 3.7782003,
+              "student_tail_mass": 0.503942,
+              "student_topk_mass": 0.496058
+            },
+            {
+              "full_forward_kl": 0.0044909,
+              "full_reverse_kl": 0.0040339,
+              "step": 30,
+              "student_entropy_nats": 3.0241958,
+              "student_tail_mass": 0.2840038,
+              "student_topk_mass": 0.7159962
+            },
+            {
+              "full_forward_kl": 0.0029757,
+              "full_reverse_kl": 0.0026008,
+              "step": 120,
+              "student_entropy_nats": 3.0053103,
+              "student_tail_mass": 0.2750625,
+              "student_topk_mass": 0.7249375
+            }
+          ]
+        }
+      ],
+      "teacher_tail_mass": 0.2782139,
+      "teacher_topk_mass": 0.7217861
+    }
+  ],
+  "finite_difference_gradient_checks": {
+    "bucket_fkl": true,
+    "full_fkl": true,
+    "full_rkl": true,
+    "renorm_topk": true
+  },
+  "label": "SYNTHETIC/TOY: not teacher inference or 90M training",
+  "learning_rate": 2.0,
+  "steps": 120,
+  "topk": 8,
+  "vocab": 128
+}
