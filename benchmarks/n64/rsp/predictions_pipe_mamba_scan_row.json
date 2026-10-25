@@ -1,0 +1,72 @@
+{
+  "label": "SIM-PIPE-UNVALIDATED instruction path only; unit = RSP clocks; DMA, tile prologue/epilogue, contention not modeled",
+  "kernel": "OLD overlay rsp_mamba_scan.S .Lrow_loop (Q15 C, int32 dot); not the contract kernel (Q14 C, wider dot)",
+  "inputs": {
+    "scan_sha256": "6b22e36a39deb246a9d419e5326f272e2df659a0ca65365911e17023b45dd92b",
+    "rsp_pipe_sha256": "2d6c8c5e3459684902d7554b2a345fdd3e7373ac4cc2d1cd2e039f83220fcdd6"
+  },
+  "row_loop": {
+    "instructions": 102,
+    "vector_unit": 26,
+    "scalar_unit": 76
+  },
+  "predicted": {
+    "one_row_first_pass": {
+      "cycles": 102,
+      "single_issue": 94,
+      "dual_issue": 4,
+      "dual_issue_pct": 3.922,
+      "stall_cycles": {
+        "su_load_raw": 1,
+        "load_store_2": 1,
+        "vu_raw": 2
+      },
+      "instructions": 102,
+      "evidence": "SIM-PIPE-UNVALIDATED",
+      "rows": 1,
+      "cycles_per_row": 102.0
+    },
+    "tile_8_rows": {
+      "cycles": 823,
+      "single_issue": 752,
+      "dual_issue": 32,
+      "dual_issue_pct": 3.888,
+      "stall_cycles": {
+        "su_load_raw": 8,
+        "load_store_2": 8,
+        "vu_raw": 16,
+        "taken_branch": 7
+      },
+      "instructions": 816,
+      "evidence": "SIM-PIPE-UNVALIDATED",
+      "rows": 8,
+      "cycles_per_row": 102.875
+    },
+    "layer_512_rows": {
+      "cycles": 52735,
+      "single_issue": 48128,
+      "dual_issue": 2048,
+      "dual_issue_pct": 3.884,
+      "stall_cycles": {
+        "su_load_raw": 512,
+        "load_store_2": 512,
+        "vu_raw": 1024,
+        "taken_branch": 511
+      },
+      "instructions": 52224,
+      "evidence": "SIM-PIPE-UNVALIDATED",
+      "rows": 512,
+      "cycles_per_row": 102.998
+    }
+  },
+  "reference_floors_from_task_06": {
+    "ideal_overlap_clk_per_layer_512_rows": 38912,
+    "no_pair_clk_per_layer_512_rows": 52224,
+    "note": "chatgpt task 06 turn 2 (rows T6-4, T6-10); floors, not predictions"
+  },
+  "falsifiable_hypotheses": {
+    "H1": "scan-row stopwatch (rows 8..512, compute only) slope lands within +/-5% of cycles_per_row of the 512-row case",
+    "H2": "slope near the 76 clk/row ideal-overlap floor would mean Pipe's in-order pairing rule is too pessimistic for this load-all/compute-all/store-all ordering",
+    "H3": "slope well above Pipe means DMEM bank/vector-store conflicts or taken-branch cost exceed the Pipe rules"
+  }
+}
