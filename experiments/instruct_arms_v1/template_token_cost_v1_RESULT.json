@@ -1,0 +1,28 @@
+{
+ "tokenizer_sha8": "1e2fcb26",
+ "vocab": 8192,
+ "ifeval_en_paraphrase_v1.jsonl": {
+  "n": 200,
+  "bare_mean": 63.49,
+  "existing_mean": 67.91,
+  "proposed_mean": 68.49,
+  "existing_overhead": 4.42,
+  "proposed_overhead": 5,
+  "proposed_minus_existing_mean": 0.585,
+  "proposed_fewer": 0,
+  "same": 93,
+  "proposed_more": 107
+ },
+ "ifeval_en_lite_120_v1.jsonl": {
+  "n": 120,
+  "bare_mean": 60.3,
+  "existing_mean": 64.65,
+  "proposed_mean": 65.3,
+  "existing_overhead": 4.35,
+  "proposed_overhead": 5,
+  "proposed_minus_existing_mean": 0.65,
+  "proposed_fewer": 0,
+  "same": 51,
+  "proposed_more": 69
+ }
+}
