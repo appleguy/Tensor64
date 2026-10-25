@@ -580,8 +580,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     real = engram == "real"
     if overlap and (moe_e or f != 1344):
         raise ValueError("--overlap v1 needs dense F1344")
-    if wcheck and (not pi_fast or overlap or moe_e or sd_bram or f != 1344 or build != "g5l2" or not real):
-        raise ValueError("--wcheck v1 needs dense g5l2 F1344 real Engram, --pi-fast, no --overlap/--sd-bram/MoE")
+    if wcheck and (not pi_fast or moe_e or sd_bram or f != 1344 or build != "g5l2" or not real):
+        raise ValueError("--wcheck v1 needs dense g5l2 F1344 real Engram and --pi-fast; no --sd-bram/MoE")
     if wcheck_inject and not wcheck:
         raise ValueError("--wcheck-inject needs --wcheck")
     if stage_check and (build != "g5l2" or not real or moe_e or sd_bram):
@@ -914,7 +914,7 @@ def main() -> None:
     ap.add_argument("--pi-fast", action="store_true",
                     help="opt-in DOM1 (5,4,15,0) during the timed decode tokens (PI sweep 2026-10-22); defaults OFF")
     ap.add_argument("--wcheck", action="store_true",
-                    help="opt-in per-pack weight check (RSP lane-sum signature + CPU Fletcher-64 + slow-timing re-read); needs --pi-fast; defaults OFF")
+                    help="opt-in per-pack weight check (RSP lane-sum signature + CPU Fletcher-64 + slow-timing re-read); needs --pi-fast; combines with --overlap; defaults OFF")
     ap.add_argument("--wcheck-inject", default="", metavar="MODE:STEP:LAYER:MAT:WORD",
                     help="test ROM only: one fault (modes code scale norm embed late persist) at model_pass_index STEP, global layer LAYER, matrix MAT, word WORD")
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
