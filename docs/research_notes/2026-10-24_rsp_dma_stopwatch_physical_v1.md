@@ -41,7 +41,7 @@ Standalone no-DMA slope in this ROM: 866.98 clk/tile (earlier ROM: 867.96, 0.1% 
 
 ## What this changes
 - Tick/Pipe cost for the blocking 128 B activation DMA should be about 69 clk (not 35) and the 1 KiB weight prefetch about 65 clk (not 41) when it shares an RSP tile with compute. Not applied here: Sum stays frozen, and a Tick change needs its own commit and test run (open ticket below).
-- Candidate lever, UNTESTED: hide the activation DMA (prefetch the next group's activations into a spare buffer instead of blocking at tile start). Upper bound about -68.7 clk/tile = 6.5% of the production stage, before any added issue/wait cost. A physical ROM with that arm is a small edit to this probe.
+- Candidate lever: hide the activation DMA (prefetch the next group's activations into a spare buffer instead of blocking at tile start). **Bound corrected, see Amendment 1:** async prefetch still pays the issue path, so it can recover only the wait; the full 68.7 applies only if the per-tile activation DMA is removed altogether.
 - No change to production microcode or defaults from this note.
 
 ## Audit gaps (evidence stays UNREVIEWED)
@@ -54,3 +54,9 @@ Standalone no-DMA slope in this ROM: 866.98 clk/tile (earlier ROM: 867.96, 0.1% 
 1. Tick: encode the measured DMA costs above as a labeled PHYS-calibrated term (Tick test run needed).
 2. Physical arm with the activation DMA hidden, and an arm with output amortized over K/64 groups, to close the 26.9-59.6 clk residual range.
 3. Cold-start repeat (owner power cycle).
+
+## Amendment 1 (2026-10-24 7:3x PM PDT): lever bound and residual range corrected by the hide-arms runs
+Source: `2026-10-24_rsp_dma_hide_arms_physical_v1.md` (two further PHYS runs, new ROM with the six arms above re-measured plus three new ones).
+- The "up to -68.7 clk/tile" bound above was wrong for async prefetch: an async prefetch still issues a DMA. Measured: async activation issue costs 46.0 clk, so prefetching one tile ahead saves 22.5 clk/tile (2.1% of the stage). Removing the per-tile activation DMA (activation resident in DMEM) is bounded by 68.5, the old `pfact - pf` difference.
+- The residual range 26.9-59.6 assumed the output DMA costs 45.2 or 0. Measured with the output once per 8 tiles (9.2 clk) the production-faithful DMA composite is 118.1 (async activation) to about 138.3 (blocking activation), and the unexplained residual is **55-76 clk/tile**, not 26.9-59.6.
+- The old arms re-measured in the new ROM differ by up to 4 clk (1 KiB exposure 16.3 vs 20.3), correlated with a different RDRAM address of the host buffers; treat absolute DMA numbers as +/-2% placement-dependent.
