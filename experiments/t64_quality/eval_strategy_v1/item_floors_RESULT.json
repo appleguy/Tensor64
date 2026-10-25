@@ -1,0 +1,105 @@
+{
+ "rows": [
+  {
+   "eval": "BLiMP (67 paradigms x 1,000 pairs)",
+   "items": 67000,
+   "chance": 0.5,
+   "size_status": "verified: arXiv 1912.00582",
+   "se_at_chance_points": 0.19316685232156394,
+   "mdd_points_pd_0.1": 0.34226810941369956,
+   "mdd_points_pd_0.2": 0.48404020230065226,
+   "mdd_points_pd_0.4": 0.6845362188273991
+  },
+  {
+   "eval": "ARC-Easy test",
+   "items": 2376,
+   "chance": 0.25,
+   "size_status": "recalled",
+   "se_at_chance_points": 0.8883363181483769,
+   "mdd_points_pd_0.1": 1.8175259452328965,
+   "mdd_points_pd_0.2": 2.5703698417133416,
+   "mdd_points_pd_0.4": 3.635051890465793
+  },
+  {
+   "eval": "ARC-Challenge test",
+   "items": 1172,
+   "chance": 0.25,
+   "size_status": "recalled",
+   "se_at_chance_points": 1.264843607540409,
+   "mdd_points_pd_0.1": 2.58785555245383,
+   "mdd_points_pd_0.2": 3.6597804197427246,
+   "mdd_points_pd_0.4": 5.17571110490766
+  },
+  {
+   "eval": "HellaSwag validation",
+   "items": 10042,
+   "chance": 0.25,
+   "size_status": "recalled",
+   "se_at_chance_points": 0.4321062296086465,
+   "mdd_points_pd_0.1": 0.8840844029066258,
+   "mdd_points_pd_0.2": 1.2502841528730702,
+   "mdd_points_pd_0.4": 1.7681688058132516
+  },
+  {
+   "eval": "PIQA validation",
+   "items": 1838,
+   "chance": 0.5,
+   "size_status": "recalled",
+   "se_at_chance_points": 1.1662650223191522,
+   "mdd_points_pd_0.1": 2.0664794164580425,
+   "mdd_points_pd_0.2": 2.9224432171198025,
+   "mdd_points_pd_0.4": 4.132958832916085
+  },
+  {
+   "eval": "SciQ test",
+   "items": 1000,
+   "chance": 0.25,
+   "size_status": "recalled",
+   "se_at_chance_points": 1.3693063937629153,
+   "mdd_points_pd_0.1": 2.8015852181129683,
+   "mdd_points_pd_0.2": 3.9620398115993454,
+   "mdd_points_pd_0.4": 5.603170436225937
+  },
+  {
+   "eval": "WinoGrande dev",
+   "items": 1267,
+   "chance": 0.5,
+   "size_status": "recalled",
+   "se_at_chance_points": 1.4046939013857684,
+   "mdd_points_pd_0.1": 2.4889463184496337,
+   "mdd_points_pd_0.2": 3.5199016395700564,
+   "mdd_points_pd_0.4": 4.977892636899267
+  },
+  {
+   "eval": "BoolQ validation",
+   "items": 3270,
+   "chance": 0.62,
+   "size_status": "recalled; majority class 0.62",
+   "se_at_chance_points": 0.8488164092641504,
+   "mdd_points_pd_0.1": 1.549280165725695,
+   "mdd_points_pd_0.2": 2.1910130222849142,
+   "mdd_points_pd_0.4": 3.09856033145139
+  },
+  {
+   "eval": "MMLU test",
+   "items": 14042,
+   "chance": 0.25,
+   "size_status": "recalled",
+   "se_at_chance_points": 0.36541481560847106,
+   "mdd_points_pd_0.1": 0.7476345327468188,
+   "mdd_points_pd_0.2": 1.0573148959090228,
+   "mdd_points_pd_0.4": 1.4952690654936376
+  }
+ ],
+ "items_needed": {
+  "delta_0.5pt_pd_0.1": 31396,
+  "delta_0.5pt_pd_0.2": 62792,
+  "delta_0.5pt_pd_0.4": 125583,
+  "delta_1.0pt_pd_0.1": 7849,
+  "delta_1.0pt_pd_0.2": 15698,
+  "delta_1.0pt_pd_0.4": 31396,
+  "delta_2.0pt_pd_0.1": 1963,
+  "delta_2.0pt_pd_0.2": 3925,
+  "delta_2.0pt_pd_0.4": 7849
+ }
+}
