@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -59,8 +60,15 @@ def simulate(cfg: dict, *, scenario: dict, trials: int, boot_draws: int, rng_see
     contrasts = cfg["confirmatory_contrasts"]
     if len(contrasts) != 1 or float(contrasts[0]["alpha_weight"]) != 1.0:
         raise ValueError("power model supports exactly one full-alpha confirmatory contrast; multiple arms require multiplicity-aware simulation")
-    if trials < 100 or boot_draws < 100:
-        raise ValueError("increase Monte Carlo trials/bootstrap draws")
+    if type(trials) is not int or type(boot_draws) is not int or trials < 100 or boot_draws < 100:
+        raise ValueError("increase Monte Carlo trials/bootstrap draws; integer counts required")
+    if not doc_counts or any(type(d) is not int or d < 2 for d in doc_counts):
+        raise ValueError("document counts must be integers >= 2")
+    if not gains or any(type(g) not in (float, int) or not math.isfinite(g) for g in gains):
+        raise ValueError("finite numeric gains required")
+    distribution = scenario.get("seed_effect_distribution", "gaussian")
+    if distribution not in ("gaussian", "student_t3"):
+        raise ValueError("unknown seed_effect_distribution")
     sig_seed = float(scenario["seed_sd_bpb"])
     sig_shared = float(scenario["shared_doc_sd_bpb"])
     sig_unique = float(scenario["seed_doc_sd_bpb"])
@@ -74,7 +82,12 @@ def simulate(cfg: dict, *, scenario: dict, trials: int, boot_draws: int, rng_see
         if docs < 2:
             raise ValueError("document count must exceed 1")
         for gain in gains:
-            seed_effect = rng.normal(0, sig_seed, size=(trials, 8))
+            if distribution == "student_t3":
+                # Student-t with 3 dof has variance 3: normalize to the
+                # same prescribed seed SD, exposing tail sensitivity.
+                seed_effect = rng.standard_t(3, size=(trials, 8)) * (sig_seed / math.sqrt(3))
+            else:
+                seed_effect = rng.normal(0, sig_seed, size=(trials, 8))
             # A common held-out document sample affects every training seed.
             common = rng.normal(0, sig_shared / np.sqrt(docs), size=(trials, 1))
             unique = rng.normal(0, sig_unique / np.sqrt(docs), size=(trials, 8))
