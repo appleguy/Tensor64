@@ -54,5 +54,23 @@ What it means (HYPOTHESIS until a score exists):
 ## 4. Not done / UNKNOWN
 
 - No fuzzy (OCR-tolerant) containment; numbers are lower bounds.
-- Stage A against the training corpus was not scanned in this pass.
 - No score was computed on Stage B by me.
+
+## 5. Stage A (499 clean documents) against the same corpus (added 02:2x AM PDT at t64-training's request)
+
+Input: `/Volumes/NVM/Tensor64-Data/v3_eval_work/stageB2/stageA_clean/manifest.jsonl` (sha256 8b1fb7e2..., matches the ledger entry; docs.jsonl f1d3e7f4... also matches). Same tool, same 326 shards, 1 min 49 s. Per-document table: `2026-10-25_stage_a_containment_flags_v1.csv` (67 documents with at least one hit).
+
+| domain | docs | any hit | 10 or more | 80 or more | 20% or more | 50% or more | bytes in docs with 80 or more |
+|---|---|---|---|---|---|---|---|
+| books | 103 | 37 | 27 | 12 | 8 | 5 | 11.4% |
+| science | 100 | 20 | 13 | 3 | 3 | 1 | 3.5% |
+| question-and-answer | 101 | 3 | 2 | 0 | 0 | 0 | 0.0% |
+| recent encyclopedic | 93 | 2 | 2 | 0 | 0 | 0 | 0.0% |
+| web-edu | 102 | 5 | 1 | 0 | 0 | 0 | 0.0% |
+| all | 499 | 67 | 45 | 15 | 11 | 6 | 4.2% |
+
+Stage A has the same overlap pattern as Stage B (4.2% of bytes against 4.3%), so the overlap is a property of the source mix (public-domain books and open-access science papers held in several copies), not of one draw. Any use of Stage A as a development set for a student trained on this corpus needs the same flag rule (80 or more shared shingles).
+
+## 6. Disposition by t64-training (peer mail 02:17 AM PDT, not owner)
+
+t64-training ledgered before any score: keep the frozen manifest, flag rule 80 or more shared shingles from the sidecar (sha256 f98545b1...), report the full set and the unflagged set (2,420 documents) for teachers, the unflagged set as the student headline, pooled bits over pooled bytes, page-cluster resampling for the encyclopedic arm. The v3 student training corpus is not fixed in anyone's records; assume the `g4a_final` family until the freeze names the shard list, then rerun this scan on that list (t64-data offers to screen the exact inputs once the arm-to-shard manifest exists).
