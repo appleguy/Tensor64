@@ -1,0 +1,80 @@
+# Distillation trials: resume plan and pause/resume requirements v1 (t64-codesign, 2026-10-25 09:4x PDT)
+
+STATUS: PROPOSED by t64-codesign. t64-training owns the trainer pin, the manifest freeze and the statistics; wrx-lead owns GPU admission, the WRX launcher/queue and host restarts. Nothing here starts a GPU run, spends money or edits a frozen file. Labels: MEASURED-CPU (run today on the Mac, command and log named), CODE-READ (read in the file, not run), EXTERNAL-PEER (a fact a peer owns, to be confirmed by them), HYPOTHESIS.
+
+## 1. The owner's words and my reading
+
+Owner, 2026-10-25 about 09:2x AM (verbatim, three inputs, also in the cursor owner-asks table):
+1. "Please resume The distillation trials, based on your best judgment of the very latest research collected by any of our agents on distillation model candidates. Let me know if you have questions or if there is a final report on the research that I can review."
+2. "I want to make sure that the eval strategy is as principled as possible. What we were doing earlier on was really kind of nonsensical and overly simplified. We also weren't making use of public benchmarks."
+3. "Make sure that the trials have a mechanism to pause to allow the PC to restart when it needs to without losing work."
+
+Reading (default, stated so it can be corrected): input 1 lifts the earlier pause on KD stage 2, the KD caches and the Nemotron smoke. It does not remove the pre-registration freeze: nothing is launched before the freeze items below, because the owner's input 2 asks for the metric to be fixed first. Input 2 is answered by `2026-10-25_eval_strategy_v1.md` (commit 54c053c7). Input 3 is sections 3 to 5 of this note. Cloud spend stays at zero without a new owner word (Runpod $40 row: not used for this plan).
+
+## 2. What resumes, in what order, and who acts
+
+| Step | What | Gate | Owner of the action |
+|---|---|---|---|
+| 1 | Teacher scoring on the staged panel (Qwen3.5-35B-A3B-Base, Gemma 4 26B-A4B; GPU1, started 09:30 by wrx-lead) | running; scoring only | wrx-lead |
+| 2 | Calibration ladder for the public benchmarks (eval note section 5) and CE-only control seeds, to MEASURE the seed spread (the power study assumed 0.008 BPB; one measured full-recipe pair differs by 0.00036) | GPU admission by wrx-lead; CE-only stages were already authorised by the owner's 10-24 selector | t64-training prepares, wrx-lead admits |
+| 3 | Choose one or two teachers from the layers in eval note section 3 (runtime validity, fit, tokenizer, likelihood screen, distillation fitness; public-suite numbers are description only) | step 1 receipts, provenance checks | t64-training with me |
+| 4 | Freeze: shortlist, manifest sha, student-corpus shard list, shared-byte budget below 1,017 bytes for the 8K arm, one mass floor for both cache writers, full-position coverage for the primary contrast, 131 B/position payload, primary-metric amendment (paired shared-byte BPB), new trainer pin (section 3, finding F1) | steps 1 to 3 | t64-training, me for the metric text |
+| 5 | Cache build, chunk by chunk (resumable, section 3 R9), then the KD run and its identical no-teacher control, three seeds then five then eight | step 4, GPU admission | t64-training, wrx-lead |
+| 6 | Pause/resume GPU drill (section 5) before step 5 starts any multi-hour run | a free GPU | wrx-lead admits |
+
+## 3. Pause/resume requirements: status against the code (train_t64cs.py unless noted)
+
+| # | Requirement (owner input 3 and the 10-25 list) | Status | Evidence |
+|---|---|---|---|
+| R1 | Atomic checkpoint writes | MET | `atomic_save`: temp file, fsync, rename, directory fsync; torn or corrupt `latest.pt` falls back to its `.tmp` or the previous generation; both unreadable refuses to restart from step 0 (CODE-READ lines ~595-630, 1228; tests in `test_train_t64cs_crash_safety_v1.py`) |
+| R2 | Cadence by wall minutes as well as steps | MET | `--ckpt-every-minutes N` (checked every step), `--ckpt-every` steps, `--latest-generations 2` |
+| R3 | Full state saved | MET for flat-depth arms, GAP for elastic-depth | Saved: model, optimizer, sampler position (or replay index), CPU torch RNG, step, tokens seen, non-finite count, accum-ramp and schedule contract. The learning rate is a pure function of the step, so there is no scheduler state. No dropout or random op in the training path, so the CUDA RNG need not be saved. GAP F2: elastic-depth arms (`train_loops_min` or `loops_train_range`) draw loop counts from Python `random`, which is re-seeded at start and not saved |
+| R4 | Resume from latest at start, no flag | MET | `load_resume_checkpoint` runs unless `--no-resume`; relaunching the same command resumes (never pass `--no-resume` in a trial) |
+| R5 | Continuation test: same loss curve after a kill | MET on CPU, NOT YET on GPU | Section 4 results; GPU tolerance declared in section 5 |
+| R6 | A pause mechanism that finishes the step, saves and exits | MET | `--pause-file P` (present at a step boundary: save, write `<save-dir>\PAUSED`, exit 0); SIGTERM and SIGBREAK do the same; single process only (distributed runs refuse it, trials are single-GPU) |
+| R7 | KD trials resume aligned with their cache | WAS A GAP, FIXED | F1 below |
+| R8 | Cache writers resumable per chunk with hash check | MET at chunk grain | `t64_cache_hf.py`: each chunk is `.npz` temp, fsync, rename, then a meta file with the npz sha256 written last; a chunk is done only when its meta exists; a half-written chunk is redone. A restart skips done chunks without re-hashing them (the per-batch `q9b_check.sh` verifies hashes). The assemble step (`kd_cache_v1.py`, t64-training says its patched assemble tool is not in the repo) was not audited |
+| R9 | Scoring jobs resumable | PARTIAL | `bakeoff_queue.py --resume` skips labels whose result JSON exists; inside one label (one teacher on one set) a restart repeats the work. Per-document receipts written append-only would fix it (ask in the wrx-lead mail) |
+| R10 | Queue entries re-admitted after a host restart | NOT VERIFIED, wrx-lead | The trainer does not start itself. Whether the WRX queue or Windows autostart relaunches unfinished entries is wrx-lead's; asked in the mail |
+| R11 | A receipt the owner can see | PARTLY | `<save-dir>\PAUSED` (step, tokens, time), `progress.json`, the `[ckpt]` line with bytes and save_seconds. The Lead's owner line (plain words) reports "paused at step N at HH:MM, resume = relaunch" |
+| R12 | Windows host shutdown triggers a save | UNVERIFIED | SIGBREAK is registered when `--pause-file` is set; whether Windows delivers it during a shutdown, and for how long, is untested on the WRX host. The cadence save bounds the loss for any unclean stop (it is the SIGKILL case, tested) |
+
+Trial launch convention (HYPOTHESIS until wrx-lead and t64-training accept it): every trial command carries `--pause-file E:\Tensor64\runs\PAUSE_ALL` (one host-wide file), `--ckpt-every-minutes 15`, `--latest-generations 2`, and never `--no-resume`. Pause everything = create the file, wait for each `<save-dir>\PAUSED` or a zero exit, restart the PC, delete the file, relaunch each trial's identical command. The 15-minute cadence is a default pending the logged save_seconds; a trial that cannot afford it names its own.
+
+### Findings
+
+- **F1 (found and fixed today): a paused KD run could not resume.** The KD cache is indexed by draw number, and the trainer counted draws from the step THIS process started, so a run resumed at step s asked for cache entry 0 while the sampler was at entry s times accumulation. The hash check made it fail closed ("KD cache replay mismatch at micro-batch 0"), so no silent misalignment, but a pause during any KD trial would have killed it. MEASURED-CPU: `test_train_t64cs_kd_resume_v1.py` failed before the change (log `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/drill/kd_resume_before_fix.log`) and passes after. Fix, commit ae349a1b: the draw index counts from the cache's recorded start step (`record_meta.start_step`); a fresh run is unchanged; a cache without record metadata keeps the old meaning; a cache recorded after the run's start step is refused. This changes the trainer revision: if the v3 pre-registration pins 4aae878c, t64-training picks the new pin.
+- **F2 (open, not needed for flat-depth KD or CE arms): Python `random` state is not in the checkpoint.** An elastic-depth or looped-training arm (`train_loops_min`, `loops_train_range`) would replay its loop-count draws from the start after a resume. Fix recipe: add `random.getstate()` to the payload and restore it next to the torch RNG. Do this before pausing any such arm.
+- **F3 (info): the old 10-24 owner rule still holds.** Distributed runs do not support pause; every planned trial is single-GPU.
+
+## 4. Kill-and-resume drill, CPU (MEASURED-CPU, Mac, 2026-10-25 09:37-09:40 PDT)
+
+Setup: the tiny test model used by the existing trainer tests (one layer, width 16, 2,000 steps, batch 1, sequence 8), `--ckpt-every-minutes 1e-9` so a checkpoint is written every step, two generations kept. Scratch on NVM (`/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/drill`). Tolerance declared in the test file before the run: EXACT equality on CPU (every logged loss and every final weight tensor).
+
+| Drill | Result |
+|---|---|
+| Hard kill: SIGKILL after 35 logged steps, relaunch the same command | resumed from checkpoint step 35 of 2,000; every logged loss from the killed and resumed processes equals the uninterrupted run; all final weight tensors bit-equal (`test_train_t64cs_kill_continuation_v1.py`, 2 runs, 8.2 s and 8.6 s; log `kill_drill_run1.log`) |
+| Graceful pause: pause file, PAUSED marker, exit 0, remove file, relaunch | losses and final weights equal the uninterrupted run (existing `test_pause_then_resume_matches_uninterrupted`); SIGTERM saves, pauses and resumes (existing `test_sigterm_saves_pauses_and_resumes`) |
+| Torn writes | corrupt `latest.pt` falls back to the previous generation; a complete `.tmp` is used; both unreadable refuses to restart from step 0; a corrupt latest is never rotated over a good previous one (existing tests) |
+| KD run paused and resumed (synthetic top-2 teacher targets from the trainer's own window record) | before the fix: fails closed at micro-batch 0; after the fix: losses, KD terms and final weights equal the uninterrupted KD run (`test_train_t64cs_kd_resume_v1.py`) |
+| Whole trainer suite after the change | 36 passed, 2 skipped (both need CUDA) in 17.5 s (`trainer_tests_all_after_fix.log`) |
+
+What the CPU drill does NOT show: GPU determinism (exact equality is not expected on a GPU), a real Windows reboot, SIGBREAK delivery at shutdown, the cache assemble step, or elastic-depth arms.
+
+## 5. GPU drill (to be admitted by wrx-lead), tolerance declared before it runs
+
+Three runs of about 200 steps of the smallest planned arm on one free GPU, same seed and data: U1 and U2 uninterrupted, P paused at about step 100 by creating the pause file and relaunched with the identical command. PASS when, at every step after the resume, |loss(P) minus loss(U1)| is no larger than |loss(U2) minus loss(U1)| (so exact equality is required if U1 and U2 are identical), the final validation number of P lies inside the U1-U2 spread, and PAUSED is written with exit 0. The report also gives save_seconds and checkpoint bytes from the `[ckpt]` line and whether SIGBREAK produced a save on the host. A failure is recorded as a failure; the trial command then names a shorter cadence or the cause is fixed first.
+
+## 6. Mail and receipts
+
+Mail bodies as sent (scratch copies `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/mail/`): see section 7 once filled.
+
+## 7. Receipts
+
+(filled after sending)
+
+## 8. Open items and questions for the owner (defaults stated, none blocks)
+
+1. The 15-minute checkpoint cadence and the host-wide pause-file path are my defaults; wrx-lead and t64-training can change them.
+2. Nemotron cannot be scored on the GPU as staged (677 MiB free against the 1.5 GiB gate in t64-training's fit check) and LFM2.5 and OLMo-Hybrid files are absent on WRX; the owner decision "download and stage them" is needed before they join the teacher comparison. Default: compare Qwen3.5-35B and Gemma 4 first.
+3. The calibration ladder and CE control seeds use GPU time through wrx-lead; no cloud spend is requested.
