@@ -17,6 +17,9 @@ Do, in order:
 4. Recommend one option, the quality test that would falsify it, and what changes in the cached KV (rotated or unrotated keys).
 Done when: report of at least 2,500 words with the cost table.
 
+## Latest evidence (added 2026-10-25 01:3x AM PDT, after this task was drafted; read before the steps above and use it)
+- Production KV semantics (audited; 2026-10-24_fast_pi_per_pack_check_integration_design_v1.md finding 1, restated in the geometry rows of 2026-10-25_chatgpt_queue_c_disposition_v1.md): the looped decoder computes Wk and Wv only in the first loop of a pack, so the cached K/V exist once per UNIQUE block, while queries are recomputed in every loop. For step 4, say whether the rotation is applied to a key once at write time (at the token's position, the same for every loop) or at read time per loop, and show that a looped arm never rotates a cached key twice. Size any rotated-key cache or table per unique block, not per application (ANALYTIC; experiments/geometry_compute_bound_v1/geometry_matched_compute.py).
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.

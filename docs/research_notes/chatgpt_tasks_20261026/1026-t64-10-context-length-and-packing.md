@@ -17,6 +17,9 @@ Do, in order:
 4. Say how the choice interacts with soft-label caching (cache records are per position).
 Done when: report of at least 2,500 words with the recommendation table.
 
+## Latest evidence (added 2026-10-25 01:1x AM PDT, after this task was drafted; read before the steps above and use it)
+- Bytes per context differ by vocabulary on the audit corpus (ANALYTIC, prereg Errata 1 item 3 of 2026-10-24_q16_trial_prereg_freeze_packet_v1.md): 256 tokens cover about 1,017 bytes at frozen 8K and 1,096 bytes at 16K, so any context-length or packing comparison across vocabularies must say whether it holds tokens or bytes fixed. A shared-byte scorer exists (experiments/teacher_transfer_v1/shared_byte_bpb.py) that holds bytes fixed with explicit resets; its byte budget is still unchosen. Use it to state what your packing proposal does to the 8K-vs-16K comparison.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.

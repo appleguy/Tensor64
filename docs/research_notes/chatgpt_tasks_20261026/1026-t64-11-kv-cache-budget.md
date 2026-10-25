@@ -18,6 +18,9 @@ Do, in order:
 5. Recommend one pattern plus one precision per candidate context, with the quality-risk hypothesis that a student trial would test.
 Done when: report of at least 3,000 words with the budget table.
 
+## Latest evidence (added 2026-10-25 01:3x AM PDT, after this task was drafted; read before the steps above and use it)
+- Production KV semantics (audited, 2026-10-24_fast_pi_per_pack_check_integration_design_v1.md finding 1): the looped decoder computes Wk and Wv only in the first loop of a pack, so the cache is per UNIQUE block, not per application. For the 512-wide 8Q:2KV shape with 10 unique blocks at 256 context that is 640 KiB INT8, not 1,280 KiB; an 11-block 1,152-FFN variant is 704 KiB, an unshared 20-block variant 1,280 KiB, an 8Q:1KV 10-block variant 320 KiB (ANALYTIC, experiments/geometry_compute_bound_v1/geometry_matched_compute.py). Budget against these, say which arms may share K/V across passes and what that does to quality, and do not mix the two bases.
+
 ## Rules for this task
 - Labels on every number: PHYS (physical N64 console), EMU (Ares), SIM-TICK (event simulator), ANALYTIC (arithmetic from stated constants), EXTERNAL (cited source with URL and access date), SYNTHETIC/TOY (made-up data), HYPOTHESIS. No latency from an LLM estimate: ms/token comes from a measurement or the simulator, never from you.
 - No GPU, no cloud, no WRX ssh, no SC64 console access. KD stage 2 and the Nemotron smoke test are paused by the owner: design and CPU analysis only, do not launch them. The Sum simulator (older analytical stage-sum) is frozen: do not edit it. Do not read or copy anything under /Volumes/NVM/Tensor64-Private except a path this task names (read-only). Do not edit any file that is named in a frozen prediction or freeze packet.
