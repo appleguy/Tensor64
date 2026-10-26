@@ -311,3 +311,23 @@ the existing S0 procedural score; it is at
 Both WAVs have 32,000-Hz stereo output and matching renderer settings. Ratings
 have not been collected, so the prototype stays separate from the S0 physical
 baseline until listener feedback is available.
+
+## 9. Product interaction prototype — 2026-10-26
+
+Product exploration now covers seven interaction directions in
+[PRODUCT_DIRECTIONS.md](PRODUCT_DIRECTIONS.md). The first playable slice is
+[Eight-note Jam](ux_demo/README.md): edit a short motif with clicks or the
+keyboard, choose a scene, generate three alternate continuations, audition
+them through a chip-style WebAudio synth, and keep a branch. The browser runs
+the exported EventGRU64 locally; no server is needed. Scene presets currently
+change tempo and sampling temperature, and the optional C-major lock is a
+post-generation filter rather than learned musical conditioning.
+
+A fresh 95,124-parameter EventGRU64 pilot trained on CPU for 192 updates using
+32 training songs, with 16 songs held for validation. Validation NLL was
+1.2215 nats/target (perplexity 3.39) across 9,024 targets; this is an early
+modeling metric, not evidence of listener preference. The local browser loaded
+the private export, generated three 96-frame continuations from the example
+seed, and played one through the synthesized audio path. Checkpoint, export,
+and training audio remain in the private work area; human ratings and a more
+expressive learned conditioning model remain future work.

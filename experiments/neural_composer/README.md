@@ -16,6 +16,12 @@ rights not established.
 The dated receipts below are historical experiment snapshots. For the latest
 status and ordered development plan, use the consolidated report above.
 
+For product and interaction exploration, see
+[PRODUCT_DIRECTIONS.md](PRODUCT_DIRECTIONS.md) and the local playable
+[Eight-note Jam prototype](ux_demo/README.md). The browser prototype accepts an
+eight-note motif and runs a small private GRU locally to make three chip-synth
+continuations.
+
 ## Why this format?
 
 NES-MDB (Donahue, Mao & McAuley, ISMIR 2018) publishes 5,278 songs in
