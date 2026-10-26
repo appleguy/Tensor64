@@ -372,6 +372,18 @@ def predict_one(user,index,inputs):
           "unique_parameters":number(geo["unique_params"]+table["engram_parameters"],analytic,source+" + Engram rows"),
           "active_parameters_per_token":number(geo["active_params"]+table["SD_reads_per_token"]*table["dhead"],analytic,"trunk active + fetched Engram vectors"),
         }
+        if not moe:
+            from .cache_sim import simulate_ffn_alignment_sweep
+            result["ffn_cache_simulation"]={
+              "profile":simulate_ffn_alignment_sweep(c["ffn"]),
+              "timing_model_use":"diagnostic only; cache event counts do not change Tick CPU or wall-time predictions",
+              "evidence":"SIM static VR4300 D-cache address simulation; raw-buffer alignment swept at 16-byte phases",
+              "instruction_cache":{
+                "status":"not simulated by Tick",
+                "reason":"Tick has no compiled ELF or dynamic PC/hot-line sequence input; the existing ELF audit reports static function footprints, not per-stage instruction refills",
+                "evidence":"separate MEASURED-PHYS code-layout probes establish that I-cache placement can move stage time; those values are not transferable to this ROM shape",
+              },
+            }
     if problems:
         result["status"]="REFUSED"
         result["issues"]=problems
