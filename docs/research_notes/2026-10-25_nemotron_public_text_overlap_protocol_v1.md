@@ -61,7 +61,7 @@ Pilot P0, three objects (one each from high, medium, low `actual`, about 1.1 GB 
 - C4 negative by construction: the 500 + 93 recent encyclopedic documents (dated 2026-09-15 or later); expected near 0 flags; whatever is flagged is inspected and sets the boilerplate floor for the other domains (Wikipedia biographies share template phrases).
 - Measured at the pilot and recorded before the go decision: network MB/s (one connection and 8 in parallel), zstd decode MB/s, scan MB/s of both passes with and without the training windows in the query side, peak memory, and whether the three keys exist. Stop rule: if measured network is below 50 MB/s or the scan below 80 MB/s per pass, the projected total exceeds 6 days; stop and ask instead of running.
 
-### 5a. Pilot declaration (written 2026-10-25 21:3x PDT, after the owner's "Yes, pilot only" and before any object byte was read)
+### 5a. Pilot declaration (written 2026-10-25 21:24 PDT (commit 1acb2e60), after the owner's "Yes, pilot only" and before any object byte was read)
 
 Only choices the text above leaves open are fixed here; no rule of section 4 changes.
 - Objects (rule: the third HEAD-sampled object of each `actual` partition in `nemocc_head.tsv`): high `CC-MAIN-2021-43-part-00026`, medium `CC-MAIN-2021-04-part-00054`, low `CC-MAIN-2020-29-part-00022`, each `data.commoncrawl.org/contrib/Nemotron/Nemotron-CC/data-jsonl/quality=<q>/kind=actual/kind2=actual/<name>.jsonl.zstd` (sizes 358,480,512, 379,857,418 and 383,541,709 B from the HEAD sample, 1.12 GB in all). Nothing else is read from the bucket.
