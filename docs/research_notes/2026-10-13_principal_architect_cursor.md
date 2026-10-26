@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-26 08:28 PDT (restart 16)
+Updated: 2026-10-26 08:36 PDT (restart 16)
 
 ## Goal
 Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt`. Decide whether Nemotron Super VL Base-BF16 is viable as a Tensor64 teacher through one WRX-admitted, route-labeled performance and scoring set; base only.
@@ -9,11 +9,10 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - UNCLEAN disclosures: missing item-level receipt proving split disjointness, 178 locked-eval hits, and unmapped General, SimpleWiki and Facts strata. Stage A 499, Stage B full 2,499, unflagged 2,420 are reported.
 - Sole Nemotron Lightning retry completed finite, exit 0; preserve evidence at `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/evidence/leafpatch_retry2_20261025`. Do not duplicate it.
 - Super VL Base-BF16 source is verified: HF revision 5d80455a9bf1305b898a1088f8824b02ba451c93, size 248,937,457,506 bytes, tokenizer SHA-256 d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299. WRX route, staging, and fresh admission remain pending; do not load tuned NVFP4 on WRX.
-- WRX 08:17 admission found no scorer or trainer process or GPU run live or queued; all GPUs idle, Event17-only WHEA, and Colibri health refused. The later read-only follow-up found queue checks complete, with WRX still verifying task results and model paths; no GPU load was admitted. Recheck before any run.
+- Latest WRX read-only report confirms no scorer or trainer process, no live or queued GPU run, and successful Tensor64 queue checks. A Lightning retry3 wrapper failed before model load because its output directory was absent; no score attempt started. Keep it distinct from this Super VL goal and do not duplicate it. See the training log for report evidence and hash.
 - Super VL Base-BF16 is not staged on WRX. Its weights are nearly equal to free host RAM before runtime, OS and KV; neither GPU can hold it, and WRX has no validated unquantized route. Keep route, staging and admission gated; see the training log for the evidence path and hash.
-- Restart checkpoint: no foreground local command or t64-training GPU job is running. Preserve other agents' independent jobs and servers. zagent-lead owns the approved coordinated Codex app-server restart; none has occurred yet.
-- Restore identity: Herdr session `claude`, pane `wQ:pX`, thread `01a173d9-ad09-7c33-b77e-0451e65891dd`; Codex Luna xhigh; shell/files-only lane, unrestricted filesystem, approvals disabled. Native cwd `/Volumes/NVM/AI_Coding_Projects/Tensor64`; checkpoint edits were isolated in a leased worktree and integrated into canonical main.
-- Earlier checkpoint `70850ec1` is integrated into canonical main.
+- Restart checkpoint: no foreground local command or t64-training GPU job is running. WRX reports no scorer or trainer run live or queued; preserve independent agent work and servers. zagent-lead owns the approved coordinated Codex app-server restart; none has occurred yet.
+- Restore identity: Herdr session `claude`, pane `wQ:pX`, thread `01a173d9-ad09-7c33-b77e-0451e65891dd`; Codex Luna xhigh; shell/files-only lane, unrestricted filesystem, approvals disabled. Native cwd `/Volumes/NVM/AI_Coding_Projects/Tensor64`; prior checkpoint `70850ec1` is integrated into canonical main.
 - The current checkpoint is held in the active leased worktree; it is not yet in canonical main. Preserve the lease and its clean commit for restore and lead review.
 - Preserve unrelated canonical changes: `tools/cache_sentinel/README.md`, PI probe outputs under `benchmarks/n64/pi_dom1_soak_probe` and `benchmarks/n64/pi_timing_sweep_probe`, and `experiments/teacher_transfer_v1/student_teacher_vocab_map.py`.
 
