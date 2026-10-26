@@ -105,13 +105,29 @@ def scale_dense_calibration(cal,g,r,f,rate):
     return replace(base,program=program,rsp_ticks=rsp,pi_ticks=pi,
                    initial_pi_residual_ticks=warm)
 
-def run_dense(g,r,f,rate,case, calibration=None, transform=None):
+def run_dense(g,r,f,rate,case, calibration=None, transform=None,
+              apply_cpu_stage_residual_fit=False):
     if case not in ("p5_steady","p5_sd8_hold_steady"):
         raise ValueError(case)
     cal=calibration or calibrate(case,capture_root=BROOT,sessions=BSESSIONS)
     derived=scale_dense_calibration(cal,g,r,f,rate)
     if rate!=1.0:derived=scaled(derived,rate)
     if transform is not None:derived=transform(derived)  # opt-in what-if (vocab_whatif); None keeps every frozen path exact
+    stage_fit=None
+    if apply_cpu_stage_residual_fit:
+        if (g,r)!=(5,2) or rate!=1.0 or case!="p5_steady" or transform is not None:
+            raise ValueError("exclusive CPU-stage residual fit is only for g5l2 p5_steady at rate 1")
+        from .stage_residual_fit import (
+            apply_stage_residual_fit,
+            predict_stage_residuals,
+            training_nonstage_mean_ms,
+        )
+        program,stage_fit=apply_stage_residual_fit(derived.program,f)
+        derived=replace(derived,program=program)
+        stage_fit["training_nonstage_cpu_busy_residual_mean_ms"] = training_nonstage_mean_ms()
+        stage_fit["projected_cpu_busy_residual_vs_unadjusted_tick_ms"]=(
+            sum(predict_stage_residuals(f).values())+training_nonstage_mean_ms()
+        )
     model=TokenSim(derived,"none" if case=="p5_steady" else "hold",
                    stage_check=False,groups=g,loops=r)
     prediction=model.run()
@@ -122,7 +138,7 @@ def run_dense(g,r,f,rate,case, calibration=None, transform=None):
         busy=sum(max(0,min(t,b)-max(s,a))
                  for k,s,t,_ in prediction.operation_spans if k==label)/span
         kind_ms[label]=ms(busy)
-    return {
+    result = {
      "wall_ms":prediction.ms(),
      "PI_busy_ms":kind_ms["pi"],
      "PI_idle_ms":prediction.ms()-kind_ms["pi"],
@@ -134,6 +150,10 @@ def run_dense(g,r,f,rate,case, calibration=None, transform=None):
                  key=lambda k:{"PI":kind_ms["pi"],"RSP":kind_ms["rsp"],"CPU":kind_ms["cpu"]}[k]),
      "duration_evidence":"SIM CPU geometry hypothesis + console RSP F1344 medians (ares GEMV factor 1.03502 validated for width classes, applied only once) + builder exact byte geometry"
     }
+    if stage_fit is not None:
+        result["cpu_stage_residual_fit"] = stage_fit
+        result["duration_evidence"] += "; optional measured exclusive CPU-stage residual fit (g5l2 p5_steady only; separate non-stage CPU-busy residual retained)"
+    return result
 
 def regress_all_frozen():
     """Do not rewrite any immutable JSON. Read only calibration and frozen files."""
