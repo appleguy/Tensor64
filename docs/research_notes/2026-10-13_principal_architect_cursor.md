@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 21:25 PDT (restart 4)
+Updated: 2026-10-25 21:26 PDT (restart 4)
 
 ## Goal
 Active goal: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
@@ -16,7 +16,7 @@ Complete the owner-authorized single shared Nemotron Lightning teacher-scoring r
 - Keep Qwen and Nemotron eligible and do not freeze a shortlist. Gemma remains eligible but unscored pending verified GGUF lineage to HF base 24548b62 or owner direction.
 - Training, cloud spend, other GPU work, the pause drill, trainer comparison and single-flag screen remain outside this scoring-only authorization. No BIOS, clocks, voltage, power or reboot changes.
 - Goal replacement is scheduled for the correct t64-training pane; verify with zd goal status t64-training after the pane becomes idle.
-- Git: leased branch t64-training-nemotron-score at HEAD 6f525c2 (origin main at worktree creation); current changes are limited to this lane's docs. Canonical main has concurrent unrelated dirt; leave it untouched.
+- Git: documentation checkpoint was cherry-picked to canonical main as `da93f74`; canonical still has unrelated dirty paths, which remain untouched. The clean task lease is being retired after this cursor refresh; create a fresh lease for any follow-on repository edit.
 
 ## Open items
 | id | requirement or task | owner | state | next action / trigger |
