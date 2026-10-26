@@ -35,3 +35,9 @@
 /n64-reference/acquisition/private/
 /Tensor64-Private/
 experiments/t64_quality/go/decontam/decontam
+
+# Probe build outputs and ROMs stay out of Git (archived under /Volumes/NVM/AI_Agent_Research/research/repository-hygiene/tensor64-cleanup/artifacts, 2026-10-26)
+/benchmarks/n64/pi_dom1_soak_probe/build_*/
+/benchmarks/n64/pi_dom1_soak_probe/*.z64
+/benchmarks/n64/pi_timing_sweep_probe/build_*/
+/benchmarks/n64/pi_timing_sweep_probe/*.z64
