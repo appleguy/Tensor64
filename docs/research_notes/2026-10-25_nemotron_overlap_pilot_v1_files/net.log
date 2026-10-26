@@ -1,0 +1,23 @@
+start 2026-10-25 21:25:22 PDT
+== high one connection, 358480512 bytes
+high conn=1 bytes=358480512 time=6.922555s speed=51784422 B/s http=2
+== medium 8 range connections, 379857418 bytes
+medium part3 range=142446534-189928711 bytes=47482178 time=1.477085s speed=32145867 B/s
+medium part6 range=284893068-332375245 bytes=47482178 time=2.695954s speed=17612384 B/s
+medium part5 range=237410890-284893067 bytes=47482178 time=2.727531s speed=17408483 B/s
+medium part1 range=47482178-94964355 bytes=47482178 time=2.805051s speed=16927384 B/s
+medium part7 range=332375246-379857417 bytes=47482172 time=2.863307s speed=16582983 B/s
+medium part0 range=0-47482177 bytes=47482178 time=3.018382s speed=15731003 B/s
+medium part4 range=189928712-237410889 bytes=47482178 time=3.086887s speed=15381897 B/s
+medium part2 range=94964356-142446533 bytes=47482178 time=3.450361s speed=13761510 B/s
+./net_probe.sh:23: division by zero
+medium: parts concatenated; script clock failed (EPOCHREALTIME needs zmodload zsh/datetime); wall estimated by the longest part's own curl timer 3.450361 s => 379857418/3.450361 = 110.0 MB/s aggregate (lower bound on wall, so upper bound on rate)
+== low one connection, 383541709 bytes
+low conn=1 bytes=383541709 time=3.373176s speed=113703438 B/s http=2
+total 2229504
+-rw-r--r--  1 tech  staff  358480512 Oct 25 21:25 high.jsonl.zstd
+-rw-r--r--  1 tech  staff  383541709 Oct 25 21:25 low.jsonl.zstd
+-rw-r--r--  1 tech  staff  379857418 Oct 25 21:25 medium.jsonl.zstd
+high zstd -t ok
+medium zstd -t ok
+low zstd -t ok

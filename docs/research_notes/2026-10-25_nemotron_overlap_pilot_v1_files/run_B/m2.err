@@ -1,0 +1,22 @@
+input docs 222308, distinct 8-word shingles 143096430, ref files 3
+done c1_00.jsonl local hits 290658
+done c1_01.jsonl local hits 55248
+done c1_02.jsonl local hits 116940
+      101.83 real       193.55 user         5.98 sys
+         26064322560  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1593163  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                 712  messages received
+               11529  signals received
+                5283  voluntary context switches
+              115562  involuntary context switches
+       1009025024738  instructions retired
+        656908325567  cycles elapsed
+         26074614528  peak memory footprint

@@ -70,6 +70,10 @@ Only choices the text above leaves open are fixed here; no rule of section 4 cha
 - Pass rule: C1 20 of 20, C2a 5 of 5, C2b 5 of 5 inside the band, C3 20 of 20; any failure stops the pilot with no go recommendation. A C4 flag is inspected and reported, not a stop.
 - Rate protocol: network = object high with one connection, object medium with 8 range connections, object low with one connection (MB/s from curl's own byte counter and wall clock; the stop rule is applied to the best of them); decode = `zstd -dc` to /dev/null per object; scan = both passes concurrently at 3 workers each under `nice -n 10` (6 busy threads, the promise made to mac-lead), query side without and then with the 219,260 training windows, decoded MB/s and `/usr/bin/time -l` peak resident set; per-worker rate is reported so the 12-worker figure is an ESTIMATE, not a measurement. Keys checked on every row of the three objects. A 64 MB range of the high object is also read through the real `curl | zstd -dc | pipe` path to test the feeder over https.
 
+### 5b. Pilot result (run 2026-10-25 21:25 to 21:43 PDT; evidence `2026-10-25_nemotron_overlap_pilot_v1_files/`, numbers in section 10)
+
+All controls passed as declared in 5a, so the pipeline (feeder, ledger mapping, both passes) is not wrong: C1 20 of 20 flagged, every first reference equal to the source object and row; C2a 5 of 5 at 100%; C2b 5 of 5 inside the band (8-word share 0.490 to 0.495); C3 20 of 20 at zero shared windows in both passes; C4 0 of 593 flagged by M1 and 0 by the 50% rule of M2. The stop rule did not fire. No go decision for the 7.95 TB read is taken here: it needs the owner's separate yes.
+
 ## 6. What a hit proves, what a miss proves
 
 A hit (M1 or M2 flag):
@@ -112,4 +116,44 @@ P0 pilot and controls, record numbers here; owner go on N1; N1 run, sidecar, han
 
 ## 10. Results
 
-None yet. This section is empty on purpose.
+### 10.1 Pilot P0 (2026-10-25 21:25 to 21:43 PDT; three objects, 1,121,879,639 B compressed, 2,957,198,555 B decoded, 889,679 rows; evidence `2026-10-25_nemotron_overlap_pilot_v1_files/`, scratch `AI_Agent_Runtime/tmp/t64-codesign/overlap_pilot/`)
+
+Labels as in the header. Everything in the three tables is MEASURED on this Mac; the scan used local copies read through the real feeder (`curl file://` then `zstd -dc` then named pipe), the https path was tested separately on a 64 MiB range.
+
+Network (curl, `data.commoncrawl.org`, HTTP/2, no account):
+
+| probe | bytes | seconds | MB/s |
+|---|---|---|---|
+| high, one connection | 358,480,512 | 6.923 | 51.8 |
+| low, one connection | 383,541,709 | 3.373 | 113.7 |
+| medium, 8 range connections | 379,857,418 | 3.450 or more (the longest part's own curl timer; the script clock failed, parts 1.48 to 3.45 s) | 110 or less |
+| high, first 64 MiB through the feeder (`curl`, `zstd -dc`, pipe) | 67,108,864 | 0.687 | 97.7 |
+
+Two one-connection reads of similar size seconds apart differ 2.2 times, and 8 connections gave no more than one fast connection, so a sustained rate over a day is UNKNOWN; the stop rule (50 MB/s) is met by the best and by the worst probe.
+
+Decode: `zstd -dc` of the three objects took 1.00, 1.04 and 1.03 s (0.95 to 0.98 GB/s decoded, one thread); decoded/compressed 2.64. Every row of all three objects has `text`, `language`, `warc_record_id` and `url` (rows 272,807 high, 231,458 medium, 385,414 low; the feeder ledger line counts equal an independent `wc -l`).
+
+Scan (both passes at once, `contain -w 3` each under `nice -n 10`, 6 busy threads; scan rate = decoded bytes / longest object time in the ledger):
+
+| query side | documents | distinct 13-word / 8-word windows | scan s | MB/s per pass | per pipe | contain wall (13 / 8) | peak resident (13 / 8) |
+|---|---|---|---|---|---|---|---|
+| A: Stage B + Stage A + controls | 3,048 | 1,823,789 / 1,832,712 | 21.5 | 137.5 | 46.4 to 47.0 | 22.5 / 22.2 s | 0.35 / 0.36 GiB |
+| B: A plus the 219,260 training windows | 222,308 | 142,540,396 / 143,096,430 | 27.9 | 106.1 | 35.8 to 36.4 | 101.3 / 101.8 s (query load about 73 s) | 24.4 / 24.3 GiB |
+
+The memory ESTIMATE of section 4 was right without the training windows (below 1 GiB) and wrong with them: 6 to 10 GiB was too low by 2.4 to 4 times; two passes need about 49 GiB. The stop rule (80 MB/s per pass) is met by both rows.
+
+Controls (declared in 5a; `analysis_A.txt`): C1 20 of 20 flagged, matched equals distinct windows for all 20, the first reference is the source object and row in all 20 (for one row the best location holds 806 of 813 windows, the other 7 sit in another row); C2a 5 of 5 at 100% in both passes (flagged by M1 too); C2b 8-word share 0.490 to 0.495 (13-word 0.483 to 0.492); C3 0 shared windows in both passes for all 20; C4: 0 of 500 and 0 of 93 flagged by M1, 0 of 593 at a 50% share in M2. The 8-word "at least one window" share of the recent encyclopedic documents is 149 of 500 and 30 of 93 (about 30%), so that cut point measures common phrases, not overlap (the boilerplate floor for any one-window count is about 30% against three files); only the 50% cut is used as a flag.
+
+Real sets against these three files, DESCRIPTIVE ONLY (not results): M1 flags Stage B books 1, question-and-answer 1, web-edu 1, science 0, recent encyclopedic 0; Stage A 0 in all five domains; M2 at 50% or more: 0 in all ten. The three Stage B hits (132 of 790, 81 of 896 and 88 of 772 windows) point to pages with other addresses (a study-help question page, an astrology blog and an herbal-treatment page), so a copy of the text under another URL is detected as designed; they were compared by address only, not read in full.
+
+### 10.2 Projection for the full read (ESTIMATE, from the pilot rates; replaces the section 7 estimate columns only after the owner's go)
+
+- Decoded volume: 7.95 TB (itself an ESTIMATE from 20 HEAD sizes) times 2.64 = about 21.0 TB (section 7 assumed 17.6 to 19.8 TB; the ratio comes from one object per tier).
+- Scan-bound at the current cap (3 workers per pass): 42.4 h without the training windows, 55.0 h with them; at 6 workers per pass about 21 h and 28 h.
+- Network-bound floor: 7.95 TB at 110 MB/s is 20.1 h (at 52 MB/s 42.5 h). The compressed input the scan consumes is 17.4 MB/s per worker, so about 6 workers per pass already ask for the measured ceiling and 12 would only help if parallel connections really add rate, which the pilot could not show.
+- So N1 takes roughly 20 to 55 hours (about 1 to 2.3 days), inside the 6-day stop rule; the cheapest honest first step is 3 workers per pass, query side without the training windows.
+- Not measured: a sustained https run over many objects, retries (the feeder has none: a failed object ends its pipe and is recorded in the ledger, so a full run needs an object-level retry before it starts), N2 parquet decoding, the Q16 scored set (1,024 documents) on the query side (not yet extracted), the benchmark-item add-on of rule 3 (stays off).
+
+### 10.3 What waits for the owner
+
+N1 (7.95 TB inbound, nothing stored, CPU and network only, up to about 55 h at 3 workers per pass) needs the separate yes of A2; whether the 219,260 training windows ride the same stream (adds about 49 GiB for two passes) is a choice for that yes; N2 needs the owner's own Hugging Face account action (A1, not done; this Mac has no login and the form needs Company and Institutional Email values I do not have).

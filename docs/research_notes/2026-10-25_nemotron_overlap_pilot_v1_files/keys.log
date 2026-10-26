@@ -1,0 +1,6 @@
+== high first-row keys: ["text","language","warc_record_id","url"]
+== medium first-row keys: ["text","language","warc_record_id","url"]
+== low first-row keys: ["text","language","warc_record_id","url"]
+high lines=  272807 rows_starting_with_text_key=272807 url=272807 warc_record_id=272807
+low lines=  385414 rows_starting_with_text_key=385414 url=385414 warc_record_id=385414
+medium lines=  231458 rows_starting_with_text_key=231458 url=231458 warc_record_id=231458

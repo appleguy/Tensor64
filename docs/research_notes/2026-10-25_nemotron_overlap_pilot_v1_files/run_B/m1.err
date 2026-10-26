@@ -1,0 +1,22 @@
+input docs 222308, distinct 13-word shingles 142540396, ref files 3
+done c0_00.jsonl local hits 142772
+done c0_01.jsonl local hits 14415
+done c0_02.jsonl local hits 37661
+      101.26 real       186.43 user         6.03 sys
+         26169147392  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1599522  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                 734  messages received
+               11472  signals received
+                5356  voluntary context switches
+              102344  involuntary context switches
+        987001530114  instructions retired
+        634971791066  cycles elapsed
+         26179505016  peak memory footprint

@@ -1,0 +1,71 @@
+== C1 positive, 13-word pass (need matched >= 80 for all 20; first_ref should equal the source object:line)
+c1_00_high_L2     765   765   high.jsonl.zstd:2     (rows  765)
+c1_01_high_L4     385   385   high.jsonl.zstd:4     (rows  385)
+c1_02_high_L8     565   565   high.jsonl.zstd:8     (rows  565)
+c1_03_high_L9     454   454   high.jsonl.zstd:9     (rows  454)
+c1_04_high_L10    813   813   high.jsonl.zstd:10    (rows  813)
+c1_05_high_L14    1488  1488  high.jsonl.zstd:14    (rows  1488)
+c1_06_high_L19    854   854   high.jsonl.zstd:19    (rows  854)
+c1_07_medium_L2   488   488   medium.jsonl.zstd:2   (rows  488)
+c1_08_medium_L3   934   934   medium.jsonl.zstd:3   (rows  934)
+c1_09_medium_L4   390   390   medium.jsonl.zstd:4   (rows  390)
+c1_10_medium_L5   538   538   medium.jsonl.zstd:5   (rows  538)
+c1_11_medium_L8   652   652   medium.jsonl.zstd:8   (rows  652)
+c1_12_medium_L13  809   809   medium.jsonl.zstd:13  (rows  809)
+c1_13_medium_L14  366   366   medium.jsonl.zstd:14  (rows  366)
+c1_14_low_L3      762   762   low.jsonl.zstd:3      (rows  762)
+c1_15_low_L4      934   934   low.jsonl.zstd:4      (rows  934)
+c1_16_low_L7      813   813   low.jsonl.zstd:7      (rows  806)
+c1_17_low_L8      844   844   low.jsonl.zstd:8      (rows  844)
+c1_18_low_L9      439   439   low.jsonl.zstd:9      (rows  439)
+c1_19_low_L10     708   708   low.jsonl.zstd:10     (rows  708)
+== C2a first half only: 8-word pass (need frac >= 0.99) and 13-word pass matched
+c2a_00_high_L2   381  381  1
+c2a_01_high_L4   191  191  1
+c2a_02_high_L8   281  281  1
+c2a_03_high_L9   226  226  1
+c2a_04_high_L10  405  405  1
+c2a_00_high_L2   376  376  1  M1  flag
+c2a_01_high_L4   186  186  1  M1  flag
+c2a_02_high_L8   276  276  1  M1  flag
+c2a_03_high_L9   221  221  1  M1  flag
+c2a_04_high_L10  400  400  1  M1  flag
+== C2b first half real, second half shuffled: 8-word frac (band 0.40 to 0.55) and 13-word frac
+c2b_00_high_L2   770  381  0.495  765  376  0.492
+c2b_01_high_L4   390  191  0.49   385  186  0.483
+c2b_02_high_L8   570  281  0.493  565  276  0.488
+c2b_03_high_L9   459  226  0.492  454  221  0.487
+c2b_04_high_L10  818  405  0.495  813  400  0.492
+== C3 shuffled: 13-word matched (need 0) and 8-word frac (need < 0.02)
+c3_00_high_L2     0  0  0
+c3_01_high_L4     0  0  0
+c3_02_high_L8     0  0  0
+c3_03_high_L9     0  0  0
+c3_04_high_L10    0  0  0
+c3_05_high_L14    0  0  0
+c3_06_high_L19    0  0  0
+c3_07_medium_L2   0  0  0
+c3_08_medium_L3   0  0  0
+c3_09_medium_L4   0  0  0
+c3_10_medium_L5   0  0  0
+c3_11_medium_L8   0  0  0
+c3_12_medium_L13  0  0  0
+c3_13_medium_L14  0  0  0
+c3_14_low_L3      0  0  0
+c3_15_low_L4      0  0  0
+c3_16_low_L7      0  0  0
+c3_17_low_L8      0  0  0
+c3_18_low_L9      0  0  0
+c3_19_low_L10     0  0  0
+== real sets (DESCRIPTIVE ONLY): per domain docs, M1 flagged (matched>=80), M2 >=1 window, M2 frac>=0.5
+domain                      docs  M1flag  M2any  M2ge50  no13windows
+books                       500   1       122    0       0
+qa                          500   1       141    0       0
+recent_encyclopedic         500   0       149    0       0
+science                     500   0       153    0       0
+stageA_books                103   0       31     0       0
+stageA_qa                   101   0       29     0       0
+stageA_recent_encyclopedic  93    0       30     0       0
+stageA_science              100   0       38     0       0
+stageA_web-edu              102   0       36     0       0
+web-edu                     499   1       204    0       0
