@@ -154,6 +154,6 @@ Real sets against these three files, DESCRIPTIVE ONLY (not results): M1 flags St
 - So N1 takes roughly 20 to 55 hours (about 1 to 2.3 days), inside the 6-day stop rule; the cheapest honest first step is 3 workers per pass, query side without the training windows.
 - Not measured: a sustained https run over many objects, retries (the feeder has none: a failed object ends its pipe and is recorded in the ledger, so a full run needs an object-level retry before it starts), N2 parquet decoding, the Q16 scored set (1,024 documents) on the query side (not yet extracted), the benchmark-item add-on of rule 3 (stays off).
 
-### 10.3 What waits for the owner
+### 10.3 Owner decision after the pilot (2026-10-25 about 9:4x PM, selector answers, exact)
 
-N1 (7.95 TB inbound, nothing stored, CPU and network only, up to about 55 h at 3 workers per pass) needs the separate yes of A2; whether the 219,260 training windows ride the same stream (adds about 49 GiB for two passes) is a choice for that yes; N2 needs the owner's own Hugging Face account action (A1, not done; this Mac has no login and the form needs Company and Institutional Email values I do not have).
+Full read of the 7.95 TB public set (N1): "Not now". Gated Nemotron-CC-v2 and v2.1 (N2): "Skip the gated sets". So nothing more is downloaded, N2 is dropped unless the owner reopens it, and no Nemotron-side exposure flags exist: the Nemotron teacher score has no exposure split from this check. On a later yes for N1: tell mac-lead first, add an object-level retry to the feeder, extract the Q16 scored-set text (1,024 documents), run at 3 workers per pass under nice 10 (about 42 h without the training windows), then fill this section and mail t64-training the flag counts.
