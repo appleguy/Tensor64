@@ -1,27 +1,27 @@
 # Tensor64 Neural Composer: consolidated status and development roadmap
 
-**As of:** 2026-10-21 | **Lane for this update:** X (documentation and handoff)
+**As of:** 2026-10-26 | **Lane for this update:** neural-composer (fixed-point model path)
 **Source baseline:** `1dd2f35` (last Neural Composer implementation commit inspected)
 **Project location:** `experiments/neural_composer/`
 
-> **Current verdict:** A functioning, reproducible *host-side symbolic music research
-> pipeline*, an assembled **native libdragon audio ROM**, and an independently
-> Ares-verified **8×64 signed-INT8 RSP GEMV primitive**. Music-model results are
-> promising but remain teacher-forced. **No Neural Composer ROM has yet been
-> validated on the physical N64**, and the trained music GRU is not running there.
-> Ares, host CPU tests, and ROM compilation are separate evidence classes.
+> **Current verdict (2026-10-26):** The host fixed-point export meets its
+> held-out tolerance, and a composed full GRU step produces exact hidden states
+> and Q12 logits in Ares using the 8×64 signed-INT8 RSP GEMV. This establishes
+> host numerical fidelity and emulator functional behavior only. **Physical
+> N64 timing, sustained audio, and coexistence remain unmeasured.** Ares, host
+> CPU tests, and ROM compilation are separate evidence classes.
 
 ## 1. Executive snapshot
 
 | Workstream | Evidence and current outcome | Next gate |
 | --- | --- | --- |
 | NES-MDB ingestion and rights | Official MIDI archive inspected: **5,273/5,278** usable tracks; five explicit rejects, per-file hashes and original split labels retained privately. Copyright clearance **not** established. | Rights-clean training/distribution path and dataset-quality audit |
-| Symbolic score and host playback | Deterministic four-voice **T64S v1** (24 Hz, 0=rest), MIDI adapter, score validation, host 32-kHz stereo WAV renderer, round-trip C/Python tests. | Duration/expression extensions and more musically expressive sound engine |
+| Symbolic score and host playback | Deterministic four-voice **T64S v1** (24 Hz, 0=rest), MIDI adapter, score validation, host 32-kHz stereo WAV renderer, round-trip C/Python tests. A separate rights-clean phrase planner adds A/A'/B/C sections and an exact A reprise. | Blind audition before considering it for the established audio baseline |
 | Count baselines | Markov-2 and hold/change timing-plus-pitch models implemented, with matched held-out evaluation and deterministic continuation. | Fair held-out phrase/music evaluations, not only frame-level NLL |
-| Neural music model | **95,124-parameter, 2-layer GRU64** with separate Bernoulli change and conditional pitch heads, run-length features, seeded CPU-only training, checkpoints and sampling. Larger 128-song, three-seed pilot improves validation. | Longer/diverse training, multi-seed listening, export and fixed-point quantization |
+| Neural music model | **95,124-parameter, 2-layer GRU64** with separate Bernoulli change and conditional pitch heads, run-length features, seeded CPU-only training, checkpoints and sampling. Larger 128-song, three-seed pilot improves validation. Frozen fixed-point export meets held-out host tolerance. | Human listening; rights-reviewed corpus; physical realtime budget |
 | Native N64 audio | Six 229,376-byte libdragon ROM variants built: S0/S4/S8/S16/S24 CPU shape probes at RSP0, plus S0/RSP1 overlay. Four procedural voices and T64S sequencer; crash recovery wired. | **Physical S0/RSP0 audio capture and underrun test** |
-| RSP neural primitive | Real RSP vector-code **8×64 signed-INT8 GEMV**, sign-extended INT16 DMA staging. Fixed 12-byte RSPQ descriptor. **16/16 Ares guest cases, all 128 signed32 outputs exact**, repeated in two runs. | Physical timing and audio/RSP queue coexistence, then full trained-GRU numerical contract |
-| Physical-console evidence | **None for Neural Composer.** Shared Lane H owner and SC64 session policy respected. | Explicit H release, exclusive `sc64_session`, raw audio and console evidence |
+| RSP neural path | Real RSP vector-code **8×64 signed-INT8 GEMV** composed into both GRU layers and heads. Four held-out guest vectors: hidden states and 2,064 Q12 logits exact; 740 GEMV tiles; zero mismatches in Ares v148. | Physical timing and audio/RSP queue coexistence |
+| Physical-console evidence | **None for Neural Composer.** No independent audio input path was available; shared Lane H ownership and SC64 session policy respected. | Acquire independent stereo capture input and Lane H release; follow audio acceptance procedure |
 
 ## 2. Delivered software and data provenance
 
@@ -175,18 +175,11 @@ before benchmarking those voice counts.
 
 ### P2. Connect the trained model to the N64, numerically first
 
-Choose one frozen 95K checkpoint from a rights-reviewed training
-corpus; export a small, versioned, hash-pinned integer format with
-explicit voice-order, embedding, GRU gate order, bias, saturation,
-rescaling, hidden-state and sigmoid/tanh contracts. Build a host
-fixed-point oracle, then a target-side layer-by-layer numerical
-check before attempting free-running composition. Separate the
-known-good 8×64 RSP GEMV from remaining embedding, recurrent gates,
-normalization/soft nonlinearities and output-head work. Quantify
-resident-RDRAM footprint and scheduler cost on **measured physical
-hardware**, including audio priority. Prefer a bounded event queue
-with a two-bar-or-greater lookahead and deterministic fallback notes
-rather than risking audible stalls.
+The host fixed-point oracle and one-step target-side numerical check are
+complete; see section 8 and the private receipt. The remaining G5 work is
+physical characterization of resident-RDRAM footprint and scheduler cost,
+including audio priority. Prefer a bounded event queue with a two-bar-or-greater
+lookahead and deterministic fallback notes rather than risking audible stalls.
 
 ### P3. Make compositions substantially more musical
 
@@ -201,6 +194,9 @@ quality-filtered *rights-reviewed* data subsets and pre-registered
 budgets. Blind-rate paired 8-/16-bar continuations for memorable
 melody, rhythmic shape, harmony, variation and retro-game appeal.
 Do not use validation NLL as a substitute for human listening.
+The rights-clean CPU-only prototype in `phrase_planner.py` now exercises a
+small motif bank, A/A'/B/C phrase layout and A reprise; blind audition remains
+the quality gate and it does not replace the S0 fixture.
 
 ### P4. Strengthen sound design and interaction
 
@@ -233,7 +229,8 @@ archive or user-private musical derivatives by default.
 | G2: narrow INT8 RSP correctness | 16 guest cases, all 128 signed32 outputs independently exact | **Passed in Ares**, not physical timing |
 | G3: physical audio | Deterministic note sequence, 10-min no-dropout capture, independent WAV/AI evidence | **Not run** |
 | G4: physical coexistence | S4/S8/S16/S24 & RSP1 after G3; zero observed player underruns | **Not run** |
-| G5: trained 95K fixed-point N64 | Verified full neural path and audio-priority realtime budget | **Not implemented** |
+| G5a: fixed-point numerical path | Held-out host float-vs-fixed tolerance plus exact full one-step Ares guest hidden/logit outputs | **Passed on host and Ares**; not physical timing |
+| G5b: realtime deployment | Physical audio-priority runtime budget and sustained playback with trained model | **Not measured**; gated on capture path and Lane H release |
 | G6: music and distribution | Blind preference, long-form coherence, rights-cleared content | **Not demonstrated** |
 
 ## 7. Where to continue and how to verify
@@ -273,5 +270,40 @@ and raw telemetry, then park/release the console. If that passes,
 perform the ascending S4/S8/S16/S24 CPU coexistence controls.
 Keep the independently Ares-verified GEMV in its proper evidence class.
 In parallel, evaluate the six private 8-/16-bar listening clips
-blindly and prepare a rights-cleared, fixed-point GRU export spec.
+blindly, audition the rights-clean phrase-planner prototype, and develop a
+rights-reviewed training path.
 Commit only isolated, verified Neural Composer changes."
+
+## 8. 2026-10-26 fixed-point and physical-gate update
+
+The P2 numerical slice is now implemented. A frozen T64NCF1 export pins the
+95,124-parameter event-GRU checkpoint and uses row-wise power-of-two INT8
+weights, Q12 biases/logits, Q7 hidden state, and deterministic integer LUT
+gates. On 16 held-out 48-frame windows (3,072 note targets), fixed-point NLL
+was 1.0567835 versus float 1.0573715 (delta -0.0005881 nats/target); maximum
+absolute change and pitch logit errors were 0.08657 and 0.06636, respectively.
+All three metrics meet the predeclared tolerances in
+[FIXED_POINT_EXPORT_CONTRACT.md](FIXED_POINT_EXPORT_CONTRACT.md).
+
+The Ares v148 guest composes embeddings, both GRU layers, and both output heads
+for four held-out one-step vectors. All 512 hidden bytes and 2,064 Q12 logits
+match the independent integer host oracle exactly; 740 RSP GEMV tiles ran and
+the verifier found zero mismatches. This is an emulator result, not a physical
+performance estimate. The full 95K path's sustained inference/audio budget
+therefore remains open.
+
+An audio-only physical acceptance procedure is ready, but no console session
+was requested: the host has no independent stereo audio input/capture device,
+and Lane H release is also required. See
+[AUDIO_ACCEPTANCE_PROCEDURE.md](AUDIO_ACCEPTANCE_PROCEDURE.md). Human listening
+ratings for the existing private clips also remain outstanding. The current
+checkpoint, export, generated model/vector C, SRAM and derived inputs remain
+private with `research-only-unverified` rights status; no public-use rights
+are inferred.
+
+The next unblocked musicality slice is also in place as a separate procedural
+prototype: [phrase_planner.py](phrase_planner.py) emits a rights-clean 16-bar
+T64S score with two-bar motif variations and a reprise. The test suite checks
+its exact structural recurrence, while phrase metrics remain descriptive only.
+The prototype has not been blindly auditioned and stays separate from the S0
+physical baseline until listener feedback is available.

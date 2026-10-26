@@ -174,6 +174,21 @@ class ComposerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             describe(rows[:47])
 
+    def test_hierarchical_phrase_planner_reprises_with_variation(self):
+        from experiments.neural_composer.phrase_planner import build_score
+        from experiments.neural_composer.phrase_metrics import describe
+
+        rows = build_score()
+        score.validate(rows)
+        self.assertEqual(len(rows), 16 * 48)
+        # The final A section reprises the opening phrase exactly.
+        self.assertEqual(rows[:96], rows[12 * 48:14 * 48])
+        # A' keeps the motif shape but changes notes from the opening A.
+        self.assertNotEqual(rows[:96], rows[2 * 48:4 * 48])
+        diagnostics = describe(rows)
+        self.assertEqual(diagnostics["frames"], 768)
+        self.assertIn("Descriptive only", diagnostics["claim_limit"])
+
     def test_gru_optional_dependency(self):
         from experiments.neural_composer import model
         try:

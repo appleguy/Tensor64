@@ -13,7 +13,8 @@ import time
 import json
 
 
-def run(rom:Path,output:Path,*,seconds:int=18):
+def run(rom:Path,output:Path,*,seconds:int=18,
+        model_export:Path|None=None,vectors:Path|None=None):
     if seconds<5 or seconds>60:
         raise ValueError("only bounded emulator runs")
     output.mkdir(parents=True,exist_ok=True)
@@ -85,6 +86,17 @@ def run(rom:Path,output:Path,*,seconds:int=18):
         answer["magic"]=data[:8].decode("ascii",errors="replace")
         if data[:8]==b"T64RSPST":
             answer["checkpoint"]=int.from_bytes(data[8:12],"big")
+        elif data[:8] == b"T64NCG1\0":
+            if model_export is None or vectors is None:
+                answer["conclusion"]="guest_model_export_and_vectors_required"
+            else:
+                try:
+                    from .guest_gru_verify import verify as verify_gru
+                    answer["numeric_result"]=verify_gru(data,model_export,vectors)
+                    answer["conclusion"]="guest_numerical_pass"
+                except Exception as exc:
+                    answer["conclusion"]="guest_numerical_fail"
+                    answer["error"]=str(exc)
         elif data[:8] in (b"T64RSPT1",b"T64RSPT2"):
             try:
                 from .guest_verify import verify
@@ -107,5 +119,9 @@ if __name__=="__main__":
     p.add_argument("rom",type=Path)
     p.add_argument("out",type=Path)
     p.add_argument("--seconds",type=int,default=18)
+    p.add_argument("--model-export",type=Path)
+    p.add_argument("--vectors",type=Path)
     args=p.parse_args()
-    run(args.rom.resolve(),args.out.resolve(),seconds=args.seconds)
+    run(args.rom.resolve(),args.out.resolve(),seconds=args.seconds,
+        model_export=args.model_export.resolve() if args.model_export else None,
+        vectors=args.vectors.resolve() if args.vectors else None)
