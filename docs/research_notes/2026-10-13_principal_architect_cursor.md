@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-25 21:48 PDT (restart 7)
+Updated: 2026-10-25 21:56 PDT (restart 8)
 
 ## Goal
 Active goal: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
@@ -15,7 +15,7 @@ Complete shared teacher scoring/reporting; then finish the separately gated Outc
 - G2/SimpleWiki/Facts shard inventory is complete: SHA `7c4be057793489fec3a1a536290030107621358c41d6b82c71ddd060029deb35`; 21 outputs match manifests. Its path is recorded in the Qwen report and ledger.
 - Prior L6/L7 screen failed promotion: throughput 1.10x, drift `D=-0.0223667` exceeds `0.0198732`. The separate `--moe-fast compact` screen is preregistered with float `elapsed_s` and fixed loss, finite, memory and WHEA gates.
 - Outcome D is gated: after owner reopens training and comparison, run the three-run 200-step compact 8K pause and resume drill (plan §5.1), then WRX trainer-vs-llm.c comparison, then the single-flag screen, with fresh admission and no overlap. No local llm.c build is pinned. No training or non-scoring GPU work under the current scoring-only scope.
-- Goal replacement to p_mix 100%, p_AA 0% is scheduled for the t64-training pane; verify with `zd goal status t64-training` when that pane is idle. Canonical main has unrelated dirty files; current leased worktree is `agent/t64-training-active-goal-reconcile-20261025`.
+- `zd goal status t64-training` now shows the active 100% p_mix / 0% p_AA goal. The selector for any further Nemotron route is pending via zagent-lead. Score reporting is on main; the report worktree lease is retired. Canonical main still has unrelated dirty files.
 
 ## Open items
 | id | requirement or task | owner | state | next action / trigger |
