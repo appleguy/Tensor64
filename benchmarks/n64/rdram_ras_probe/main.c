@@ -646,12 +646,20 @@ static void run_dut(unsigned chip)
 int main(void)
 {
     t64_crash_recovery_install();
+    bool usb = false;
+#if T64_RAS_READ_ONLY
+    usb = debug_init_usblog();
+    debugf("RDRAM_BOOTSTRAP,stage=after_crash_install,usb_log=%u\n", usb ? 1u : 0u);
+#endif
     if (!confine_runtime_to_island()) {
+        debugf("RDRAM_BOOTSTRAP,error=island_layout_out_of_range\n");
         debugf("T64RAS,ERROR,island_layout_out_of_range\n");
         debugf("T64RAS,DONE,status=failed,lines=0,crc32=00000000\n");
         wait_for_host_reboot();
     }
-    bool usb = debug_init_usblog();
+#if !T64_RAS_READ_ONLY
+    usb = debug_init_usblog();
+#endif
     sc64aux_init(NULL);
     VI_CONTROL_REG = 0; /* blank any scanout left from the menu before timing anything */
     wait_ms(3000);
