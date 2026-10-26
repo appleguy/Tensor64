@@ -158,19 +158,36 @@ static uintptr_t current_sp(void)
 
 static bool confine_runtime_to_island(void)
 {
-    uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
-    uintptr_t stack = current_sp() & 0x1FFFFFFFu;
-    uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
-    uintptr_t data_end = (uintptr_t)__data_end & 0x1FFFFFFFu;
-    uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
+    uintptr_t heap_end_raw = (uintptr_t)sbrk(0);
+    uintptr_t heap_top_raw = (uintptr_t)__heap_top;
+    uintptr_t stack_raw = current_sp();
+    uintptr_t text_end_raw = (uintptr_t)__text_end;
+    uintptr_t data_end_raw = (uintptr_t)__data_end;
+    uintptr_t bss_end_raw = (uintptr_t)__bss_end;
+    uintptr_t heap_end = heap_end_raw & 0x1FFFFFFFu;
+    uintptr_t stack = stack_raw & 0x1FFFFFFFu;
+    uintptr_t text_end = text_end_raw & 0x1FFFFFFFu;
+    uintptr_t data_end = data_end_raw & 0x1FFFFFFFu;
+    uintptr_t bss_end = bss_end_raw & 0x1FFFFFFFu;
+    bool layout_ok = text_end < ISLAND_HEAP_LIMIT && data_end < ISLAND_HEAP_LIMIT &&
+                     bss_end < ISLAND_HEAP_LIMIT && heap_end < ISLAND_HEAP_LIMIT &&
+                     stack >= ISLAND_STACK_FLOOR && stack < ISLAND_STACK_LIMIT;
 
-    if (text_end >= ISLAND_HEAP_LIMIT || data_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT ||
-        heap_end >= ISLAND_HEAP_LIMIT ||
-        stack < ISLAND_STACK_FLOOR || stack >= ISLAND_STACK_LIMIT)
+    debugf("RDRAM_BOOTSTRAP,ADDR,heap_end_raw=%08" PRIx32 ",heap_end=%08" PRIx32
+           ",heap_top_raw=%08" PRIx32 ",stack_raw=%08" PRIx32 ",stack=%08" PRIx32
+           ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32 ",layout_ok=%u\n",
+           (uint32_t)heap_end_raw, (uint32_t)heap_end, (uint32_t)heap_top_raw, (uint32_t)stack_raw,
+           (uint32_t)stack, (uint32_t)text_end, (uint32_t)data_end, (uint32_t)bss_end, layout_ok ? 1u : 0u);
+
+    if (!layout_ok)
         return false;
 
     __heap_top = (char *)KSEG0(ISLAND_HEAP_LIMIT);
-    return ((uintptr_t)__heap_top & 0x1FFFFFFFu) == ISLAND_HEAP_LIMIT;
+    uintptr_t heap_top = (uintptr_t)__heap_top & 0x1FFFFFFFu;
+    bool capped = heap_top == ISLAND_HEAP_LIMIT;
+    debugf("RDRAM_BOOTSTRAP,HEAP_CAP,heap_top=%08" PRIx32 ",ok=%u\n", (uint32_t)heap_top,
+           capped ? 1u : 0u);
+    return capped;
 }
 
 static void island_canary_init(void)
