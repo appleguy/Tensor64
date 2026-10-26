@@ -58,3 +58,4 @@
 - 2026-10-25 23:01 PDT WRX fresh read-only poll at 22:59:01 confirms retry2 runner 40692/scorer 40844 live at 871 of 2882 batches; 54/54 CUDA0, 431 MiB free, no hard WHEA/reset, exit null, queues empty, Event17 informational. No health, scores, manifest/sidecars or per-document rows yet. Same run only; no duplicate.
 - 2026-10-25 23:05 PDT Read-only DuckDB audit of the 2,998 Qwen rows against Stage A/B manifests: doc ID, domain, bytes match with zero mismatches; totals and BPB reproduce. Cluster bootstrap support is sparse: Stage A QA and recent-encyclopedic each one cluster; Stage B QA 12, recent-encyclopedic one. Cursor records this limitation for p_mix.
 - 2026-10-25 23:12 PDT WRX retry2 live at batch 1041 of 2882; refreshed cursor and retained no-run status at 23:10 PDT.
+- 2026-10-25 23:16 PDT WRX retry2 live at batch 1101 of 2882; handoff cursor refreshed at 23:14 PDT; current Herdr pane has no active local command.
