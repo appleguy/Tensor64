@@ -39,6 +39,12 @@ static volatile uint32_t *const x5v6_vi_ctrl = (volatile uint32_t *)(uintptr_t)0
 #ifndef X5V6_ENGRAM_REAL
 #define X5V6_ENGRAM_REAL 0   /* 0 = stand-in (today's behavior), 1 = SOL11 real Engram v2 compute */
 #endif
+#ifndef X5V6_FFN_DATA_PAD
+#define X5V6_FFN_DATA_PAD 0
+#endif
+#if X5V6_FFN_DATA_PAD < 0 || (X5V6_FFN_DATA_PAD & 63)
+#error "X5V6_FFN_DATA_PAD must be a nonnegative multiple of 64"
+#endif
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
 
@@ -480,6 +486,7 @@ static const unsigned MAT_COLS[E_NMAT] = {512, 512, 512, 512, 512, 512, E_F};
 static size_t layer_cpu_off(void) {
     size_t o = 0;
     for (unsigned k = 0; k < E_NMAT; ++k) {
+        if (k == 5 || k == 6) o += X5V6_FFN_DATA_PAD;
         o = align64(o + (size_t)MAT_ROWS[k] * MAT_COLS[k] / 2);
         o = align64(o + (MAT_ROWS[k] / 8) * ((MAT_COLS[k] + 63) / 64) * 2);
     }
@@ -491,6 +498,7 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
     unsigned global_layer = group * LAYERS_PER_GROUP + local_layer;
     const uint8_t *q = p;
     for (unsigned k = 0; k < E_NMAT; ++k) {
+        if (k == 5 || k == 6) q += X5V6_FFN_DATA_PAD;
         e_mat *w = &m->w[global_layer][k]; w->rows = MAT_ROWS[k]; w->cols = MAT_COLS[k];
         w->codes = q; q += MAT_ROWS[k] * MAT_COLS[k] / 2;
         q = p + align64((size_t)(q - p));

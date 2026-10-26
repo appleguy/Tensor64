@@ -12,6 +12,11 @@ X5V6_MOE_EXPERT ?= 672
 X5V6_MOE_ROUTER_GEMV ?= 0
 X5V6_A2 ?= 0
 X5V6_SD_BRAM ?= 0
+X5V6_FFN_DATA_PAD ?= 0
+# Opt-in dense data-layout probe. The default has no added compiler flag.
+ifneq ($(X5V6_FFN_DATA_PAD),0)
+CFLAGS += -DX5V6_FFN_DATA_PAD=$(X5V6_FFN_DATA_PAD)
+endif
 # Opt-in stage-boundary SD service; defaults OFF.
 ifeq ($(X5V6_SD_STAGE_CHECK),1)
 CFLAGS += -DX5V6_SD_STAGE_CHECK=1

@@ -430,6 +430,90 @@ def test_ffn_width_parameter_changes_layer_bytes(f: int) -> None:
         base.MAT_SHAPE.update(saved)
 
 
+def test_ffn_data_pad_sits_between_gate_up_and_down_arrays() -> None:
+    import scripts.build_heldout_x5_v6 as b
+    import scripts.build_heldout_x5_pingpong_v3 as base
+
+    saved = dict(base.MAT_SHAPE)
+    try:
+        b.set_ffn_width(1024)
+        sections = {}
+        for layer in range(2):
+            for i, (name, (rows, cols)) in enumerate(base.MAT_SHAPE.items()):
+                codes_n = rows * cols // 2
+                scales_n = (rows // 8) * ((cols + 63) // 64) * 2
+                sections[f"L{layer}.{name}.codes"] = bytes([0x10 + layer * 16 + i]) * codes_n
+                sections[f"L{layer}.{name}.scales"] = bytes([0x80 + layer * 16 + i]) * scales_n
+        sections["attn_norm"] = bytes([0x31]) * (2 * 2048)
+        sections["ffn_norm"] = bytes([0x32]) * (2 * 2048)
+        sections["step_embed"] = bytes([0x33]) * (4 * 2048)
+
+        pad = 64
+        plain = b.make_group_blob(sections, 0, 2)
+        assert plain == base.make_group_blob(sections, 0)
+        padded = b.make_group_blob(sections, 0, 2, pad)
+        plain_offsets = []
+        padded_offsets = []
+
+        def check_layer(blob: bytes, layer: int, data_pad: int) -> dict[str, int]:
+            start, size = struct.unpack_from(">II", blob, 16 + layer * 8)
+            record = blob[start:start + size]
+            assert len(record) == size
+            offset = 0
+            found = {}
+            found_scales = {}
+            for name, (rows, cols) in base.MAT_SHAPE.items():
+                if name in ("wu", "wd"):
+                    assert record[offset:offset + data_pad] == bytes(data_pad)
+                    offset += data_pad
+                offset = base.align(offset)
+                codes = sections[f"L{layer}.{name}.codes"]
+                found[name] = offset
+                assert record[offset:offset + len(codes)] == codes
+                offset = base.align(offset + len(codes))
+                scales = sections[f"L{layer}.{name}.scales"]
+                found_scales[name] = offset
+                assert record[offset:offset + len(scales)] == scales
+                offset = base.align(offset + len(scales))
+            assert offset == b.ffn_data_layout(data_pad)["cpu_data_offset"]
+            assert record[offset:offset + 2048] == sections["attn_norm"][layer * 2048:(layer + 1) * 2048]
+            offset = base.align(offset + 2048)
+            assert record[offset:offset + 2048] == sections["ffn_norm"][layer * 2048:(layer + 1) * 2048]
+            offset = base.align(offset + 2048)
+            for r in range(2):
+                idx = layer + r * 2
+                assert record[offset:offset + 2048] == sections["step_embed"][idx * 2048:(idx + 1) * 2048]
+                offset = base.align(offset + 2048)
+            assert offset == size
+            expected = b.ffn_data_layout(data_pad)["arrays"]
+            assert found == {name: entry["codes_offset"] for name, entry in expected.items()}
+            assert found_scales == {name: entry["scales_offset"] for name, entry in expected.items()}
+            return found
+
+        for layer in range(2):
+            plain_offsets.append(check_layer(plain, layer, 0))
+            padded_offsets.append(check_layer(padded, layer, pad))
+            plain_size = struct.unpack_from(">II", plain, 16 + layer * 8)[1]
+            padded_size = struct.unpack_from(">II", padded, 16 + layer * 8)[1]
+            assert padded_size == plain_size + 2 * pad
+        for before, after in zip(plain_offsets, padded_offsets):
+            assert after["wg"] == before["wg"]
+            assert after["wu"] == before["wu"] + pad
+            assert after["wd"] == before["wd"] + 2 * pad
+        assert len(padded) == len(plain) + 4 * pad
+        assert b.ffn_data_layout(pad)["pad_bytes_before"] == {"wu": pad, "wd": pad}
+    finally:
+        base.MAT_SHAPE.update(saved)
+
+
+def test_ffn_data_pad_requires_zero_or_64_byte_alignment() -> None:
+    import scripts.build_heldout_x5_v6 as b
+
+    for pad in (-64, 1, 65_600):
+        with pytest.raises(ValueError, match="multiple of 64"):
+            b.validate_ffn_data_pad(pad)
+
+
 def test_host_oracle_steady_matches_single_token_last_position(tmp_path: Path) -> None:
     """Verifies that host_oracle emits 4 lines and line 3 equals the frozen v4 position 127 token + CRC."""
     v4_expected = {1024: (1441, "5cd33d22"), 1344: (3734, "474aa5a4")}

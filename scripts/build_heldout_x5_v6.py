@@ -90,6 +90,32 @@ def set_ffn_width(f: int) -> None:
     base.MAT_SHAPE["wd"] = (512, f)
 
 
+def validate_ffn_data_pad(n: int) -> None:
+    if type(n) is not int or n < 0 or n > 65_536 or n % base.ALIGN:
+        raise ValueError("--ffn-data-pad must be a multiple of 64 in 0..65536")
+
+
+def ffn_data_layout(ffn_data_pad: int = 0) -> dict[str, Any]:
+    """Record each matrix range within one layer; padding precedes WU and WD."""
+    validate_ffn_data_pad(ffn_data_pad)
+    offset = 0
+    arrays = {}
+    for name, (rows, cols) in base.MAT_SHAPE.items():
+        if name in ("wu", "wd"):
+            offset += ffn_data_pad
+        offset = base.align(offset)
+        codes_bytes = rows * cols // 2
+        codes_offset = offset
+        offset = base.align(offset + codes_bytes)
+        scales_bytes = (rows // 8) * ((cols + 63) // 64) * 2
+        scales_offset = offset
+        offset = base.align(offset + scales_bytes)
+        arrays[name] = {"codes_offset": codes_offset, "codes_bytes": codes_bytes,
+                        "scales_offset": scales_offset, "scales_bytes": scales_bytes}
+    return {"pad_bytes_before": {"wu": ffn_data_pad, "wd": ffn_data_pad},
+            "arrays": arrays, "cpu_data_offset": offset}
+
+
 def engram_proj_blob(seed: int) -> bytes:
     rng = np.random.default_rng(seed + 7)
     codes, scales = base.rand_mat(rng, 512, 512, 0.5 / np.sqrt(512))
@@ -194,14 +220,17 @@ def extend_sections(x5: dict[str, bytes], seed: int, groups: int, loops: int) ->
     return out
 
 
-def make_group_blob(sections: dict[str, bytes], group: int, loops: int) -> bytes:
+def make_group_blob(sections: dict[str, bytes], group: int, loops: int, ffn_data_pad: int = 0) -> bytes:
     """base.make_group_blob with R loops per group (identical bytes for R = 2)."""
+    validate_ffn_data_pad(ffn_data_pad)
     lpg = base.LAYERS_PER_GROUP
     records = []
     for layer in range(lpg):
         global_layer = group * lpg + layer
         rec = bytearray()
         for name, (rows, cols) in base.MAT_SHAPE.items():
+            if name in ("wu", "wd"):
+                rec.extend(b"\0" * ffn_data_pad)
             for part in ("codes", "scales"):
                 data = sections[f"L{global_layer}.{name}.{part}"]
                 rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(data)
@@ -233,7 +262,13 @@ MOE_GAPS: dict[int, int] = {}
 
 
 def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
-                    moe_shared: int = 672, moe_expert: int = 672, overlap: bool = False, wcheck: bool = False) -> dict[str, Any]:
+                    moe_shared: int = 672, moe_expert: int = 672, overlap: bool = False, wcheck: bool = False,
+                    ffn_data_pad: int = 0) -> dict[str, Any]:
+    validate_ffn_data_pad(ffn_data_pad)
+    if ffn_data_pad and moe_e:
+        raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
+    if ffn_data_pad and wcheck:
+        raise ValueError("--ffn-data-pad is not supported with --wcheck")
     legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
     if moe_e:
         set_ffn_width(704 if legacy_moe else moe_shared)
@@ -259,7 +294,7 @@ def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_
                     {"codes": x5[key + ".codes"], "scales": x5[key + ".scales"]},
                     FFN, 512, 192)
                 x5[key + ".codes"], x5[key + ".scales"] = codes, scales
-    shared = [make_group_blob(x5, g, loops) for g in range(groups)]
+    shared = [make_group_blob(x5, g, loops, ffn_data_pad) for g in range(groups)]
     cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e, moe_expert, MOE_GAPS.get(g, 0))
              for g, blob in enumerate(shared)] if moe_e else shared
     if wcheck:  # per-record check directory appended to every core file (T64WCK01, header bytes 32..47)
@@ -574,8 +609,14 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
               text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False,
-              engram_rows12: bool = False, wcheck: bool = False, wcheck_inject: str = "") -> dict[str, Any]:
+              engram_rows12: bool = False, wcheck: bool = False, wcheck_inject: str = "",
+              ffn_data_pad: int = 0) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
+    validate_ffn_data_pad(ffn_data_pad)
+    if ffn_data_pad and moe_e:
+        raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
+    if ffn_data_pad and wcheck:
+        raise ValueError("--ffn-data-pad is not supported with --wcheck")
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
     if overlap and (moe_e or f != 1344):
@@ -660,6 +701,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_a2_router_defer"] = f"fence_wait_chunk{router_chunk}_v1"
     if text_pad:
         hashes["x5v6_text_pad"] = str(text_pad)
+    if ffn_data_pad:
+        hashes["x5v6_ffn_data_pad"] = str(ffn_data_pad)
     if emu:
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
     if pi_fast:
@@ -701,6 +744,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_A2=1")
     if text_pad:
         cmd.insert(-1, f"X5V6_TEXT_PAD={text_pad}")
+    if ffn_data_pad:
+        cmd.insert(-1, f"X5V6_FFN_DATA_PAD={ffn_data_pad}")
     if emu:
         cmd.insert(-1, "X5V6_EMU=1")
     if pi_fast:
@@ -792,6 +837,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "trace": {"event_bytes": 8, "main_cap": main_cap, "isr_cap": TRACE_ISR_CAP,
                   "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"},
         "engram": engram, "sd_policy": "sd8_bram_lookahead" if sd_bram else "sd8_hold",
+        "ffn_data_pad_bytes_per_boundary": ffn_data_pad,
+        "ffn_data_layout": ffn_data_layout(ffn_data_pad),
         "sd_bram_schedule": {"issue_gaps": list(range(8)), "copy_gaps": list(range(1,9)),
                              "weight_loads_per_token": 2 * groups, "consumer": "next token pass1",
                              "sd_read_target": "SC64 BRAM 0x1FFE0000", "bram_slot": 0,
@@ -837,6 +884,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                               "frozen_sim_sha256": "a90e538508673c21984dc2476b6f0ad2140be6e7d53b8c9f8de60657564fe545"}
     if text_pad:
         manifest["text_pad_bytes"] = text_pad
+    if ffn_data_pad:
+        manifest["build_flags"].append(f"X5V6_FFN_DATA_PAD={ffn_data_pad}")
+        manifest["ffn_data_pad_scope"] = "zero bytes before WU and WD in each dense layer record; DMA asset bytes include padding"
     if emu:
         manifest["emu"] = {"enabled": True, "label": "EMULATOR only: ares IS-Viewer log, cart_init skipped, p5_steady rep 0",
                            "console": "never upload (no SD cases; the strict verifier fails it)"}
@@ -896,6 +946,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261019)
     ap.add_argument("--moe-e", type=int, choices=(0, 8, 10, 14), default=0, help="0=dense; 8/14 legacy, 10=A2")
     ap.add_argument("--ffn", type=int, default=1344, help="dense FFN width (multiple of 64); default 1344 builds the existing ROMs byte for byte")
+    ap.add_argument("--ffn-data-pad", type=int, default=0, metavar="BYTES",
+                    help="dense layer-record zero padding before WU and WD (multiple of 64; 0 = none; not with --wcheck)")
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
@@ -930,6 +982,11 @@ def main() -> None:
                     help="zero gap before MoE group G's layer-1 record (move it past the USB debug window); "
                          "the post-build cart-window check prints the value to use")
     a = ap.parse_args()
+    validate_ffn_data_pad(a.ffn_data_pad)
+    if a.ffn_data_pad and a.moe_e:
+        raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
+    if a.ffn_data_pad and a.wcheck:
+        raise ValueError("--ffn-data-pad is not supported with --wcheck")
     for spec in a.moe_gap:
         g, n = (int(x) for x in spec.split(":"))
         if not a.moe_e or g in MOE_GAPS or n <= 0 or n % 64:
@@ -977,8 +1034,12 @@ def main() -> None:
     results = {}
     for b in a.builds:
         groups, loops = BUILDS[b]
-        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert, a.overlap, a.wcheck)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap, a.engram_rows12, a.wcheck, a.wcheck_inject)
+        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert, a.overlap, a.wcheck,
+                                 a.ffn_data_pad)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e,
+                               a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv,
+                               a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap,
+                               a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
