@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-26 08:36 PDT (restart 16)
+Updated: 2026-10-26 08:42 PDT (restart 16)
 
 ## Goal
 Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt`. Decide whether Nemotron Super VL Base-BF16 is viable as a Tensor64 teacher through one WRX-admitted, route-labeled performance and scoring set; base only.
@@ -8,7 +8,7 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 - Shared Qwen/Nemotron scoring and p_mix report are complete; p_mix is 100%, AA weight 0%. Both candidates remain eligible, with no shortlist freeze; report remains UNCLEAN.
 - UNCLEAN disclosures: missing item-level receipt proving split disjointness, 178 locked-eval hits, and unmapped General, SimpleWiki and Facts strata. Stage A 499, Stage B full 2,499, unflagged 2,420 are reported.
 - Sole Nemotron Lightning retry completed finite, exit 0; preserve evidence at `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/evidence/leafpatch_retry2_20261025`. Do not duplicate it.
-- Super VL Base-BF16 source is verified: HF revision 5d80455a9bf1305b898a1088f8824b02ba451c93, size 248,937,457,506 bytes, tokenizer SHA-256 d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299. WRX route, staging, and fresh admission remain pending; do not load tuned NVFP4 on WRX.
+- Super VL Base-BF16 source is verified: HF revision 5d80455a9bf1305b898a1088f8824b02ba451c93, size 248,937,457,506 bytes, tokenizer SHA-256 d0432ad8b1c2984a2e2dca82e1933e3fd5628df6e95c51fba4c3ee9950dce299. Static inspection found a custom Transformers auto-map and monolithic expert tensors within no-split blocks; NVIDIA documents Linux with Hopper and Blackwell support. Generic HF dispatch between CPU and GPU does not prove compatibility on WRX Windows with Ada or Ampere cards; a read-only WRX runtime inventory is pending. Do not load tuned NVFP4 or stage or load the base until route, memory, and admission are proven.
 - Latest WRX read-only report confirms no scorer or trainer process, no live or queued GPU run, and successful Tensor64 queue checks. A Lightning retry3 wrapper failed before model load because its output directory was absent; no score attempt started. Keep it distinct from this Super VL goal and do not duplicate it. See the training log for report evidence and hash.
 - Super VL Base-BF16 is not staged on WRX. Its weights are nearly equal to free host RAM before runtime, OS and KV; neither GPU can hold it, and WRX has no validated unquantized route. Keep route, staging and admission gated; see the training log for the evidence path and hash.
 - Restart checkpoint: no foreground local command or t64-training GPU job is running. WRX reports no scorer or trainer run live or queued; preserve independent agent work and servers. zagent-lead owns the approved coordinated Codex app-server restart; none has occurred yet.
