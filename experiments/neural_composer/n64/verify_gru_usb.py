@@ -74,7 +74,8 @@ def expected_transcript_lines(model_export: bytes, vector_doc: dict) -> list[str
 
 
 def verify_usb_transcript(text: str, model_export: bytes, vector_doc: dict) -> dict:
-    relevant = [line.rstrip("\r") for line in text.splitlines()
+    lines = text.splitlines()
+    relevant = [line.rstrip("\r") for line in lines
                 if line.startswith("T64NCG2,")]
     expected = expected_transcript_lines(model_export, vector_doc)
     if relevant != expected:
@@ -87,13 +88,23 @@ def verify_usb_transcript(text: str, model_export: bytes, vector_doc: dict) -> d
         else:
             detail = f"T64NCG2 record {first} differs"
         raise ValueError(f"USB numeric transcript mismatch: {detail}")
-    if text.count("T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1") != 1:
+    completion_marker = "T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1"
+    marker_positions = [i for i, line in enumerate(lines)
+                        if line.strip() == completion_marker]
+    if len(marker_positions) != 1:
         raise ValueError("expected exactly one durable-save completion marker")
+    last_numeric = max(i for i, line in enumerate(lines)
+                       if line.startswith("T64NCG2,"))
+    if marker_positions[0] <= last_numeric:
+        raise ValueError("durable-save completion marker precedes numeric output")
     fatal = [line for line in text.splitlines() if (
         line.startswith("T64BENCH,CRASH,")
         or line.startswith("T64BENCH,CRASH_AUTO_REBOOT,")
+        or line.startswith("T64BENCH,ERROR,")
         or line.startswith("T64NCG2,ERROR,")
-        or line.startswith("ERROR,"))]
+        or line.startswith("ERROR,")
+        or line.startswith("FATAL,")
+        or "TENSOR64 CPU EXCEPTION" in line)]
     if fatal:
         raise ValueError("guest emitted an error or crash record")
     payloads = expected_payloads(model_export, vector_doc)

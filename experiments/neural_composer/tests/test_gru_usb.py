@@ -57,7 +57,15 @@ class GruUsbTranscriptTests(unittest.TestCase):
         lines = expected_transcript_lines(self.export, self.vectors)
         with self.assertRaisesRegex(ValueError, "completion marker"):
             verify_usb_transcript("\n".join(lines) + "\n", self.export, self.vectors)
+        with self.assertRaisesRegex(ValueError, "precedes numeric output"):
+            verify_usb_transcript("T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1\n"
+                                  + "\n".join(lines) + "\n",
+                                  self.export, self.vectors)
         text = "\n".join(lines + ["T64BENCH,CRASH,kind=cpu",
+                                   "T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1"]) + "\n"
+        with self.assertRaisesRegex(ValueError, "error or crash"):
+            verify_usb_transcript(text, self.export, self.vectors)
+        text = "\n".join(lines + ["T64BENCH,ERROR,kind=guest",
                                    "T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=1"]) + "\n"
         with self.assertRaisesRegex(ValueError, "error or crash"):
             verify_usb_transcript(text, self.export, self.vectors)
