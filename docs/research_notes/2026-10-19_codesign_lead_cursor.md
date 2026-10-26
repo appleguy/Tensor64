@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 21:03 PDT (restart 76, Astra and Super VL goals met, goal 5 = overlap protocol note)
+Updated: 2026-10-25 21:02 PDT (restart 76, Astra and Super VL goals met, goal 5 = overlap protocol note)
 
 ## Goal
 Active goal 5 (O-053 review 21:02 PDT; verbatim in goals/t64-codesign.txt): write the pre-registered protocol note for an item-level overlap check of our evaluation documents (2,499-document set, Q16 head-screen windows) against the public text part of the Nemotron-3.5-Super-VL pre-training data named in NVIDIA's Public Summary of Training Content (FineWeb2, Common Crawl, CC-News): where it can be read (metadata only), size, matching method (reuse the existing exact and 8-gram containment binary and rule), what a hit proves and does not (private sources: no clean certificate), cost in disk, network and CPU, owner approvals needed; record it in the candidates note section 4 and here, mail t64-training the pointer. No ChatGPT sends, GPU, WRX ssh, Mac model loads or bulk downloads. My own actions complete it.
