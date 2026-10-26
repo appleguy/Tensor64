@@ -8,6 +8,7 @@ enum { NC_FIXED_HIDDEN = 64, NC_FIXED_VOICES = 4, NC_FIXED_Q12 = 12,
        NC_FIXED_LUT_LEN = 1025 };
 
 extern const char nc_model_checkpoint_sha256[65];
+extern const char nc_model_export_sha256[65];
 extern const int8_t nc_embedding_exponent;
 extern const int8_t nc_pitch_embedding_q[4][128][16];
 extern const int8_t nc_run_embedding_q[4][25][4];

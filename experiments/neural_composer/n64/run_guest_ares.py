@@ -86,7 +86,7 @@ def run(rom:Path,output:Path,*,seconds:int=18,
         answer["magic"]=data[:8].decode("ascii",errors="replace")
         if data[:8]==b"T64RSPST":
             answer["checkpoint"]=int.from_bytes(data[8:12],"big")
-        elif data[:8] == b"T64NCG1\0":
+        elif data[:8] in (b"T64NCG1\0", b"T64NCG2\0"):
             if model_export is None or vectors is None:
                 answer["conclusion"]="guest_model_export_and_vectors_required"
             else:

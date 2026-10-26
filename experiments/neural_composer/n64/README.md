@@ -89,6 +89,26 @@ work per second, not RSP GEMV frequency. RSP GEMV frequency is one
 console evidence.
 
 
+## Numeric GRU acceptance guest (T64NCG2)
+
+`guest_gru.mk` builds a numeric-only ROM from private generated model and
+four-vector C files. It runs the 8x64 signed-INT8 RSP GEMV inside one fixed
+GRU step for each vector, writes the durable SRAM receipt, then emits each
+integer output over the existing SC64 USB debug stream. Crash recovery is
+installed as the first executable statement in `main`. This guest has no
+audio and makes no timing claim.
+
+Each vector has exactly 2,192 output bytes: 128 hidden-state bytes, four
+big-endian signed Q12 change logits, and 512 big-endian signed Q12 pitch
+logits. The four-vector payload is exactly 8,768 bytes, emitted in 35 chunks
+per vector (34 x 64 bytes and a final 16 bytes). Failure paths keep those
+record lengths and mark invalid vectors; they do not qualify as a pass. The
+strict host checker is `python3 -m experiments.neural_composer.n64.verify_gru_usb`;
+it compares every byte and digest with the fixed-point host oracle, requires
+the SRAM receipt to match, and rejects truncated, duplicated, crashed or
+failed runs. Ares validates emulator behavior only; no physical timing or
+audio-quality evidence follows from it.
+
 **Deployment guard:** S0/RSP0 must be validated first. Do **not** send
 an `rsp1` ROM to the physical console until a functional guest-side
 (Ares or equivalent) proof demonstrates the preflight output exactly

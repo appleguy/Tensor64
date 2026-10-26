@@ -439,6 +439,7 @@ def export_c_source(data: bytes) -> str:
     header, payload = parse_export(data)
     lines = ['#include "fixedpoint_gru.h"', ""]
     lines.append(f'const char nc_model_checkpoint_sha256[65] = "{header["source_checkpoint_sha256"]}";')
+    lines.append(f'const char nc_model_export_sha256[65] = "{hashlib.sha256(data).hexdigest()}";')
     lines.append(f'const int8_t nc_embedding_exponent = {header["arithmetic"]["embedding_exponent"]};')
     for record in header["records"]:
         c_name = RECORD_C_NAMES[record["name"]]

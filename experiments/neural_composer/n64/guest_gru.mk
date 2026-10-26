@@ -22,7 +22,7 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJECTS = $(BUILD_DIR)/guest_gru_main.o $(BUILD_DIR)/fixedpoint_gru.o \
-    $(BUILD_DIR)/fixedpoint_math.o $(BUILD_DIR)/rsp_i8.o \
+    $(BUILD_DIR)/fixedpoint_math.o $(BUILD_DIR)/sha256.o $(BUILD_DIR)/rsp_i8.o \
     $(BUILD_DIR)/rsp_i8_ref.o $(BUILD_DIR)/rsp_gemv_i8.o \
     $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o \
     $(BUILD_DIR)/model_export.o $(BUILD_DIR)/guest_vectors.o
@@ -35,6 +35,7 @@ $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
 $(BUILD_DIR)/guest_gru_main.o: $(SOURCE_DIR)/guest_gru_main.c $(SOURCE_DIR)/fixedpoint_gru.h $(SOURCE_DIR)/rsp_i8.h
 $(BUILD_DIR)/fixedpoint_gru.o: $(SOURCE_DIR)/fixedpoint_gru.c $(SOURCE_DIR)/fixedpoint_gru.h $(SOURCE_DIR)/rsp_i8.h
 $(BUILD_DIR)/fixedpoint_math.o: $(SOURCE_DIR)/fixedpoint_math.c $(SOURCE_DIR)/fixedpoint_gru.h
+$(BUILD_DIR)/sha256.o: $(SOURCE_DIR)/sha256.c $(SOURCE_DIR)/sha256.h
 $(BUILD_DIR)/rsp_i8.o: $(SOURCE_DIR)/rsp_i8.c $(SOURCE_DIR)/rsp_i8.h
 $(BUILD_DIR)/rsp_i8_ref.o: $(SOURCE_DIR)/rsp_i8_ref.c $(SOURCE_DIR)/rsp_i8.h
 $(BUILD_DIR)/rsp_gemv_i8.o: $(SOURCE_DIR)/rsp_gemv_i8.S

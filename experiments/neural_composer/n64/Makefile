@@ -36,11 +36,12 @@ $(BUILD_DIR)/sc64aux.o: $(ROOT)/benchmarks/n64/sc64aux.c
 
 $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
 
-test: $(BUILD_DIR)/test_t64s $(BUILD_DIR)/test_gru_shape $(BUILD_DIR)/test_rsp_i8 $(BUILD_DIR)/test_fixedpoint_math $(BUILD_DIR)/demo_score.h
+test: $(BUILD_DIR)/test_t64s $(BUILD_DIR)/test_gru_shape $(BUILD_DIR)/test_rsp_i8 $(BUILD_DIR)/test_fixedpoint_math $(BUILD_DIR)/test_sha256 $(BUILD_DIR)/demo_score.h
 	$(BUILD_DIR)/test_t64s $(BUILD_DIR)/demo.t64s
 	$(BUILD_DIR)/test_gru_shape
 	$(BUILD_DIR)/test_rsp_i8
 	$(BUILD_DIR)/test_fixedpoint_math
+	$(BUILD_DIR)/test_sha256
 $(BUILD_DIR)/test_t64s: test_t64s.c t64s.c t64s.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. \
@@ -57,6 +58,10 @@ $(BUILD_DIR)/test_rsp_i8: test_rsp_i8.c rsp_i8_ref.c rsp_i8.h
 $(BUILD_DIR)/test_fixedpoint_math: test_fixedpoint_math.c fixedpoint_math.c fixedpoint_gru.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. test_fixedpoint_math.c fixedpoint_math.c -o $@
+
+$(BUILD_DIR)/test_sha256: test_sha256.c sha256.c sha256.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. test_sha256.c sha256.c -o $@
 
 HOST_CC ?= cc
 clean:

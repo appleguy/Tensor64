@@ -12,7 +12,7 @@ from ..fixedpoint import FixedPointModel
 SRAM_BYTES = 32768
 HEADER_BYTES = 64
 RECORD_BYTES = 2328
-MAGIC = b"T64NCG1\0"
+MAGICS = (b"T64NCG1\0", b"T64NCG2\0")
 
 
 def _fnv32(data: bytes) -> int:
@@ -33,7 +33,7 @@ def _read_i32(data: bytes, offset: int) -> int:
 def verify(data: bytes, model_export: Path, vector_file: Path) -> dict:
     if len(data) != SRAM_BYTES:
         raise ValueError("expected complete 32-KiB Ares SRAM image")
-    if data[:8] != MAGIC:
+    if data[:8] not in MAGICS:
         raise ValueError("T64NCG1 guest signature absent")
     completed, total, record_bytes, status, claimed = struct.unpack_from(">5I", data, 8)
     rsp_calls = struct.unpack_from(">I", data, 60)[0]
@@ -65,6 +65,8 @@ def verify(data: bytes, model_export: Path, vector_file: Path) -> dict:
 
     hidden_outputs = 0
     logit_outputs = 0
+    output_payload = bytearray()
+    vector_output_hashes = []
     for index, vector in enumerate(vectors["vectors"]):
         base = HEADER_BYTES + index * RECORD_BYTES
         record = data[base:base + RECORD_BYTES]
@@ -92,6 +94,11 @@ def verify(data: bytes, model_export: Path, vector_file: Path) -> dict:
             first = next((i for i, (a, b) in enumerate(zip(
                 actual_pitch_flat, expected_pitch_flat)) if a != b), None)
             raise ValueError(f"pitch logits mismatch in vector {index}, flat index {first}")
+        output_bytes = record[136:RECORD_BYTES]
+        if len(output_bytes) != 2192:
+            raise ValueError(f"output length mismatch in vector {index}")
+        output_payload.extend(output_bytes)
+        vector_output_hashes.append(hashlib.sha256(output_bytes).hexdigest())
         hidden_outputs += 128
         logit_outputs += 516
 
@@ -105,6 +112,10 @@ def verify(data: bytes, model_export: Path, vector_file: Path) -> dict:
         "exact_hidden_state_bytes": hidden_outputs,
         "exact_q12_logits": logit_outputs,
         "mismatches": 0,
+        "vector_output_bytes": 2192,
+        "output_payload_bytes": len(output_payload),
+        "vector_output_sha256": vector_output_hashes,
+        "output_payload_sha256": hashlib.sha256(output_payload).hexdigest(),
         "sram_sha256": hashlib.sha256(data).hexdigest(),
         "guest_payload_fnv32": f"{claimed:08x}",
     }
