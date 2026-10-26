@@ -3,7 +3,7 @@ Updated: 2026-10-25 20:10 PDT (restart 76, Astra goal met)
 
 ## Goal
 Active goal (replaced 19:25 PDT from the owner selector, verbatim in goals/t64-codesign.txt): send the three owner-approved Astra prompts in order at GPT-6 EXTRA HIGH (owner selector 7:2x PM: Extra High replaces Pro; "Override cap today" covers these three only), zd from the zagent-lead b95d84bf worktree (/Volumes/NVM/AI_Agent_Runtime/worktrees/zagent-zagent-lead-wtsweep-6h-no-push-20261025); at most 3 messages plus 2 follow-ups, one turn each; stop and report (no workaround) if a send shows a lock or usage limit; re-read every answer against the repo notes (a proposal); mail fleet-operator the thread links and a one-line result per prompt; stop when complete. ChatGPT and fleet pause stay outside this scope.
-MET 20:08 PDT: all three answers harvested and re-read, fleet-operator mailed. Goal to be replaced (never cleared) with the teacher-options package goal; goal 5 waits for a pause lift.
+MET 20:08 PDT: all three answers harvested and re-read, fleet-operator mailed. Goal review 20:12 (O-053): replaced, not cleared, with goal 4 = finish and verify the Nemotron-3.5-Super-VL NVFP4 download, record NVIDIA caveats and coverage in the candidates note section 4, ask the two pending selectors, answer the owner (text in goals/t64-codesign.txt; WRX test numbers are others' and not in the goal). Goal 5 still waits for a pause lift.
 when the owner or zagent-lead lifts the pause, replace (never clear) the goal with goal 5 = third FFN width test (text in the lift trigger below).
 
 ## Now
