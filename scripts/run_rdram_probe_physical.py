@@ -130,6 +130,7 @@ def verify_ras_capture(path: Path) -> dict:
     address_limits = {
         "heap_end": 0x00080000,
         "text_end": 0x00080000,
+        "data_end": 0x00080000,
         "bss_end": 0x00080000,
         "ovh_buf": 0x00080000,
         "canary": 0x00080000,

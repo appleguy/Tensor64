@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Strict verifier + summarizer for an R-P3 (rdram_ras_probe) USB log.
 
-Fails unless: START first; one META (schema, build id, count_hz, 8 MiB); ADDR keeps code/heap below 512 KiB of
-chip 0 and the stack at the top of chip 6; REG for chips 0/2/4/6 (a stale RAS may be repaired, never left);
+Fails unless: START first; one META (schema, build id, count_hz, 8 MiB); ADDR keeps text/data/BSS, heap, and
+harness buffers below 512 KiB of chip 0 and the stack inside chip 0; REG for chips 0/2/4/6 (a stale RAS may be repaired, never left);
 the PI reference CRC equals the host CRC of the embedded payload window; each device under test (chip 2, then
 chip 4; META pak=1: chip 4 only, ISO one step tighter, chip 6 exempt from the isolation gate, no SLOW, descent floor 1) replays exactly the ROM's run_dut control flow (ISO register isolation proven, a passing RESTORE after it,
 BASE passes, SLOW boot+1 probes each followed by a passing RESTORE, one-field descending
@@ -263,7 +263,11 @@ def verify(lines: list[str], build_id: str) -> dict:
 
     kind, addr = rs.next("ADDR")
     need(kind == "ADDR", f"expected ADDR, got {kind}")
-    need(int16(addr, "heap_end") < 0x80000 and int16(addr, "stack") >= 0x7E0000, "heap/stack outside the safe chips")
+    for key in ("heap_end", "text_end", "data_end", "bss_end", "ovh_buf", "canary"):
+        need(int16(addr, key) < 0x80000, f"ADDR.{key} outside chip-0 low-memory area")
+    need(int16(addr, "heap_top") == 0x80000, "ADDR.heap_top is not capped at physical 0x80000")
+    stack = int16(addr, "stack")
+    need(0x80000 <= stack < 0x200000, f"ADDR.stack {stack:08x} outside chip 0")
 
     boot: dict[int, int] = {}
     regs = []

@@ -145,6 +145,7 @@ static uint32_t g_island_canary[ISLAND_CANARY_WORDS] __attribute__((aligned(64))
 
 /* libdragon's sbrk() initializes this pointer to almost all remaining RDRAM. */
 extern char *__heap_top;
+extern char __data_end[];
 extern char __text_end[];
 extern char __bss_end[];
 
@@ -160,9 +161,11 @@ static bool confine_runtime_to_island(void)
     uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
     uintptr_t stack = current_sp() & 0x1FFFFFFFu;
     uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
+    uintptr_t data_end = (uintptr_t)__data_end & 0x1FFFFFFFu;
     uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
 
-    if (text_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT || heap_end >= ISLAND_HEAP_LIMIT ||
+    if (text_end >= ISLAND_HEAP_LIMIT || data_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT ||
+        heap_end >= ISLAND_HEAP_LIMIT ||
         stack < ISLAND_STACK_FLOOR || stack >= ISLAND_STACK_LIMIT)
         return false;
 
@@ -685,13 +688,17 @@ int main(void)
     uintptr_t heap_top = (uintptr_t)__heap_top & 0x1FFFFFFFu;
     uintptr_t sp_now = current_sp() & 0x1FFFFFFFu;
     uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
+    uintptr_t data_end = (uintptr_t)__data_end & 0x1FFFFFFFu;
     uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
     emit("T64RAS,ADDR,heap_end=%08" PRIx32 ",heap_top=%08" PRIx32 ",stack=%08" PRIx32
-         ",text_end=%08" PRIx32 ",bss_end=%08" PRIx32 ",ovh_buf=%08" PRIx32 ",canary=%08" PRIx32 "\n",
-         (uint32_t)heap_end, (uint32_t)heap_top, (uint32_t)sp_now, (uint32_t)text_end, (uint32_t)bss_end,
-         (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu), (uint32_t)((uintptr_t)g_island_canary & 0x1FFFFFFFu));
+         ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32
+         ",ovh_buf=%08" PRIx32 ",canary=%08" PRIx32 "\n",
+         (uint32_t)heap_end, (uint32_t)heap_top, (uint32_t)sp_now, (uint32_t)text_end, (uint32_t)data_end,
+         (uint32_t)bss_end, (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu),
+         (uint32_t)((uintptr_t)g_island_canary & 0x1FFFFFFFu));
     if (heap_end >= ISLAND_HEAP_LIMIT || heap_top != ISLAND_HEAP_LIMIT || sp_now < ISLAND_STACK_FLOOR ||
-        sp_now >= ISLAND_STACK_LIMIT || text_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT)
+        sp_now >= ISLAND_STACK_LIMIT || text_end >= ISLAND_HEAP_LIMIT || data_end >= ISLAND_HEAP_LIMIT ||
+        bss_end >= ISLAND_HEAP_LIMIT)
         fail_and_idle("runtime_state_outside_chip0_island");
     island_canary_init();
 
