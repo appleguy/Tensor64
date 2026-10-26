@@ -28,10 +28,12 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 FROZEN = HERE / "frozen"
 FIELDS = ("groups", "layers_per_group", "loops", "ffn", "moe_shared",
+          "ffn_state_gap_after_gate_bytes",
           "experts", "expert_ffn", "top_k", "engram_reads", "sd_policy",
           "pi", "engram_implementation", "router_placement",
           "engram_rows", "engram_orders", "engram_heads", "engram_dhead", "engram_bits", "engram_layout")
 DEFAULTS = dict(groups=5, layers_per_group=2, loops=2, ffn=1344,
+                ffn_state_gap_after_gate_bytes=0,
                 moe_shared=None, experts=None, expert_ffn=None, top_k=None,
                 engram_reads=8, sd_policy="hold", pi="ctrl",
                 engram_implementation="real", router_placement="defer",
@@ -162,13 +164,16 @@ def valid_config(raw):
         else:c[k]=tuple(c[k])
     errors=[]
     for key in ("groups","layers_per_group","loops","ffn","moe_shared",
-                "experts","expert_ffn","top_k","engram_reads",
+                "ffn_state_gap_after_gate_bytes","experts","expert_ffn","top_k","engram_reads",
                 "engram_heads","engram_dhead","engram_bits"):
         if c.get(key) is not None:
             try:c[key]=int(c[key])
             except (ValueError,TypeError): errors.append(key+" requires an integer")
     for key in ("groups","layers_per_group","loops","ffn"):
         if isinstance(c.get(key),int) and c[key]<=0:errors.append(key+" must be positive")
+    gap = c.get("ffn_state_gap_after_gate_bytes")
+    if isinstance(gap, int) and (gap < 0 or gap > 65_536 or gap % 64):
+        errors.append("ffn_state_gap_after_gate_bytes must be a multiple of 64 in 0..65536")
     moe = any(c.get(k) is not None for k in
               ("moe_shared","experts","expert_ffn","top_k"))
     if moe and not all(c.get(k) is not None for k in
@@ -176,6 +181,8 @@ def valid_config(raw):
         errors.append("MoE requires all --moe-shared --experts --expert-ffn --top-k")
     if moe and c["ffn"]!=1344:
         errors.append("current Tick MoE capacity model uses --moe-shared/--expert-ffn, not --ffn; keep default F1344 placeholder or extend the analytical model")
+    if moe and c["ffn_state_gap_after_gate_bytes"]:
+        errors.append("FFN state gap layout profile is supported only for dense FFN")
     for width in ("ffn","moe_shared","expert_ffn"):
         if isinstance(c.get(width),int) and c[width]%64:
             errors.append(width+" must be a multiple of 64 in current Tick INT4 builder/RSP tiling; smaller tails need an implementation change, not prohibited N64 hardware")
@@ -375,7 +382,7 @@ def predict_one(user,index,inputs):
         if not moe:
             from .cache_sim import simulate_ffn_alignment_sweep
             result["ffn_cache_simulation"]={
-              "profile":simulate_ffn_alignment_sweep(c["ffn"]),
+              "profile":simulate_ffn_alignment_sweep(c["ffn"],c["ffn_state_gap_after_gate_bytes"]),
               "timing_model_use":"diagnostic only; cache event counts do not change Tick CPU or wall-time predictions",
               "evidence":"SIM static VR4300 D-cache address simulation; raw-buffer alignment swept at 16-byte phases",
               "instruction_cache":{
@@ -534,7 +541,7 @@ def parser():
     p.add_argument("--shapes",type=Path,help="CSV of proposal shapes; column names match CLI flag names")
     p.add_argument("--out",required=True,help="private output folder for this panelist")
     for key in ("groups","layers-per-group","loops","ffn","moe-shared",
-                "experts","expert-ffn","top-k","engram-reads",
+                "ffn-state-gap-after-gate-bytes","experts","expert-ffn","top-k","engram-reads",
                 "engram-heads","engram-dhead","engram-bits"):
         p.add_argument("--"+key,type=int,default=None)
     p.add_argument("--engram-layout",choices=("slot128","packed15"),default=None,

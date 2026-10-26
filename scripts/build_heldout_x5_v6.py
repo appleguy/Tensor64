@@ -95,6 +95,27 @@ def validate_ffn_data_pad(n: int) -> None:
         raise ValueError("--ffn-data-pad must be a multiple of 64 in 0..65536")
 
 
+def validate_ffn_state_gap_after_gate_bytes(n: int) -> None:
+    if type(n) is not int or n < 0 or n > 65_536 or n % base.ALIGN:
+        raise ValueError("--ffn-state-gap-after-gate must be a multiple of 64 in 0..65536")
+
+
+def patch_ffn_state_gap_after_gate(src: str, gap_bytes: int) -> str:
+    """Insert unused e_state storage after gate and before up."""
+    validate_ffn_state_gap_after_gate_bytes(gap_bytes)
+    if not gap_bytes:
+        return src
+    marker = "gate[E_F], up[E_F], ff[E_F], down[E_D];"
+    if src.count(marker) != 1:
+        raise ValueError("pinned e_state FFN member declaration changed")
+    replacement = (
+        "gate[E_F];\n"
+        f"    uint8_t state_gap_after_gate_unused[{gap_bytes}];\n"
+        "    float up[E_F], ff[E_F], down[E_D];"
+    )
+    return src.replace(marker, replacement)
+
+
 def ffn_data_layout(ffn_data_pad: int = 0) -> dict[str, Any]:
     """Record each matrix range within one layer; padding precedes WU and WD."""
     validate_ffn_data_pad(ffn_data_pad)
@@ -325,7 +346,7 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
 
 
 def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False,
-                  wcheck: bool = False) -> dict[str, str]:
+                  wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     if wcheck:  # check kernel = production SOL5 text + lane-sum signature + 48 B signature DMA out; staged only for --wcheck
         kernel = source / CORE / "rsp_scaled_i4.S"
@@ -352,6 +373,9 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
     if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10, router_defer=router_defer)
+    if ffn_state_gap_after_gate_bytes:
+        header = patch_ffn_state_gap_after_gate(header, ffn_state_gap_after_gate_bytes)
+        hashes["x5v6_ffn_state_gap_after_gate_bytes"] = str(ffn_state_gap_after_gate_bytes)
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
@@ -610,13 +634,16 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
               text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False,
               engram_rows12: bool = False, wcheck: bool = False, wcheck_inject: str = "",
-              ffn_data_pad: int = 0) -> dict[str, Any]:
+              ffn_data_pad: int = 0, ffn_state_gap_after_gate_bytes: int = 0) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     validate_ffn_data_pad(ffn_data_pad)
+    validate_ffn_state_gap_after_gate_bytes(ffn_state_gap_after_gate_bytes)
     if ffn_data_pad and moe_e:
         raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
     if ffn_data_pad and wcheck:
         raise ValueError("--ffn-data-pad is not supported with --wcheck")
+    if ffn_state_gap_after_gate_bytes and moe_e:
+        raise ValueError("--ffn-state-gap-after-gate is supported for dense FFN builds only")
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
     if overlap and (moe_e or f != 1344):
@@ -646,7 +673,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
-    hashes.update(staged_source(source, moe_e, router_defer, text_pad, overlap, wcheck))
+    hashes.update(staged_source(source, moe_e, router_defer, text_pad, overlap, wcheck,
+                                ffn_state_gap_after_gate_bytes))
     cdir = source / CORE
     (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
                                                       router_defer=router_defer, emu=emu, pi_fast=pi_fast, overlap=overlap, wcheck=wcheck))
@@ -809,6 +837,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
+    estimate += ffn_state_gap_after_gate_bytes
     if moe_e and moe_router_gemv:
         estimate += 2 * groups * moe_e * 512 * 4
     if overlap:
@@ -839,6 +868,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "engram": engram, "sd_policy": "sd8_bram_lookahead" if sd_bram else "sd8_hold",
         "ffn_data_pad_bytes_per_boundary": ffn_data_pad,
         "ffn_data_layout": ffn_data_layout(ffn_data_pad),
+        "ffn_state_gap_after_gate_bytes": ffn_state_gap_after_gate_bytes,
+        "ffn_state_gap_scope": ("unused zero-initialized e_state bytes after gate[E_F] and before up[E_F]"
+                                if ffn_state_gap_after_gate_bytes else "none; legacy contiguous FFN state layout"),
         "sd_bram_schedule": {"issue_gaps": list(range(8)), "copy_gaps": list(range(1,9)),
                              "weight_loads_per_token": 2 * groups, "consumer": "next token pass1",
                              "sd_read_target": "SC64 BRAM 0x1FFE0000", "bram_slot": 0,
@@ -863,7 +895,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                           "gemv": "1024x512 fused K/V INT4 (K = Q6[0..511], V = Q6[512..1023])"},
         "repetitions_per_case": 1, "context_tokens": 128, "plan": plan,
         "geometry": geometry, "rdram_limit_bytes": cfg["limit"], "rdram_strict_bytes": RDRAM_STRICT,
-        "rdram_estimate_kind": "conservative input-asset bytes + engram projection + trace buffers + 512000 B state allowance + KV/model growth over v5's 6 layers; physical high-water is emitted by the ROM",
+        "rdram_estimate_kind": "conservative input-asset bytes + engram projection + trace buffers + 512000 B state allowance + explicit FFN state gap + KV/model growth over v5's 6 layers; physical high-water is emitted by the ROM",
         "rdram_estimated_bytes": estimate, "asset_layout": layout, "estimated_session_seconds": 0,
         "sram_payload_budget_bytes": 31_900,
         "build_command": cmd, "build_flags": ["-O2", "-fno-fast-math", "-ffp-contract=off", "N64_ROM_ELFCOMPRESS=0",
@@ -948,6 +980,8 @@ def main() -> None:
     ap.add_argument("--ffn", type=int, default=1344, help="dense FFN width (multiple of 64); default 1344 builds the existing ROMs byte for byte")
     ap.add_argument("--ffn-data-pad", type=int, default=0, metavar="BYTES",
                     help="dense layer-record zero padding before WU and WD (multiple of 64; 0 = none; not with --wcheck)")
+    ap.add_argument("--ffn-state-gap-after-gate", type=int, default=0, metavar="BYTES",
+                    help="dense e_state unused gap after gate[E_F] and before up[E_F] (multiple of 64; 0 = none)")
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
@@ -983,10 +1017,13 @@ def main() -> None:
                          "the post-build cart-window check prints the value to use")
     a = ap.parse_args()
     validate_ffn_data_pad(a.ffn_data_pad)
+    validate_ffn_state_gap_after_gate_bytes(a.ffn_state_gap_after_gate)
     if a.ffn_data_pad and a.moe_e:
         raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
     if a.ffn_data_pad and a.wcheck:
         raise ValueError("--ffn-data-pad is not supported with --wcheck")
+    if a.ffn_state_gap_after_gate and a.moe_e:
+        raise ValueError("--ffn-state-gap-after-gate is supported for dense FFN builds only")
     for spec in a.moe_gap:
         g, n = (int(x) for x in spec.split(":"))
         if not a.moe_e or g in MOE_GAPS or n <= 0 or n % 64:
@@ -1039,7 +1076,8 @@ def main() -> None:
         results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e,
                                a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv,
                                a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap,
-                               a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad)
+                               a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad,
+                               a.ffn_state_gap_after_gate)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

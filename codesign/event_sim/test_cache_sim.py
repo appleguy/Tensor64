@@ -82,3 +82,28 @@ def test_alignment_sweep_bounds_unknown_raw_buffer_color_without_timing_claims()
     assert result["stage_ranges"]["gemv_gate"]["line_fills"]["mean"] >= result["stage_ranges"]["gemv_gate"]["line_fills"]["min"]
     assert result["set_overlap_ranges_by_raw_color"]["gate:ff"]["max"] > 0
     assert any("not physical" in item for item in result["limits"])
+
+
+def test_ffn_state_gap_probe_changes_4k_cache_color_but_8k_preserves_it():
+    base_layout = ffn_layout(960)
+    gap4_layout = ffn_layout(960, state_gap_after_gate_bytes=4096)
+    gap8_layout = ffn_layout(960, state_gap_after_gate_bytes=8192)
+
+    assert gap4_layout["gate"] == base_layout["gate"]
+    assert gap4_layout["up"].start == base_layout["up"].start + 4096
+    assert gap4_layout["ff"].start == base_layout["ff"].start + 4096
+    assert gap4_layout["q6"].start == base_layout["q6"].start + 4096
+    assert gap4_layout["quant_act"].start == base_layout["quant_act"].start + 4096
+    assert gap8_layout["up"].start == base_layout["up"].start + 8192
+
+    base = simulate_ffn_stages(960)
+    gap4 = simulate_ffn_stages(960, state_gap_after_gate_bytes=4096)
+    gap8 = simulate_ffn_stages(960, state_gap_after_gate_bytes=8192)
+
+    assert base["set_overlaps"]["gate:up"] == 0
+    assert gap4["set_overlaps"]["gate:up"] == 224
+    assert gap8["set_overlaps"] == base["set_overlaps"]
+    assert gap8["stages"] == base["stages"]
+    assert gap4["stages"] != base["stages"]
+    assert gap4["state_gap_after_gate_bytes"] == 4096
+    assert gap8["state_gap_after_gate_bytes"] == 8192

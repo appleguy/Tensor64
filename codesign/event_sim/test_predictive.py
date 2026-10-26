@@ -2,6 +2,7 @@
 import pytest
 
 from .calibration import calibrate, THRESHOLD
+from .predict import valid_config
 from .resim import TokenSim, initial_pi_residual
 
 
@@ -56,6 +57,59 @@ def test_sched_counterfactual_moves_sd_earlier_without_observed_issue_times():
 
 def test_warmup_initial_condition_is_completion_residual_not_issue_timestamp():
     assert 4_000_000<initial_pi_residual()<4_500_000
+
+
+def test_ffn_state_gap_config_is_validated_and_dense_only():
+    cfg, moe, issues = valid_config({"ffn": 960, "ffn_state_gap_after_gate_bytes": "4096"})
+    assert cfg["ffn_state_gap_after_gate_bytes"] == 4096
+    assert not moe and issues == []
+
+    _, _, issues = valid_config({"ffn": 960, "ffn_state_gap_after_gate_bytes": "65"})
+    assert any("multiple of 64" in issue for issue in issues)
+
+    _, _, issues = valid_config({
+        "moe_shared": 704, "experts": 10, "expert_ffn": 640, "top_k": 1,
+        "ffn_state_gap_after_gate_bytes": 4096,
+    })
+    assert any("supported only for dense FFN" in issue for issue in issues)
+
+
+def test_ffn_state_gap_is_diagnostic_and_does_not_change_tick_timing(monkeypatch):
+    from . import predict
+
+    class Inputs:
+        shape = {"uncertainty": {"bands_ms_per_token": {}}}
+        v2 = {"bands": {}}
+
+    fixed = {
+        "wall_ms_per_token": 698.8496213333333,
+        "PI_busy_ms": 559.14,
+        "PI_idle_ms": 0.0,
+        "CPU_busy_ms": 322.3408533333333,
+        "RSP_busy_ms": 381.10,
+        "SD_busy_ms": 0.0,
+        "PI_fence_wait_ms": 0.0,
+        "RSP_exposed_wait_ms": 380.47,
+        "SD_PI_wait_ms": 0.0,
+    }
+    monkeypatch.setattr(predict, "dense_cases", lambda config, inputs: {
+        case: dict(fixed) for case in ("p5_steady", "p5_sd8_hold_steady", "p5_sd8_sched_steady")
+    })
+    monkeypatch.setattr(predict, "expected_evidence", lambda *args: ("EXTRAPOLATED", "test stub"))
+    monkeypatch.setattr(predict, "matching_registry_entry", lambda *args: None)
+
+    rows = [predict.predict_one({"ffn": 960, "pi": "fast",
+                                 "ffn_state_gap_after_gate_bytes": gap}, i, Inputs())
+            for i, gap in enumerate((0, 4096, 8192), start=1)]
+    timings = [row["cases"]["p5_steady"] for row in rows]
+    assert all(item["wall_ms_per_token"]["value"] == pytest.approx(698.8496213333333)
+               for item in timings)
+    assert all(item["CPU_busy_ms"]["value"] == pytest.approx(322.3408533333333)
+               for item in timings)
+    profiles = [row["ffn_cache_simulation"]["profile"] for row in rows]
+    assert profiles[0]["state_gap_after_gate_bytes"] == 0
+    assert profiles[1]["state_gap_after_gate_bytes"] == 4096
+    assert profiles[2]["state_gap_after_gate_bytes"] == 8192
 
 
 def test_session_calibration_sensitivity_simulates_without_issue_timestamps():

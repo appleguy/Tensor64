@@ -181,8 +181,16 @@ def _round_up(value: int, align: int) -> int:
     return (value + align - 1) & ~(align - 1)
 
 
-def ffn_layout(width: int, state_base: int = 0) -> dict[str, BufferSpan]:
-    """Mirror e_state's fixed member order and return state-relative byte spans."""
+def _validate_state_gap(state_gap_after_gate_bytes: int) -> None:
+    if (not isinstance(state_gap_after_gate_bytes, int) or state_gap_after_gate_bytes < 0
+            or state_gap_after_gate_bytes > 65_536 or state_gap_after_gate_bytes % 64):
+        raise ValueError("state gap after gate must be a multiple of 64 in 0..65536")
+
+
+def ffn_layout(width: int, state_base: int = 0,
+               state_gap_after_gate_bytes: int = 0) -> dict[str, BufferSpan]:
+    """Mirror e_state member order and an optional unused gap after ``gate``."""
+    _validate_state_gap(state_gap_after_gate_bytes)
     if not isinstance(width, int) or width <= 0 or width % 64:
         raise ValueError("FFN width must be a positive multiple of 64")
 
@@ -203,6 +211,8 @@ def ffn_layout(width: int, state_base: int = 0) -> dict[str, BufferSpan]:
     member("a", E_D * 4)
     member("o", E_D * 4)
     member("gate", width * 4)
+    offsets["state_gap_after_gate"] = cursor
+    cursor += state_gap_after_gate_bytes
     member("up", width * 4)
     member("ff", width * 4)
     member("down", E_D * 4)
@@ -234,6 +244,10 @@ def ffn_layout(width: int, state_base: int = 0) -> dict[str, BufferSpan]:
             ("quant_scale", 4),
         )
     }
+    if state_gap_after_gate_bytes:
+        result["state_gap_after_gate"] = BufferSpan(
+            state_base + offsets["state_gap_after_gate"], state_gap_after_gate_bytes
+        )
     return result
 
 
@@ -254,16 +268,19 @@ def _pairwise_set_overlaps(layout: dict[str, BufferSpan]):
     return overlaps
 
 
-def simulate_ffn_stages(width: int, raw_start: int = 0) -> dict:
+def simulate_ffn_stages(width: int, raw_start: int = 0,
+                        state_gap_after_gate_bytes: int = 0) -> dict:
     """Simulate one FFN through a cold, state-local D-cache.
 
     ``raw_start`` is the unknown 64-byte-aligned color of the benchmark's
     separate 64 KiB RSP dot buffer, expressed relative to the e_state base.
+    ``state_gap_after_gate_bytes`` models unused bytes after gate and before up.
     The routine models only active raw spans (F rows for gate/up; E_D for down).
     """
+    _validate_state_gap(state_gap_after_gate_bytes)
     if raw_start < 0 or raw_start % DCACHE_LINE_BYTES:
         raise ValueError("raw output color must be nonnegative and 16-byte aligned")
-    layout = ffn_layout(width)
+    layout = ffn_layout(width, state_gap_after_gate_bytes=state_gap_after_gate_bytes)
     layout["raw_output"] = BufferSpan(raw_start, DOT_BYTES)
     cache = DirectMappedCache()
     stage_stats: dict[str, _Stage] = {}
@@ -386,6 +403,7 @@ def simulate_ffn_stages(width: int, raw_start: int = 0) -> dict:
             "write_policy": "write-back; store misses modeled as allocating",
         },
         "raw_start_relative_to_state": raw_start,
+        "state_gap_after_gate_bytes": state_gap_after_gate_bytes,
         "set_overlaps": _pairwise_set_overlaps(pair_layout),
         "stages": {name: counters.as_dict() for name, counters in stage_stats.items()},
         "limits": [
@@ -397,9 +415,11 @@ def simulate_ffn_stages(width: int, raw_start: int = 0) -> dict:
     }
 
 
-def simulate_ffn_alignment_sweep(width: int) -> dict:
+def simulate_ffn_alignment_sweep(width: int, state_gap_after_gate_bytes: int = 0) -> dict:
     """Bound raw-buffer set-color uncertainty across every 16-byte phase."""
-    profiles = [simulate_ffn_stages(width, raw_start=color)
+    _validate_state_gap(state_gap_after_gate_bytes)
+    profiles = [simulate_ffn_stages(width, raw_start=color,
+                                    state_gap_after_gate_bytes=state_gap_after_gate_bytes)
                 for color in range(0, DCACHE_BYTES, DCACHE_LINE_BYTES)]
     stage_names = profiles[0]["stages"]
     metric_names = ("line_fills", "clean_misses", "dirty_evictions",
@@ -424,6 +444,7 @@ def simulate_ffn_alignment_sweep(width: int) -> dict:
     }
     return {
         "width": width,
+        "state_gap_after_gate_bytes": state_gap_after_gate_bytes,
         "raw_color_scenarios": len(profiles),
         "raw_color_alignment_bytes": 16,
         "stage_ranges": ranges,

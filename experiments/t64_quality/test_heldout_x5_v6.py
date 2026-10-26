@@ -514,6 +514,36 @@ def test_ffn_data_pad_requires_zero_or_64_byte_alignment() -> None:
             b.validate_ffn_data_pad(pad)
 
 
+def test_ffn_state_gap_after_gate_compiles_to_exact_member_offsets(tmp_path: Path) -> None:
+    import scripts.build_heldout_x5_v6 as b
+
+    original = (ROOT / "benchmarks/n64/e2e_decoder_v1/e2e_core.h").read_text()
+    assert b.patch_ffn_state_gap_after_gate(original, 0) == original
+    for gap in (-64, 1, 65_600):
+        with pytest.raises(ValueError, match="multiple of 64"):
+            b.validate_ffn_state_gap_after_gate_bytes(gap)
+
+    source = tmp_path / "state_layout.c"
+    header_path = tmp_path / "e2e_core.h"
+    source.write_text(
+        '#include <stddef.h>\n#include <stdio.h>\n#include "e2e_core.h"\n'
+        'int main(void) { printf("%zu,%zu,%zu,%zu,%zu,%zu\\n", '
+        'offsetof(e_state, gate), offsetof(e_state, up), offsetof(e_state, ff), '
+        'offsetof(e_state, down), offsetof(e_state, q6), offsetof(e_state, quant)); return 0; }\n'
+    )
+    offsets = {}
+    for gap in (0, 4096, 8192):
+        header_path.write_text(b.patch_ffn_state_gap_after_gate(original, gap))
+        exe = cc(tmp_path, f"state_layout_{gap}", [source], ["-I" + str(tmp_path), "-DE_F_CFG=960"])
+        values = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.strip()
+        offsets[gap] = tuple(int(value) for value in values.split(","))
+
+    base, gap4, gap8 = offsets[0], offsets[4096], offsets[8192]
+    assert gap4[0] == base[0] and gap8[0] == base[0]
+    assert tuple(gap4[i] - base[i] for i in range(1, 6)) == (4096,) * 5
+    assert tuple(gap8[i] - base[i] for i in range(1, 6)) == (8192,) * 5
+
+
 def test_host_oracle_steady_matches_single_token_last_position(tmp_path: Path) -> None:
     """Verifies that host_oracle emits 4 lines and line 3 equals the frozen v4 position 127 token + CRC."""
     v4_expected = {1024: (1441, "5cd33d22"), 1344: (3734, "474aa5a4")}
