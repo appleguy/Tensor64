@@ -60,3 +60,7 @@ Where it was weak (so any use needs these guards):
 2. Whether this lifts the pause for these three lanes only (default: yes for these lanes, pause otherwise unchanged; without a yes nothing starts).
 3. Effort (default: max for the console runner and the predictor, xhigh for the reviewer).
 4. ChatGPT escalation channel (default: plan only, no sends, until the owner gives a go for a first ticket).
+
+## 7. Owner answers (11:2x PM PDT, exact in the exact-asks file as O21)
+
+All three lanes, pause lifted for these lanes only, effort max / max / xhigh, and the ChatGPT channel offered to the two max lanes for up to 3 uses each before 9:00 AM PDT on 2026-10-26 (typed answer, so it lapses at 9:00 AM unless the owner extends it). Interpretation recorded: one use = one message (a follow-up counts), this lane sends, workers do not; the daily cap of 20 new threads still applies (queue C files 18 to 20 take 3 at 00:00).
