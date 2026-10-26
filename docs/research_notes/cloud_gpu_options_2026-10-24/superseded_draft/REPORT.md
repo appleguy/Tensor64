@@ -1,0 +1,38 @@
+# Cloud GPU options for Tensor64
+
+**Read-only research, 2026-10-24.** No accounts, spend, or keys. All linked web sources accessed 2026-10-24; USD/GPU-hour unless stated. Rates and stock change. Local measurements: Tensor64 `.agents/skills/runpod-community-pods/SKILL.md` (read 2026-10-24).
+
+## RunPod
+
+Tensor64’s 79 Community pod attempts produced **0 accepted results**. Thirty lacked direct SSH mapping, usually during slow image pulls; 3 reached the workload but failed the cross-host numerics gate. The live billing read was **$7.538** versus **$1.6645** in the driver log; cause unverified, so use account billing for the cap. These are our results, not provider-wide statistics.
+
+For Community, use `minCudaVersion: 12.8` (not exact CUDA allow-lists), enable SSH and expose `22/tcp`, record host/IP/GPU/driver, run `nvidia-smi -q` plus a short CUDA matmul before downloads, and check network speed before large installs. Delete image-pull stalls at the short deadline: earlier 600-second waits never recovered one. Pin an isolated Python stack, checkpoint frequently, and size disks at create time because edits can reset pods.
+
+Secure Cloud is the data-center tier; RunPod’s security overview describes Tier 3/4 facilities, and TCP is enabled by default. Community is peer-to-peer and its terms give no uptime warranty. RunPod publishes no pod success-rate statistics. Current Secure Cloud prices on the [rate card](https://www.runpod.io/pricing): A5000 **$0.27**; L4 **$0.59**; 3090 **$0.50**; 4090 **$0.89**; A6000 **$0.59**; L40S **$1.09**; A100 80 GB **$1.79**; RTX PRO 6000 **$2.49**. A100 40 GB is not listed. PRO 5000 is absent from the official card; a third-party page showed $0.96, out of stock Oct 22 (**unverified**).
+
+Pods bill per second, but launch requires at least one hour of GPU credit. Storage is additional: roughly $0.10/GB-month on running disks, $0.20 while stopped; network volumes $0.07/GB-month to 1 TB, $0.05 above. No transfer charge is listed. Fees are generally non-refundable; support directs billing disputes to email, with no public standard response SLA. Enterprise contracts advertise 99.99% SLA. Sources: [security](https://www.runpod.io/legal), [SSH](https://www.runpod.io/blog/how-to-achieve-true-ssh-in-runpod), [billing](https://github.com/runpod/docs/blob/main/accounts-billing/billing.mdx), [terms](https://www.runpod.io/legal/terms-of-service), [enterprise](https://www.runpod.io/enterprise), [PRO 5000 index](https://www.computeprices.com/gpus/rtx-pro-5000).
+
+## Alternatives and current price snapshot
+
+| Service | Price and fit notes |
+|---|---|
+| **Vast.ai** | Floor offers: 4090 **$0.14**, 3090 **$0.12**, A100 80 **$0.40**, L40S **$0.42**; these are not verified-host prices. Filter Verified or Secure Cloud/trusted data centers and recheck the offer. Per-second, SSH; storage and bandwidth billed even while stopped; email/card verification. [Prices](https://vast.ai/pricing), [market guide](https://vast.ai/article/how-much-does-it-cost-to-rent-a-gpu-in-the-cloud-live-pricing-guide), [tiers](https://vast.ai/compliance), [billing](https://console.vast.ai/faq/). |
+| **TensorDock** | Public table: 4090 **$0.35**, 3090 **$0.20**, A6000 **$0.45**, L40 **$0.95**, A100 80 **$1.50–1.80**. The page says updated July 2024, so current prices are **unverified**. Marketplace, SSH, per-second; CPU/RAM/NVMe extra. [Rate card](https://www.tensordock.com/cloud-gpus.html). |
+| **Lambda** | A6000 **$1.09**, A10 24 GB **$1.29**, A100 40 GB **$1.99**, 80 GB **$2.79**. Managed single-GPU VM, SSH, one-minute billing, no egress charge; filesystem billed until deleted. Card and $10 temporary authorization required. [Rates](https://lambda.ai/instances), [billing](https://docs.lambda.ai/public-cloud/billing/). |
+| **Hyperstack** | A6000 **$0.50**, L40 **$1.00**, A100 80 **$1.35**; spot $0.40/$0.80/$1.08 respectively (reclaimable). EU/NA data centers, minute billing, no transfer charge; IP and shared storage extra. [Rates](https://www.hyperstack.cloud/gpu-pricing), [spot](https://www.hyperstack.cloud/spot-vms). |
+| **Verda / DataCrunch** | A6000 **$0.788** (spot $0.394); A100 40 **$1.561** (spot $0.781), 80 **$2.149** (spot $1.075); L40S **$1.809** (spot $0.905). Verify storage/network costs in deployment quote. [Rates](https://verda.com/pricing). |
+| **Paperspace / DigitalOcean** | A5000 **$1.38**, A6000 **$1.89**; shown A100 80 **$1.15** requires three-year commitment. Per-hour machines; poor fit for a $40 short-run budget. [Rates](https://www.paperspace.com/pricing?tab=gradient-plans). |
+| **Crusoe / OVHcloud** | Crusoe: L40S **$1.50**, A100 40 **$1.45**, 80 PCIe **$2.00** / SXM **$2.30**; persistent/shared storage $0.08/$0.07 per GiB-month; access request required. OVH: L40S **$1.69**, A100 80 **$3.35**; hourly rate, minute billing, storage/VAT extra, SSH key. [Crusoe](https://www.crusoe.ai/cloud/pricing), [OVH rates](https://www.ovhcloud.com/asia/public-cloud/prices/), [OVH access](https://docs.ovhcloud.com/en/guides/public-cloud/compute/getting-started). |
+| **CoreWeave / Hetzner** | CoreWeave lists L40S as an **8-GPU $18/h** node ($2.25/GPU-h), A100 80 as **8 GPUs for $21.60/h** ($2.70/GPU-h). Hetzner GEX63: 96 GB PRO 6000, **$1,199/month + $1,199 setup**. Not $40 single-GPU options. [CoreWeave](https://www.coreweave.com/pricing), [Hetzner](https://www.hetzner.com/pressroom/hetzner-expands-gpu-portfolio-with-new-gex63-featuring-nvidia-rtx-pro-6000-blackwell-max-q/). |
+| **Modal / Together** | Modal per-second tasks: L4 **$0.80/h**, A100 40/80 **$2.10/$2.50**, L40S **$1.95**; volume storage $0.09/GiB-month, 1 TiB free. No SSH VM; adapt to callable jobs. Together is token-priced serverless inference/managed fine-tuning (fine-tune minimum $4); dedicated H100 is $3.99/GPU-h but clusters start at 8 GPUs. [Modal](https://modal.com/pricing), [Together pricing](https://www.together.ai/pricing), [compute](https://www.together.ai/accelerated-compute). |
+| **Salad / FluidStack** | Salad 4090 **$0.33 high / $0.16 lowest**, 3090 **$0.17 / $0.09**; per-second while running, no minimum commitment, but low tiers are highly interruptible on distributed consumer GPUs. Container use documented; SSH **unverified**. FluidStack: no current public single-GPU price or self-service fit verified. [Salad](https://salad.com/pricing/), [FluidStack](https://fluidstack.com/). |
+
+Identity/KYC beyond RunPod crypto, Vast email/card, and Lambda payment-card checks was not consistently public (**unverified**). Before deployment, confirm live stock, exact billing/storage/egress, and payment rules.
+
+## Recommendation
+
+**40-step smokes:** 1) RunPod Secure A5000 **$0.27/h**—lowest-priced Secure Cloud option among these recommendations; Secure reliability is unmeasured here. 2) Hyperstack A6000 **$0.50/h**—minute billing and 48 GB; IP/storage extras and region availability. 3) Lambda A6000 **$1.09/h**—managed VM, no egress; card authorization and filesystem charges.
+
+**1–10 h training:** 1) Lambda A6000 **$1.09/h**—10 h ≈ **$10.90**, managed VM, no egress; delete filesystems. 2) Hyperstack A6000 **$0.50/h**—10 h ≈ **$5**; avoid reclaimable spot for uninterrupted work. 3) RunPod Secure A5000 **$0.27/h**—10 h ≈ **$2.70** plus disk; no Tensor64 long-run result yet. Checkpoint on all three.
+
+**Numerics:** no reviewed provider promises bitwise equality across hosts. Tensor64 measured ~0.990 same-model cross-host top-1 identity against a 0.999 gate. Pin/log software and hardware, seeds, and deterministic settings; require the exact host stack for bitwise comparisons, otherwise treat results as statistical quality comparisons.
