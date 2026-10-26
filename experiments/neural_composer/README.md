@@ -266,3 +266,10 @@ Generate a T64S audition score in scratch with:
 python3 -m experiments.neural_composer.phrase_planner \
   /Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/neural-composer/phrase_demo.t64s
 ```
+
+A private blind A/B listening pack comparing this planner with the existing
+S0 procedural score is at
+`/Volumes/NVM/Tensor64-Private/working/neural_composer_phrase_planner_20261026/participant_pack/`.
+Its host-rendered clips are verified 32-second stereo PCM; no listener ratings
+have been collected. The mapping and descriptive report stay separately in
+the private evidence directory, and the metrics make no subjective ranking.

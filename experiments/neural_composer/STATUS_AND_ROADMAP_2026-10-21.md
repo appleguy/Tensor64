@@ -305,5 +305,9 @@ The next unblocked musicality slice is also in place as a separate procedural
 prototype: [phrase_planner.py](phrase_planner.py) emits a rights-clean 16-bar
 T64S score with two-bar motif variations and a reprise. The test suite checks
 its exact structural recurrence, while phrase metrics remain descriptive only.
-The prototype has not been blindly auditioned and stays separate from the S0
-physical baseline until listener feedback is available.
+An anonymous A/B host-rendered listening pack now compares the prototype with
+the existing S0 procedural score; it is at
+`/Volumes/NVM/Tensor64-Private/working/neural_composer_phrase_planner_20261026/participant_pack/`.
+Both WAVs have 32,000-Hz stereo output and matching renderer settings. Ratings
+have not been collected, so the prototype stays separate from the S0 physical
+baseline until listener feedback is available.
