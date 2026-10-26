@@ -6,9 +6,10 @@
  * restore, explicit restore (libdragon boot/rdram.c RDRAM_REG_RASINTERVAL_MAKE; NEC parts get 1/7/10/4, read
  * back as 040a1c10 on all four chips in B-P1, 2026-10-20).
  *
- * Safety: the Makefile overrides libdragon's __stack to 0x801F0000, placing the runtime stack in chip 0.
- * The first main statement installs crash recovery; the next step caps libdragon's heap below physical 512 KiB.
- * A read-only build inventories the runtime and every selector before any timing-write build is considered.
+ * Safety: t64_stack_entry is the ELF entry, initializes $sp to __stack at 0x801F0000, then jumps to libdragon's
+ * _start before constructors or main execute. libdragon's _start itself does not initialize $sp. The first main
+ * statement installs crash recovery; the next step caps libdragon's heap below physical 512 KiB. A read-only build
+ * inventories the runtime and every selector before any timing-write build is considered.
  * Pak selectors 4+6 are coupled on the measured cart, so a Pak write can only target that combined domain.
  * Warm/AUX reboot can preserve RAS timing, so write builds restore the measured IPL3 value before target access.
  *

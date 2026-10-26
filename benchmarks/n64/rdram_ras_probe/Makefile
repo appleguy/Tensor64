@@ -20,9 +20,9 @@ CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS
 
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
-LDFLAGS += --wrap=debug_assert_func_f --defsym=__stack=0x801F0000
+LDFLAGS += --wrap=debug_assert_func_f -e,t64_stack_entry
 
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
+OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 
 .PHONY: all clean
 all: t64_rdram_ras.z64
@@ -38,6 +38,10 @@ $(BUILD_DIR)/fsroot/ras_pi.bin: ../gen_pi_payload.py
 $(BUILD_DIR)/main.o: main.c ../crash_recovery.h ../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
+
+$(BUILD_DIR)/t64_stack_entry.o: t64_stack_entry.S
+	@mkdir -p $(dir $@)
+	$(CC) -c $(ASFLAGS) -o $@ $<
 
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
 	@mkdir -p $(dir $@)
