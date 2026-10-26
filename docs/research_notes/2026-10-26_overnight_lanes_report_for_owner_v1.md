@@ -1,13 +1,13 @@
 title: Tensor64 overnight lanes report, October 26
-summary: Clean console results at widths 1344, 1024 and 1088, a refit CPU stage model, a stalled memory-timing sprint, a Neural Composer prototype, four teacher-screen choices for you, and two infrastructure faults found.
+summary: Clean console results at widths 1344, 1024 and 1088, a refit CPU stage model, a stalled memory-timing sprint, a Neural Composer prototype, your four teacher-screen answers recorded, and two infrastructure faults found.
 
 # Overnight lanes report for the owner, October 26
 
-Written at 8:01 AM PDT, after the 8:00 AM check-in. Four Luna lanes have run since about 11:30 PM: the console runner, the predictor and fitter, the reviewer, and Neural Composer. Nothing here froze a trial, started a GPU run, or touched WRX80, the cloud or a Mac model load.
+Written at 8:01 AM PDT, after the 8:00 AM check-in; refreshed at 8:11 AM PDT to record your four teacher-screen answers (given at about 8:06 AM). Four Luna lanes have run since about 11:30 PM: the console runner, the predictor and fitter, the reviewer, and Neural Composer. Nothing here froze a trial, started a GPU run, or touched WRX80, the cloud or a Mac model load.
 
 ## In one paragraph
 
-The physical console measurements for the wider feed-forward layers came back clean and inside every registered band. The simulator's per-stage CPU model did not match them as first registered, and the predictor refit it and wrote down a new prediction before any ROM was built. The memory-timing sprint has not produced a read yet: its first read-only upload timed out, so nothing was written to RDRAM. Neural Composer has a playable prototype and a small trained model. Four teacher-screen choices are waiting for you (below). Two infrastructure faults were found and handled: the 4-hour lanes digest had silently failed, and the Mac boot disk had filled up.
+The physical console measurements for the wider feed-forward layers came back clean and inside every registered band. The simulator's per-stage CPU model did not match them as first registered, and the predictor refit it and wrote down a new prediction before any ROM was built. The memory-timing sprint has not produced a read yet: its first read-only upload timed out, so nothing was written to RDRAM. Neural Composer has a playable prototype and a small trained model. Your four teacher-screen answers are recorded (below); nothing is frozen yet. Two infrastructure faults were found and handled: the 4-hour lanes digest had silently failed, and the Mac boot disk had filled up.
 
 ## What each lane produced
 
@@ -36,16 +36,16 @@ The physical console measurements for the wider feed-forward layers came back cl
 
 ChatGPT Extra High: none of the six allowed uses were spent. The permission lapses at 9:00 AM today.
 
-## Four choices waiting for you
+## Your four teacher-screen answers (about 8:06 AM PDT)
 
-The freeze packet is `/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/reviewer/out/freeze_packet.md`. I am asking these as selectors. If you do not answer, the recommended option stays in force and nothing starts.
+You chose the Recommended option on all four. They are recorded as your decisions and passed to the reviewer for the freeze packet (`/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/reviewer/out/freeze_packet.md`). Nothing is frozen.
 
-1. Which teachers stay eligible? Recommended: keep Qwen and Nemotron, add Gemma only after its base lineage is verified, shortlist stays open.
-2. Which test panels does the teacher screen name? Recommended: the 499-item first stage plus the full 2,499-item second stage, with the 2,420 unflagged items reported beside it.
-3. Which student training data may support the final comparison? Recommended: the existing recipe, but only after its exact shard list exists and the 178 overlaps with locked evaluation data are resolved.
-4. What is the minimum practical gain? Recommended: fixed at 0.010 bits per byte, with a separate noise and power statement.
+1. Teachers: keep Qwen and Nemotron; Gemma is added only after its base lineage is verified; the shortlist stays open.
+2. Test panels: the 499-item first stage plus the full 2,499-item second stage, with the 2,420 unflagged items reported beside it.
+3. Student training data: the existing recipe, but only after its exact shard list exists and the 178 overlaps with locked evaluation data are resolved.
+4. Minimum practical gain: fixed at 0.010 bits per byte, with a separate noise and power statement.
 
-Every Qwen score row is still marked unclean until the item-level disjointness receipt exists and the 178 overlaps are resolved.
+The freeze stays gated on three things: the item-level disjointness receipt, resolving the 178 overlaps, and the exact shard list. Every Qwen score row is still marked unclean until the receipt exists and the overlaps are resolved. No knowledge-distillation cache or student run starts before then.
 
 ## Problems found
 
@@ -58,4 +58,4 @@ Every Qwen score row is still marked unclean until the item-level disjointness r
 
 - Runner: finish the layout repeats, write the layout result note, then retry the read-only memory inventory.
 - Predictor: score layout repeat 1, then repeats 2, then a held-out check.
-- Me: park until the next digest, and fold your four answers into the freeze packet. No GPU, WRX80 or model work starts without your word.
+- Me: park until the next digest. The reviewer folds your four answers into the freeze packet as your decisions. No GPU, WRX80 or model work starts without your word.
