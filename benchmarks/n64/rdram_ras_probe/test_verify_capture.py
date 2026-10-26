@@ -85,7 +85,8 @@ class Rom:
         self.emit(f"T64RAS,META,schema=t64_rdram_ras_v3,pak={int(self.pak)},build_id={build_id},count_hz=46875000,memory_size=8388608,"
                   "mi_version=02020102,ri_select=00000014,ri_refresh=00063634,ri_latency=0000000f,vi_control=00000000,"
                   "dwell_ms=3000,reps=3/7")
-        self.emit("T64RAS,ADDR,heap_end=0003c000,stack=007ffe00,ovh_buf=00021000")
+        self.emit("T64RAS,ADDR,heap_end=0003c000,heap_top=00080000,stack=001fff00,text_end=00010000,"
+                  "data_end=00012000,bss_end=00020000,ovh_buf=00021000,canary=00022000")
         for c in v.CHIPS:
             self.emit(f"T64RAS,REG,chip={c},ras={BOOT:08x},manuf=00000500,delay=2b3b1a0b,min=00000000,"
                       f"boot_ras={BOOT:08x},repaired=0")
@@ -164,6 +165,11 @@ class VerifyTest(unittest.TestCase):
         self.bad(good[:-2] + ["X T64RAS,ERROR,restore_failed"] + good[-2:], "ERROR")
         self.bad(good[:40], "exactly one DONE")
         self.bad(Rom(TH).run(ref=REF ^ 1), "PI reference")
+        for old, repl, msg in (("stack=001fff00", "stack=007ffe00", "ADDR.stack"),
+                               ("text_end=00010000", "text_end=00090000", "ADDR.text_end")):
+            r = Rom(TH)
+            r.emit = lambda s, f=r.emit, o=old, n=repl: f(s.replace(o, n))
+            self.bad(r.run(), msg)
 
     def test_rejects_resequenced_but_crc_consistent(self):
         # A ROM that skipped the RESTORE after a failure would still have a self-consistent CRC.
