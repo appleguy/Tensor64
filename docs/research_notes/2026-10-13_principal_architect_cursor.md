@@ -1,49 +1,50 @@
 # t64-training cursor
-Updated: 2026-10-25 21:56 PDT (restart 8)
+Updated: 2026-10-25 22:01 PDT (restart 9)
 
 ## Goal
-Active goal: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
-Complete shared teacher scoring/reporting; then finish the separately gated Outcome D sequence. WRX owns admission and GPU scheduling.
+Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt` (replacement submitted to the verified t64-training pane; status still showed the prior objective at last check).
+Complete the shared teacher score comparison, then resume Outcome D only after owner reopening. WRX owns GPU admission and scheduling.
 
 ## Now
-- The one authorized Nemotron Lightning Q4_K_M GPU0 retry is complete and failed its 500 MiB memory guard: all 54 layers loaded, but only 455 MiB remained, so it stopped before scoring. No rows or score receipt exist; no fatal/uncorrected WHEA or driver reset, Event17=0 vs baseline 24/15m. Scratch b11846 only; installed runtime untouched; stock/unmodified GPU policy. WRX's valid regenerated patch SHA is `A71CD96821413ADC566F336732C5CDE010F6A32AEE84016EEF054EAFA4A0C890`; evidence report SHA `575f03d071685fdeb1ae2d857871653b510c532601c1b3399e065d888b30834f`. Single retry exhausted; no further run without new owner direction.
-- Qwen baseline report: `docs/research_notes/2026-10-25_teacher_score_qwen_owner_retry_v1.md`; Stage A 499 / 2,588,362 bytes / 0.839243058963 BPB; Stage B full 2,499 / 8,661,677 / 0.818059832311; unflagged 2,420 / 8,290,724 / 0.818206050628. Domain rows and artifact hashes are recorded there.
-- Owner selector: p_mix 100%, p_AA 0%; p_mix is pairwise 10,000-replicate document and source-cluster bootstrap win probability on five-domain raw-byte DW-BPB. Report AA v4.3.2 as PUBLIC MEASUREMENT at zero weight. p_mix/composite are unavailable because Nemotron has no score rows. Keep Qwen and Nemotron eligible; shortlist remains open. Gemma stays unscored pending verified GGUF lineage to HF base `24548b62` or owner direction.
-- All affected scores and the composite are UNCLEAN: the item-level training-evaluation disjointness receipt is missing; disclose 178 locked-evaluation hits. General, SimpleWiki and Facts remain unmapped; claim no crosswalk.
-- After reporting the available score status, froze the v3 candidate inventory only (no shortlist selection); its SHA is in the decision ledger. Qwen/Nemotron eligibility remains open.
-- GPU0 L6/L7 profile is complete: 100 steps, exit 0, 13,107,200 tokens, 79,269 logged tok/s, nonfinite 0, peak 8.65 GB. Step20 capture was during 1,000-step warmup: 5.911 s wall, 2.501 s CUDA kernels, 42.31% active; 2.36x is only an impossible all-gaps-removed bound, not a roofline. Receipt SHA `f8da08edc1cf3ebd431f7fc8149bf81434ca914ed79856c06e5a16d9a0a3fed9`; trace SHA `41e5170830f34534414f9c666ca35f9ae4795b50a118f57938605341561f6e2b`.
-- G2/SimpleWiki/Facts shard inventory is complete: SHA `7c4be057793489fec3a1a536290030107621358c41d6b82c71ddd060029deb35`; 21 outputs match manifests. Its path is recorded in the Qwen report and ledger.
-- Prior L6/L7 screen failed promotion: throughput 1.10x, drift `D=-0.0223667` exceeds `0.0198732`. The separate `--moe-fast compact` screen is preregistered with float `elapsed_s` and fixed loss, finite, memory and WHEA gates.
-- Outcome D is gated: after owner reopens training and comparison, run the three-run 200-step compact 8K pause and resume drill (plan §5.1), then WRX trainer-vs-llm.c comparison, then the single-flag screen, with fresh admission and no overlap. No local llm.c build is pinned. No training or non-scoring GPU work under the current scoring-only scope.
-- `zd goal status t64-training` now shows the active 100% p_mix / 0% p_AA goal. The selector for any further Nemotron route is pending via zagent-lead. Score reporting is on main; the report worktree lease is retired. Canonical main still has unrelated dirty files.
+- Owner selector relayed 21:57 PDT authorizes one additional Nemotron Lightning Q4_K_M GPU0 score run with the 500 MiB free-memory guard removed. Keep actual OOM, fatal/uncorrected WHEA, driver-reset and admission-failure stops; no BIOS, clock or power changes.
+- WRX admission 21:58:36 PDT: evidence `teacher_scoring/evidence/nemotron_retry2_admission_20261025.json`, SHA-256 `835e54e88d3b87df1461a3ac8636a772a5d5eea7ff099b0a06cc521240872e3e`, independently verified. No relevant processes; GPUs idle; no fatal/non-Event17 WHEA or driver reset; Event17=19/15m informational. pueue unavailable; Colibri health refused. I confirmed this GPU0 window to WRX; await its launch/result receipt.
+- Previous Nemotron retry loaded 54/54 layers but stopped pre-score at 455 MiB free under the former guard. No score rows/receipt; isolated b11846 patch only, installed runtime untouched; stock settings. Evidence `teacher_scoring/evidence/leafpatch_retry_20261025/RESULT.md`, SHA-256 `575f03d071685fdeb1ae2d857871653b510c532601c1b3399e065d888b30834f`.
+- Qwen report `2026-10-25_teacher_score_qwen_owner_retry_v1.md`: Stage A clean 499 / 2,588,362 bytes / 0.839243058963 BPB; Stage B full 2,499 / 8,661,677 / 0.818059832311; unflagged 2,420 / 8,290,724 / 0.818206050628. Five-domain rows and hashes are recorded there.
+- Selector: p_mix 100%, p_AA 0%; p_mix is pairwise 10,000-replicate document/source-cluster bootstrap win probability on five-domain raw-byte DW-BPB. AA v4.3.2 is PUBLIC MEASUREMENT at zero weight. Composite awaits Nemotron rows. Mark affected scores/composite UNCLEAN; disclose missing item-level disjointness receipt and 178 locked-eval hits. General, SimpleWiki, Facts unmapped; no crosswalk.
+- Keep Qwen and Nemotron eligible; no shortlist freeze. Candidate inventory manifest is frozen at SHA `a9dc74f6551c0bef1caefb61f5defcf75083587dcf207772cb9a29a139d06031`; confirm/re-freeze and ledger SHA after complete score reporting. Gemma held pending GGUF lineage to HF base `24548b62`. Baseline is a fresh CE-only student.
+- GPU0 L6/L7 profile and G2 shard inventory are complete. Profile: 100 steps, exit 0, 13,107,200 tokens, 79,269 logged tok/s, nonfinite 0, peak 8.65 GB. Step-20 trace during warmup: 42.31% CUDA-kernel-active; 2.36x is an all-gaps-removed bound, not a measured roofline. Shard inventory SHA `7c4be057793489fec3a1a536290030107621358c41d6b82c71ddd060029deb35`.
+- Outcome D remains gated: elastic-depth pause/resume drill, local trainer-vs-llm.c comparison, then preregistered single-flag screen only after owner reopens training. A/C are decided and ledgered; do not redo. No training/cloud/paid spend under scoring-only scope.
 
 ## Open items
 | id | requirement or task | owner | state | next action / trigger |
 |---|---|---|---|---|
 | T1 | Verify Gemma GGUF lineage to base 24548b62; score only if authorized | wrx-lead | waiting | Conversion receipt or owner direction |
-| T2 | Compute p_mix and report paired per-document panels/domain rows | t64-training | waiting | Owner direction after the single Nemotron retry failed; any new GPU work requires WRX admission |
-| T5 | Run preregistered single-flag training screen | t64-training, wrx-lead | waiting | After drill and comparison plus separate owner reopening |
-| T6 | Run controlled local trainer-vs-llm.c comparison | wrx-lead, t64-training | waiting | After drill and separate owner reopening; no cloud |
-| T7 | Verify replacement active goal | t64-training | waiting | When pane is idle, query zd goal status |
+| T2 | Compute p_mix and report paired per-document panels/domain rows | t64-training | waiting | Valid Nemotron receipt and exact Qwen pairing |
+| T3 | Freeze v3 manifest and ledger SHA after score reporting | t64-training | waiting | Complete score report; confirm the frozen manifest matches |
+| T5 | Run preregistered single-flag training screen | t64-training, wrx-lead | waiting | After drill/comparison and owner reopening |
+| T6 | Run controlled local trainer-vs-llm.c comparison | wrx-lead, t64-training | waiting | After drill and owner reopening; no cloud |
+| T7 | Verify replacement active goal | t64-training | waiting | Recheck `zd goal status t64-training` |
 | T8 | Verify report-link push delivery | fleet-operator | watch | Already requested; do not resend |
-| T11 | Complete elastic-depth pause/resume drill | t64-training, wrx-lead | waiting | Owner reopens training; verify pinned trainer path/hash and Python runtime |
+| T11 | Complete elastic-depth pause/resume drill | t64-training, wrx-lead | waiting | Owner reopens training; verify pinned trainer path/hash |
+| T12 | Run one additional Nemotron GPU0 retry without free-memory guard | wrx-lead | waiting | Fresh admission verified and confirmed; report run once |
 
 ## Triggers
-- On owner direction for next teacher-scoring path -> obtain fresh WRX admission; preserve the same panel/data receipts and avoid duplicate scoring.
-- If valid Nemotron per-document rows become available -> reproduce all three panels, retain domain rows, compute selected 10,000-replicate p_mix, and report UNCLEAN disclosures.
-- Score-status report and candidate-inventory freeze are complete; shortlisted winner remains undecided and p_mix is unavailable.
-- When owner reopens training and comparison -> run the queued drill, trainer comparison and screen in order after WRX admission.
+- When WRX reports retry start or completion -> verify the same model/panel/IDs/route and preserve health, telemetry, and per-document receipts; no duplicate or further retry.
+- If valid Nemotron rows arrive -> reproduce Stage A/B/full and unflagged panels/domain rows, compute selected p_mix, and report UNCLEAN disclosures.
+- After complete score reporting -> confirm v3 manifest freeze, ledger its SHA, and send the concise owner result line.
+- When owner reopens training -> run the drill, comparison and screen serially after fresh WRX admission.
 
 ## Standing rules
-- AO-011: WRX owns GPU admission; corrected Event 17 is informational against machine baseline; fatal/uncorrected WHEA or driver reset stops.
+- AO-011: WRX controls GPU admission; corrected Event 17 is informational against baseline; fatal/uncorrected WHEA or driver reset stops.
 - AO-020: No cloud or paid spend for this work.
-- AO-054: Python is allowed in this training lane; explain its use in a README when adding a script.
-- Owner 10-25: score only; no training, BIOS, clocks, voltage, power, reboot, duplicate run or Gemma route under current authorization.
+- AO-054: Python is allowed in this training lane; explain it in a README when adding a script.
+- Owner 10-25: score-only scope; no training, Gemma route, duplicate run or hardware setting changes. One additional Nemotron retry is specifically authorized.
 
 ## Pointers
 - Goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt`
-- Ledger: `docs/research_notes/ULTRA_DECISION_LEDGER.md`
+- Decision ledger: `docs/research_notes/ULTRA_DECISION_LEDGER.md`
 - Qwen report: `docs/research_notes/2026-10-25_teacher_score_qwen_owner_retry_v1.md`
-- Scoring evidence: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring`
+- Retry admission: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/evidence/nemotron_retry2_admission_20261025.json`
+- Nemotron evidence: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/evidence/`
 - Development log: `docs/research_notes/t64-training/LOG.md`
-- Training pause plan: `2026-10-25_trial_pause_resume_plan_v1.md`
+- Pause/resume plan: `docs/research_notes/2026-10-25_trial_pause_resume_plan_v1.md`
