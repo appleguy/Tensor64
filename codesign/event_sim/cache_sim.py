@@ -415,12 +415,24 @@ def simulate_ffn_stages(width: int, raw_start: int = 0,
     }
 
 
-def simulate_ffn_alignment_sweep(width: int, state_gap_after_gate_bytes: int = 0) -> dict:
-    """Bound raw-buffer set-color uncertainty across every 16-byte phase."""
+def simulate_ffn_alignment_sweep(width: int, state_gap_after_gate_bytes: int = 0,
+                                 *, state_base_mod64: int = 32) -> dict:
+    """Sweep only raw-buffer colors allowed by the runtime alignment.
+
+    The held-out X5 runner allocates ``guard_mem`` with ``memalign(64, ...)``
+    and advances the payload by a 64-byte guard. Its raw-output pointer is
+    therefore 64-byte aligned. The linked runner ELF places ``state`` at
+    0x8004df20 (mod 64 = 32), so relative raw colors are 32 mod 64, not
+    every 16-byte phase. Override ``state_base_mod64`` when profiling a ROM
+    whose state symbol has a different low-six-bit address.
+    """
     _validate_state_gap(state_gap_after_gate_bytes)
+    if not (0 <= state_base_mod64 < 64):
+        raise ValueError("state base phase must be in 0..63")
+    raw_phase = (-state_base_mod64) % 64
     profiles = [simulate_ffn_stages(width, raw_start=color,
                                     state_gap_after_gate_bytes=state_gap_after_gate_bytes)
-                for color in range(0, DCACHE_BYTES, DCACHE_LINE_BYTES)]
+                for color in range(raw_phase, DCACHE_BYTES, 64)]
     stage_names = profiles[0]["stages"]
     metric_names = ("line_fills", "clean_misses", "dirty_evictions",
                     "explicit_writeback_lines", "invalidated_lines")
@@ -446,7 +458,10 @@ def simulate_ffn_alignment_sweep(width: int, state_gap_after_gate_bytes: int = 0
         "width": width,
         "state_gap_after_gate_bytes": state_gap_after_gate_bytes,
         "raw_color_scenarios": len(profiles),
-        "raw_color_alignment_bytes": 16,
+        "raw_buffer_alignment_bytes": 64,
+        "state_base_mod64": state_base_mod64,
+        "raw_color_phase_relative_to_state": raw_phase,
+        "raw_color_stride_bytes": 64,
         "stage_ranges": ranges,
         "set_overlap_ranges_by_raw_color": overlap_ranges,
         "limits": profiles[0]["limits"],

@@ -15,31 +15,33 @@ The model reconstructs the `e_state` member order, runs the observed N64 FFN CPU
 - DMA coherency sequence: `rsp_gemv` writes back the active quant input, RSP writes the raw dots, CPU invalidates the raw range after completion, then `unpack_dots` reads raw and writes `q6`. The ordering and address classes follow the current X5 kernel path and the local `n64-cache-and-dma-coherency` skill. No emulator's memory-copy path is treated as physical cache evidence.
 - Existing empirical cache context: `docs/research_notes/2026-10-19_code_placement_cache_workstream_v1.md` and `/Volumes/NVM/n64-research/skills/n64-cache-and-dma-coherency/SKILL.md`. The earlier physical cache probes validate only their own tested ranges, not these FFN workloads.
 
-The initial cache is empty at FFN entry. To represent the unknown relative cache color of the heap-allocated 64 KiB RSP raw buffer, the simulator sweeps all 512 relative set colors at 16-byte phase increments. State base is zero because only relative placement affects state-to-raw conflicts; other live code/data addresses are omitted. The C static path does not expose the run-time heap color, and prior attention/cache activity is not included.
+The cache is empty at FFN entry. The runner allocates `guard_mem` with `memalign(64, ...)` and sets `raw = guard_mem + GUARD_BYTES`, with `GUARD_BYTES=64`, so the raw-output buffer is 64-byte aligned. I checked the linked `state` symbols in the 960, 1024, 1088, 1152 and 1344 builds and both F960 gap builds; every address has low six bits `0x20` (the F960 gap pair uses `0x8004df20`). Relative to the normalized state base, only raw colors `32 + 64k` for `k=0..127` are possible. The former 512-color sweep at 16-byte increments included three impossible phases out of every four and is superseded below. The sweep still omits other live code/data addresses and cache contents from prior attention and earlier-layer work.
 
 ## Simulated profiles at physically measured widths
 
-The following are **SIM-D-cache events**, not physical cache counts. Totals are the mean over the 512 raw-buffer colors; stage line-fill ranges span those colors.
+The following are **SIM-D-cache events**, not physical cache counts. Totals are the mean over the 128 raw-buffer colors allowed by the linked state address and allocation alignment; stage line-fill ranges span those colors.
 
-| FFN | Mean line fills | Mean clean-victim fills | Mean dirty evictions | Stage line fills (selected) |
+| FFN | Mean line fills | Mean clean misses | Mean dirty evictions | Stage line fills (selected) |
 |---:|---:|---:|---:|---|
-| 960 | 2,809.453 | 1,611.974 | 1,197.479 | norm 325; gate GEMV 480; gate epi 304–480; up GEMV 240–480; activation 304–480; down quant 128; down GEMV 256; down epi 128–254; residual add 144 |
-| 1152 | 3,761.750 | 2,122.863 | 1,638.887 | norm 351; gate GEMV 576; gate epi 481–576; up GEMV 288–576; activation 640; down quant 378; down GEMV 256; down epi 128–254; residual add 96–128 |
-| 1344 | 4,421.109 | 2,715.094 | 1,706.016 | norm 323; gate GEMV 672; gate epi 224–670; up GEMV 560–672; activation 944; down quant 377; down GEMV 256; down epi 128–254; residual add 0–128 |
+| 960 | 2,810.000 | 1,612.406 | 1,197.594 | norm 325; gate GEMV 480; gate epi 304–480; up GEMV 240–478; activation 304–480; down quant 128; down GEMV 256; down epi 128–254; residual add 144 |
+| 1024 | 3,083.000 | 1,700.750 | 1,382.250 | norm 328; gate GEMV 512; gate epi 384–512; up GEMV 256–510; activation 384–512; down quant 135; down GEMV 256; down epi 128–254; residual add 192 |
+| 1088 | 3,704.500 | 1,991.250 | 1,713.250 | norm 376; gate GEMV 544; gate epi 464–544; up GEMV 272–542; activation 576; down quant 386; down GEMV 256; down epi 128–254; residual add 240 |
+| 1152 | 3,762.000 | 2,122.766 | 1,639.234 | norm 351; gate GEMV 576; gate epi 482–576; up GEMV 288–574; activation 640; down quant 378; down GEMV 256; down epi 128–254; residual add 98–128 |
+| 1344 | 4,422.250 | 2,716.000 | 1,706.250 | norm 323; gate GEMV 672; gate epi 226–670; up GEMV 560–672; activation 944; down quant 377; down GEMV 256; down epi 128–254; residual add 2–128 |
 
-The `set_overlaps` output shows several address aliases, including gate/ff, q6/raw, and width-dependent up/ff overlap. The modeled access sequence often replaces lines only after their final use. Therefore a static alias pair is not counted as a dynamic reload unless the ordered tag simulation replaces the line and later accesses it again. Raw-buffer color changes several stage miss/writeback counts substantially; a single assumed heap offset is not reliable.
+The `set_overlaps` output shows several address aliases, including gate/ff, q6/raw, and width-dependent up/ff overlap. The modeled access sequence often replaces lines only after their final use. A static alias pair is not counted as a dynamic reload unless the ordered tag simulation replaces the line and later accesses it again. The 128 valid raw-buffer colors still produce stage-count ranges, so a single assumed heap offset is not reliable.
 
-## Leave-one-width-out diagnostic
+## Alignment-corrected F960 layout comparison
 
-The measured CPU-busy residuals from `docs/research_notes/2026-10-25_tick_ffn960_console_result_v1.md` are MEASURED-PHYS minus SIM-TICK: 960 −7.82 ms, 1152 −0.31 ms, 1344 +1.91 ms. As a deliberately small diagnostic, I fitted an intercept plus one cache-event feature on two widths, then predicted the third. This is not independent miss-counter validation: the fit has two parameters and two observations, and the target residual includes non-cache CPU effects.
+| State gap | Mean line fills | Mean clean misses | Mean dirty evictions |
+|---:|---:|---:|---:|
+| 0 B | 2,810.000 | 1,612.406 | 1,197.594 |
+| 4,096 B | 3,184.500 | 1,978.000 | 1,206.500 |
+| 8,192 B | 2,810.000 | 1,612.406 | 1,197.594 |
 
-| Feature used | Hold out 960 | Hold out 1152 | Hold out 1344 | Mean absolute error |
-|---|---:|---:|---:|---:|
-| Mean line fills | +4.304 ms | −1.761 ms | +2.980 ms | 3.015 ms |
-| Mean clean-victim fills | +5.595 ms | −3.004 ms | +6.486 ms | 5.028 ms |
-| Mean dirty evictions | −7.088 ms | +0.936 ms | −1.078 ms | 3.034 ms |
+These are **SIM-D-cache count differences only**. The 4 KiB gap increases modeled line fills by 374.5 and clean misses by 365.594 while changing dirty evictions by 8.906; the 8 KiB gap restores the zero-gap index profile. The earlier 512-phase cache-feature regression is withdrawn along with its impossible phases. No physical cache-miss counter or calibrated refill/writeback cost supports adding these events to Tick timing, so the cache profile remains unweighted. The preregistered physical F960 4 KiB/8 KiB comparison remains pending its runner result note and must be scored against the original registration.
 
-Errors are predicted minus measured residual. With only three widths, these fits cannot estimate a transferable miss cost. The tested leave-one-out profiles do not predict CPU residuals inside the registered ±2 ms discriminator reliably, so no cache-weight adjustment was added to Tick. The event model is useful for finding likely conflict stages and designing probes; physical refill/writeback timing and initial state remain unknown.
+The event model is useful for finding likely conflict stages and designing probes. Physical refill/writeback timing and initial cache state remain unknown.
 
 ## I-cache handling
 
@@ -47,10 +49,8 @@ I-cache placement is supported as a separate timing concern by prior ROM-layout 
 
 ## Implementation and verification
 
-- `codesign/event_sim/cache_sim.py`: tag/dirty direct-mapped model; state layout; ordered FFN stage access simulation; 512-color sweep; per-stage and per-buffer results.
+- `codesign/event_sim/cache_sim.py`: tag/dirty direct-mapped model; state layout; ordered FFN stage access simulation; 128 alignment-valid color sweep; per-stage and per-buffer results.
 - `codesign/event_sim/predict.py`: publishes the static profile and explicit I-cache limitation without feeding either into timing.
-- `codesign/event_sim/test_cache_sim.py`: cache geometry/aliasing, dirty replacement, writeback, state layout, stage results at 960/1152/1344, and raw-color sweep.
-- Tests: `test_cache_sim.py` 6 passed; `test_predictive.py` 8 passed. A predictor CLI run with the registered 1024/1088 shape input reproduced its existing Tick points to the printed precision (1024 719.682560 ms/token; 1088 740.198475 ms/token); the new cache field did not alter the timing model.
-- Predictor output used for the post-hoc 1024/1088 diagnostic: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/predictor-fitter/cache-diagnostic-20261026/`.
-
-The 1024/1088 console stage table has not been read here. Those widths remain held out against the preregistration until the runner's result note is available.
+- `codesign/event_sim/test_cache_sim.py`: cache geometry/aliasing, dirty replacement, writeback, state layout, stage results at five measured widths, and alignment-valid raw-color sweeps.
+- Tests after the alignment correction: `test_cache_sim.py` 8 passed; `test_predictive.py` 10 passed. The corrected cache field does not alter the timing model or the registered 1024/1088 Tick points. Test dependencies `simpy==4.1.2` and `pytest==9.1.1` were installed in `/Volumes/NVM/AI_Agent_Runtime/venvs/t64-predictor-fitter-20261026` from `codesign/event_sim/requirements.txt`.
+The 1024/1088 physical result is recorded in `2026-10-26_tick_ffn1024_1088_console_result_v1.md` (runner commit `79b574df`). Its physical wall-stage timers and CPU-busy counter are separate measurements; neither is a cache-miss counter.

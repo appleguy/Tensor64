@@ -76,12 +76,22 @@ def test_stage_simulation_reports_named_buffer_events_at_all_measured_widths():
 def test_alignment_sweep_bounds_unknown_raw_buffer_color_without_timing_claims():
     result = simulate_ffn_alignment_sweep(1024)
 
-    assert result["raw_color_scenarios"] == 512
-    assert result["raw_color_alignment_bytes"] == 16
+    assert result["raw_color_scenarios"] == 128
+    assert result["raw_buffer_alignment_bytes"] == 64
+    assert result["state_base_mod64"] == 32
+    assert result["raw_color_phase_relative_to_state"] == 32
+    assert result["raw_color_stride_bytes"] == 64
     assert result["stage_ranges"]["gemv_gate"]["line_fills"]["min"] > 0
     assert result["stage_ranges"]["gemv_gate"]["line_fills"]["mean"] >= result["stage_ranges"]["gemv_gate"]["line_fills"]["min"]
     assert result["set_overlap_ranges_by_raw_color"]["gate:ff"]["max"] > 0
     assert any("not physical" in item for item in result["limits"])
+
+
+def test_alignment_sweep_follows_state_symbol_low_six_bits():
+    zero_phase = simulate_ffn_alignment_sweep(960, state_base_mod64=0)
+    sixteen_phase = simulate_ffn_alignment_sweep(960, state_base_mod64=16)
+    assert zero_phase["raw_color_phase_relative_to_state"] == 0
+    assert sixteen_phase["raw_color_phase_relative_to_state"] == 48
 
 
 def test_ffn_state_gap_probe_changes_4k_cache_color_but_8k_preserves_it():
