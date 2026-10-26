@@ -8,13 +8,19 @@ N64_ROM_TITLE = "T64 RDRAM RAS Tune"
 N64_ROM_ELFCOMPRESS = 0
 T64_RAS_BUILD_ID ?= unbuilt
 T64_RAS_PAK ?= 0
+T64_RAS_READ_ONLY ?= 1
+T64_RAS_SINGLE_CANDIDATE ?= 0
+T64_RAS_FIELD ?= 1
+T64_RAS_VALUE ?= 2
 PI_ASSET_BYTES = 196608
 
-CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS_PAK)
+CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS_PAK) \
+	-DT64_RAS_READ_ONLY=$(T64_RAS_READ_ONLY) -DT64_RAS_SINGLE_CANDIDATE=$(T64_RAS_SINGLE_CANDIDATE) \
+	-DT64_RAS_FIELD=$(T64_RAS_FIELD) -DT64_RAS_VALUE=$(T64_RAS_VALUE)
 
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
-LDFLAGS += --wrap=debug_assert_func_f
+LDFLAGS += --wrap=debug_assert_func_f --defsym=__stack=0x801F0000
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 

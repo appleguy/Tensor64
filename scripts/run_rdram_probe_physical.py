@@ -57,6 +57,130 @@ def reader(proc: subprocess.Popen, q: "queue.Queue[str | None]") -> None:
     q.put(None)
 
 
+def crc32_update(crc: int, data: bytes) -> int:
+    crc ^= 0xFFFFFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xEDB88320 if crc & 1 else 0)
+    return crc ^ 0xFFFFFFFF
+
+
+def ras_fields(line: str) -> tuple[str, dict[str, str]]:
+    parts = line.rstrip("\r\n").split(",")
+    tag = parts[1] if len(parts) > 1 else ""
+    fields: dict[str, str] = {}
+    for item in parts[2:]:
+        if "=" in item:
+            key, value = item.split("=", 1)
+            fields[key] = value
+    return tag, fields
+
+
+def verify_ras_capture(path: Path) -> dict:
+    errors: list[str] = []
+    crc = 0
+    count = 0
+    records: dict[str, list[dict[str, str]]] = {}
+    done: dict[str, str] | None = None
+    starts = 0
+    tries = 0
+    for raw in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        _, body = raw.split(" ", 1) if " " in raw else ("", raw)
+        if not body.startswith("T64RAS,"):
+            continue
+        tag, fields = ras_fields(body)
+        if tag == "DONE":
+            if done is not None:
+                errors.append("multiple DONE records")
+            done = fields
+            continue
+        if tag == "START":
+            starts += 1
+            continue
+        if tag == "TRY":
+            tries += 1
+            continue
+        if tag == "ERROR" or tag == "AUX_IDLE":
+            continue
+        crc = crc32_update(crc, (body.rstrip("\r\n") + "\n").encode("utf-8"))
+        count += 1
+        records.setdefault(tag, []).append(fields)
+
+    if starts != 1:
+        errors.append(f"expected one START record, found {starts}")
+    if done is None:
+        errors.append("missing DONE record")
+    else:
+        if done.get("status") != "passed":
+            errors.append(f"DONE status is {done.get('status', 'missing')}")
+        if done.get("lines") != str(count):
+            errors.append(f"DONE line count {done.get('lines', 'missing')} != {count}")
+        if done.get("crc32", "").lower() != f"{crc:08x}":
+            errors.append(f"DONE CRC {done.get('crc32', 'missing')} != {crc:08x}")
+
+    meta = (records.get("META") or [{}])[0]
+    addr = (records.get("ADDR") or [{}])[0]
+    baseline = (records.get("BASELINE") or [{}])[0]
+    canary = (records.get("ISLAND_CANARY") or [{}])[0]
+    if meta.get("memory_size") != str(8 * 1024 * 1024):
+        errors.append("expected 8 MiB RDRAM")
+    if meta.get("pak") != "1":
+        errors.append("capture is not the Pak configuration")
+    address_limits = {
+        "heap_end": 0x00080000,
+        "text_end": 0x00080000,
+        "bss_end": 0x00080000,
+        "ovh_buf": 0x00080000,
+        "canary": 0x00080000,
+    }
+    for key, limit in address_limits.items():
+        try:
+            if int(addr[key], 16) >= limit:
+                errors.append(f"{key} is outside the chip-0 low-memory area")
+        except (KeyError, ValueError):
+            errors.append(f"missing or invalid ADDR.{key}")
+    try:
+        heap_top = int(addr["heap_top"], 16)
+        stack = int(addr["stack"], 16)
+        if heap_top != 0x00080000:
+            errors.append(f"heap_top {heap_top:08x} != 00080000")
+        if not 0x00080000 <= stack < 0x00200000:
+            errors.append(f"stack {stack:08x} is outside chip 0")
+    except (KeyError, ValueError):
+        errors.append("missing or invalid heap_top/stack ADDR fields")
+
+    regs = records.get("REG", [])
+    expected_chips = {"0", "2", "4", "6"}
+    if {r.get("chip") for r in regs} != expected_chips or len(regs) != 4:
+        errors.append("REG inventory does not contain selectors 0, 2, 4, and 6 exactly once")
+    for reg in regs:
+        if reg.get("ras") != "040a1c10" or reg.get("expected") != "040a1c10" or reg.get("match") != "1":
+            errors.append(f"selector {reg.get('chip', '?')} is not at the expected IPL3 RAS value")
+    if baseline.get("read_only") != "1" or baseline.get("pass") != "1":
+        errors.append("read-only baseline record is missing or failed")
+    if canary.get("pass") != "1" or canary.get("words") != "64":
+        errors.append("chip-0 canary check missing or failed")
+    if tries:
+        errors.append(f"read-only inventory unexpectedly contains {tries} timing-write TRY records")
+
+    return {
+        "schema": "t64-rdram-ras-strict-v1",
+        "passed": not errors,
+        "errors": errors,
+        "emit_line_count": count,
+        "emit_crc32": f"{crc:08x}",
+        "done": done,
+        "records": records,
+        "checks": {
+            "start_count": starts,
+            "timing_write_try_count": tries,
+            "selectors": sorted(expected_chips),
+            "safe_island": addr,
+        },
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True)
@@ -154,6 +278,15 @@ def main() -> int:
                     log.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')} {line}")
             meta["terminal"] = terminal
             meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
+            if args.done_prefix == "T64RAS,DONE":
+                strict = verify_ras_capture(out / "usb_log.txt")
+                strict_tmp = out / "strict.json.tmp"
+                strict_tmp.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                strict_tmp.replace(out / "strict.json")
+                meta["strict_report"] = "strict.json"
+                meta["strict_passed"] = strict["passed"]
+                if not strict["passed"]:
+                    meta["status"] = "failed"
         except BaseException as exc:
             meta.update(status="failed", error=f"{type(exc).__name__}: {exc}")
             raise

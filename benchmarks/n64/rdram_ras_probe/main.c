@@ -6,16 +6,14 @@
  * restore, explicit restore (libdragon boot/rdram.c RDRAM_REG_RASINTERVAL_MAKE; NEC parts get 1/7/10/4, read
  * back as 040a1c10 on all four chips in B-P1, 2026-10-20).
  *
- * Safety: code, data and heap live below 512 KiB in chip 0 and the stack at the top of chip 6 (checked at
- * start), so only chips 2 (0x200000-0x3FFFFF, onboard) and 4 (0x400000-0x5FFFFF, Pak) are retimed. Each chip
- * is first written with a MORE conservative value and every chip's RAS is read back to prove the write only
- * reached the device under test. Each field descends one step at a time from the boot value; the first step
- * with any data error restores the boot value and verifies it. IPL3 only re-runs rdram_init on a cold boot
- * (RI_SELECT == 0), so a warm reset keeps whatever RAS was last written: this ROM repairs stale values at start
- * and restores and re-reads every chip before DONE. If the console hangs mid-run, recover with a power cycle.
+ * Safety: the Makefile overrides libdragon's __stack to 0x801F0000, placing the runtime stack in chip 0.
+ * The first main statement installs crash recovery; the next step caps libdragon's heap below physical 512 KiB.
+ * A read-only build inventories the runtime and every selector before any timing-write build is considered.
+ * Pak selectors 4+6 are coupled on the measured cart, so a Pak write can only target that combined domain.
+ * Warm/AUX reboot can preserve RAS timing, so write builds restore the measured IPL3 value before target access.
  *
- * Timing: CP0 Count (46.875 MHz), interrupts disabled around timed regions, VI blanked first. Lines are printed
- * as the run goes (a TRY line precedes every register write) so a hang shows the last candidate.
+ * Timing: CP0 Count (46.875 MHz), interrupts disabled around timed regions, VI blanked first. Candidate TRY lines
+ * precede each trial setting; restore and verification records follow the restoration path.
  *
  * v2 (after v1 capture 20261021-135714): v1 gated ISO on clean data, but sense 7->8 on chip 2 corrupted 131068 of
  * 131072 words. n64brew (RDRAM_Interface, Bank Status Tracking): the RI has no retry logic and resends a missed
@@ -25,7 +23,8 @@
  *
  * v3 (after v2 capture 20261021-140427): chip 2 done (tighter values bit-exact down to 1/1/1/1, miss latency unchanged,
  * every slower value corrupts). A chip 4 RAS write changed another chip's readback; B-P1 found both Pak dies report
- * DEVICE_ID 4, so the write likely also reaches chip 6, which holds the stack. T64_RAS_PAK=1 builds a Pak-only ROM:
+ * DEVICE_ID 4, so the write likely also reaches chip 6. The historical v3 build placed its stack in chip 6;
+ * this sprint moves the stack and all runtime state to chip 0. T64_RAS_PAK=1 builds a Pak-only ROM:
  * ISO uses a TIGHTER value (data-safe per chip 2) and prints every chip's readback, chip 6 is exempt from the
  * isolation gate (reported instead), no SLOW phase, and the descent stops at 1.
  */
@@ -44,6 +43,24 @@
 
 #ifndef T64_RAS_BUILD_ID
 #define T64_RAS_BUILD_ID "unbuilt"
+#endif
+#ifndef T64_RAS_READ_ONLY
+#define T64_RAS_READ_ONLY 1
+#endif
+#ifndef T64_RAS_SINGLE_CANDIDATE
+#define T64_RAS_SINGLE_CANDIDATE 0
+#endif
+#ifndef T64_RAS_FIELD
+#define T64_RAS_FIELD F_SENSE
+#endif
+#ifndef T64_RAS_VALUE
+#define T64_RAS_VALUE 2
+#endif
+#if !T64_RAS_READ_ONLY && !T64_RAS_SINGLE_CANDIDATE
+#error "RAS writes require an explicit single-candidate build"
+#endif
+#if !T64_RAS_READ_ONLY
+#error "Write-enabled RAS builds remain disabled until the single-candidate path is implemented"
 #endif
 #define ROM_ID "t64_rdram_ras_probe_v3"
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
@@ -83,6 +100,10 @@
 #define MANUF_NEC 0x5u
 
 #define MIB (1024u * 1024u)
+#define ISLAND_HEAP_LIMIT 0x00080000u
+#define ISLAND_STACK_LIMIT 0x00200000u
+#define ISLAND_STACK_FLOOR 0x00080000u
+#define ISLAND_CANARY_WORDS 64u
 #define PAGE 2048u
 #define PI_BYTES 65536u
 #define PI_ASSET "ras_pi.bin"
@@ -120,6 +141,50 @@ static bool g_failed;
 static volatile uint32_t g_sink;
 static uint8_t g_ovh_buf[4096] __attribute__((aligned(64)));
 static uintptr_t g_win[NWIN];
+static uint32_t g_island_canary[ISLAND_CANARY_WORDS] __attribute__((aligned(64)));
+
+/* libdragon's sbrk() initializes this pointer to almost all remaining RDRAM. */
+extern char *__heap_top;
+extern char __text_end[];
+extern char __bss_end[];
+
+static uintptr_t current_sp(void)
+{
+    uintptr_t sp;
+    __asm__ volatile("move %0, $sp" : "=r"(sp));
+    return sp;
+}
+
+static bool confine_runtime_to_island(void)
+{
+    uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
+    uintptr_t stack = current_sp() & 0x1FFFFFFFu;
+    uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
+    uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
+
+    if (text_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT || heap_end >= ISLAND_HEAP_LIMIT ||
+        stack < ISLAND_STACK_FLOOR || stack >= ISLAND_STACK_LIMIT)
+        return false;
+
+    __heap_top = (char *)KSEG0(ISLAND_HEAP_LIMIT);
+    return ((uintptr_t)__heap_top & 0x1FFFFFFFu) == ISLAND_HEAP_LIMIT;
+}
+
+static void island_canary_init(void)
+{
+    for (unsigned i = 0; i < ISLAND_CANARY_WORDS; ++i)
+        g_island_canary[i] = UINT32_C(0xC64A0000) ^ (i * UINT32_C(0x01010101));
+    data_cache_hit_writeback_invalidate(g_island_canary, sizeof(g_island_canary));
+}
+
+static bool island_canary_check(void)
+{
+    data_cache_hit_invalidate(g_island_canary, sizeof(g_island_canary));
+    for (unsigned i = 0; i < ISLAND_CANARY_WORDS; ++i)
+        if (g_island_canary[i] != (UINT32_C(0xC64A0000) ^ (i * UINT32_C(0x01010101))))
+            return false;
+    return true;
+}
 
 /* ---- helpers ---- */
 static uint32_t bswap32(uint32_t v)
@@ -236,8 +301,10 @@ static void __attribute__((noreturn)) wait_for_host_reboot(void)
 
 static void __attribute__((noreturn)) fail_and_idle(const char *why)
 {
+#if !T64_RAS_READ_ONLY
     for (unsigned i = 0; i < NDUT; ++i)
         (void)ras_restore(k_duts[i]);
+#endif
     debugf("T64RAS,ERROR,%s\n", why);
     debugf("T64RAS,DONE,status=failed,lines=%u,crc32=%08" PRIx32 "\n", g_out_lines, g_out_crc);
     wait_for_host_reboot();
@@ -579,6 +646,11 @@ static void run_dut(unsigned chip)
 int main(void)
 {
     t64_crash_recovery_install();
+    if (!confine_runtime_to_island()) {
+        debugf("T64RAS,ERROR,island_layout_out_of_range\n");
+        debugf("T64RAS,DONE,status=failed,lines=0,crc32=00000000\n");
+        wait_for_host_reboot();
+    }
     bool usb = debug_init_usblog();
     sc64aux_init(NULL);
     VI_CONTROL_REG = 0; /* blank any scanout left from the menu before timing anything */
@@ -586,8 +658,10 @@ int main(void)
     crc_init();
 
     uint32_t mem = (uint32_t)get_memory_size();
+#if !T64_RAS_READ_ONLY
     if (!(SP_STATUS_REG & 1u)) SP_STATUS_REG = 2u;
     PI_STATUS_REG = 2u;
+#endif
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
@@ -600,32 +674,71 @@ int main(void)
     if ((MI_VERSION_REG & 0xFFu) == 1u) fail_and_idle("mi_version_1_unsupported");
 
     uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
-    uintptr_t sp_now = (uintptr_t)__builtin_frame_address(0) & 0x1FFFFFFFu;
-    emit("T64RAS,ADDR,heap_end=%08" PRIx32 ",stack=%08" PRIx32 ",ovh_buf=%08" PRIx32 "\n", (uint32_t)heap_end,
-         (uint32_t)sp_now, (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu));
-    if (heap_end >= 0x80000u || sp_now < 0x7E0000u) fail_and_idle("heap_or_stack_outside_chip0_low_or_chip6_top");
+    uintptr_t heap_top = (uintptr_t)__heap_top & 0x1FFFFFFFu;
+    uintptr_t sp_now = current_sp() & 0x1FFFFFFFu;
+    uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
+    uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
+    emit("T64RAS,ADDR,heap_end=%08" PRIx32 ",heap_top=%08" PRIx32 ",stack=%08" PRIx32
+         ",text_end=%08" PRIx32 ",bss_end=%08" PRIx32 ",ovh_buf=%08" PRIx32 ",canary=%08" PRIx32 "\n",
+         (uint32_t)heap_end, (uint32_t)heap_top, (uint32_t)sp_now, (uint32_t)text_end, (uint32_t)bss_end,
+         (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu), (uint32_t)((uintptr_t)g_island_canary & 0x1FFFFFFFu));
+    if (heap_end >= ISLAND_HEAP_LIMIT || heap_top != ISLAND_HEAP_LIMIT || sp_now < ISLAND_STACK_FLOOR ||
+        sp_now >= ISLAND_STACK_LIMIT || text_end >= ISLAND_HEAP_LIMIT || bss_end >= ISLAND_HEAP_LIMIT)
+        fail_and_idle("runtime_state_outside_chip0_island");
+    island_canary_init();
 
-    /* boot register inventory; repair a stale RAS left by an earlier warm-reset run */
+    uint32_t raw_ras[4], raw_manuf[4], raw_delay[4], raw_min[4];
     for (unsigned i = 0; i < 4; ++i) {
         unsigned c = k_chips[i];
-        uint32_t ras = rdram_reg_read(c, REG_RAS), manuf = rdram_reg_read(c, REG_MANUF);
-        uint32_t delay = rdram_reg_read(c, REG_DELAY), minr = rdram_reg_read(c, REG_MIN);
-        bool nec = ((manuf >> 16) & 0xFFFFu) == MANUF_NEC || (manuf & 0xFFFFu) == MANUF_NEC;
-        unsigned repaired = 0;
-        if (ras != RAS_EXPECTED && nec) {
-            g_ras_boot[c] = RAS_EXPECTED;
-            g_ras_known = true;
-            repaired = ras_restore(c) ? 1u : 2u;
-        } else {
-            g_ras_boot[c] = ras;
-        }
-        emit("T64RAS,REG,chip=%u,ras=%08" PRIx32 ",manuf=%08" PRIx32 ",delay=%08" PRIx32 ",min=%08" PRIx32
-             ",boot_ras=%08" PRIx32 ",repaired=%u\n", c, ras, manuf, delay, minr, g_ras_boot[c], repaired);
-        if (repaired == 2u) fail_and_idle("stale_ras_repair_failed");
-        if (!g_ras_boot[c]) fail_and_idle("zero_boot_ras");
+        raw_ras[i] = rdram_reg_read(c, REG_RAS);
+        raw_manuf[i] = rdram_reg_read(c, REG_MANUF);
+        raw_delay[i] = rdram_reg_read(c, REG_DELAY);
+        raw_min[i] = rdram_reg_read(c, REG_MIN);
+        emit("T64RAS,REG_BEFORE,chip=%u,ras=%08" PRIx32 ",manuf=%08" PRIx32 ",delay=%08" PRIx32 ",min=%08" PRIx32 "\n",
+             c, raw_ras[i], raw_manuf[i], raw_delay[i], raw_min[i]);
     }
+
+#if T64_RAS_READ_ONLY
+    bool baseline_ok = island_canary_check();
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned c = k_chips[i];
+        g_ras_boot[c] = raw_ras[i];
+        if (raw_ras[i] != RAS_EXPECTED) baseline_ok = false;
+        emit("T64RAS,REG,chip=%u,ras=%08" PRIx32 ",expected=%08" PRIx32 ",match=%u\n", c, raw_ras[i],
+             RAS_EXPECTED, raw_ras[i] == RAS_EXPECTED ? 1u : 0u);
+    }
+    emit("T64RAS,ISLAND_CANARY,pass=%u,words=%u\n", island_canary_check() ? 1u : 0u, ISLAND_CANARY_WORDS);
+    emit("T64RAS,BASELINE,read_only=1,ras_expected=%08" PRIx32 ",pass=%u\n", RAS_EXPECTED, baseline_ok ? 1u : 0u);
+    debugf("T64RAS,DONE,status=%s,lines=%u,crc32=%08" PRIx32 "\n", baseline_ok ? "passed" : "failed", g_out_lines,
+           g_out_crc);
+    fflush(stderr);
+    wait_for_host_reboot();
+    return 0;
+#else
+    for (unsigned i = 0; i < 4; ++i)
+        g_ras_boot[k_chips[i]] = RAS_EXPECTED;
+    if (raw_ras[0] != RAS_EXPECTED)
+        fail_and_idle("recovery_island_not_at_ipl3_timing");
+
+    /* Repair only stale non-island selectors, after capturing all four raw register sets. */
+    g_ras_known = true;
+    if (raw_ras[1] != RAS_EXPECTED && !ras_restore(2u)) fail_and_idle("chip2_boot_timing_restore_failed");
+    if ((raw_ras[2] != RAS_EXPECTED || raw_ras[3] != RAS_EXPECTED) && !ras_restore(4u))
+        fail_and_idle("pak_boot_timing_restore_failed");
+    bool all_boot = true;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned c = k_chips[i];
+        uint32_t after = rdram_reg_read(c, REG_RAS);
+        unsigned match = after == RAS_EXPECTED;
+        all_boot &= match;
+        emit("T64RAS,REG,chip=%u,ras_before=%08" PRIx32 ",ras=%08" PRIx32 ",expected=%08" PRIx32 ",match=%u\n",
+             c, raw_ras[i], after, RAS_EXPECTED, match);
+    }
+    emit("T64RAS,BASELINE,read_only=0,restored=%u,expected=%08" PRIx32 "\n", all_boot ? 1u : 0u, RAS_EXPECTED);
+    if (!all_boot) fail_and_idle("ipl3_baseline_restore_verify_failed");
     g_ras_known = true;
     sc64aux_set_reboot_hook(ras_restore_duts_raw);
+#endif
 
     /* PI source + reference CRC at boot timing on both devices under test */
     if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) fail_and_idle("dfs_init");
