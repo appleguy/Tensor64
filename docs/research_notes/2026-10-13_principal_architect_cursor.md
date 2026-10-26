@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-26 08:14 PDT (restart 16)
+Updated: 2026-10-26 08:22 PDT (restart 16)
 
 ## Goal
 Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt`. Decide whether Nemotron Super VL Base-BF16 is viable as a Tensor64 teacher through one WRX-admitted, route-labeled performance and scoring set; base only.
@@ -22,11 +22,11 @@ Active goal: `/Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
 | T6 | Controlled local trainer-vs-llm.c comparison | wrx-lead, t64-training | blocked | Owner reopens training; after pause drill and fresh WRX admission; no cloud |
 | T8 | Check delivery of report-link push | fleet-operator | watch | Delivery unconfirmed; do not resend |
 | T11 | Elastic-depth pause/resume drill | t64-training, wrx-lead | blocked | Owner reopens training; verify trainer source hash, then fresh admission |
-| T12 | Base-only Nemotron Super VL teacher/performance tests | t64-training, wrx-lead, t64-codesign | waiting | Select supported WRX route, confirm staging, then fresh admission and one shared run set |
+| T12 | Base-only Nemotron Super VL teacher/performance tests | t64-training, wrx-lead, t64-codesign | waiting | WRX must confirm an unquantized route with memory headroom; then stage the base and get fresh admission |
 
 ## Triggers
-- When WRX selects a supported Base-BF16 route, confirms staging and admits the host -> run one shared fixed 64-document teacher-forced throughput test and raw top-32 logits-write proxy; preserve route labels and do not compare across routes.
-- While route, staging or fresh admission is pending -> read-only preflight and coordination only; start no GPU run, training, cloud spend or paid work, quantization or hardware change.
+- When the Lightning follow-up and scheduled queue checks finish, and WRX confirms an existing unquantized route with memory headroom -> stage the base, obtain fresh admission, then run one shared 64-document teacher-forced test and raw top-32-write proxy.
+- While WRX route and memory feasibility, base staging, or fresh admission is pending -> read-only preflight and coordination only; no GPU run, model copy/load, training, cloud/paid work, quantization, or hardware change.
 - When the owner reopens training -> run the pause/resume drill, trainer-vs-llm.c comparison and pre-registered screen serially with fresh WRX admission.
 - When Gemma GGUF lineage to HF base 24548b62 is verified or the owner directs otherwise -> seek fresh WRX admission before scoring.
 
