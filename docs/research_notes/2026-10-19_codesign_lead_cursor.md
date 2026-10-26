@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-25 21:45 PDT (restart 77)
+Updated: 2026-10-25 23:20 PDT (restart 77)
 
 ## Goal
 Goal 7 (full read ready) was written 21:46 and withdrawn 21:48 when the owner answered "Not now" (O18); no active goal while the pause stands. Pilot goal MET 21:45 (owner O17 "Yes, pilot only"; commit b82dbe66 pushed; mac-lead told 21:20 and finished-notice d16c8e0a, t64-training result 86a7b117): controls C1 to C4 passed, rates measured, numbers in protocol sections 5b and 10 (evidence 2026-10-25_nemotron_overlap_pilot_v1_files/). Goal 5 MET 21:16 (O-053 review 21:02; verbatim in goals/t64-codesign.txt): note 2026-10-25_nemotron_public_text_overlap_protocol_v1.md written, in candidates 4h, t64-training mailed (receipt 42399d7c). Original text archived in the protocol note header.
@@ -23,9 +23,7 @@ when the owner or zagent-lead lifts the pause, replace (never clear) the goal wi
 ## Open items
 | id | requirement or task | owner | state | next action / trigger |
 |---|---|---|---|---|
-| O1 | Owner 12:50 PM: what would you want me to work on upon resume | t64-codesign | watch | Answered in chat (third FFN width test first); owner replied by selector with O3 instead, so the pause stands |
 | O2 | Owner 1:24 PM: check all ChatGPT web work is collected; follow-ups max 2, no new threads, store durably | t64-codesign | watch | Done (manifest f1aeb244); no follow-up live; no new threads |
-| O3 | Owner 1:47 PM: link me to the up-to-date teacher report | t64-codesign | watch | Done: 2026-10-25_teacher_report_for_owner_v2.md sent and pushed (f07fddaa); seven owner decisions with defaults wait |
 | O4 | Owner 1:53 PM: why Qwen 35B fits and Nemotron 30B does not; try a 500 MB gate | t64-codesign, wrx-lead, t64-training | waiting | Answered; scoring-context re-probe mailed 13:56 and queued by t64-training after the overclock hold; fill the protocol note when it reports |
 | O5 | Owner 1:57 PM: compare logit-saving speed per top teacher on 4090 and 3090, short runs between overclock reboots | wrx-lead, t64-training | waiting | Protocol written before any run; throughput-only raw top-32 proxy agreed; queued after the hold; label the route on every number |
 | O6 | Owner 1:58 PM: is training directly on an instruction-tuned teacher viable | t64-codesign | watch | Answered in chat: viable as a separate pre-registered arm on chat-formatted data, not the first trial; nothing started; needs GPU approval |
@@ -39,6 +37,8 @@ when the owner or zagent-lead lifts the pause, replace (never clear) the goal wi
 | A67 | Owner go plus selectors: three Astra prompts at GPT-6 Extra High with cap override | t64-codesign | watch | DONE 20:08: three answers re-read (note 2026-10-25_astra_pro_disposition_v1.md), fleet-operator mailed; proposals only; 2 follow-ups unused, spend only if the owner wants the slate re-ranked with the Top-1 MoE and Engram facts |
 | O13 | Owner 7:5x PM: look into Nemotron-3.5-Super-VL (data, tokenizer fit), download, test if fit good; save all options | t64-codesign, wrx-lead, t64-training | waiting | NVFP4, base and MLX verified; WRX tests base only (O14-16); test numbers from wrx-lead and t64-training into candidates note section 4 |
 | O14-16 | Owner 8:1x to 8:2x PM: base copy yes plus smaller-quant question; "just the base for teacher testing"; tuned model "To the Mac" via MLX | t64-codesign, mac-lead, t64-training, wrx-lead | waiting | No published quant of the base exists on the Hub (4d); base downloading; MLX 4-bit chained; Mac load waits for mac-lead release; tell the owner in plain words |
+| O19 | Owner 11:15 PM: 2 or 3 lanes for Tensor64 under Luna Max, console use; ideas on structure | t64-codesign | waiting | Plan note 2026-10-25_luna_max_lanes_and_chatgpt_escalation_plan_v1.md (console runner, predictor and fitter, reviewer); nothing launched; owner selector (its section 6) decides; the third FFN width test is lane 1 and 2 job 1 |
+| O20 | Owner 11:17 PM: how good were the Extra High dispatches; use as senior channel for Luna Max | t64-codesign | waiting | Answered in chat and plan note sections 4 and 5; no send without the owner go for a first ticket (pause, 20 a day cap) |
 | O17-18 | Owner 9:1x and 9:4x PM: overlap pilot "Yes, pilot only"; after it full 7.95 TB read "Not now", gated Nemotron-CC-v2/v2.1 "Skip the gated sets" (exact words in the exact-asks file) | t64-codesign | watch | Pilot DONE 21:43 (b82dbe66); no more downloads; arm N2 dropped unless reopened |
 | A53 | Distillation priority; make maximum use of ChatGPT outputs; do not let threads drop | t64-codesign | watch | Harvest each landed thread into 2026-10-25_chatgpt_queue_c_disposition_v1.md and re-read before trusting |
 | A51 | Adopt teacher selection v3; compare priority teachers fresh against a CE-only baseline | t64-training owns the freeze | open | Codesign owns the tokenizer-compat axis and N64 gate; scoring table from wrx-lead then ranking on full and unflagged panels |
