@@ -1,9 +1,9 @@
 # t64-codesign cursor
-Updated: 2026-10-25 16:45 PDT (restart 76)
+Updated: 2026-10-25 18:17 PDT (restart 76)
 
 ## Goal
 Active goal file: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt (pause goal: owner pause stands except the owner directions of 1:53 to 1:58 PM, which are routed to wrx-lead and t64-training; this lane runs no console, GPU, tape, ZFS, new ChatGPT thread or Mac heavy job).
-Outcome: owner asks answered or routed with a protocol written before any run; when zagent-lead answers the Pro check mail (97ffd632) or the owner says go on the Astra prompts -> read astra_pro/README.md, get a cheap second read of each prompt, send in order 1, 2, 3 (one turn each), harvest each into a disposition note, re-read cited facts before trusting.
+Outcome: owner asks answered or routed with a protocol written before any run; when zagent-lead answers the Pro check mail (97ffd632) (owner go already given via fleet-operator 18:17: three Pro prompts only, at most 3 messages plus 2 follow-ups, one turn each; send only after zagent-lead confirms zd selects Pro; mail fleet-operator the thread links after each send; other ChatGPT pause stays) -> read astra_pro/README.md, get a cheap second read of each prompt, send in order 1, 2, 3 (one turn each), harvest each into a disposition note, re-read cited facts before trusting.
 when the owner or zagent-lead lifts the pause, replace (never clear) the goal with goal 5 = third FFN width test (text in the lift trigger below).
 
 ## Now
@@ -36,7 +36,7 @@ when the owner or zagent-lead lifts the pause, replace (never clear) the goal wi
 | A65 | Principled eval strategy using public benchmarks, fixed before trial metrics | t64-codesign | watch | Instruments built; ladder scoring and control seeds wait for a GPU admitted by wrx-lead; owner questions have defaults (public suite scope, reference ladder) |
 | A66 | Pause and resume so a PC restart loses no work | t64-codesign, wrx-lead | waiting | CPU drills pass, F2 closed; GPU drill later; dispatcher needs the exact trial command; no multi-hour trial before the GPU drill |
 | A60 | Standing: use 20 ChatGPT threads a day with up to 8 follow-ups on High | t64-codesign | open | 10-26 00:00 confirm queue D returned, re-review against results; dispatch queue C 18 to 20 as the cap allows (owner relay) |
-| A67 | Owner 4:2x PM (O9): plan three ChatGPT Web Pro (GPT-6 Astra) prompts that help Tensor64 most | t64-codesign, zagent-lead | waiting | Three prompts and two packets BUILT in AI_Agent_Runtime/tmp/t64-codesign/astra_pro (README there); nothing sent; waits for zagent-lead Pro check (mail 97ffd632) and the owner go; plan note 2026-10-25_astra_pro_dispatch_plan_v1.md |
+| A67 | Owner O9 plus selector go relayed by fleet-operator 18:17: send the three ChatGPT Web Pro (GPT-6 Astra) prompts in order 1 CPU kink probes, 2 trial flaw audit, 3 architecture slate; re-read every answer | t64-codesign, zagent-lead | waiting | Prompts and packets in AI_Agent_Runtime/tmp/t64-codesign/astra_pro (own read done 18:17, prompt 3 hold-vs-steady time clarified); NOT sent: zagent-lead must first confirm zd selects Pro with the fail-closed model check (commit id plus no-send check); then send 1,2,3, mail fleet-operator the links, harvest into a disposition note |
 | A53 | Distillation priority; make maximum use of ChatGPT outputs; do not let threads drop | t64-codesign | watch | Harvest each landed thread into 2026-10-25_chatgpt_queue_c_disposition_v1.md and re-read before trusting |
 | A51 | Adopt teacher selection v3; compare priority teachers fresh against a CE-only baseline | t64-training owns the freeze | open | Codesign owns the tokenizer-compat axis and N64 gate; scoring table from wrx-lead then ranking on full and unflagged panels |
 | A49 | CE-only 16K tokenizer and head stages allowed; KD stage 2 and Nemotron smoke read as unpaused | t64-training | waiting | Needs GPU admission by wrx-lead; per-pack weight check landed (+36.69 ms per token, 1fcdeced) |
