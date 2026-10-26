@@ -42,7 +42,7 @@ The five-domain rows below retain each panel's raw-byte weight. These weights de
 
 ## Ranking disposition
 
-This is a Qwen score report, not a teacher winner decision. The owner-selected composite remains (0.80p_{mix} + 0.20p_{AA}), with pairwise five-domain DW-BPB bootstrap probability and AA v4.3.2 **PUBLIC MEASUREMENT**. Gemma remains eligible but unscored until lineage to HF base revision `24548b62` is verified or the owner directs otherwise. With Gemma unscored, no two-candidate composite or shortlist is produced and no v3 training manifest is frozen. General, SimpleWiki, and Facts remain unmapped training strata; no crosswalk is claimed.
+This is a Qwen score report, not a teacher winner decision. The owner confirmed `100% p_mix + 0% p_AA`: pairwise 10,000-replicate document/source-cluster bootstrap win probability on five-domain raw-byte DW-BPB; AA v4.3.2 remains `PUBLIC MEASUREMENT` and is reported alongside with zero weight. This Qwen-only report cannot determine the pairwise `p_mix`; the shared Nemotron Lightning attempt aborted before producing scores or receipts. Gemma remains eligible but unscored until lineage to HF base revision `24548b62` is verified or the owner directs otherwise. No shortlist freeze is allowed. After required score reporting, freeze the v3 manifest and ledger its SHA. General, SimpleWiki, and Facts remain unmapped training strata; no crosswalk is claimed. All affected scores and any composite remain `UNCLEAN` because the item-level disjointness receipt is missing and the General training-index audit found 178 locked-evaluation hits.
 
 ## Related GPU0 profile status
 
