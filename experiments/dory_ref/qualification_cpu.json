@@ -1,0 +1,55 @@
+{
+  "device": "cpu",
+  "platform": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "reports": [
+    {
+      "block": "linear_attention",
+      "device": "cpu",
+      "dtype": "float32",
+      "input_grad_finite": true,
+      "input_grad_norm": 0.19124776124954224,
+      "nf4_experts": false,
+      "output_finite": true,
+      "output_shape": [
+        1,
+        5,
+        32
+      ]
+    },
+    {
+      "block": "moe",
+      "device": "cpu",
+      "dtype": "float32",
+      "input_grad_finite": true,
+      "input_grad_norm": 0.1578660011291504,
+      "nf4_experts": false,
+      "output_finite": true,
+      "output_shape": [
+        1,
+        5,
+        32
+      ]
+    },
+    {
+      "block": "full_attention",
+      "device": "cpu",
+      "dtype": "float32",
+      "input_grad_finite": true,
+      "input_grad_norm": 0.159719318151474,
+      "nf4_experts": false,
+      "output_finite": true,
+      "output_shape": [
+        1,
+        5,
+        32
+      ]
+    }
+  ],
+  "schema": "t64-nemotron-h-block-qualification-v1",
+  "status": "passed",
+  "torch": "2.16.0.dev20261022",
+  "transformers": "5.20.2"
+}
