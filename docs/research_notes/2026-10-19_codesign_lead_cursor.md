@@ -40,6 +40,7 @@ Owner pause; no goal tool; GitHub credentials missing in the rig shell; ChatGPT 
 ## Open items
 | id | task | owner | state | next action / trigger |
 |---|---|---|---|---|
+| O42 | Owner 10-27: Dory 1.0 4B MXFP8 as teacher candidate; is NeMo Gym useful; experiment with performance of the FP8 build | t64-codesign | in progress | note 2026-10-27_dory_mxfp8_teacher_and_nemo_gym_note_v1.md (DRAFT); reference code experiments/dory_ref; CPU panel run -> tmp/t64-codesign/dory/panel64_cpu_loops2.jsonl (compare Qwen 0.8259 bpb on the same 64 docs); asked mac-lead for an MPS window (no Metal until they say go); tokenizer identical to Lightning; tuned model so chat-arm only |
 | O4 | Why Qwen 35B fits and Nemotron 30B does not; try a 500 MB gate | t64-codesign, wrx-lead, t64-training | waiting | scoring-context re-probe queued by t64-training after the overclock hold; fill protocol note when it reports |
 | O5 | Compare logit-saving speed per top teacher on 4090 and 3090 | wrx-lead, t64-training | waiting | protocol 2026-10-25_logit_saving_speed_and_nemotron_gate_protocol_v1.md; label the route on every number |
 | O8 / A60 | Use 20 ChatGPT threads a day; queue C 18 to 20; queue D unsent | t64-codesign | blocked | picker locked, sends refused 00:58/00:59 10-26; resume only when fleet-operator confirms a rig send route and the picker works |
