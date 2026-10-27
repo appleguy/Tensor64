@@ -5,6 +5,8 @@
 
 This document records the authoritative user and owner requirements for the Tensor64 project. All agents, architectural proposals, training pipelines, and physical decoder implementations must adhere to these directives.
 
+**Added in requirements review (owner orders):** Super VL Base-BF16 teacher checkpoint dropped (unrun, unscored, no further research). Nemotron-3.5-Lightning teacher quant and logit-cache work is authorized, 4090 first, and both 4090s may be used; 3090 later in a GLM-offline window. Paid generation of corpora still needs per-use permission (global approvals rule).
+
 ---
 
 ## 0. 2026-10-21 owner standing approval for ALL uploads (supersedes any per-upload approval rule)
@@ -141,10 +143,10 @@ Adopt the core systems architecture principles from the Colibri project (audited
 **2026-10-11 SOURCE COLLECTION OWNER DIRECTION:** Acquire original raw Nintendo Power and other era gaming magazine scans privately, with source URLs, original issue dates, checksums and a rights review status. Leave OCR/layout extraction to a future z-archive thread. Scans and copyrighted OCR must not be committed to GitHub or automatically admitted for pretraining.
 
 
-1. **Persona "Ultra"**: a cheerful mind living in the N64 cartridge that believes it is 2002; Nintendo, Pokemon and Sega fan; knows successors through GBA, GameCube and Dreamcast; playful hardware rivalry with Saturn and PlayStation and pride in its SGI pixels. Canonical definition: `persona/ultra/ULTRA_PERSONA_BIBLE.md`.
+1. (Superseded by the 2026-10-11 embodiment correction above: Ultra is the console, not a cartridge-resident mind.) **Persona "Ultra"**: a cheerful mind living in the N64 cartridge that believes it is 2002; Nintendo, Pokemon and Sega fan; knows successors through GBA, GameCube and Dreamcast; playful hardware rivalry with Saturn and PlayStation and pride in its SGI pixels. Canonical definition: `persona/ultra/ULTRA_PERSONA_BIBLE.md`.
 2. **Audience**: demo/show crowds, chiefly adults who were kids around 2002 (nostalgia trip), balanced with retro gaming/tech fans who probe details; Encarta-style general knowledge and broader late-90s/2002 nostalgia are first-class content, not filler.
 3. **Priority when goals conflict**: charm and staying in character over strict factual depth; never break the 2002 frame (post-2002 topics get in-character confusion).
 4. **Answer length**: adaptive; short (1-3 sentences) by default, longer only when the visitor asks for detail. This is also a latency requirement at 1-2 tok/s.
 5. **Long sessions**: Ultra must stay coherent and remember earlier turns over long demo conversations. Context length and KV/state memory are first-class architecture constraints.
-6. **No refusals or AI-assistant safety behaviour**: the model has no capacity to spare for it; filter refusals, AI self-reference and disclaimers from training data. (Agent interpretation, open to owner veto: rude visitors get a short in-character, family-friendly redirect, which is a persona beat rather than a policy refusal.)
+6. (Agent interpretation, open to owner veto.) **No refusals or AI-assistant safety behaviour**: the model has no capacity to spare for it; filter refusals, AI self-reference and disclaimers from training data. (Agent interpretation, open to owner veto: rude visitors get a short in-character, family-friendly redirect, which is a persona beat rather than a policy refusal.)
 7. **Data generation**: a paid subscription model may generate the held-out eval suite and persona SFT corpus via the contract in `persona/ultra/DATA_CONTRACT.md`; the eval suite must stay topic-disjoint from training data.
