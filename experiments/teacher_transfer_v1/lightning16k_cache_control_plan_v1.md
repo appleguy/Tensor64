@@ -26,7 +26,7 @@ The existing Python packet planner is retained because it must use Hugging Face 
 
 ## CE-only control and trainer configuration
 
-Use fresh controls that share the exact Lightning 16K student recipe with their future KD partners. Keep the already ledgered MoE + Engram choice fixed; do not reopen the A/C question. Use AdamW, not the N3B NorMuon arm, because the 3B ledger found NorMuon hurt the MoE arm. Proposed seed pilot: `1996`, `1997`, `2027`; the first two retain the common recipe seeds, and the third gives the planned three-pair variance estimate. Three pairs estimate variance and declare no winner; the evaluation plan allows five, then up to eight pairs for confirmation.
+Use a fresh rank-128-head CE student as the baseline for its Lightning KD partners. Keep the already ledgered MoE + Engram choice fixed; do not reopen the A/C question. Use AdamW, not the N3B NorMuon arm, because the 3B ledger found NorMuon hurt the MoE arm. The dense 16K head is a separate quality-control architecture only. t64-codesign pre-registered the criterion that rank-128 loses less than 0.010 shared-byte BPB versus dense at equal tokens. Proposed seed pilot: `1996`, `1997`, `2027`; the first two retain the common recipe seeds, and the third gives the planned three-pair variance estimate. Three pairs estimate variance and declare no winner; the evaluation plan allows five, then up to eight pairs for confirmation.
 
 The matched pair for each seed uses the same record, validation file, architecture JSON, initialization seed, token budget, optimizer, and trainer source. CE control omits `--kd-cache`. KD changes only the frozen KD flags: `--kd-cache <that-seed-cache> --kd-semantics per-position --kd-lambda <pre-registered value> --kd-require-projection-policy shared-specials-v1+eos-pair --kd-require-projection-sha256 c4400d846b23324cdbfe814af77fa44d677428b6497f811d23c400158a27572f`. Keep temperature 1.0; choose and freeze lambda and any schedule before opening paired results.
 
@@ -42,7 +42,7 @@ $common = @(
   '--lr','0.002','--lr-schedule','wsd','--wsd-cooldown-frac','0.1','--min-lr-frac','0.1',
   '--warmup','1000','--weight-decay','0.1','--optimizer','adamw',
   '--qat-start-frac','0.85','--qat-bits','4','--compile','model','--moe-dispatch','static',
-  '--arch','<pinned-owner-approved-MoE-Engram-architecture-json>',
+  '--arch','<pinned-MoE-Engram-architecture-json-with-head_rank-128>',
   '--seed','<1996|1997|2027>','--finite-guard','abort','--no-persona-eval',
   '--pause-file','E:\Tensor64\runs\PAUSE_ALL',
   '--ckpt-every-minutes','15','--latest-generations','2'
@@ -53,15 +53,15 @@ $common = @(
 
 For scale reference only, the prior 3B recipe used 22,888 optimizer steps × 131,072 = 2,999,975,936 tokens. Keep that budget only if the frozen 16K plan selects it. Every run must have a fresh save directory and the same source pin; never pass `--no-resume`. Run the short pause/resume drill on the chosen elastic-depth arm before a long trial. None of these command placeholders are a launch authorization.
 
-## Tick ranking request
+## Tick ranking
 
-Ask Tick to rank these candidate families in order, using fixed parameters from the ledgered MoE + Engram student and the 16K vocabulary. Tick is a physical-feasibility ranker; only paired student BPB against the fresh CE control can decide quality.
+Tick's item 1 is answered in `2026-10-27_lightning_teacher_match_plan_v1.md` section 6a: use rank-128 as the 16K student head; dense is a quality control only. Existing `vocab_whatif_v2` predicts 825–827 ms/token and 6.43 MB RDRAM for rank-128 versus 871–874 ms/token and 9.57 MB for dense, on a five-group FFN1344 fast-PI calibration. Label both `SIM, EXTRAPOLATED`: rank-128 is predicted to fit strict and stretch tiers, while dense is predicted to fail both. These predictions do not establish quality. The pre-registered quality check is equal-token BPB, with rank-128's loss below 0.010 BPB relative to dense.
 
-1. **16K output head: dense versus rank-128**, holding the selected trunk and FFN fixed. This is the most tokenizer-specific cost question and is already the planned vocab-aware head comparison.
-2. **FFN width on the fixed selected trunk**, using 1024 and 1088 as the first hardware-grounded options, with 960/1152/1344 as anchors only where the shape and hold policy match. In the measured 10-block, fast-PI, real-Engram shape, widths 1024 and 1088 reached 710.911 and 737.328 ms/token and physical RDRAM high-water 7,377,888 B and 7,527,648 B. The 1344 control was 821.280 ms/token and 8,126,704 B. These PHYS points are not quality results and do not transfer automatically to a different MoE student shape.
-3. **One depth/loop-reuse change**, after head and FFN are isolated; compare one-factor variants only and retain the owner-selected MoE + Engram configuration. Defer a broad architecture sweep.
+1. **Student default:** rank-128 16K output head; hold the selected MoE + Engram trunk fixed.
+2. **Width references:** 1024 and 1088 are already `MEASURED-PHYS` (710.911/737.328 ms/token; 7,377,888/7,527,648 B RDRAM high-water) on a 10-block fast-PI real-Engram shape; the 1344 control was 821.280 ms/token and 8,126,704 B. Do not transfer these values automatically to the MoE student. CPU-stage accounting remains unresolved, so do not infer a 4 KiB threshold.
+3. **Next geometry axis:** t64-codesign owns the next one-factor depth/loop-reuse comparison. Keep the selected MoE + Engram recipe fixed and avoid a broad sweep.
 
-The 1024/1088 Tick result says all three width means were inside their registered sensitivity bands, but CPU-stage sums did not reconcile with aggregate CPU-busy residuals. Keep that accounting gap visible; do not claim a 4 KiB cache threshold. The immediate Tick contribution should be the dense/rank-128 16K head pair plus a separate width ranking on the measured geometry, with predictions registered before any new ROM.
+The 1024/1088 Tick result says all three width means were inside their registered sensitivity bands, but CPU-stage sums did not reconcile with aggregate CPU-busy residuals. Keep that accounting gap visible; do not claim a 4 KiB cache threshold. The dense head comparison is retained for quality validation only; it is no longer a co-equal deployment candidate.
 
 ## Gates before execution
 
