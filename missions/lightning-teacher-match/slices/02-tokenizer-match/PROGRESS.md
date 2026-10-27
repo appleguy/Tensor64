@@ -9,8 +9,9 @@
 
 ## Current state
 
-[Record the current delivery state and the next action.]
+Train-only Stage 1 occurrence ranking and Q16 alignment are complete (`HOST`, CPU). The legacy 178 train hits plus four validation hits remain unmapped, so the vocabulary comparison and teacher comparison stay provisional/UNCLEAN. The locked Stage A panel is still proposal-only; no Stage A scoring or Dory copy-only rerun has started. Next: obtain an authorized evaluation input, then run the pre-registered Stage A and Dory T0 steps; do not make a final tokenizer recommendation or start Stage 2 before those results.
 
 ## Outcomes
 
-[Log material outcomes with links to the supporting proof. Retain historical entries.]
+- `HOST`: clean04 processed 218,963 eligible Q16 train documents (297 current M1/M3 exclusions), 897,138,352 UTF-8 bytes, in 567.5 s. Reference-1888: 4.0243 bytes/non-special token, 86.8691% aligned rows, 88.5132% selected teacher-token occurrence share. Global-mass: 4.2136 bytes/token, 91.0840% aligned, 93.3861% occurrence share. Merge-closed: 4.1284 bytes/token, 89.1696% aligned, 90.7918% occurrence share. These are a Pareto tradeoff; occurrence share is train-text token occurrence coverage, not Lightning softmax probability mass. Group-balanced-mass could not be built because per-document source-group membership is absent from the current export. Evidence: `/Volumes/NVM/Tensor64-Private/working/training_panel/lightning16k_tokenizer_stage1_v1/train_only_clean_04/stage1_train_receipt.json`.
+- The sensitivity rerun was skipped because no pinned locked-prompt text input was available in the scoped set and the legacy sidecar is absent. This does not resolve the 178 train/4 validation mapping or close the leakage hold. No candidate-specific teacher probabilities, Stage A alignment, Dory T0 paired bootstrap, final tokenizer recommendation, or Stage 2 package has been produced.
