@@ -9,8 +9,8 @@
 
 ## Current state
 
-[Record the current delivery state and the next action.]
+The Q16 Lightning-tokenized disjointness/leakage receipt is present and the t64-reviewer rerun reproduced its target-token decode checks, lexical match counts, and keyed-HMAC sidecar SHA. This is reproduction evidence only: the leakage hold remains OPEN and every teacher comparison remains UNCLEAN. The 178 legacy General-root train hits and four validation hits still lack a crosswalk to current Q16; the 11 exact locked-item documents and 287 containment-plus-answer train candidates still need item-level disposition. No final confirmation or lockbox membership manifests were supplied, and MinHash over pretraining windows, semantic/source-family overlap, and SFT all-turn overlap remain untested. Next: obtain the final membership manifests, resolve the legacy-hit mapping and flagged-item dispositions, then rerun the selected screen before freezing or reporting any score.
 
 ## Outcomes
 
-[Log material outcomes with links to the supporting proof. Retain historical entries.]
+- `HOST` lexical evidence: `docs/research_notes/t64-training/lightning16k_disjointness_receipt_v1.md` records the Q16 train/selection identities, Lightning re-encode, M1 exact and 13-word subspan counts, M3 review candidates, and the separate 178+4 General-root findings. `missions/lightning-teacher-match/slices/04-eval-integrity/proof/qa-disjointness-rerun-reproduces.md` records the independent reviewer match to the per-item counts and HMAC sidecar SHA. The attached proof is a rerun-only PASS, not a clearance or freeze verdict.
