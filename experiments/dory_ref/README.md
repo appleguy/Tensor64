@@ -20,7 +20,14 @@ The 30B recommendation is head-only on student-tokenized cached post-norm states
 - `train_embeddings.py`: deferred T2 input embedding trainer. Requires a passing block qualification JSON.
 - `evaluate_healing.py`: native/T0/T1/T2 shared-byte evaluation with aligned/unaligned student-row NLL splits.
 - `qualify_nemotron_h_blocks.py`: random tiny Nemotron-H Mamba-2, MoE, and attention forward/input-gradient qualification. CPU is the default. `--nf4-experts --device cuda` exposes the routed 3-D expert projections as NF4 `Linear4bit` modules for the 4090 check. `qualification_cpu.json` is this seat's macOS CPU report; rerun on Windows for a T2 qualification report.
+- `smoke_dory_cpu.py`: one-load Dory host-CPU mechanics smoke covering cache writing, a short T1 fit, and paired A/B continuation. It is not the Stage A quality screen or WRX qualification; see [the HOST report](dory_cpu_smoke.json).
 - `test_subset_vocab_healing.py`: tiny tokenizer/model CPU tests for alignment, cache streaming, T1 resume, T2 input gradients, A/B pairing, and evaluation.
+
+## Dory host smoke evidence
+
+This seat ran the bounded smoke on macOS ARM64 with three PyTorch CPU threads and nice 10. A memory supervisor polled RSS and would terminate the child at 15 GiB; measured peak RSS was 12,584,517,632 bytes (11.72 GiB), below the 16 GiB limit. The single Dory load wrote separate train/eval caches from two 192-byte documents each, then ran three T1 steps and two A/B steps per arm using only cached states. The script does not backpropagate through the backbone.
+
+The 384-byte held-out sample is only a mechanics check. Its T1 gap and paired A/B delta are recorded in `dory_cpu_smoke.json`; neither establishes a quality outcome or the full Stage A 0.030 bits/byte screen. This host run does not replace the Windows CPU and CUDA NF4 checks below.
 
 ## Windows environment
 
