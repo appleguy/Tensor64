@@ -9,7 +9,7 @@
 
 ## Current state
 
-Train-only Stage 1 occurrence ranking and Q16 alignment are complete (`HOST`, CPU). The legacy 178 train hits plus four validation hits remain unmapped, so the vocabulary comparison and teacher comparison stay provisional/UNCLEAN. The locked Stage A panel is still proposal-only; no Stage A scoring or Dory copy-only rerun has started. Next: obtain an authorized evaluation input, then run the pre-registered Stage A and Dory T0 steps; do not make a final tokenizer recommendation or start Stage 2 before those results.
+Train-only Stage 1 occurrence ranking, Q16 re-encode and Q16 alignment are complete (`HOST`, CPU). The legacy 178 train hits plus four validation hits remain unmapped, so the vocabulary comparison stays provisional and all teacher comparisons remain UNCLEAN. No Lightning teacher-logit/probability score or Dory copy-only T0 rerun has been produced. The Stage A panel roles remain proposal-only; the slice04 receipt still lacks legacy-hit disposition and final confirmation/lockbox membership. The checked Mac `heavy-model-slot status` reports an inactive Qwen MTPLX engine still resident; to honor the one-heavy-model limit and preserve that service, Dory was not loaded. Next: when the Mac model slot is clear, run only the pre-registered no-training Dory T0 if its selected evaluation input is available, label any result UNCLEAN until slice04 closes, then write the tokenizer recommendation and proceed to the Stage 2 builder/request. No Stage 2 or healing run has started.
 
 ## Outcomes
 
