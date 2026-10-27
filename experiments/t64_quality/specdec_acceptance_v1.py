@@ -324,13 +324,12 @@ def run(args: argparse.Namespace) -> dict:
                 propose = lambda context, width, n=n: prompt_ngram_proposal(context, n, width)
                 acc.replay_window(prompt_ids, target, propose)
                 per_domain.replay_window(prompt_ids, target, propose)
-        if index == 1 or index % 8 == 0 or index == len(chosen):
-            print(
-                f"target windows={index}/{len(chosen)} generated={target_tokens} "
-                f"target_seconds={target_seconds:.1f}",
-                file=sys.stderr,
-                flush=True,
-            )
+        print(
+            f"target windows={index}/{len(chosen)} generated={target_tokens} "
+            f"target_seconds={target_seconds:.1f}",
+            file=sys.stderr,
+            flush=True,
+        )
 
     rows_bytes = [len(row["text"].encode("utf-8")) for row in rows]
     selected_ids = sorted(str(row["doc_id"]) for row in chosen)
