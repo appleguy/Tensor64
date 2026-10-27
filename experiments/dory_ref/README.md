@@ -1,11 +1,13 @@
 # Subset-vocabulary healing package
 
-This package implements the ordered Stage A workflow for a student vocabulary that is an exact subset of a native teacher vocabulary. The T1 and A/B trainers optimize the output head over frozen cached T0 states; T2 is the separate input-gradient path. The A/B stage therefore isolates the unaligned-target effect before any full-backbone continuation:
+This package implements subset-vocabulary healing for a student vocabulary that is an exact subset of a native teacher vocabulary. T1 and A/B optimize the output head over frozen cached T0 states; T2 is a separate input-gradient path. The cache has an enforced `train` or `eval` split: T1/A/B can read only training-mix caches, and evaluation can read only held-out caches. Official Stage A/B/panel64 IDs are rejected from training caches.
+
+The workflow is:
 
 1. classify student-token rows as aligned or unaligned for each UTF-8 byte window and split student NLL by class;
 2. cache frozen T0 final states and full-softmax P1 targets in bounded shards;
-3. train T1 head-only healing on those states and screen the gap to native at 0.030 bits/byte;
-4. continue paired A/B arms from the same T1 checkpoint, where B adds healed-head KD on unaligned rows;
+3. train T1 head-only healing on training-mix text, then screen the gap to native at 0.030 bits/byte on held-out Stage A only;
+4. continue paired A/B arms on the same training-mix cache from one T1 checkpoint, then compare both on the held-out cache; B adds healed-head KD on unaligned rows;
 5. defer T2 embedding healing until the Windows block qualification passes.
 
 The 30B recommendation is head-only on student-tokenized cached post-norm states (5,376 bytes per FP16 row). See [the memory plan](30b_subset_healing_memory_plan.md).
@@ -14,20 +16,20 @@ The 30B recommendation is head-only on student-tokenized cached post-norm states
 
 - `subset_vocab_healing.py`: tokenizer alignment, exact-subset maps, P1 projection, cache/shard writer, T1/A/B trainer, T2 input-gradient trainer, and common-window evaluator.
 - `classify_alignment.py`: per-window aligned/unaligned counts; with a state cache, split T0 or a selected head checkpoint's NLL contribution by class.
-- `build_state_cache.py`: cache builder. Use `--backend factory` for a loaded teacher adapter; `--backend dory` is a small-model reference route.
+- `build_state_cache.py`: split-pinned cache builder. A train cache requires a source-selection receipt and rejects official eval IDs; an eval cache must be a subset of the official ID manifest. Use `--backend factory` for a loaded teacher adapter; `--backend dory` is a small-model reference route.
 - `train_head.py`, `write_healed_targets.py`: T1 and manual A/B setup.
 - `run_paired_ab.py`: matched A/B runs from one T1 checkpoint, per-document paired BPB, aligned/unaligned contributions, and a document-bootstrap interval.
 - `train_embeddings.py`: deferred T2 input embedding trainer. Requires a passing block qualification JSON.
 - `evaluate_healing.py`: native/T0/T1/T2 shared-byte evaluation with aligned/unaligned student-row NLL splits.
 - `qualify_nemotron_h_blocks.py`: random tiny Nemotron-H Mamba-2, MoE, and attention forward/input-gradient qualification. CPU is the default. `--nf4-experts --device cuda` exposes the routed 3-D expert projections as NF4 `Linear4bit` modules for the 4090 check. `qualification_cpu.json` is this seat's macOS CPU report; rerun on Windows for a T2 qualification report.
-- `smoke_dory_cpu.py`: one-load Dory host-CPU mechanics smoke covering cache writing, a short T1 fit, and paired A/B continuation. It is not the Stage A quality screen or WRX qualification; see [the HOST report](dory_cpu_smoke.json).
+- `smoke_dory_cpu.py`: one-load Dory host-CPU mechanics smoke. It requires separate training-mix and held-out inputs plus the official eval-ID manifest. It is not the Stage A quality screen or WRX qualification.
 - `test_subset_vocab_healing.py`: tiny tokenizer/model CPU tests for alignment, cache streaming, T1 resume, T2 input gradients, A/B pairing, and evaluation.
 
 ## Dory host smoke evidence
 
-This seat ran the bounded smoke on macOS ARM64 with three PyTorch CPU threads and nice 10. A memory supervisor polled RSS and would terminate the child at 15 GiB; measured peak RSS was 12,584,517,632 bytes (11.72 GiB), below the 16 GiB limit. The single Dory load wrote separate train/eval caches from two 192-byte documents each, then ran three T1 steps and two A/B steps per arm using only cached states. The script does not backpropagate through the backbone.
+The historical [HOST report](dory_cpu_smoke.json) used official Stage A documents for both T1 training and evaluation. Its split is invalid for held-out evaluation. The file preserves the original mechanics and measurements with `split_purity: invalid_for_held_out_evaluation`; none of its T1 or A/B metrics are quality evidence. Future smoke runs require separate training-mix documents, a separate official eval selection, and a source receipt.
 
-The 384-byte held-out sample is only a mechanics check. Its T1 gap and paired A/B delta are recorded in `dory_cpu_smoke.json`; neither establishes a quality outcome or the full Stage A 0.030 bits/byte screen. This host run does not replace the Windows CPU and CUDA NF4 checks below.
+The cache writer checks training IDs and content hashes against the official eval manifest and binds cache rows to per-document text hashes. Checkpoints store and compare source IDs, source hashes, source-file hashes, and split labels on resume. Cache manifests, initial tables, healed targets, reports, checkpoints, and paired outputs refuse existing paths.
 
 ## Windows environment
 
@@ -49,7 +51,7 @@ No Mamba CUDA kernel is required for the CPU fallback qualification. The script 
 Run the CPU path on the Windows software environment:
 
 ```powershell
-python .\experiments\dory_ref\qualify_nemotron_h_blocks.py --device cpu | Tee-Object qualification-cpu.json
+python .\experiments\dory_ref\qualify_nemotron_h_blocks.py --device cpu --out E:\runs\healing\qualification-cpu.json
 ```
 
 Before model evaluation, write the per-window alignment report. Add `--cache` after cache creation to include T0 NLL split by class; add `--head-checkpoint` to inspect T1.
@@ -66,7 +68,7 @@ python .\experiments\dory_ref\classify_alignment.py `
 Then exercise the NF4 expert wrapper on the 4090:
 
 ```powershell
-python .\experiments\dory_ref\qualify_nemotron_h_blocks.py --device cuda --dtype bfloat16 --nf4-experts | Tee-Object qualification-nf4-cuda.json
+python .\experiments\dory_ref\qualify_nemotron_h_blocks.py --device cuda --dtype bfloat16 --nf4-experts --out E:\runs\healing\qualification-nf4-cuda.json
 ```
 
 These commands use random tiny blocks; they do not load the 30B checkpoint. A passing block report does not prove full-model throughput, peak memory, or end-to-end backward correctness. T2 requires a Windows report by default; pass `--require-nf4-experts` for the 30B NF4 route. The `--allow-nonwindows-report` override is for small-model experiments only.
@@ -77,7 +79,27 @@ These commands use random tiny blocks; they do not load the 30B checkpoint. A pa
 
 For a production 30B 4-bit load, provide a deployment-specific adapter factory. Nemotron-H routed experts are stored as stacked 3-D tensors, which ordinary `nn.Linear` quantization does not convert. Do not treat `hf_adapter_factory.py` or the tiny NF4 wrapper as a complete 30B checkpoint loader.
 
+Build the training cache from the Q16 training-mix selection or the private imatrix text receipt and its selected training IDs. `official_eval_ids.json` is the combined, locked Stage A/B/panel64 ID manifest. Pass the selection receipt as `--source-receipt`; the cache summary pins SHA-256 hashes for the selected docs source, selection, official evaluation manifest, receipt, and both tokenizers. Do not use Stage A, Stage B, or panel64 documents to train T1.
+
 Example command shape; replace paths and factory with the WRX machine's actual checkpoint loader:
+
+```powershell
+python .\experiments\dory_ref\build_state_cache.py `
+  --backend factory `
+  --adapter-factory wrx_teacher:load_teacher `
+  --model-path E:\models\Nemotron-H-30B `
+  --teacher-tokenizer E:\models\Nemotron-H-30B\tokenizer.json `
+  --student-tokenizer E:\data\rebuilt16k_lightning.json `
+  --docs-jsonl E:\data\train_mix\docs.jsonl `
+  --panel-ids E:\data\train_mix\q16_selected_doc_ids.json `
+  --split-label train `
+  --official-eval-ids E:\data\official_eval_ids.json `
+  --source-receipt E:\data\train_mix\q16_selection_receipt.json `
+  --model-label nemotron-h-30b `
+  --out E:\runs\healing\train-cache
+```
+
+Create the held-out cache from Stage A. Use the identical official-ID manifest so the train and eval caches are linked to the same locked evaluation set:
 
 ```powershell
 python .\experiments\dory_ref\build_state_cache.py `
@@ -88,17 +110,20 @@ python .\experiments\dory_ref\build_state_cache.py `
   --student-tokenizer E:\data\rebuilt16k_lightning.json `
   --docs-jsonl E:\data\stageA_clean\docs.jsonl `
   --panel-ids E:\data\panel64_ids.json `
+  --split-label eval `
+  --official-eval-ids E:\data\official_eval_ids.json `
   --model-label nemotron-h-30b `
-  --out E:\runs\healing\state-cache
+  --out E:\runs\healing\stageA-eval-cache
 ```
 
 The default token mapping pairs student EOS id 0 with teacher EOS id 2; student pad has no P1 mass. Set `--teacher-bos-id` if the checkpoint uses another BOS row. The cache stores no document text. It does store token ids, byte offsets, alignment flags, final states, mapped-mass values, native NLL, and exact dense P1 distributions for aligned rows.
 
-Train T1, then run the paired continuation harness with a disjoint evaluation cache. It materializes the T1-derived unaligned targets and trains A/B from the same T1 checkpoint, then writes per-document paired scores and a document-bootstrap interval to `paired_result.json`. The harness checks evaluation document ids against both T1 and A/B training provenance and rejects overlap:
+Train T1 only on the training-mix cache. Evaluate the T1 checkpoint on Stage A, then run the paired continuation harness with the same train/eval caches. It materializes T1-derived unaligned targets and starts A/B from the same T1 checkpoint. The harness rejects ID or content-hash overlap and writes per-document held-out scores plus a document-bootstrap interval:
 
 ```powershell
-python .\experiments\dory_ref\train_head.py --cache E:\runs\healing\state-cache --out E:\runs\healing\T1 --mode T1 --device cuda:0 --max-steps 1000
-python .\experiments\dory_ref\run_paired_ab.py --cache E:\runs\healing\train-cache --eval-cache E:\runs\healing\heldout-cache --t1-checkpoint E:\runs\healing\T1\checkpoint_00001000.pt --out E:\runs\healing\paired-ab --device cuda:0 --max-steps 500
+python .\experiments\dory_ref\train_head.py --cache E:\runs\healing\train-cache --out E:\runs\healing\T1 --mode T1 --device cuda:0 --max-steps 1000
+python .\experiments\dory_ref\evaluate_healing.py --cache E:\runs\healing\stageA-eval-cache --t1-checkpoint E:\runs\healing\T1\checkpoint_00001000.pt --out E:\runs\healing\stageA-t1-screen.json
+python .\experiments\dory_ref\run_paired_ab.py --cache E:\runs\healing\train-cache --eval-cache E:\runs\healing\stageA-eval-cache --t1-checkpoint E:\runs\healing\T1\checkpoint_00001000.pt --out E:\runs\healing\paired-ab --device cuda:0 --max-steps 500
 ```
 
 T1/A/B use deterministic shard and record order. `--resume auto` resumes the latest checkpoint in the selected output directory; `--pause-file` checkpoints and stops when that file exists, and Ctrl-C/SIGTERM also requests a checkpoint.
@@ -107,7 +132,7 @@ T2 is deferred. The adapter factory must support differentiable `hidden_from_emb
 
 ```powershell
 python .\experiments\dory_ref\train_embeddings.py `
-  --cache E:\runs\healing\state-cache `
+  --cache E:\runs\healing\train-cache `
   --t1-checkpoint E:\runs\healing\T1\checkpoint_00001000.pt `
   --adapter-factory wrx_teacher:load_teacher `
   --qualification-report E:\runs\healing\qualification-nf4-cuda.json `
@@ -117,11 +142,7 @@ python .\experiments\dory_ref\train_embeddings.py `
   --device cuda:0
 ```
 
-Evaluate the same cached byte windows:
-
-```powershell
-python .\experiments\dory_ref\evaluate_healing.py --cache E:\runs\healing\state-cache --t1-checkpoint E:\runs\healing\T1\checkpoint_00001000.pt --out E:\runs\healing\eval.json
-```
+The T1 screen command above writes a Stage A report from an `eval` cache and a checkpoint trained on the disjoint `train` cache. Reports are created exclusively and fail if the destination already exists.
 
 Add `--t2-checkpoint` and `--adapter-factory` to include T2. The JSON contains native/T0/T1/T2 totals, per-window reports, aligned and unaligned student NLL contributions, and the T1-to-native screen.
 
@@ -133,4 +154,4 @@ python -m pytest -q .\experiments\dory_ref\test_subset_vocab_healing.py
 
 ## Evidence boundaries
 
-The cache/trainer/evaluator tests use random tiny CPU weights and validate mechanics only. The block qualification used Transformers 5.20.2 and PyTorch 2.16.0.dev on CPU; its Mamba-2 implementation fell back to pure PyTorch because `causal_conv1d` and `mamba_ssm` were absent. This seat did not run the NF4/CUDA branch, the 30B model, or the Dory three-step smoke. Those results must be recorded separately and never inferred from the CPU checks.
+The cache/trainer/evaluator tests use random tiny CPU weights and validate mechanics only. The block qualification used Transformers 5.20.2 and PyTorch 2.16.0.dev on CPU; its Mamba-2 implementation fell back to pure PyTorch because `causal_conv1d` and `mamba_ssm` were absent. This package change did not run the NF4/CUDA branch, the 30B model, or another Dory smoke. The historical Dory smoke is retained only as invalid-split mechanics evidence; no quality claim is inferred from it.

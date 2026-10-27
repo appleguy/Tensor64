@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Bounded CPU smoke for Dory cache -> T1 -> paired A/B head-only healing.
 
-This is a mechanics smoke, not a quality screen: it clips a few Stage A
-documents, keeps a disjoint train/eval split, loads Dory once, writes both
-caches from that instance, then runs only cached-state head updates.
+This is a mechanics smoke, not a quality screen. It requires separate
+training-mix and official held-out inputs, loads Dory once, writes both caches
+from that instance, then runs only cached-state head updates.
 """
 from __future__ import annotations
 
@@ -26,19 +26,19 @@ from subset_vocab_healing import (
     HeadOnlyTrainer,
     HeadTrainConfig,
     build_p1_projection,
+    build_cache_provenance,
     build_student_to_teacher_map,
     evaluate_cache,
-    panel_windows,
+    load_doc_id_manifest,
     run_paired_head_continuation,
+    write_json_new,
     write_t0_state_cache,
 )
 
 
 def _load_doc_ids(path: Path) -> list[str]:
-    value = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(value, dict):
-        value = value.get("doc_ids", value.get("ids", value))
-    return [str(item["doc_id"] if isinstance(item, dict) else item) for item in value]
+    ids, _ = load_doc_id_manifest(path)
+    return ids
 
 
 def _clip_utf8(text: str, max_bytes: int) -> str:
@@ -61,21 +61,24 @@ def _max_rss_bytes() -> int:
 
 def _write_smoke_docs(
     source_docs: Path,
-    panel_ids: Path,
+    selected_ids: Path,
     output_dir: Path,
-    train_count: int,
-    eval_count: int,
+    label: str,
+    doc_count: int,
     max_bytes: int,
-) -> tuple[list[tuple[str, int, str]], list[tuple[str, int, str]]]:
+) -> tuple[list[tuple[str, int, str]], Path, Path]:
     docs: dict[str, str] = {}
     with source_docs.open("r", encoding="utf-8") as stream:
         for line in stream:
             if line.strip():
                 row = json.loads(line)
-                docs[str(row["doc_id"])] = str(row["text"])
-    selected = _load_doc_ids(panel_ids)[: train_count + eval_count]
-    if len(selected) != train_count + eval_count:
-        raise ValueError("panel contains fewer documents than requested for the smoke")
+                doc_id = str(row["doc_id"])
+                if doc_id in docs:
+                    raise ValueError(f"duplicate source document id: {doc_id}")
+                docs[doc_id] = str(row["text"])
+    selected = _load_doc_ids(selected_ids)[:doc_count]
+    if len(selected) != doc_count:
+        raise ValueError(f"{label} document manifest contains fewer rows than requested for the smoke")
     if len(set(selected)) != len(selected):
         raise ValueError("panel document ids are not unique")
 
@@ -88,22 +91,17 @@ def _write_smoke_docs(
             raise ValueError(f"panel document is too short for a useful smoke: {doc_id}")
         clipped.append((doc_id, 0, text))
 
-    train = clipped[:train_count]
-    evaluate = clipped[train_count:]
-    for label, rows in (("train", train), ("eval", evaluate)):
-        docs_path = output_dir / f"{label}_docs.jsonl"
-        ids_path = output_dir / f"{label}_doc_ids.json"
-        docs_path.write_text(
-            "".join(json.dumps({"doc_id": doc_id, "text": text}, ensure_ascii=False) + "\n"
-                    for doc_id, _, text in rows),
-            encoding="utf-8",
-        )
-        ids_path.write_text(json.dumps([doc_id for doc_id, _, _ in rows]) + "\n", encoding="utf-8")
-    return train, evaluate
+    docs_path = output_dir / f"{label}_docs.jsonl"
+    ids_path = output_dir / f"{label}_doc_ids.json"
+    with docs_path.open("x", encoding="utf-8") as stream:
+        for doc_id, _, text in clipped:
+            stream.write(json.dumps({"doc_id": doc_id, "text": text}, ensure_ascii=False) + "\n")
+    write_json_new(ids_path, [doc_id for doc_id, _, _ in clipped])
+    return clipped, docs_path, ids_path
 
 
 def _build_cache(adapter, teacher_tok, student_tok, rows, cache_dir: Path,
-                 student_to_teacher, p1_projection, args) -> dict:
+                 student_to_teacher, p1_projection, args, cache_provenance: dict) -> dict:
     return write_t0_state_cache(
         adapter,
         teacher_tok,
@@ -117,14 +115,25 @@ def _build_cache(adapter, teacher_tok, student_tok, rows, cache_dir: Path,
         logits_chunk_rows=args.logits_chunk_rows,
         max_rows_per_shard=args.max_rows_per_shard,
         model_label="nvidia-dory1.0-4b-mxfp8/HOST-CPU-dequantized-BF16",
+        cache_provenance=cache_provenance,
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model-dir", required=True)
-    ap.add_argument("--docs-jsonl", required=True)
-    ap.add_argument("--panel-ids", required=True)
+    ap.add_argument("--train-docs-jsonl", required=True,
+                    help="training-mix-only source document JSONL")
+    ap.add_argument("--train-doc-ids", required=True,
+                    help="selected Q16/imatrix training document-id manifest")
+    ap.add_argument("--eval-docs-jsonl", required=True,
+                    help="official held-out evaluation document JSONL")
+    ap.add_argument("--eval-doc-ids", required=True,
+                    help="selected official evaluation document-id manifest")
+    ap.add_argument("--official-eval-ids", required=True,
+                    help="combined Stage A/B/panel official evaluation-id manifest")
+    ap.add_argument("--source-receipt", action="append", required=True,
+                    help="Q16/imatrix training-mix selection receipt to hash; repeat as needed")
     ap.add_argument("--student-tokenizer", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--threads", type=int, default=3)
@@ -152,9 +161,25 @@ def main(argv: list[str] | None = None) -> int:
     torch.set_num_threads(args.threads)
     torch.set_num_interop_threads(1)
     started = time.monotonic()
-    train_rows, eval_rows = _write_smoke_docs(
-        Path(args.docs_jsonl), Path(args.panel_ids), out,
-        args.train_docs, args.eval_docs, args.window_bytes,
+    train_rows, train_docs, train_ids = _write_smoke_docs(
+        Path(args.train_docs_jsonl), Path(args.train_doc_ids), out,
+        "train", args.train_docs, args.window_bytes,
+    )
+    eval_rows, eval_docs, eval_ids = _write_smoke_docs(
+        Path(args.eval_docs_jsonl), Path(args.eval_doc_ids), out,
+        "eval", args.eval_docs, args.window_bytes,
+    )
+    official_ids, _ = load_doc_id_manifest(args.official_eval_ids)
+    official_manifest = out / "official_eval_ids.json"
+    write_json_new(official_manifest, official_ids)
+    train_provenance = build_cache_provenance(
+        train_docs, train_ids, official_manifest, "train",
+        source_receipts=[Path(args.train_docs_jsonl), Path(args.train_doc_ids),
+                         *map(Path, args.source_receipt), Path(args.official_eval_ids)],
+    )
+    eval_provenance = build_cache_provenance(
+        eval_docs, eval_ids, official_manifest, "eval",
+        source_receipts=[Path(args.eval_docs_jsonl), Path(args.eval_doc_ids), Path(args.official_eval_ids)],
     )
     model_dir = Path(args.model_dir)
     teacher_tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
@@ -174,11 +199,11 @@ def main(argv: list[str] | None = None) -> int:
     eval_cache = out / "eval_cache"
     train_summary = _build_cache(
         adapter, teacher_tok, student_tok, train_rows, train_cache,
-        student_to_teacher, p1_projection, args,
+        student_to_teacher, p1_projection, args, train_provenance,
     )
     eval_summary = _build_cache(
         adapter, teacher_tok, student_tok, eval_rows, eval_cache,
-        student_to_teacher, p1_projection, args,
+        student_to_teacher, p1_projection, args, eval_provenance,
     )
     if not train_summary["unaligned_rows"] or not eval_summary["unaligned_rows"]:
         raise RuntimeError("smoke split must include unaligned rows in both train and eval")
@@ -207,14 +232,13 @@ def main(argv: list[str] | None = None) -> int:
         device="cpu",
         eval_cache_dir=eval_cache,
     )
-    (paired_dir / "paired_result.json").write_text(
-        json.dumps(paired, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    write_json_new(paired_dir / "paired_result.json", paired)
 
     rss_bytes = _max_rss_bytes()
     limit_bytes = int(args.memory_limit_gib * 1024**3)
     report = {
         "schema": "t64-dory-cpu-healing-smoke-v1",
+        "split_purity": "train-mix-only; eval-only ids pinned by official manifest",
         "evidence_class": "HOST_CPU",
         "status": "passed" if rss_bytes < limit_bytes else "failed_memory_limit",
         "route": "PyTorch CPU BF16 compute; MXFP8 weights exactly dequantized to BF16 at load",
@@ -263,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         "qualification_boundary": "small clipped HOST smoke only; not a quality result or 30B qualification",
     }
     report_path = out / "dory_cpu_smoke.json"
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_json_new(report_path, report)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "passed" else 2
 

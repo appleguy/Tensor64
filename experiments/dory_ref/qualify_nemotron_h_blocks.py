@@ -17,6 +17,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from subset_vocab_healing import write_json_new
+
 
 class Linear4bitExpertBank(nn.Module):
     """Expose Nemotron-H's stacked 3-D expert weights as Linear4bit modules."""
@@ -160,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dtype", choices=("float32", "float16", "bfloat16"), default="float32")
     parser.add_argument("--nf4-experts", action="store_true",
                         help="CUDA-only: replace the tiny MoE's 3-D routed weights with NF4 Linear4bit modules")
+    parser.add_argument("--out", help="optional JSON report path; existing files are never overwritten")
     args = parser.parse_args(argv)
     if args.seq_len < 2:
         parser.error("--seq-len must be at least 2")
@@ -177,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
                       nf4_experts=args.nf4_experts and name == "moe", dtype=dtype)
         for name in ("linear_attention", "moe", "full_attention")
     ]
-    print(json.dumps({
+    result = {
         "schema": "t64-nemotron-h-block-qualification-v1",
         "status": "passed",
         "platform": {"system": platform.system(), "machine": platform.machine()},
@@ -185,7 +188,10 @@ def main(argv: list[str] | None = None) -> int:
         "transformers": __import__("transformers").__version__,
         "torch": torch.__version__,
         "reports": reports,
-    }, indent=2, sort_keys=True))
+    }
+    if args.out:
+        write_json_new(args.out, result)
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 

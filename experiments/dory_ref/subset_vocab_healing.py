@@ -12,7 +12,6 @@ import dataclasses
 import hashlib
 import json
 import math
-import os
 import signal
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +33,313 @@ except ModuleNotFoundError:  # direct package/script use from the repository roo
 
 class AlignmentError(ValueError):
     """Tokenizers did not encode the same byte string or a row could not be aligned."""
+
+
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 22), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_json_new(path: str | Path, value: Mapping | list) -> Path:
+    """Write a small JSON artifact without ever replacing an existing file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("x", encoding="utf-8") as stream:
+        json.dump(value, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+    return target
+
+
+def _torch_save_new(value, path: str | Path) -> Path:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as stream:
+        torch.save(value, stream)
+    return target
+
+
+def _manifest_rows(value) -> tuple[list[str], dict[str, str]]:
+    """Read the common JSON/JSONL document-id manifest shapes."""
+    hashes: dict[str, str] = {}
+    if isinstance(value, dict):
+        raw_hashes = value.get("doc_hashes", {})
+        if isinstance(raw_hashes, dict):
+            hashes.update({str(k): str(v).lower() for k, v in raw_hashes.items()})
+        if isinstance(value.get("doc_ids"), list):
+            value = value["doc_ids"]
+        elif isinstance(value.get("ids"), list):
+            value = value["ids"]
+        elif isinstance(value.get("items"), list):
+            value = value["items"]
+        elif isinstance(value.get("selected_document_receipt"), dict):
+            value = value["selected_document_receipt"].get("items", [])
+        elif "doc_id" in value:
+            value = [value]
+        else:
+            raise ValueError("document manifest object must contain doc_ids, ids, items, or doc_id")
+    if not isinstance(value, list):
+        raise ValueError("document manifest must be a list or supported object")
+    ids: list[str] = []
+    for row in value:
+        if isinstance(row, dict):
+            if "doc_id" not in row:
+                raise ValueError("document manifest row has no doc_id")
+            doc_id = str(row["doc_id"])
+            content_hash = row.get("text_sha256", row.get("doc_sha256", row.get("sha256")))
+            if content_hash is not None:
+                hashes[doc_id] = str(content_hash).lower()
+        else:
+            doc_id = str(row)
+        ids.append(doc_id)
+    return ids, hashes
+
+
+def load_doc_id_manifest(path: str | Path) -> tuple[list[str], dict[str, str]]:
+    source = Path(path)
+    raw = source.read_text(encoding="utf-8")
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        value = rows
+    return _manifest_rows(value)
+
+
+def build_cache_provenance(
+    docs_jsonl: str | Path,
+    selected_doc_ids: str | Path,
+    official_eval_ids: str | Path,
+    split_label: str,
+    *,
+    source_receipts: Iterable[str | Path] = (),
+    extra_source_files: Mapping[str, str | Path] | None = None,
+) -> dict:
+    """Hash selected source documents and enforce train/evaluation split rules."""
+    if split_label not in ("train", "eval"):
+        raise ValueError("split_label must be 'train' or 'eval'")
+    selected_ids, listed_hashes = load_doc_id_manifest(selected_doc_ids)
+    official_ids, official_hashes = load_doc_id_manifest(official_eval_ids)
+    if len(selected_ids) != len(set(selected_ids)):
+        raise ValueError("selected document manifest contains duplicate ids")
+    if len(official_ids) != len(set(official_ids)):
+        raise ValueError("official evaluation manifest contains duplicate ids")
+    selected_set, official_set = set(selected_ids), set(official_ids)
+    if split_label == "train":
+        overlap = selected_set & official_set
+        if overlap:
+            raise ValueError("official evaluation document ids cannot be used for training: "
+                             + ", ".join(sorted(overlap)[:8]))
+    elif not selected_set <= official_set:
+        missing = selected_set - official_set
+        raise ValueError("evaluation cache contains ids outside the official evaluation manifest: "
+                         + ", ".join(sorted(missing)[:8]))
+
+    wanted = selected_set
+    source_doc_hashes: dict[str, str] = {}
+    with open(docs_jsonl, "r", encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            doc_id = str(row["doc_id"])
+            if doc_id not in wanted:
+                continue
+            if doc_id in source_doc_hashes:
+                raise ValueError(f"selected document id occurs more than once in source: {doc_id}")
+            source_doc_hashes[doc_id] = hashlib.sha256(str(row["text"]).encode("utf-8")).hexdigest()
+    missing_source = selected_set - set(source_doc_hashes)
+    if missing_source:
+        raise ValueError(f"{len(missing_source)} selected ids are absent from the document source")
+    for doc_id, expected_hash in listed_hashes.items():
+        if doc_id in source_doc_hashes and source_doc_hashes[doc_id] != expected_hash:
+            raise ValueError(f"selected source text hash differs from its manifest for {doc_id}")
+    official_hash_values = set(official_hashes.values())
+    if split_label == "train":
+        hash_overlap = set(source_doc_hashes.values()) & official_hash_values
+        if hash_overlap:
+            raise ValueError("official evaluation document content hashes cannot be used for training")
+    else:
+        for doc_id, expected_hash in official_hashes.items():
+            if doc_id in source_doc_hashes and source_doc_hashes[doc_id] != expected_hash:
+                raise ValueError(f"evaluation source text hash differs from its official manifest for {doc_id}")
+
+    file_hashes = {
+        "docs_jsonl": sha256_file(docs_jsonl),
+        "selected_doc_ids": sha256_file(selected_doc_ids),
+        "official_eval_ids": sha256_file(official_eval_ids),
+    }
+    file_names = {
+        "docs_jsonl": Path(docs_jsonl).name,
+        "selected_doc_ids": Path(selected_doc_ids).name,
+        "official_eval_ids": Path(official_eval_ids).name,
+    }
+    for index, path in enumerate(source_receipts):
+        role = f"source_receipt_{index:03d}"
+        file_hashes[role] = sha256_file(path)
+        file_names[role] = Path(path).name
+    for name, path in (extra_source_files or {}).items():
+        if name in file_hashes:
+            raise ValueError(f"duplicate source-file provenance role: {name}")
+        file_hashes[str(name)] = sha256_file(path)
+        file_names[str(name)] = Path(path).name
+    return {
+        "split_label": split_label,
+        "source_doc_ids": sorted(selected_set),
+        "source_doc_hashes": {doc_id: source_doc_hashes[doc_id] for doc_id in sorted(source_doc_hashes)},
+        "source_file_hashes": file_hashes,
+        "source_file_names": file_names,
+        "official_eval_doc_ids": sorted(official_set),
+        "official_eval_doc_hashes": {doc_id: official_hashes[doc_id] for doc_id in sorted(official_hashes)},
+    }
+
+
+def validate_cache_provenance(provenance: Mapping) -> dict:
+    result = dict(provenance)
+    split_label = result.get("split_label")
+    ids = result.get("source_doc_ids")
+    hashes = result.get("source_doc_hashes")
+    files = result.get("source_file_hashes")
+    file_names = result.get("source_file_names")
+    official_ids = result.get("official_eval_doc_ids")
+    official_hashes = result.get("official_eval_doc_hashes", {})
+    if split_label not in ("train", "eval"):
+        raise ValueError("cache provenance requires split_label='train' or 'eval'")
+    if not isinstance(ids, list) or not ids or len(ids) != len(set(map(str, ids))):
+        raise ValueError("cache provenance requires a nonempty unique source_doc_ids list")
+    if not isinstance(hashes, dict) or set(map(str, hashes)) != set(map(str, ids)):
+        raise ValueError("cache provenance source_doc_hashes must cover source_doc_ids exactly")
+    if not isinstance(files, dict) or not files:
+        raise ValueError("cache provenance requires source_file_hashes")
+    required_file_roles = {"docs_jsonl", "selected_doc_ids", "official_eval_ids"}
+    if not required_file_roles <= {str(key) for key in files}:
+        raise ValueError("cache provenance must hash docs_jsonl, selected_doc_ids, and official_eval_ids")
+    if not isinstance(file_names, dict) or {str(k) for k in file_names} != {str(k) for k in files}:
+        raise ValueError("cache provenance source_file_names must identify every source-file hash role")
+    if not isinstance(official_ids, list) or len(official_ids) != len(set(map(str, official_ids))):
+        raise ValueError("cache provenance requires a unique official_eval_doc_ids list")
+    if not isinstance(official_hashes, dict):
+        raise ValueError("official_eval_doc_hashes must be a mapping")
+    id_set = set(map(str, ids))
+    official_set = set(map(str, official_ids))
+    normalized_hashes = {str(k): str(v).lower() for k, v in hashes.items()}
+    normalized_official_hashes = {str(k): str(v).lower() for k, v in official_hashes.items()}
+    if not set(normalized_official_hashes) <= official_set:
+        raise ValueError("official evaluation hashes refer to ids outside the official id manifest")
+    if split_label == "train":
+        if id_set & official_set:
+            raise ValueError("official evaluation document ids cannot be used for training")
+        if set(normalized_hashes.values()) & set(normalized_official_hashes.values()):
+            raise ValueError("official evaluation document hashes cannot be used for training")
+    elif not id_set <= official_set:
+        raise ValueError("evaluation cache ids must be a subset of official evaluation ids")
+    result["source_doc_ids"] = sorted(id_set)
+    result["source_doc_hashes"] = {doc_id: normalized_hashes[doc_id] for doc_id in sorted(id_set)}
+    result["source_file_hashes"] = {str(k): str(v).lower() for k, v in files.items()}
+    result["source_file_names"] = {str(k): str(v) for k, v in file_names.items()}
+    result["official_eval_doc_ids"] = sorted(official_set)
+    result["official_eval_doc_hashes"] = normalized_official_hashes
+    return result
+
+
+def cache_provenance(cache_dir: str | Path) -> dict:
+    summary_path = Path(cache_dir) / "summary.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"cache summary is missing: {summary_path}")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    provenance = validate_cache_provenance(summary)
+    if sorted(map(str, summary.get("doc_ids", []))) != provenance["source_doc_ids"]:
+        raise ValueError(f"cache document ids differ from source provenance in {summary_path}")
+    return provenance
+
+
+def checkpoint_provenance(state: Mapping) -> dict:
+    provenance = state.get("data_provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError("checkpoint has no split/hash provenance; refusing to use it")
+    return validate_cache_provenance(provenance)
+
+
+def assert_checkpoint_matches_cache(state: Mapping, cache_dir: str | Path) -> dict:
+    current = cache_provenance(cache_dir)
+    saved = checkpoint_provenance(state)
+    fields = ("split_label", "source_doc_ids", "source_doc_hashes", "source_file_hashes", "source_file_names",
+              "official_eval_doc_ids", "official_eval_doc_hashes")
+    if any(saved.get(field) != current.get(field) for field in fields):
+        raise ValueError("checkpoint source document ids/hashes or source files differ from the current cache")
+    if (state.get("source_doc_ids") != current["source_doc_ids"]
+            or state.get("source_doc_hashes") != current["source_doc_hashes"]
+            or state.get("source_file_hashes") != current["source_file_hashes"]
+            or state.get("source_file_names") != current["source_file_names"]
+            or state.get("split_label") != current["split_label"]):
+        raise ValueError("checkpoint top-level source document ids/hashes differ from the current cache")
+    return current
+
+
+def assert_checkpoint_eval_disjoint(state: Mapping, eval_cache: str | Path) -> dict:
+    train = checkpoint_provenance(state)
+    evaluate = cache_provenance(eval_cache)
+    if train["split_label"] != "train" or evaluate["split_label"] != "eval":
+        raise ValueError("evaluation requires a train-provenance checkpoint and an eval-provenance cache")
+    if not set(evaluate["source_doc_ids"]) <= set(train["official_eval_doc_ids"]):
+        raise ValueError("evaluation cache is outside the official evaluation-id manifest pinned by training")
+    train_ids, eval_ids = set(train["source_doc_ids"]), set(evaluate["source_doc_ids"])
+    if train_ids & eval_ids:
+        raise ValueError("evaluation document ids overlap training provenance")
+    train_hashes = set(train["source_doc_hashes"].values())
+    eval_hashes = set(evaluate["source_doc_hashes"].values())
+    if train_hashes & eval_hashes:
+        raise ValueError("evaluation document content hashes overlap training provenance")
+    train_eval_hashes = set(train["official_eval_doc_hashes"].values())
+    if train_eval_hashes and eval_hashes - train_eval_hashes:
+        raise ValueError("evaluation cache content hashes differ from the official evaluation manifest")
+    train_eval_manifest_hash = train["source_file_hashes"].get("official_eval_ids")
+    eval_manifest_hash = evaluate["source_file_hashes"].get("official_eval_ids")
+    if not train_eval_manifest_hash or train_eval_manifest_hash != eval_manifest_hash:
+        raise ValueError("training and evaluation caches do not pin the same official evaluation manifest")
+    return evaluate
+
+
+def assert_healed_targets_match(
+    cache_dir: str | Path,
+    t1_checkpoint: str | Path,
+    healed_target_dir: str | Path,
+) -> dict:
+    target_root = Path(healed_target_dir)
+    summary_path = target_root / "summary.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"healed-target summary is missing: {summary_path}")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    current = cache_provenance(cache_dir)
+    target_provenance = validate_cache_provenance(summary)
+    fields = ("split_label", "source_doc_ids", "source_doc_hashes", "source_file_hashes", "source_file_names",
+              "official_eval_doc_ids", "official_eval_doc_hashes")
+    if any(target_provenance.get(field) != current.get(field) for field in fields):
+        raise ValueError("healed-target provenance differs from the current training cache")
+    if summary.get("source_checkpoint_sha256") != sha256_file(t1_checkpoint):
+        raise ValueError("healed targets were generated from a different T1 checkpoint")
+    expected_shards = {path.name for path in list_shards(cache_dir)}
+    actual_shards = {path.name for path in target_root.glob("shard_*.pt")}
+    if actual_shards != expected_shards:
+        raise ValueError("healed-target shard inventory differs from the training cache")
+    return summary
+
+
+def prepare_checkpoint_dir(path: str | Path, resume: bool) -> Path:
+    root = Path(path)
+    root.mkdir(parents=True, exist_ok=True)
+    entries = list(root.iterdir())
+    checkpoints = [entry for entry in entries if entry.name.startswith("checkpoint_") and entry.suffix == ".pt"]
+    unexpected = [entry for entry in entries if entry not in checkpoints]
+    if unexpected:
+        raise FileExistsError(f"checkpoint output contains existing non-checkpoint artifacts: {root}")
+    if not resume and entries:
+        raise FileExistsError(f"checkpoint output already exists; choose a fresh directory or resume: {root}")
+    if resume and not checkpoints:
+        raise FileNotFoundError(f"resume requested but no checkpoint exists in {root}")
+    return root
 
 
 @dataclass(frozen=True)
@@ -288,10 +594,7 @@ def panel_windows(
             if line.strip():
                 item = json.loads(line)
                 docs[str(item["doc_id"])] = str(item["text"])
-    requested = json.loads(Path(panel_ids_json).read_text(encoding="utf-8"))
-    if isinstance(requested, dict):
-        requested = requested.get("doc_ids", requested.get("ids", requested))
-    ids = [str(x["doc_id"] if isinstance(x, dict) else x) for x in requested]
+    ids, _ = load_doc_id_manifest(panel_ids_json)
     missing = [doc_id for doc_id in ids if doc_id not in docs]
     if missing:
         raise ValueError(f"{len(missing)} panel ids are absent from the document source")
@@ -449,17 +752,17 @@ class StreamingShardWriter:
             raise ValueError("max_rows must be positive")
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
+        if (self.root / "manifest.jsonl").exists() or (self.root / "metadata.json").exists():
+            raise FileExistsError(f"cache manifest or metadata already exists: {self.root}")
         if list(self.root.glob("shard_*.pt")):
             raise FileExistsError(f"cache already contains shards: {self.root}")
         self.max_rows = max_rows
         self.buffer: list[dict] = []
         self.buffer_rows = 0
         self.shard_index = 0
-        self.manifest = (self.root / "manifest.jsonl").open("w", encoding="utf-8")
+        self.manifest = (self.root / "manifest.jsonl").open("x", encoding="utf-8")
         if metadata is not None:
-            tmp = self.root / "metadata.json.tmp"
-            tmp.write_text(json.dumps(dict(metadata), indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            os.replace(tmp, self.root / "metadata.json")
+            write_json_new(self.root / "metadata.json", dict(metadata))
 
     def add(self, record: dict) -> None:
         n = int(record["student_ids"].numel())
@@ -477,9 +780,7 @@ class StreamingShardWriter:
             return
         name = f"shard_{self.shard_index:06d}.pt"
         path = self.root / name
-        tmp = path.with_suffix(".tmp")
-        torch.save({"schema": "t64-t0-state-shard-v1", "records": self.buffer}, tmp)
-        os.replace(tmp, path)
+        _torch_save_new({"schema": "t64-t0-state-shard-v1", "records": self.buffer}, path)
         rows = sum(int(r["student_ids"].numel()) for r in self.buffer)
         aligned = sum(int(r["aligned"].sum()) for r in self.buffer)
         meta = {
@@ -543,6 +844,7 @@ def write_t0_state_cache(
     max_rows_per_shard: int = 2048,
     model_label: str = "unrecorded",
     tokenizer_hashes: Mapping[str, str] | None = None,
+    cache_provenance: Mapping | None = None,
 ) -> dict:
     """Write student-tokenized T0 states plus aligned full-softmax P1 targets.
 
@@ -550,6 +852,14 @@ def write_t0_state_cache(
     context for each byte window. The student input ids are remapped through the
     exact-subset row map, so the frozen backbone and T0 input rows are identical.
     """
+    if cache_provenance is None:
+        raise ValueError("cache_provenance is required; include split label and source hashes")
+    provenance = validate_cache_provenance(cache_provenance)
+    root = Path(output_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    if any(root.iterdir()):
+        raise FileExistsError(f"refusing to write into a nonempty state-cache directory: {root}")
+
     device = adapter.device
     student_vocab = student_tok.get_vocab_size(with_added_tokens=True)
     if len(student_to_teacher) != student_vocab:
@@ -561,7 +871,6 @@ def write_t0_state_cache(
     embed, head, scale, bias = _adapter_initial_tables(adapter, student_to_teacher)
     if len(p1_projection) != adapter.output_weight().shape[0]:
         raise ValueError("P1 map width differs from output head")
-    root = Path(output_dir)
     metadata = {
         "schema": "t64-t0-state-cache-v1",
         "model_label": model_label,
@@ -573,17 +882,14 @@ def write_t0_state_cache(
         "student_to_teacher_sha256": hashlib.sha256(student_to_teacher.astype("<i8").tobytes()).hexdigest(),
         "p1_projection_sha256": hashlib.sha256(p1_projection.astype("<i8").tobytes()).hexdigest(),
         "tokenizer_hashes": dict(tokenizer_hashes or {}),
+        **provenance,
         "state_dtype": "float16",
         "target_dtype": "float16",
                 "p1_rule": "full teacher softmax, first-piece scatter-add, conditional on mapped mass; aligned rows only",
         "alignment_rule": "student target row is aligned iff its context byte offset is a teacher token boundary",
         "max_rows_per_shard": int(max_rows_per_shard),
     }
-    root.mkdir(parents=True, exist_ok=True)
-    if list(root.glob("shard_*.pt")):
-        raise FileExistsError(f"refusing to overwrite an existing state cache: {root}")
-    tmp_init = root / "initial_tables.pt.tmp"
-    torch.save(
+    _torch_save_new(
         {
             "student_embedding": embed.detach().to(device="cpu", dtype=torch.float16),
             "bos_embedding": adapter.input_weight()[teacher_bos_id].detach().to(device="cpu", dtype=torch.float16),
@@ -593,17 +899,28 @@ def write_t0_state_cache(
                           if bias is not None else torch.zeros(0, dtype=torch.float32)),
             "student_to_teacher": torch.from_numpy(student_to_teacher.astype(np.int64)),
         },
-        tmp_init,
+        root / "initial_tables.pt",
     )
-    os.replace(tmp_init, root / "initial_tables.pt")
     native_nll_total = 0.0
     student_rows_total = 0
     aligned_rows_total = 0
     total_bytes = 0
     record_index = 0
     doc_ids_seen: set[str] = set()
+    doc_text_hashers: dict[str, object] = {}
+    next_window_index: dict[str, int] = {}
+    declared_doc_ids = set(provenance["source_doc_ids"])
     with StreamingShardWriter(root, max_rows=max_rows_per_shard, metadata=metadata) as writer:
         for doc_id, window_index, text in records:
+            doc_id = str(doc_id)
+            if doc_id not in declared_doc_ids:
+                raise ValueError(f"cache record is outside the declared source document inventory: {doc_id}")
+            expected_window_index = next_window_index.get(doc_id, 0)
+            if int(window_index) != expected_window_index:
+                raise ValueError(f"cache windows are not in contiguous document order for {doc_id}")
+            next_window_index[doc_id] = expected_window_index + 1
+            hasher = doc_text_hashers.setdefault(doc_id, hashlib.sha256())
+            hasher.update(text.encode("utf-8"))
             al = align_window(text, student_tok, teacher_tok)
             sid = torch.as_tensor(al.student_ids, dtype=torch.long, device=device)
             tid = torch.as_tensor(al.teacher_ids, dtype=torch.long, device=device)
@@ -686,6 +1003,12 @@ def write_t0_state_cache(
             aligned_rows_total += int(al.aligned.sum())
             total_bytes += al.total_bytes
             record_index += 1
+    if doc_ids_seen != set(provenance["source_doc_ids"]):
+        missing = set(provenance["source_doc_ids"]) - doc_ids_seen
+        raise ValueError(f"cache records do not cover the declared source document inventory: {sorted(missing)[:8]}")
+    for doc_id, hasher in doc_text_hashers.items():
+        if hasher.hexdigest() != provenance["source_doc_hashes"][doc_id]:
+            raise ValueError(f"cache record text hash differs from source provenance for {doc_id}")
     result = {
         **metadata,
         "records": record_index,
@@ -698,9 +1021,7 @@ def write_t0_state_cache(
         "native_nll_nats": native_nll_total,
         "native_bits_per_byte": native_nll_total / math.log(2.0) / max(total_bytes, 1),
     }
-    tmp_result = root / "summary.json.tmp"
-    tmp_result.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp_result, root / "summary.json")
+    write_json_new(root / "summary.json", result)
     return result
 
 
@@ -766,22 +1087,29 @@ class HeadOnlyTrainer:
             raise ValueError("mode must be T1, A, or B")
         if config.mode == "B" and healed_target_dir is None:
             raise ValueError("B arm requires unaligned healed-teacher target shards")
+        if config.mode == "B" and head_init_checkpoint is None:
+            raise ValueError("B arm requires its source T1 checkpoint")
         self.cache_dir = Path(cache_dir)
+        self.data_provenance = cache_provenance(self.cache_dir)
+        if self.data_provenance["split_label"] != "train":
+            raise ValueError("T1/A/B head training requires a train-split cache")
         self.shards = list_shards(cache_dir)
-        self.source_doc_ids = sorted(cache_document_ids(cache_dir))
+        self.source_doc_ids = list(self.data_provenance["source_doc_ids"])
         self.healed_target_dir = Path(healed_target_dir) if healed_target_dir else None
         self.cfg = config
         self.device = torch.device(device)
-        self.out = Path(config.out_dir)
-        self.out.mkdir(parents=True, exist_ok=True)
-        if not config.resume and list(self.out.glob("checkpoint_*.pt")):
-            raise FileExistsError(f"checkpoint files already exist in {self.out}; use --resume or a fresh output directory")
+        self.out = prepare_checkpoint_dir(config.out_dir, bool(config.resume))
         init_path = Path(initial_tables_path) if initial_tables_path else self.cache_dir / "initial_tables.pt"
         init = torch.load(init_path, map_location="cpu", weights_only=True)
         init_bias = init.get("head_bias")
         self.model = HeadOnly(init["head"], init["scale"], init_bias).to(self.device)
         if head_init_checkpoint is not None:
             start = torch.load(head_init_checkpoint, map_location="cpu", weights_only=True)
+            assert_checkpoint_matches_cache(start, self.cache_dir)
+            if start.get("mode") != "T1":
+                raise ValueError("A/B continuation must start from a T1 checkpoint")
+            if config.mode == "B":
+                assert_healed_targets_match(self.cache_dir, head_init_checkpoint, healed_target_dir)
             with torch.no_grad():
                 self.model.weight.copy_(start["head"].to(self.device))
                 self.model.scale.copy_(start["scale"].to(self.device))
@@ -799,6 +1127,8 @@ class HeadOnlyTrainer:
         self._loaded_shard_index = -1
         self._loaded_records: list[dict] = []
         self._loaded_healed_records: list[dict] = []
+        self._last_saved_path: Path | None = None
+        self._last_saved_step: int | None = None
         if config.resume:
             self.load(self.latest() if config.resume == "auto" else Path(config.resume))
 
@@ -811,8 +1141,11 @@ class HeadOnlyTrainer:
 
     def save(self) -> Path:
         path = self._save_path()
-        tmp = path.with_suffix(".tmp")
-        torch.save(
+        if path.exists():
+            if self._last_saved_path == path and self._last_saved_step == self.step:
+                return path
+            raise FileExistsError(f"refusing to overwrite checkpoint: {path}")
+        _torch_save_new(
             {
                 "schema": "t64-head-checkpoint-v1",
                 "mode": self.cfg.mode,
@@ -827,10 +1160,16 @@ class HeadOnlyTrainer:
                 "torch_rng_state": torch.random.get_rng_state(),
                 "config": dataclasses.asdict(self.cfg),
                 "source_doc_ids": self.source_doc_ids,
+                "source_doc_hashes": self.data_provenance["source_doc_hashes"],
+                "source_file_hashes": self.data_provenance["source_file_hashes"],
+                "source_file_names": self.data_provenance["source_file_names"],
+                "split_label": self.data_provenance["split_label"],
+                "data_provenance": self.data_provenance,
             },
-            tmp,
+            path,
         )
-        os.replace(tmp, path)
+        self._last_saved_path = path
+        self._last_saved_step = self.step
         return path
 
     def load(self, path: Path | None) -> None:
@@ -839,6 +1178,9 @@ class HeadOnlyTrainer:
         state = torch.load(path, map_location="cpu", weights_only=True)
         if state.get("mode") != self.cfg.mode:
             raise ValueError("checkpoint mode differs from current training arm")
+        assert_checkpoint_matches_cache(state, self.cache_dir)
+        if state.get("source_doc_ids") != self.source_doc_ids:
+            raise ValueError("checkpoint source_doc_ids differ from the current cache")
         with torch.no_grad():
             self.model.weight.copy_(state["head"].to(self.device))
             self.model.scale.copy_(state["scale"].to(self.device))
@@ -850,6 +1192,8 @@ class HeadOnlyTrainer:
         self.shard_cursor = int(state["shard_cursor"])
         self.record_cursor = int(state["record_cursor"])
         torch.random.set_rng_state(state["torch_rng_state"])
+        self._last_saved_path = Path(path)
+        self._last_saved_step = self.step
 
     def _record_at_cursor(self) -> tuple[dict, dict | None]:
         if self.shard_cursor >= len(self.shards):
@@ -993,18 +1337,23 @@ class EmbeddingTrainer:
         if not hasattr(adapter, "hidden_from_embeddings"):
             raise TypeError("adapter must implement hidden_from_embeddings for T2")
         self.cache_dir = Path(cache_dir)
+        self.data_provenance = cache_provenance(self.cache_dir)
+        if self.data_provenance["split_label"] != "train":
+            raise ValueError("T2 embedding training requires a train-split cache")
         self.shards = list_shards(cache_dir)
-        self.source_doc_ids = sorted(cache_document_ids(cache_dir))
+        self.source_doc_ids = list(self.data_provenance["source_doc_ids"])
         self.adapter = adapter
         self.device = torch.device(device)
         self.healed_target_dir = Path(healed_target_dir) if healed_target_dir else None
         self.cfg = config
-        self.out = Path(config.out_dir)
-        self.out.mkdir(parents=True, exist_ok=True)
-        if not config.resume and list(self.out.glob("checkpoint_*.pt")):
-            raise FileExistsError(f"checkpoint files already exist in {self.out}; use --resume or a fresh output directory")
+        self.out = prepare_checkpoint_dir(config.out_dir, bool(config.resume))
         init = torch.load(self.cache_dir / "initial_tables.pt", map_location="cpu", weights_only=True)
         start = torch.load(t1_checkpoint, map_location="cpu", weights_only=True)
+        assert_checkpoint_matches_cache(start, self.cache_dir)
+        if start.get("mode") != "T1":
+            raise ValueError("T2 initialization requires a T1 checkpoint")
+        if config.unaligned_kl_weight and self.healed_target_dir is not None:
+            assert_healed_targets_match(self.cache_dir, t1_checkpoint, self.healed_target_dir)
         self.model = EmbeddingHead(
             init["student_embedding"], init["bos_embedding"], start["head"], start["scale"], config.train_head,
             start.get("bias"),
@@ -1020,6 +1369,8 @@ class EmbeddingTrainer:
         self._loaded_shard_index = -1
         self._loaded_records: list[dict] = []
         self._loaded_healed_records: list[dict] = []
+        self._last_saved_path: Path | None = None
+        self._last_saved_step: int | None = None
         if config.resume:
             self.load(self.latest() if config.resume == "auto" else Path(config.resume))
 
@@ -1029,8 +1380,11 @@ class EmbeddingTrainer:
 
     def save(self) -> Path:
         path = self.out / f"checkpoint_{self.step:08d}.pt"
-        tmp = path.with_suffix(".tmp")
-        torch.save({
+        if path.exists():
+            if self._last_saved_path == path and self._last_saved_step == self.step:
+                return path
+            raise FileExistsError(f"refusing to overwrite checkpoint: {path}")
+        _torch_save_new({
             "schema": "t64-embedding-checkpoint-v1",
             "mode": "T2",
             "embedding": self.model.embedding.detach().cpu(),
@@ -1046,8 +1400,14 @@ class EmbeddingTrainer:
             "torch_rng_state": torch.random.get_rng_state(),
             "config": dataclasses.asdict(self.cfg),
             "source_doc_ids": self.source_doc_ids,
-        }, tmp)
-        os.replace(tmp, path)
+            "source_doc_hashes": self.data_provenance["source_doc_hashes"],
+            "source_file_hashes": self.data_provenance["source_file_hashes"],
+            "source_file_names": self.data_provenance["source_file_names"],
+            "split_label": self.data_provenance["split_label"],
+            "data_provenance": self.data_provenance,
+        }, path)
+        self._last_saved_path = path
+        self._last_saved_step = self.step
         return path
 
     def load(self, path: Path | None) -> None:
@@ -1056,6 +1416,9 @@ class EmbeddingTrainer:
         state = torch.load(path, map_location="cpu", weights_only=True)
         if state.get("mode") != "T2":
             raise ValueError("checkpoint is not a T2 checkpoint")
+        assert_checkpoint_matches_cache(state, self.cache_dir)
+        if state.get("source_doc_ids") != self.source_doc_ids:
+            raise ValueError("checkpoint source_doc_ids differ from the current cache")
         with torch.no_grad():
             self.model.embedding.copy_(state["embedding"].to(self.device))
             self.model.bos_embedding.copy_(state["bos_embedding"].to(self.device))
@@ -1069,6 +1432,8 @@ class EmbeddingTrainer:
         self.shard_cursor = int(state["shard_cursor"])
         self.record_cursor = int(state["record_cursor"])
         torch.random.set_rng_state(state["torch_rng_state"])
+        self._last_saved_path = Path(path)
+        self._last_saved_step = self.step
 
     def _record_at_cursor(self) -> tuple[dict, dict | None]:
         if self.shard_cursor >= len(self.shards):
@@ -1161,8 +1526,18 @@ def write_healed_targets(
 ) -> dict:
     """Project the T1 head over T0 states and save targets only for unaligned rows."""
     cache_dir, output_dir = Path(cache_dir), Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    provenance = cache_provenance(cache_dir)
+    if provenance["split_label"] != "train":
+        raise ValueError("healed targets may only be generated from a train-split cache")
     state = torch.load(t1_checkpoint, map_location="cpu", weights_only=True)
+    assert_checkpoint_matches_cache(state, cache_dir)
+    if state.get("mode") != "T1":
+        raise ValueError("healed targets require a T1 checkpoint")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if any(output_dir.iterdir()):
+        raise FileExistsError(f"refusing to overwrite existing healed targets: {output_dir}")
+    if batch_rows <= 0:
+        raise ValueError("batch_rows must be positive")
     head = HeadOnly(state["head"], state["scale"], state.get("bias")).eval()
     records_total = rows_total = 0
     for shard_path in list_shards(cache_dir):
@@ -1189,16 +1564,18 @@ def write_healed_targets(
             records_total += 1
             rows_total += int(unaligned.sum())
         target_path = output_dir / shard_path.name
-        tmp = target_path.with_suffix(".tmp")
-        torch.save({"schema": "t64-healed-target-shard-v1", "records": out_records}, tmp)
-        os.replace(tmp, target_path)
-    return {
+        _torch_save_new({"schema": "t64-healed-target-shard-v1", "records": out_records}, target_path)
+    summary = {
         "schema": "t64-healed-targets-v1",
         "records": records_total,
         "unaligned_rows": rows_total,
         "source_cache": str(cache_dir),
         "source_checkpoint": str(t1_checkpoint),
+        "source_checkpoint_sha256": sha256_file(t1_checkpoint),
+        **provenance,
     }
+    write_json_new(output_dir / "summary.json", summary)
+    return summary
 
 
 @torch.inference_mode()
@@ -1216,8 +1593,12 @@ def evaluate_cache(
     artificially split across student-token classes.
     """
     root = Path(cache_dir)
+    eval_provenance = cache_provenance(root)
+    if eval_provenance["split_label"] != "eval":
+        raise ValueError("healing evaluation requires an eval-split cache")
     initial = torch.load(root / "initial_tables.pt", map_location="cpu", weights_only=True)
     t1_state = torch.load(t1_checkpoint, map_location="cpu", weights_only=True)
+    assert_checkpoint_eval_disjoint(t1_state, root)
     initial_bias = initial.get("head_bias")
     t0 = HeadOnly(initial["head"], initial["scale"], initial_bias).eval()
     t1 = HeadOnly(t1_state["head"], t1_state["scale"], t1_state.get("bias")).eval()
@@ -1226,6 +1607,9 @@ def evaluate_cache(
         if adapter is None:
             raise ValueError("T2 evaluation needs an adapter for the frozen backbone")
         t2_state = torch.load(t2_checkpoint, map_location="cpu", weights_only=True)
+        assert_checkpoint_eval_disjoint(t2_state, root)
+        if t2_state.get("mode") != "T2":
+            raise ValueError("T2 evaluation checkpoint is not a T2 checkpoint")
         t2 = EmbeddingHead(
             t2_state["embedding"], t2_state["bos_embedding"], t2_state["head"],
             t2_state["scale"], train_head=False,
@@ -1322,6 +1706,11 @@ def evaluate_cache(
         document_rows.append(result_doc)
     return {
         "schema": "t64-subset-healing-eval-v1",
+        "split_label": eval_provenance["split_label"],
+        "source_doc_ids": eval_provenance["source_doc_ids"],
+        "source_doc_hashes": eval_provenance["source_doc_hashes"],
+        "source_file_hashes": eval_provenance["source_file_hashes"],
+        "source_file_names": eval_provenance["source_file_names"],
         "source_cache": str(root),
         "windows": windows,
         "documents": document_rows,
@@ -1340,7 +1729,6 @@ def run_paired_head_continuation(
     config: HeadTrainConfig,
     device: str | torch.device = "cpu",
     eval_cache_dir: str | Path | None = None,
-    allow_eval_overlap: bool = False,
 ) -> dict:
     """Run paired head-only A/B arms; score only when an eval cache is supplied."""
     output_dir = Path(output_dir)
@@ -1349,24 +1737,19 @@ def run_paired_head_continuation(
     cache_dir = Path(cache_dir)
     eval_cache_dir = Path(eval_cache_dir) if eval_cache_dir is not None else None
     t1_state = torch.load(t1_checkpoint, map_location="cpu", weights_only=True)
-    t1_doc_ids = {str(doc_id) for doc_id in t1_state.get("source_doc_ids", [])}
-    train_doc_ids = cache_document_ids(cache_dir)
-    eval_doc_ids = cache_document_ids(eval_cache_dir) if eval_cache_dir else set()
-    eval_overlap = eval_doc_ids & (train_doc_ids | t1_doc_ids)
-    if eval_overlap and not allow_eval_overlap:
-        raise ValueError(
-            "paired evaluation documents overlap T1 or A/B training documents: "
-            + ", ".join(sorted(eval_overlap)[:8])
-        )
-    if eval_cache_dir and not t1_doc_ids and not allow_eval_overlap:
-        raise ValueError("T1 checkpoint lacks training document provenance; cannot verify held-out separation")
+    train_provenance = assert_checkpoint_matches_cache(t1_state, cache_dir)
+    if train_provenance["split_label"] != "train":
+        raise ValueError("paired continuation requires a train-split cache")
+    eval_provenance = assert_checkpoint_eval_disjoint(t1_state, eval_cache_dir) if eval_cache_dir else None
     healed_dir = output_dir / "healed_targets"
     healed_summary = write_healed_targets(cache_dir, t1_checkpoint, healed_dir)
     results = {
         "train_cache": str(cache_dir),
         "eval_cache": str(eval_cache_dir) if eval_cache_dir else None,
-        "evaluation_reuses_training_cache": eval_cache_dir == cache_dir if eval_cache_dir else False,
-        "evaluation_doc_overlap": sorted(eval_overlap),
+        "evaluation_reuses_training_cache": False,
+        "evaluation_doc_overlap": [],
+        "train_provenance": train_provenance,
+        "eval_provenance": eval_provenance,
         "healed_targets": healed_summary,
         "arms": {},
     }

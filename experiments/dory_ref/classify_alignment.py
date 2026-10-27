@@ -18,6 +18,7 @@ from subset_vocab_healing import (
     load_shard,
     panel_windows,
     row_nll_summary,
+    write_json_new,
 )
 
 
@@ -122,9 +123,7 @@ def main(argv=None) -> int:
         args.docs_jsonl, args.panel_ids, args.student_tokenizer, args.teacher_tokenizer,
         args.window_bytes, args.cache, args.head_checkpoint,
     )
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    out = write_json_new(args.out, result)
     print(json.dumps({"out": str(out), "totals": result["totals"]}, indent=2, sort_keys=True))
     return 0
 

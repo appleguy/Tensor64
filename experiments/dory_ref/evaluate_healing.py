@@ -5,9 +5,8 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
-from pathlib import Path
 
-from subset_vocab_healing import evaluate_cache
+from subset_vocab_healing import evaluate_cache, write_json_new
 
 
 def main(argv=None) -> int:
@@ -30,9 +29,7 @@ def main(argv=None) -> int:
         adapter = getattr(importlib.import_module(module_name), function_name)(args)
     result = evaluate_cache(args.cache, args.t1_checkpoint,
                             t2_checkpoint=args.t2_checkpoint, adapter=adapter)
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    out = write_json_new(args.out, result)
     print(json.dumps({"out": str(out), "columns": result["columns"],
                       "t1_gap_to_native_bpb": result["t1_gap_to_native_bpb"],
                       "t1_passes_0_030_bpb_screen": result["t1_passes_0_030_bpb_screen"]},

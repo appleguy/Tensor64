@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from subset_vocab_healing import HeadTrainConfig, run_paired_head_continuation
+from subset_vocab_healing import HeadTrainConfig, run_paired_head_continuation, write_json_new
 
 
 def main(argv=None) -> int:
@@ -36,8 +36,7 @@ def main(argv=None) -> int:
         args.cache, args.t1_checkpoint, out, config, device=args.device,
         eval_cache_dir=args.eval_cache,
     )
-    result_path = out / "paired_result.json"
-    result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    result_path = write_json_new(out / "paired_result.json", result)
     print(json.dumps({"result": str(result_path), "paired_evaluation": result["paired_evaluation"]},
                      indent=2, sort_keys=True))
     return 0

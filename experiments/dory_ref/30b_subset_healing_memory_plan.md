@@ -18,7 +18,7 @@ At BF16 this is 54.715 GiB. Transformers represents these routed weights as raw 
 
 The final hidden state for each student-tokenized row is 2,688 × 2 = **5,376 bytes per token** in FP16: 5.376 GB per million student rows (5.007 GiB). The cache writer processes UTF-8 byte windows and writes bounded shards; it stores token ids and alignment metadata, not raw document text.
 
-P1 preserves the full teacher softmax, scatters teacher probability to the first student piece, and normalizes conditional on mapped mass. To retain the full KL target without top-k truncation, the cache also stores one FP16 student-vocabulary row (16,384 × 2 = 32,768 bytes) for each aligned student row. The checked-in 1024-byte-window classifier measured 85,418 aligned rows out of 99,879 (85.52%); the cited lane result was 85.69% (14.31% unaligned), a 0.17 percentage-point difference that remains to reconcile. The corresponding `teacher_rows_with_student_boundary / teacher_rows` measure is 99.68%, matching the separate teacher-boundary coverage statistic. Use the generated row mask for training, and retain both denominators in result reports.
+P1 preserves the full teacher softmax, scatters teacher probability to the first student piece, and normalizes conditional on mapped mass. To retain the full KL target without top-k truncation, the cache also stores one FP16 student-vocabulary row (16,384 × 2 = 32,768 bytes) for each aligned student row. The checked-in 1024-byte-window classifier measured 85,418 aligned rows out of 99,879: **85.52% aligned and 14.48% unaligned**. The corresponding `teacher_rows_with_student_boundary / teacher_rows` measure is 99.68%, matching the separate teacher-boundary coverage statistic. Use the generated row mask for training, and retain both denominators in result reports.
 
 At 85.52% alignment, dense P1 targets add about 28.0 GB per million student rows; hidden states plus targets are about 33.4 GB per million rows before small metadata. Unaligned rows have no stored P1 target. The Stage A panel is about 99,879 student rows, so this dense-target cache is about 3.34 GB before shard/container overhead.
 
@@ -69,8 +69,8 @@ The pure-PyTorch Mamba-2 path can materialize FP32 tensors of shape `[B, 64, L, 
 
 1. Run `qualify_nemotron_h_blocks.py --device cpu` on the Windows environment to check pure-PyTorch Mamba, MoE, and attention input gradients.
 2. Run its CUDA `--nf4-experts` option on the 4090 to check the NF4 `Linear4bit` expert adapter. Record package versions and the JSON report.
-3. Write the student-tokenized cache, then train T1 and screen `T1 - native <= 0.030` bits/byte on the same Stage A windows.
-4. Run paired continuation from the same T1 checkpoint: A = CE + aligned P1 KL; B = A + healed-head KD on unaligned rows. Compare paired global bits/byte.
+3. Write the student-tokenized training cache from Q16-selected or private-imatrix training-mix text only; reject Stage A/B/panel64 IDs. Train T1 on that cache, then screen `T1 - native <= 0.030` bits/byte on the held-out Stage A cache.
+4. Run paired continuation from the same T1 checkpoint on the training-mix cache: A = CE + aligned P1 KL; B = A + healed-head KD on unaligned rows. Compare both arms on the same held-out Stage A cache.
 5. Only after the block qualification, run T2. A full 30B backward/peak-memory check remains a separate qualification.
 
-The 14.31% unaligned fraction and 0.26 bits per unaligned row cited in the lane steering are from the earlier Stage A host tokenization analysis. The current implementation measures 14.48% unaligned; with 3.73 bytes/student token, a 0.010 global bits/byte gain still requires about 0.258 bits per unaligned row. These are tokenization/derived quantities, not model-quality results. No 30B training throughput or GPU peak is claimed here.
+The corrected unaligned fraction is 14.48% (85.52% aligned). At 3.73 bytes/student token, a 0.010 global bits/byte gain requires 0.2577 bits per unaligned row. These are tokenization-derived quantities, not model-quality results. No 30B training throughput or GPU peak is claimed here.
