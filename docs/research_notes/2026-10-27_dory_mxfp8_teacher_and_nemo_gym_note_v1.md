@@ -1,6 +1,6 @@
 # Dory 1.0 4B (MXFP8) as a teacher candidate, NeMo Gym, first measurements
 
-Written 2026-10-27 by t64-codesign for the owner's ask (exact words: row O42 of `2026-10-25_codesign_owner_asks_exact_v1.md`). Status: DRAFT, panel scoring still running; numbers marked PENDING are filled below when done. Evidence: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/dory/`. Code: `experiments/dory_ref/dory_ref.py`. Weights: `/Volumes/NVM/AI_Agent_Runtime/models/nvidia-dory1.0-4b-mxfp8` (4,750,755,304 bytes, SHA-256 matches the Hub value 2dd3ff96...e2c8e).
+Written 2026-10-27 by t64-codesign for the owner's ask (exact words: row O42 of `2026-10-25_codesign_owner_asks_exact_v1.md`). Status: panel scoring done for 2 loops; loops 1 and 4 still running. Evidence: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-codesign/dory/`. Code: `experiments/dory_ref/dory_ref.py`. Weights: `/Volumes/NVM/AI_Agent_Runtime/models/nvidia-dory1.0-4b-mxfp8` (4,750,755,304 bytes, SHA-256 matches the Hub value 2dd3ff96...e2c8e).
 
 ## 1. What the model is (source: the Hub card, fetched 2026-10-27; Hub revision bba10abb, last modified 2026-10-26)
 - NVIDIA "Nemotron Labs Dory 1.0", 4B parameters, looped (latent-recurrent) normalized-GPT. Layer stack in physical sublayers (each attention or MLP counts as one): 16 input, 40 shared recurrent, 16 output. The recurrent block is applied 1 to 4 times (card default 2); the input state is re-injected at every loop. Hidden 2560, MLP 7168, 16 query heads, 4 KV heads, head size 256, sliding window 1024 with every fourth attention layer full, vocabulary 131,072, context 256K. Licence OpenMDW-1.1.
@@ -29,7 +29,7 @@ Speed, CPU, 4 threads, nice 10, single run each after a warmup, prompt 256 token
 | 2 | 12.6 | 8.03 |
 | 4 | 6.5 | 3.18 |
 
-PENDING: panel quality (64 Stage A clean documents, the same 1024-byte windows and BOS rule as the Qwen receipts; Qwen3.5-35B-A3B Base Q4_K_M scores 0.8259 bits per byte on these 64 documents, 85,039 tokens), then MPS speed, then loops 1 and 4 if time allows.
+Panel quality (MEASURED host CPU, same route label, 2 loops, 64 Stage A documents, 1024-byte windows, BOS-first): Dory 0.9756 bits per byte against 0.8259 for Qwen3.5-35B-A3B Base Q4_K_M on the same documents (Dory worse in all five domains; it is a tuned 4B model, so raw-text bits per byte is not its target use). Loops 1 and 4 on a 16-document subset and MPS speed: pending (loops running; MPS not allowed by mac-lead).
 
 ## 5. NeMo Gym
 - What it is (repo page fetched 2026-10-27): Apache-2.0 library "for evaluating and improving models and agents using environments"; `gym eval run` runs an agent on a dataset and writes rollouts and metrics; models are reached through an OpenAI-compatible base URL (vLLM, hosted APIs); Python 3.13.14 or newer, 8 GB RAM, no GPU for the library itself. Environments include IFBench (AllenAI library, 57 instruction types), IFEval-style instruction following, math with verifier, code (SWE, BigCodeBench, EvalPlus), tool use, structured outputs.
