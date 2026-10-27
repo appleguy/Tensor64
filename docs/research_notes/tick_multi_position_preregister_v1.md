@@ -56,8 +56,16 @@ The point uses 120.662 MMAC/s for trunk GEMV work (`docs/research_notes/2026-10-
 
 **Falsifier:** the first later-loop Tick generation must increase the counted RSP work by 25,886,720 MACs per loop and must not erase cartridge savings by silently dropping SP-DMA or compute. A future matched physical schedule falsifies the cost transfer if measured isolated RSP work is outside the arithmetic band, if the pinned-core case still reloads cartridge weights, or if repeated-loop SP-DMA/compute disappears without a separately evidenced tile-reuse mechanism. This comparison does not establish trained quality, RDRAM fit, real Engram timing or a whole-token latency.
 
-## Preregistration gaps
+## Post-run amendment: study Tick parameter lists
 
-- The study lane's `RESULT.md` was not present in the lane artifact inventory when this note was committed; amend its Tick parameter lists here if it arrives before the final result.
-- The architecture draft's `use_engram=false` conflicts with the task's ledgered MoE+Engram wording. This comparison holds the requested Engram v2 geometry constant but cannot attach a real Engram duration to current MoE Tick timings.
-- No console experiment, GPU run, or new Tick calculation has been performed at this point.
+The night-lane artifact inventory omitted the study report. A later read-only check found `/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/multi-position-study/RESULT.md`. Its Tick input lists are transcribed below after the original prediction commit and Tick run; the forecast tables above remain unchanged.
+
+| Route | Tick input parameters to carry | Missing or uncalibrated event work |
+|---|---|---|
+| MTP | Model geometry, W/F/M, head bytes/work, proposal depth, position-wise acceptance distribution, target KV, RDRAM budget, PI/SP tile schedule, exactness flag | MTP head work/bytes; production M-position target GEMV; verify/accept/commit/reject and KV rollback; multi-position activation lifetime |
+| Resident drafter | Draft geometry/precision/bytes, draft type/work, d/M, acceptance by position, target/draft state bytes, buffer copy or delta policy, PI/SP schedule | Draft execution; batched verifier duration; accept/reject/state rollback; resident-weight pinning and capacity lifetime |
+| Shared recurrence | Shared block shape/bytes/work, L, pinned lifetime, SP tiles per loop, per-loop or last-loop KV policy, activation/state bytes | Tied-block residency and repeated SP-DMA semantics; virtual-loop KV allocation/retention; recurrent event time outside the current dense-loop domain |
+| Diffusion | Block M, denoising K, remask/update schedule, attention mask/context C, per-step W/F, KV policy, activation-buffer lifetime | Denoising phases; block attention/sampler/update; prefix-KV and current-block state; production M-position kernel |
+| All routes | PI bytes, RDRAM/SP-DMA bytes, DMEM tile size, RSP MACs/RSPQ count, CPU work, dependency DAG, buffer ownership, evidence class | Production-shaped M>1 calibration, queue/driver overhead, overlay switch/IMEM reload, changed DMA/cache ownership |
+
+The architecture draft's `use_engram=false` conflicts with the task's ledgered MoE+Engram wording. This comparison holds the requested Engram v2 geometry constant, while current MoE Tick timing remains the SD8 stand-in.
