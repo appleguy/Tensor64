@@ -1,6 +1,6 @@
 # Independent cost-model review
 
-Reviewed: {{d}}
+Reviewed: 2026-10-27
 
 Target: `docs/research_notes/diffusion/diffusion_text_lm_cost_model_v1.md` at `db01ceedc3d3063457a43e0abb387becb63839b3`, against `missions/diffusion-text-lm/slices/02-cost-model/SPEC.md`.
 

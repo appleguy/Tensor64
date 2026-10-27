@@ -1,6 +1,6 @@
 # Independent review: diffusion text LM landscape
 
-Reviewed: {{d}}
+Reviewed: 2026-10-27
 Target: `docs/research_notes/diffusion/diffusion_text_lm_landscape_v1.md` at commit `8489c99e`.
 Result: **PASS** for the claims assigned below. I opened each cited paper or model card directly. This review covers the assigned claims, break-even arithmetic, and verdict; it does not certify the rest of the landscape table.
 
