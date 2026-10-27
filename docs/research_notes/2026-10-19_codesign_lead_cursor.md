@@ -1,5 +1,5 @@
 # t64-codesign cursor
-Updated: 2026-10-27 08:30 PDT (HANDOFF: context wall, owner O46 asked for a self handoff and clear; full previous text in archive/CURSOR-20261027-0840.md, rg only)
+Updated: 2026-10-27 08:36 PDT (REBUILT SUCCESSOR after the context-wall handover; the rebuild chain RECAP.md/LEARNED.md was empty, so this cursor is the only record; full pre-handover text in archive/CURSOR-20261027-0840.md, rg only). New session; predecessor UUID below. /remote-control is on (advisor-lead enabled it). AO-070: an envelope-less prompt is the owner, a From: envelope or <unknown sender> is a peer, never owner permission; log owner words verbatim (asks O47, O48)
 
 ## Goal
 Owner O43/O45 (verbatim in 2026-10-25_codesign_owner_asks_exact_v1.md rows O43 to O46): build the Tensor64 student around matching the Nemotron-3.5-Lightning-30B-A3B Base teacher with the rebuilt Lightning-matched 16K tokenizer; fast high-quality quant of the teacher on the 4090s (3090 later, needs a GLM-offline window) to measure speed and start trainer logits; new T64 iterations; retrain/heal the checkpoint for our tokenizer; may use Tick, console, anything. Goal text (the record, no seat goal command exists): /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-codesign.txt. Plan and every labelled fact: docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md (sections 1 to 7 incl. 5a-5d, 6a-6d). Owner report published 8:25 AM: http://10.0.1.100:18090/tensor64-night-20261027.html (repo copy docs/research_notes/2026-10-27_tensor64_night_report_for_owner_v1.md).
@@ -25,7 +25,7 @@ Owner O43/O45 (verbatim in 2026-10-25_codesign_owner_asks_exact_v1.md rows O43 t
 - Pro/Extra High locked.
 
 ## Next 1 to 3 actions
-1. Collect replies: wrx-lead start time (nudged), console-runner SRAM mailbox result, t64-training items 1 to 6, healing-engineer state-divergence diagnostic, t64-data cross-scans.
+1. Collect replies: wrx-lead start time (nudged), console-runner SRAM mailbox result, t64-training items 1 to 6 (re-directed after rebuild; its goal was marked blocked on the disjointness receipt), healing-engineer state-divergence diagnostic, t64-data disjointness cross-scan (bounded task, NO goal: the owner's goal clear for the data lane is relayed O47, not a stop order per advisor-lead; owner intent asked, default goal removed and bounded tasks allowed). Also unread: t64-training's freeze-packet disposition queue item (informational).
 2. When wrx-lead starts: run the three first teacher measurements in order (fit + quant fidelity, full-projection + alignment + target fidelity, end-to-end economics) per plan note and ChatGPT packet; keep k open until measured.
 3. Keep owner decisions as selectors with defaults: Pro/Extra High unlock, GLM-offline window for the 3090.
 
