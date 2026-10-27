@@ -9,6 +9,6 @@ summary on stderr. A prompt that shrinks by more than `-shrink-tol` is a context
     cache_sentinel -session ses_xxx ~/.mtplx/logs/request-log-18228.jsonl      # events on stdout, summary on stderr
     cache_sentinel -fail -bootstrap-tokens 8192 LOG...                           # exit 2 if any miss
 
-Language: Go, stdlib only (zkit was not found on this checkout; move the JSONL scanner there when it lands). Python avoided per O-062.
+Language: Go, stdlib only (zkit was not found on this checkout; move the JSONL scanner there when it lands). Python avoided per code-lang.
 Spec and findings: docs/research_notes/2026-10-23_prefix_cache_plan_v1.md. Not yet done: Colibri mode (no `cached_tokens` field),
 live proxy mode, alert delivery to the owning Lead.
