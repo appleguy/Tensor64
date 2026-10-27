@@ -1,0 +1,28 @@
+---
+intent: Make a genuinely useful, coherent, extremely small language model whose inference runs on a physical Nintendo 64 at 1.0 tokens per second or better of real generated text, using every available hardware resource of the machine.
+---
+
+# Tensor64
+
+## Objective
+
+Owner, ledger item 69 (verbatim): "We are trying to create a coherent language model at 1 token per second or better that uses all of the machine resources available. There may be other goals in the future, such as Neural Composer, etc., but this is okay for now."
+
+Reading of that objective, from the repository's own statements:
+
+- The Nintendo 64 (Expansion Pak, SummerCart64) itself generates the text. No host or cartridge-side accelerator may do so secretly (docs/PROJECT_BRIEF.md "Mission").
+- "All of the machine resources" means CPU (VR4300), RSP vector unit, PI cartridge bus, cartridge SDRAM and SD storage, RDRAM and caches, run as one pipelined schedule with the PI bus kept saturated (docs/USER_REQUIREMENTS.md section 1, the 2026-10-10 mandate).
+- Target: 1.0 to 1.5 actually generated tokens per second, stretch 2.0, 256-token resident hot KV, with physical INT4/PI/RSP evidence (docs/USER_REQUIREMENTS.md, 2026-10-12 entry).
+- Capacity first (owner priority, 2026-10-19): the largest, most capable model that still holds 1.0 tokens per second, before more detailed training (docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md).
+- Newest direction (owner O43 to O46): match the Nemotron-3.5-Lightning-30B-A3B Base teacher with the rebuilt Lightning-matched 16K tokenizer, quantise the teacher on the 4090s, collect trainer logits, retrain and heal for our tokenizer, build new T64 iterations. The plan of record is docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md.
+
+## Missions
+
+1. `lightning-teacher-match`: slices `teacher-quant-cache`, `tokenizer-match`, `student-iterations`, `eval-integrity`.
+2. `n64-runtime`: slices `sc64-fault`, `hardware-loop` (console runs, SC64 lock, strict verifier), `bit-exact-deployment` (at least 1.0 tokens per second on the physical console, all resources used).
+
+Parked, not now: Neural Composer and the N64brew mirror (docs/PARKED.md, each with its revive trigger).
+
+## Standing gates
+
+GPU only through wrx-lead admission. No cloud or paid spend without the owner's words. Physical console only under the SC64 lock with the strict verifier. Every prediction (Tick, the event simulator) is committed before the run it predicts. Failed runs are preserved. Held-out and locked evaluations never train. Timing predictions come from the simulator or a measurement, never from an LLM estimate. AGENTS.md stays authoritative for repository rules.

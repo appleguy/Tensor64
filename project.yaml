@@ -1,0 +1,14 @@
+schema: openrig.project/v0alpha1
+kind: project
+id: tensor64
+install:
+  intent: SPEC.md
+  context:
+    - AGENTS.md
+    - docs/PROJECT_BRIEF.md
+    - docs/USER_REQUIREMENTS.md
+    - docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md
+    - docs/PARKED.md
+  skills: []
+missions:
+  root: missions
