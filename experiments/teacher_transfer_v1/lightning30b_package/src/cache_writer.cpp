@@ -7,13 +7,43 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
 #include <stdexcept>
+#include <system_error>
+#include <vector>
 
 using Clock = std::chrono::steady_clock;
+
+static void refuse_existing_outputs(const std::string & cache_path, const std::string & full_q_path) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> requested{fs::path(cache_path), fs::path(cache_path + ".jsonl")};
+    if (!full_q_path.empty()) requested.emplace_back(full_q_path);
+    std::vector<fs::path> keys;
+    keys.reserve(requested.size());
+    for (const auto & path : requested) {
+        if (path.empty()) throw std::runtime_error("output path must not be empty");
+        std::error_code ec;
+        const fs::path absolute = fs::absolute(path, ec);
+        if (ec) throw std::runtime_error("cannot resolve output path " + path.string() + ": " + ec.message());
+        const fs::path key = fs::weakly_canonical(absolute, ec);
+        if (ec) throw std::runtime_error("cannot normalize output path " + path.string() + ": " + ec.message());
+        for (const auto & prior : keys) {
+            if (key == prior) throw std::runtime_error("output paths collide: " + path.string());
+        }
+        keys.push_back(key);
+
+        ec.clear();
+        const fs::file_status status = fs::symlink_status(path, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory && ec != std::errc::not_a_directory)
+            throw std::runtime_error("cannot inspect output path " + path.string() + ": " + ec.message());
+        if (!ec && status.type() != fs::file_type::not_found)
+            throw std::runtime_error("refusing to overwrite existing output: " + path.string());
+    }
+}
 
 static std::vector<int32_t> read_i32_file(const std::string & p) {
     std::ifstream in(p, std::ios::binary | std::ios::ate);
@@ -122,6 +152,8 @@ int main(int argc, char ** argv) try {
     const int threads=std::stoi(argv[10]), gpu_layers=std::stoi(argv[11]);
     if (!student_vocab || student_vocab > 65535 || !top_k || top_k > student_vocab || threads < 1 || gpu_layers < 0)
         throw std::runtime_error("invalid runtime option");
+    const std::string stats_path=out_path+".jsonl";
+    refuse_existing_outputs(out_path, full_q_path);
     const auto requests=t64::read_requests(request_path);
     const auto projection=read_i32_file(map_path);
     const auto flags=read_u8_file(flags_path);
@@ -163,7 +195,6 @@ int main(int argc, char ** argv) try {
     if(wi!=warm.rows.size()||llama_decode(ctx,batch)!=0) throw std::runtime_error("llama warm-up decode failed");
     llama_synchronize(ctx); llama_memory_clear(llama_get_memory(ctx),true);
 
-    const std::string stats_path=out_path+".jsonl";
     std::ofstream cache(out_path,std::ios::binary|std::ios::trunc), stats(stats_path,std::ios::trunc);
     if(!cache||!stats) throw std::runtime_error("cannot create cache output");
     std::ofstream full_q;

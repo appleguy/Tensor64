@@ -96,7 +96,7 @@ def _canonical_top_ids(values: np.ndarray, k: int) -> np.ndarray:
     return selected[np.lexsort((selected, -values[selected]))]
 
 
-def verify_cache_replay(path: Path, sidecar_rows: list[dict], *, full_q_path: Path | None = None,
+def verify_cache_replay(path: Path, sidecar_rows: list[dict], *, full_q_path: Path,
                         tolerance: float = 0.003) -> int:
     with path.open("rb") as f:
         raw = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
@@ -104,18 +104,16 @@ def verify_cache_replay(path: Path, sidecar_rows: list[dict], *, full_q_path: Pa
             raise SystemExit("invalid cache header")
         version, k, _teacher_vocab, student_vocab = struct.unpack_from("<IIII", raw, 8)
         nrows = struct.unpack_from("<Q", raw, 24)[0]
-        if version != 1 or nrows != len(sidecar_rows):
+        if version != 1 or not k or not student_vocab or k > student_vocab or nrows != len(sidecar_rows):
             raise SystemExit(f"cache header mismatch: version={version} rows={nrows} sidecar={len(sidecar_rows)}")
-        q = None
-        if full_q_path:
-            with full_q_path.open("rb") as qf:
-                q_header = qf.read(24)
-            if len(q_header) != 24 or q_header[:8] != b"T64QF001":
-                raise SystemExit("invalid full-q header while verifying cache replay")
-            q_version, q_vocab, q_rows = struct.unpack_from("<IIQ", q_header, 8)
-            if q_version != 1 or q_vocab != student_vocab or q_rows != nrows:
-                raise SystemExit("full-q and cache dimensions differ")
-            q = np.memmap(full_q_path, dtype="<f4", mode="r", offset=24, shape=(nrows, q_vocab))
+        with full_q_path.open("rb") as qf:
+            q_header = qf.read(24)
+        if len(q_header) != 24 or q_header[:8] != b"T64QF001":
+            raise SystemExit("invalid full-q header while verifying cache replay")
+        q_version, q_vocab, q_rows = struct.unpack_from("<IIQ", q_header, 8)
+        if q_version != 1 or q_vocab != student_vocab or q_rows != nrows:
+            raise SystemExit("full-q and cache dimensions differ")
+        q = np.memmap(full_q_path, dtype="<f4", mode="r", offset=24, shape=(nrows, q_vocab))
         payload = 4 * k + 3
         if len(raw) != 64 + nrows * payload:
             raise SystemExit("cache payload length mismatch")
@@ -133,13 +131,32 @@ def verify_cache_replay(path: Path, sidecar_rows: list[dict], *, full_q_path: Pa
                     raise SystemExit(f"fp16 cache replay closure failed at row {i}: {total:.9g}")
                 if np.any(ids >= student_vocab) or np.unique(ids).size != k:
                     raise SystemExit(f"invalid or duplicate cached token id at row {i}")
-                if q is not None:
-                    expected_ids = _canonical_top_ids(q[i], k)
-                    if not np.array_equal(ids, expected_ids):
-                        raise SystemExit(f"cached top-k ids differ from full q at row {i}")
-                    expected_tail = max(0.0, min(1.0, 1.0 - float(np.sum(q[i, ids], dtype=np.float64))))
-                    if abs(float(tail) - expected_tail) > tolerance:
-                        raise SystemExit(f"fp16 cached tail differs from full q at row {i}")
+                expected_ids = _canonical_top_ids(q[i], k)
+                if not np.array_equal(ids, expected_ids):
+                    raise SystemExit(f"cached top-k ids differ from full q at row {i}")
+                for j, token_id in enumerate(ids):
+                    probability = float(q[i, token_id])
+                    stored_logp = float(logps[j])
+                    if not math.isfinite(probability) or probability < 0:
+                        raise SystemExit(f"invalid full-q probability for cached id at row {i}, slot {j}")
+                    if probability == 0.0:
+                        if stored_logp != -math.inf:
+                            raise SystemExit(f"fp16 stored log-probability mismatch at row {i}, slot {j}: q=0 requires -inf")
+                    else:
+                        expected_logp = math.log(probability)
+                        # The allowance is one fp16 relative-precision step, plus a small
+                        # floor for the float32 log input: max(1e-5, |log(q)| / 1024) nats.
+                        logp_tolerance = max(1e-5, abs(expected_logp) / 1024.0)
+                        difference = abs(stored_logp - expected_logp)
+                        if not math.isfinite(stored_logp) or difference > logp_tolerance:
+                            raise SystemExit(
+                                f"fp16 stored log-probability mismatch at row {i}, slot {j}, id {token_id}: "
+                                f"stored={stored_logp:.9g} log(q)={expected_logp:.9g} "
+                                f"difference={difference:.9g} tolerance={logp_tolerance:.9g} nats"
+                            )
+                expected_tail = max(0.0, min(1.0, 1.0 - float(np.sum(q[i, ids], dtype=np.float64))))
+                if abs(float(tail) - expected_tail) > tolerance:
+                    raise SystemExit(f"fp16 cached tail differs from full q at row {i}")
         raw.close()
         return int(nrows)
 
@@ -153,6 +170,8 @@ def main() -> None:
     ap.add_argument("--cache", type=Path, help="optional fp16 cache payload to verify after replay")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
+    if a.cache and not a.full_q:
+        ap.error("--cache requires --full-q so stored fp16 log-probabilities can be checked against q")
     sidecar_rows = ordered_rows(a.cache_sidecar)
     cache, ref = rows(a.cache_sidecar), rows(a.reference_jsonl)
     if set(cache) != set(ref):
@@ -172,6 +191,7 @@ def main() -> None:
         result["full_q_rows_verified"] = verify_full_q(a.full_q, sidecar_rows)
     if a.cache:
         result["cache_replay_rows_verified"] = verify_cache_replay(a.cache, sidecar_rows, full_q_path=a.full_q)
+        result["cache_logp_tolerance_rule"] = "max(1e-5, abs(log(q))/1024) nats per stored fp16 log-probability"
     encoded = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if a.out: a.out.write_text(encoded)
     print(encoded, end="")

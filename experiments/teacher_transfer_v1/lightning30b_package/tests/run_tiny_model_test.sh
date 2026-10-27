@@ -11,6 +11,10 @@ rm -f "$SCRATCH"/projection.i32le "$SCRATCH"/teacher_flags.u8 "$SCRATCH"/drop_re
   "$SCRATCH"/requests.bin "$SCRATCH"/student_vocab.txt "$SCRATCH"/cache32.t64 "$SCRATCH"/cache32.t64.jsonl \
   "$SCRATCH"/cache32.q32 "$SCRATCH"/cache64.t64 "$SCRATCH"/cache64.t64.jsonl "$SCRATCH"/cache64.q32 \
   "$SCRATCH"/cache128.t64 "$SCRATCH"/cache128.t64.jsonl "$SCRATCH"/cache128.q32 \
+  "$SCRATCH"/cache32-corrupt.t64 "$SCRATCH"/negative-logp.log \
+  "$SCRATCH"/overwrite-existing.t64 "$SCRATCH"/overwrite-cache.log \
+  "$SCRATCH"/sidecar-collision.t64 "$SCRATCH"/sidecar-collision.t64.jsonl "$SCRATCH"/sidecar-collision.log \
+  "$SCRATCH"/fullq-collision.t64 "$SCRATCH"/fullq-collision.t64.jsonl "$SCRATCH"/fullq-existing.q32 "$SCRATCH"/fullq-collision.log \
   "$SCRATCH"/reference.jsonl "$SCRATCH"/fixture.log "$SCRATCH"/cache_writer.log "$SCRATCH"/reference.log \
   "$SCRATCH"/cache32.log "$SCRATCH"/cache64.log "$SCRATCH"/cache128.log \
   "$SCRATCH"/nll32_verification.json "$SCRATCH"/nll64_verification.json "$SCRATCH"/nll128_verification.json
@@ -43,6 +47,29 @@ fi
 python3 "$PKG/verify_gold_nll.py" "$SCRATCH/cache32.t64.jsonl" "$SCRATCH/reference.jsonl" --full-q "$SCRATCH/cache32.q32" --cache "$SCRATCH/cache32.t64" --out "$SCRATCH/nll32_verification.json"
 python3 "$PKG/verify_gold_nll.py" "$SCRATCH/cache64.t64.jsonl" "$SCRATCH/reference.jsonl" --full-q "$SCRATCH/cache64.q32" --cache "$SCRATCH/cache64.t64" --out "$SCRATCH/nll64_verification.json"
 python3 "$PKG/verify_gold_nll.py" "$SCRATCH/cache128.t64.jsonl" "$SCRATCH/reference.jsonl" --full-q "$SCRATCH/cache128.q32" --cache "$SCRATCH/cache128.t64" --out "$SCRATCH/nll128_verification.json"
+python3 - "$SCRATCH/cache32.t64" "$SCRATCH/cache32-corrupt.t64" <<'PY'
+import math, pathlib, struct, sys
+src, dst = map(pathlib.Path, sys.argv[1:3])
+raw = bytearray(src.read_bytes())
+k = struct.unpack_from("<I", raw, 12)[0]
+offset = 64 + 2 * k
+first, second = struct.unpack_from("<2e", raw, offset)
+p1, p2 = math.exp(first), math.exp(second)
+assert p1 > 0 and p2 > 0
+struct.pack_into("<2e", raw, offset, math.log(p1 * 0.75), math.log(p2 + p1 * 0.25))
+tail = struct.unpack_from("<e", raw, 64 + 4 * k)[0]
+all_logp = struct.unpack_from(f"<{k}e", raw, 64 + 2 * k)
+closure = sum(math.exp(float(x)) for x in all_logp if math.isfinite(x)) + float(tail)
+assert abs(closure - 1.0) <= 0.003, closure
+dst.write_bytes(raw)
+PY
+if python3 "$PKG/verify_gold_nll.py" "$SCRATCH/cache32.t64.jsonl" "$SCRATCH/reference.jsonl" \
+  --full-q "$SCRATCH/cache32.q32" --cache "$SCRATCH/cache32-corrupt.t64" > "$SCRATCH/negative-logp.log" 2>&1; then
+  echo "validator accepted a mass-preserving fp16 log-probability corruption" >&2; exit 1
+fi
+if ! rg -F -q 'fp16 stored log-probability mismatch' "$SCRATCH/negative-logp.log"; then
+  cat "$SCRATCH/negative-logp.log" >&2; echo "validator failed for the wrong reason" >&2; exit 1
+fi
 python3 - "$SCRATCH/cache32.t64" "$SCRATCH/cache32.t64.jsonl" "$SCRATCH/cache32.q32" \
   "$SCRATCH/cache64.t64" "$SCRATCH/cache64.t64.jsonl" "$SCRATCH/cache64.q32" \
   "$SCRATCH/cache128.t64" "$SCRATCH/cache128.t64.jsonl" "$SCRATCH/cache128.q32" <<'PY'
@@ -68,3 +95,37 @@ for offset in (1, 4, 7):
                     "full_q_bytes":len(qraw), "q_rows_verified":qrows})
 print(json.dumps(results))
 PY
+
+WRITER_PREFIX=("$MODEL" "$SCRATCH/requests.bin" "$SCRATCH/projection.i32le" \
+  "$SCRATCH/teacher_flags.u8" "$SCRATCH/drop_reasons.u8" \
+  "0000000000000000000000000000000000000000000000000000000000000000" \
+  "$(cat "$SCRATCH/student_vocab.txt")")
+expect_no_clobber() {
+  local output_path="$1" log_path="$2" full_q_path="${3:-}"
+  if [[ -n "$full_q_path" ]]; then
+    if nice -n 10 "$BUILD_DIR/cache_writer" "${WRITER_PREFIX[@]}" "$output_path" 32 4 0 --full-q "$full_q_path" > "$log_path" 2>&1; then
+      echo "writer accepted existing output: $full_q_path" >&2; exit 1
+    fi
+  else
+    if nice -n 10 "$BUILD_DIR/cache_writer" "${WRITER_PREFIX[@]}" "$output_path" 32 4 0 > "$log_path" 2>&1; then
+      echo "writer accepted existing output: $output_path" >&2; exit 1
+    fi
+  fi
+  if ! rg -F -q 'refusing to overwrite existing output' "$log_path"; then
+    cat "$log_path" >&2; echo "writer refused for the wrong reason" >&2; exit 1
+  fi
+}
+printf '%s' 'KEEP-CACHE' > "$SCRATCH/overwrite-existing.t64"
+expect_no_clobber "$SCRATCH/overwrite-existing.t64" "$SCRATCH/overwrite-cache.log"
+[[ "$(cat "$SCRATCH/overwrite-existing.t64")" == 'KEEP-CACHE' ]]
+
+printf '%s' 'KEEP-SIDECAR' > "$SCRATCH/sidecar-collision.t64.jsonl"
+expect_no_clobber "$SCRATCH/sidecar-collision.t64" "$SCRATCH/sidecar-collision.log"
+[[ "$(cat "$SCRATCH/sidecar-collision.t64.jsonl")" == 'KEEP-SIDECAR' ]]
+[[ ! -e "$SCRATCH/sidecar-collision.t64" ]]
+
+printf '%s' 'KEEP-FULL-Q' > "$SCRATCH/fullq-existing.q32"
+expect_no_clobber "$SCRATCH/fullq-collision.t64" "$SCRATCH/fullq-collision.log" "$SCRATCH/fullq-existing.q32"
+[[ "$(cat "$SCRATCH/fullq-existing.q32")" == 'KEEP-FULL-Q' ]]
+[[ ! -e "$SCRATCH/fullq-collision.t64" && ! -e "$SCRATCH/fullq-collision.t64.jsonl" ]]
+echo 'negative checks: fp16 log-prob mismatch rejected; existing cache, sidecar and full-q paths preserved'

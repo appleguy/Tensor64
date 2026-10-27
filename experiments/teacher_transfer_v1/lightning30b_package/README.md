@@ -25,7 +25,7 @@ The cache file has a 64-byte header, then fixed-size payloads in request-row ord
 
 `run-cache.ps1` is the production entry point. It checks the expected P1 SHA and every prepared input-file SHA before calling the executable with a PowerShell argument array. Use it instead of invoking `cache_writer.exe` directly on WRX. Add `-FullQPath` only for bounded phase-2 fidelity windows; the run receipt includes the full-q path/hash/bytes when enabled. The main receipt pins model, executable, request, map and output hashes and the `4*K+3` top-k payload size.
 
-`teacher_nll_reference` is a separate process and independently recomputes native teacher gold-token NLLs. `verify_gold_nll.py` joins the two outputs on sample ID and student position and fails if their difference exceeds `1e-4` nats. With `--full-q PATH --cache PATH`, it also checks full fp32 q closure and `q(gold_student_id)` after disk readback, recomputes S/R from full q, checks M/Z/drop accounting and native-special mass, confirms cached top-k IDs and tail against full q, and verifies fp16 replay closure.
+`teacher_nll_reference` is a separate process and independently recomputes native teacher gold-token NLLs. `verify_gold_nll.py` joins the two outputs on sample ID and student position and fails if their difference exceeds `1e-4` nats. `--cache PATH` requires `--full-q PATH`; replay checks full fp32 q closure and `q(gold_student_id)`, recomputes S/R, checks M/Z/drop and native-special accounting, verifies cached top-k IDs, compares every stored fp16 log-probability with `log(q[id])` within `max(1e-5, abs(log(q[id]))/1024)` nats, confirms the cached tail, and checks replay closure.
 
 ## Private imatrix text
 
@@ -59,7 +59,7 @@ experiments/teacher_transfer_v1/lightning30b_package/tests/run_tiny_model_test.s
   /Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/pipeline-engineer/stories260K-f32.gguf
 ```
 
-The fixture is the public `ggml-org/test-model-stories260K` file `stories260K-f32.gguf` (1,185,376 bytes; SHA-256 `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`). It is downloaded into lane scratch, never committed. The integration check exercises K=32, K=64 and K=128 payload lengths, writes full fp32 q, and checks q(gold), S/R, top-k IDs/tail and native gold NLL against the independent CPU reference after disk readback.
+The fixture is the public `ggml-org/test-model-stories260K` file `stories260K-f32.gguf` (1,185,376 bytes; SHA-256 `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`). It is downloaded into lane scratch, never committed. The integration check exercises K=32, K=64 and K=128 payload lengths, writes full fp32 q, and checks q(gold), S/R, per-token fp16 log-probabilities, top-k IDs/tail and native gold NLL against the independent CPU reference after disk readback. Negative checks corrupt a mass-preserving log-probability pair and verify that the validator rejects it; direct writer runs verify that existing cache, sidecar and full-q paths remain untouched.
 
 For the planner regressions, run from the repository root:
 
