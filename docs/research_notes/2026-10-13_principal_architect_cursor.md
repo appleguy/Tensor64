@@ -69,7 +69,7 @@ Updated: {{dt}} (CPU-only trainer blockers fixed; Tick matrix confirms champion 
 
 ## Pointers
 - Goal: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt
-- Super VL owner asks and verified Base-BF16: docs/research_notes/2026-10-25_codesign_owner_asks_exact_v1.md; docs/research_notes/2026-10-25_owner_mentioned_teacher_candidates_v1.md
+- Super VL owner asks and verified Base-BF16: docs/research_notes/archive-historical-2026-10-27/2026-10-25_codesign_owner_asks_exact_v1.md; docs/research_notes/2026-10-25_owner_mentioned_teacher_candidates_v1.md
 - Route assessment: /Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/evidence/nemotron_supervl_base_route_assessment_20261025.md
 - Last WRX checkpoint: /Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/evidence/codex_daemon_restart_checkpoint.md
 - Training log: docs/research_notes/t64-training/LOG.md

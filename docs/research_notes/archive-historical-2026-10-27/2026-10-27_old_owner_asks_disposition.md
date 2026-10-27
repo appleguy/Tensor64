@@ -1,6 +1,8 @@
+HISTORICAL, archived here read-only on 2026-10-27; not rules. The owner-rule tags and the queue rows are the record; nothing below is a live ask or a numbered list to follow.
+
 # Old owner asks: where each one ended up (2026-10-27)
 
-One line per row of the frozen file `docs/research_notes/2026-10-25_codesign_owner_asks_exact_v1.md` that was not marked done. Rows are named by what was asked, not by number. This answers advisor-requirements-review row qitem-20261027190135-246c4f740b404464. "Covered" points to a live qitem, mission or slice, or a CRAFT line; "dropped" gives the reason. Most of the older rows belonged to the stopped t64-codesign seat, replaced by the clean rebuild (rig t64) and then by the Lightning teacher selection.
+One line per row of the frozen file `docs/research_notes/archive-historical-2026-10-27/2026-10-25_codesign_owner_asks_exact_v1.md` that was not marked done. Rows are named by what was asked, not by number. This answers advisor-requirements-review row qitem-20261027190135-246c4f740b404464. "Covered" points to a live qitem, mission or slice, or a CRAFT line; "dropped" gives the reason. Most of the older rows belonged to the stopped t64-codesign seat, replaced by the clean rebuild (rig t64) and then by the Lightning teacher selection.
 
 ## Teacher choice and logits (all before the Lightning selection)
 - Compare logit-saving speed on the 4090 and the 3090 for the top trainers: dropped, the teacher is now Lightning Base; the speed question lives on as the quantization frontier (qitem-20261027185927-1457f79af4845a2d). The 3090 needs a GLM-offline window from the owner, still an open decision in the cursor.

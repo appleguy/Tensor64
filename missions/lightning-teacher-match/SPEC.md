@@ -25,7 +25,7 @@ Seats: t64-lead owns scope and integration; t64-training runs slices 01 (cache h
 
 ## Status
 
-Owner O56 (10-27): evaluations are over and Nemotron-3.5-Lightning-30B-A3B Base is the selected teacher; Qwen is no longer an option. Owner O55: make the 16K tokenizer match the teacher as closely as possible, then adapt the teacher to it. Slice 04 has its first proof (receipt reproduced); no other slice has captured proof yet. The plan of record is `docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md`.
+Owner decision (10-27, detail in slices 01-teacher-quant-cache and 02-tokenizer-match): evaluations are over and Nemotron-3.5-Lightning-30B-A3B Base is the selected teacher; Qwen is no longer an option. The owner also asked for the 16K tokenizer to match the teacher as closely as possible, then for the teacher to be adapted to it. Slice 04 has its first proof (receipt reproduced); no other slice has captured proof yet. The plan of record is `docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md`.
 
 ---
 
