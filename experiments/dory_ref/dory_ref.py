@@ -214,7 +214,7 @@ def sync(dev):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["sanity", "speed", "score"])
+    ap.add_argument("cmd", choices=["sanity", "speed", "score", "t0"])
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--loops", default="2")
@@ -225,6 +225,7 @@ def main():
     ap.add_argument("--prompt-len", type=int, default=256)
     ap.add_argument("--gen", type=int, default=16)
     ap.add_argument("--out")
+    ap.add_argument("--student-tokenizer", help="16K student tokenizer.json for the t0 transplant")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     from tokenizers import Tokenizer
@@ -262,6 +263,39 @@ def main():
             print(json.dumps(dict(loops=lp, device=a.device, threads=a.threads, prompt=len(prompt), prefill_s=round(tp, 3),
                                   prefill_tok_s=round(len(prompt) / tp, 1), gen=a.gen, decode_s=round(td, 3),
                                   decode_tok_s=round(a.gen / td, 2))), flush=True)
+    elif a.cmd == "t0":
+        # Stage T0 transplant: the 16K student vocabulary is a subset of the teacher vocabulary, so
+        # embedding and head rows are copied exactly (no training); the model reads student tokens.
+        sys.path.insert(0, str(Path(__file__).parent))
+        from transplant_map import build
+        sv, pieces, tv = build(a.student_tokenizer, str(MODEL_DIR / "tokenizer.json"))
+        n = len(sv)
+        tid = torch.zeros(n, dtype=torch.long)
+        for s_, i_ in sv.items():
+            tid[i_] = pieces[i_][0]  # exact for all but the two specials (unused in text)
+        bos_row = m.emb[1:2].clone()
+        m.emb = torch.cat([m.emb[tid.to(m.dev)], bos_row], 0)
+        m.head = m.head[tid.to(m.dev)]
+        m.logit_scale = m.logit_scale[tid.to(m.dev)]
+        bos = n
+        stok = Tokenizer.from_file(a.student_tokenizer)
+        docs = {}
+        for l in open(a.panel):
+            r = json.loads(l); docs[r["doc_id"]] = r["text"]
+        want = json.load(open(a.doc_ids))
+        out = open(a.out, "a") if a.out else sys.stdout
+        for lp in loops:
+            for di, doc_id in enumerate(want):
+                nll = 0.0; ntok = 0
+                for w in byte_windows(docs[doc_id], 1024):
+                    ids = [bos] + stok.encode(w, add_special_tokens=False).ids
+                    t, k = m.nll(ids, lp); nll += t; ntok += k
+                nb = len(docs[doc_id].encode())
+                out.write(json.dumps(dict(doc_id=doc_id, loops=lp, mode="t0_exact_subset_16k", device=a.device, bytes=nb,
+                                          scored_tokens=ntok, nll_nats=nll, bits_per_byte=nll / math.log(2) / nb)) + "\n")
+                out.flush()
+                if di % 4 == 0:
+                    print(f"t0 loops={lp} doc {di+1}/{len(want)}", file=sys.stderr, flush=True)
     else:
         # Same windows as the WRX teacher scoring packet: <=1024 UTF-8-byte windows of each
         # document, each scored independently as [BOS] + tokens (prepare_score.py).
