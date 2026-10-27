@@ -13,6 +13,6 @@
 - [ ] Merge / ship
 
 ## Routing
-- Slice 04-eval-integrity: t64-training delivered the disjointness receipt (commit 950ec856, `docs/research_notes/t64-training/lightning16k_disjointness_receipt_v1.md`): leakage hold OPEN, teacher comparison UNCLEAN (HOST lexical: train M1 11 docs/10 items/15 pairs, 13-word subspan 0, train M3 287/64/419, selection M3 2/2/2). t64-reviewer holds the independent rerun (row qitem-20261027173338-8f9b6b284025988a); the proof stays unchecked until the reviewer reproduces it or lists mismatches.
+- Slice 04-eval-integrity: proof 1 of 2 covered. t64-training's disjointness receipt (commit 950ec856) was reproduced exactly by t64-reviewer (220,228 decodes matched; counts and HMAC sidecar match; qa proof `slices/04-eval-integrity/proof/qa-disjointness-rerun-reproduces.md`). Leakage hold stays OPEN and the teacher comparison UNCLEAN: train M1 11 docs/10 items/15 pairs and M3 287/64/419, selection M3 2/2/2 are candidates with no disposition yet. Next: t64-training writes the disposition and exclusion list (row qitem-20261027175000-3897652b12ff6b24). Proof 2 (freeze GO/NO-GO from t64-reviewer plus a second vantage) waits on the owner selecting the exact screen and data.
 - Slice 01-teacher-quant-cache: waits on wrx-lead (row qitem-20261027170835-10caee218e033c69, start time or blocker); the cache half goes to t64-training afterwards.
 - Slices 02 and 03 follow slice 04's receipt and slice 01's first measurements.
