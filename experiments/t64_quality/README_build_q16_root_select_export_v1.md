@@ -13,6 +13,10 @@ unchanged. It reuses that exporter’s safe-child, JSON, manifest-SHA, and file-
 helpers. Python is appropriate because the conversion uses Hugging Face
 `tokenizers` and NumPy memory-mapped corpus arrays.
 
+The adjacent leakage audit and regression helpers also stay in Python: they reuse
+the existing JSONL/document-normalization path and emit the same manifest and
+hash receipts. They are CPU-only data checks, not a new training runtime.
+
 Output directories are create-only and assembled in a sibling temporary
 directory before publication. The export contains token IDs, span/index arrays,
 hashes, and aggregate receipts; it does not contain decoded source text.

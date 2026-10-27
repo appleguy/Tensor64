@@ -51,6 +51,10 @@ def sha_file(p:Path)->str:
 def canonical(s:str)->str:
  if not isinstance(s,str):raise ValueError("text content must be str")
  return unicodedata.normalize("NFC",s.replace("\r\n","\n").replace("\r","\n")).strip()
+def secondary_digest(content:str)->str:
+ """Advisory NFKC/casefold/whitespace fingerprint; never replaces corpus SHA."""
+ folded=" ".join(unicodedata.normalize("NFKC",content).casefold().split())
+ return hashlib.sha256(folded.encode("utf8")).hexdigest()
 def doc_text_spans(row:dict[str,Any])->tuple[list[tuple[str,bool]],str]:
  if "messages" in row:
   if "text" in row:raise ValueError("both text and messages supplied")
@@ -92,11 +96,13 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
  tok_json=tokenizer_dir/"tokenizer.json"
  expected=j.get("tokenizer_sha256")
  if not expected or sha_file(tok_json)!=expected:raise ValueError("tokenizer changed")
- locked=set()
+ locked=set(); locked_secondary=set()
  if heldout_hashes:
   raw=json.loads(heldout_hashes.read_text())
   locked=set(raw.get("document_sha256",[]))
-  if not all(len(x)==64 for x in locked):raise ValueError("invalid locked hash list")
+  locked_secondary=set(raw.get("normalized_text_sha256",[]))
+  if not all(len(x)==64 for x in locked|locked_secondary):
+   raise ValueError("invalid heldout hash list")
  # Validate every pinned file before creating any output.
  for source in entries:
   p=Path(source["path"])
@@ -114,6 +120,7 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
    spans[(family,split)]=(out/f"{split}_{family}.doc_spans.jsonl").open("x",encoding="utf8")
    streams[(family,split)]=(data,mask)
  counters=Counter(); tokens=Counter(); lengths=Counter(); hashes=set(); group_splits={}
+ secondary_seen={}
  offset=defaultdict(int)
  try:
   for source in entries:
@@ -123,10 +130,16 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
      if not line.strip():continue
      row=json.loads(line)
      segments,h=doc_text_spans(row)
+     soft=secondary_digest("".join(chunk for chunk,_ in segments))
      if h in locked:
       counters["heldout_exact_excluded"]+=1;continue
+     if soft in locked_secondary:
+      counters["heldout_secondary_excluded"]+=1;continue
      if h in hashes:
       counters["duplicate_exact_removed"]+=1;continue
+     if soft in secondary_seen and secondary_seen[soft]!=h:
+      counters["secondary_clashes_flagged"]+=1  # Flag, do not alter split.
+     secondary_seen.setdefault(soft,h)
      hashes.add(h)
      group=row.get("source_group")
      if j.get("require_source_groups") and (not isinstance(group,str) or not group.strip()):
@@ -167,6 +180,11 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
          "val_ppm":val_ppm,"salt_sha256":hashlib.sha256(salt.encode()).hexdigest(),
          "newly_pinned_full_documents":len(hashes),"duplicate_exact_removed":counters["duplicate_exact_removed"],
          "locked_heldout_exact_excluded":counters["heldout_exact_excluded"],
+         "locked_heldout_secondary_excluded":counters["heldout_secondary_excluded"],
+         "secondary_normalized_clashes_flagged":counters["secondary_clashes_flagged"],
+         "secondary_fingerprint":"NFKC_casefold_whitespace_SHA256_v1",
+         "secondary_heldout_list_supplied":bool(locked_secondary),
+         "secondary_heldout_screen_complete":False,  # Requires separate coverage audit.
          "docs_by_family_split":{f"{f}:{s}":counters[(f,s)] for f in families for s in ("train","val")},
          "token_counts":{f"{f}:{s}":tokens[(f,s)] for f in families for s in ("train","val")},
          "assistant_target_tokens":lengths["assistant_target_tokens"],

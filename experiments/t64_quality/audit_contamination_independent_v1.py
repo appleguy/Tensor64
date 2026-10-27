@@ -178,6 +178,19 @@ def audit_sft(idx, paths, out_rows, limit=0):
     return dict(stats)
 
 
+def pretrain_window_starts(n, win=60, stride=45):
+ """Cover every word, including a non-stride-aligned tail."""
+ if win<=0 or stride<=0:raise ValueError("invalid window parameters")
+ if n<=0:return []
+ starts=list(range(0,max(1,n-win+1),stride))
+ tail=max(0,n-win)
+ if starts[-1]!=tail:starts.append(tail)
+ covered=0
+ for s in starts:
+  assert s<=covered, "unscanned word gap"
+  covered=max(covered,min(n,s+win))
+ assert covered==n, "unscanned document tail"
+ return starts
 def audit_pretrain(idx, srcs, keep_filter, frac, seed, out_rows, win=60, stride=45):
     rnd = random.Random(seed)
     stats = defaultdict(int)
@@ -191,7 +204,7 @@ def audit_pretrain(idx, srcs, keep_filter, frac, seed, out_rows, win=60, stride=
             stats["docs_scanned"] += 1
             ws = words(text)
             stats["words_scanned"] += len(ws)
-            for s in range(0, max(1, len(ws) - win + 1), stride):
+            for s in pretrain_window_starts(len(ws), win, stride):
                 for h in idx.check_text(ws[s:s + win], "pre", require_answer=True, use_minhash=False):
                     stats[h[0] + "|" + h[2]] += 1
                     out_rows.append({"corpus": "pretrain", "file": Path(p).name, "method": h[0], "eval_id": h[1], "eval_set": h[2],

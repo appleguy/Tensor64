@@ -13,6 +13,13 @@ import json
 from pathlib import Path
 from filter_existing_sft_no_programming_v1 import sha,canonical,content_spans
 
+def all_user_prompt_groups(messages):
+ """Exact NFC fingerprints of every nonempty user turn, not just the first."""
+ prompts={canonical(m["content"]) for m in messages
+          if m.get("role")=="user" and isinstance(m.get("content"),str)
+          and canonical(m["content"])}
+ if not prompts:raise ValueError("missing user prompt")
+ return frozenset(hashlib.sha256(p.encode("utf8")).hexdigest() for p in prompts)
 def run(source:Path,source_sha:str,compiled:Path,test_groups:Path,test_sha:str,out:Path):
  if out.exists():raise FileExistsError(out)
  if sha(source)!=source_sha or sha(test_groups)!=test_sha:raise ValueError("source/test fingerprint SHA mismatch")
@@ -31,10 +38,7 @@ def run(source:Path,source_sha:str,compiled:Path,test_groups:Path,test_sha:str,o
    content=content_spans(row["messages"])
    if content is None:raise ValueError("source malformed")
    digest=hashlib.sha256(content.encode("utf8")).hexdigest()
-   first=next((canonical(x["content"]) for x in row["messages"] if x.get("role")=="user" and isinstance(x.get("content"),str) and canonical(x["content"])),"")
-   if not first:raise ValueError("missing user prompt")
-   group=hashlib.sha256(first.encode("utf8")).hexdigest()
-   doc_group[digest]=group
+   doc_group[digest]=all_user_prompt_groups(row["messages"])
    count+=1
  if count<300000:raise ValueError("incomplete original filtered source")
  out.mkdir(mode=0o700,parents=True,exist_ok=False)
@@ -50,7 +54,7 @@ def run(source:Path,source_sha:str,compiled:Path,test_groups:Path,test_sha:str,o
     last=end
     group=doc_group.get(h)
     if group is None:raise ValueError("source doc hash absent")
-    if group in tests:
+    if not group.isdisjoint(tests):
      totals["heldout_prompt_documents_removed"]+=1
      totals["heldout_prompt_tokens_removed"]+=end-start
      continue
@@ -75,6 +79,7 @@ def run(source:Path,source_sha:str,compiled:Path,test_groups:Path,test_sha:str,o
   "assistant_target_tokens":totals["train_assistant_targets"]+totals["val_assistant_targets"],
   "external_test_disjointness_screened":True,
   "external_test_exact_prompt_disjoint":True,
+  "external_test_all_user_turns_screened":True,
   "external_test_sha256":test_sha,
   "external_test_prompt_groups_count":len(tests),
   "external_test_prompt_documents_removed":totals["heldout_prompt_documents_removed"],
