@@ -121,6 +121,9 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
             if n == 0:
                 reasons["no_labels"] += 1
                 continue
+            # Include one labelled continuation token in the native prompt.  The logits for
+            # every selected row still come from its original causal prefix, while the next
+            # teacher token (including the final row's gold) is now present and measurable.
             xx = np.asarray(x[micro, row, :n])
             if np.any(left[micro, row] > student_vocab):
                 reasons["unknown_left_id"] += 1
@@ -131,22 +134,24 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
             adjacent[:-1] = (yy[:n - 1] == xx[1:]) | ~lab[:n - 1]
             mismatches += int((~adjacent & lab[:n]).sum())
             try:
-                prompt, loc = plan_window(xx, student, teacher, bos_t, eos_t)
+                prompt, loc = plan_window(np.concatenate((xx, np.asarray([yy[n - 1]], dtype=xx.dtype))),
+                                          student, teacher, bos_t, eos_t)
             except UnicodeDecodeError:
                 reasons["partial_or_invalid_utf8_window"] += 1
                 continue
             except ValueError as exc:
                 reasons[str(exc)] += 1
                 continue
-            loc = np.asarray(loc, dtype=np.int32)
+            loc = np.asarray(loc[:n], dtype=np.int32)
             good = (loc >= 0) & lab[:n] & adjacent
             index[micro, row, :n] = loc
             mask[micro, row, :n] = good
             rows = loc[good].tolist()
-            assert len(rows) == len(set(rows)) and all(0 <= i < len(prompt) for i in rows)
+            assert len(rows) == len(set(rows)) and all(0 <= i + 1 < len(prompt) for i in rows)
             if rows:
+                gold = [int(prompt[i + 1]) for i in rows]
                 bucket.append(dict(sample_id=f"{micro}:{row}", prompt_ids=prompt, logit_rows=rows,
-                                   student_positions=np.flatnonzero(good).tolist()))
+                                   student_positions=np.flatnonzero(good).tolist(), gold_teacher_ids=gold))
             else:
                 reasons["no_aligned_labelled_positions"] += 1
         if (micro + 1) % 500 == 0:
@@ -207,7 +212,7 @@ def build_spec(plan: dict, *, teacher: Tokenizer, projection_npy: Path, projecti
                 excluded_teacher_special_ids=[i for i in added if i not in keep], require_student_positions=True,
                 student_vocab=int(student_vocab), teacher_vocab=int(teacher_vocab), teacher_bos_id=int(plan["teacher_bos_id"]),
                 teacher_eos_id=int(plan["teacher_eos_id"]), request_sha256=sorted(chunks), limits=lim,
-                cache=dict(top_k=32, out_dir=out_dir, min_free_bytes=40 * 1024 ** 3, chunks=chunks),
+                cache=dict(top_k=64, out_dir=out_dir, min_free_bytes=40 * 1024 ** 3, chunks=chunks),
                 host_note="CANDIDATE, not admitted. Cache chunks are written under a Private path and never returned.")
 
 

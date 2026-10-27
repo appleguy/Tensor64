@@ -118,6 +118,7 @@ def test_packet_layout_plan_spec_and_request_validation(built, toks):
         assert hashlib.sha256((out / "requests" / name).read_bytes()).hexdigest() == want
     assert set(spec["request_sha256"]) == set(spec["cache"]["chunks"]) and len(spec["cache"]["chunks"]) == 2
     assert spec["teacher_bos_id"] == 1 and spec["shared_special_map"] == {"2": 0} and spec["teacher_vocab"] == teacher.get_vocab_size(True)
+    assert spec["cache"]["top_k"] == 64
     assert spec["excluded_teacher_special_ids"] == [0, 1, 3]                       # every added token except the kept </s>
     meta = json.loads((pdir / "m.P1_meta.json").read_text())
     assert spec["projection_sha256"] == meta["projection_sha256"] == pm.sha256_file(pdir / "m.P1_projection.npy")
@@ -130,8 +131,12 @@ def test_packet_layout_plan_spec_and_request_validation(built, toks):
         m, b = map(int, s["sample_id"].split(":"))
         assert s["student_positions"] == np.flatnonzero(valid[m, b]).tolist()
         assert s["logit_rows"] == index[m, b, valid[m, b] == 1].tolist()
-        assert s["prompt_ids"] == cp.plan_window(x[m, b, :int(np.flatnonzero(np.load(rec / "y.npy")[m, b] != cp.PAD_LABEL).max()) + 1],
-                                                 student, teacher, 1, 2)[0]
+        labels = np.load(rec / "y.npy")[m, b]
+        n = int(np.flatnonzero(labels != cp.PAD_LABEL).max()) + 1
+        prompt, _ = cp.plan_window(np.concatenate((x[m, b, :n], np.asarray([labels[n - 1]], dtype=x.dtype))),
+                                   student, teacher, 1, 2)
+        assert s["prompt_ids"] == prompt
+        assert s["gold_teacher_ids"] == [s["prompt_ids"][r + 1] for r in s["logit_rows"]]
 
 
 def test_packet_is_never_overwritten(built):
@@ -164,7 +169,19 @@ def test_qwen_ids_reproduce_the_existing_chunk_000_and_sentinel_bytes(tmp_path):
     cp.build_plan(rec, student, Tokenizer.from_file(str(teacher)), 248044, 248044, tmp_path, n_micro=40, log=lambda *_: None)
     old = PRIV / "distillation_tokenizer_20261022/cache_writer_20261023/requests"
     for name in ("chunk-000.json", "sentinel.json"):
-        assert (tmp_path / "requests" / name).read_bytes() == (old / name).read_bytes()
+        before = json.loads((old / name).read_bytes())
+        after = json.loads((tmp_path / "requests" / name).read_bytes())
+        old_samples = {s["sample_id"]: s for s in before["samples"]}
+        for s in after["samples"]:
+            assert s["gold_teacher_ids"] == [s["prompt_ids"][r + 1] for r in s["logit_rows"]]
+            prior = old_samples.get(s["sample_id"])
+            if prior is None:
+                continue
+            prior_rows = dict(zip(prior["student_positions"], prior["logit_rows"]))
+            current_rows = dict(zip(s["student_positions"], s["logit_rows"]))
+            for student_pos in set(prior_rows) & set(current_rows):
+                old_r, new_r = prior_rows[student_pos], current_rows[student_pos]
+                assert prior["prompt_ids"][:old_r + 1] == s["prompt_ids"][:new_r + 1]
 
 
 @pytest.fixture(scope="module")
