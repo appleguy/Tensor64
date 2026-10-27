@@ -1,0 +1,12 @@
+ARES v148; EMU only; CPU-only Vulkan ICDs disabled
+COMMAND=['/Applications/ares.app/Contents/MacOS/ares', '--system', 'Nintendo 64', '--no-file-prompt', '--setting', 'Audio/Driver=None', '--setting', 'Video/Driver=None', '--setting', 'Video/Blocking=false', '--setting', 'Video/ThreadedRenderer=false', '--setting', 'Nintendo64/DisableVideoInterfaceProcessing=true', '--setting', 'Nintendo64/ExpansionPak=true', 'rsp_multipos_i4_probe.z64']
+ROM_SHA256=622ca10370d357b6ff0c1f6662ebab583e35f28ec412e2cbfd1b4a6d6ff81bec
+Loaded rsp_multipos_i4_probe
+Vulkan Enabled: using paraLLEl-RDP
+[96m[unusual] [0m[Bus::freezeUnmapped] CPU frozen because of access to RCP unmapped area: 0x04ffffd8 (PC: 80000764)
+[96m[unusual] [0m[Bus::freezeUnmapped] CPU frozen because of access to RCP unmapped area: 0x04ffffe0 (PC: 80000768)
+[96m[unusual] [0m[Bus::freezeUnmapped] CPU frozen because of access to RCP unmapped area: 0x04ffffe8 (PC: 8000076c)
+[96m[unusual] [0m[Bus::freezeUnmapped] CPU frozen because of access to RCP unmapped area: 0x04fffff0 (PC: 80000770)
+[96m[unusual] [0m[Bus::freezeUnmapped] CPU frozen because of access to RCP unmapped area: 0x04fffff8 (PC: 80000774)
+
+ARES_PROBE_STATUS=GPU_PATH_SELECTED_ABORTED

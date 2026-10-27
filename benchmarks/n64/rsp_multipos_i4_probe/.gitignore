@@ -1,0 +1,4 @@
+obj/
+*.elf
+*.z64
+__pycache__/
