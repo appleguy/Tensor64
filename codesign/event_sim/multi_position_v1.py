@@ -3,8 +3,9 @@
 This sidecar never changes the calibrated predictor, frozen files, or held-out
 registry. It prices one shared-weight RSP stage from measured kernel anchors,
 can attach a verify-and-accept expectation, and can run the existing Tick event
-engine over an explicit MoE/SD8 loop sweep. Unmeasured service work stays
-separate from RSP busy time.
+engine over an explicit MoE/SD8 loop sweep. Its optional Champion IO screen
+prices the per-layer expert union and M independent Engram SD8 requests;
+unmeasured service work stays separate from RSP busy time.
 """
 from __future__ import annotations
 
@@ -26,6 +27,19 @@ MARGINAL_RATE_POINT = 160_000_000
 
 GEMV_BODY_RATE = 120_662_000  # MEASURED-PHYS, source note cited in RESULT.md
 GEMV_HEAD_RATE = 121_866_000  # MEASURED-PHYS, source note cited in RESULT.md
+
+# Champion IO geometry from the physical-accounting audit. These are explicit
+# byte/event terms, not fields in the calibrated M-position Tick event graph.
+CHAMPION_SHARED_WEIGHT_BYTES = 8_751_360
+CHAMPION_RANK128_HEAD_BYTES = 1_089_792
+CHAMPION_INPUT_ROW_BYTES_PER_POSITION = 272
+CHAMPION_ROUTED_LAYERS = 10
+CHAMPION_EXPERTS = 10
+CHAMPION_EXPERT_BANK_BYTES = 495_360
+CHAMPION_ENGRAM_SECTORS_PER_POSITION = 8
+SD_SECTOR_BYTES = 512
+CHAMPION_SD8_TICKS_PER_POSITION = 346_900  # SIM-TICK eight-sector stand-in
+CHAMPION_PI_PIPELINE_BYTES_PER_SEC = 11_700_000  # PHYS T64-Q1 double-buffered rate
 
 
 def _positive_int(value: int, name: str) -> None:
@@ -258,6 +272,159 @@ def resident_loop_ledger(*, loops: int, core_weight_bytes: int,
     }
 
 
+def champion_io_price(positions: int, *,
+                      routes_by_position: Sequence[Sequence[int]] | None = None,
+                      rank_head_resident: bool = False,
+                      pi_bytes_per_second: float = CHAMPION_PI_PIPELINE_BYTES_PER_SEC) -> dict:
+    """Price Champion PI and Engram SD terms for one M-position verifier batch.
+
+    If actual top-1 expert IDs are supplied, grouped PI traffic uses their
+    per-layer union and the no-regroup case charges each selected bank again
+    for each position. Without routes, grouped traffic is the expectation for
+    independent uniform top-1 choices; the no-regroup case remains M traversals
+    of the routed banks. Neither route model is a measured Champion trace.
+
+    Shared weights and the streamed rank head are each charged once per batch;
+    the proposed input embedding row and Engram SD reads are charged per
+    position. SD service multiplies the existing aggregate SD8 stand-in event,
+    not a separately calibrated one-sector event. PI service uses the declared
+    physical pipeline-rate assumption, not a multi-position Tick event.
+    """
+    _positive_int(positions, "positions")
+    if type(rank_head_resident) is not bool:
+        raise ValueError("rank_head_resident must be a bool")
+    if not math.isfinite(pi_bytes_per_second) or pi_bytes_per_second <= 0:
+        raise ValueError("pi_bytes_per_second must be finite and positive")
+
+    routed_layers = CHAMPION_ROUTED_LAYERS
+    experts = CHAMPION_EXPERTS
+    bank_bytes = CHAMPION_EXPERT_BANK_BYTES
+    if routes_by_position is not None:
+        if len(routes_by_position) != positions:
+            raise ValueError("routes_by_position must have one row per candidate position")
+        normalized: list[tuple[int, ...]] = []
+        for row in routes_by_position:
+            if len(row) != routed_layers:
+                raise ValueError("each route row must have one top-1 expert per routed layer")
+            route_row = tuple(row)
+            if any(type(expert) is not int or not 0 <= expert < experts
+                   for expert in route_row):
+                raise ValueError("expert IDs must be integers in [0, 10)")
+            normalized.append(route_row)
+        union_count_by_layer = [
+            len({row[layer] for row in normalized}) for layer in range(routed_layers)
+        ]
+        grouped_expert_bytes = sum(union_count_by_layer) * bank_bytes
+        no_regroup_expert_bytes = positions * routed_layers * bank_bytes
+        route_model = "observed route IDs supplied; exact per-layer union"
+        union_counts: list[int | float] = union_count_by_layer
+    else:
+        expected_union_experts_per_layer = experts * (
+            1.0 - (1.0 - 1.0 / experts) ** positions
+        )
+        grouped_expert_bytes = (
+            routed_layers * bank_bytes * expected_union_experts_per_layer
+        )
+        no_regroup_expert_bytes = positions * routed_layers * bank_bytes
+        route_model = "ANALYTIC expectation: independent uniform top-1 routes"
+        union_counts = [expected_union_experts_per_layer] * routed_layers
+
+    rank_head_pi_bytes = 0 if rank_head_resident else CHAMPION_RANK128_HEAD_BYTES
+    fixed_batch_bytes = CHAMPION_SHARED_WEIGHT_BYTES + rank_head_pi_bytes
+    per_position_input_bytes = positions * CHAMPION_INPUT_ROW_BYTES_PER_POSITION
+    pi_bytes_grouped = fixed_batch_bytes + grouped_expert_bytes + per_position_input_bytes
+    pi_bytes_no_regroup = fixed_batch_bytes + no_regroup_expert_bytes + per_position_input_bytes
+    sd_sector_reads = positions * CHAMPION_ENGRAM_SECTORS_PER_POSITION
+    sd_bytes = sd_sector_reads * SD_SECTOR_BYTES
+    sd_ticks = positions * CHAMPION_SD8_TICKS_PER_POSITION
+    sd_seconds = sd_ticks / COUNT_HZ
+
+    def pi_seconds(byte_count: float) -> float:
+        return byte_count / pi_bytes_per_second
+
+    return {
+        "positions_M": positions,
+        "route_model": route_model,
+        "expected_or_observed_union_experts_by_layer": union_counts,
+        "PI_bytes": {
+            "shared_weights_once": CHAMPION_SHARED_WEIGHT_BYTES,
+            "rank128_head_once": rank_head_pi_bytes,
+            "rank128_head_resident": rank_head_resident,
+            "input_rows_per_position": per_position_input_bytes,
+            "routed_experts_grouped_union": round(grouped_expert_bytes),
+            "routed_experts_no_regroup": no_regroup_expert_bytes,
+            "grouped_union_total": round(pi_bytes_grouped),
+            "no_regroup_total": pi_bytes_no_regroup,
+        },
+        "PI_service_seconds_at_declared_rate": {
+            "bytes_per_second": pi_bytes_per_second,
+            "grouped_union": pi_seconds(pi_bytes_grouped),
+            "no_regroup": pi_seconds(pi_bytes_no_regroup),
+            "evidence": "ANALYTIC bytes / MEASURED-PHYS T64-Q1 pipeline rate; not SIM-TICK",
+        },
+        "Engram_SD": {
+            "sector_reads": sd_sector_reads,
+            "sector_bytes": SD_SECTOR_BYTES,
+            "bytes": sd_bytes,
+            "service_ticks": sd_ticks,
+            "service_seconds": sd_seconds,
+            "service_evidence": "SIM-TICK SD8 aggregate stand-in multiplied by M; not real Engram-v2 timing",
+        },
+        "sd_ge_pi_service": {
+            "grouped_union": sd_seconds >= pi_seconds(pi_bytes_grouped),
+            "no_regroup": sd_seconds >= pi_seconds(pi_bytes_no_regroup),
+        },
+        "scope": "per verifier pass; excludes reloads, DMA alignment expansion, routing/scheduling work, and overlap",
+    }
+
+
+def champion_io_sweep(max_positions: int = 16) -> dict:
+    """Return the analytical Champion IO sweep and SD/PI crossover points."""
+    _positive_int(max_positions, "max_positions")
+
+    def first_sd_dominance(pi_rate: float, *, rank_head_resident: bool = False) -> int | None:
+        for positions in range(1, 100_001):
+            row = champion_io_price(positions, rank_head_resident=rank_head_resident,
+                                    pi_bytes_per_second=pi_rate)
+            if row["sd_ge_pi_service"]["grouped_union"]:
+                return positions
+        return None
+
+    fast_pi_rate = 19_460_000  # PHYS fast-PI sensitivity from the referenced audit
+    return {
+        "schema": "Champion multi-position IO pricing v1",
+        "M_definition": "candidate positions in one target verification pass; normally d+1 with a bonus continuation",
+        "formula": {
+            "PI_grouped": "W_s + W_h + sum_l(E_l * |union_m S[m,l]|) + M*W_o",
+            "PI_no_regroup": "W_s + W_h + sum_m sum_l(E_l * |S[m,l]|) + M*W_o",
+            "SD_reads": "8*M sectors; 512*(8*M) bytes; Tick SD8 service = M*346900 COUNT ticks",
+            "uniform_top1_expected_union_per_layer": "E * (1 - (1 - 1/E)^M)",
+        },
+        "constants": {
+            "W_s_bytes": CHAMPION_SHARED_WEIGHT_BYTES,
+            "W_h_bytes": CHAMPION_RANK128_HEAD_BYTES,
+            "W_o_input_row_bytes_per_position": CHAMPION_INPUT_ROW_BYTES_PER_POSITION,
+            "routed_layers": CHAMPION_ROUTED_LAYERS,
+            "experts_per_layer": CHAMPION_EXPERTS,
+            "expert_bank_bytes": CHAMPION_EXPERT_BANK_BYTES,
+            "SD8_ticks_per_position": CHAMPION_SD8_TICKS_PER_POSITION,
+            "pipeline_PI_rate_bytes_per_second": CHAMPION_PI_PIPELINE_BYTES_PER_SEC,
+            "fast_PI_sensitivity_bytes_per_second": fast_pi_rate,
+        },
+        "first_M_SD_service_at_least_grouped_PI_service": {
+            "pipeline_rate_streamed_head": first_sd_dominance(CHAMPION_PI_PIPELINE_BYTES_PER_SEC),
+            "pipeline_rate_resident_head": first_sd_dominance(
+                CHAMPION_PI_PIPELINE_BYTES_PER_SEC, rank_head_resident=True),
+            "fast_PI_sensitivity_streamed_head": first_sd_dominance(fast_pi_rate),
+            "fast_PI_sensitivity_resident_head": first_sd_dominance(
+                fast_pi_rate, rank_head_resident=True),
+            "no_regroup": None,
+        },
+        "rows": [champion_io_price(m) for m in range(1, max_positions + 1)],
+        "route_warning": "No Champion route trace exists; the independent-uniform expectation is a scenario. Supply actual Mx10 top-1 expert IDs to price the exact union.",
+    }
+
+
 def rsp_busy_ticks_per_token(prediction) -> float:
     """Extract steady-window RSP busy ticks/token from a Tick Prediction."""
     if len(prediction.token_starts) < 4:
@@ -351,6 +518,8 @@ def main(argv=None) -> int:
                         help="uniform what-if p for every proposal; omitted means no acceptance claim")
     parser.add_argument("--tick-loop-sweep", action="store_true",
                         help="run the read-only A2 MoE+SD8 Tick event sweep for loops 1..4")
+    parser.add_argument("--champion-io-sweep", action="store_true",
+                        help="price Champion multi-position PI expert-union and per-position Engram SD terms")
     args = parser.parse_args(argv)
     doc = {
         "schema": "Tensor64 Tick multi-position pricing v1",
@@ -360,6 +529,8 @@ def main(argv=None) -> int:
     }
     if args.tick_loop_sweep:
         doc["tick_loop_sweep"] = tick_a2_loop_sweep()
+    if args.champion_io_sweep:
+        doc["champion_io_sweep"] = champion_io_sweep()
     print(json.dumps(doc, sort_keys=True, indent=2))
     return 0
 
