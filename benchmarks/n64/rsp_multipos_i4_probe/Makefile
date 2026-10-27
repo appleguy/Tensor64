@@ -31,8 +31,6 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/rsp_multipos.o: rsp_multipos.S
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
 	rm -rf obj rsp_multipos_i4_probe.z64 rsp_multipos_i4_probe.*elf

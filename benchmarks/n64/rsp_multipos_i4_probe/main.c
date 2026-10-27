@@ -144,18 +144,24 @@ static bool sample(unsigned m, unsigned repeats, unsigned reuse,
                    unsigned phase, unsigned trial)
 {
     current_m = m;
+    const bool trace_first = fixture_id == 0 && m == 1 && repeats == 64 &&
+                             reuse == 0 && trial == 0;
     be32(PARAM_M, m);
     be32(PARAM_REPEATS, repeats);
     be32(PARAM_REUSE, reuse);
 
     /* Ucode, input DMA, and output reads are outside the Count interval. */
+    if (trace_first) debugf("T64MP,STAGE,stage=before_rsp_load\n");
     rsp_load(&rsp_multipos);
+    if (trace_first) debugf("T64MP,STAGE,stage=after_rsp_load\n");
     data_cache_hit_writeback(dmem, sizeof(dmem));
     rsp_load_data(dmem, DMEM_SIZE, 0);
+    if (trace_first) debugf("T64MP,STAGE,stage=after_dmem_load\n");
     uint32_t t0 = TICKS_READ();
     rsp_run_async();
     rsp_wait();
     uint32_t t1 = TICKS_READ();
+    if (trace_first) debugf("T64MP,STAGE,stage=after_rsp_wait\n");
     data_cache_hit_invalidate(output, sizeof(output));
     rsp_read_data(output, m * OUTPUT_PER_POSITION, OUT);
     data_cache_hit_invalidate(output, sizeof(output));
@@ -174,8 +180,11 @@ int main(void)
     t64_crash_recovery_install(); /* First executable line, mandatory. */
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel; never physical timing evidence. */
+    debugf("T64MP,BOOT,stage=debug_initialized\n");
     sc64aux_init(NULL);
+    debugf("T64MP,BOOT,stage=aux_initialized\n");
     rsp_init();
+    debugf("T64MP,BOOT,stage=rsp_initialized\n");
     debugf("T64MP,START,version=1,clock_count_hz_nominal=46875000,"
            "rsp_hz_nominal=62500000,rows=32,columns=64,"
            "mac_per_position=2048,fixture_count=4,"
