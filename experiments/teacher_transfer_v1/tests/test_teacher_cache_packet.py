@@ -137,6 +137,7 @@ def test_packet_layout_plan_spec_and_request_validation(built, toks):
                                    student, teacher, 1, 2)
         assert s["prompt_ids"] == prompt
         assert s["gold_teacher_ids"] == [s["prompt_ids"][r + 1] for r in s["logit_rows"]]
+        assert s["gold_student_ids"] == [int(labels[pos]) for pos in s["student_positions"]]
 
 
 def test_packet_is_never_overwritten(built):
@@ -174,6 +175,7 @@ def test_qwen_ids_reproduce_the_existing_chunk_000_and_sentinel_bytes(tmp_path):
         old_samples = {s["sample_id"]: s for s in before["samples"]}
         for s in after["samples"]:
             assert s["gold_teacher_ids"] == [s["prompt_ids"][r + 1] for r in s["logit_rows"]]
+            assert len(s["gold_student_ids"]) == len(s["student_positions"])
             prior = old_samples.get(s["sample_id"])
             if prior is None:
                 continue

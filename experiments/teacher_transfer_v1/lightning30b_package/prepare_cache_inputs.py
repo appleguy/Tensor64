@@ -92,8 +92,8 @@ def write_request(path: Path, out: Path) -> tuple[int, str]:
     if not isinstance(samples, list) or not samples:
         raise ValueError("request JSON has no samples")
     with out.open("wb") as f:
-        f.write(b"T64RQ001")
-        f.write(struct.pack("<II", 1, len(samples)))
+        f.write(b"T64RQ002")
+        f.write(struct.pack("<II", 2, len(samples)))
         total_rows = 0
         for s in samples:
             sid = str(s["sample_id"]).encode("utf-8")
@@ -101,9 +101,12 @@ def write_request(path: Path, out: Path) -> tuple[int, str]:
             rows = [int(x) for x in s["logit_rows"]]
             positions = [int(x) for x in s["student_positions"]]
             gold = [int(x) for x in s["gold_teacher_ids"]]
-            if not sid or not rows or not (len(rows) == len(positions) == len(gold)):
+            gold_student = [int(x) for x in s["gold_student_ids"]]
+            if not sid or not rows or not (len(rows) == len(positions) == len(gold) == len(gold_student)):
                 raise ValueError(f"{s.get('sample_id')}: malformed row arrays")
-            if any(t < 0 or t >= 131072 for t in prompt + gold) or any(p < 0 for p in positions):
+            if (any(t < 0 or t >= 131072 for t in prompt + gold)
+                    or any(p < 0 for p in positions)
+                    or any(g < 0 or g >= 16384 for g in gold_student)):
                 raise ValueError(f"{s['sample_id']}: token or student position outside pinned vocabulary")
             if rows != sorted(set(rows)) or any(r < 0 or r + 1 >= len(prompt) for r in rows):
                 raise ValueError(f"{s['sample_id']}: noncanonical or targetless logit row")
@@ -113,8 +116,8 @@ def write_request(path: Path, out: Path) -> tuple[int, str]:
             f.write(sid)
             for token in prompt:
                 f.write(struct.pack("<I", token))
-            for r, pos, g in zip(rows, positions, gold):
-                f.write(struct.pack("<IIi", r, pos, g))
+            for r, pos, g, gs in zip(rows, positions, gold, gold_student):
+                f.write(struct.pack("<IIiI", r, pos, g, gs))
             total_rows += len(rows)
     return total_rows, sha256(out)
 
@@ -154,7 +157,7 @@ def main() -> None:
     row_count, request_sha = write_request(a.request_json, a.out / "requests.bin")
     names = ("projection.i32le", "teacher_flags.u8", "drop_reasons.u8", "requests.bin")
     manifest = {
-        "schema": "t64-lightning-cache-inputs-v1",
+        "schema": "t64-lightning-cache-inputs-v2",
         "source_p1_sha256": psha,
         "projection_meta_sha256": meta_sha,
         "teacher_tokenizer_sha256": teacher_sha,

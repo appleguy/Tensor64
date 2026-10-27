@@ -149,9 +149,12 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
             rows = loc[good].tolist()
             assert len(rows) == len(set(rows)) and all(0 <= i + 1 < len(prompt) for i in rows)
             if rows:
+                student_positions = np.flatnonzero(good).tolist()
                 gold = [int(prompt[i + 1]) for i in rows]
+                gold_student = [int(yy[pos]) for pos in student_positions]
                 bucket.append(dict(sample_id=f"{micro}:{row}", prompt_ids=prompt, logit_rows=rows,
-                                   student_positions=np.flatnonzero(good).tolist(), gold_teacher_ids=gold))
+                                   student_positions=student_positions, gold_teacher_ids=gold,
+                                   gold_student_ids=gold_student))
             else:
                 reasons["no_aligned_labelled_positions"] += 1
         if (micro + 1) % 500 == 0:

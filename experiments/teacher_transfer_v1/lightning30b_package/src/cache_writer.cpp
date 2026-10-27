@@ -67,14 +67,22 @@ static void write_stats(std::ostream & out, const t64::Request & req, const t64:
         << ",\"student_position\":" << q.student_position
         << ",\"teacher_prompt_position\":" << q.prompt_position
         << ",\"gold_teacher_id\":" << q.gold_teacher_id
+        << ",\"gold_student_id\":" << q.gold_student_id
         << ",\"teacher_gold_logp\":" << r.gold_logp
         << ",\"teacher_gold_nll\":" << -r.gold_logp
+        << ",\"q_valid\":" << (r.valid ? "true" : "false")
+        << ",\"q_gold\":";
+    if (r.valid) out << r.q_gold; else out << "null";
+    out << ",\"q_sum_fp32\":" << r.q_sum_fp32
         << ",\"mapped_mass_pre_renorm\":" << r.mapped_mass
+        << ",\"M_raw_projectable\":" << r.mapped_mass
         << ",\"subset16k_mass\":" << r.subset16k_mass
+        << ",\"Z_subset\":" << r.subset16k_mass
         << ",\"subset16k_conditional_mass\":" << (r.mapped_mass > 0 ? r.subset16k_mass/r.mapped_mass : 0)
         << ",\"eos_mass\":" << r.eos_mass
         << ",\"control_mass\":" << r.control_mass
         << ",\"all_control_mass\":" << r.eos_mass+r.control_mass
+        << ",\"native_special_mass\":" << r.native_special_mass
         << ",\"boundary_probability\":" << r.boundary_probability
         << ",\"retained_top32_abs\":" << r.retained_absolute[0]
         << ",\"retained_top64_abs\":" << r.retained_absolute[1]
@@ -82,6 +90,12 @@ static void write_stats(std::ostream & out, const t64::Request & req, const t64:
         << ",\"retained_top32_conditional\":" << r.retained_conditional[0]
         << ",\"retained_top64_conditional\":" << r.retained_conditional[1]
         << ",\"retained_top128_conditional\":" << r.retained_conditional[2]
+        << ",\"S32\":" << r.retained_conditional[0]
+        << ",\"S64\":" << r.retained_conditional[1]
+        << ",\"S128\":" << r.retained_conditional[2]
+        << ",\"R32\":" << r.residual_conditional[0]
+        << ",\"R64\":" << r.residual_conditional[1]
+        << ",\"R128\":" << r.residual_conditional[2]
         << ",\"cache_tail_conditional\":" << r.tail_conditional
         << ",\"cache_valid\":" << (r.valid ? "true" : "false")
         << ",\"drop_reason_mass\":{\"added_control\":" << r.drop_mass[t64::kAddedControl]
@@ -93,12 +107,17 @@ static void write_stats(std::ostream & out, const t64::Request & req, const t64:
 }
 
 int main(int argc, char ** argv) try {
-    if (argc != 12) {
-        std::cerr << "usage: cache_writer MODEL.gguf REQUESTS.bin P1.i32le FLAGS.u8 DROP.u8 MAP_SHA256 STUDENT_VOCAB OUT.cache K THREADS GPU_LAYERS\n";
+    if (argc != 12 && argc != 14) {
+        std::cerr << "usage: cache_writer MODEL.gguf REQUESTS.bin P1.i32le FLAGS.u8 DROP.u8 MAP_SHA256 STUDENT_VOCAB OUT.cache K THREADS GPU_LAYERS [--full-q OUT.q32]\n";
         return 2;
     }
     const std::string model_path=argv[1], request_path=argv[2], map_path=argv[3], flags_path=argv[4], drop_path=argv[5];
     const std::string map_sha=argv[6], out_path=argv[8];
+    std::string full_q_path;
+    if (argc == 14) {
+        if (std::string(argv[12]) != "--full-q" || !argv[13][0]) throw std::runtime_error("invalid full-q option");
+        full_q_path=argv[13];
+    }
     const uint32_t student_vocab=uint32_t(std::stoul(argv[7])), top_k=uint32_t(std::stoul(argv[9]));
     const int threads=std::stoi(argv[10]), gpu_layers=std::stoi(argv[11]);
     if (!student_vocab || student_vocab > 65535 || !top_k || top_k > student_vocab || threads < 1 || gpu_layers < 0)
@@ -110,7 +129,10 @@ int main(int argc, char ** argv) try {
     if (projection.size()!=flags.size() || projection.size()!=drops.size()) throw std::runtime_error("P1, flag and drop tables differ in width");
     for (size_t i=0;i<projection.size();i++) if (projection[i]>=int32_t(student_vocab) || projection[i]<-1) throw std::runtime_error("P1 destination outside student vocabulary");
     size_t max_prompt=0; uint32_t max_rows=0; uint64_t nrows=0;
-    for (const auto & r:requests) { max_prompt=std::max(max_prompt,r.prompt_ids.size()); max_rows=std::max<uint32_t>(max_rows,r.rows.size()); nrows+=r.rows.size(); }
+    for (const auto & r:requests) {
+        max_prompt=std::max(max_prompt,r.prompt_ids.size()); max_rows=std::max<uint32_t>(max_rows,r.rows.size()); nrows+=r.rows.size();
+        for (const auto & row:r.rows) if (row.gold_student_id>=student_vocab) throw std::runtime_error("gold student id outside student vocabulary");
+    }
     if (max_prompt > UINT32_MAX || max_rows==0) throw std::runtime_error("request too large or empty");
 
     t64::backend_init();
@@ -144,6 +166,12 @@ int main(int argc, char ** argv) try {
     const std::string stats_path=out_path+".jsonl";
     std::ofstream cache(out_path,std::ios::binary|std::ios::trunc), stats(stats_path,std::ios::trunc);
     if(!cache||!stats) throw std::runtime_error("cannot create cache output");
+    std::ofstream full_q;
+    if (!full_q_path.empty()) {
+        full_q.open(full_q_path,std::ios::binary|std::ios::trunc);
+        if (!full_q) throw std::runtime_error("cannot create full-q output");
+        full_q.write("T64QF001",8); t64::write_u32(full_q,1); t64::write_u32(full_q,student_vocab); t64::write_u64(full_q,nrows);
+    }
     cache.write("T64PC001",8); t64::write_u32(cache,1); t64::write_u32(cache,top_k);
     t64::write_u32(cache,uint32_t(teacher_vocab)); t64::write_u32(cache,student_vocab);
     for(int i=0;i<8;i++) cache.put(char((nrows>>(8*i))&0xff));
@@ -167,10 +195,13 @@ int main(int argc, char ** argv) try {
             const auto & qr=req.rows[oi];
             const float * logits=llama_get_logits_ith(ctx,int32_t(req.rows[oi].prompt_position));
             if(!logits) throw std::runtime_error("llama.cpp omitted requested logits row");
-            const auto row=t64::project_logits(logits,teacher_vocab,projection.data(),student_vocab,flags.data(),drops.data(),qr.gold_teacher_id,top_k);
+            const auto row=t64::project_logits(logits,teacher_vocab,projection.data(),student_vocab,flags.data(),drops.data(),
+                                               qr.gold_teacher_id,qr.gold_student_id,top_k);
+            if (!full_q_path.empty()) for (float q : row.conditional_q) t64::write_f32(full_q,q);
             write_payload(cache,row,top_k); write_stats(stats,req,qr,row,ordinal++);
         }
     }
+    if (!full_q_path.empty()) { full_q.flush(); if (!full_q) throw std::runtime_error("failed writing full-q output"); }
     batch.n_tokens=0; llama_batch_free(batch); llama_free(ctx); llama_model_free(model);
     const double elapsed=std::chrono::duration<double>(Clock::now()-begin).count();
     std::cerr<<std::fixed<<std::setprecision(3)<<"HOST forward+write seconds="<<elapsed<<" prompt_tokens="<<fed

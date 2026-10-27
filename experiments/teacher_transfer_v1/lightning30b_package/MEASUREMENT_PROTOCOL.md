@@ -2,6 +2,14 @@
 
 This is an execution protocol for wrx-lead. It records no WRX measurement. Label every result `HOST` with exact hardware, llama.cpp build, CUDA route, model SHA and scoring command; keep estimates `ANALYTIC` or `HYPOTHESIS`. Use the MTP-free recipe and exact tensor map in `QUANT_LADDER.md`; the stock b11846 loader skips MTP by default, so MTP omission is a disk-size choice unless the custom scorer proves it overrides `load_mtp`.
 
+## First admitted teacher-GPU measurements, strict order
+
+1. **Fit and quant fidelity.** Use the already-requested flat IQ4_NL/no-imatrix probe as structural preflight, then qualify MTP-free H-NL4-PROTECT (ROOM only if fit requires it). Compare candidate quant to BF16 on the fixed Stage A panel, record actual type histogram, peak/free memory and per-row native gold NLL/BPB/KL. Stop before projection work if the candidate exceeds the 21,504 MiB gate, has a runtime/type failure, or exceeds the 0.010 BPB deterioration screen.
+2. **Full projection, alignment and target fidelity.** Only after phase 1 passes, freeze separate representative byte windows disjoint from Stage A, imatrix/calibration and confirmation panels. Run the canonical teacher tokenizer path and request `-FullQPath` for these bounded windows. Audit full projected q, M/Z, shared byte-end alignment, targets, EOS/special mass, q(gold), retained S_k/residual R_k, native gold NLL and replay closure. Do not estimate full-mix target quality from token identity or one domain.
+3. **End-to-end economics and ALM gradient ratios.** Only after phase 2 passes, run a bounded native-forward → scatter/projection → selected-k packing → disk → trainer-replay route. Record actual teacher rows/s, student attempted/valid positions/s, disk throughput, peak VRAM and buffer/host state. On the fixed 32 train-only microbatches from the proposal, measure P-vs-ALM gradient norm ratios, cosine and zero-gradient rate without optimizer updates; freeze the receipt before validation. Do not extrapolate teacher-hours or storage from another model's rate.
+
+The phase order is an admission sequence, not evidence that any phase has run. A failure stops the later teacher-GPU phase until the cause is resolved.
+
 ## Fixed evaluation
 
 - Use the same BF16 reference and each candidate GGUF on the exact 64-document Stage A panel in `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/teacher_scoring/evidence/supervl_base_64doc_panel_proposal.json`, matched to `/Volumes/NVM/Tensor64-Data/v3_eval_work/stageB2/stageA_clean/manifest.jsonl`.
@@ -15,6 +23,12 @@ This is an execution protocol for wrx-lead. It records no WRX measurement. Label
 3. Record native teacher NLL for cache gold IDs and compare a sample against the separate `teacher_nll_reference` pass; tolerance is `1e-4` nats. Do not reconstruct full P1 mass from top-k IDs.
 4. For P1 rows record mapped-mass quantiles including p05, exact-16K mass, EOS/control mass, dropped-mass reasons and top-32/top-64/top-128 retained mass. Report aligned-row coverage separately from tokenization coverage.
 5. For the training-only imatrix stream, report cumulative native-token checkpoints every 65,536 positions through 1,048,576 and the routed activation count for all 2,944 main `(layer, expert)` cells at every checkpoint. Complete minimum coverage requires at least 128 activations in every cell. Otherwise label `IMATRIX-COVERAGE-INCOMPLETE`; do not use Stage A/B or panel data as calibration.
+
+## Full projection and width-selection diagnostics
+
+- For every aligned row, the `.q32` file stores the full 16,384-element fp32 conditional `q` vector in row-major `T64QF001` format. The sidecar stores raw projectable mass `M`, distinct exact 16K-subset mass `Z`, conditional retained `S_k` and residual `R_k=1-S_k` for k=32/64/128, native EOS/special mass, projected `q(gold_student_id)`, and the native teacher gold-token log-probability as a separate quantity.
+- Run `python3 verify_gold_nll.py CACHE.jsonl REFERENCE.jsonl --full-q Q.q32 --cache CACHE.t64` with the separate `teacher_nll_reference` output. It checks full-fp32 q closure and q(gold) after disk readback, recomputes S/R from full q, checks M/Z/drop accounting and special-mass accounting, confirms cached top-k IDs/tail against full q, checks fp16 payload closure after replay, and verifies native gold NLL agreement. Full logits remain transient in the writer.
+- Freeze the proposal's width-selection criteria before the first phase-2 row: compute residual-bucket information deficit `R_k * KL(q_tail || p_tail)` from the full q and fixed student predictions, for uniform, initialized-C and one fixed partial-training-C reference. Report row mean/p95/p99 and byte-weighted BPB equivalent, plus full-vs-cache gradient cosine, normalized L2, tail TV and closure. The proposal's thresholds are hypotheses: mean byte-weighted deficit `<=0.001 BPB` for each reference, minimum gradient cosine `>=0.995`, maximum relative L2 `<=0.05`, p95 `R_k<=0.10`, p99 `R_k<=0.30`, with correctness and closure passing. Choose the smallest qualifying K among 32/64/128; if none qualifies, do not silently accept 128—revisit variable-K/full-target storage or the target.
 
 ## REPAIR3 pre-confirmation selection
 

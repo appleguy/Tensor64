@@ -32,19 +32,24 @@ struct CacheRow {
     double subset16k_mass = 0;
     double eos_mass = 0;
     double control_mass = 0;
+    double native_special_mass = 0;
     double boundary_probability = 0;
     double drop_mass[kDropReasonCount] = {};
     double retained_absolute[3] = {}; // K=32,64,128
     double retained_conditional[3] = {};
+    double residual_conditional[3] = {1, 1, 1};
+    double q_gold = 0;
+    double q_sum_fp32 = 0;
     double tail_conditional = 1;
     std::vector<uint16_t> ids;
+    std::vector<float> conditional_q;
     std::vector<float> conditional_logp;
 };
 
 CacheRow project_logits(const float * logits, size_t teacher_vocab,
                         const int32_t * projection, size_t student_vocab,
                         const uint8_t * flags, const uint8_t * drop_reason,
-                        int32_t gold_teacher_id, uint32_t top_k);
+                        int32_t gold_teacher_id, uint32_t gold_student_id, uint32_t top_k);
 
 uint16_t float_to_half(float x);
 float half_to_float(uint16_t x);

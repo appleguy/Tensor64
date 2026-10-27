@@ -30,13 +30,16 @@ int main(int argc,char ** argv) try {
         flags.put(char(flag)); drops.put(char(i<sv?t64::kMapped:t64::kPaddedVocabulary));
     }
     t64::Request req; req.sample_id="tiny:0"; req.prompt_ids={bos,1,2,3,4,5};
-    for(uint32_t p:{0u,2u,4u}) req.rows.push_back({p,p,int32_t(req.prompt_ids[p+1])});
+    for(uint32_t p:{0u,2u,4u}) req.rows.push_back({p,p,int32_t(req.prompt_ids[p+1]),uint32_t(req.prompt_ids[p+1])});
     std::ofstream request(out+"/requests.bin",std::ios::binary);
-    request.write("T64RQ001",8); t64::write_u32(request,1); t64::write_u32(request,1);
+    request.write("T64RQ002",8); t64::write_u32(request,2); t64::write_u32(request,1);
     t64::write_u32(request,uint32_t(req.sample_id.size())); t64::write_u32(request,uint32_t(req.prompt_ids.size())); t64::write_u32(request,uint32_t(req.rows.size()));
     request.write(req.sample_id.data(),std::streamsize(req.sample_id.size()));
     for(int32_t id:req.prompt_ids) t64::write_u32(request,uint32_t(id));
-    for(const auto & r:req.rows) { t64::write_u32(request,r.prompt_position); t64::write_u32(request,r.student_position); t64::write_u32(request,uint32_t(r.gold_teacher_id)); }
+    for(const auto & r:req.rows) {
+        t64::write_u32(request,r.prompt_position); t64::write_u32(request,r.student_position);
+        t64::write_u32(request,uint32_t(r.gold_teacher_id)); t64::write_u32(request,r.gold_student_id);
+    }
     llama_model_free(model);
     std::cout<<"fixture teacher_vocab="<<nv<<" student_vocab="<<sv<<" rows="<<req.rows.size()<<"\n";
     return 0;

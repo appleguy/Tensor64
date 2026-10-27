@@ -15,6 +15,10 @@ Design provenance: `/Volumes/NVM/AI_Agent_Runtime/state/zd/20261027-021241-5405/
 
 The peak projections start from a **MEASURED-WRX** Q4_K_M full GGUF size of 25,430,729,344 bytes and peak of 24,109 MiB. They use the transfer formula `P_new ≈ 24109 + (S_new_noMTP - [S_old_full - S_old_MTP])/2^20 + Δworkspace`, with the old MTP size provisionally set to 994,372,096 bytes and unknown `Δworkspace=0`. Those two inputs are hypotheses pending the old file's tensor histogram and new runtime receipts. The earlier Q4_K_M fit problem is attributed to expert rows of 2,688 and 1,856 elements falling back from Q4_K to Q5_0; verify on the actual b11846 inventory/log rather than inferring from the old filename.
 
+## Teacher-GPU admission order
+
+Follow the strict order in [MEASUREMENT_PROTOCOL.md](MEASUREMENT_PROTOCOL.md): first fit plus quant fidelity, then full-projection/alignment/target fidelity on windows disjoint from Stage A, imatrix and confirmation panels, then end-to-end cache economics plus train-only ALM gradient ratios. Do not start a later phase when an earlier phase fails. Phase 2 uses full transient teacher logits and bounded `-FullQPath` captures; phase 3 uses the smallest K that passes the frozen width-selection criteria. This run sheet contains no new GPU admission or measurement.
+
 ## MTP-free conversion and runtime accounting
 
 Convert the HF model without MTP; do not try to remove tensors with `llama-quantize` or post-edit a GGUF:

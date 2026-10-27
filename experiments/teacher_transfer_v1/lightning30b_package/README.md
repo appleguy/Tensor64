@@ -4,28 +4,28 @@ This package prepares the next WRX80 runs for the Nemotron-3.5-Lightning-30B-A3B
 
 ## Run order
 
-The flat IQ4_NL/no-imatrix fit probe was already requested from wrx-lead. Treat it as preflight and do not request it again. Then build MTP-free **H-NL4-PROTECT**, followed by H-NL4-ROOM and H-NL4-REPAIR3 under the conditions in [QUANT_LADDER.md](QUANT_LADDER.md). PROTECT is estimated at 20.955 GB and 20,789 MiB peak; ROOM at 20.063 GB and 19,938 MiB; REPAIR3 at 20.542 GB and 20,395 MiB. Sizes are ANALYTIC and peaks HYPOTHESIS until wrx-lead measures them. MTP omission saves disk; the stock b11846 main-token loader already skips MTP by default, so do not count that as an additional VRAM saving without checking the custom scorer.
+The flat IQ4_NL/no-imatrix fit probe was already requested from wrx-lead. Treat it as preflight and do not request it again. Then build MTP-free **H-NL4-PROTECT**, followed by H-NL4-ROOM and H-NL4-REPAIR3 under the conditions in [QUANT_LADDER.md](QUANT_LADDER.md). PROTECT is estimated at 20.955 GB and 20,789 MiB peak; ROOM at 20.063 GB and 19,938 MiB; REPAIR3 at 20.542 GB and 20,395 MiB. Sizes are ANALYTIC and peaks HYPOTHESIS until wrx-lead measures them. MTP omission saves disk; the stock b11846 main-token loader already skips MTP by default, so do not count that as an additional VRAM saving without checking the custom scorer. Follow the strict three-phase admission order in [MEASUREMENT_PROTOCOL.md](MEASUREMENT_PROTOCOL.md).
 
 ## Cache contract
 
-`teacher_cache_packet.py` creates byte-preserving canonical teacher prompts and aligned rows. Each selected row also carries the next canonical teacher token as `gold_teacher_ids`; one continuation token is appended to the prompt so the last retained row has a gold target while the causal prefix at that row is unchanged. The planner still drops rows whose byte endpoint is not a teacher token boundary.
+`teacher_cache_packet.py` is the only source of cache rows. Its `plan_window` concatenates the complete UTF-8 text block, retokenizes it with the native Lightning tokenizer, checks byte-for-byte round trip, and selects a row only when the student token's byte end equals a native teacher token end. It does not call or reuse `kd_cache_v1.py`'s `tab.expand` student-token-to-teacher-piece expansion or its expansion-based validity check. Each selected row carries the native teacher continuation ID and the original student label ID. A continuation token is appended so the final retained row has both targets while its causal prefix remains unchanged.
 
-`prepare_cache_inputs.py` validates the prebuilt P1 map and its tokenizer pins, then writes a compact input bundle. Its source P1 file must have SHA-256 `c4400d846b23324cdbfe814af77fa44d677428b6497f811d23c400158a27572f`; the expected tokenizer SHA-256 values are in the manifest it emits. It never rebuilds the map. Keep the generated `.i32le`, flag, request, and manifest files in private storage.
+`prepare_cache_inputs.py` validates the prebuilt P1 map and tokenizer pins, then writes a compact `T64RQ002` input bundle containing both `gold_teacher_id` and `gold_student_id`. Its source P1 file must have SHA-256 `c4400d846b23324cdbfe814af77fa44d677428b6497f811d23c400158a27572f`; expected tokenizer SHA-256 values are in the manifest. It never rebuilds the map. Keep generated map, flags, requests and manifest in private storage.
 
-`cache_writer` accepts runtime `K` and computes the full teacher softmax inside the writer. It scatter-adds every native teacher token through P1 before sorting student probabilities. Full teacher logits are transient: only the top-k payload and row diagnostics are written.
+`cache_writer` accepts runtime `K` and computes the full teacher softmax inside the writer. It scatter-adds every native teacher token through P1 before sorting student probabilities. Full teacher logits are transient. The normal cache contains the top-k payload; an optional `-FullQPath` writes a row-major `T64QF001` file with the full conditional 16K fp32 `q` vector for each aligned row. This file is for bounded projection/fidelity windows because it costs 65,536 bytes per aligned row. Its row order matches `record` in the JSONL sidecar.
 The writer runs the first request once as an untimed backend/graph warm-up, clears the sequence state, then measures the request stream. Its throughput excludes model load and warm-up but includes forward, softmax, P1 projection, top-k packing and file writes.
 
-The cache file has a 64-byte header, then fixed-size payloads in request-row order. A payload is `K` little-endian uint16 student IDs, `K` IEEE fp16 conditional log-probabilities, one fp16 conditional tail mass, and one valid byte: `4*K+3` bytes per position (131 at K=32; 259 at K=64). The sidecar JSONL maps each ordinal to `sample_id` and `student_position`, and records:
+The cache file has a 64-byte header, then fixed-size payloads in request-row order. A payload is `K` little-endian uint16 student IDs, `K` IEEE fp16 conditional log-probabilities, one fp16 conditional tail mass, and one valid byte: `4*K+3` bytes per position (131 at K=32; 259 at K=64; 515 at K=128). The sidecar JSONL maps each ordinal to `sample_id` and `student_position`, and records:
 
-- absolute and mapped-conditional retained mass at K=32, K=64 and K=128;
-- pre-renormalisation mapped mass and exact-text 16K-subset mass;
-- EOS mass, non-EOS control mass, total control mass, and ALM boundary-token probability;
+- `M_raw_projectable` before renormalization and distinct `Z_subset` over the exact 16K text subset, plus `Z/M`;
+- `S_k` and `R_k=1-S_k` for k=32/64/128, and absolute retained mass at each k;
+- native EOS, non-EOS control, combined native-special mass, and ALM boundary-token probability;
 - dropped probability mass split into added control, unmapped EOS, nonprojectable, no student first piece, padded vocabulary and other unmapped rows;
-- the teacher gold-token log-probability and NLL in nats.
+- projected conditional `q(gold_student_id)`, the full-q closure sum, and the teacher-native gold-token log-probability/NLL in nats (these gold measures are distinct).
 
-`run-cache.ps1` is the production entry point. It checks the expected P1 SHA and every prepared input-file SHA before calling the executable with a PowerShell argument array. Use it instead of invoking `cache_writer.exe` directly on WRX. It writes a run receipt with model, executable, request, map and output hashes and the `4*K+3` payload size.
+`run-cache.ps1` is the production entry point. It checks the expected P1 SHA and every prepared input-file SHA before calling the executable with a PowerShell argument array. Use it instead of invoking `cache_writer.exe` directly on WRX. Add `-FullQPath` only for bounded phase-2 fidelity windows; the run receipt includes the full-q path/hash/bytes when enabled. The main receipt pins model, executable, request, map and output hashes and the `4*K+3` top-k payload size.
 
-`teacher_nll_reference` is a separate process and independently recomputes native teacher gold-token NLLs. `verify_gold_nll.py` joins the two outputs on sample ID and student position and fails if their difference exceeds `1e-4` nats.
+`teacher_nll_reference` is a separate process and independently recomputes native teacher gold-token NLLs. `verify_gold_nll.py` joins the two outputs on sample ID and student position and fails if their difference exceeds `1e-4` nats. With `--full-q PATH --cache PATH`, it also checks full fp32 q closure and `q(gold_student_id)` after disk readback, recomputes S/R from full q, checks M/Z/drop accounting and native-special mass, confirms cached top-k IDs and tail against full q, and verifies fp16 replay closure.
 
 ## Private imatrix text
 
@@ -59,7 +59,7 @@ experiments/teacher_transfer_v1/lightning30b_package/tests/run_tiny_model_test.s
   /Volumes/NVM/AI_Agent_Runtime/tmp/t64-lanes/pipeline-engineer/stories260K-f32.gguf
 ```
 
-The fixture is the public `ggml-org/test-model-stories260K` file `stories260K-f32.gguf` (1,185,376 bytes; SHA-256 `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`). It is downloaded into lane scratch, never committed. The integration check exercises K=32 and K=64 payload lengths and compares both against the independent CPU NLL process.
+The fixture is the public `ggml-org/test-model-stories260K` file `stories260K-f32.gguf` (1,185,376 bytes; SHA-256 `270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`). It is downloaded into lane scratch, never committed. The integration check exercises K=32, K=64 and K=128 payload lengths, writes full fp32 q, and checks q(gold), S/R, top-k IDs/tail and native gold NLL against the independent CPU reference after disk readback.
 
 For the planner regressions, run from the repository root:
 
@@ -89,11 +89,11 @@ pwsh -File .\run-cache.ps1 `
   -WriterExe 'E:\z-build\lightning-cache\bin\cache_writer.exe' `
   -ModelPath 'F:\Tensor64\bakeoff35\gguf_local\<selected-model>.gguf' `
   -PreparedInputDir 'E:\Tensor64\lightning-cache\prepared' `
-  -OutputPath 'E:\Tensor64\lightning-cache\<run-id>\teacher_top64.t64' `
-  -TopK 64 -Threads 4 -GpuLayers 999
+  -OutputPath 'E:\Tensor64\lightning-cache\<run-id>\teacher_top128.t64' `
+  -TopK 128 -FullQPath 'E:\Tensor64\lightning-cache\<run-id>\projected.q32' -Threads 4 -GpuLayers 999
 ```
 
-The placeholder paths are intentional. wrx-lead chooses fresh output paths, admitted runtime/device flags and model SHA after the fit probe. To measure the production top-32 cache path, pass `-TopK 32`; the parameter is runtime-configurable and does not require rebuilding.
+The placeholder paths are intentional. Use `-FullQPath` and K=128 only for bounded phase-2 projection/fidelity windows. wrx-lead chooses fresh output paths, admitted runtime/device flags and model SHA after the fit probe. After width selection, phase-3 production economics uses the selected runtime K (often K=32) without writing full q.
 
 ## MTP export decision
 

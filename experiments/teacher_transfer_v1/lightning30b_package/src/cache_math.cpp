@@ -45,10 +45,11 @@ float half_to_float(uint16_t h) {
 CacheRow project_logits(const float * logits, size_t teacher_vocab,
                         const int32_t * projection, size_t student_vocab,
                         const uint8_t * flags, const uint8_t * drop_reason,
-                        int32_t gold_teacher_id, uint32_t top_k) {
+                        int32_t gold_teacher_id, uint32_t gold_student_id, uint32_t top_k) {
     if (!logits || !teacher_vocab || !projection || !student_vocab || !flags || !drop_reason || !top_k || top_k > student_vocab)
         throw std::invalid_argument("invalid projection input");
     if (gold_teacher_id < 0 || size_t(gold_teacher_id) >= teacher_vocab) throw std::invalid_argument("gold teacher id out of range");
+    if (gold_student_id >= student_vocab) throw std::invalid_argument("gold student id out of range");
     double max_logit = -std::numeric_limits<double>::infinity();
     for (size_t t = 0; t < teacher_vocab; ++t) {
         if (std::isnan(logits[t]) || logits[t] == std::numeric_limits<float>::infinity())
@@ -82,19 +83,33 @@ CacheRow project_logits(const float * logits, size_t teacher_vocab,
             out.drop_mass[reason] += p;
         }
     }
+    out.native_special_mass = out.eos_mass + out.control_mass;
     out.valid = out.mapped_mass > 0;
     if (!out.valid) {
         out.ids.assign(top_k, 65535);
+        out.conditional_q.assign(student_vocab, 0.0f);
         out.conditional_logp.assign(top_k, -std::numeric_limits<float>::infinity());
         out.tail_conditional = 0;
         return out;
     }
 
+    out.conditional_q.resize(student_vocab);
+    for (size_t sid = 0; sid < student_vocab; ++sid) {
+        const double q = projected[sid] / out.mapped_mass;
+        const float q32 = static_cast<float>(q);
+        if (!std::isfinite(q32) || q32 < 0.0f) throw std::runtime_error("invalid projected fp32 q");
+        out.conditional_q[sid] = q32;
+        out.q_sum_fp32 += double(q32);
+    }
+    out.q_gold = out.conditional_q[gold_student_id];
+    if (!std::isfinite(out.q_sum_fp32) || std::abs(out.q_sum_fp32 - 1.0) > 1e-6)
+        throw std::runtime_error("projected fp32 q fails probability closure");
+
     std::vector<uint32_t> order(student_vocab);
     std::iota(order.begin(), order.end(), 0u);
     const size_t nsort = std::min<size_t>(student_vocab, std::max<uint32_t>(top_k, 128));
     auto greater = [&](uint32_t a, uint32_t b) {
-        if (projected[a] != projected[b]) return projected[a] > projected[b];
+        if (out.conditional_q[a] != out.conditional_q[b]) return out.conditional_q[a] > out.conditional_q[b];
         return a < b;
     };
     std::partial_sort(order.begin(), order.begin() + nsort, order.end(), greater);
@@ -102,18 +117,18 @@ CacheRow project_logits(const float * logits, size_t teacher_vocab,
     const uint32_t ks[3] = {32, 64, 128};
     for (size_t j = 0; j < 3; ++j) {
         const size_t n = std::min<size_t>(ks[j], student_vocab);
-        for (size_t i = 0; i < n; ++i) out.retained_absolute[j] += projected[order[i]];
-        out.retained_conditional[j] = out.retained_absolute[j] / out.mapped_mass;
+        for (size_t i = 0; i < n; ++i) out.retained_conditional[j] += out.conditional_q[order[i]];
+        out.retained_absolute[j] = out.retained_conditional[j] * out.mapped_mass;
+        out.residual_conditional[j] = std::max(0.0, 1.0 - out.retained_conditional[j]);
     }
     double top_mass = 0;
     for (uint32_t i = 0; i < top_k; ++i) {
-        const double p = projected[order[i]];
+        const double p = out.conditional_q[order[i]];
         top_mass += p;
         out.ids.push_back(static_cast<uint16_t>(order[i]));
-        const double cond = p / out.mapped_mass;
-        out.conditional_logp.push_back(cond > 0 ? static_cast<float>(std::log(cond)) : -std::numeric_limits<float>::infinity());
+        out.conditional_logp.push_back(p > 0 ? static_cast<float>(std::log(p)) : -std::numeric_limits<float>::infinity());
     }
-    out.tail_conditional = std::max(0.0, std::min(1.0, 1.0 - top_mass / out.mapped_mass));
+    out.tail_conditional = std::max(0.0, std::min(1.0, 1.0 - top_mass));
     return out;
 }
 
