@@ -4,6 +4,8 @@ import pytest
 
 from .multi_position_v1 import (
     acceptance_prefix_outputs,
+    champion_io_price,
+    champion_io_sweep,
     loop_work_sweep,
     physical_reference_sweep,
     price_position_batch,
@@ -105,3 +107,63 @@ def test_invalid_position_and_loop_inputs_fail_closed():
     with pytest.raises(ValueError):
         resident_loop_ledger(loops=2, core_weight_bytes=1,
                              sp_dma_bytes_per_loop=-1, core_lifetime="pinned")
+
+
+@pytest.mark.parametrize(
+    ("routes", "grouped_experts", "no_regroup_experts"),
+    [
+        ([[0] * 10, [0] * 10], 4_953_600, 9_907_200),
+        ([[0] * 10, [1] * 10], 9_907_200, 9_907_200),
+    ],
+)
+def test_champion_io_uses_per_layer_expert_union_or_repeated_banks(
+        routes, grouped_experts, no_regroup_experts):
+    row = champion_io_price(2, routes_by_position=routes)
+    pi = row["PI_bytes"]
+    assert pi["routed_experts_grouped_union"] == grouped_experts
+    assert pi["routed_experts_no_regroup"] == no_regroup_experts
+    assert pi["input_rows_per_position"] == 544
+    assert pi["grouped_union_total"] == 9_841_152 + grouped_experts + 544
+    assert pi["no_regroup_total"] == 9_841_152 + no_regroup_experts + 544
+    assert row["Engram_SD"]["sector_reads"] == 16
+    assert row["Engram_SD"]["bytes"] == 8_192
+    assert row["Engram_SD"]["service_ticks"] == 693_800
+
+
+def test_champion_io_expected_union_and_resident_head_accounting():
+    expected = champion_io_price(2)
+    assert expected["expected_or_observed_union_experts_by_layer"] == pytest.approx([1.9] * 10)
+    assert expected["PI_bytes"]["routed_experts_grouped_union"] == 9_411_840
+    assert expected["PI_bytes"]["grouped_union_total"] == 19_253_536
+
+    streamed = champion_io_price(1)
+    resident = champion_io_price(1, rank_head_resident=True)
+    assert streamed["PI_bytes"]["rank128_head_once"] == 1_089_792
+    assert resident["PI_bytes"]["rank128_head_once"] == 0
+    assert streamed["PI_bytes"]["grouped_union_total"] - resident["PI_bytes"]["grouped_union_total"] == 1_089_792
+
+
+def test_champion_io_sweep_exposes_sd_pi_crossovers_and_small_m_margin():
+    sweep = champion_io_sweep()
+    assert sweep["first_M_SD_service_at_least_grouped_PI_service"] == {
+        "pipeline_rate_streamed_head": 688,
+        "pipeline_rate_resident_head": 676,
+        "fast_PI_sensitivity_streamed_head": 414,
+        "fast_PI_sensitivity_resident_head": 406,
+        "no_regroup": None,
+    }
+    assert [row["positions_M"] for row in sweep["rows"]] == list(range(1, 17))
+    assert not any(row["sd_ge_pi_service"]["grouped_union"] for row in sweep["rows"])
+
+
+@pytest.mark.parametrize(
+    "routes",
+    [
+        [[0] * 10],
+        [[0] * 9, [0] * 10],
+        [[0] * 9 + [10], [0] * 10],
+    ],
+)
+def test_champion_io_rejects_malformed_expert_routes(routes):
+    with pytest.raises(ValueError):
+        champion_io_price(2, routes_by_position=routes)
