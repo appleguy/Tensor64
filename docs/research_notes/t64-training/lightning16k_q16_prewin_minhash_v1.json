@@ -1,0 +1,50 @@
+{
+  "schema": "t64-q16-pretrain-window-minhash-v1",
+  "classification": "HOST lexical candidate scan",
+  "method": {
+    "name": "M2 MinHash LSH plus exact Jaccard verification",
+    "permutations": 128,
+    "shingle_words": 3,
+    "bands": 32,
+    "rows_per_band": 4,
+    "exact_jaccard_threshold": 0.5,
+    "window_words": 60,
+    "window_stride_words": 45,
+    "tail_inclusive": true
+  },
+  "execution": {
+    "host": "Mac CPU",
+    "workers": 3,
+    "nice": 10,
+    "elapsed_wall_seconds": 94.91
+  },
+  "inputs": {
+    "reencode_manifest_sha256": "206db2a19898166b1843d90fbd07b2091a9c46c1212f545dbfc3d83a3b2543f2",
+    "audit_input_manifest_sha256": "ba72a6f2d70f470b95addc5735a9cd01672459865c94367f841fc865ad90fa36",
+    "train_00_sha256": "39e65b8b32375823ac282f35fd89767eef7822dcd35f485cb2592484265ceabb",
+    "train_01_sha256": "758a7cb8959d11c922270c7332e78ee7a6c530a0a6d3dce718ceeaf9765c0848",
+    "train_02_sha256": "20a6a1da9a585f5dbf56c80d8c4eabdb5e3caff3774d350337158c0c7c2c3f25",
+    "target_tokenizer_sha256": "1888c8595d7dc066e7ebc13b15d84f8bac1349ad8d8b6a8ffe38a0df7f1843db"
+  },
+  "coverage": {
+    "documents": 219260,
+    "words": 146641041,
+    "windows": 3292752
+  },
+  "result": {
+    "unique_candidate_documents": 0,
+    "unique_candidate_items": 0,
+    "unique_candidate_document_item_pairs": 0,
+    "disposition": "No M2 candidates at exact Jaccard >=0.5 under the stated window and LSH rule."
+  },
+  "private_run": {
+    "flags_path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q16_lightning16k_reencode_20261027/prewin_minhash.flags_private.jsonl",
+    "flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "harness_path": "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-training/q16_lightning16k_reencode_20261027/run_prewin_minhash.py"
+  },
+  "limits": [
+    "Lexical MinHash only; semantic and source-family overlap remain untested.",
+    "No SFT all-user-turn membership set was supplied.",
+    "Final confirmation and lockbox run-membership manifests were not supplied."
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "candidate_dispositions": [
+    {
+      "corpus": "q16_selection",
+      "disposition": "unresolved",
+      "documents": 2
+    },
+    {
+      "corpus": "q16_train",
+      "disposition": "locked-item-text",
+      "documents": 11
+    },
+    {
+      "corpus": "q16_train",
+      "disposition": "unresolved",
+      "documents": 286
+    }
+  ],
+  "candidate_dispositions_file_sha256": "a0f2dfa07aa3f2ec064e1072c9c86cf760eaa882d667cc53478f41e7c498480d",
+  "candidate_documents": 299,
+  "candidate_sidecar_rows_verified_against_private_flags": 436,
+  "candidate_sidecar_sha256": "33ed9a07c9c6fec94223e078d1db755bbed3277a52a9bc20f48da1030a136263",
+  "exclusion_list_sha256": "42ac65bdbd444d57d342c11f24d268f2ec8d433782972ca74cd8b95bf67b4eef",
+  "hold": "OPEN; this is candidate disposition evidence, not a clearance or owner-selected screen.",
+  "membership": [
+    {
+      "clean_membership_sha256": "3b070fc8ca834c7c0381410b9f51c6343e455dec9e6b0ca4271bdd7f31f97210",
+      "corpus": "q16_train",
+      "documents_after": 218963,
+      "documents_before": 219260,
+      "excluded_documents": 297,
+      "excluded_tokens_including_eos": 747636,
+      "source_doc_hash_manifest_sha256": "0419fcfd11d6816685f2060e7632f887b80b6ca8bc4be9f6f0491686dc69473c",
+      "tokens_including_eos_after": 223150977,
+      "tokens_including_eos_before": 223898613
+    },
+    {
+      "clean_membership_sha256": "d9b62dc9d343f1eb235aad4edf98e5975826b663d014597b912ee6f067e990e4",
+      "corpus": "q16_selection",
+      "documents_after": 966,
+      "documents_before": 968,
+      "excluded_documents": 2,
+      "excluded_tokens_including_eos": 1151,
+      "source_doc_hash_manifest_sha256": "ad0c40aa1fc80ca94ee024bd2c6c980c6d3899e213f0925fa0ef92a345616352",
+      "tokens_including_eos_after": 1002947,
+      "tokens_including_eos_before": 1004098
+    }
+  ],
+  "privacy": "HMAC key, raw document hashes, flags, text, and snippets remain in local scratch; clean membership digests cover ordered corpus/HMAC/token-count rows.",
+  "reencode_manifest_sha256": "206db2a19898166b1843d90fbd07b2091a9c46c1212f545dbfc3d83a3b2543f2",
+  "schema": "t64-q16-lightning-candidate-disposition-v1",
+  "tokenizer_sha256": "1888c8595d7dc066e7ebc13b15d84f8bac1349ad8d8b6a8ffe38a0df7f1843db"
+}
