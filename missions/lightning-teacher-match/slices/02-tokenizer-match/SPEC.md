@@ -22,6 +22,7 @@ Pre-register and judge the ways to put teacher knowledge on the 16K vocabulary, 
 2. A pre-registered comparison, committed before any run: first-piece projection plus plain cross-entropy (the production arm and control) against the healed-teacher challenger, judged on held-out windows by paired shared-byte bits per byte against the fixed 0.010 minimum gain (owner O33), with a second seed. The champion MoE + Engram family stays; only this Lightning 16K candidate reopens it, against matched dense and shared-loop comparators and the rank-128-versus-dense head bound.
 3. A CE-only control request (seeds 1996, 1997, 2027; pinned data, architecture, trainer) written for t64-lead to send to wrx-lead, unfrozen until the owner selects.
 4. A healing state-divergence result giving a go or no-go for GPU T2 against the 0.010 bar (T1 head-only healing did not recover on the Dory 16-document subset: HOST, 1.3600 against T0 1.3575, native 0.9885).
+5. Owner O55 (Lightning is the only teacher): the 16,384-entry tokenizer chosen for the easiest teacher adaptation, by pre-registered candidates and the copy-only gap on the Dory proxy (baseline +0.369 bits per byte), with its bytes-per-token cost stated; then the adaptation start package: a vocab-swap builder (embedding and head rows from the local BF16 teacher by exact token match) and the adaptation request file for wrx-lead.
 
 ## Proof contract
 
