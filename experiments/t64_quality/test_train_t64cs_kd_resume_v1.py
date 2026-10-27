@@ -17,12 +17,12 @@ from experiments.t64_quality.test_train_t64cs_accum_ramp_v1 import ARCH, BATCH, 
 STEPS, K = 8, 2
 
 
-def record_windows(root: Path) -> Path:
+def record_windows(root: Path, steps: int = STEPS) -> Path:
     """Run the trainer's own --kd-record on the fixture data (no model step) and return the record dir."""
     rec = root / "rec"
     argv = ["train_t64cs.py", "--data-dir", str(root / "data"), "--save-dir", str(root / "rec_save"), "--batch-size", str(BATCH),
             "--seq-len", str(SEQ), "--mix", "fineweb=1.0", "--device", "cpu", "--no-persona-eval", "--warmup", "0",
-            "--seed", "7", "--arch", json.dumps(ARCH), "--steps", str(STEPS), "--kd-record", str(rec)]
+            "--seed", "7", "--arch", json.dumps(ARCH), "--steps", str(steps), "--kd-record", str(rec)]
     old, sys.argv = sys.argv, argv
     try:
         trainer.main()
@@ -68,6 +68,38 @@ class KDResumeTests(unittest.TestCase):
             b = torch.load(root / "p" / "final.pt", weights_only=False)["model_state_dict"]
             for k, v in a.items():
                 self.assertTrue(torch.equal(v, b[k]), k)
+
+    def test_scheduled_kd_pause_resume_keeps_global_step_curve_and_contract(self):
+        steps = 21
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run(root, "seed", ["--steps", "1"])
+            cache = synthetic_cache(record_windows(root, steps), root / "scheduled_cache")
+            kd = ["--steps", str(steps), "--kd-cache", str(cache), "--kd-lambda", "0.5",
+                  "--kd-lambda-schedule", "ramp-10-90-v1"]
+            ref = run(root, "scheduled_ref", kd)
+            self.assertEqual(ref[0]["kd_lambda"], 0.0)
+            self.assertEqual(ref[2]["kd_lambda"], 0.5)
+            self.assertEqual(ref[18]["kd_lambda"], 0.5)
+            self.assertEqual(ref[-1]["kd_lambda"], 0.0)
+
+            pause = root / "PAUSE_SCHEDULED"
+            pause.write_text("x")
+            first = run(root, "scheduled_resume", [*kd, "--pause-file", str(pause)])
+            self.assertEqual([row["step"] for row in first], [1])
+            pause.unlink()
+            resumed = run(root, "scheduled_resume", [*kd, "--pause-file", str(pause)])
+            self.assertEqual([row["step"] for row in resumed], list(range(1, steps + 1)))
+            self.assertEqual([row["kd_lambda"] for row in resumed], [row["kd_lambda"] for row in ref])
+            self.assertEqual([row["loss"] for row in resumed], [row["loss"] for row in ref])
+            self.assertEqual([row["kd"] for row in resumed], [row["kd"] for row in ref])
+            ref_state = torch.load(root / "scheduled_ref" / "final.pt", weights_only=False)["model_state_dict"]
+            resumed_state = torch.load(root / "scheduled_resume" / "final.pt", weights_only=False)["model_state_dict"]
+            for key, value in ref_state.items():
+                self.assertTrue(torch.equal(value, resumed_state[key]), key)
+
+            with self.assertRaisesRegex(ValueError, "KD lambda schedule/peak"):
+                run(root, "scheduled_resume", [*kd[:-3], "0.4", *kd[-2:], "--pause-file", str(pause)])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ ARCH = {"d_model": 16, "n_heads": 2, "n_kv_heads": 1, "head_dim": 8,
 BATCH, SEQ = 1, 8
 
 
-def run(root: Path, name: str, extra):
+def run(root: Path, name: str, extra, *, arch_file=None):
     data_dir = root / "data"
     if not data_dir.exists():
         data_dir.mkdir()
@@ -31,11 +31,12 @@ def run(root: Path, name: str, extra):
             data.tofile(data_dir / train_name)
             data.tofile(data_dir / val_name)
     save = root / name
+    arch_args = ["--arch-file", str(arch_file)] if arch_file is not None else ["--arch", json.dumps(ARCH)]
     argv = ["train_t64cs.py", "--data-dir", str(data_dir), "--save-dir", str(save),
             "--batch-size", str(BATCH), "--seq-len", str(SEQ), "--mix", "fineweb=1.0",
             "--device", "cpu", "--no-persona-eval", "--log-every", "1", "--val-every", "100",
             "--val-seqs", "1", "--ckpt-every", "100", "--warmup", "0", "--qat-start-frac", "1.0",
-            "--seed", "7", "--arch", json.dumps(ARCH), *extra]
+            "--seed", "7", *arch_args, *extra]
     old = sys.argv
     sys.argv = argv
     try:

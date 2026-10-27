@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import math
 import os
@@ -98,6 +99,80 @@ class ShardedMemmapTokens:
 LEFT = 2  # engram n-gram history
 DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
 _COMPILE_BACKEND_SECONDS = 0.0
+
+
+def resolve_arch_overrides(arch_json: Optional[str], arch_file: Optional[Path],
+                           vocab_size: int, max_seq_len: int) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Load architecture JSON and remove only the two values injected by the trainer.
+
+    Full design files may carry vocab_size/max_seq_len for review and hashing. They are
+    assertions, not override values: a mismatch fails closed before model construction.
+    The normalized runtime JSON and both hashes are returned for the run receipt.
+    """
+    if arch_file is not None:
+        raw = arch_file.read_bytes()
+        source_kind = "file"
+        source_path = str(arch_file)
+    else:
+        raw = (arch_json if arch_json is not None else "{}").encode("utf-8")
+        source_kind = "inline"
+        source_path = None
+    try:
+        overrides = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"architecture {source_kind} must contain valid UTF-8 JSON") from exc
+    if not isinstance(overrides, dict) or any(not isinstance(key, str) for key in overrides):
+        raise ValueError("architecture JSON must be an object with string keys")
+
+    asserted = {"vocab_size": int(vocab_size), "max_seq_len": int(max_seq_len)}
+    for key, expected in asserted.items():
+        if key in overrides:
+            observed = overrides.pop(key)
+            if observed != expected or isinstance(observed, bool):
+                raise ValueError(f"architecture {key}={observed!r} does not match trainer-injected value {expected}")
+    normalized = json.dumps(overrides, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    provenance = {
+        "source_kind": source_kind,
+        "source_path": source_path,
+        "design_sha256": hashlib.sha256(raw).hexdigest(),
+        "runtime_override_json": normalized,
+        "runtime_override_sha256": hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
+        "trainer_injected": asserted,
+    }
+    return overrides, provenance
+
+
+def kd_lambda_at(step: int, total_steps: int, peak: float, schedule: str) -> float:
+    """Return the KD weight for a zero-based global optimizer step."""
+    if not math.isfinite(peak) or not 0.0 <= peak <= 1.0:
+        raise ValueError("KD lambda peak must be finite and in [0, 1]")
+    if total_steps <= 0 or not 0 <= step < total_steps:
+        raise ValueError("KD schedule step must be within a positive total step count")
+    if schedule == "constant":
+        return float(peak)
+    if schedule != "ramp-10-90-v1":
+        raise ValueError(f"unknown KD lambda schedule {schedule!r}")
+    if total_steps < 2:
+        raise ValueError("ramp-10-90-v1 requires at least two optimizer steps")
+    progress = step / (total_steps - 1)
+    if progress <= 0.10:
+        scale = progress / 0.10
+    elif progress <= 0.90:
+        scale = 1.0
+    else:
+        scale = (1.0 - progress) / 0.10
+    return float(peak * min(1.0, max(0.0, scale)))
+
+
+def kd_lambda_contract(args) -> Dict[str, Any]:
+    return {
+        "schedule": args.kd_lambda_schedule,
+        "peak": float(args.kd_lambda),
+        "total_steps": int(args.steps),
+        "rise_end_fraction": 0.10 if args.kd_lambda_schedule == "ramp-10-90-v1" else None,
+        "decay_start_fraction": 0.90 if args.kd_lambda_schedule == "ramp-10-90-v1" else None,
+        "step_index": "zero-based-global-optimizer-step-over-total-minus-one",
+    }
 
 
 def _timed_inductor_backend(graph_module, example_inputs):
@@ -693,7 +768,10 @@ def main() -> None:
                     help="Multiply the normalized v2 facts-family token share; other family ratios stay fixed")
     ap.add_argument("--persona-pairs", type=int, default=10000)
     ap.add_argument("--qat-start-frac", type=float, default=0.75)
-    ap.add_argument("--arch", type=str, default="{}", help="JSON overrides for T64CSConfig")
+    arch_args = ap.add_mutually_exclusive_group()
+    arch_args.add_argument("--arch", type=str, default=None, help="Inline JSON architecture design/overrides for T64CSConfig")
+    arch_args.add_argument("--arch-file", type=Path, default=None,
+                           help="UTF-8 JSON architecture design file; trainer-injected vocab/context values are checked then removed")
     ap.add_argument("--log-every", type=int, default=100)
     ap.add_argument("--val-every", type=int, default=1000)
     ap.add_argument("--val-seqs", type=int, default=128)
@@ -738,7 +816,10 @@ def main() -> None:
     ap.add_argument("--kd-semantics", choices=("global", "per-position"), default="global",
                     help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
                          "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
-    ap.add_argument("--kd-lambda", type=float, default=0.5, help="loss = (1 - lambda) * CE + lambda * KD (with --kd-cache)")
+    ap.add_argument("--kd-lambda", type=float, default=0.5,
+                    help="constant lambda, or peak lambda when --kd-lambda-schedule is enabled")
+    ap.add_argument("--kd-lambda-schedule", choices=("constant", "ramp-10-90-v1"), default="constant",
+                    help="constant preserves legacy behavior; ramp-10-90-v1 ramps peak 0→10%, holds to 90%, then decays to 0 using global optimizer-step index")
     ap.add_argument("--kd-exclude-target-id", type=int, default=None,
                     help="Experimental: keep this labelled student target CE-only; requires --kd-cache "
                          "and --kd-semantics per-position. Example: 0 for the frozen 8K EOS.")
@@ -832,6 +913,8 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.kd_lambda_schedule != "constant" and args.kd_cache is None:
+        ap.error("a non-constant --kd-lambda-schedule requires --kd-cache")
     if args.kd_exclude_target_id is not None and (
         args.kd_exclude_target_id < 0 or args.kd_cache is None or args.kd_semantics != "per-position"
         or not args.kd_require_projection_policy or not args.kd_require_projection_sha256
@@ -904,6 +987,10 @@ def main() -> None:
         save.mkdir(parents=True, exist_ok=True)
     tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
+    runtime_vocab_size = len(tokenizer)
+    runtime_max_seq_len = max(512, args.seq_len)
+    arch_overrides, arch_provenance = resolve_arch_overrides(
+        args.arch, args.arch_file, runtime_vocab_size, runtime_max_seq_len)
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
         ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
@@ -1023,7 +1110,7 @@ def main() -> None:
 
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     apply_qat_bits(args.qat_bits)
-    cfg = T64CSConfig(vocab_size=len(tokenizer), max_seq_len=max(512, args.seq_len), **json.loads(args.arch))
+    cfg = T64CSConfig(vocab_size=runtime_vocab_size, max_seq_len=runtime_max_seq_len, **arch_overrides)
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
@@ -1187,6 +1274,8 @@ def main() -> None:
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
+        "arch_provenance": arch_provenance,
+        "kd_lambda_contract": kd_lambda_contract(args),
         "args": {k: str(v) for k, v in meta_args.items()},
         "params_total": n_params,
         "footprint": fp,
@@ -1242,7 +1331,22 @@ def main() -> None:
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
         if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
             raise ValueError("checkpoint LR schedule differs from requested run")
+        if args.kd_cache is not None:
+            saved_kd_contract = ck.get("kd_lambda_contract")
+            expected_kd_contract = kd_lambda_contract(args)
+            if saved_kd_contract is None:
+                if args.kd_lambda_schedule != "constant":
+                    raise ValueError("scheduled KD resume requires a checkpoint with a pinned KD lambda contract")
+            elif saved_kd_contract != expected_kd_contract:
+                raise ValueError("checkpoint KD lambda schedule/peak differs from requested run")
         assert ck.get("accum_ramp") == args.accum_ramp, "checkpoint --accum-ramp differs from requested run"
+        saved_arch_provenance = ck.get("arch_provenance")
+        if saved_arch_provenance is not None:
+            for key in ("design_sha256", "runtime_override_sha256"):
+                if saved_arch_provenance.get(key) != arch_provenance.get(key):
+                    raise ValueError(f"checkpoint architecture {key} differs from requested design")
+        elif args.arch_file is not None:
+            raise ValueError("architecture-file resume requires a checkpoint pinned to its design and normalized override hashes")
         model.load_state_dict(ck["model_state_dict"], strict=True)
         if not args.reset_optimizer:
             opt.load_state_dict(ck["optimizer"])
@@ -1279,6 +1383,13 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if args.kd_cache is not None:
+            d["kd_lambda_contract"] = kd_lambda_contract(args)
+        if args.arch_file is not None:
+            d["arch_provenance"] = {
+                "design_sha256": arch_provenance["design_sha256"],
+                "runtime_override_sha256": arch_provenance["runtime_override_sha256"],
+            }
         if is_distributed:
             d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
         if args.qat_bits != 4:
@@ -1402,6 +1513,8 @@ def main() -> None:
                 previous_handlers[getattr(signal, name)] = signal.signal(getattr(signal, name), lambda *_: stop_signal.append(1))
 
     for step in range(start_step, args.steps):
+        step_kd_lambda = (kd_lambda_at(step, args.steps, args.kd_lambda, args.kd_lambda_schedule)
+                          if kd_cache is not None else args.kd_lambda)
         eff_accum = accum_ramp[0] if accum_ramp is not None and step < accum_ramp[1] else args.grad_accum
         tok_per_step = args.batch_size * args.seq_len * eff_accum * world_size
         if step >= qat_step and not model.qat_enabled:
@@ -1464,11 +1577,11 @@ def main() -> None:
                         kd_valid = kd_valid & (y != args.kd_exclude_target_id)
                     if args.kd_semantics == "per-position":
                         from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
-                        mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, args.kd_lambda)
+                        mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda)
                         loss = (mixed + args.aux_coef * aux) / eff_accum
                     else:
                         kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
-                        loss = ((1.0 - args.kd_lambda) * nll + args.kd_lambda * kd + args.aux_coef * aux) / eff_accum
+                        loss = ((1.0 - step_kd_lambda) * nll + step_kd_lambda * kd + args.aux_coef * aux) / eff_accum
                 else:
                     loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
@@ -1508,6 +1621,7 @@ def main() -> None:
                 "step": done,
                 "loss": round(nll.item(), 4),
                 **({"kd": round(kd.item(), 4)} if kd_cache is not None else {}),
+                **({"kd_lambda": step_kd_lambda} if kd_cache is not None else {}),
                 **({"kd_mask_cov": round(float(kd_cov), 4)} if kd_cache is not None and args.kd_semantics == "per-position" else {}),
                 "aux": round(float(aux), 4),
                 "lr": lr,
