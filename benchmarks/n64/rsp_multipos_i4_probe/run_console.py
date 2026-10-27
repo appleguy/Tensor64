@@ -57,6 +57,9 @@ def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> 
         raise ValueError("physical raw capture must be outside the repository")
     if seconds <= 0 or seconds > 90:
         raise ValueError("capture seconds must be in (0, 90]")
+    analysis_path = capture.with_suffix(".analysis.json")
+    if capture.exists() or analysis_path.exists():
+        raise FileExistsError(f"refusing to overwrite capture artifacts: {capture}")
 
     sys.path.insert(0, str(ROOT / "scripts"))
     import sc64_live
@@ -93,7 +96,8 @@ def run_physical(rom: Path, capture: Path, seconds: float, wait_lock: float) -> 
             sc64_live.terminate_child(child)
 
     result = analyze(capture, rom=rom, evidence="PHYS")
-    capture.with_suffix(".analysis.json").write_text(json.dumps(result, indent=2) + "\n")
+    with analysis_path.open("x", encoding="utf-8") as fp:
+        fp.write(json.dumps(result, indent=2) + "\n")
     return result
 
 
