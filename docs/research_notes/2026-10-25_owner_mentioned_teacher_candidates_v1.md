@@ -1,5 +1,7 @@
 # Teacher options the owner mentioned (saved 2026-10-25 8:0x PM PDT, t64-codesign)
 
+> STATUS 2026-10-26 22:36 PDT: Super VL is dropped by owner order 19 (relayed by advisor-lead 10-26 10:35 PM PDT, typed by the owner per the relay; zagent-lead could not authenticate it): unrun, teacher unscored, no research reopened. Downloads recorded below stay on disk untouched; nothing here is a plan to run them. Reversible on a direct owner word.
+
 Owner instruction (verbatim): "Make sure to save all of the options that I'm mentioning." Exact owner words for each ask are in `2026-10-25_codesign_owner_asks_exact_v1.md` (rows O11 to O13). This file keeps the options themselves, so none gets lost.
 
 Owner rule for the tokenizer comparison (verbatim, 8:0x PM): "Please only consider rebuilt student 16K optimized for matching each specific teacher model." Every number below is therefore a rebuilt 16K student, every token a token of that one teacher (existing builder `pruned_qwen_tokenizer.build_pruned`), measured against that teacher only. Ranking documents (full text, odd source_index, 980 docs, 4.37 MB) and measurement excerpts (first KB, even source_index, 940 excerpts, 942,886 B) are disjoint. MEASURED-CPU boundary agreement and exact-string overlap; NOT probability mass and NOT student quality.
