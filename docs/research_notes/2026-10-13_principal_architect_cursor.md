@@ -1,5 +1,5 @@
 # t64-training cursor
-Updated: 2026-10-26 21:20 PDT (restart 17)
+Updated: 2026-10-26 21:22 PDT (restart 17)
 
 ## Goal
 - Active goal: /Volumes/NVM/AI_Agent_Runtime/state/z-agent/goals/t64-training.txt.
@@ -11,7 +11,7 @@ Updated: 2026-10-26 21:20 PDT (restart 17)
 - Static route assessment is unchanged: Transformers 5.8.1 custom nemotron_h_omni auto-map and no-split blocks; no validated unquantized route on native Windows with RTX 4090 or RTX 3090. Generic Accelerate dispatch is not proof. Assessment: /Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/evidence/nemotron_supervl_base_route_assessment_20261025.md.
 - Memory numbers are hypotheses only: estimated routed experts 215.25 GiB; stale 233.64 GiB free-host sample leaves 18.39 GiB before runtime and OS; estimated 16.56 GiB non-experts on a 24,564 MiB GPU leaves 7.43 GiB before KV cache or activations.
 - Latest WRX evidence remains stale: 08:36 Oct 26 checkpoint reports no live scoring or training process, retry3 wrapper failed before model load, Base-BF16 unstaged and no supported route. No current admission or route proof; do not infer current GPU or job state. Evidence: /Volumes/NVM/AI_Agent_Runtime/state/zd/20261025-002612-5e70/evidence/codex_daemon_restart_checkpoint.md.
-- Live rig lists this role at t64-training@t64, running with attention_required and process_identity_ambiguous. This tool shell has no OPENRIG_SESSION_NAME; rig whoami without a named session cannot resolve identity; attach to the already-bound node was refused. The prior thread UUID 01a173d9-ad09-7c33-b77e-0451e65891dd belonged to the parked flt tenure; current UUID or resume token is unverified. One read-only identity-resolution request reached operator-agent@kernel without sender identity. Do not impersonate, relaunch flt, or launch another seat.
+- Live rig lists this role at t64-training@t64, running with attention_required and process_identity_ambiguous. This tool shell has no OPENRIG_SESSION_NAME; rig whoami without a named session cannot resolve identity; attach to the already-bound node was refused. The prior thread UUID 01a173d9-ad09-7c33-b77e-0451e65891dd belonged to the parked flt tenure; current UUID or resume token is unverified. Direct read-only request reached operator-agent@kernel without sender identity. Durable identity-resolution qitem qitem-20261027042154-ac9b82cb75c988c2 is persisted to operator-agent@kernel and pending; no WRX status yet. Do not impersonate, relaunch flt, or launch another seat.
 - Current context is Codex Luna xhigh at /Volumes/NVM/AI_Coding_Projects/Tensor64; filesystem is unrestricted and approvals disabled. No run started by this turn. WRX activity remains UNKNOWN until fresh evidence.
 - Git: canonical main at 85d2e245; tracked worktree clean; unrelated untracked .openrig/ preserved.
 
