@@ -5,7 +5,8 @@
 ## Outcome
 
 - **PHYS:** zero accepted `T64MP` samples. Four locked captures contain only the host debug-listener startup line; the corrected probe and known-good stopwatch control emitted no guest markers. These are failed-run records, not timing data.
-- **EMU:** no functional-equivalence result. The CPU-only Ares launch selected Vulkan/paraLLEl-RDP and was aborted before any probe samples to honor the lane's no-GPU restriction.
+- **EMU:** no functional-equivalence result. The attempted Ares v148 launch selected Vulkan/paraLLEl-RDP and was aborted before probe samples. `Video/Driver=None` controls the display driver, not N64 RDP acceleration. Upstream Ares source maps the separate “Enable GPU acceleration” option to `vulkan.enable`; its enabled branch constructs the Vulkan device, while the disabled branch reports no RDP rendering support ([system.cpp](https://github.com/ares-emulator/ares/blob/master/ares/n64/system/system.cpp), [vulkan.cpp](https://github.com/ares-emulator/ares/blob/master/ares/n64/vulkan/vulkan.cpp)).
+- **EMU configuration gap:** read-only v148 CLI introspection found no accepted key for that core toggle: `--setting Video/EnableGPUAcceleration=false` and `--setting Nintendo64/EnableGPUAcceleration=false` both returned `Invalid setting` without loading a ROM. An Ares maintainer states that newer N64 builds require Vulkan and that the video-driver setting does not affect core rendering ([ares issue #1546](https://github.com/ares-emulator/ares/issues/1546)). There is no verified safe CPU-only invocation yet.
 - **HOST/build:** the corrected ROM builds with the libdragon RSP microcode packer and retains the regular game entry point. Its ROM SHA-256 is `f1150dc0ed920077dbd4b753078c7d8a87fd008e2518708652b3fe10a64f10d3`; RSP text is 864 bytes. The candidate's DMEM regions fit within 4 KiB. Build success does not establish physical execution or correctness.
 
 ## Tick forecast and residuals
@@ -33,6 +34,6 @@ The aborted Ares log is retained at `benchmarks/n64/rsp_multipos_i4_probe/ares_r
 
 1. Wait for the owner to physically reset or power-cycle the N64/SC64. No further console I/O is justified before that reset.
 2. Under the SC64 session lock, first verify the existing stopwatch ROM emits its guest start and completion markers. If it does, run the corrected probe to a new, non-overwriting capture path and pass the strict analyzer before reporting PHYS values or residuals.
-3. Complete the required M=1 reference equivalence check in Ares only with a configuration independently confirmed not to select a GPU backend. The current launcher selects Vulkan, so it must not be retried under the no-GPU lane restriction.
+3. Complete the required M=1 reference equivalence check in Ares only after finding a pre-run method that confirms the N64 Vulkan path is disabled. Do not retry the current launcher or guess a setting path under the no-GPU lane restriction.
 
 Until these conditions are met, the lane remains blocked and the task's completion receipt must not be sent.
