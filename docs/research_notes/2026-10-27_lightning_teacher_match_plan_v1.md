@@ -57,6 +57,19 @@ SIM-TICK / EXTRAPOLATED (A2 MoE plus an eight-sector SD stand-in, rank-128 16K h
 ### 6c. Champion physical accounting audit (lane tick-multipos, `state/t64-lanes/night-20261027/tick-multipos/RESULT.md`; ANALYTIC only, no console run, prediction preregistered at 038f1cc6; a proposal until the reviewer lane signs off)
 The champion with a 256-token KV and the proposed resident 1,089,792 B rank-128 head does NOT pass a defensible strict-RDRAM claim: the A2-anchored additive scenario is 9,551,768 B, above the strict 7,597,480 B tier by 1,954,288 B, above the 8,357,228 B stretch tier by 1,194,540 B and above physical 8 MiB by 1,163,160 B (the A2 anchor alone is already 8,113,544 B at context 128). This conflicts with the earlier 6,431,136 B vocabulary what-if (6a), which was a different, non-MoE graph; treat 6a as a head-cost comparison, not a fit verdict. The proposed 16K input embedding as 272-byte cartridge rows (4,456,448 B) is safe on byte volume (about 23 microseconds per token at 1.5 tokens/s) but Tick has no event for that cartridge-row read. Cartridge image: replacing the 8K tied table with the row-packed 16K table gives 67,948,672 B, 970,880 B over the 66,977,792 B image-plus-save envelope (2,060,672 B over if the rank head is also carried in the image). Engram table 427,824,992 B on SD; the sector-bounded packed15 layout is 429,504,512 B (433,698,816 B with prefix) and fits the 512 MiB cap; 6.25 percent of 34-byte rows straddle a sector in the naive layout. Physical SD records: 6.53 to 7.58 ms added on smaller libcart schedules; short 64 KiB BRAM overlap saved 5.41 ms but the full-layer CDB3 BRAM run raised wall time 951.07 to 1,658.66 ms/token, so no overlap is assumed. Levers if the champion stays: context 128 (about 327,680 B less KV), stream the head again, shrink the expert double buffer, drop to the 8K head, or retire the 16K untied embedding. To close it: one candidate export manifest with real section offsets and an allocation/lifetime trace.
 
+Matrix (lane tick-multipos, prediction plan committed first at 6267b89c with an append-only correction 01dee3f9; ANALYTIC additive estimates anchored on the physical A2 stand-in high-water of 7,924,104 B, not allocation timelines): RDRAM estimate by context / head / expert staging, versus the strict 7,597,480 B tier:
+| ctx | rank-128 head | expert staging | RDRAM B | over strict B |
+|---|---|---|---:|---:|
+| 128 | resident | double | 9,203,608 | 1,606,128 |
+| 128 | resident | half | 8,708,248 | 1,110,768 |
+| 128 | streamed | double | 8,113,816 | 516,336 |
+| 128 | streamed | half | 7,618,456 | 20,976 |
+| 256 | resident | double | 9,551,768 | 1,954,288 |
+| 256 | resident | half | 9,056,408 | 1,458,928 |
+| 256 | streamed | double | 8,461,976 | 864,496 |
+| 256 | streamed | half | 7,966,616 | 369,136 |
+Backing stores are the same in every cell: cartridge 64,246,272 B (the rank head's backing copy is in the cartridge whether resident or streamed), SD 433,698,816 B. PI weight bytes per token: 14,795,024 streamed, 13,705,232 resident. No cell fits strict on this model; the nearest (context 128, streamed head, half expert staging) is 20,976 B over before unmodelled allocations, and a lifetime trace could move any of these. No cell-specific Tick timing exists (nearest anchor: MoE + SD8 stand-in 956.385 ms/token SIM-TICK extrapolated). The 8K tied head and the tied (no separate 16K input embedding) branches are priced separately in the lane RESULT.md and not selected.
+
 ## 7. Dispatch and open decisions
 - wrx-lead: quant ladder and speed on the 4090, then 3090 window, BF16 reference on CPU; status of hold, WHEA rules, admission.
 - t64-training: Lightning projection map and cache plan, CE-only control seeds, T64 iteration configurations.
