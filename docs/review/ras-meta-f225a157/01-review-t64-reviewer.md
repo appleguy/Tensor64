@@ -8,17 +8,17 @@ Selected path: project `tensor64` → mission `n64-runtime` → active slice `02
 
 ## Verdict
 
-The producer-side framing repair in `f225a1572fd4eaf892ab41eb4aecc83e7258f61f` is supported by source review: the full META is formatted and validated before output, count/CRC use the exact formatted bytes, and the candidate retains its full integrity, retention, restoration, and paired timing checks. **The reviewed receipt is not ready for physical confirmation.** Its recorded ROM, capture, and command paths are on `/Volumes/Vault`, which the pinned runner rejects; the byte-identical copy under `/Volumes/NVM/Tensor64-Private` still embeds those Vault paths.
+The producer-side framing repair in `f225a1572fd4eaf892ab41eb4aecc83e7258f61f` is supported by source review: the full META is formatted and validated before output, count/CRC use the exact formatted bytes, and the candidate retains its full integrity, retention, restoration, and paired timing checks. The receipt path concern in my prior signed review was false and is withdrawn. The exact receipt passes the pinned runner's RAS receipt validator; no current host-side blocker is established by this review.
 
-## Finding
+## Correction: withdrawn finding
 
-### HIGH — The supplied receipt cannot pass the pinned runner's private-path preflight
+### The NVM private root is a symlink to Vault
 
-The receipt at `/Volumes/Vault/Agentic/Tensor64/working/rdram_timing_sprint/pak_explicit_restore_4_to_2_candidate_dwell_meta_v1/build_receipt.json` records `rom`, `capture_output`, and `console_command` under `/Volumes/Vault/Agentic/Tensor64/working/...`. The matching NVM copy has the same receipt SHA-256 (`af8fe9ff03486336de9dc8e4c9dcb505347d4c03cc7e8c4272757f5f07e594a8`), so its embedded paths are unchanged.
+`/Volumes/NVM/Tensor64-Private` is a symlink to `/Volumes/Vault/Agentic/Tensor64`. The runner sets `PRIVATE_ROOT` to `Path("/Volumes/NVM/Tensor64-Private").resolve()` (`scripts/run_rdram_probe_physical.py:74`), so its resolved private root is `/Volumes/Vault/Agentic/Tensor64`. `_require_private_path()` resolves both the submitted path and private root before checking containment (`:198-205`). The Vault receipt, ROM, and capture output are therefore inside the resolved private root. The NVM spelling of those paths resolves to the same files; the receipt's recorded ROM resolves to the requested ROM path.
 
-At `scripts/run_rdram_probe_physical.py:74`, the pinned private root is `/Volumes/NVM/Tensor64-Private`. The RAS receipt validator requires the receipt, requested ROM, and output path to resolve beneath that root (`:327-329`), then requires the receipt's resolved `rom` path to equal the requested ROM path (`:330-341`). Thus the exact Vault command fails the private-root check. Using the NVM copies for the command still fails the receipt/ROM equality check because the copied receipt names the Vault ROM. These checks occur before `live.guard()` (`:1553-1555`), so this receipt cannot start a physical session and cannot produce its requested capture. Regenerate the receipt and command with canonical NVM paths before dispatch.
+I reproduced the bounded, read-only check by calling `validate_ras_write_build_receipt()` directly with the exact Vault receipt, the ROM and output paths recorded in that receipt, and SHA-256 values computed from the current ROM and runner. It returned `PREFLIGHT_PASS`; resolved paths, build ID, and ROM SHA-256 matched. The output directory did not exist. I did not run the physical runner, call `live.guard()`, or access the console.
 
-The slice progress entry says the “real receipt preflight passed” and was intercepted at `live.guard()` (`missions/n64-runtime/slices/02-hardware-loop/PROGRESS.md:37`). That claim cannot be reconciled with the inspected receipt bytes and pinned runner logic. It may describe a different path or invocation; do not treat it as proof that this exact receipt passed preflight.
+My prior claim that the receipt could not pass preflight was caused by reasoning from the visible path strings without resolving the private-root symlink. The slice progress entry's statement that this receipt passed preflight is consistent with the resolved path checks (`missions/n64-runtime/slices/02-hardware-loop/PROGRESS.md:37`). I did not independently reproduce its later `live.guard()` outcome, but that does not support my withdrawn path finding.
 
 ## Repairs verified
 
@@ -30,6 +30,6 @@ The slice progress entry says the “real receipt preflight passed” and was in
 
 ## Limits
 
-This was focused source and receipt review only. No tests were rerun, no console or SC64 lock was used, and no physical result is established. Subject to regenerating the receipt under the canonical NVM private root, the source repair is ready for the single bounded confirmation requested by the lead.
+This was focused source and receipt review plus a direct read-only receipt-validator call. No tests were rerun, no physical runner or `live.guard()` was invoked, no console or SC64 lock was used, and no physical result is established. The source repair and exact receipt preflight are ready for the single bounded confirmation already routed by the lead; no new gate is proposed.
 
-Signed: `t64.reviewer@t64`
+Correction signed: `t64.reviewer@t64`
