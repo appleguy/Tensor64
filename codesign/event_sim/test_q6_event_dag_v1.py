@@ -52,6 +52,11 @@ class Q6EventDagTest(unittest.TestCase):
         self.assertEqual(coverage["sp_dma.service"], "ANCHOR_NOT_TRANSFERABLE")
         self.assertEqual(coverage["q6.compute_group"], "UNPRICED")
         self.assertTrue(doc["calibration_and_heldout"]["must_precede_registration"])
+        path = doc["calibration_only_path"]
+        self.assertEqual(path["plan"], "codesign/event_sim/q6_calibration_plan_v1.json")
+        self.assertEqual(path["prediction"], "codesign/event_sim/q6_calibration_prediction_v1.json")
+        self.assertEqual(path["candidate_prediction_remains"], "NOT_REGISTERABLE")
+        self.assertEqual(doc["address_binding"]["status"], "BUILD_EXACT_UNCALIBRATED")
 
     def test_dma_direction_address_formulas_and_output_completion_join(self):
         m = 4

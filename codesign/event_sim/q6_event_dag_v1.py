@@ -184,7 +184,7 @@ def plan() -> dict:
                 "Command 0 zeros the 128*M-byte output; all eight commands skip input DMA and compute.",
                 "Command 7 issues low and high output DMAs (64*M bytes each), then joins both completions at DMAWaitIdle.",
             ],
-            "addresses": "DMA nodes include exact symbolic PhysicalAddr base plus byte offset; physical base values are runtime-bound and explicitly not guessed.",
+            "addresses": "DMA nodes include exact symbolic PhysicalAddr base plus byte offset. The linked main-Q6 BSS map supplies the exact expected PhysicalAddr24 tuple; DMA service remains unpriced for that tuple/address class.",
         },
         "cost_coverage": [
             {"key": "rspq.cpu_submit", "status": "UNPRICED", "reason": "no measured Q6 CPU issue cost or overlap bound"},
@@ -198,8 +198,17 @@ def plan() -> dict:
             {"key": "rspq.command_return", "status": "UNPRICED", "reason": "no measured command-return cost for the production-Q6 path"},
             {"key": "q6.compute_group", "status": "UNPRICED", "reason": "no physical duration bound for the exact built production-Q6 group command"},
             {"key": "q6.zero_output", "status": "UNPRICED", "reason": "no measured N schedule zero-plane path"},
-            {"key": "address_binding", "status": "SYMBOLIC", "reason": "buffer base addresses are runtime PhysicalAddr values; expressions are bound to named buffers and exact offsets"},
+            {"key": "address_binding", "status": "BUILD_EXACT_UNCALIBRATED", "reason": "expected bases are committed from the linked main-Q6 map and must match both USB START and mailbox records; service costs for this tuple/address class remain uncalibrated"},
         ],
+        "address_binding": {
+            "schema": "tensor64.q6-address-binding.v1",
+            "status": "BUILD_EXACT_UNCALIBRATED",
+            "method": "exact_build_manifest_physical24",
+            "build_manifest_path": "benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json",
+            "buffers": ["codes", "scales", "acts", "metadata", "outputs"],
+            "observed_capture_fields": ["addr_codes", "addr_scales", "addr_acts", "addr_metadata", "addr_outputs"],
+            "rule": "Prediction registration must bind the exact committed build-manifest tuple; both USB START and Q6M2 mailbox records must match it before scoring.",
+        },
         "existing_anchor_audit": [
             {"source": "codesign/event_sim/sp_dma_phys_v1.json", "model": "codesign/event_sim/sp_dma_term.py", "usable_for": "context for 128-byte and 1-KiB SP-DMA terms in the separate rsp_dma_hide_probe command", "not_used_for": "Q6 timing; payload size overlap alone does not bind the candidate addresses, sync semantics, RSPQ queue, output-drain join, or compute body"},
             {"source": "codesign/event_sim/sp_dma_term.py", "heldout": "the composed all-DMA held-out arm misses by +6.65% due to interaction", "not_used_for": "no additive per-transfer Q6 forecast"},
@@ -223,6 +232,13 @@ def plan() -> dict:
                 {"fixture": 3, "m": 8, "schedule": "N"},
             ],
             "score": "Freeze the model first; score held-out medians against frozen bands after captures. Do not use the candidate run to supply its own preregistration fit.",
+        },
+        "calibration_only_path": {
+            "plan": "codesign/event_sim/q6_calibration_plan_v1.json",
+            "prediction": "codesign/event_sim/q6_calibration_prediction_v1.json",
+            "verifier": "benchmarks/n64/rsp_multipos_i4_probe/verify_q6_calibration.py",
+            "scope": "A repeat of an existing, same-ROM measured SP-DMA anchor with its own committed falsifiable prediction; it validates the calibration path and does not register or run the production-Q6 candidate.",
+            "candidate_prediction_remains": "NOT_REGISTERABLE",
         },
         "no_numeric_prediction": True,
     }

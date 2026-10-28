@@ -3,13 +3,13 @@
   "candidate": "RSP 32x512 production-Q6 multi-position",
   "rom": {
     "path": "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64",
-    "sha256": "4ebae514581bd45a600e395cf96c4106eda99072797d51efb164d7e1cf882f32",
+    "sha256": "0e2a0a646fadb8c6612dab80e9766eceacc4dce736ee333944ca8bb00b317ab7",
     "size_bytes": 229376
   },
-  "elf_sha256": "130ae3f74e117ac4eb625bef8803133df6205a13274f16db93649f1ecd412f9b",
+  "elf_sha256": "b045b2e105ea403637a005c298084c10fa66d9c9ffa25c052a83827a6f1d6a1f",
   "rsp_object_sha256": "580b3e539356ef05dfd72696a29ecbd6c34b0bae8fd267510095408041890116",
   "rsp_overlay": {
-    "elf_sha256": "6bee3af91d1d9becf07d1de6f58073f6613090f848d692d72643b64890fa8403",
+    "elf_sha256": "a78012764b34bf442402832a2e203548d32f2be1483373274c2b775c8747b1e2",
     "elf_size_bytes": 14168,
     "text": {
       "sha256": "27d8eb8f4ceee6febe9be6407539ab3e8a9b8f373a1492f390c0e33da4b702b5",
@@ -20,16 +20,28 @@
       "size_bytes": 4096
     }
   },
+  "link_map": {
+    "path": "benchmarks/n64/rsp_multipos_i4_probe/obj_q6/rsp_multipos_q6_candidate.map",
+    "sha256": "ce41e1f83060e96d07711ebe00170829f985369a38d4d327547ae5bf501257df"
+  },
+  "runtime_buffers_physical24": {
+    "codes": 183440,
+    "scales": 183376,
+    "acts": 166992,
+    "metadata": 166416,
+    "outputs": 163344
+  },
   "source_sha256": {
-    "benchmarks/n64/rsp_multipos_i4_probe/main_q6.c": "5b4ac16638d95f04ce6579ab420696b73180e83f6ad1ad2d484cc0ddcf356c85",
+    "benchmarks/n64/rsp_multipos_i4_probe/main_q6.c": "731af1cbafea3a11ba9f457cf23607212e1f48caf586e80f154136a112f9ebda",
     "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S": "64d86ca3b8348626810c86093d23004bac7b06c06fcda1a3546ff1d3419988b2",
     "benchmarks/n64/rsp_multipos_i4_probe/rsp_scaled_i4_prod.S": "b5dc2911d098acdf012fd1c9962aec709df137a02f23a5108b8bb0e853961e21",
     "benchmarks/n64/rsp_multipos_i4_probe/q6_contract.h": "23742b74db7a98026ed14d1e49f33d67e030248df470786a6d5b3426cf14e2e9",
-    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_wire.h": "4bf5ef2872291d0b4281266a99d5056367354c87f7f46915204d0b3071d79581",
-    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_writer.h": "4901ad689a26ab3e18deefa4e842eff5363564306c205dc847fa527432105010",
-    "benchmarks/n64/rsp_multipos_i4_probe/q6_candidate_contract.json": "5c6a8287a91b28f7c0f0cb13628d8ebc61a074d0f5dd4bc6d355f4e895e54928",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_wire.h": "2900c5cc757d6ce0c674947b8e96768c0a904aca150ce3764321ed990c0c505d",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_writer.h": "6785c373d852ed3c7f123c400666426d9acc17cd12da61dc108f45551bd4ffd0",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_candidate_contract.json": "d5291e41191b88f8ead0b44f47b4dd926674128cbf16491599b51a60b380067f",
     "benchmarks/n64/rsp_multipos_i4_probe/q6_expected_output_hashes.json": "4e8eadbfc94d1840d0b9afc93e125070367fbd017c91562edf7dc8eb3da9bd0d",
-    "benchmarks/n64/rsp_multipos_i4_probe/Makefile.q6": "4fa1efcc3fce8a3c3521376304404cea398a2d4635dd178f1669fcb923de918e",
+    "benchmarks/n64/rsp_multipos_i4_probe/Makefile.q6": "dcb768f9d8376379de3b271d57b58faffb51e79acf160a067910a2b24fafef0e",
+    "benchmarks/n64/rsp_multipos_i4_probe/write_q6_build_manifest.py": "4ffb05ac0ab1c87fbbae25f48e687ceedfa3e2f28831e34987f5a431e9e88f0e",
     "benchmarks/n64/kernels/gemv_i4.c": "bc1939774666d6d46383bbccb9582bd58379edd2b7ee1dd12b0a41fb79bdc145",
     "benchmarks/n64/kernels/t64_kernels.h": "19aa6ac7379211834204e46c772c71f79f3f430b7d9e157e9abe6e87795e63b6",
     "benchmarks/n64/sc64aux.c": "2de2bffc97f5e667b4061ea8ecb1eeb33cd59dc80924a32d6180f3b0a8b78315",

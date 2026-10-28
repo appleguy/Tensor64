@@ -86,7 +86,9 @@
     "format": "T64MBOX1 v2, 192-byte record, sequence 2",
     "targets": ["0x08000000 SRAM", "0x13f00000 cart SDRAM"],
     "checksum": "FNV-1a over bytes 0..187, independently recomputed for each target record",
-    "payload_tag": "Q6M1 in word 46; four M rows hold raw CP0 medians and aggregate A/S/N fixture digests.",
+    "payload_tag": "Q6M2 in word 46; four implicit M rows hold pooled A/S/N medians plus A/S and N output digests. Words 36-37 hold the 64-bit per-run token and words 38-42 hold the five PhysicalAddr24 buffer bases.",
+    "freshness": "At startup the guest reads both targets, increments past the newest valid generation, writes an incomplete record to both targets, and reads back both exact records before printing START or beginning probe work. START prints the token; the runner records it as q6_run_token in run.json; the strict verifier requires the USB START token and both mailbox tokens to match. A later run without START cannot reuse an old successful record.",
+    "median": "Pooled across all samples for each M/schedule, with an integer median rounded ties upward. USB, offline analyzer and mailbox use the same estimator.",
     "guest_status": "Word 12 packs four success flags, the bounded 0..128 sample count, and an explicit failure code; word 13 preserves the v2 USB-status-unavailable sentinel. Word 6 retains the CP0 Count snapshot."
   },
   "tick_preregistration": {
@@ -99,7 +101,7 @@
       "SP-DMA issue/service/completion by direction, exact payload size and runtime-bound address class",
       "SP-DMA busy/full behavior and the two-output completion join",
       "production Q6 group compute and N zero-output duration bound to the exact built command/overlay",
-      "address placement binding for PhysicalAddr buffer bases; the event DAG records exact symbolic offsets only"
+      "SP-DMA service by the exact build-bound PhysicalAddr24 tuple/address class; the linker map records expected buffer bases while event durations remain uncalibrated"
     ],
     "bounded_route": [
       "Fit command submission, dispatch, flush/wait and the N output-drain path at M=1/2/4/8.",

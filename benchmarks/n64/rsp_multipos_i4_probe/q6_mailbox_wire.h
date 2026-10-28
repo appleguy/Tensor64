@@ -23,6 +23,15 @@ enum {
     T64Q6_MBOX_FAIL_INCOMPLETE = 3,
     T64Q6_MBOX_FAIL_OUTPUT_DIGEST = 4,
     T64Q6_MBOX_FAIL_SC64_CONFIG = 5,
+    T64Q6_MBOX_PAYLOAD_Q6M2 = 0x51364D32u,
+    T64Q6_MBOX_TOKEN_HI_WORD = 36,
+    T64Q6_MBOX_TOKEN_LO_WORD = 37,
+    T64Q6_MBOX_ADDRESSES_WORD = 38,
+    T64Q6_MBOX_ADDRESS_COUNT_WORD = 43,
+    T64Q6_MBOX_M_COUNT_WORD = 44,
+    T64Q6_MBOX_TICK_UNIT_WORD = 45,
+    T64Q6_MBOX_PAYLOAD_TAG_WORD = 46,
+    T64Q6_MBOX_ADDRESS_COUNT = 5,
 };
 
 typedef struct {
@@ -32,6 +41,8 @@ typedef struct {
     uint32_t sample_count;
     uint32_t status_flags;
     uint32_t failure_code;
+    uint64_t run_token;
+    uint32_t addresses_physical24[T64Q6_MBOX_ADDRESS_COUNT];
 } t64q6_mailbox_summary_t;
 
 static inline void t64q6mb_put32(uint8_t *record, unsigned word, uint32_t value)
@@ -90,10 +101,61 @@ static inline uint32_t t64q6mb_aggregate_hashes(const uint32_t fixture_hashes[4]
     return hash;
 }
 
+static inline bool t64q6mb_record_valid(const uint8_t record[T64Q6_MBOX_BYTES],
+                                         uint32_t target)
+{
+    if (t64q6mb_get32(record, 0) != 0x5436344Du ||
+        t64q6mb_get32(record, 1) != 0x424F5831u ||
+        t64q6mb_get32(record, 2) != T64Q6_MBOX_VERSION ||
+        t64q6mb_get32(record, 3) != T64Q6_MBOX_SEQUENCE ||
+        t64q6mb_get32(record, 4) != target ||
+        t64q6mb_get32(record, 5) != T64Q6_MBOX_BYTES ||
+        t64q6mb_get32(record, 10) != (T64Q6_MBOX_SEQUENCE ^ 0xC0DEC0DEu) ||
+        t64q6mb_get32(record, 11) != (0xFFFFFFFFu - T64Q6_MBOX_SEQUENCE) ||
+        t64q6mb_get32(record, 7) != 0xA5A55A5Au ||
+        t64q6mb_get32(record, 8) != 0x13579BDFu ||
+        t64q6mb_get32(record, 9) != 0x2468ACE0u ||
+        t64q6mb_get32(record, 14) != 0x53435632u ||
+        t64q6mb_get32(record, 15) != 0x54424C32u ||
+        t64q6mb_get32(record, T64Q6_MBOX_ADDRESS_COUNT_WORD) != T64Q6_MBOX_ADDRESS_COUNT ||
+        t64q6mb_get32(record, T64Q6_MBOX_M_COUNT_WORD) != 4u ||
+        t64q6mb_get32(record, T64Q6_MBOX_TICK_UNIT_WORD) != 1u ||
+        t64q6mb_get32(record, T64Q6_MBOX_PAYLOAD_TAG_WORD) != T64Q6_MBOX_PAYLOAD_Q6M2 ||
+        t64q6mb_get32(record, 47) != t64q6mb_fnv1a(record, T64Q6_MBOX_BYTES - 4u))
+        return false;
+    return true;
+}
+
+static inline uint64_t t64q6mb_run_token(const uint8_t record[T64Q6_MBOX_BYTES])
+{
+    return ((uint64_t)t64q6mb_get32(record, T64Q6_MBOX_TOKEN_HI_WORD) << 32) |
+           t64q6mb_get32(record, T64Q6_MBOX_TOKEN_LO_WORD);
+}
+
+static inline bool t64q6mb_next_run_token(
+    const uint8_t previous_sram[T64Q6_MBOX_BYTES],
+    const uint8_t previous_sdram[T64Q6_MBOX_BYTES], uint64_t *next)
+{
+    uint64_t latest = 0;
+    bool have_valid_generation = false;
+    if (t64q6mb_record_valid(previous_sram, T64Q6_MBOX_SRAM)) {
+        latest = t64q6mb_run_token(previous_sram);
+        have_valid_generation = true;
+    }
+    if (t64q6mb_record_valid(previous_sdram, T64Q6_MBOX_SDRAM)) {
+        const uint64_t sdram_generation = t64q6mb_run_token(previous_sdram);
+        if (!have_valid_generation || sdram_generation > latest)
+            latest = sdram_generation;
+        have_valid_generation = true;
+    }
+    if (have_valid_generation && latest == UINT64_MAX) return false;
+    *next = have_valid_generation ? latest + 1u : 1u;
+    return true;
+}
+
 static inline void t64q6mb_build(uint8_t record[T64Q6_MBOX_BYTES], uint32_t target,
                                  const t64q6_mailbox_summary_t *summary)
 {
-    static const unsigned m_values[] = { 1, 2, 4, 8 };
     for (unsigned i = 0; i < T64Q6_MBOX_BYTES; ++i) record[i] = 0;
 
     t64q6mb_put32(record, 0, 0x5436344Du); /* T64M */
@@ -116,18 +178,23 @@ static inline void t64q6mb_build(uint8_t record[T64Q6_MBOX_BYTES], uint32_t targ
     t64q6mb_put32(record, 15, 0x54424C32u); /* TBL2 four-row envelope */
 
     for (unsigned i = 0; i < 4; ++i) {
-        const unsigned base = 16u + i * 7u;
-        t64q6mb_put32(record, base, m_values[i]);
-        t64q6mb_put32(record, base + 1u, summary->median_ticks[i][0]);
-        t64q6mb_put32(record, base + 2u, summary->median_ticks[i][1]);
-        t64q6mb_put32(record, base + 3u, summary->median_ticks[i][2]);
-        t64q6mb_put32(record, base + 4u, summary->output_digest[i][0]);
-        t64q6mb_put32(record, base + 5u, summary->output_digest[i][1]);
-        t64q6mb_put32(record, base + 6u, summary->output_digest[i][2]);
+        const unsigned base = 16u + i * 5u;
+        t64q6mb_put32(record, base, summary->median_ticks[i][0]);
+        t64q6mb_put32(record, base + 1u, summary->median_ticks[i][1]);
+        t64q6mb_put32(record, base + 2u, summary->median_ticks[i][2]);
+        /* A and S correctness hashes are equal by construction; retain one copy plus N. */
+        t64q6mb_put32(record, base + 3u, summary->output_digest[i][0]);
+        t64q6mb_put32(record, base + 4u, summary->output_digest[i][2]);
     }
-    t64q6mb_put32(record, 44, 4u);
-    t64q6mb_put32(record, 45, 1u); /* raw CP0 Count ticks */
-    t64q6mb_put32(record, 46, 0x51364D31u); /* Q6M1 payload schema */
+    t64q6mb_put32(record, T64Q6_MBOX_TOKEN_HI_WORD, (uint32_t)(summary->run_token >> 32));
+    t64q6mb_put32(record, T64Q6_MBOX_TOKEN_LO_WORD, (uint32_t)summary->run_token);
+    for (unsigned i = 0; i < T64Q6_MBOX_ADDRESS_COUNT; ++i)
+        t64q6mb_put32(record, T64Q6_MBOX_ADDRESSES_WORD + i,
+                      summary->addresses_physical24[i] & 0x00FFFFFFu);
+    t64q6mb_put32(record, T64Q6_MBOX_ADDRESS_COUNT_WORD, T64Q6_MBOX_ADDRESS_COUNT);
+    t64q6mb_put32(record, T64Q6_MBOX_M_COUNT_WORD, 4u);
+    t64q6mb_put32(record, T64Q6_MBOX_TICK_UNIT_WORD, 1u); /* raw CP0 Count ticks */
+    t64q6mb_put32(record, T64Q6_MBOX_PAYLOAD_TAG_WORD, T64Q6_MBOX_PAYLOAD_Q6M2);
     t64q6mb_put32(record, 47, t64q6mb_fnv1a(record, T64Q6_MBOX_BYTES - 4u));
 }
 

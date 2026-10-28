@@ -1,0 +1,58 @@
+{
+  "schema": "tensor64.q6-calibration-prediction.v1",
+  "prediction_kind": "calibration-only",
+  "status": "REGISTERED",
+  "registration_eligible": true,
+  "calibration_id": "rsp-dma-hide-1k-exposure-repeat-v1",
+  "purpose": "Q6 calibration-only repeat of the same-ROM pf-minus-pf8 SP-DMA anchor",
+  "rom": {
+    "sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+    "size_bytes": 196608,
+    "source_commit": "0fbef07e1ce7290d5c1d7c7451b8d0489caa3623",
+    "source_sha256": {
+      "benchmarks/n64/rsp_dma_hide_probe/Makefile": "a54298d9502a5bd5dd5888ddf48f3a6fe07e3e6c38e9ff790c3b63f743fba5d5",
+      "benchmarks/n64/rsp_dma_hide_probe/generate.py": "71bbe3e225ea89a7ee5d4b1ac2a52eb627f94f128ea7cd77b32e62844bec9b2e",
+      "benchmarks/n64/rsp_dma_hide_probe/main.c": "471ea5b5c21d695348d0f19f734a34ac7851d849965d036de89cfd97e2ba7d00",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_all.S": "55809e8f85820db0972e9a8beb4ef5bc0762d3c0cdc3d4ca03b9378dae6565d8",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_nodma.S": "8762315fa1af361f2d298050fa55d939775c1baf0868d0093e315fa937cf32c5",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pf.S": "42cf19af99a949f9542921288260e2b2e07e7635c7e41f45031df8c9e8ef5eb5",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pf8.S": "e55a45d6eaf9e7a43b8a869851e6b0c3e6ba83ff6fa34e03b9300a2ce8ed91f2",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pfact.S": "5a380782a9106ea120f865742f4d55504c911947d7cea744fb367f56cb5f6d87",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pfhide.S": "9c2f683ede22452f97329d2f6b9b2226745850736ea3b5587bdb4f1416aa5f15",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pfout.S": "b0cb2c4a20fddee390ec7880448789bba794c94642527e1e4b549f2b1bbe4f3b",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_pfout8.S": "e1ac0458ed6da7048d8d18dcf52e586782f040ae52334e6279d16213142579b9",
+      "benchmarks/n64/rsp_dma_hide_probe/rsp_dma_prod.S": "3dcbd4717fc6faaad01619ecd5d12411815d74f63a924521426b239530f809ec"
+    },
+    "build_from": "the committed rsp_dma_hide_probe source at source_commit; keep the built ROM in the local NVM scratch/private evidence flow and require this digest"
+  },
+  "candidate_prediction": {
+    "path": "codesign/event_sim/q6_multiposition_prediction_v1.json",
+    "required_status": "NOT_REGISTERABLE"
+  },
+  "measurement": {
+    "metric": "mean of four fixture differences between pf (variant 2) and pf8 (variant 1) slopes",
+    "unit": "nominal RSP clocks per 2048-MAC tile",
+    "slope": "(median ticks at 1024 tiles - median ticks at 64 tiles) / 960, per fixture and arm",
+    "conversion": "CP0 Count ticks multiplied by 4/3",
+    "prediction": {
+      "low": 12.1,
+      "point": 16.323,
+      "high": 20.5
+    }
+  },
+  "basis": {
+    "evidence": "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED",
+    "source_data_path": "codesign/event_sim/sp_dma_phys_v1.json",
+    "source_data_sha256": "c831f8e6218b1d4bb97170d25ad5f508c656a1c0348c3427a4ff83e0d012adee",
+    "source_model_path": "codesign/event_sim/sp_dma_term.py",
+    "source_model_sha256": "9f47d5da8cb867ab4c6b301f7d0b021a95a0b37565ec899ff4b3b7dd75e40a9c",
+    "source_sessions": [
+      {"run": "run_20261024_192136", "mean_rsp_clk": 16.344, "ci95_rsp_clk": 0.119},
+      {"run": "run_20261024_192215", "mean_rsp_clk": 16.302, "ci95_rsp_clk": 0.118}
+    ],
+    "band_rule": "point is the mean source-session mean; low is min(source session means) - max(source CI95) - 4.0 clock placement allowance, rounded down to 0.1; high is max(means) + max(CI95) + 4.0, rounded up to 0.1",
+    "domain": "same ROM, same fixed buffers, warm console; the 4-clock placement allowance is conservatively retained even though this repeat binds the same ROM"
+  },
+  "falsifier": "The strict calibration verifier reports the observed mean and whether it falls inside the frozen band; an out-of-band result is retained as evidence and does not authorize a Q6 candidate run.",
+  "scope_limit": "This prediction validates one existing DMA anchor and the calibration-only evidence path. It prices no Q6 RSPQ, SP-DMA queue, production-Q6 compute, or final A/S/N schedule cost."
+}

@@ -8,15 +8,22 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import statistics
 import subprocess
 import sys
 
-from analyze_q6_log import expected_rows, analyze
+from analyze_q6_log import expected_rows, analyze, median_ticks
 
 
 M_VALUES = (1, 2, 4, 8)
 SCHEDULES = ("A", "S", "N")
+ADDRESS_KEYS = ("codes", "scales", "acts", "metadata", "outputs")
+START_ADDRESS_FIELDS = {
+    "codes": "addr_codes",
+    "scales": "addr_scales",
+    "acts": "addr_acts",
+    "metadata": "addr_metadata",
+    "outputs": "addr_outputs",
+}
 ROM_REL = Path("benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64")
 MANIFEST_REL = Path("benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json")
 GOLDEN_REL = Path("benchmarks/n64/rsp_multipos_i4_probe/q6_expected_output_hashes.json")
@@ -95,6 +102,13 @@ def _committed_prediction(repo: Path, commit: str, path: str,
             event_plan.get("registration_eligible") is not True):
         raise ValueError("committed Q6 event plan is NOT_REGISTERABLE")
 
+    address_binding = prediction.get("address_binding")
+    if (not isinstance(address_binding, dict) or
+            address_binding.get("schema") != "tensor64.q6-address-binding.v1" or
+            address_binding.get("method") != "exact_build_manifest_physical24" or
+            address_binding.get("buffers_physical24") != manifest_bytes_to_addresses(manifest_bytes)):
+        raise ValueError("Tick prediction does not bind the exact Q6 PhysicalAddr tuple")
+
     commit_at = _utc(_git(repo, "show", "-s", "--format=%cI", commit).decode().strip(),
                      "prediction commit time")
     if commit_at >= run_started:
@@ -168,7 +182,27 @@ def _load_build_manifest(repo: Path, commit: str, rom: Path, run: dict) -> tuple
                 not re.fullmatch(r"[0-9a-f]{64}", value["sha256"]) or
                 type(value.get("size_bytes")) is not int or value["size_bytes"] <= 0):
             raise ValueError(f"Q6 build manifest has no valid RSP {section} section identity")
+    link_map = manifest.get("link_map")
+    if (not isinstance(link_map, dict) or
+            link_map.get("path") != "benchmarks/n64/rsp_multipos_i4_probe/obj_q6/rsp_multipos_q6_candidate.map" or
+            not isinstance(link_map.get("sha256"), str) or
+            not re.fullmatch(r"[0-9a-f]{64}", link_map["sha256"])):
+        raise ValueError("Q6 build manifest has no linked main-buffer map identity")
+    addresses = manifest.get("runtime_buffers_physical24")
+    if (not isinstance(addresses, dict) or set(addresses) != set(ADDRESS_KEYS) or
+            any(type(addresses[key]) is not int or not 0 <= addresses[key] < (1 << 24) or
+                addresses[key] & 0x0F for key in ADDRESS_KEYS)):
+        raise ValueError("Q6 build manifest has no valid PhysicalAddr buffer tuple")
     return manifest, raw
+
+
+def manifest_bytes_to_addresses(raw: bytes) -> dict:
+    try:
+        manifest = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Q6 build manifest is invalid while binding addresses") from exc
+    addresses = manifest.get("runtime_buffers_physical24") if isinstance(manifest, dict) else None
+    return addresses if isinstance(addresses, dict) else {}
 
 
 def _load_run(run_json: Path, rom: Path) -> dict:
@@ -185,26 +219,16 @@ def _load_run(run_json: Path, rom: Path) -> dict:
     run = _validate_run_json(run_json, rom=rom, rom_sha256=expected_sha)
     if run.get("purpose") != "32x512 production-Q6 candidate":
         raise ValueError("runner run.json purpose is not the production-Q6 candidate")
+    token = run.get("q6_run_token")
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{16}", token):
+        raise ValueError("runner run.json has no valid Q6 START run token")
     return run
 
 
-def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
-               goldens: dict) -> tuple[dict, dict]:
-    if run["status"] != "complete":
-        raise ValueError("USB capture requires runner status complete")
-    try:
-        text = capture.read_text(encoding="utf-8", errors="strict")
-    except (OSError, UnicodeError) as exc:
-        raise ValueError(f"cannot read guest USB capture: {exc}") from exc
-    lines = text.splitlines()
+def _parse_start(lines: list[str], run: dict, addresses: dict) -> dict:
     starts = [line for line in lines if line.startswith("T64MPQ,START,")]
-    dones = [line for line in lines if line.startswith("T64MPQ,DONE,")]
-    save_markers = [line for line in lines if line == "T64BENCH,SAVE_DMA_COMPLETE,DONE"]
-    if len(starts) != 1 or len(dones) != 1 or len(save_markers) != 1:
-        raise ValueError("USB capture lacks unique Q6 and standard runner completion markers")
-    if any(line.startswith("T64MPQ,FAIL,") for line in lines):
-        raise ValueError("guest USB capture reports a Q6 failure")
-
+    if len(starts) != 1:
+        raise ValueError("Q6 USB capture must contain one START identity line")
     from analyze_q6_log import _fields
     start = _fields(starts[0])
     if (start.get("version"), start.get("rows"), start.get("columns"),
@@ -212,6 +236,39 @@ def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
             "2", "32", "512", "8",
             "first_rspq_write_through_rspq_wait_after_output_dma"):
         raise ValueError("unsupported Q6 guest START contract")
+    token = start.get("run_token")
+    if (not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{16}", token) or
+            token != run.get("q6_run_token")):
+        raise ValueError("guest START run token does not match the runner run token")
+    observed = {}
+    for key, field in START_ADDRESS_FIELDS.items():
+        value = start.get(field)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{6}", value):
+            raise ValueError(f"guest START is missing valid {field}")
+        observed[key] = int(value, 16)
+    if observed != addresses:
+        raise ValueError("guest START PhysicalAddr address tuple differs from committed Tick prediction")
+    return {"run_token": token, "buffers_physical24": observed}
+
+
+def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
+               goldens: dict, addresses: dict) -> tuple[dict, dict]:
+    if run["status"] != "complete":
+        raise ValueError("USB capture requires runner status complete")
+    try:
+        text = capture.read_text(encoding="utf-8", errors="strict")
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"cannot read guest USB capture: {exc}") from exc
+    lines = text.splitlines()
+    start_info = _parse_start(lines, run, addresses)
+    dones = [line for line in lines if line.startswith("T64MPQ,DONE,")]
+    save_markers = [line for line in lines if line == "T64BENCH,SAVE_DMA_COMPLETE,DONE"]
+    if len(dones) != 1 or len(save_markers) != 1:
+        raise ValueError("USB capture lacks unique Q6 and standard runner completion markers")
+    if any(line.startswith("T64MPQ,FAIL,") for line in lines):
+        raise ValueError("guest USB capture reports a Q6 failure")
+
+    from analyze_q6_log import _fields
     done = _fields(dones[0])
     if done != {"ok": "1", "samples": "128", "mailbox": "1"}:
         raise ValueError("guest USB capture has failed or incomplete Q6 DONE")
@@ -255,19 +312,14 @@ def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
         raise ValueError("Q6 output hash changed across trials for a fixture/schedule")
 
     summary = {
-        str(m): {
-            schedule: round(statistics.median([
-                statistics.median([r["ticks"] for r in rows
-                                   if r["m"] == m and r["schedule"] == schedule and r["fixture"] == fixture])
-                for fixture in range(4)
-            ]), 3)
-            for schedule in SCHEDULES
-        }
+        str(m): {schedule: median_ticks(values[(m, schedule)])
+                 for schedule in SCHEDULES}
         for m in M_VALUES
     }
     analyzer = analyze(capture, rom=rom, run_json=run_json)
     return summary, {
         "capture_kind": "usb",
+        **start_info,
         "sample_count": len(rows),
         "guest_status": "success",
         "output_correctness": "all 128 sample hashes match the committed independent host-oracle manifest",
@@ -295,8 +347,14 @@ def _record_words(raw: bytes, target: int) -> list[int]:
         digest = ((digest ^ byte) * 16777619) & 0xFFFFFFFF
     if words[47] != digest:
         raise ValueError("Q6 mailbox checksum is invalid")
-    if words[14:16] != [0x53435632, 0x54424C32] or words[44:47] != [4, 1, 0x51364D31]:
+    if (words[14:16] != [0x53435632, 0x54424C32] or
+            words[43:47] != [5, 4, 1, 0x51364D32]):
         raise ValueError("Q6 mailbox payload schema is invalid")
+    token = (words[36] << 32) | words[37]
+    addresses = words[38:43]
+    if token == 0 or any(address == 0 or address >= (1 << 24) or address & 0x0F
+                         for address in addresses):
+        raise ValueError("Q6 mailbox run token or PhysicalAddr tuple is invalid")
     return words
 
 
@@ -309,8 +367,8 @@ def _aggregate_hash(hashes: list[str]) -> int:
     return digest
 
 
-def _parse_mailboxes(sram_path: Path, sdram_path: Path, run: dict,
-                     goldens: dict) -> tuple[dict, dict]:
+def _parse_mailboxes(sram_path: Path, sdram_path: Path, run: dict, start_info: dict,
+                     addresses: dict, goldens: dict) -> tuple[dict, dict]:
     if run["status"] != "mailbox-recovered":
         raise ValueError("mailbox captures require runner status mailbox-recovered")
     try:
@@ -321,6 +379,14 @@ def _parse_mailboxes(sram_path: Path, sdram_path: Path, run: dict,
     for index, (left, right) in enumerate(zip(sram, sdram)):
         if index not in (4, 47) and left != right:
             raise ValueError("SRAM and cart-SDRAM Q6 mailbox payloads disagree")
+    mailbox_token = (sram[36] << 32) | sram[37]
+    if (mailbox_token != int(run["q6_run_token"], 16) or
+            mailbox_token != int(start_info["run_token"], 16)):
+        raise ValueError("Q6 mailbox does not contain the fresh run token")
+    mailbox_addresses = dict(zip(ADDRESS_KEYS, sram[38:43]))
+    if (mailbox_addresses != start_info["buffers_physical24"] or
+            mailbox_addresses != addresses):
+        raise ValueError("Q6 mailbox PhysicalAddr address tuple differs from committed Tick prediction")
     sample_count = (sram[12] >> 4) & 0xFF
     status_flags = sram[12] & 0x0F
     failure_code = (sram[12] >> 12) & 0xFF
@@ -330,19 +396,19 @@ def _parse_mailboxes(sram_path: Path, sdram_path: Path, run: dict,
 
     summary: dict[str, dict[str, int]] = {}
     for index, m in enumerate(M_VALUES):
-        base = 16 + index * 7
-        if sram[base] != m:
-            raise ValueError("Q6 mailbox M row order is invalid")
-        values = {schedule: sram[base + 1 + i] for i, schedule in enumerate(SCHEDULES)}
+        base = 16 + index * 5
+        values = {schedule: sram[base + i] for i, schedule in enumerate(SCHEDULES)}
         if any(type(value) is not int or value <= 0 for value in values.values()):
             raise ValueError(f"Q6 mailbox has an invalid median for M={m}")
         a_expected = _aggregate_hash(goldens["by_m"][str(m)]["fixtures"])
         n_expected = _aggregate_hash([goldens["by_m"][str(m)]["zero"]] * 4)
-        if (sram[base + 4], sram[base + 5], sram[base + 6]) != (a_expected, a_expected, n_expected):
+        if (sram[base + 3], sram[base + 4]) != (a_expected, n_expected):
             raise ValueError(f"Q6 mailbox output digest disagrees with committed oracle for M={m}")
         summary[str(m)] = values
     return summary, {
         "capture_kind": "mailbox-recovered",
+        "run_token": f"{mailbox_token:016x}",
+        "buffers_physical24": mailbox_addresses,
         "sample_count": sample_count,
         "guest_status": "success",
         "output_correctness": "Q6 mailbox digest matches committed independent host-oracle outputs for A/S and zero-output N",
@@ -375,8 +441,8 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
            sdram_mailbox: Path | None = None) -> dict:
     mailbox_partial = (sram_mailbox is None) != (sdram_mailbox is None)
     mailbox_complete = sram_mailbox is not None and sdram_mailbox is not None
-    if mailbox_partial or ((usb_capture is not None) == mailbox_complete):
-        raise ValueError("provide exactly one USB capture or both mailbox records")
+    if mailbox_partial or usb_capture is None:
+        raise ValueError("provide the per-run USB capture and either no mailbox or both mailbox records")
     run = _load_run(run_json, rom)
     pin = run["repo_pin"]["commit"]
     manifest, manifest_bytes = _load_build_manifest(repo_root, pin, rom, run)
@@ -386,11 +452,28 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
     rom_sha = _sha(rom.read_bytes())
     prediction, prediction_sha = _committed_prediction(
         repo_root, pin, prediction_rel, manifest_bytes, rom_sha, run_started)
+    addresses = prediction["address_binding"]["buffers_physical24"]
 
-    if usb_capture is not None:
-        summary, capture_info = _parse_usb(usb_capture, rom, run_json, run, goldens)
+    if run["status"] == "complete":
+        if mailbox_complete:
+            raise ValueError("complete USB run cannot use mailbox recovery inputs")
+        summary, capture_info = _parse_usb(usb_capture, rom, run_json, run, goldens, addresses)
     else:
-        summary, capture_info = _parse_mailboxes(sram_mailbox, sdram_mailbox, run, goldens)
+        if not mailbox_complete:
+            raise ValueError("mailbox-recovered run requires both mailbox copies")
+        try:
+            partial_text = usb_capture.read_text(encoding="utf-8", errors="strict")
+        except (OSError, UnicodeError) as exc:
+            raise ValueError(f"cannot read mailbox-recovery USB sidecar: {exc}") from exc
+        partial_lines = partial_text.splitlines()
+        if any(line == "T64BENCH,SAVE_DMA_COMPLETE,DONE" for line in partial_lines):
+            raise ValueError("mailbox-recovered run has the standard USB completion marker")
+        if any(line.startswith("T64MPQ,FAIL,") for line in partial_lines):
+            raise ValueError("guest USB sidecar reports a Q6 failure")
+        start_info = _parse_start(partial_lines, run, addresses)
+        summary, capture_info = _parse_mailboxes(
+            sram_mailbox, sdram_mailbox, run, start_info, addresses, goldens)
+        capture_info["usb_sidecar_sha256"] = _sha(usb_capture.read_bytes())
     return {
         "schema": "tensor64.q6-strict-verifier-receipt.v1",
         "status": "PASS",
@@ -425,9 +508,9 @@ def main() -> int:
                         default=Path(__file__).resolve().parents[3])
     parser.add_argument("--prediction", type=Path,
                         default=Path(__file__).resolve().parents[3] / PREDICTION_REL)
-    capture = parser.add_mutually_exclusive_group(required=True)
-    capture.add_argument("--usb-capture", type=Path)
-    capture.add_argument("--sram-mailbox", type=Path)
+    parser.add_argument("--usb-capture", type=Path, required=True,
+                        help="per-run USB capture; required for freshness in both completion paths")
+    parser.add_argument("--sram-mailbox", type=Path)
     parser.add_argument("--sdram-mailbox", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

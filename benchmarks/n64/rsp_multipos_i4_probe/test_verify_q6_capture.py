@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,8 @@ from analyze_q6_log import expected_rows
 
 PROJECT = Path(__file__).resolve().parents[3]
 REAL_GOLDENS = PROJECT / GOLDEN_REL
+ADDRESS_MAP = {"codes": 0x001000, "scales": 0x002000, "acts": 0x003000,
+               "metadata": 0x004000, "outputs": 0x005000}
 
 
 def sha(data: bytes) -> str:
@@ -32,7 +35,8 @@ def fnv_aggregate(hexes: list[str]) -> int:
     return value
 
 
-def mailbox(target: int, goldens: dict, failed: bool = False) -> bytes:
+def mailbox(target: int, goldens: dict, failed: bool = False, *, generation: int = 1,
+            addresses: dict = ADDRESS_MAP, medians: dict | None = None) -> bytes:
     words = [0] * 48
     words[:6] = [0x5436344D, 0x424F5831, 2, 2, target, 192]
     words[6:10] = [0x12345678, 0xA5A55A5A, 0x13579BDF, 0x2468ACE0]
@@ -42,13 +46,16 @@ def mailbox(target: int, goldens: dict, failed: bool = False) -> bytes:
                     (128 << 4) | flags | (failure_code << 12), 0xFFFFFFFF,
                     0x53435632, 0x54424C32]
     for index, m in enumerate((1, 2, 4, 8)):
-        base = 16 + index * 7
+        base = 16 + index * 5
         data = goldens["by_m"][str(m)]
         a_digest = fnv_aggregate(data["fixtures"])
         n_digest = fnv_aggregate([data["zero"]] * 4)
-        words[base:base + 7] = [m, 1000 + m, 1100 + m, 1200 + m,
-                                a_digest, a_digest, n_digest]
-    words[44:47] = [4, 1, 0x51364D31]
+        row = ((1000 + m, 1100 + m, 1200 + m) if medians is None
+               else medians[str(m)])
+        words[base:base + 5] = [*row, a_digest, n_digest]
+    words[36:38] = [(generation >> 32) & 0xFFFFFFFF, generation & 0xFFFFFFFF]
+    words[38:43] = [addresses[key] for key in ("codes", "scales", "acts", "metadata", "outputs")]
+    words[43:47] = [5, 4, 1, 0x51364D32]
     raw = b"".join(word.to_bytes(4, "big") for word in words[:47])
     checksum = 2166136261
     for byte in raw:
@@ -107,6 +114,11 @@ class VerifyQ6CaptureTest(unittest.TestCase):
                 "text": {"sha256": "4" * 64, "size_bytes": 128},
                 "dmem": {"sha256": "5" * 64, "size_bytes": 4096},
             },
+            "link_map": {
+                "path": "benchmarks/n64/rsp_multipos_i4_probe/obj_q6/rsp_multipos_q6_candidate.map",
+                "sha256": "6" * 64,
+            },
+            "runtime_buffers_physical24": ADDRESS_MAP,
             "source_sha256": source_hashes,
         }
         manifest_bytes = json.dumps(manifest, sort_keys=True).encode() + b"\n"
@@ -124,6 +136,9 @@ class VerifyQ6CaptureTest(unittest.TestCase):
                          for schedule in ("A", "S", "N")}
                 for m in (1, 2, 4, 8)
             },
+            "address_binding": {"schema": "tensor64.q6-address-binding.v1",
+                                "method": "exact_build_manifest_physical24",
+                                "buffers_physical24": ADDRESS_MAP},
         }
         prediction_path = "codesign/event_sim/test_prediction.json"
         self._write(prediction_path, json.dumps(prediction, sort_keys=True).encode() + b"\n")
@@ -137,7 +152,7 @@ class VerifyQ6CaptureTest(unittest.TestCase):
                                      check=True, capture_output=True, text=True).stdout.strip()
         self.prediction_path = self.repo / prediction_path
 
-    def _write_run(self, status: str) -> None:
+    def _write_run(self, status: str, **overrides) -> None:
         receipt = {
             "purpose": "32x512 production-Q6 candidate",
             "rom": str(self.rom),
@@ -158,13 +173,17 @@ class VerifyQ6CaptureTest(unittest.TestCase):
             "byte_for_byte_match": True,
             "teardown_reboot": True,
             "host_debug_listener": {"passive": True},
+            "q6_run_token": "0000000000000001",
         }
+        receipt.update(overrides)
         self.run_json.write_text(json.dumps(receipt), encoding="utf-8")
 
     def _write_usb(self) -> None:
         lines = ["T64MPQ,START,version=2,rows=32,columns=512,k_groups=8,group_columns=64,"
                  "fixtures=4,m_values=1:2:4:8,trials=4,commands_per_sample=8,"
-                 "timer=modular_cp0_count,scope=first_rspq_write_through_rspq_wait_after_output_dma"]
+                 "timer=modular_cp0_count,scope=first_rspq_write_through_rspq_wait_after_output_dma,"
+                 "run_token=0000000000000001,addr_codes=001000,addr_scales=002000,addr_acts=003000,"
+                 "addr_metadata=004000,addr_outputs=005000"]
         for fixture, m, schedule, trial in expected_rows():
             digest = (self.goldens["by_m"][str(m)]["zero"] if schedule == "N"
                       else self.goldens["by_m"][str(m)]["fixtures"][fixture])
@@ -173,6 +192,12 @@ class VerifyQ6CaptureTest(unittest.TestCase):
         lines.extend(["T64MPQ,DONE,ok=1,samples=128,mailbox=1",
                       "T64BENCH,SAVE_DMA_COMPLETE,DONE"])
         self.usb.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def _write_mailbox_sidecar(self, token: str = "0000000000000001") -> None:
+        start = next(line for line in self.usb.read_text(encoding="utf-8").splitlines()
+                     if line.startswith("T64MPQ,START,"))
+        start = re.sub(r"run_token=[0-9a-f]{16}", f"run_token={token}", start)
+        self.usb.write_text(start + "\n", encoding="utf-8")
 
     def _verify_usb(self):
         return verify(self.run_json, self.rom, self.repo, self.prediction_path,
@@ -189,10 +214,20 @@ class VerifyQ6CaptureTest(unittest.TestCase):
         self.sram.write_bytes(mailbox(0x08000000, self.goldens))
         self.sdram.write_bytes(mailbox(0x13F00000, self.goldens))
         self._write_run("mailbox-recovered")
+        self._write_mailbox_sidecar()
         receipt = verify(self.run_json, self.rom, self.repo, self.prediction_path,
-                         sram_mailbox=self.sram, sdram_mailbox=self.sdram)
+                         usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
         self.assertEqual(receipt["classification"], "STRICT_MAILBOX_RECOVERED_PHYS")
         self.assertEqual(receipt["capture"]["mailbox_sequence"], 2)
+
+    def test_prior_success_mailbox_cannot_be_replayed_for_a_later_run(self):
+        self.sram.write_bytes(mailbox(0x08000000, self.goldens))
+        self.sdram.write_bytes(mailbox(0x13F00000, self.goldens))
+        self._write_run("mailbox-recovered", q6_run_token="0000000000000002")
+        self._write_mailbox_sidecar("0000000000000002")
+        with self.assertRaisesRegex(ValueError, "fresh run token"):
+            verify(self.run_json, self.rom, self.repo, self.prediction_path,
+                   usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
 
     def test_failed_or_aborted_runner_receipt_is_rejected(self):
         for status in ("failed", "aborted"):
@@ -209,6 +244,57 @@ class VerifyQ6CaptureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "committed oracle"):
             self._verify_usb()
 
+    def test_usb_and_mailbox_paths_use_the_same_pooled_median(self):
+        lines = self.usb.read_text(encoding="utf-8").splitlines()
+        skew = {0: {0: 10, 3: 110}, 1: {0: 10, 3: 110},
+                2: {0: 110, 3: 110}, 3: {0: 110, 3: 110}}
+        updated = []
+        for line in lines:
+            if not line.startswith("T64MPQ,SAMPLE,"):
+                updated.append(line)
+                continue
+            fields = dict(part.split("=", 1) for part in line.split(",")[2:])
+            if int(fields["m"]) == 1 and fields["schedule"] == "A":
+                fields["ticks"] = str(skew[int(fields["fixture"])][int(fields["trial"])])
+                line = "T64MPQ,SAMPLE," + ",".join(f"{key}={value}" for key, value in fields.items())
+            updated.append(line)
+        self.usb.write_text("\n".join(updated) + "\n", encoding="utf-8")
+        receipt = self._verify_usb()
+        self.assertEqual(receipt["median_raw_cp0_ticks_by_M_and_schedule"]["1"]["A"], 110)
+
+        mailbox_medians = {
+            "1": (110, 1101, 1201),
+            "2": (1002, 1102, 1202),
+            "4": (1004, 1104, 1204),
+            "8": (1008, 1108, 1208),
+        }
+        self.sram.write_bytes(mailbox(0x08000000, self.goldens, medians=mailbox_medians))
+        self.sdram.write_bytes(mailbox(0x13F00000, self.goldens, medians=mailbox_medians))
+        self._write_run("mailbox-recovered")
+        self._write_mailbox_sidecar()
+        recovered = verify(self.run_json, self.rom, self.repo, self.prediction_path,
+                           usb_capture=self.usb, sram_mailbox=self.sram,
+                           sdram_mailbox=self.sdram)
+        self.assertEqual(recovered["median_raw_cp0_ticks_by_M_and_schedule"]["1"]["A"], 110)
+
+    def test_usb_rejects_physical_addresses_outside_the_committed_prediction(self):
+        content = self.usb.read_text(encoding="utf-8")
+        self.usb.write_text(content.replace("addr_acts=003000", "addr_acts=003010", 1),
+                            encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "address tuple"):
+            self._verify_usb()
+
+    def test_mailbox_rejects_physical_addresses_outside_the_committed_prediction(self):
+        wrong = dict(ADDRESS_MAP)
+        wrong["acts"] += 16
+        self.sram.write_bytes(mailbox(0x08000000, self.goldens, addresses=wrong))
+        self.sdram.write_bytes(mailbox(0x13F00000, self.goldens, addresses=wrong))
+        self._write_run("mailbox-recovered")
+        self._write_mailbox_sidecar()
+        with self.assertRaisesRegex(ValueError, "address tuple"):
+            verify(self.run_json, self.rom, self.repo, self.prediction_path,
+                   usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
+
     def test_nonregisterable_event_plan_rejects_even_a_claimed_prediction(self):
         self._commit_repo(event_status="NOT_REGISTERABLE")
         self._write_run("complete")
@@ -220,9 +306,10 @@ class VerifyQ6CaptureTest(unittest.TestCase):
         self.sram.write_bytes(records[0][:-1] + bytes([records[0][-1] ^ 1]))
         self.sdram.write_bytes(records[1])
         self._write_run("mailbox-recovered")
+        self._write_mailbox_sidecar()
         with self.assertRaisesRegex(ValueError, "checksum is invalid"):
             verify(self.run_json, self.rom, self.repo, self.prediction_path,
-                   sram_mailbox=self.sram, sdram_mailbox=self.sdram)
+                   usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
 
         bad_sequence = bytearray(records[0])
         bad_sequence[12:16] = (3).to_bytes(4, "big")
@@ -233,13 +320,13 @@ class VerifyQ6CaptureTest(unittest.TestCase):
         self.sram.write_bytes(bad_sequence)
         with self.assertRaisesRegex(ValueError, "sequence is invalid"):
             verify(self.run_json, self.rom, self.repo, self.prediction_path,
-                   sram_mailbox=self.sram, sdram_mailbox=self.sdram)
+                   usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
 
         self.sram.write_bytes(mailbox(0x08000000, self.goldens, failed=True))
         self.sdram.write_bytes(mailbox(0x13F00000, self.goldens, failed=True))
         with self.assertRaisesRegex(ValueError, "guest failure or incomplete coverage"):
             verify(self.run_json, self.rom, self.repo, self.prediction_path,
-                   sram_mailbox=self.sram, sdram_mailbox=self.sdram)
+                   usb_capture=self.usb, sram_mailbox=self.sram, sdram_mailbox=self.sdram)
 
 
 if __name__ == "__main__":

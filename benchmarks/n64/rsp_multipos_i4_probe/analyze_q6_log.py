@@ -7,13 +7,23 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import statistics
 from datetime import datetime, timedelta
 
 MS = (1, 2, 4, 8)
 TRIALS = 4
 ABBA = ("A", "S", "S", "A")
 SUCCESS_RUN_STATUSES = {"complete", "mailbox-recovered"}
+
+
+def median_ticks(values):
+    """Pooled integer median matching the guest mailbox's CP0 tick estimator."""
+    if not values:
+        raise ValueError("cannot summarize an empty Q6 sample group")
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) & 1:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle] + 1) // 2
 
 
 def _fields(line: str) -> dict[str, str]:
@@ -40,7 +50,7 @@ def _validate_run_json(path: Path, *, rom: Path, rom_sha256: str) -> dict:
         "purpose", "rom", "rom_sha256", "rom_size", "repo_pin", "port_uri",
         "session_port", "started_utc", "finished_utc", "status", "upload",
         "upload_flags", "pre_upload_readback", "post_upload_readback",
-        "byte_for_byte_match", "teardown_reboot", "host_debug_listener",
+        "byte_for_byte_match", "teardown_reboot", "host_debug_listener", "q6_run_token",
     )
     missing = [key for key in required if key not in run]
     if missing:
@@ -66,6 +76,8 @@ def _validate_run_json(path: Path, *, rom: Path, rom_sha256: str) -> dict:
     for key in ("purpose", "port_uri", "session_port", "status"):
         if not isinstance(run[key], str) or not run[key].strip():
             raise ValueError(f"runner run.json has an empty {key}")
+    if not isinstance(run["q6_run_token"], str) or not re.fullmatch(r"[0-9a-f]{16}", run["q6_run_token"]):
+        raise ValueError("runner run.json has no valid Q6 START run token")
     if run["status"] not in SUCCESS_RUN_STATUSES:
         raise ValueError(f"runner run.json status is not successful: {run['status']}")
     timestamps = {}
@@ -118,6 +130,11 @@ def analyze(path: Path, *, rom: Path, run_json: Path) -> dict:
             "32", "512", "8", "8",
             "first_rspq_write_through_rspq_wait_after_output_dma"):
         raise ValueError(f"unsupported candidate metadata: {start}")
+    if start.get("run_token") != run["q6_run_token"]:
+        raise ValueError("guest START run token does not match runner run.json")
+    for key in ("addr_codes", "addr_scales", "addr_acts", "addr_metadata", "addr_outputs"):
+        if not re.fullmatch(r"[0-9a-f]{6}", start.get(key, "")):
+            raise ValueError(f"guest START has no valid {key} PhysicalAddr")
 
     rows = []
     for line in lines:
@@ -150,14 +167,12 @@ def analyze(path: Path, *, rom: Path, run_json: Path) -> dict:
             if hashes[(f, m, "A")] != hashes[(f, m, "S")]:
                 raise ValueError(f"A/S output hashes differ for fixture={f}, M={m}")
 
+    pooled_values = defaultdict(list)
+    for row in rows:
+        pooled_values[(row["m"], row["schedule"])].append(row["ticks"])
     medians = {
-        str(m): {
-            schedule: round(statistics.median([
-                statistics.median(values[(fixture, m, schedule)])
-                for fixture in range(4)
-            ]), 3)
-            for schedule in ("A", "S", "N")
-        }
+        str(m): {schedule: median_ticks(pooled_values[(m, schedule)])
+                 for schedule in ("A", "S", "N")}
         for m in MS
     }
     return {

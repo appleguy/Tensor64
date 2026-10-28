@@ -51,6 +51,7 @@ class AnalyzeQ6LogTest(unittest.TestCase):
             "byte_for_byte_match": True,
             "teardown_reboot": True,
             "host_debug_listener": {"passive": True},
+            "q6_run_token": "0000000000000001",
         }
         receipt.update(overrides)
         self.run_json.write_text(json.dumps(receipt), encoding="utf-8")
@@ -59,7 +60,9 @@ class AnalyzeQ6LogTest(unittest.TestCase):
     def _capture_text():
         lines = [
             "T64MPQ,START,rows=32,columns=512,k_groups=8,commands_per_sample=8,"
-            "scope=first_rspq_write_through_rspq_wait_after_output_dma",
+            "scope=first_rspq_write_through_rspq_wait_after_output_dma,"
+            "run_token=0000000000000001,addr_codes=001000,addr_scales=002000,addr_acts=003000,"
+            "addr_metadata=004000,addr_outputs=005000",
         ]
         for fixture, m, schedule, trial in expected_rows():
             lines.append(
@@ -86,6 +89,11 @@ class AnalyzeQ6LogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ROM path/hash/size"):
             analyze(self.capture, rom=self.rom, run_json=self.run_json)
 
+    def test_rejects_guest_start_token_from_another_run(self):
+        self._write_run_json(q6_run_token="0000000000000002")
+        with self.assertRaisesRegex(ValueError, "run token does not match"):
+            analyze(self.capture, rom=self.rom, run_json=self.run_json)
+
     def test_rejects_legacy_diagnostic_without_successful_upload(self):
         self._write_run_json(upload=None)
         with self.assertRaisesRegex(ValueError, "does not confirm upload"):
@@ -97,6 +105,23 @@ class AnalyzeQ6LogTest(unittest.TestCase):
                 self._write_run_json(status=status)
                 with self.assertRaisesRegex(ValueError, "status is not successful"):
                     analyze(self.capture, rom=self.rom, run_json=self.run_json)
+
+    def test_summary_uses_pooled_fixture_samples_with_guest_integer_median(self):
+        skew = {0: {0: 10, 3: 110}, 1: {0: 10, 3: 110},
+                2: {0: 110, 3: 110}, 3: {0: 110, 3: 110}}
+        rows = []
+        for line in self.capture.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("T64MPQ,SAMPLE,"):
+                rows.append(line)
+                continue
+            fields = dict(part.split("=", 1) for part in line.split(",")[2:])
+            if fields["m"] == "1" and fields["schedule"] == "A":
+                fields["ticks"] = str(skew[int(fields["fixture"])][int(fields["trial"])])
+                line = "T64MPQ,SAMPLE," + ",".join(f"{key}={value}" for key, value in fields.items())
+            rows.append(line)
+        self.capture.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        result = analyze(self.capture, rom=self.rom, run_json=self.run_json)
+        self.assertEqual(result["median_raw_cp0_ticks_by_M_and_schedule"]["1"]["A"], 110)
 
     def test_requires_standard_save_dma_completion_marker(self):
         self.capture.write_text(

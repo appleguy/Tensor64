@@ -1,0 +1,37 @@
+{
+  "schema": "tensor64.q6-calibration-plan.v1",
+  "status": "CALIBRATION_ONLY_PREDECLARED",
+  "candidate_prediction_status": "NOT_REGISTERABLE",
+  "purpose": "Break the no-run loop with a separate, falsifiable repeat of an already measured SP-DMA anchor. Calibration runs have their own committed prediction and strict verifier; none is a production-Q6 run.",
+  "first_arm": {
+    "id": "rsp-dma-hide-1k-exposure-repeat-v1",
+    "prediction": "codesign/event_sim/q6_calibration_prediction_v1.json",
+    "verifier": "benchmarks/n64/rsp_multipos_i4_probe/verify_q6_calibration.py",
+    "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+    "source_commit": "0fbef07e1ce7290d5c1d7c7451b8d0489caa3623",
+    "rom_size_bytes": 196608,
+    "prediction_sha256": "f2e04a473bed0d5b07b1b457bce3c6e4f879f3b871b4687ccf17154f1d42d3fa",
+    "run_purpose": "Q6 calibration-only repeat of the same-ROM pf-minus-pf8 SP-DMA anchor",
+    "observed_metric": "mean of the four fixture-wise (pf slope - pf8 slope) values, in RSP clocks per 2048-MAC tile",
+    "frozen_band": {"low": 12.1, "point": 16.323, "high": 20.5},
+    "sample_contract": "384 ordered samples: 4 fixtures x 8 ABBA arms x 3 tile lengths (64, 256, 1024) x 4 trials; errors=0, dmabad=0; output hashes stay stable within each deterministic fixture",
+    "evidence_basis": "two prior same-ROM warm PHYS sessions in sp_dma_phys_v1.json; band includes their maximum 95% CI and the documented 4-clock placement allowance",
+    "use_limit": "A PASS validates only the repeatable anchor/control path. It does not price any Q6 event or unlock the production-Q6 ROM."
+  },
+  "runner_contract": {
+    "source": "t64-n64-runner",
+    "requirements": [
+      "The lead must route a calibration-only row naming this committed prediction; this plan does not authorize a console session.",
+      "Use the exact ROM digest, one SC64 session, passive USB capture, standard run.json, teardown, and the raw private capture path.",
+      "The run.json repo pin must contain this calibration prediction and the Q6 candidate prediction still marked NOT_REGISTERABLE.",
+      "Record status complete, exact ROM hash/size, passive USB listener, upload/readback, teardown, UTC start/finish, and the standard runner pin in run.json.",
+      "Use the Q6 calibration verifier after the run; preserve out-of-band and failed runs as calibration evidence."
+    ]
+  },
+  "next_calibration_steps": [
+    "After the anchor repeat is audited, create a separate build and committed prediction for each exact Q6 calibration arm. Bind the calibration ROM/build hashes, PhysicalAddr tuple, fit/held-out cells, timer boundary, and falsifiable bands before that arm's run.",
+    "Fit no final Q6 schedule from a future A/S/N run. Keep fixture/M/schedule held-outs disjoint and score only after the frozen model is committed.",
+    "Register the production-Q6 prediction only after every required primitive and held-out gate is supported. Until then all candidate USB/mailbox verifier calls reject the candidate prediction."
+  ],
+  "prohibited": ["using the production-Q6 candidate as its own calibration fit", "routing a physical run from this implementation row", "using the calibration prediction as a production-Q6 prediction"]
+}

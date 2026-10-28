@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 #include <libdragon.h>
 #include "q6_mailbox_wire.h"
 #include "../sc64aux.h"
@@ -21,6 +22,10 @@ enum {
 };
 
 static uint8_t t64q6_mailbox_record[T64Q6_MBOX_BYTES] __attribute__((aligned(16)));
+static uint8_t t64q6_previous_sram_record[T64Q6_MBOX_BYTES] __attribute__((aligned(16)));
+static uint8_t t64q6_previous_sdram_record[T64Q6_MBOX_BYTES] __attribute__((aligned(16)));
+static uint8_t t64q6_readback_sram_record[T64Q6_MBOX_BYTES] __attribute__((aligned(16)));
+static uint8_t t64q6_readback_sdram_record[T64Q6_MBOX_BYTES] __attribute__((aligned(16)));
 
 static bool t64q6mb_set_rom_write(bool enabled, uint32_t *previous)
 {
@@ -63,13 +68,55 @@ static bool t64q6mb_write_sdram(const uint8_t record[T64Q6_MBOX_BYTES])
     return t64q6mb_set_rom_write(previous != 0, NULL);
 }
 
+static void t64q6mb_read_sram(uint8_t record[T64Q6_MBOX_BYTES])
+{
+    data_cache_hit_writeback_invalidate(record, T64Q6_MBOX_BYTES);
+    dma_read_raw_async(record, T64Q6_MBOX_SRAM, T64Q6_MBOX_BYTES);
+    dma_wait();
+    data_cache_hit_invalidate(record, T64Q6_MBOX_BYTES);
+}
+
+static void t64q6mb_read_sdram(uint8_t record[T64Q6_MBOX_BYTES])
+{
+    data_cache_hit_writeback_invalidate(record, T64Q6_MBOX_BYTES);
+    dma_read(record, T64Q6_MBOX_SDRAM, T64Q6_MBOX_BYTES);
+    dma_wait();
+    data_cache_hit_invalidate(record, T64Q6_MBOX_BYTES);
+}
+
 static bool t64q6mb_write_both(const t64q6_mailbox_summary_t *summary)
 {
     t64q6mb_build(t64q6_mailbox_record, T64Q6_MBOX_SRAM, summary);
     if (!t64q6mb_write_sram(t64q6_mailbox_record)) return false;
     t64q6mb_build(t64q6_mailbox_record, T64Q6_MBOX_SDRAM, summary);
     if (!t64q6mb_write_sdram(t64q6_mailbox_record)) return false;
-    return true;
+
+    t64q6mb_read_sram(t64q6_readback_sram_record);
+    t64q6mb_read_sdram(t64q6_readback_sdram_record);
+    t64q6mb_build(t64q6_mailbox_record, T64Q6_MBOX_SRAM, summary);
+    if (memcmp(t64q6_readback_sram_record, t64q6_mailbox_record,
+               T64Q6_MBOX_BYTES) != 0)
+        return false;
+    t64q6mb_build(t64q6_mailbox_record, T64Q6_MBOX_SDRAM, summary);
+    return memcmp(t64q6_readback_sdram_record, t64q6_mailbox_record,
+                  T64Q6_MBOX_BYTES) == 0;
+}
+
+static bool t64q6mb_begin_run(t64q6_mailbox_summary_t *summary)
+{
+    t64q6mb_read_sram(t64q6_previous_sram_record);
+    t64q6mb_read_sdram(t64q6_previous_sdram_record);
+
+    if (!t64q6mb_next_run_token(t64q6_previous_sram_record,
+                                t64q6_previous_sdram_record,
+                                &summary->run_token))
+        return false;
+    summary->sample_count = 0;
+    summary->status_flags = 0;
+    summary->failure_code = T64Q6_MBOX_FAIL_INCOMPLETE;
+    /* Advance past both saved copies and prove the incomplete generation is
+       present in both targets before any probe work or START record. */
+    return t64q6mb_write_both(summary);
 }
 
 static bool t64q6mb_write_sram_failure(const t64q6_mailbox_summary_t *summary,

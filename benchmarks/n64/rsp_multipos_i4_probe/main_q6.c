@@ -38,6 +38,15 @@ static uint32_t physical24(const void *p)
     return (uint32_t)PhysicalAddr(p) & 0x00ffffffu;
 }
 
+static void physical_buffer_addresses(uint32_t addresses[T64Q6_MBOX_ADDRESS_COUNT])
+{
+    addresses[0] = physical24(codes);
+    addresses[1] = physical24(scales);
+    addresses[2] = physical24(act_groups);
+    addresses[3] = physical24(metadata);
+    addresses[4] = physical24(output_planes);
+}
+
 static unsigned m_index(unsigned m)
 {
     return m == 1 ? 0u : m == 2 ? 1u : m == 4 ? 2u : 3u;
@@ -97,7 +106,12 @@ static void build_mailbox_summary(t64q6_mailbox_summary_t *summary, bool oracle_
     bool output_digests_ok = sample_outputs_ok;
     unsigned total_samples = 0;
 
+    const uint64_t run_token = summary->run_token;
+    uint32_t addresses[T64Q6_MBOX_ADDRESS_COUNT];
+    memcpy(addresses, summary->addresses_physical24, sizeof(addresses));
     memset(summary, 0, sizeof(*summary));
+    summary->run_token = run_token;
+    memcpy(summary->addresses_physical24, addresses, sizeof(addresses));
     summary->cp0_count = TICKS_READ();
     for (unsigned mi = 0; mi < M_COUNT; ++mi) {
         for (unsigned schedule = 0; schedule < SCHEDULE_COUNT; ++schedule) {
@@ -280,16 +294,27 @@ int main(void)
     t64_crash_recovery_install(); /* First executable line, mandatory. */
     debug_init_usblog();
     sc64aux_init(NULL);
+
+    t64q6_mailbox_summary_t mailbox_summary = {0};
+    physical_buffer_addresses(mailbox_summary.addresses_physical24);
+    if (!t64q6mb_begin_run(&mailbox_summary)) {
+        debugf("T64MPQ,FAIL,reason=mailbox_start_invalidate\n");
+        (void)t64q6mb_write_sram_failure(&mailbox_summary, T64Q6_MBOX_FAIL_SC64_CONFIG);
+        for (;;) { sc64aux_poll(); wait_ms(10); }
+    }
+
     rspq_init();
     production_overlay = rspq_overlay_register(&rsp_scaled_i4_prod);
     multipos_overlay = rspq_overlay_register(&rsp_multipos_q6);
     debugf("T64MPQ,START,version=2,rows=32,columns=512,k_groups=8,group_columns=64,"
            "fixtures=4,m_values=1:2:4:8,trials=4,commands_per_sample=8,"
            "timer=modular_cp0_count,scope=first_rspq_write_through_rspq_wait_after_output_dma,"
-           "addr_codes=%06" PRIx32 ",addr_scales=%06" PRIx32 ",addr_acts=%06" PRIx32 ","
+           "run_token=%016" PRIx64 ",addr_codes=%06" PRIx32 ",addr_scales=%06" PRIx32 ",addr_acts=%06" PRIx32 ","
            "addr_metadata=%06" PRIx32 ",addr_outputs=%06" PRIx32 "\n",
-           physical24(codes), physical24(scales), physical24(act_groups),
-           physical24(metadata), physical24(output_planes));
+           mailbox_summary.run_token,
+           mailbox_summary.addresses_physical24[0], mailbox_summary.addresses_physical24[1],
+           mailbox_summary.addresses_physical24[2], mailbox_summary.addresses_physical24[3],
+           mailbox_summary.addresses_physical24[4]);
     wait_ms(3000);
 
     bool ok = true;
@@ -324,7 +349,6 @@ int main(void)
         }
     }
 
-    t64q6_mailbox_summary_t mailbox_summary;
     build_mailbox_summary(&mailbox_summary, oracle_ok, candidate_ok, ok);
     bool mailbox_written = t64q6mb_write_both(&mailbox_summary);
     if (!mailbox_written) {
