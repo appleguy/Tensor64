@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 MS = (1, 2, 4, 8)
 TRIALS = 4
 ABBA = ("A", "S", "S", "A")
+SUCCESS_RUN_STATUSES = {"complete", "mailbox-recovered"}
 
 
 def _fields(line: str) -> dict[str, str]:
@@ -65,6 +66,8 @@ def _validate_run_json(path: Path, *, rom: Path, rom_sha256: str) -> dict:
     for key in ("purpose", "port_uri", "session_port", "status"):
         if not isinstance(run[key], str) or not run[key].strip():
             raise ValueError(f"runner run.json has an empty {key}")
+    if run["status"] not in SUCCESS_RUN_STATUSES:
+        raise ValueError(f"runner run.json status is not successful: {run['status']}")
     timestamps = {}
     for key in ("started_utc", "finished_utc"):
         value = run[key]
@@ -102,8 +105,13 @@ def analyze(path: Path, *, rom: Path, run_json: Path) -> dict:
 
     starts = [line for line in lines if line.startswith("T64MPQ,START,")]
     dones = [line for line in lines if line.startswith("T64MPQ,DONE,")]
-    if len(starts) != 1 or dones != ["T64MPQ,DONE,ok=1"]:
+    save_done = [line for line in lines if line == "T64BENCH,SAVE_DMA_COMPLETE,DONE"]
+    if len(starts) != 1 or len(dones) != 1 or save_done != ["T64BENCH,SAVE_DMA_COMPLETE,DONE"]:
         raise ValueError("capture must contain one START and one successful DONE")
+    done = _fields(dones[0])
+    if (done.get("ok") != "1" or done.get("samples") != "128" or
+            done.get("mailbox") != "1"):
+        raise ValueError(f"capture has unsuccessful or incomplete guest completion: {done}")
     start = _fields(starts[0])
     if (start.get("rows"), start.get("columns"), start.get("k_groups"),
             start.get("commands_per_sample"), start.get("scope")) != (

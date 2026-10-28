@@ -2,6 +2,7 @@
 #include <string.h>
 #include "../kernels/t64_kernels.h"
 #include "q6_contract.h"
+#include "q6_mailbox_wire.h"
 
 int main(void)
 {
@@ -11,6 +12,7 @@ int main(void)
     static int32_t sums[T64MP_MAX_POSITIONS][T64MP_GROUPS];
     static int32_t oracle[T64MP_ROWS];
     static int32_t production[T64MP_ROWS];
+    static int32_t fixture_output[T64MP_MAX_POSITIONS * T64MP_ROWS];
     const unsigned m_values[] = { 1, 2, 4, 8 };
     unsigned comparisons = 0;
 
@@ -36,10 +38,23 @@ int main(void)
                                 fixture, m, p, r, oracle[r], production[r]);
                         return 1;
                     }
+                    fixture_output[p * T64MP_ROWS + r] = oracle[r];
                     ++comparisons;
                 }
             }
         }
+        for (unsigned mi = 0; mi < sizeof(m_values) / sizeof(m_values[0]); ++mi) {
+            const unsigned m = m_values[mi];
+            printf("Q6GOLDEN,fixture=%u,m=%u,hash=%08x\n", fixture, m,
+                   t64q6mb_hash_i32_be(fixture_output, m * T64MP_ROWS));
+        }
+    }
+
+    static int32_t zeros[T64MP_MAX_POSITIONS * T64MP_ROWS];
+    for (unsigned mi = 0; mi < sizeof(m_values) / sizeof(m_values[0]); ++mi) {
+        const unsigned m = m_values[mi];
+        printf("Q6ZERO,m=%u,hash=%08x\n", m,
+               t64q6mb_hash_i32_be(zeros, m * T64MP_ROWS));
     }
 
     /* The larger scale combined with the +/-8191 fixture is intentionally

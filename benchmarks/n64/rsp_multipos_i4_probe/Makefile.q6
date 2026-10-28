@@ -40,12 +40,18 @@ $(BUILD_DIR)/rsp_scaled_i4_prod.o: rsp_scaled_i4_prod.S ../kernels/rsp_scaled_i4
 
 host-check:
 	@mkdir -p $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I../kernels \
+	  test_q6_mailbox_wire.c -o $(BUILD_DIR)/test_q6_mailbox_wire
+	$(BUILD_DIR)/test_q6_mailbox_wire
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -I../kernels \
 	  test_q6_contract.c ../kernels/gemv_i4.c -o $(BUILD_DIR)/test_q6_contract
 	$(BUILD_DIR)/test_q6_contract
 	python3 test_q6_candidate_contract.py
+	python3 test_q6_output_hashes.py
 	python3 test_analyze_q6_log.py
+	python3 test_verify_q6_capture.py
 	python3 test_run_console_guard.py
+	python3 ../../../codesign/event_sim/test_q6_event_dag_v1.py
 
 candidate-check: host-check all
 

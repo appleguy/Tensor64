@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Write the committed Q6 build identity after a host build."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[3]
+PROBE = Path(__file__).resolve().parent
+OBJCOPY = Path("/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy")
+SOURCES = (
+    "benchmarks/n64/rsp_multipos_i4_probe/main_q6.c",
+    "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S",
+    "benchmarks/n64/rsp_multipos_i4_probe/rsp_scaled_i4_prod.S",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_contract.h",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_wire.h",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_writer.h",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_candidate_contract.json",
+    "benchmarks/n64/rsp_multipos_i4_probe/q6_expected_output_hashes.json",
+    "benchmarks/n64/rsp_multipos_i4_probe/Makefile.q6",
+    "benchmarks/n64/kernels/gemv_i4.c",
+    "benchmarks/n64/kernels/t64_kernels.h",
+    "benchmarks/n64/sc64aux.c",
+    "benchmarks/n64/sc64aux.h",
+    "benchmarks/n64/crash_recovery.c",
+    "benchmarks/n64/crash_recovery.h",
+)
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def rsp_section(elf: Path, section: str) -> dict:
+    with tempfile.TemporaryDirectory(dir="/Volumes/NVM/AI_Agent_Runtime/tmp") as scratch:
+        output = Path(scratch) / f"rsp-{section}.bin"
+        subprocess.run([str(OBJCOPY), "-O", "binary", "-j", f".{section}",
+                        str(elf), str(output)], check=True)
+        data = output.read_bytes()
+    return {"sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rom", type=Path, default=PROBE / "rsp_multipos_q6_candidate.z64")
+    parser.add_argument("--elf", type=Path, default=PROBE / "obj_q6/rsp_multipos_q6_candidate.elf")
+    parser.add_argument("--rsp-object", type=Path, default=PROBE / "obj_q6/rsp_multipos_q6.o")
+    parser.add_argument("--rsp-elf", type=Path, default=PROBE / "obj_q6/rsp_multipos_q6.elf")
+    parser.add_argument("--output", type=Path, default=PROBE / "q6_build_manifest.json")
+    args = parser.parse_args()
+
+    source_hashes = {name: sha(ROOT / name) for name in SOURCES}
+    rom = args.rom.resolve()
+    elf = args.elf.resolve()
+    rsp_object = args.rsp_object.resolve()
+    rsp_elf = args.rsp_elf.resolve()
+    rom_rel = "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_candidate.z64"
+    doc = {
+        "schema": "tensor64.q6-build-manifest.v1",
+        "candidate": "RSP 32x512 production-Q6 multi-position",
+        "rom": {"path": rom_rel, "sha256": sha(rom), "size_bytes": rom.stat().st_size},
+        "elf_sha256": sha(elf),
+        "rsp_object_sha256": sha(rsp_object),
+        "rsp_overlay": {
+            "elf_sha256": sha(rsp_elf),
+            "elf_size_bytes": rsp_elf.stat().st_size,
+            "text": rsp_section(rsp_elf, "text"),
+            "dmem": rsp_section(rsp_elf, "data"),
+        },
+        "source_sha256": source_hashes,
+        "build_command": "make -f Makefile.q6 candidate-check",
+        "note": "The repo-pinned verifier reopens this manifest and compares every listed source blob to the same committed tree.",
+    }
+    output = args.output
+    output.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {output}: ROM sha256={doc['rom']['sha256']} size={doc['rom']['size_bytes']}")
+
+
+if __name__ == "__main__":
+    main()

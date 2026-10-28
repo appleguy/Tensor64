@@ -1,0 +1,28 @@
+{
+  "schema": "tensor64.q6-output-hashes.v1",
+  "hash": "FNV-1a over canonical big-endian int32 output bytes",
+  "fixture_count": 4,
+  "schedules": {
+    "A": "fixture oracle digest",
+    "S": "must equal A for each fixture",
+    "N": "digest of an all-zero int32 output"
+  },
+  "by_m": {
+    "1": {
+      "fixtures": ["d7736755", "e2b71305", "16ed92cd", "ea1f7c45"],
+      "zero": "a7b537c5"
+    },
+    "2": {
+      "fixtures": ["4759f055", "55d86bf5", "cd0b2229", "0e030d01"],
+      "zero": "e6a1d1c5"
+    },
+    "4": {
+      "fixtures": ["0c4e1c09", "58663e6d", "8f7a5811", "273b61ed"],
+      "zero": "4d7705c5"
+    },
+    "8": {
+      "fixtures": ["ba66603d", "b3509d1d", "44cb5acd", "b02b0935"],
+      "zero": "1f116dc5"
+    }
+  }
+}

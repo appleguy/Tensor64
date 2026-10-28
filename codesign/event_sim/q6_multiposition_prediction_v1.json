@@ -1,0 +1,26 @@
+{
+  "schema": "tensor64.q6-tick-prediction.v1",
+  "candidate": "RSP 32x512 production-Q6 multi-position",
+  "status": "NOT_REGISTERABLE",
+  "registration_eligible": false,
+  "rom_sha256": "4ebae514581bd45a600e395cf96c4106eda99072797d51efb164d7e1cf882f32",
+  "build_manifest_path": "benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json",
+  "build_manifest_sha256": "733ac5b6a5eea696680daf5eada793dbd7ddb4b260b808cf78da35c8de728fca",
+  "event_plan_path": "codesign/event_sim/q6_multiposition_event_plan_v1.json",
+  "event_plan_sha256": "1f89f753f30d51a9838cc671b4ad023aa5aeb412d6f1e4c2762288c675f94e49",
+  "reason": "The available physical terms do not bound the exact eight-command Q6 schedule. Do not run this ROM until a source-bound event model has measured CPU/RSPQ submission and wait, DMA direction/size/address service and queue completion, and exact production-Q6 compute with disjoint held-out validation.",
+  "missing_cost_keys": [
+    "rspq.cpu_submit",
+    "rspq.dispatch",
+    "rspq.flush",
+    "rspq.wait",
+    "rspq.command_return",
+    "sp_dma.issue",
+    "sp_dma.service",
+    "sp_dma.complete",
+    "sp_dma.wait_idle",
+    "q6.compute_group",
+    "q6.zero_output"
+  ],
+  "predictions": {}
+}

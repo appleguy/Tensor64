@@ -76,22 +76,37 @@
       "raw_ticks_must_not_be_subtracted": true
     }
   },
+  "output_hash_contract": {
+    "path": "q6_expected_output_hashes.json",
+    "encoding": "FNV-1a over canonical big-endian int32 output bytes",
+    "A_S": "Each USB sample hash must match its fixture/M oracle digest; A and S hashes must also agree.",
+    "N": "Each sample must match the all-zero output digest for its M."
+  },
+  "mailbox": {
+    "format": "T64MBOX1 v2, 192-byte record, sequence 2",
+    "targets": ["0x08000000 SRAM", "0x13f00000 cart SDRAM"],
+    "checksum": "FNV-1a over bytes 0..187, independently recomputed for each target record",
+    "payload_tag": "Q6M1 in word 46; four M rows hold raw CP0 medians and aggregate A/S/N fixture digests.",
+    "guest_status": "Word 12 packs four success flags, the bounded 0..128 sample count, and an explicit failure code; word 13 preserves the v2 USB-status-unavailable sentinel. Word 6 retains the CP0 Count snapshot."
+  },
   "tick_preregistration": {
     "status": "NOT_REGISTERABLE",
-    "reason": "No valid Tick event prediction exists for this command/DMA schedule; this document is a schedule contract, not a SIM-TICK prediction.",
+    "event_plan": "codesign/event_sim/q6_multiposition_event_plan_v1.json",
+    "prediction": "codesign/event_sim/q6_multiposition_prediction_v1.json",
+    "reason": "No valid Tick event prediction exists for this command/DMA schedule; the event DAG is structural and deliberately has no invented durations.",
     "missing_primitives": [
-      "RSPQ command issue/dispatch cost and overlap between eight CPU submissions and RSP execution",
-      "SP-DMA service time by payload size for these weight, activation, metadata, and output transfers",
-      "DMA busy/full queue behavior and completion dependencies in the RSP event timeline",
-      "production Q6 RSP instruction/compute duration bound to the exact command path",
-      "CPU work and synchronization costs through rspq_flush/rspq_wait, including final output-drain completion"
+      "CPU RSPQ submission, command dispatch/return, flush/wait costs and CPU/RSP overlap for the eight-command stream",
+      "SP-DMA issue/service/completion by direction, exact payload size and runtime-bound address class",
+      "SP-DMA busy/full behavior and the two-output completion join",
+      "production Q6 group compute and N zero-output duration bound to the exact built command/overlay",
+      "address placement binding for PhysicalAddr buffer bases; the event DAG records exact symbolic offsets only"
     ],
     "bounded_route": [
-      "Add a Tick event primitive for SP-DMA with payload-size service calibration and busy/full queue semantics.",
-      "Add RSPQ submission/dispatch and wait events, retaining CPU submission overlap with the single RSP command stream.",
-      "Bind compute work to the built candidate command and model per-group dependencies for A, S, and N.",
-      "Calibrate on disjoint physical command, DMA-size, and compute fixtures; freeze fit/held-out evidence before prediction.",
-      "Emit and commit the resulting Tick execution receipt and frozen prediction before routing any slice-02 run."
+      "Fit command submission, dispatch, flush/wait and the N output-drain path at M=1/2/4/8.",
+      "Fit RDRAM-to-DMEM and DMEM-to-RDRAM service for each actual size and aligned address class, including busy/full completion behavior.",
+      "Fit exact production-Q6 compute with DMA separated or held constant and bind source, overlay, buffer addresses and CP0 boundaries.",
+      "Freeze disjoint fit and held-out fixture/M/schedule cells before the first acquisition; do not use the first A/S/N run to supply preregistration evidence.",
+      "Register a source-bound Tick execution receipt and falsifiable prediction before routing any slice-02 run."
     ]
   }
 }

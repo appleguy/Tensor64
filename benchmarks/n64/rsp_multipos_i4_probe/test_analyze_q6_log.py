@@ -66,7 +66,8 @@ class AnalyzeQ6LogTest(unittest.TestCase):
                 f"T64MPQ,SAMPLE,fixture={fixture},m={m},trial={trial},"
                 f"schedule={schedule},commands=8,ticks=123,errors=0,hash=0123abcd"
             )
-        lines.append("T64MPQ,DONE,ok=1")
+        lines.append("T64MPQ,DONE,ok=1,samples=128,mailbox=1")
+        lines.append("T64BENCH,SAVE_DMA_COMPLETE,DONE")
         return "\n".join(lines) + "\n"
 
     def test_standard_runner_receipt_binds_capture_and_stays_offline(self):
@@ -88,6 +89,21 @@ class AnalyzeQ6LogTest(unittest.TestCase):
     def test_rejects_legacy_diagnostic_without_successful_upload(self):
         self._write_run_json(upload=None)
         with self.assertRaisesRegex(ValueError, "does not confirm upload"):
+            analyze(self.capture, rom=self.rom, run_json=self.run_json)
+
+    def test_rejects_failed_or_aborted_runner_status_even_with_valid_guest_log(self):
+        for status in ("failed", "aborted", "timeout"):
+            with self.subTest(status=status):
+                self._write_run_json(status=status)
+                with self.assertRaisesRegex(ValueError, "status is not successful"):
+                    analyze(self.capture, rom=self.rom, run_json=self.run_json)
+
+    def test_requires_standard_save_dma_completion_marker(self):
+        self.capture.write_text(
+            self._capture_text().replace("T64BENCH,SAVE_DMA_COMPLETE,DONE\n", ""),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "one START and one successful DONE"):
             analyze(self.capture, rom=self.rom, run_json=self.run_json)
 
 

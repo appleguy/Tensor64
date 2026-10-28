@@ -12,6 +12,11 @@ assert doc["shape"]["commands_per_sample"] == 8
 assert "eight sequential" in doc["event_assumptions"]["commands"]
 assert "no intended DMA/compute overlap" in doc["event_assumptions"]["input_dma"]
 assert "t64-n64-runner" in doc["event_assumptions"]["direct_runner"]
+assert doc["mailbox"]["format"] == "T64MBOX1 v2, 192-byte record, sequence 2"
+assert doc["mailbox"]["targets"] == ["0x08000000 SRAM", "0x13f00000 cart SDRAM"]
+assert doc["output_hash_contract"]["path"] == "q6_expected_output_hashes.json"
+assert doc["tick_preregistration"]["status"] == "NOT_REGISTERABLE"
+assert "do not use the first A/S/N run" in doc["tick_preregistration"]["bounded_route"][3]
 
 for m in (1, 2, 4, 8):
     a = doc["schedules"]["A"]
