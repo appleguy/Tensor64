@@ -1,6 +1,10 @@
-# Lightning 16K CE-control freeze packet (draft)
+# Lightning 16K CE-control freeze packet (historical planning draft)
 
-Status: planning draft. The user resumed this packet-edit task only; this does not resume the broader training goal, freeze data, or authorize a run. No replay, cache, score, or training run was started. WRX owns GPU admission.
+Current selection and readiness state is in
+lightning16k_ce_control_owner_selection_v1.md. That packet supersedes this
+draft's stale tokenizer pin, leakage-hold wording, and before-freeze checklist.
+This file retains the original design history; it is not a frozen data/config
+package and authorizes no GPU run.
 
 ## Data candidate
 
