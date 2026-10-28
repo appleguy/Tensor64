@@ -6,8 +6,8 @@ stream the USB debug log to DIR/usb_log.txt with host timestamps -> stop at
 the done-prefix / ERROR / AUX_IDLE / timeout -> DIR/run_meta.json.
 Every invocation requires the committed stock Tick preregistration before the
 repository guard or SC64 session. Operator-run only; never run from a worker.
-
-Legacy captures use run_rdram_probe_legacy_diagnostic.py with an explicit scope.
+Existing diagnostic captures remain readable through their offline parsers;
+the legacy-diagnostic acquisition scope is disabled.
 """
 
 from __future__ import annotations
@@ -32,12 +32,10 @@ import sc64_live as live  # noqa: E402
 from sc64_lock import sc64_session  # noqa: E402
 
 PT = ZoneInfo("America/Los_Angeles")
-GENERIC_SCHEMA = "t64_rdram_probe_run_meta_v1"
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
 STOCK_ROM_MARKER = b"rom=t64_rdram_stock_probe_v2"
 STOCK_ROM_SIGNATURES = (STOCK_ROM_MARKER, b"t64_rdram_stock_probe_v2", b"T64RDRAMSTOCK,")
-GENERIC_BUILD_RECEIPT_SCHEMA = "t64_rdram_probe_build_receipt_v1"
 STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
 STOCK_TICK_STATUS = "frozen"
 STOCK_TICK_ENTRYPOINT = "codesign/event_sim/rdram_probe_tick.py"
@@ -511,39 +509,6 @@ def validate_stock_tick_preregistration(receipt: dict, receipt_path: Path) -> di
     }
 
 
-def validate_generic_build_registration(receipt: dict, rom: Path, rom_sha: str,
-                                        done_prefix: str, entrypoint_path: str,
-                                        entrypoint_sha: str, capture_runner_sha: str) -> None:
-    """Validate a separately scoped legacy diagnostic registration."""
-    rom_name = receipt.get("rom")
-    rom_size = receipt.get("rom_bytes")
-    if (not isinstance(rom_name, str) or not rom_name or
-            isinstance(rom_size, bool) or not isinstance(rom_size, int)):
-        raise StockPreflightError("generic build receipt must use a ROM path and integer byte count")
-    try:
-        registered_rom = Path(rom_name).expanduser().resolve()
-    except (OSError, TypeError, ValueError) as exc:
-        raise StockPreflightError(f"invalid generic build receipt ROM fields: {exc}") from exc
-    source_commit = receipt.get("source_commit_full")
-    if (receipt.get("schema") != GENERIC_BUILD_RECEIPT_SCHEMA or
-            receipt.get("diagnostic_scope") != "legacy-diagnostic" or
-            receipt.get("dirty_sources") is not False or
-            registered_rom != rom.resolve() or
-            receipt.get("rom_sha256") != rom_sha or
-            rom_size != rom.stat().st_size or
-            not done_prefix or "," not in done_prefix or
-            receipt.get("done_prefix") != done_prefix or
-            receipt.get("physical_runner_path") != entrypoint_path or
-            receipt.get("physical_runner_sha256") != entrypoint_sha or
-            receipt.get("capture_runner_path") != "scripts/run_rdram_probe_physical.py" or
-            receipt.get("capture_runner_sha256") != capture_runner_sha or
-            not _is_git_commit(source_commit)):
-        raise StockPreflightError("legacy diagnostic receipt does not match its scope, ROM, prefix, and runner")
-    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
-    if ancestor_rc:
-        raise StockPreflightError("generic build receipt source commit is not an ancestor of the current repository")
-
-
 def zhash(path: Path) -> str:
     cp = subprocess.run(["zhash", str(path)], check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return cp.stdout.split()[0]
@@ -702,7 +667,7 @@ def verify_ras_capture(path: Path) -> dict:
     }
 
 
-def _run_main(*, allow_legacy_diagnostic: bool = False) -> int:
+def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True)
     ap.add_argument("--expect-sha", required=True, help="expected ROM sha256 (from the build receipt)")
@@ -710,11 +675,17 @@ def _run_main(*, allow_legacy_diagnostic: bool = False) -> int:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--build-receipt", type=Path,
                     help="registered build_receipt.json; required for every physical run")
+    ap.add_argument("--scope", choices=("legacy-diagnostic",), help=argparse.SUPPRESS)
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
     ap.add_argument("--purpose", default="read-only RDRAM timing", help="lock-log description (R-P3 writes RAS)")
     args = ap.parse_args()
+    if args.scope == "legacy-diagnostic":
+        raise SystemExit(
+            "legacy-diagnostic physical acquisition is disabled; use the probe-specific offline parsers "
+            "for existing captures"
+        )
 
     rom = args.rom.resolve()
     digest = zhash(rom)
@@ -752,8 +723,6 @@ def _run_main(*, allow_legacy_diagnostic: bool = False) -> int:
             raise SystemExit("--build-receipt is required for the stock RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
-        runner_path = "scripts/run_rdram_probe_physical.py"
-        runner_entry_sha = runner_sha
         try:
             receipt_rom = Path(str(build_receipt.get("rom", ""))).resolve()
             receipt_rom_bytes = int(build_receipt.get("rom_bytes", -1))
@@ -774,47 +743,26 @@ def _run_main(*, allow_legacy_diagnostic: bool = False) -> int:
         if build_receipt.get("physical_runner_sha256") != runner_sha:
             raise SystemExit("build receipt physical runner SHA-256 does not match this runner")
     else:
-        if not allow_legacy_diagnostic:
-            raise SystemExit(
-                "this runner requires a Tick-registered stock build; use the separately scoped "
-                "legacy diagnostic tool for legacy captures"
-            )
-        if build_receipt_path is None or build_receipt is None:
-            raise SystemExit("--build-receipt is required for every legacy diagnostic run")
-        build_receipt_sha = zhash(build_receipt_path)
-        runner_sha = zhash(Path(__file__).resolve())
-        runner_path = "scripts/run_rdram_probe_legacy_diagnostic.py"
-        runner_entry_sha = zhash(ROOT / runner_path)
-        try:
-            validate_generic_build_registration(
-                build_receipt, rom, digest, args.done_prefix, runner_path, runner_entry_sha, runner_sha
-            )
-        except StockPreflightError as exc:
-            raise SystemExit(f"legacy diagnostic preflight failed: {exc}") from exc
+        raise SystemExit("this runner requires a stock build receipt with committed Tick preregistration")
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
 
-    # Both branches have a verified ROM identity before any repository guard.
+    # ROM identity and Tick registration are verified before any repository guard.
     live.guard()
 
-    meta: dict = {"schema": STOCK_SCHEMA if is_stock_probe else GENERIC_SCHEMA,
+    meta: dict = {"schema": STOCK_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "rom_bytes": rom.stat().st_size,
                   "done_prefix": args.done_prefix,
                   "candidate_source_commit": build_receipt["source_commit_full"],
                   "build_receipt_path": str(build_receipt_path),
                   "build_receipt_sha256": build_receipt_sha,
-                  "runner_path": runner_path, "runner_sha256": runner_entry_sha,
+                  "runner_path": "scripts/run_rdram_probe_physical.py", "runner_sha256": runner_sha,
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
-    if is_stock_probe:
-        meta.update(repo_commit=repo_commit(),
-                    tick_preregistration=tick_preregistration,
-                    uploaded=False, physical_run_performed=False)
-    else:
-        meta.update(evidence_class="LEGACY-DIAGNOSTIC", diagnostic_scope="legacy-diagnostic",
-                    capture_runner_path="scripts/run_rdram_probe_physical.py",
-                    capture_runner_sha256=runner_sha)
+    meta.update(repo_commit=repo_commit(),
+                tick_preregistration=tick_preregistration,
+                uploaded=False, physical_run_performed=False)
     t_start = time.monotonic()
     proc = None
     terminal = None
@@ -955,18 +903,6 @@ def _run_main(*, allow_legacy_diagnostic: bool = False) -> int:
             meta["teardown"] = "AUX reboot on sc64_session exit"
             save()
     return 0 if meta["status"] == "captured" else 1
-
-
-def main() -> int:
-    """Strict entry point: every run requires the committed stock Tick preregistration."""
-    return _run_main()
-
-
-def legacy_diagnostic_main(*, scope: str) -> int:
-    """Entry used only by the separately scoped legacy diagnostic command."""
-    if scope != "legacy-diagnostic":
-        raise SystemExit("legacy diagnostic entry requires scope=legacy-diagnostic")
-    return _run_main(allow_legacy_diagnostic=True)
 
 
 if __name__ == "__main__":

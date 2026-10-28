@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from contextlib import redirect_stderr
-from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
@@ -22,7 +20,6 @@ sys.path.insert(0, str(HERE))
 
 import gen_cases  # noqa: E402
 import run_rdram_probe_physical as runner  # noqa: E402
-import run_rdram_probe_legacy_diagnostic as legacy_runner  # noqa: E402
 
 
 def sha256(path: Path) -> str:
@@ -215,7 +212,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "run_rdram_probe_physical.py", "--rom", str(rom), "--expect-sha", sha256(rom),
                         "--done-prefix", "CUSTOM,DONE", "--output", str(output),
                     ]):
-                with self.assertRaisesRegex(SystemExit, "requires a Tick-registered stock build"):
+                with self.assertRaisesRegex(SystemExit, "requires a stock build receipt with committed Tick"):
                     runner.main()
             self.assertFalse(output.exists())
 
@@ -266,25 +263,16 @@ class StockRunnerPreflightTests(unittest.TestCase):
                     runner.main()
             self.assertFalse(output.exists())
 
-    def _legacy_receipt(self, directory: Path, rom: Path,
-                        done_prefix: str = "GENERIC,DONE") -> Path:
+    def _generic_receipt(self, directory: Path, rom: Path, done_prefix: str) -> Path:
         receipt_path = directory / "build_receipt.json"
-        source_commit = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-        ).strip()
         receipt_path.write_text(json.dumps({
-            "schema": runner.GENERIC_BUILD_RECEIPT_SCHEMA,
+            "schema": "t64_rdram_probe_build_receipt_v1",
             "diagnostic_scope": "legacy-diagnostic",
             "dirty_sources": False,
             "rom": str(rom.resolve()),
             "rom_sha256": sha256(rom),
             "rom_bytes": rom.stat().st_size,
             "done_prefix": done_prefix,
-            "physical_runner_path": "scripts/run_rdram_probe_legacy_diagnostic.py",
-            "physical_runner_sha256": sha256(Path(legacy_runner.__file__)),
-            "capture_runner_path": "scripts/run_rdram_probe_physical.py",
-            "capture_runner_sha256": sha256(Path(runner.__file__)),
-            "source_commit_full": source_commit,
         }, sort_keys=True), encoding="utf-8")
         return receipt_path
 
@@ -293,7 +281,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
             directory = Path(tmp)
             rom = directory / "markerless-stock-like.z64"
             rom.write_bytes(b"host-only markerless fixture T64RDRAMSTOCK,START")
-            receipt_path = self._legacy_receipt(directory, rom, "CUSTOM,DONE")
+            receipt_path = self._generic_receipt(directory, rom, "CUSTOM,DONE")
             with patch.object(runner, "zhash", side_effect=sha256), \
                     patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
                     patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
@@ -304,31 +292,13 @@ class StockRunnerPreflightTests(unittest.TestCase):
                     ]):
                 with self.assertRaisesRegex(SystemExit, "canonical T64RDRAMSTOCK,DONE"):
                     runner.main()
-
-    def test_legacy_tool_also_rejects_stock_signature_with_generic_receipt(self):
-        with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
-            directory = Path(tmp)
-            rom = directory / "markerless-stock-like.z64"
-            rom.write_bytes(b"host-only markerless fixture T64RDRAMSTOCK,START")
-            receipt_path = self._legacy_receipt(directory, rom, "CUSTOM,DONE")
-            with patch.object(runner, "zhash", side_effect=sha256), \
-                    patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
-                    patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
-                    patch.object(sys, "argv", [
-                        "run_rdram_probe_legacy_diagnostic.py", "--scope", "legacy-diagnostic",
-                        "--rom", str(rom), "--expect-sha", sha256(rom),
-                        "--done-prefix", "CUSTOM,DONE", "--output", str(directory / "capture"),
-                        "--build-receipt", str(receipt_path),
-                    ]):
-                with self.assertRaisesRegex(SystemExit, "canonical T64RDRAMSTOCK,DONE"):
-                    legacy_runner.main()
 
     def test_generic_receipt_without_stock_marker_still_needs_tick_for_physical_runner(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
             directory = Path(tmp)
             rom = directory / "generic-markerless.z64"
             rom.write_bytes(b"host-only generic fixture without stock identity")
-            receipt_path = self._legacy_receipt(directory, rom, "CUSTOM,DONE")
+            receipt_path = self._generic_receipt(directory, rom, "CUSTOM,DONE")
             with patch.object(runner, "zhash", side_effect=sha256), \
                     patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
                     patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
@@ -337,37 +307,28 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "--done-prefix", "CUSTOM,DONE", "--output", str(directory / "capture"),
                         "--build-receipt", str(receipt_path),
                     ]):
-                with self.assertRaisesRegex(SystemExit, "requires a Tick-registered stock build"):
+                with self.assertRaisesRegex(SystemExit, "requires a stock build receipt with committed Tick"):
                     runner.main()
 
-    def test_legacy_diagnostic_requires_explicit_scope(self):
-        with patch.object(sys, "argv", ["run_rdram_probe_legacy_diagnostic.py"]), \
-                redirect_stderr(StringIO()):
-            with self.assertRaises(SystemExit) as raised:
-                legacy_runner.main()
-            self.assertEqual(raised.exception.code, 2)
-
-    def test_generic_legacy_capture_uses_separate_scoped_tool(self):
+    def test_legacy_diagnostic_scope_with_generic_receipt_fails_before_guard_or_session(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
             directory = Path(tmp)
-            rom = directory / "generic.z64"
+            rom = directory / "generic-markerless.z64"
             rom.write_bytes(b"host-only generic fixture")
-            receipt_path = self._legacy_receipt(directory, rom)
-            stop_before_console = RuntimeError("mocked SC64 session")
-            with patch.object(runner, "zhash", side_effect=sha256), \
-                    patch.object(runner.live, "guard") as guard, \
-                    patch.object(runner, "deployer_version", return_value="test"), \
-                    patch.object(runner, "sc64_session", side_effect=stop_before_console) as session, \
+            receipt_path = self._generic_receipt(directory, rom, "CUSTOM,DONE")
+            with patch.object(runner, "zhash", side_effect=sha256) as hash_file, \
+                    patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
+                    patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
                     patch.object(sys, "argv", [
-                        "run_rdram_probe_legacy_diagnostic.py", "--scope", "legacy-diagnostic",
+                        "run_rdram_probe_physical.py", "--scope", "legacy-diagnostic",
                         "--rom", str(rom), "--expect-sha", sha256(rom),
-                        "--done-prefix", "GENERIC,DONE", "--output", str(directory / "capture"),
+                        "--done-prefix", "CUSTOM,DONE", "--output", str(directory / "capture"),
                         "--build-receipt", str(receipt_path),
                     ]):
-                with self.assertRaisesRegex(RuntimeError, "mocked SC64 session"):
-                    legacy_runner.main()
-            guard.assert_called_once()
-            session.assert_called_once()
+                with self.assertRaisesRegex(SystemExit, "legacy-diagnostic physical acquisition is disabled"):
+                    runner.main()
+            hash_file.assert_not_called()
+            self.assertFalse((directory / "capture").exists())
 
 
 if __name__ == "__main__":
