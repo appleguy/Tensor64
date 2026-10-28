@@ -1,13 +1,13 @@
 ---
 slice: OPR.99.0.3.2
-candidate_sha: e45cab5b24f4c6a68de093b7dba0509cfec0fed9
+candidate_sha: 480256f6c6bf395a492ef1f21f10be5ae44a9039
 artifact_type: qa
 verdict: PASS
-money_evidence: No spend; analytic cost model from existing cited inputs only.
+money_evidence: No spend; policy clarification only.
 evidences:
   - "1"
-self_check: "I inspected the corrected cost-model note: it distinguishes the
-  byte-only K>=M line from the diagnostic compute-screen boundary, identifies
-  the cross-scenario traffic/memory basis, and retains the strict no-fit result
-  without claiming Tick performance."
+self_check: "I inspected the cost-model note: it prices only non-resident
+  dense-weight schedules under the project policy, allows resident
+  buffers/components within them, preserves the reviewed M/K and RDRAM analysis,
+  and claims no end-to-end performance result."
 ---
