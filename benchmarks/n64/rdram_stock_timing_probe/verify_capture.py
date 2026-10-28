@@ -1,0 +1,470 @@
+#!/usr/bin/env python3
+"""Strictly verify and summarize one stock-timing probe capture.
+
+The verifier checks build provenance, exact case order, raw Count arithmetic,
+checksums, DMA status, memory map, VI blanking, and read-only register invariance.
+Prediction misses remain valid measurements and are reported separately.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import statistics
+import sys
+import zlib
+from pathlib import Path
+
+TOKEN = "T64RDRAMSTOCK,"
+COUNT_HZ = 46_875_000
+MIB = 1024 * 1024
+SLICE_BYTES = 2 * MIB
+CPU_BYTES = 64 * 1024
+SP_BYTES = 256 * 1024
+PI_BYTES = 256 * 1024
+PI_ASSET_BYTES = 327680
+SP_XFER_BYTES = 1024
+REG_NAMES = ("mode", "ref_interval", "ras_interval", "addr_select", "manuf", "ref_row")
+RI_STABLE = ("mode", "config", "select", "refresh", "latency")
+RI_ERRORS = ("rerror", "werror")
+FAMILY_IDS = {
+    "loop_control": 0,
+    "row_hit": 1,
+    "row_miss": 2,
+    "cached_fill": 3,
+    "uncached_seq_read": 4,
+    "uncached_seq_write": 5,
+    "pi_to_rdram": 6,
+    "sp_rdram_to_dmem": 7,
+    "sp_dmem_to_rdram": 8,
+}
+
+
+class VerifyError(ValueError):
+    pass
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def fields(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for part in text.split(","):
+        if "=" in part:
+            key, _, value = part.partition("=")
+            out[key] = value
+    return out
+
+
+def parse_series(value: str, count: int, what: str, base: int = 10) -> list[int]:
+    parts = value.split(":")
+    if len(parts) != count:
+        raise VerifyError(f"{what}: expected {count} values, got {len(parts)}")
+    try:
+        return [int(part, base) for part in parts]
+    except ValueError as exc:
+        raise VerifyError(f"{what}: invalid integer series") from exc
+
+
+def payload(size: int) -> bytes:
+    out = bytearray()
+    counter = 0
+    while len(out) < size:
+        out.extend(hashlib.sha256(b"Tensor64-PI-benchmark-v1" + counter.to_bytes(8, "big")).digest())
+        counter += 1
+    return bytes(out[:size])
+
+
+def word_pattern(slice_index: int, word: int) -> int:
+    return (0x13570000 ^ (slice_index * 0x01010101) ^ (word * 0x9E3779B9)) & 0xFFFFFFFF
+
+
+def write_pattern(slice_index: int, word: int) -> int:
+    return (0xA5000000 ^ (slice_index * 0x00010001) ^ word) & 0xFFFFFFFF
+
+
+def sp_dmem_pattern(word: int) -> int:
+    return (0xC64A5000 ^ (word * 0x01010101)) & 0xFFFFFFFF
+
+
+def crc_words(words: list[int]) -> int:
+    return zlib.crc32(b"".join(word.to_bytes(4, "big") for word in words)) & 0xFFFFFFFF
+
+
+def expected_digest(case: dict, pi_window: bytes) -> int:
+    family = case["family"]
+    operations = case["operations"]
+    if family == "loop_control":
+        a = 0x10203040
+        b = 0x10203040 ^ (16 * 0x01010101)
+        return ((operations + 1) // 2 * a + operations // 2 * b) & 0xFFFFFFFF
+    if family in ("row_hit", "row_miss"):
+        s = case["slice"]
+        cpu_base = s * SLICE_BYTES + 0x80000
+        a = word_pattern(s, (case["address"] - cpu_base) // 4)
+        b = word_pattern(s, (case["aux"] - cpu_base) // 4)
+        return ((operations + 1) // 2 * a + operations // 2 * b) & 0xFFFFFFFF
+    if family == "cached_fill":
+        return sum(word_pattern(case["slice"], i * 4) for i in range(operations)) & 0xFFFFFFFF
+    if family == "uncached_seq_read":
+        return sum(word_pattern(case["slice"], i) for i in range(operations)) & 0xFFFFFFFF
+    if family == "uncached_seq_write":
+        return crc_words([write_pattern(case["slice"], i) for i in range(operations)])
+    if family == "pi_to_rdram":
+        return zlib.crc32(pi_window) & 0xFFFFFFFF
+    if family == "sp_rdram_to_dmem":
+        return crc_words([word_pattern(case["slice"] + 11, i) for i in range(SP_BYTES // 4)])
+    if family == "sp_dmem_to_rdram":
+        return crc_words([sp_dmem_pattern(i % (SP_XFER_BYTES // 4)) for i in range(SP_BYTES // 4)])
+    raise VerifyError(f"unknown family {family!r}")
+
+
+def prediction_metric(case: dict, raw_ticks: list[int], loop_ticks_per_op: float) -> float:
+    per_op = statistics.median(raw_ticks) / case["operations"]
+    if case["family"] in ("row_hit", "row_miss"):
+        return per_op - loop_ticks_per_op
+    return per_op
+
+
+def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
+           evidence_class: str) -> dict:
+    reps = int(case_list["reps"])
+    cases = case_list["cases"]
+    slices = case_list["slices"]
+    records: list[tuple[str, str, str]] = []
+    for line in log_text.splitlines():
+        at = line.find(TOKEN)
+        if at < 0:
+            continue
+        raw = line[at:].rstrip("\r\n")
+        body = raw[len(TOKEN):]
+        kind, _, rest = body.partition(",")
+        records.append((kind, rest, raw + "\n"))
+    if not records or records[0][0] != "START":
+        raise VerifyError("first probe record must be T64RDRAMSTOCK,START")
+    kinds = [r[0] for r in records]
+    if kinds[:2] != ["START", "META"]:
+        raise VerifyError("START and META must be the first two probe records")
+    for kind, expected_count in {
+        "START": 1, "META": 1, "MAP": 4, "ADDR": 19, "REG": 8,
+        "RI": 2, "DOM1": 2, "VI": 2, "PI_ASSET": 1,
+        "ORDER": (len(cases) + 4) // 5, "VICHECK": len(cases),
+        "CASE": len(cases), "DONE": 1,
+    }.items():
+        if kinds.count(kind) != expected_count:
+            raise VerifyError(f"expected {expected_count} {kind} records, got {kinds.count(kind)}")
+    known = {"START", "META", "MAP", "ADDR", "REG", "RI", "DOM1", "VI", "PI_ASSET",
+             "ORDER", "VICHECK", "CASE", "DONE", "AUX_IDLE", "ERROR"}
+    unknown = sorted(set(kinds) - known)
+    if unknown:
+        raise VerifyError("unknown record kinds: " + ", ".join(unknown))
+    if "ERROR" in kinds:
+        raise VerifyError("capture contains ERROR record(s)")
+    done_at = kinds.index("DONE")
+    if any(kind != "AUX_IDLE" for kind in kinds[done_at + 1:]):
+        raise VerifyError("non-AUX record appears after DONE")
+
+    meta = fields(next(r[1] for r in records if r[0] == "META"))
+    if meta.get("schema") != "t64_rdram_stock_timing_v1":
+        raise VerifyError("unsupported probe schema")
+    if meta.get("build_id") != receipt.get("build_id"):
+        raise VerifyError("META build_id differs from build receipt")
+    if int(meta.get("count_hz", "0")) != COUNT_HZ:
+        raise VerifyError("Count frequency declaration mismatch")
+    if int(meta.get("reps", "0")) != reps or int(meta.get("cases", "0")) != len(cases):
+        raise VerifyError("META repetition/case count mismatch")
+    if int(meta.get("memory_size", "0")) != 8 * MIB or meta.get("expanded") != "1":
+        raise VerifyError("capture is not from an 8 MiB Expansion Pak system")
+    if meta.get("usb_log") != "1":
+        raise VerifyError("ROM did not confirm USB log initialization")
+    if int(meta.get("seed", "0"), 0) != case_list["seed"]:
+        raise VerifyError("case shuffle seed mismatch")
+
+    build_id = receipt.get("build_id")
+    if not build_id or not receipt.get("rom_sha256"):
+        raise VerifyError("build receipt is missing build identity or ROM hash")
+    if receipt.get("case_list_sha256") != hashlib.sha256(
+            json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+        raise VerifyError("receipt case-list digest mismatch")
+    if receipt.get("prediction_sha256") != prediction.get("sha256"):
+        raise VerifyError("receipt prediction digest mismatch")
+
+    map_records = [fields(rest) for kind, rest, _ in records if kind == "MAP"]
+    for i, (entry, actual) in enumerate(zip(slices, map_records, strict=True)):
+        if (int(actual["slice"]) != i or int(actual["base"], 16) != entry["base"] or
+                int(actual["bytes"]) != entry["bytes"] or int(actual["selector"]) != entry["selector"] or
+                int(actual["chip"]) != 2 * i or int(actual["id"]) != entry["device_id"]):
+            raise VerifyError(f"slice {i} map differs from the build contract")
+
+    addr_records = {f["name"]: f for kind, rest, _ in records if kind == "ADDR" for f in [fields(rest)]}
+    heap = int(addr_records["heap_end"]["phys"], 16)
+    stack = int(addr_records["stack"]["phys"], 16)
+    if heap >= 0x80000 or not (0x7E0000 <= stack < 0x800000):
+        raise VerifyError("runtime boundary overlaps one or more probe windows")
+    expected_addrs: dict[str, tuple[int, int]] = {}
+    for s in range(4):
+        base = s * SLICE_BYTES
+        expected_addrs.update({
+            f"cpu_s{s}": (base + 0x80000, CPU_BYTES),
+            f"write_s{s}": (base + 0x90000, CPU_BYTES),
+            f"sp_s{s}": (base + 0xA0000, SP_BYTES),
+            f"pi_s{s}": (base + 0x100000, PI_BYTES),
+        })
+    for name, (phys, size) in expected_addrs.items():
+        got = addr_records.get(name)
+        if not got or (int(got["phys"], 16), int(got["bytes"])) != (phys, size):
+            raise VerifyError(f"address record mismatch for {name}")
+
+    reg_by_key = {}
+    for kind, rest, _ in records:
+        if kind != "REG":
+            continue
+        f = fields(rest)
+        key = (f["snapshot"], int(f["slice"]))
+        if key in reg_by_key:
+            raise VerifyError(f"duplicate RDRAM register snapshot {key}")
+        reg_by_key[key] = f
+    for s, entry in enumerate(slices):
+        boot = reg_by_key[("boot", s)]
+        end = reg_by_key[("end", s)]
+        for f in (boot, end):
+            if int(f["selector"]) != entry["selector"] or int(f["chip"]) != 2 * s or int(f["id"]) != entry["device_id"]:
+                raise VerifyError(f"slice {s} register header disagrees with the address map")
+        for name in REG_NAMES:
+            if boot[name] != end[name]:
+                raise VerifyError(f"RDRAM timing register changed: slice {s} {name}")
+
+    ri = {fields(rest)["snapshot"]: fields(rest) for kind, rest, _ in records if kind == "RI"}
+    for name in RI_STABLE:
+        if ri["boot"][name] != ri["end"][name]:
+            raise VerifyError(f"RI timing register changed: {name}")
+    for name in RI_ERRORS:
+        if ri["boot"][name] != ri["end"][name]:
+            raise VerifyError(f"RI error status changed: {name}")
+    dom1 = {fields(rest)["snapshot"]: fields(rest) for kind, rest, _ in records if kind == "DOM1"}
+    if any(dom1["boot"][name] != dom1["end"][name] for name in ("lat", "pwd", "pgs", "rls")):
+        raise VerifyError("PI DOM1 timing tuple changed during probe")
+    pi_tuple = tuple(int(dom1["boot"][k]) for k in ("lat", "pwd", "pgs", "rls"))
+    pi_in_domain = pi_tuple == (5, 5, 15, 1)
+
+    vi = [fields(rest) for kind, rest, _ in records if kind == "VI"]
+    if {f["snapshot"] for f in vi} != {"boot", "end"}:
+        raise VerifyError("VI snapshot labels are not exactly boot and end")
+    if any(int(f["control"], 16) != 0 for f in vi):
+        raise VerifyError("VI control was not zero at the boot/end checks")
+    vichecks = [fields(rest) for kind, rest, _ in records if kind == "VICHECK"]
+    if len(vichecks) != len(cases) or any(int(f["control"], 16) != 0 for f in vichecks):
+        raise VerifyError("at least one timed case did not confirm VI off")
+    if [f["case"] for f in vichecks] != [c["name"] for c in cases]:
+        raise VerifyError("VI checks do not correspond one-to-one with execution order")
+
+    pi_asset = fields(next(rest for kind, rest, _ in records if kind == "PI_ASSET"))
+    source = int(pi_asset["source_phys"], 16)
+    asset_base = int(pi_asset["asset_phys"], 16)
+    offset = int(pi_asset["offset"])
+    if int(pi_asset["bytes"]) != PI_BYTES or int(pi_asset["transfer_bytes"]) != PI_BYTES:
+        raise VerifyError("PI payload length differs from the fixed 256 KiB contract")
+    if int(pi_asset["asset_size"]) != PI_ASSET_BYTES or source != asset_base + offset:
+        raise VerifyError("PI source address or asset size is invalid")
+    if offset != ((0x10000 - (asset_base & 0xFFFF)) & 0xFFFF) or offset + PI_BYTES > PI_ASSET_BYTES:
+        raise VerifyError("PI source is not the deterministic aligned asset window")
+    pi_window = payload(PI_ASSET_BYTES)[offset:offset + PI_BYTES]
+    pi_crc = zlib.crc32(pi_window) & 0xFFFFFFFF
+    if int(pi_asset["ref_crc32"], 16) != pi_crc:
+        raise VerifyError("PI asset reference checksum differs from deterministic host payload")
+    pi_addr = addr_records.get("pi_source")
+    if not pi_addr or int(pi_addr["phys"], 16) != source or int(pi_addr["asset_base"], 16) != asset_base:
+        raise VerifyError("PI source ADDR record differs from PI_ASSET record")
+
+    order: list[str] = []
+    for kind, rest, _ in records:
+        if kind == "ORDER":
+            f = fields(rest)
+            if int(f["start"]) != len(order):
+                raise VerifyError("ORDER records are not contiguous")
+            order.extend(f["names"].split(":"))
+    expected_order = [c["name"] for c in cases]
+    if order != expected_order:
+        raise VerifyError("recorded case order differs from generated case list")
+
+    cases_seen: dict[str, dict] = {}
+    case_order: list[str] = []
+    for kind, rest, _ in records:
+        if kind != "CASE":
+            continue
+        f = fields(rest)
+        name = f.get("name", "")
+        if name in cases_seen:
+            raise VerifyError(f"duplicate case record {name}")
+        cases_seen[name] = f
+        case_order.append(name)
+    if set(cases_seen) != {c["name"] for c in cases}:
+        raise VerifyError("capture case set does not exactly match the case list")
+    if case_order != [c["name"] for c in cases]:
+        raise VerifyError("CASE records are not emitted in the declared execution order")
+
+    loop_case = next(c for c in cases if c["family"] == "loop_control")
+    loop_raw = parse_series(cases_seen[loop_case["name"]]["ticks"], reps, "loop ticks")
+    loop_ticks_per_op = statistics.median(loop_raw) / loop_case["operations"]
+    summary_cases: dict[str, dict] = {}
+    for case in cases:
+        f = cases_seen[case["name"]]
+        expected_properties = {
+            "family": FAMILY_IDS[case["family"]],
+            "slice": case["slice"],
+            "selector": case["selector"],
+            "address": case["address"],
+            "aux": case["aux"],
+            "operations": case["operations"],
+            "bytes": case["bytes"],
+            "transfer_bytes": case["transfer_bytes"],
+        }
+        for key, expected in expected_properties.items():
+            actual = int(f[key], 16) if key in ("address", "aux") else int(f[key])
+            if actual != expected:
+                raise VerifyError(f"{case['name']}: {key} mismatch")
+        starts = parse_series(f["start"], reps, f"{case['name']} start")
+        ends = parse_series(f["end"], reps, f"{case['name']} end")
+        ticks = parse_series(f["ticks"], reps, f"{case['name']} ticks")
+        checksums = parse_series(f["checksum"], reps, f"{case['name']} checksum", 16)
+        statuses = parse_series(f["status"], reps, f"{case['name']} status")
+        deltas = [((end - start) & 0xFFFFFFFF) for start, end in zip(starts, ends, strict=True)]
+        if deltas != ticks or any(tick == 0 for tick in ticks):
+            raise VerifyError(f"{case['name']}: raw Count start/end/delta mismatch")
+        if any(status != 1 for status in statuses):
+            raise VerifyError(f"{case['name']}: DMA or data status is not passed in every repetition")
+        want = expected_digest(case, pi_window)
+        if any(checksum != want for checksum in checksums):
+            raise VerifyError(f"{case['name']}: output checksum differs from deterministic input/output")
+        raw_median = statistics.median(ticks)
+        per_operation = [tick / case["operations"] for tick in ticks]
+        bytes_per_tick = [case["bytes"] / tick for tick in ticks]
+        summary_cases[case["name"]] = {
+            "family": case["family"],
+            "slice": case["slice"],
+            "selector": case["selector"],
+            "operations": case["operations"],
+            "bytes_per_window": case["bytes"],
+            "transfer_bytes": case["transfer_bytes"],
+            "raw_start_count": starts,
+            "raw_end_count": ends,
+            "raw_delta_count": ticks,
+            "checksums_hex": [f"{value:08x}" for value in checksums],
+            "status": statuses,
+            "median_window_ticks": raw_median,
+            "median_ticks_per_operation": statistics.median(per_operation),
+            "median_bytes_per_tick": statistics.median(bytes_per_tick),
+            "nominal_MBps_uncalibrated": case["bytes"] * COUNT_HZ / raw_median / 1_000_000,
+        }
+
+    prediction_checks = []
+    values_by_family: dict[str, list[float]] = {}
+    contracts = {c["family"]: c for c in prediction["case_contract"]}
+    for case in cases:
+        family = case["family"]
+        if family == "loop_control":
+            continue
+        raw = parse_series(cases_seen[case["name"]]["ticks"], reps, f"{case['name']} ticks")
+        value = prediction_metric(case, raw, loop_ticks_per_op)
+        contract = contracts[family]
+        if family == "pi_to_rdram" and not pi_in_domain:
+            outcome = "out_of_domain"
+        else:
+            outcome = "in_bounds" if contract["low"] <= value <= contract["high"] else "outside_frozen_band"
+        prediction_checks.append({"case": case["name"], "family": family, "metric": contract["metric"],
+                                  "observed": value, "low": contract["low"], "high": contract["high"],
+                                  "outcome": outcome})
+        if family in prediction["cross_slice_ratio_bounds"]["families"] and (family != "pi_to_rdram" or pi_in_domain):
+            values_by_family.setdefault(family, []).append(value)
+    ratio_bounds = prediction["cross_slice_ratio_bounds"]
+    cross_slice = {}
+    for family, values in values_by_family.items():
+        ratio = max(values) / min(values) if min(values) > 0 else None
+        cross_slice[family] = {"max_over_min": ratio, "low": ratio_bounds["low"], "high": ratio_bounds["high"],
+                               "outcome": "not_computable" if ratio is None else
+                               ("in_bounds" if ratio_bounds["low"] <= ratio <= ratio_bounds["high"] else "outside_frozen_band")}
+
+    done = fields(next(rest for kind, rest, _ in records if kind == "DONE"))
+    if done.get("status") != "passed" or int(done.get("cases", "-1")) != len(cases):
+        raise VerifyError("DONE status/case count does not report a complete pass")
+    for key in ("rdram_regs_same", "ri_timing_same", "ri_errors_same", "dom1_same", "vi_off"):
+        if done.get(key) != "1":
+            raise VerifyError(f"DONE reports failed invariant: {key}")
+    computed_crc = 0
+    for kind, _, full_line in records:
+        if kind not in ("START", "META", "DONE", "AUX_IDLE"):
+            computed_crc = zlib.crc32(full_line.encode(), computed_crc)
+    if int(done["crc32"], 16) != computed_crc:
+        raise VerifyError(f"DONE CRC {done['crc32']} does not match capture {computed_crc:08x}")
+
+    return {
+        "schema": "t64_rdram_stock_timing_summary_v1",
+        "evidence_class": evidence_class,
+        "build_id": build_id,
+        "rom_sha256": receipt["rom_sha256"],
+        "case_list_sha256": receipt["case_list_sha256"],
+        "prediction_sha256": receipt["prediction_sha256"],
+        "meta": meta,
+        "slice_map": map_records,
+        "rdram_registers": [fields(rest) for kind, rest, _ in records if kind == "REG"],
+        "ri_registers": list(ri.values()),
+        "pi_dom1_boot": {key: dom1["boot"][key] for key in ("lat", "pwd", "pgs", "rls")},
+        "pi_prediction_domain": "in_domain" if pi_in_domain else "out_of_domain",
+        "sim_tick": prediction["sim_tick"],
+        "prediction_checks": prediction_checks,
+        "cross_slice_prediction_checks": cross_slice,
+        "cases": summary_cases,
+        "capture_crc32": f"{computed_crc:08x}",
+        "count_hz_calibration": "nominal only; raw CP0 Count is authoritative",
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--capture", required=True, type=Path)
+    ap.add_argument("--build-dir", required=True, type=Path)
+    ap.add_argument("--prediction", required=True, type=Path)
+    ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--evidence-class", required=True, choices=("MEASURED-PHYS", "SYNTHETIC"))
+    args = ap.parse_args()
+    try:
+        receipt = json.loads((args.build_dir / "build_receipt.json").read_text(encoding="utf-8"))
+        case_list = json.loads((args.build_dir / "case_list.json").read_text(encoding="utf-8"))
+        prediction_doc = json.loads(args.prediction.read_text(encoding="utf-8"))
+        prediction_doc["sha256"] = sha256(args.prediction)
+        if receipt.get("schema") != "t64_rdram_stock_build_receipt_v1":
+            raise VerifyError("unsupported build receipt schema")
+        if receipt.get("dirty_sources"):
+            raise VerifyError("physical capture verification requires a clean committed build")
+        rom_path = Path(receipt["rom"])
+        if not rom_path.is_absolute():
+            rom_path = args.build_dir / rom_path
+        if not rom_path.is_file() or sha256(rom_path) != receipt.get("rom_sha256"):
+            raise VerifyError("build receipt ROM path/hash does not verify")
+        pi_path = args.build_dir / "stock_pi.bin"
+        if (not pi_path.is_file() or sha256(pi_path) != receipt.get("pi_asset_sha256") or
+                pi_path.read_bytes() != payload(PI_ASSET_BYTES)):
+            raise VerifyError("build receipt PI payload path/hash/content does not verify")
+        if receipt.get("case_list_sha256") != hashlib.sha256(
+                json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+            raise VerifyError("build receipt does not match case_list.json")
+        if receipt.get("prediction_sha256") != prediction_doc["sha256"]:
+            raise VerifyError("build receipt does not match frozen prediction file")
+        result = verify(args.capture.read_text(encoding="utf-8", errors="replace"), receipt, case_list,
+                        prediction_doc, args.evidence_class)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(json.dumps({"status": "verified", "evidence_class": result["evidence_class"],
+                          "case_count": len(result["cases"]), "capture_crc32": result["capture_crc32"],
+                          "pi_prediction_domain": result["pi_prediction_domain"],
+                          "summary": str(args.output)}, indent=2))
+        return 0
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"verification failed: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
