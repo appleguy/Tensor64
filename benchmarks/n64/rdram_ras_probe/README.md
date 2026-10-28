@@ -1,9 +1,11 @@
 # RDRAM RAS probe
 
-The write-enabled image is compile-restricted to the first Pak RAS rung:
-1/7/10/4 → 1/2/10/4, changing only the sense field through selector 4.
-Selectors 4 and 6 are treated as one Pak timing domain. Selector 0 remains the
-recovery island at boot timing.
+The write-enabled image is compile-restricted to the next Pak RAS rung. It first
+stages the already passing sense value, 1/7/10/4 → 1/2/10/4, then changes only
+implicit restore, 1/2/10/4 → 1/2/2/4, through selector 4. Selectors 4 and 6
+are treated as one Pak timing domain. Selector 0 remains the recovery island at
+boot timing. The guest restores boot timing and checks both Pak selectors
+before it reports completion.
 
 Build the committed candidate from the repository root:
 
@@ -16,11 +18,14 @@ it never opens an SC64 session. The receipt rejects dirty or uncommitted build
 sources, binds the image and runner hashes, and checks linked code, stack and
 buffers against the chip-0 island.
 
-The lead dispatches the physical run using the generated run_command.txt.
-The runner validates the dedicated receipt and canonical T64RAS,DONE
-identity before live.guard() and sc64_session(). It does not require Tick
-preregistration. The strict capture verifier runs after acquisition and stores
-its result beside the raw capture. ROMs and captures remain outside Git.
+The lead dispatches the physical run using the generated run_command.txt. The
+runner validates the dedicated receipt and canonical T64RAS,DONE identity
+before live.guard() and sc64_session(). Before starting the byte-mode listener,
+it creates usb_raw.bin exclusively and fsyncs a runner UUID marker. Child bytes
+are preserved unchanged there; usb_log.txt is a separate timestamped display
+log. The strict verifier binds the raw capture hash, size and UUID to run_meta,
+then checks the guest records directly from the raw bytes. ROMs and captures
+remain outside Git.
 
 Each measurement emits raw CP0 Count windows and summaries for uncached row
 hit/miss, cached fills, PI DMA, SP DMA and concurrent PI+SP DMA. The full

@@ -21,6 +21,7 @@ import run_rdram_probe_physical as runner  # noqa: E402
 
 BOOT_FIELDS = [1, 7, 10, 4]
 CANDIDATE_FIELDS = [1, 2, 10, 4]
+IREST_CANDIDATE_FIELDS = [1, 2, 2, 4]
 BOOT_RAS = "040a1c10"
 CANDIDATE_RAS = "040a0810"
 METRICS = {
@@ -39,7 +40,9 @@ def sha256(path: Path) -> str:
 
 
 def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
-                      candidate_write: bool = True, wrong_timing_summary: bool = False) -> None:
+                      candidate_write: bool = True, wrong_timing_summary: bool = False,
+                      implicit_restore: bool = False, stage_write: bool = True,
+                      timestamped: bool = True) -> None:
     lines: list[str] = []
     crc = 0
     count = 0
@@ -53,12 +56,21 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
         crc = zlib.crc32((text + "\n").encode(), crc)
         count += 1
 
-    debug("T64RAS,START,rom=t64_rdram_ras_probe_v4,usb_log=1")
-    emit(
-        f"T64RAS,META,schema=t64_rdram_ras_write_v1,pak=1,build_id={build_id},"
-        f"candidate=pak_sense_7_to_2,boot_ras={BOOT_RAS},candidate_ras={CANDIDATE_RAS},"
-        "count_hz=46875000,memory_size=8388608"
-    )
+    if implicit_restore:
+        debug("T64RAS,START,rom=t64_rdram_ras_probe_v5,usb_log=1")
+        emit(
+            f"T64RAS,META,schema=t64_rdram_ras_write_v2,pak=1,build_id={build_id},"
+            "candidate=pak_implicit_restore_10_to_2,boot_fields=1/7/10/4,"
+            "stage_fields=1/2/10/4,candidate_fields=1/2/2/4,boot_ras=040a1c10,"
+            "stage_ras=040a0810,candidate_ras=04080810,count_hz=46875000,memory_size=8388608"
+        )
+    else:
+        debug("T64RAS,START,rom=t64_rdram_ras_probe_v4,usb_log=1")
+        emit(
+            f"T64RAS,META,schema=t64_rdram_ras_write_v1,pak=1,build_id={build_id},"
+            f"candidate=pak_sense_7_to_2,boot_ras={BOOT_RAS},candidate_ras={CANDIDATE_RAS},"
+            "count_hz=46875000,memory_size=8388608"
+        )
     emit(
         "T64RAS,ADDR,heap_end=0003c000,heap_top=00080000,stack=001fff00,stack_base=001f0000,"
         "text_end=0001f000,data_end=00024000,bss_end=00027000,ovh_buf=00025000,"
@@ -71,17 +83,31 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
     emit(f"T64RAS,BASELINE,read_only=0,restored=1,expected={BOOT_RAS}")
     emit("T64RAS,PI,asset=10101234,src=10110000,ref_crc32=12345678,ovh_pair_ticks=12000")
 
-    conditions = [
-        ("CONTROL_ONBOARD", 2, BOOT_FIELDS, 0, 1, 7),
-        ("CONTROL_PAK", 4, BOOT_FIELDS, 0, 1, 7),
-        ("CONTROL_PAK", 6, BOOT_FIELDS, 0, 1, 7),
-        ("PAK_SENSE2", 4, CANDIDATE_FIELDS, int(candidate_write), 1, 7),
-        ("PAK_SENSE2", 6, CANDIDATE_FIELDS, 0, 1, 7),
-        ("BASE_END_PAK", 4, BOOT_FIELDS, 0, 0, 3),
-        ("BASE_END_PAK", 6, BOOT_FIELDS, 0, 0, 3),
-    ]
+    if implicit_restore:
+        conditions = [
+            ("CONTROL_ONBOARD", 2, BOOT_FIELDS, 0, 1, 7),
+            ("CONTROL_PAK", 4, BOOT_FIELDS, 0, 1, 7),
+            ("CONTROL_PAK", 6, BOOT_FIELDS, 0, 1, 7),
+            ("STAGE_PAK_SENSE2", 4, CANDIDATE_FIELDS, int(stage_write), 1, 7),
+            ("STAGE_PAK_SENSE2", 6, CANDIDATE_FIELDS, 0, 1, 7),
+            ("PAK_IREST2", 4, IREST_CANDIDATE_FIELDS, int(candidate_write), 1, 7),
+            ("PAK_IREST2", 6, IREST_CANDIDATE_FIELDS, 0, 1, 7),
+            ("BASE_END_PAK", 4, BOOT_FIELDS, 0, 0, 3),
+            ("BASE_END_PAK", 6, BOOT_FIELDS, 0, 0, 3),
+        ]
+    else:
+        conditions = [
+            ("CONTROL_ONBOARD", 2, BOOT_FIELDS, 0, 1, 7),
+            ("CONTROL_PAK", 4, BOOT_FIELDS, 0, 1, 7),
+            ("CONTROL_PAK", 6, BOOT_FIELDS, 0, 1, 7),
+            ("PAK_SENSE2", 4, CANDIDATE_FIELDS, int(candidate_write), 1, 7),
+            ("PAK_SENSE2", 6, CANDIDATE_FIELDS, 0, 1, 7),
+            ("BASE_END_PAK", 4, BOOT_FIELDS, 0, 0, 3),
+            ("BASE_END_PAK", 6, BOOT_FIELDS, 0, 0, 3),
+        ]
     for tag, chip, fields, wrote, full, reps in conditions:
-        ras = CANDIDATE_RAS if fields == CANDIDATE_FIELDS else BOOT_RAS
+        ras = ("04080810" if fields == IREST_CANDIDATE_FIELDS else
+               CANDIDATE_RAS if fields == CANDIDATE_FIELDS else BOOT_RAS)
         debug(f"T64RAS,TRY,chip={chip},tag={tag},ras={ras}")
         emit(
             f"T64RAS,{tag},chip={chip},fields={'/'.join(map(str, fields))},ras={ras},rb={ras},"
@@ -100,7 +126,8 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
                 f"T64RAS,SAMPLE,chip={chip},tag={tag},metric={metric},bytes={byte_count},"
                 f"reps={reps},windows={':'.join(map(str, windows))}"
             )
-            if wrong_timing_summary and tag == "PAK_SENSE2" and chip == 4 and metric == "pi64k":
+            wrong_tag = "PAK_IREST2" if implicit_restore else "PAK_SENSE2"
+            if wrong_timing_summary and tag == wrong_tag and chip == 4 and metric == "pi64k":
                 p50 += 1
             emit(
                 f"T64RAS,TIMING,chip={chip},tag={tag},metric={metric},bytes={byte_count},"
@@ -115,10 +142,13 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
         emit(f"T64RAS,FINAL,chip={chip},ras={BOOT_RAS},boot={BOOT_RAS},match=1")
     debug(f"T64RAS,DONE,status=passed,lines={count},crc32={crc:08x}")
     debug("T64RAS,AUX_IDLE,ready=1,waiting_for_host_reboot=1")
-    path.write_text(
-        "".join(f"2026-10-28T16:00:00.000+00:00 {line}\n" for line in lines),
-        encoding="utf-8",
-    )
+    if timestamped:
+        path.write_text(
+            "".join(f"2026-10-28T16:00:00.000+00:00 {line}\n" for line in lines),
+            encoding="utf-8",
+        )
+    else:
+        path.write_bytes("".join(f"{line}\n" for line in lines).encode())
 
 
 class RasWriteRunnerTests(unittest.TestCase):
@@ -138,7 +168,7 @@ class RasWriteRunnerTests(unittest.TestCase):
         private = directory / "private"
         (private / "build").mkdir(parents=True)
         rom = private / "build" / "probe.z64"
-        rom.write_bytes(b"test RAS image t64_rdram_ras_probe_v4 test-build-01")
+        rom.write_bytes(b"test RAS image t64_rdram_ras_probe_v5 test-build-01")
         receipt_path = private / "build" / "build_receipt.json"
         elf = private / "build" / "probe.elf"
         link_map = private / "build" / "probe.map"
@@ -169,9 +199,10 @@ class RasWriteRunnerTests(unittest.TestCase):
             source_hash.update((repo / rel).read_bytes())
             source_hash.update(b"\0")
         config = {
-            "pak": True, "read_only": False, "single_candidate": True, "field": "sense",
-            "before_fields": BOOT_FIELDS, "after_fields": CANDIDATE_FIELDS,
-            "selectors": [0, 2, 4, 6], "candidate_selector": 4,
+            "pak": True, "read_only": False, "single_candidate": True, "field": "implicit_restore",
+            "boot_fields": BOOT_FIELDS, "stage_fields": CANDIDATE_FIELDS,
+            "before_fields": CANDIDATE_FIELDS, "after_fields": IREST_CANDIDATE_FIELDS,
+            "selectors": [0, 2, 4, 6], "stage_selector": 4, "candidate_selector": 4,
             "coupled_selectors": [4, 6], "recovery_selector": 0,
             "count_hz": 46875000, "reps_full": 7, "dwell_ms": [1000, 10000, 60000],
         }
@@ -210,6 +241,83 @@ class RasWriteRunnerTests(unittest.TestCase):
             result = runner.verify_ras_write_capture(bad_summary)
             self.assertFalse(result["passed"])
             self.assertTrue(any("summary differs" in item for item in result["errors"]))
+
+    def test_implicit_restore_capture_requires_stage_and_candidate_writes(self):
+        with tempfile.TemporaryDirectory(prefix="t64-ras-write-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            capture = directory / "raw.txt"
+            synthetic_capture(capture, implicit_restore=True, timestamped=False)
+            result = runner.verify_ras_write_capture(capture, expected_build_id="test-build-01")
+            self.assertTrue(result["passed"], result["errors"])
+            self.assertEqual(result["checks"]["timing_write_records"], 2)
+            self.assertEqual(result["checks"]["timing_sample_records"], 63)
+
+            missing_stage = directory / "missing-stage.txt"
+            synthetic_capture(missing_stage, implicit_restore=True, stage_write=False)
+            rejected = runner.verify_ras_write_capture(missing_stage)
+            self.assertFalse(rejected["passed"])
+            self.assertTrue(any("stage write" in item for item in rejected["errors"]))
+
+            missing_candidate = directory / "missing-candidate.txt"
+            synthetic_capture(missing_candidate, implicit_restore=True, candidate_write=False)
+            rejected = runner.verify_ras_write_capture(missing_candidate)
+            self.assertFalse(rejected["passed"])
+            self.assertTrue(any("candidate write" in item for item in rejected["errors"]))
+
+    def test_raw_capture_is_exclusive_marker_bound_and_byte_preserving(self):
+        with tempfile.TemporaryDirectory(prefix="t64-ras-write-", dir=SCRATCH) as tmp:
+            raw_path = Path(tmp) / "usb_raw.bin"
+            session_id = "123e4567-e89b-42d3-a456-426614174000"
+            capture = runner.RawCapture(raw_path, session_id)
+            marker = runner.RUNNER_SESSION_HEADER_PREFIX + session_id.encode() + b"\n"
+            self.assertEqual(raw_path.read_bytes(), marker)
+            with self.assertRaises(FileExistsError):
+                runner.RawCapture(raw_path, session_id)
+            payload = b"T64RAS,START\r\n\xff\x00tail"
+            capture.write(payload)
+            capture.close()
+            self.assertEqual(raw_path.read_bytes(), marker + payload)
+            run_meta = {"runner_session_id": session_id, "runner_session_marker_flushed": True,
+                        **capture.receipt_fields()}
+            self.assertTrue(runner.validate_runner_capture_binding(raw_path, run_meta)["passed"])
+            raw_path.write_bytes(marker + payload + b"tamper")
+            self.assertFalse(runner.validate_runner_capture_binding(raw_path, run_meta)["passed"])
+
+    def test_run_verifier_binds_raw_payload_to_uuid_and_guest_receipt(self):
+        with tempfile.TemporaryDirectory(prefix="t64-ras-write-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            payload_path = directory / "payload.txt"
+            synthetic_capture(payload_path, implicit_restore=True, timestamped=False)
+            payload = payload_path.read_bytes()
+            session_id = "123e4567-e89b-42d3-a456-426614174000"
+            marker = runner.RUNNER_SESSION_HEADER_PREFIX + session_id.encode() + b"\n"
+            raw_path = directory / "usb_raw.bin"
+            raw_path.write_bytes(marker + payload)
+            display_path = directory / "usb_log.txt"
+            display_path.write_text("timestamped display log\n", encoding="utf-8")
+            display_bytes = display_path.read_bytes()
+            run_meta_path = directory / "run_meta.json"
+            raw_bytes = raw_path.read_bytes()
+            run_meta_path.write_text(json.dumps({
+                "schema": runner.RAS_WRITE_RUN_SCHEMA,
+                "runner_session_id": session_id,
+                "runner_session_marker_flushed": True,
+                "raw_capture_path": raw_path.name,
+                "capture_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+                "capture_size_bytes": len(raw_bytes),
+                "capture_payload_sha256": hashlib.sha256(payload).hexdigest(),
+                "capture_payload_size_bytes": len(payload),
+                "capture_log": {"path": display_path.name, "sha256": hashlib.sha256(display_bytes).hexdigest(),
+                                "bytes": len(display_bytes)},
+            }), encoding="utf-8")
+            result = runner.verify_ras_run_artifacts(
+                display_path, raw_path, run_meta_path, expected_build_id="test-build-01")
+            self.assertTrue(result["passed"], result["errors"])
+            raw_path.write_bytes(raw_bytes + b"tampered")
+            rejected = runner.verify_ras_run_artifacts(
+                display_path, raw_path, run_meta_path, expected_build_id="test-build-01")
+            self.assertFalse(rejected["passed"])
+            self.assertTrue(any("capture binding" in item for item in rejected["errors"]))
 
     def test_valid_ras_receipt_reaches_runner_without_tick_prediction(self):
         with tempfile.TemporaryDirectory(prefix="t64-ras-write-", dir=SCRATCH) as tmp:

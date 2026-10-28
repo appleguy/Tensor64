@@ -1,5 +1,5 @@
 // build_rdram_ras_timing_write builds a create-only private ROM and receipt for
-// the first bounded Pak RAS timing-write rung.
+// the next bounded Pak RAS timing-write rung.
 package main
 
 import (
@@ -38,6 +38,9 @@ var sourcePaths = []string{
 	"benchmarks/n64/sc64aux.h",
 	"scripts/build_rdram_ras_timing_write.go",
 	"scripts/run_rdram_probe_physical.py",
+	"scripts/sc64_live.py",
+	"scripts/sc64_lock.py",
+	"scripts/sc64_aux_control.py",
 }
 
 func main() {
@@ -54,7 +57,7 @@ func run() error {
 	}
 	repo := filepath.Dir(filepath.Dir(scriptFile))
 	outputFlag := flag.String("output",
-		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_sense_1_2_10_4_v1"),
+		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_implicit_restore_10_to_2_v1"),
 		"create-only private build output directory")
 	n64InstDefault := os.Getenv("N64_INST")
 	if n64InstDefault == "" {
@@ -78,7 +81,7 @@ func run() error {
 	}
 	capture := *captureFlag
 	if capture == "" {
-		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_sense_1_2_10_4_v1")
+		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_implicit_restore_10_to_2_v1")
 	}
 	capture, err = privatePath(capture)
 	if err != nil {
@@ -115,14 +118,14 @@ func run() error {
 		return err
 	}
 
-	buildID := "ras-pak-sense-1-2-10-4-" + commit[:10]
+	buildID := "ras-pak-implicit-restore-10-to-2-" + commit[:10]
 	buildDir := filepath.Join(output, "build")
 	makeLog := filepath.Join(output, "build.log")
 	makeArgs := []string{
 		"-f", filepath.Join(repo, "benchmarks/n64/rdram_ras_probe/Makefile"),
 		"N64_INST=" + *n64InstFlag, "BUILD_DIR=" + buildDir,
 		"T64_RAS_PAK=1", "T64_RAS_READ_ONLY=0", "T64_RAS_SINGLE_CANDIDATE=1",
-		"T64_RAS_FIELD=1", "T64_RAS_VALUE=2", "T64_RAS_BUILD_ID=" + buildID,
+		"T64_RAS_FIELD=2", "T64_RAS_VALUE=2", "T64_RAS_BUILD_ID=" + buildID,
 	}
 	buildOutput, buildErr := commandOutput(ctx, output, "make", makeArgs...)
 	if err := os.WriteFile(makeLog, []byte(buildOutput), 0o644); err != nil {
@@ -157,7 +160,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(string(romBytes), "t64_rdram_ras_probe_v4") || !strings.Contains(string(romBytes), buildID) {
+	if !strings.Contains(string(romBytes), "t64_rdram_ras_probe_v5") || !strings.Contains(string(romBytes), buildID) {
 		return errors.New("ROM is missing the RAS write identity marker or build ID")
 	}
 
@@ -222,22 +225,23 @@ func run() error {
 	}
 
 	commandText := fmt.Sprintf(
-		"python3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix T64RAS,DONE --output %s --build-receipt %s --purpose %q --session-limit 600 --wait-lock 300\n",
+		"python3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix T64RAS,DONE --output %s --build-receipt %s --purpose %q --session-limit 900 --wait-lock 300\n",
 		rom, romHash, capture, filepath.Join(output, "build_receipt.json"),
-		"RDRAM Pak RAS sense 7-to-2 timing write",
+		"RDRAM Pak RAS implicit-restore 10-to-2 timing write",
 	)
 	if err := os.WriteFile(filepath.Join(output, "run_command.txt"), []byte(commandText), 0o644); err != nil {
 		return fmt.Errorf("save exact runner command: %w", err)
 	}
 	config := map[string]any{
-		"pak": true, "read_only": false, "single_candidate": true, "field": "sense",
-		"before_fields": []int{1, 7, 10, 4}, "after_fields": []int{1, 2, 10, 4},
-		"selectors": []int{0, 2, 4, 6}, "candidate_selector": 4,
+		"pak": true, "read_only": false, "single_candidate": true, "field": "implicit_restore",
+		"boot_fields": []int{1, 7, 10, 4}, "stage_fields": []int{1, 2, 10, 4},
+		"before_fields": []int{1, 2, 10, 4}, "after_fields": []int{1, 2, 2, 4},
+		"selectors": []int{0, 2, 4, 6}, "stage_selector": 4, "candidate_selector": 4,
 		"coupled_selectors": []int{4, 6}, "recovery_selector": 0,
 		"count_hz": 46875000, "reps_full": 7, "dwell_ms": []int{1000, 10000, 60000},
 	}
 	result := map[string]any{
-		"schema":   "t64_rdram_ras_write_build_receipt_v1",
+		"schema":   "t64_rdram_ras_write_build_receipt_v2",
 		"build_id": buildID, "source_commit_full": commit,
 		"source_paths": sourcePaths, "source_sha256": sourceHash, "dirty_sources": false,
 		"configuration": config,

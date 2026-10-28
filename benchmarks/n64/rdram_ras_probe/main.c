@@ -58,7 +58,7 @@
 #ifndef T64_RAS_VALUE
 #define T64_RAS_VALUE 2
 #endif
-#define ROM_ID "t64_rdram_ras_probe_v4"
+#define ROM_ID "t64_rdram_ras_probe_v5"
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
 #define COUNT_HZ 46875000u
 
@@ -130,8 +130,8 @@ static const unsigned k_duts[] = { 2, 4 };
 #endif
 #define NDUT (sizeof(k_duts) / sizeof(k_duts[0]))
 
-#if !T64_RAS_READ_ONLY && (!T64_RAS_PAK || !T64_RAS_SINGLE_CANDIDATE || T64_RAS_FIELD != 1 || T64_RAS_VALUE != 2)
-#error "write-enabled builds are restricted to the single Pak sense 7-to-2 candidate"
+#if !T64_RAS_READ_ONLY && (!T64_RAS_PAK || !T64_RAS_SINGLE_CANDIDATE || T64_RAS_FIELD != 2 || T64_RAS_VALUE != 2)
+#error "write-enabled builds are restricted to the single Pak implicit-restore 10-to-2 candidate"
 #endif
 
 static uint32_t g_ras_boot[8];
@@ -899,9 +899,11 @@ static void run_dut(unsigned chip)
 #if !T64_RAS_READ_ONLY && T64_RAS_SINGLE_CANDIDATE
 static void run_single_candidate(void)
 {
-    uint32_t boot[NFIELD], candidate_fields[NFIELD];
+    uint32_t boot[NFIELD], staged_fields[NFIELD], candidate_fields[NFIELD];
     ras_split(RAS_EXPECTED, boot);
-    memcpy(candidate_fields, boot, sizeof(boot));
+    memcpy(staged_fields, boot, sizeof(boot));
+    staged_fields[F_SENSE] = 2u;
+    memcpy(candidate_fields, staged_fields, sizeof(staged_fields));
     candidate_fields[T64_RAS_FIELD] = T64_RAS_VALUE;
 
     /* Boot-timing controls are captured first for onboard chip 2 and both dies of the coupled Pak domain. */
@@ -910,12 +912,18 @@ static void run_single_candidate(void)
         !measure_at_setting(6u, 6u * MIB, "CONTROL_PAK", boot, true, 0xB00006u))
         fail_and_idle("boot_timing_control_failed");
 
-    /* Exactly one RAS register write: selector 4, changing only sense 7 -> 2.
-     * The readback preflight requires the coupled selector 6 to match before target traffic begins. */
-    if (!candidate(4u, 4u * MIB, "PAK_SENSE2", candidate_fields, true, 0x520004u))
-        fail_and_idle("pak_sense_candidate_chip4_failed");
-    if (!measure_at_setting(6u, 6u * MIB, "PAK_SENSE2", candidate_fields, true, 0x520006u))
-        fail_and_idle("pak_sense_candidate_chip6_failed");
+    /* Stage the already-passing sense 7-to-2 rung before changing implicit restore.
+     * This write is labeled separately from the new one-field candidate write. */
+    if (!candidate(4u, 4u * MIB, "STAGE_PAK_SENSE2", staged_fields, true, 0x510004u))
+        fail_and_idle("pak_sense_stage_chip4_failed");
+    if (!measure_at_setting(6u, 6u * MIB, "STAGE_PAK_SENSE2", staged_fields, true, 0x510006u))
+        fail_and_idle("pak_sense_stage_chip6_failed");
+
+    /* The new candidate changes only implicit restore 10 -> 2 from staged 1/2/10/4. */
+    if (!candidate(4u, 4u * MIB, "PAK_IREST2", candidate_fields, true, 0x520004u))
+        fail_and_idle("pak_implicit_restore_candidate_chip4_failed");
+    if (!measure_at_setting(6u, 6u * MIB, "PAK_IREST2", candidate_fields, true, 0x520006u))
+        fail_and_idle("pak_implicit_restore_candidate_chip6_failed");
 
     /* Restore through one selector, verify both coupled readbacks and integrity before reporting completion. */
     bool restored = ras_restore(4u);
@@ -972,11 +980,13 @@ int main(void)
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    emit("T64RAS,META,schema=t64_rdram_ras_write_v1,pak=%u,build_id=%s,candidate=pak_sense_7_to_2,boot_ras=%08" PRIx32
-         ",candidate_ras=%08" PRIx32 ",count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
+    emit("T64RAS,META,schema=t64_rdram_ras_write_v2,pak=%u,build_id=%s,candidate=pak_implicit_restore_10_to_2"
+         ",boot_fields=1/7/10/4,stage_fields=1/2/10/4,candidate_fields=1/2/2/4,boot_ras=%08" PRIx32
+         ",stage_ras=%08" PRIx32 ",candidate_ras=%08" PRIx32 ",count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
          ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
          ",dwell_ms=%u,reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
-         RAS_EXPECTED, ras_make((uint32_t[NFIELD]){ 1u, 2u, 10u, 4u }), COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
+         RAS_EXPECTED, ras_make((uint32_t[NFIELD]){ 1u, 2u, 10u, 4u }),
+         ras_make((uint32_t[NFIELD]){ 1u, 2u, 2u, 4u }), COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
          (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
          DWELL_MS, REPS_FAST, REPS_FULL);
     if (mem != 8u * MIB) fail_and_idle("expansion_pak_required");

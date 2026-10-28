@@ -858,7 +858,21 @@ def debug_process(port: str) -> subprocess.Popen[str]:
     )
 
 
-def terminate_child(proc: subprocess.Popen[str] | None) -> None:
+def debug_process_bytes(port: str) -> subprocess.Popen[bytes]:
+    """Start the SC64 debug listener without text decoding or newline translation."""
+    guard()
+    return subprocess.Popen(
+        [str(DEPLOYER), "-p", port, "debug", "--no-writeback"],
+        cwd=ROOT,
+        text=False,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=0,
+    )
+
+
+def terminate_child(proc: subprocess.Popen[str] | subprocess.Popen[bytes] | None) -> None:
     if not proc or proc.poll() is not None:
         return
     proc.terminate()

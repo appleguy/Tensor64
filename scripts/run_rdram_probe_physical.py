@@ -2,8 +2,8 @@
 """Strict HIL runner for identified stock and one-field RAS RDRAM probes.
 
 Guard check -> sc64_session (lock, preflight, AUX-reboot teardown) -> upload ->
-stream the USB debug log to DIR/usb_log.txt with host timestamps -> stop at
-the done-prefix / ERROR / AUX_IDLE / timeout -> DIR/run_meta.json.
+create and sync a UUID-marked raw USB artifact before listening -> stream child
+bytes unchanged to usb_raw.bin and a separate timestamped usb_log.txt display.
 Every physical invocation requires a committed build receipt for its identified
 probe, exact ROM, canonical completion prefix, and private output path before
 the repository guard or SC64 session. Tick predictions are optional offline comparisons.
@@ -19,12 +19,15 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import platform
 import queue
+import re
 import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -36,10 +39,13 @@ from sc64_lock import sc64_session  # noqa: E402
 PT = ZoneInfo("America/Los_Angeles")
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
-RAS_WRITE_BUILD_SCHEMA = "t64_rdram_ras_write_build_receipt_v1"
-RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v1"
-RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v4"
+RAS_WRITE_BUILD_SCHEMA = "t64_rdram_ras_write_build_receipt_v2"
+RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v2"
+RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v5"
+RAS_WRITE_ROM_MARKERS = (b"t64_rdram_ras_probe_v4", RAS_WRITE_ROM_MARKER)
 RAS_WRITE_DONE_PREFIX = "T64RAS,DONE"
+RUNNER_SESSION_HEADER_PREFIX = b"T64RUNNER,SESSION,id="
+RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 RAS_WRITE_SOURCE_PATHS = (
     "benchmarks/n64/rdram_ras_probe/Makefile",
     "benchmarks/n64/rdram_ras_probe/main.c",
@@ -51,6 +57,9 @@ RAS_WRITE_SOURCE_PATHS = (
     "benchmarks/n64/sc64aux.h",
     "scripts/build_rdram_ras_timing_write.go",
     "scripts/run_rdram_probe_physical.py",
+    "scripts/sc64_live.py",
+    "scripts/sc64_lock.py",
+    "scripts/sc64_aux_control.py",
 )
 STOCK_ROM_MARKER = b"rom=t64_rdram_stock_probe_v2"
 STOCK_ROM_SIGNATURES = (STOCK_ROM_MARKER, b"t64_rdram_stock_probe_v2", b"T64RDRAMSTOCK,")
@@ -343,10 +352,13 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
         "pak": True,
         "read_only": False,
         "single_candidate": True,
-        "field": "sense",
-        "before_fields": [1, 7, 10, 4],
-        "after_fields": [1, 2, 10, 4],
+        "field": "implicit_restore",
+        "boot_fields": [1, 7, 10, 4],
+        "stage_fields": [1, 2, 10, 4],
+        "before_fields": [1, 2, 10, 4],
+        "after_fields": [1, 2, 2, 4],
         "selectors": [0, 2, 4, 6],
+        "stage_selector": 4,
         "candidate_selector": 4,
         "coupled_selectors": [4, 6],
         "recovery_selector": 0,
@@ -785,10 +797,132 @@ def repo_commit() -> str:
     return cp.stdout.strip()
 
 
-def reader(proc: subprocess.Popen, q: "queue.Queue[str | None]") -> None:
-    for line in proc.stdout:  # type: ignore[union-attr]
-        q.put(line)
+def reader(proc: subprocess.Popen, q: "queue.Queue[bytes | None]") -> None:
+    stream = proc.stdout
+    if stream is None:
+        q.put(None)
+        return
+    while True:
+        chunk = stream.read(65536)
+        if not chunk:
+            break
+        q.put(chunk)
     q.put(None)
+
+
+class RawCapture:
+    """Exclusive marker-bound byte capture, created before the USB listener."""
+
+    def __init__(self, path: Path, session_id: str):
+        if not RUNNER_SESSION_ID_RE.fullmatch(session_id):
+            raise ValueError("runner session id must be a lowercase UUIDv4")
+        self.path = path
+        self.session_id = session_id
+        self.marker = RUNNER_SESSION_HEADER_PREFIX + session_id.encode("ascii") + b"\n"
+        self.stream = path.open("xb")
+        self.capture_hash = hashlib.sha256()
+        self.payload_hash = hashlib.sha256()
+        self.capture_size = 0
+        self.payload_size = 0
+        self.closed = False
+        self._write(self.marker, payload=False)
+        self.stream.flush()
+        os.fsync(self.stream.fileno())
+
+    def _write(self, data: bytes, *, payload: bool) -> None:
+        self.stream.write(data)
+        self.capture_hash.update(data)
+        self.capture_size += len(data)
+        if payload:
+            self.payload_hash.update(data)
+            self.payload_size += len(data)
+
+    def write(self, data: bytes) -> None:
+        if self.closed:
+            raise ValueError("raw capture is already closed")
+        self._write(data, payload=True)
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        self.stream.flush()
+        os.fsync(self.stream.fileno())
+        self.stream.close()
+        self.closed = True
+
+    def receipt_fields(self) -> dict:
+        return {
+            "runner_session_id": self.session_id,
+            "raw_capture_path": self.path.name,
+            "capture_sha256": self.capture_hash.hexdigest(),
+            "capture_size_bytes": self.capture_size,
+            "capture_payload_sha256": self.payload_hash.hexdigest(),
+            "capture_payload_size_bytes": self.payload_size,
+        }
+
+
+def timestamp_usb_bytes(display, pending: bytearray, data: bytes = b"", *, flush_tail: bool = False) -> list[str]:
+    """Render raw USB bytes as timestamped UTF-8 lines without changing their raw artifact."""
+    pending.extend(data)
+    lines: list[bytes] = []
+    while True:
+        newline = pending.find(b"\n")
+        if newline < 0:
+            break
+        lines.append(bytes(pending[:newline + 1]))
+        del pending[:newline + 1]
+    if flush_tail and pending:
+        lines.append(bytes(pending))
+        pending.clear()
+    decoded: list[str] = []
+    for raw_line in lines:
+        line = raw_line.decode("utf-8", errors="replace")
+        stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
+        display.write(f"{stamp} {line}")
+        display.flush()
+        sys.stdout.write(line)
+        decoded.append(line)
+    return decoded
+
+
+def validate_runner_capture_binding(path: Path, run_meta: dict) -> dict:
+    """Verify the pre-listener UUID marker and byte/sha binding for a raw artifact."""
+    errors: list[str] = []
+    session_id = run_meta.get("runner_session_id")
+    if not isinstance(session_id, str) or not RUNNER_SESSION_ID_RE.fullmatch(session_id):
+        errors.append("run metadata has no valid lowercase UUIDv4 runner_session_id")
+        return {"passed": False, "errors": errors}
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return {"passed": False, "errors": [f"cannot read raw capture: {exc}"]}
+    expected = RUNNER_SESSION_HEADER_PREFIX + session_id.encode("ascii")
+    header, separator, payload = raw.partition(b"\n")
+    if not separator or header != expected:
+        errors.append("raw capture UUID marker does not match run metadata")
+    if raw.count(RUNNER_SESSION_HEADER_PREFIX) != 1:
+        errors.append("raw capture does not contain exactly one runner UUID marker")
+    if run_meta.get("raw_capture_path") != path.name:
+        errors.append("raw capture filename differs from run metadata")
+    if run_meta.get("runner_session_marker_flushed") is not True:
+        errors.append("run metadata does not confirm the UUID marker was flushed before listening")
+    if run_meta.get("capture_size_bytes") != len(raw):
+        errors.append("raw capture byte size differs from run metadata")
+    if run_meta.get("capture_sha256") != hashlib.sha256(raw).hexdigest():
+        errors.append("raw capture SHA-256 differs from run metadata")
+    if run_meta.get("capture_payload_size_bytes") != len(payload):
+        errors.append("raw capture payload byte size differs from run metadata")
+    if run_meta.get("capture_payload_sha256") != hashlib.sha256(payload).hexdigest():
+        errors.append("raw capture payload SHA-256 differs from run metadata")
+    return {
+        "passed": not errors,
+        "errors": errors,
+        "session_id": session_id,
+        "capture_sha256": hashlib.sha256(raw).hexdigest(),
+        "capture_size_bytes": len(raw),
+        "payload_sha256": hashlib.sha256(payload).hexdigest(),
+        "payload_size_bytes": len(payload),
+    }
 
 
 def crc32_update(crc: int, data: bytes) -> int:
@@ -849,8 +983,8 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         count += 1
         records.setdefault(tag, []).append(fields)
 
-    if start is None or start.get("rom") != "t64_rdram_ras_probe_v4":
-        errors.append("missing or incorrect RAS write ROM START identity")
+    if start is None:
+        errors.append("missing RAS write ROM START identity")
     if error_records:
         errors.append(f"capture contains {error_records} guest ERROR records")
     if aux_idle != 1:
@@ -875,12 +1009,23 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
     meta = one("META")
     addr = one("ADDR")
     baseline = one("BASELINE")
-    if meta.get("schema") != "t64_rdram_ras_write_v1" or meta.get("pak") != "1":
+    profile = meta.get("schema")
+    is_v2 = profile == "t64_rdram_ras_write_v2"
+    if (profile not in ("t64_rdram_ras_write_v1", "t64_rdram_ras_write_v2") or meta.get("pak") != "1"):
         errors.append("capture does not identify the one-field Pak RAS write profile")
+    expected_rom = "t64_rdram_ras_probe_v5" if is_v2 else "t64_rdram_ras_probe_v4"
+    if start is not None and start.get("rom") != expected_rom:
+        errors.append("missing or incorrect RAS write ROM START identity")
     if meta.get("memory_size") != str(8 * 1024 * 1024):
         errors.append("expected 8 MiB RDRAM")
-    if (meta.get("candidate") != "pak_sense_7_to_2" or meta.get("boot_ras") != "040a1c10" or
-            meta.get("candidate_ras") != "040a0810"):
+    if is_v2:
+        if (meta.get("candidate") != "pak_implicit_restore_10_to_2" or
+                meta.get("boot_fields") != "1/7/10/4" or meta.get("stage_fields") != "1/2/10/4" or
+                meta.get("candidate_fields") != "1/2/2/4" or meta.get("boot_ras") != "040a1c10" or
+                meta.get("stage_ras") != "040a0810" or meta.get("candidate_ras") != "04080810"):
+            errors.append("META does not bind the staged sense-2 and one-field implicit-restore 10-to-2 change")
+    elif (meta.get("candidate") != "pak_sense_7_to_2" or meta.get("boot_ras") != "040a1c10" or
+          meta.get("candidate_ras") != "040a0810"):
         errors.append("META does not bind the requested Pak sense-only 7-to-2 change")
     if expected_build_id is not None and meta.get("build_id") != expected_build_id:
         errors.append("runtime build ID does not match the committed build receipt")
@@ -929,15 +1074,28 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         if row.get("ras") != "040a1c10" or row.get("expected") != "040a1c10" or row.get("match") != "1":
             errors.append(f"selector {row.get('chip', '?')} was not restored to boot timing")
 
-    expected_results = [
-        ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
-        ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
-        ("CONTROL_PAK", "6", "1/7/10/4", 0, 1),
-        ("PAK_SENSE2", "4", "1/2/10/4", 1, 1),
-        ("PAK_SENSE2", "6", "1/2/10/4", 0, 1),
-        ("BASE_END_PAK", "4", "1/7/10/4", 0, 0),
-        ("BASE_END_PAK", "6", "1/7/10/4", 0, 0),
-    ]
+    if is_v2:
+        expected_results = [
+            ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "6", "1/7/10/4", 0, 1),
+            ("STAGE_PAK_SENSE2", "4", "1/2/10/4", 1, 1),
+            ("STAGE_PAK_SENSE2", "6", "1/2/10/4", 0, 1),
+            ("PAK_IREST2", "4", "1/2/2/4", 1, 1),
+            ("PAK_IREST2", "6", "1/2/2/4", 0, 1),
+            ("BASE_END_PAK", "4", "1/7/10/4", 0, 0),
+            ("BASE_END_PAK", "6", "1/7/10/4", 0, 0),
+        ]
+    else:
+        expected_results = [
+            ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "6", "1/7/10/4", 0, 1),
+            ("PAK_SENSE2", "4", "1/2/10/4", 1, 1),
+            ("PAK_SENSE2", "6", "1/2/10/4", 0, 1),
+            ("BASE_END_PAK", "4", "1/7/10/4", 0, 0),
+            ("BASE_END_PAK", "6", "1/7/10/4", 0, 0),
+        ]
     conditions: list[tuple[str, str, int]] = []
     for tag, chip, fields_expected, write_attempted, full in expected_results:
         rows = [row for row in records.get(tag, []) if row.get("chip") == chip]
@@ -971,12 +1129,27 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
 
     try_records = {(row.get("tag"), row.get("chip")): row for row in tries}
     expected_try_keys = {(tag, chip) for tag, chip, _ in conditions}
-    if len(try_records) != len(tries) or set(try_records) != expected_try_keys:
+    expected_try_sequence = [(tag, chip) for tag, chip, _ in conditions]
+    actual_try_sequence = [(row.get("tag"), row.get("chip")) for row in tries]
+    if (len(try_records) != len(tries) or set(try_records) != expected_try_keys or
+            actual_try_sequence != expected_try_sequence):
         errors.append("TRY records do not match the paired control, candidate, and restored control sequence")
-    if try_records.get(("PAK_SENSE2", "4"), {}).get("ras") != "040a0810":
-        errors.append("selector 4 TRY record does not carry the one-field candidate value")
-    if len([row for row in records.get("PAK_SENSE2", []) if row.get("write_attempted") == "1"]) != 1:
-        errors.append("capture does not contain exactly one candidate timing write")
+    if is_v2:
+        if try_records.get(("STAGE_PAK_SENSE2", "4"), {}).get("ras") != "040a0810":
+            errors.append("selector 4 stage TRY record does not carry the passing sense-2 value")
+        if try_records.get(("PAK_IREST2", "4"), {}).get("ras") != "04080810":
+            errors.append("selector 4 candidate TRY record does not carry the one-field implicit-restore value")
+        for tag in ("STAGE_PAK_SENSE2", "PAK_IREST2"):
+            if len([row for row in records.get(tag, []) if row.get("write_attempted") == "1"]) != 1:
+                errors.append(f"capture does not contain exactly one {tag} selector-4 write")
+        if len([row for tag in ("STAGE_PAK_SENSE2", "PAK_IREST2")
+                for row in records.get(tag, []) if row.get("write_attempted") == "1"]) != 2:
+            errors.append("capture does not contain exactly one stage write and one new candidate write")
+    else:
+        if try_records.get(("PAK_SENSE2", "4"), {}).get("ras") != "040a0810":
+            errors.append("selector 4 TRY record does not carry the one-field candidate value")
+        if len([row for row in records.get("PAK_SENSE2", []) if row.get("write_attempted") == "1"]) != 1:
+            errors.append("capture does not contain exactly one candidate timing write")
     if records.get("PREFLIGHT"):
         errors.append("candidate readback preflight failed before measurement")
 
@@ -1030,7 +1203,7 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
                 errors.append(f"{tag} selector {chip} {metric} raw windows or timing summary are invalid")
 
     return {
-        "schema": "t64_rdram_ras_write_strict_v1",
+        "schema": "t64_rdram_ras_write_strict_v2" if is_v2 else "t64_rdram_ras_write_strict_v1",
         "passed": not errors,
         "errors": errors,
         "emit_line_count": count,
@@ -1038,7 +1211,10 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         "done": done,
         "checks": {
             "start_rom": (start or {}).get("rom"),
-            "timing_write_records": len([r for r in records.get("PAK_SENSE2", []) if r.get("write_attempted") == "1"]),
+            "timing_write_records": sum(
+                1 for tag in (("STAGE_PAK_SENSE2", "PAK_IREST2") if is_v2 else ("PAK_SENSE2",))
+                for row in records.get(tag, []) if row.get("write_attempted") == "1"
+            ),
             "measurement_conditions": [f"{tag}:{chip}" for tag, chip, _ in conditions],
             "safe_island": addr,
             "timing_sample_records": len(sample_rows),
@@ -1047,7 +1223,8 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
 
 
 def verify_ras_capture(path: Path, expected_build_id: str | None = None) -> dict:
-    if RAS_WRITE_ROM_MARKER.decode() in path.read_text(encoding="utf-8", errors="replace"):
+    capture_text = path.read_text(encoding="utf-8", errors="replace")
+    if any(marker.decode() in capture_text for marker in RAS_WRITE_ROM_MARKERS):
         return verify_ras_write_capture(path, expected_build_id=expected_build_id)
     errors: list[str] = []
     crc = 0
@@ -1106,6 +1283,7 @@ def verify_ras_capture(path: Path, expected_build_id: str | None = None) -> dict
         "ovh_buf": 0x00080000,
         "canary": 0x00080000,
     }
+
     for key, limit in address_limits.items():
         try:
             if int(addr[key], 16) >= limit:
@@ -1153,6 +1331,42 @@ def verify_ras_capture(path: Path, expected_build_id: str | None = None) -> dict
     }
 
 
+def verify_ras_run_artifacts(display_path: Path, raw_path: Path, run_meta_path: Path,
+                             expected_build_id: str | None = None) -> dict:
+    """Require raw-byte session binding as well as the guest's strict RAS capture checks."""
+    errors: list[str] = []
+    try:
+        run_meta = json.loads(run_meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        run_meta = {}
+        errors.append(f"cannot read run metadata for capture binding: {exc}")
+    if not isinstance(run_meta, dict) or run_meta.get("schema") != RAS_WRITE_RUN_SCHEMA:
+        errors.append("run metadata does not use the marker-bound RAS run schema")
+    binding = validate_runner_capture_binding(raw_path, run_meta if isinstance(run_meta, dict) else {})
+    if not binding.get("passed"):
+        errors.extend(f"capture binding: {error}" for error in binding.get("errors", []))
+    display = run_meta.get("capture_log") if isinstance(run_meta, dict) else None
+    if not isinstance(display, dict) or display.get("path") != display_path.name or not display_path.is_file():
+        errors.append("timestamped display capture is missing or differs from run metadata")
+    elif (display.get("bytes") != display_path.stat().st_size or
+          display.get("sha256") != file_sha256(display_path)):
+        errors.append("timestamped display capture size or SHA-256 differs from run metadata")
+    # Verify guest records from the unchanged child bytes; the display log is derivative.
+    try:
+        strict = verify_ras_capture(raw_path, expected_build_id=expected_build_id)
+    except UnicodeDecodeError as exc:
+        strict = {"schema": "t64_rdram_ras_write_strict_v2", "passed": False,
+                  "errors": [f"raw capture is not valid UTF-8 text: {exc}"]}
+    errors.extend(strict.get("errors", []))
+    return {
+        **strict,
+        "schema": "t64_rdram_ras_run_strict_v2",
+        "passed": not errors,
+        "errors": errors,
+        "capture_binding": binding,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True)
@@ -1195,7 +1409,7 @@ def main() -> int:
     except OSError as exc:
         raise SystemExit(f"cannot read ROM identity metadata: {exc}") from exc
     has_stock_identity = any(signature in rom_identity_bytes for signature in STOCK_ROM_SIGNATURES)
-    has_ras_write_identity = RAS_WRITE_ROM_MARKER in rom_identity_bytes
+    has_ras_write_identity = any(marker in rom_identity_bytes for marker in RAS_WRITE_ROM_MARKERS)
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
     receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
@@ -1240,7 +1454,7 @@ def main() -> int:
         )
     is_supported_rdram_probe = is_stock_probe or is_ras_write_probe
     purpose = args.purpose or (
-        "RDRAM Pak RAS sense 7-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
+        "RDRAM Pak implicit-restore 10-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
     )
     out = args.output.resolve()
     if out.exists():
@@ -1259,13 +1473,15 @@ def main() -> int:
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
     meta.update(repo_commit=repo_commit(), uploaded=False, physical_run_performed=False)
-    t_start = time.monotonic()
+    session_started = None
     proc = None
     terminal = None
+    raw_capture = None
     with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}",
                       wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
                       preflight_ping=True, teardown_reboot=True) as session:
         out.mkdir(parents=True, exist_ok=False)
+        session_started = time.monotonic()
         meta["start"] = stamps()
 
         def save() -> None:
@@ -1296,48 +1512,60 @@ def main() -> int:
                 meta["uploaded"] = True
             save()
 
-            proc = live.debug_process(port)
-            q: "queue.Queue[str | None]" = queue.Queue()
+            raw_path = out / "usb_raw.bin"
+            session_id = str(uuid.uuid4())
+            raw_capture = RawCapture(raw_path, session_id)
+            meta.update(raw_capture.receipt_fields(), capture_path=raw_path.name,
+                        runner_session_marker_flushed=True)
+            save()
+
+            # Byte mode plus the exclusive, fsynced UUID header binds the listener
+            # output to this invocation before any child bytes can arrive.
+            proc = live.debug_process_bytes(port)
+            q: "queue.Queue[bytes | None]" = queue.Queue()
             threading.Thread(target=reader, args=(proc, q), daemon=True).start()
-            deadline = t_start + args.session_limit - 30
+            deadline = session_started + args.session_limit - 30
             error_token = args.done_prefix.split(",")[0] + ",ERROR"
-            with (out / "usb_log.txt").open("w", encoding="utf-8") as log:
+            pending = bytearray()
+            with (out / "usb_log.txt").open("x", encoding="utf-8") as log:
+                def record_lines(lines: list[str]) -> None:
+                    nonlocal terminal
+                    for line in lines:
+                        if args.done_prefix in line:
+                            terminal = terminal or "DONE"
+                        elif error_token in line:
+                            meta.setdefault("error_lines", []).append(line.strip())
+                        elif "AUX_IDLE" in line:
+                            terminal = terminal or "AUX_IDLE"
+                        elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
+                            terminal = terminal or "CRASH"
+
                 while terminal is None:
                     left = deadline - time.monotonic()
                     if left <= 0:
                         terminal = "TIMEOUT"
                         break
                     try:
-                        line = q.get(timeout=min(left, 1.0))
+                        chunk = q.get(timeout=min(left, 1.0))
                     except queue.Empty:
                         continue
-                    if line is None:
+                    if chunk is None:
                         terminal = "STREAM_CLOSED"
                         break
-                    stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
-                    log.write(f"{stamp} {line}")
-                    log.flush()
-                    sys.stdout.write(line)
-                    if args.done_prefix in line:
-                        terminal = "DONE"
-                    elif error_token in line:
-                        meta.setdefault("error_lines", []).append(line.strip())  # keep reading: the ROM may still print data
-                    elif "AUX_IDLE" in line:
-                        terminal = "AUX_IDLE"
-                    elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
-                        # crash_recovery reboots into the same ROM, which repeats the crashing step until the session limit
-                        # (R-P3 v3 capture 20261021-145457: 25 boots in 570 s); stop at the first one and let teardown park.
-                        terminal = "CRASH"
+                    raw_capture.write(chunk)
+                    record_lines(timestamp_usb_bytes(log, pending, chunk))
                 # drain briefly so AUX_IDLE / trailing lines are kept after DONE
                 end = time.monotonic() + 3
                 while time.monotonic() < end:
                     try:
-                        line = q.get(timeout=0.5)
+                        chunk = q.get(timeout=0.5)
                     except queue.Empty:
                         break
-                    if line is None:
+                    if chunk is None:
                         break
-                    log.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')} {line}")
+                    raw_capture.write(chunk)
+                    record_lines(timestamp_usb_bytes(log, pending, chunk))
+                record_lines(timestamp_usb_bytes(log, pending, flush_tail=True))
             meta["terminal"] = terminal
             capture_log = out / "usb_log.txt"
             if is_supported_rdram_probe:
@@ -1345,6 +1573,9 @@ def main() -> int:
                                        "bytes": capture_log.stat().st_size}
                 live.terminate_child(proc)
                 proc = None
+                raw_capture.close()
+                meta.update(raw_capture.receipt_fields())
+                save()
 
                 # Read back after capture so the transfer proof does not overlap
                 # or perturb the measured ROM run.
@@ -1381,8 +1612,9 @@ def main() -> int:
             else:
                 meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             if args.done_prefix == "T64RAS,DONE":
-                strict = verify_ras_capture(
-                    out / "usb_log.txt", expected_build_id=build_receipt.get("build_id")
+                strict = verify_ras_run_artifacts(
+                    capture_log, raw_path, out / "run_meta.json",
+                    expected_build_id=build_receipt.get("build_id")
                 )
                 strict_tmp = out / "strict.json.tmp"
                 strict_tmp.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -1395,11 +1627,16 @@ def main() -> int:
             meta.update(status="failed", error=f"{type(exc).__name__}: {exc}")
             raise
         finally:
-            live.terminate_child(proc)
-            meta["end"] = stamps()
-            meta["locked_session_seconds"] = time.monotonic() - t_start
-            meta["teardown"] = "AUX reboot on sc64_session exit"
-            save()
+            try:
+                live.terminate_child(proc)
+            finally:
+                if raw_capture is not None:
+                    raw_capture.close()
+                    meta.update(raw_capture.receipt_fields())
+                meta["end"] = stamps()
+                meta["locked_session_seconds"] = time.monotonic() - session_started
+                meta["teardown"] = "AUX reboot on sc64_session exit"
+                save()
     return 0 if meta["status"] == "captured" else 1
 
 
