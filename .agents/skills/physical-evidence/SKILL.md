@@ -22,8 +22,10 @@ is a legacy exception, not permission to add more.
 ## Console session hygiene (MEASURED-PHYS, 2026-10-22)
 - Since 203ef3d, `scripts/sc64_live.py` checks the main-only guard once at session start and pins helpers under
   `capture/pinned/` with `pin.json`. Mid-session repository changes no longer invalidate the SRAM read through that
-  old per-helper guard. Each new session still requires a clean tracked tree; commit scoped edits promptly, and let
-  batch runners wait for a clean tree between sessions. Never hold the console lock for Git work.
+  old per-helper guard. Before each new session, pin the exact ROM and every source or helper actually executed by
+  that session to a committed revision or a captured byte digest. Stop on a dirty, unpinned run input. Dirty tracked
+  files elsewhere in the shared main checkout do not block a pinned session; do not clean, stash, or commit another
+  agent's edits to make the checkout globally clean. Never hold the console lock for Git work.
   The older per-helper policy lost A2 captures `20261022T134209Z_r2_D` and `20261022T140022Z_r1_P2`; retain them as
   infrastructure failures, not evidence of current helper behavior.
 - Keep such sessions as infrastructure FAILs in the results note; never re-score them from the USB log alone.
