@@ -46,6 +46,7 @@ class VerifyQ6CalibrationTests(unittest.TestCase):
         self.rom.write_bytes(rom_bytes)
         self.run_json = self.base / "run.json"
         self.capture = self.base / "capture.log"
+        self.runner_session_id = "20000000-0000-4000-8000-000000000001"
 
         prediction = json.loads((PROJECT / CAL_PRED).read_text(encoding="utf-8"))
         source_hashes = prediction["rom"]["source_sha256"]
@@ -94,8 +95,8 @@ class VerifyQ6CalibrationTests(unittest.TestCase):
         self._commit("commit calibration prediction and non-registerable candidate",
                      "2000-01-02T00:00:00+00:00")
         self.commit = _git(self.repo, "rev-parse", "HEAD")
-        self._write_run()
         self._write_capture()
+        self._write_run()
 
     def _write(self, relative: str, data: bytes) -> None:
         path = self.repo / relative
@@ -131,12 +132,16 @@ class VerifyQ6CalibrationTests(unittest.TestCase):
             "byte_for_byte_match": True,
             "teardown_reboot": True,
             "host_debug_listener": {"passive": True},
+            "runner_session_id": self.runner_session_id,
+            "capture_sha256": sha(self.capture.read_bytes()),
+            "capture_size_bytes": self.capture.stat().st_size,
         }
         receipt.update(overrides)
         self.run_json.write_text(json.dumps(receipt), encoding="utf-8")
 
     def _write_capture(self, *, exposure_ticks: int = 11752) -> None:
-        lines = ["PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED",
+        lines = [f"T64RUNNER,SESSION,id={self.runner_session_id}",
+                 "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED",
                  f"ROM_SHA256={sha(self.rom.read_bytes())}",
                  "T64RSP,START,version=2,clock_count_hz_nominal=46875000,"
                  "rsp_hz_nominal=62500000,mac_per_tile=2048,fixture_count=4,mode=SP_DMA_HIDE_ARMS"]
@@ -168,8 +173,34 @@ class VerifyQ6CalibrationTests(unittest.TestCase):
         self.assertFalse(receipt["candidate_run_unlocked"])
         self.assertTrue(receipt["score"]["within_frozen_band"])
 
+    def test_rejects_prior_capture_replayed_with_fresh_same_rom_receipt(self):
+        prior_capture = self.capture.read_bytes()
+        fresh_session = "20000000-0000-4000-8000-000000000002"
+        self.runner_session_id = fresh_session
+        self._write_capture()
+        self._write_run(started_utc="2000-01-04T01:00:00+00:00",
+                        finished_utc="2000-01-04T01:01:00+00:00")
+        self.assertEqual(verify(self.run_json, self.rom, self.repo, self.capture)["status"],
+                         "PASS")
+
+        # The fresh receipt and capture agree. Replacing only the capture file
+        # with the earlier session must fail, even though the ROM is unchanged.
+        self.capture.write_bytes(prior_capture)
+        with self.assertRaisesRegex(ValueError, "capture"):
+            verify(self.run_json, self.rom, self.repo, self.capture)
+
+        # Even if a stale digest is copied into the fresh receipt, the embedded
+        # runner session marker prevents relabeling the old capture as new.
+        fresh_run = json.loads(self.run_json.read_text(encoding="utf-8"))
+        fresh_run["capture_sha256"] = sha(prior_capture)
+        fresh_run["capture_size_bytes"] = len(prior_capture)
+        self.run_json.write_text(json.dumps(fresh_run), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "session id"):
+            verify(self.run_json, self.rom, self.repo, self.capture)
+
     def test_out_of_band_is_valid_physical_evidence_but_does_not_unlock_candidate(self):
         self._write_capture(exposure_ticks=20000)
+        self._write_run()
         receipt = verify(self.run_json, self.rom, self.repo, self.capture)
         self.assertEqual(receipt["status"], "PASS")
         self.assertFalse(receipt["score"]["within_frozen_band"])
@@ -194,9 +225,11 @@ class VerifyQ6CalibrationTests(unittest.TestCase):
                 original.replace("fixture_count=4", "fixture_count=3", 1)):
             with self.subTest(corrupted=corrupted[-80:]):
                 self.capture.write_text(corrupted, encoding="utf-8")
+                self._write_run()
                 with self.assertRaises(ValueError):
                     verify(self.run_json, self.rom, self.repo, self.capture)
         self.capture.write_text(original, encoding="utf-8")
+        self._write_run()
 
     def test_rejects_candidate_promotion_in_the_run_pin(self):
         candidate_path = self.repo / Q6_PRED

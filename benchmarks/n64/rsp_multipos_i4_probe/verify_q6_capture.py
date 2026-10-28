@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 from analyze_q6_log import expected_rows, analyze, median_ticks
+from runner_capture_binding import validate_runner_capture_binding
 
 
 M_VALUES = (1, 2, 4, 8)
@@ -251,13 +252,13 @@ def _parse_start(lines: list[str], run: dict, addresses: dict) -> dict:
     return {"run_token": token, "buffers_physical24": observed}
 
 
-def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
+def _parse_usb(capture: Path, capture_bytes: bytes, rom: Path, run_json: Path, run: dict,
                goldens: dict, addresses: dict) -> tuple[dict, dict]:
     if run["status"] != "complete":
         raise ValueError("USB capture requires runner status complete")
     try:
-        text = capture.read_text(encoding="utf-8", errors="strict")
-    except (OSError, UnicodeError) as exc:
+        text = capture_bytes.decode("utf-8", errors="strict")
+    except UnicodeError as exc:
         raise ValueError(f"cannot read guest USB capture: {exc}") from exc
     lines = text.splitlines()
     start_info = _parse_start(lines, run, addresses)
@@ -316,7 +317,8 @@ def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
                  for schedule in SCHEDULES}
         for m in M_VALUES
     }
-    analyzer = analyze(capture, rom=rom, run_json=run_json)
+    analyzer = analyze(capture, rom=rom, run_json=run_json,
+                       capture_bytes=capture_bytes)
     return summary, {
         "capture_kind": "usb",
         **start_info,
@@ -324,7 +326,7 @@ def _parse_usb(capture: Path, rom: Path, run_json: Path, run: dict,
         "guest_status": "success",
         "output_correctness": "all 128 sample hashes match the committed independent host-oracle manifest",
         "analyzer_sample_count": analyzer["sample_count"],
-        "capture_sha256": _sha(capture.read_bytes()),
+        "capture_sha256": _sha(capture_bytes),
     }
 
 
@@ -444,6 +446,7 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
     if mailbox_partial or usb_capture is None:
         raise ValueError("provide the per-run USB capture and either no mailbox or both mailbox records")
     run = _load_run(run_json, rom)
+    capture_bytes = validate_runner_capture_binding(usb_capture, run)
     pin = run["repo_pin"]["commit"]
     manifest, manifest_bytes = _load_build_manifest(repo_root, pin, rom, run)
     goldens = _load_goldens(repo_root, pin, manifest)
@@ -457,13 +460,14 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
     if run["status"] == "complete":
         if mailbox_complete:
             raise ValueError("complete USB run cannot use mailbox recovery inputs")
-        summary, capture_info = _parse_usb(usb_capture, rom, run_json, run, goldens, addresses)
+        summary, capture_info = _parse_usb(usb_capture, capture_bytes, rom, run_json,
+                                           run, goldens, addresses)
     else:
         if not mailbox_complete:
             raise ValueError("mailbox-recovered run requires both mailbox copies")
         try:
-            partial_text = usb_capture.read_text(encoding="utf-8", errors="strict")
-        except (OSError, UnicodeError) as exc:
+            partial_text = capture_bytes.decode("utf-8", errors="strict")
+        except UnicodeError as exc:
             raise ValueError(f"cannot read mailbox-recovery USB sidecar: {exc}") from exc
         partial_lines = partial_text.splitlines()
         if any(line == "T64BENCH,SAVE_DMA_COMPLETE,DONE" for line in partial_lines):
@@ -473,7 +477,7 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
         start_info = _parse_start(partial_lines, run, addresses)
         summary, capture_info = _parse_mailboxes(
             sram_mailbox, sdram_mailbox, run, start_info, addresses, goldens)
-        capture_info["usb_sidecar_sha256"] = _sha(usb_capture.read_bytes())
+        capture_info["usb_sidecar_sha256"] = _sha(capture_bytes)
     return {
         "schema": "tensor64.q6-strict-verifier-receipt.v1",
         "status": "PASS",
@@ -481,6 +485,8 @@ def verify(run_json: Path, rom: Path, repo_root: Path, prediction_path: Path,
                           else "STRICT_MAILBOX_RECOVERED_PHYS",
         "rom_sha256": rom_sha,
         "rom_size": rom.stat().st_size,
+        "runner_session_id": run["runner_session_id"],
+        "runner_capture_sha256": run["capture_sha256"],
         "run_repo_commit": pin,
         "build_identity": {
             "manifest_path": MANIFEST_REL.as_posix(),

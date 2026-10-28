@@ -20,8 +20,9 @@ class AnalyzeQ6LogTest(unittest.TestCase):
         self.rom.write_bytes(b"candidate ROM identity")
         self.capture = self.root / "capture.log"
         self.run_json = self.root / "run.json"
-        self._write_run_json()
+        self.runner_session_id = "20000000-0000-4000-8000-000000000021"
         self.capture.write_text(self._capture_text(), encoding="utf-8")
+        self._write_run_json()
 
     def _write_run_json(self, **overrides):
         receipt = {
@@ -52,13 +53,16 @@ class AnalyzeQ6LogTest(unittest.TestCase):
             "teardown_reboot": True,
             "host_debug_listener": {"passive": True},
             "q6_run_token": "0000000000000001",
+            "runner_session_id": self.runner_session_id,
+            "capture_sha256": hashlib.sha256(self.capture.read_bytes()).hexdigest(),
+            "capture_size_bytes": self.capture.stat().st_size,
         }
         receipt.update(overrides)
         self.run_json.write_text(json.dumps(receipt), encoding="utf-8")
 
-    @staticmethod
-    def _capture_text():
+    def _capture_text(self):
         lines = [
+            f"T64RUNNER,SESSION,id={self.runner_session_id}",
             "T64MPQ,START,rows=32,columns=512,k_groups=8,commands_per_sample=8,"
             "scope=first_rspq_write_through_rspq_wait_after_output_dma,"
             "run_token=0000000000000001,addr_codes=001000,addr_scales=002000,addr_acts=003000,"
@@ -120,6 +124,7 @@ class AnalyzeQ6LogTest(unittest.TestCase):
                 line = "T64MPQ,SAMPLE," + ",".join(f"{key}={value}" for key, value in fields.items())
             rows.append(line)
         self.capture.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self._write_run_json()
         result = analyze(self.capture, rom=self.rom, run_json=self.run_json)
         self.assertEqual(result["median_raw_cp0_ticks_by_M_and_schedule"]["1"]["A"], 110)
 
@@ -128,6 +133,7 @@ class AnalyzeQ6LogTest(unittest.TestCase):
             self._capture_text().replace("T64BENCH,SAVE_DMA_COMPLETE,DONE\n", ""),
             encoding="utf-8",
         )
+        self._write_run_json()
         with self.assertRaisesRegex(ValueError, "one START and one successful DONE"):
             analyze(self.capture, rom=self.rom, run_json=self.run_json)
 

@@ -14,6 +14,8 @@ import statistics
 import subprocess
 import sys
 
+from runner_capture_binding import validate_runner_capture_binding
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PREDICTION_REL = Path("codesign/event_sim/q6_calibration_prediction_v1.json")
@@ -70,6 +72,7 @@ def _load_run(path: Path, rom: Path) -> dict:
         "session_port", "started_utc", "finished_utc", "status", "upload",
         "upload_flags", "pre_upload_readback", "post_upload_readback",
         "byte_for_byte_match", "teardown_reboot", "host_debug_listener",
+        "runner_session_id", "capture_sha256", "capture_size_bytes",
     )
     missing = [key for key in required if key not in run]
     if missing:
@@ -302,10 +305,10 @@ def _expected_sequence():
                     yield fixture, arm, trial, variant, tiles
 
 
-def _parse_capture(path: Path, rom_sha: str) -> list[dict]:
+def _parse_capture(raw: bytes, rom_sha: str) -> list[dict]:
     try:
-        lines = path.read_text(encoding="utf-8", errors="strict").splitlines()
-    except (OSError, UnicodeError) as exc:
+        lines = raw.decode("utf-8", errors="strict").splitlines()
+    except UnicodeError as exc:
         raise ValueError(f"cannot read physical calibration capture: {exc}") from exc
     physical_headers = [line for line in lines if line == "PHYSICAL-CONSOLE-CAPTURE; UNREVIEWED"]
     if len(physical_headers) != 1:
@@ -389,11 +392,12 @@ def _score(rows: list[dict], prediction: dict) -> dict:
 
 def verify(run_json: Path, rom: Path, repo_root: Path, capture: Path) -> dict:
     run = _load_run(run_json, rom)
+    capture_bytes = validate_runner_capture_binding(capture, run)
     run_started = _utc(run["started_utc"], "started_utc")
     pin = run["repo_pin"]["commit"]
     prediction, prediction_sha, plan_sha, candidate_sha = _committed_inputs(
         repo_root, pin, rom, run_started)
-    rows = _parse_capture(capture, run["rom_sha256"])
+    rows = _parse_capture(capture_bytes, run["rom_sha256"])
     score = _score(rows, prediction)
     return {
         "schema": "tensor64.q6-calibration-verifier-receipt.v1",
@@ -402,6 +406,8 @@ def verify(run_json: Path, rom: Path, repo_root: Path, capture: Path) -> dict:
         "purpose": PURPOSE,
         "rom_sha256": run["rom_sha256"],
         "rom_size": run["rom_size"],
+        "runner_session_id": run["runner_session_id"],
+        "capture_sha256": run["capture_sha256"],
         "run_repo_commit": pin,
         "prediction_path": PREDICTION_REL.as_posix(),
         "prediction_sha256": prediction_sha,

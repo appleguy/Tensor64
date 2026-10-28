@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 from datetime import datetime, timedelta
 
+from runner_capture_binding import validate_runner_capture_binding
+
 MS = (1, 2, 4, 8)
 TRIALS = 4
 ABBA = ("A", "S", "S", "A")
@@ -51,6 +53,7 @@ def _validate_run_json(path: Path, *, rom: Path, rom_sha256: str) -> dict:
         "session_port", "started_utc", "finished_utc", "status", "upload",
         "upload_flags", "pre_upload_readback", "post_upload_readback",
         "byte_for_byte_match", "teardown_reboot", "host_debug_listener", "q6_run_token",
+        "runner_session_id", "capture_sha256", "capture_size_bytes",
     )
     missing = [key for key in required if key not in run]
     if missing:
@@ -110,10 +113,15 @@ def _validate_run_json(path: Path, *, rom: Path, rom_sha256: str) -> dict:
     return run
 
 
-def analyze(path: Path, *, rom: Path, run_json: Path) -> dict:
-    lines = path.read_text(encoding="utf-8", errors="strict").splitlines()
+def analyze(path: Path, *, rom: Path, run_json: Path,
+            capture_bytes: bytes | None = None) -> dict:
     expected_sha = hashlib.sha256(rom.read_bytes()).hexdigest()
     run = _validate_run_json(run_json, rom=rom, rom_sha256=expected_sha)
+    raw = validate_runner_capture_binding(path if capture_bytes is None else capture_bytes, run)
+    try:
+        lines = raw.decode("utf-8", errors="strict").splitlines()
+    except UnicodeError as exc:
+        raise ValueError(f"runner capture is not valid UTF-8: {exc}") from exc
 
     starts = [line for line in lines if line.startswith("T64MPQ,START,")]
     dones = [line for line in lines if line.startswith("T64MPQ,DONE,")]
@@ -178,6 +186,8 @@ def analyze(path: Path, *, rom: Path, run_json: Path) -> dict:
     return {
         "evidence": "OFFLINE_CAPTURE_VALIDATION_ONLY",
         "rom_sha256": expected_sha,
+        "runner_session_id": run["runner_session_id"],
+        "capture_sha256": run["capture_sha256"],
         "run_repo_commit": run["repo_pin"]["commit"],
         "runner_run_json": str(run_json.resolve()),
         "sample_count": len(rows),
