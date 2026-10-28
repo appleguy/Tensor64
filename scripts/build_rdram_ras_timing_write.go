@@ -268,6 +268,10 @@ func run() error {
 }
 
 func privatePath(path string) (string, error) {
+	rootAlias, err := filepath.Abs(privateRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolve private asset alias: %w", err)
+	}
 	root, err := filepath.EvalSymlinks(privateRoot)
 	if err != nil {
 		return "", fmt.Errorf("resolve private asset root: %w", err)
@@ -277,9 +281,13 @@ func privatePath(path string) (string, error) {
 		return "", err
 	}
 	abs = filepath.Clean(abs)
-	rel, err := filepath.Rel(root, abs)
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("artifact path must be below %s: %s", root, abs)
+	within := func(base string) bool {
+		rel, err := filepath.Rel(base, abs)
+		return err == nil && rel != "." && rel != ".." &&
+			!strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	if !within(rootAlias) && !within(root) {
+		return "", fmt.Errorf("artifact path must be below %s: %s", rootAlias, abs)
 	}
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return "", fmt.Errorf("create private artifact parent: %w", err)
@@ -288,7 +296,7 @@ func privatePath(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve private artifact parent: %w", err)
 	}
-	rel, err = filepath.Rel(root, parent)
+	rel, err := filepath.Rel(root, parent)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("artifact parent escapes %s: %s", root, parent)
 	}
