@@ -8,8 +8,9 @@
  *
  * Safety: t64_stack_entry is the ELF entry, initializes $sp to __stack at 0x801F0000, then jumps to libdragon's
  * _start before constructors or main execute. libdragon's _start itself does not initialize $sp. The first main
- * statement installs crash recovery; the next step caps libdragon's heap below physical 512 KiB. A read-only build
- * inventories the runtime and every selector before any timing-write build is considered.
+ * statement installs crash recovery; the next step checks and caps libdragon's heap below physical 512 KiB.
+ * Write-enabled images are compile-restricted to one Pak sense-field candidate and do the boot control, runtime
+ * isolation check, candidate and restoration in one bounded console session.
  * Pak selectors 4+6 are coupled on the measured cart, so a Pak write can only target that combined domain.
  * Warm/AUX reboot can preserve RAS timing, so write builds restore the measured IPL3 value before target access.
  *
@@ -57,13 +58,7 @@
 #ifndef T64_RAS_VALUE
 #define T64_RAS_VALUE 2
 #endif
-#if !T64_RAS_READ_ONLY && !T64_RAS_SINGLE_CANDIDATE
-#error "RAS writes require an explicit single-candidate build"
-#endif
-#if !T64_RAS_READ_ONLY
-#error "Write-enabled RAS builds remain disabled until the single-candidate path is implemented"
-#endif
-#define ROM_ID "t64_rdram_ras_probe_v3"
+#define ROM_ID "t64_rdram_ras_probe_v4"
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
 #define COUNT_HZ 46875000u
 
@@ -75,6 +70,7 @@
 #define SP_DRAM_ADDR_REG V32(0xA4040004u)
 #define SP_RD_LEN_REG V32(0xA4040008u)
 #define SP_STATUS_REG V32(0xA4040010u)
+#define SP_DMEM_BASE 0xA4000000u
 #define MI_MODE_REG V32(0xA4300000u)
 #define MI_VERSION_REG V32(0xA4300004u)
 #define VI_CONTROL_REG V32(0xA4400000u)
@@ -92,6 +88,7 @@
 #define RI_ERROR_REG V32(0xA4700018u)
 #define SP_BUSY_MASK 0xCu
 #define PI_BUSY_MASK 3u
+#define PI_ERROR_MASK 4u
 
 #define REG_DELAY 2u
 #define REG_RAS 6u
@@ -116,8 +113,10 @@
 #define MAX_COMBO_TRIES 4u
 
 enum { F_PRE = 0, F_SENSE, F_IREST, F_EREST, NFIELD };
+#if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
 static const char *const k_field[NFIELD] = { "precharge", "sense", "imp_restore", "exp_restore" };
 static const unsigned k_sweep_order[NFIELD] = { F_SENSE, F_IREST, F_EREST, F_PRE };
+#endif
 static const unsigned k_chips[4] = { 0, 2, 4, 6 };
 #ifndef T64_RAS_PAK
 #define T64_RAS_PAK 0
@@ -131,6 +130,10 @@ static const unsigned k_duts[] = { 2, 4 };
 #endif
 #define NDUT (sizeof(k_duts) / sizeof(k_duts[0]))
 
+#if !T64_RAS_READ_ONLY && (!T64_RAS_PAK || !T64_RAS_SINGLE_CANDIDATE || T64_RAS_FIELD != 1 || T64_RAS_VALUE != 2)
+#error "write-enabled builds are restricted to the single Pak sense 7-to-2 candidate"
+#endif
+
 static uint32_t g_ras_boot[8];
 static bool g_ras_known; /* g_ras_boot valid: only then may anything be written back */
 static uint32_t g_dom1_boot[4];
@@ -138,6 +141,7 @@ static uint32_t g_crc_table[256];
 static uint32_t g_out_crc;
 static unsigned g_out_lines;
 static uint32_t g_pi_src, g_pi_ref_crc;
+static uint32_t g_pi_status_last, g_sp_status_last;
 static bool g_failed;
 static volatile uint32_t g_sink;
 static uint8_t g_ovh_buf[4096] __attribute__((aligned(64)));
@@ -146,6 +150,7 @@ static uint32_t g_island_canary[ISLAND_CANARY_WORDS] __attribute__((aligned(64))
 
 /* libdragon's sbrk() initializes this pointer to almost all remaining RDRAM. */
 extern char *__heap_top;
+extern char __stack[];
 extern char __data_end[];
 extern char __text_end[];
 extern char __bss_end[];
@@ -165,20 +170,34 @@ static bool confine_runtime_to_island(void)
     uintptr_t text_end_raw = (uintptr_t)__text_end;
     uintptr_t data_end_raw = (uintptr_t)__data_end;
     uintptr_t bss_end_raw = (uintptr_t)__bss_end;
+    uintptr_t stack_base_raw = (uintptr_t)__stack;
+    uintptr_t ovh_buf_raw = (uintptr_t)g_ovh_buf;
+    uintptr_t win_raw = (uintptr_t)g_win;
+    uintptr_t canary_raw = (uintptr_t)g_island_canary;
     uintptr_t heap_end = heap_end_raw & 0x1FFFFFFFu;
     uintptr_t stack = stack_raw & 0x1FFFFFFFu;
     uintptr_t text_end = text_end_raw & 0x1FFFFFFFu;
     uintptr_t data_end = data_end_raw & 0x1FFFFFFFu;
     uintptr_t bss_end = bss_end_raw & 0x1FFFFFFFu;
+    uintptr_t stack_base = stack_base_raw & 0x1FFFFFFFu;
+    uintptr_t ovh_buf = ovh_buf_raw & 0x1FFFFFFFu;
+    uintptr_t win = win_raw & 0x1FFFFFFFu;
+    uintptr_t canary = canary_raw & 0x1FFFFFFFu;
+    bool buffers_ok = ovh_buf + sizeof(g_ovh_buf) <= ISLAND_HEAP_LIMIT &&
+                      win + sizeof(g_win) <= ISLAND_HEAP_LIMIT &&
+                      canary + sizeof(g_island_canary) <= ISLAND_HEAP_LIMIT;
     bool layout_ok = text_end < ISLAND_HEAP_LIMIT && data_end < ISLAND_HEAP_LIMIT &&
                      bss_end < ISLAND_HEAP_LIMIT && heap_end < ISLAND_HEAP_LIMIT &&
-                     stack >= ISLAND_STACK_FLOOR && stack < ISLAND_STACK_LIMIT;
+                     stack >= ISLAND_STACK_FLOOR && stack < ISLAND_STACK_LIMIT &&
+                     stack_base >= ISLAND_STACK_FLOOR && stack_base < ISLAND_STACK_LIMIT && buffers_ok;
 
     debugf("RDRAM_BOOTSTRAP,ADDR,heap_end_raw=%08" PRIx32 ",heap_end=%08" PRIx32
            ",heap_top_raw=%08" PRIx32 ",stack_raw=%08" PRIx32 ",stack=%08" PRIx32
-           ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32 ",layout_ok=%u\n",
+           ",stack_base=%08" PRIx32 ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32
+           ",ovh_buf=%08" PRIx32 ",win=%08" PRIx32 ",canary=%08" PRIx32 ",buffers_ok=%u,layout_ok=%u\n",
            (uint32_t)heap_end_raw, (uint32_t)heap_end, (uint32_t)heap_top_raw, (uint32_t)stack_raw,
-           (uint32_t)stack, (uint32_t)text_end, (uint32_t)data_end, (uint32_t)bss_end, layout_ok ? 1u : 0u);
+           (uint32_t)stack, (uint32_t)stack_base, (uint32_t)text_end, (uint32_t)data_end, (uint32_t)bss_end,
+           (uint32_t)ovh_buf, (uint32_t)win, (uint32_t)canary, buffers_ok ? 1u : 0u, layout_ok ? 1u : 0u);
 
     if (!layout_ok)
         return false;
@@ -337,17 +356,26 @@ static uint32_t pat(unsigned p, uint32_t a, uint32_t seed)
     switch (p) {
     case 0: return (((a >> 2) ^ (a >> 11)) & 1u) ? 0xAAAAAAAAu : 0x55555555u;
     case 1: return a ^ seed;
-    default: {
+    case 2: {
         uint32_t x = a * 0x9E3779B1u ^ seed;
         x ^= x >> 15; x *= 0x85EBCA77u; x ^= x >> 13;
         return x;
     }
+    case 3: return UINT32_C(1) << ((a >> 2) & 31u);
+    case 4: return ~(UINT32_C(1) << ((a >> 2) & 31u));
+    case 5: return 0;
+    case 6: return UINT32_MAX;
+    default: return ~(a ^ seed);
     }
 }
 
 typedef struct {
     uint32_t mm, mm_cached, first_addr, first_exp, first_got;
 } vres_t;
+
+typedef struct {
+    uint32_t s1, s10, s60;
+} dwell_result_t;
 
 static void note_bad(vres_t *r, uint32_t a, uint32_t exp, uint32_t got)
 {
@@ -391,11 +419,16 @@ static void verify_fast(vres_t *r, uint32_t seed)
         data_cache_hit_invalidate((void *)KSEG0(g_win[k]), PAGE);
 }
 
-/* Whole 2 MiB device, row-hopping, two patterns, then a refresh-only dwell. */
-static void verify_full(uint32_t base, vres_t *r, uint32_t *dwell_mm, uint32_t seed)
+/* Whole 2 MiB device, row-hopping patterns, then refresh-only dwell checks. */
+static void verify_full(uint32_t base, vres_t *r, dwell_result_t *dwell, uint32_t seed)
 {
     memset(r, 0, sizeof(*r));
+    memset(dwell, 0, sizeof(*dwell));
+#if !T64_RAS_READ_ONLY && T64_RAS_SINGLE_CANDIDATE
+    for (unsigned p = 0; p < 8; ++p) {
+#else
     for (unsigned p = 1; p < 3; ++p) {
+#endif
         uint32_t s = seed + p;
         for (uint32_t w = 0; w < PAGE; w += 4)
             for (uint32_t row = 0; row < 1024u; ++row) {
@@ -411,11 +444,23 @@ static void verify_full(uint32_t base, vres_t *r, uint32_t *dwell_mm, uint32_t s
     uint32_t s = seed ^ 0xC3C3A5A5u;
     for (uint32_t a = base; a < base + 2u * MIB; a += 4)
         V32(KSEG1(a)) = pat(2, a, s);
-    wait_ms(DWELL_MS);
-    *dwell_mm = 0;
-    for (uint32_t a = base; a < base + 2u * MIB; a += 4) {
-        uint32_t e = pat(2, a, s), g = V32(KSEG1(a));
-        if (g != e) { if (!*dwell_mm && !r->mm) { r->first_addr = a; r->first_exp = e; r->first_got = g; } ++*dwell_mm; }
+    uint32_t *const misses[3] = { &dwell->s1, &dwell->s10, &dwell->s60 };
+#if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
+    const uint32_t active_intervals_ms[3] = { DWELL_MS, 0u, 0u };
+#else
+    const uint32_t active_intervals_ms[3] = { 1000u, 10000u, 60000u };
+#endif
+    for (unsigned i = 0; i < 3 && active_intervals_ms[i]; ++i) {
+        wait_ms(active_intervals_ms[i]);
+        for (uint32_t a = base; a < base + 2u * MIB; a += 4) {
+            uint32_t e = pat(2, a, s), g = V32(KSEG1(a));
+            if (g != e) {
+                if (!r->mm && !r->mm_cached && !*misses[i]) {
+                    r->first_addr = a; r->first_exp = e; r->first_got = g;
+                }
+                ++*misses[i];
+            }
+        }
     }
 }
 
@@ -423,9 +468,13 @@ static void verify_full(uint32_t base, vres_t *r, uint32_t *dwell_mm, uint32_t s
 static bool pi_wait_idle(uint32_t timeout_ticks)
 {
     uint32_t t0 = C0_COUNT();
-    while (PI_STATUS_REG & PI_BUSY_MASK)
-        if ((uint32_t)(C0_COUNT() - t0) > timeout_ticks)
+    while (PI_STATUS_REG & PI_BUSY_MASK) {
+        if ((uint32_t)(C0_COUNT() - t0) > timeout_ticks) {
+            g_pi_status_last = PI_STATUS_REG;
             return false;
+        }
+    }
+    g_pi_status_last = PI_STATUS_REG;
     return true;
 }
 
@@ -436,16 +485,21 @@ static bool pi_dma_crc(uint32_t dest, uint32_t *crc_out)
     data_cache_hit_writeback_invalidate((void *)dc, PI_BYTES);
     if (!pi_wait_idle(COUNT_HZ)) return false;
     PI_STATUS_REG = 2u;
+#if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
     PI_LAT_REG = 5; PI_PWD_REG = 5; PI_PGS_REG = 15; PI_RLS_REG = 1;
+#endif
     PI_DRAM_REG = dest;
     PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
     PI_WR_LEN_REG = PI_BYTES - 1u;
     bool ok = pi_wait_idle(COUNT_HZ);
+#if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
     PI_LAT_REG = g_dom1_boot[0]; PI_PWD_REG = g_dom1_boot[1]; PI_PGS_REG = g_dom1_boot[2]; PI_RLS_REG = g_dom1_boot[3];
+#endif
     data_cache_hit_invalidate((void *)dc, PI_BYTES);
     *crc_out = crc_update(0, (const uint8_t *)dc, PI_BYTES);
     data_cache_hit_invalidate((void *)dc, PI_BYTES);
-    return ok;
+    g_pi_status_last = PI_STATUS_REG;
+    return ok && !(g_pi_status_last & PI_ERROR_MASK);
 }
 
 /* 0 = both DMAs (one per bank) match the reference */
@@ -458,6 +512,67 @@ static unsigned pi_check(uint32_t base)
         if (!pi_dma_crc(dst[i], &crc) || crc != g_pi_ref_crc) ++bad;
     }
     return bad;
+}
+
+static bool pi_dma_timed(uint32_t dest, uint32_t *ticks)
+{
+    uintptr_t dc = KSEG0(dest);
+    data_cache_hit_writeback_invalidate((void *)dc, PI_BYTES);
+    if (!pi_wait_idle(COUNT_HZ)) return false;
+    PI_STATUS_REG = 2u;
+    PI_DRAM_REG = dest;
+    PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
+    disable_interrupts();
+    uint32_t t0 = C0_COUNT();
+    PI_WR_LEN_REG = PI_BYTES - 1u;
+    bool ok = pi_wait_idle(COUNT_HZ);
+    *ticks = C0_COUNT() - t0;
+    enable_interrupts();
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    uint32_t crc = crc_update(0, (const uint8_t *)dc, PI_BYTES);
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    g_pi_status_last = PI_STATUS_REG;
+    return ok && !(g_pi_status_last & PI_ERROR_MASK) && crc == g_pi_ref_crc;
+}
+
+static bool sp_wait_idle(void);
+
+static bool pi_sp_timed(uint32_t base, uint32_t *ticks)
+{
+    uint32_t pi_dest = base + 0x0E0000u;
+    uint32_t sp_base = base + 0x160000u;
+    uintptr_t dc = KSEG0(pi_dest);
+    data_cache_hit_writeback_invalidate((void *)dc, PI_BYTES);
+    if (!pi_wait_idle(COUNT_HZ) || !sp_wait_idle()) return false;
+    PI_STATUS_REG = 2u;
+    PI_DRAM_REG = pi_dest;
+    PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
+    SP_MEM_ADDR_REG = 0;
+    SP_DRAM_ADDR_REG = sp_base;
+    disable_interrupts();
+    uint32_t t0 = C0_COUNT();
+    PI_WR_LEN_REG = PI_BYTES - 1u;
+    SP_RD_LEN_REG = 4095u;
+    bool sp_ok = true;
+    for (uint32_t i = 1; i < 16u; ++i) {
+        if (!sp_wait_idle()) { sp_ok = false; break; }
+        SP_MEM_ADDR_REG = 0;
+        SP_DRAM_ADDR_REG = sp_base + i * 4096u;
+        SP_RD_LEN_REG = 4095u;
+    }
+    bool pi_ok = pi_wait_idle(COUNT_HZ);
+    sp_ok = sp_ok && sp_wait_idle();
+    *ticks = C0_COUNT() - t0;
+    enable_interrupts();
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    uint32_t pi_crc = crc_update(0, (const uint8_t *)dc, PI_BYTES);
+    const uint32_t *const dmem = (const uint32_t *)(uintptr_t)SP_DMEM_BASE;
+    const uint32_t *const source = (const uint32_t *)(uintptr_t)KSEG1(sp_base + 15u * 4096u);
+    for (uint32_t w = 0; sp_ok && w < 1024u; ++w)
+        if (dmem[w] != source[w]) sp_ok = false;
+    g_pi_status_last = PI_STATUS_REG;
+    g_sp_status_last = SP_STATUS_REG;
+    return pi_ok && !(g_pi_status_last & PI_ERROR_MASK) && sp_ok && pi_crc == g_pi_ref_crc;
 }
 
 /* ---- timed kernels ---- */
@@ -478,51 +593,96 @@ static uint32_t __attribute__((noinline)) k_cfill(uintptr_t base, uint32_t strid
     return sum;
 }
 
-static void sp_stream(uint32_t dram_phys, uint32_t len, uint32_t count)
+static bool sp_wait_idle(void)
+{
+    uint32_t start = C0_COUNT();
+    while (SP_STATUS_REG & SP_BUSY_MASK) {
+        if ((uint32_t)(C0_COUNT() - start) > COUNT_HZ) {
+            g_sp_status_last = SP_STATUS_REG;
+            return false;
+        }
+    }
+    g_sp_status_last = SP_STATUS_REG;
+    return true;
+}
+
+static bool sp_stream(uint32_t dram_phys, uint32_t len, uint32_t count)
 {
     for (uint32_t i = 0; i < count; ++i) {
+        if (!sp_wait_idle()) return false;
         SP_MEM_ADDR_REG = 0;
         SP_DRAM_ADDR_REG = dram_phys + i * len;
         SP_RD_LEN_REG = len - 1u;
-        while (SP_STATUS_REG & SP_BUSY_MASK) {}
     }
+    return sp_wait_idle();
 }
 
-enum { T_HIT = 0, T_MISS, T_FILL_MISS, T_FILL_SEQ, T_SP, NT };
-static const char *const k_tname[NT] = { "hit", "miss", "fill_miss", "fill_seq", "sp64k" };
+enum { T_HIT = 0, T_MISS, T_FILL_MISS, T_FILL_SEQ, T_PI, T_SP, T_PI_SP, NT };
+static const char *const k_tname[NT] = { "hit", "miss", "fill_miss", "fill_seq", "pi64k", "sp64k", "pi_sp_concurrent" };
+static const uint32_t k_tbytes[NT] = { 8192u, 8192u, 4096u, 65536u, PI_BYTES, 65536u, 2u * PI_BYTES };
+
+typedef struct {
+    uint32_t sample[NT][REPS_FULL];
+    uint32_t p50[NT];
+    uint32_t p95[NT];
+    unsigned reps;
+} timing_result_t;
 
 /* median ticks per case: hit/miss = 2048 uncached loads; fill_miss = 256 line fills, one new row each;
  * fill_seq = 4096 sequential line fills (64 KiB); sp64k = 16 x 4 KiB SP DMA reads. */
-static void timing(uint32_t base, unsigned reps, uint32_t med[NT])
+static bool timing(uint32_t base, unsigned reps, timing_result_t *result)
 {
-    uint32_t t[NT][REPS_FULL];
+    memset(result, 0, sizeof(*result));
+    result->reps = reps;
     uintptr_t p0 = KSEG1(base + 0x40000u);
     for (unsigned r = 0; r < reps; ++r) {
         uint32_t t0;
         data_cache_writeback_invalidate_all();
-        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 8u, 2048); t[T_HIT][r] = C0_COUNT() - t0; enable_interrupts();
-        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 37u * PAGE, 2048); t[T_MISS][r] = C0_COUNT() - t0; enable_interrupts();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 8u, 2048); result->sample[T_HIT][r] = C0_COUNT() - t0; enable_interrupts();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 37u * PAGE, 2048); result->sample[T_MISS][r] = C0_COUNT() - t0; enable_interrupts();
         for (uint32_t i = 0; i < 256u; ++i)
             data_cache_hit_invalidate((void *)KSEG0(base + 0x80000u + i * PAGE), 16);
-        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x80000u), PAGE, 256); t[T_FILL_MISS][r] = C0_COUNT() - t0; enable_interrupts();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x80000u), PAGE, 256); result->sample[T_FILL_MISS][r] = C0_COUNT() - t0; enable_interrupts();
         data_cache_hit_invalidate((void *)KSEG0(base + 0x120000u), 65536);
-        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x120000u), 16, 4096); t[T_FILL_SEQ][r] = C0_COUNT() - t0; enable_interrupts();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x120000u), 16, 4096); result->sample[T_FILL_SEQ][r] = C0_COUNT() - t0; enable_interrupts();
         data_cache_hit_invalidate((void *)KSEG0(base + 0x120000u), 65536);
-        disable_interrupts(); t0 = C0_COUNT(); sp_stream(base + 0x160000u, 4096, 16); t[T_SP][r] = C0_COUNT() - t0; enable_interrupts();
+        if (!pi_dma_timed(base + 0x0E0000u, &result->sample[T_PI][r])) return false;
+        disable_interrupts(); t0 = C0_COUNT(); bool sp_ok = sp_stream(base + 0x160000u, 4096, 16);
+        result->sample[T_SP][r] = C0_COUNT() - t0; enable_interrupts();
+        if (!sp_ok) return false;
+        if (!pi_sp_timed(base, &result->sample[T_PI_SP][r])) return false;
     }
     for (unsigned c = 0; c < NT; ++c) {
+        uint32_t sorted[REPS_FULL];
+        memcpy(sorted, result->sample[c], reps * sizeof(sorted[0]));
         for (unsigned i = 1; i < reps; ++i)
-            for (unsigned j = i; j > 0 && t[c][j - 1] > t[c][j]; --j) { uint32_t x = t[c][j]; t[c][j] = t[c][j - 1]; t[c][j - 1] = x; }
-        med[c] = t[c][reps / 2];
+            for (unsigned j = i; j > 0 && sorted[j - 1] > sorted[j]; --j) { uint32_t x = sorted[j]; sorted[j] = sorted[j - 1]; sorted[j - 1] = x; }
+        result->p50[c] = sorted[(reps - 1u) / 2u];
+        result->p95[c] = sorted[reps - 1u];
     }
+    return true;
 }
 
-static int fmt_t(char *b, size_t n, const uint32_t med[NT])
+static void emit_timing(unsigned chip, const char *tag, const timing_result_t *result)
 {
-    int len = 0;
-    for (unsigned c = 0; c < NT; ++c)
-        len += snprintf(b + len, n - (size_t)len, ",t_%s=%" PRIu32, k_tname[c], med[c]);
-    return len;
+    for (unsigned c = 0; c < NT; ++c) {
+        uint64_t mbps_x100 = result->p50[c]
+            ? ((uint64_t)k_tbytes[c] * COUNT_HZ * 100u) / ((uint64_t)result->p50[c] * 1000000u)
+            : 0u;
+        char windows[128] = { 0 };
+        size_t used = 0;
+        for (unsigned i = 0; i < result->reps; ++i) {
+            int wrote = snprintf(windows + used, sizeof(windows) - used, "%s%" PRIu32,
+                                 i ? ":" : "", result->sample[c][i]);
+            if (wrote < 0 || (size_t)wrote >= sizeof(windows) - used) break;
+            used += (size_t)wrote;
+        }
+        emit("T64RAS,SAMPLE,chip=%u,tag=%s,metric=%s,bytes=%" PRIu32 ",reps=%u,windows=%s\n",
+             chip, tag, k_tname[c], k_tbytes[c], result->reps, windows);
+        emit("T64RAS,TIMING,chip=%u,tag=%s,metric=%s,bytes=%" PRIu32
+             ",p50_ticks=%" PRIu32 ",p95_desc_ticks=%" PRIu32 ",mbps_x100=%" PRIu64 "\n",
+             chip, tag, k_tname[c], k_tbytes[c], result->p50[c], result->p95[c], mbps_x100);
+    }
 }
 
 static void set_windows(uint32_t base)
@@ -533,33 +693,104 @@ static void set_windows(uint32_t base)
     }
 }
 
-/* ---- per-device run ---- */
-static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
-                      uint32_t seed)
+static unsigned sp_dma_check(uint32_t base)
 {
-    uint32_t ras = ras_make(f), med[NT];
-    char tb[160];
-    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
-    fflush(stderr);
+    unsigned bad = 0;
+    const uint32_t *const dmem = (const uint32_t *)(uintptr_t)SP_DMEM_BASE;
+    for (uint32_t i = 0; i < 16u; ++i) {
+        uint32_t dram = base + 0x160000u + i * 4096u;
+        SP_MEM_ADDR_REG = 0;
+        SP_DRAM_ADDR_REG = dram;
+        SP_RD_LEN_REG = 4095u;
+        if (!sp_wait_idle()) return bad + 1u;
+        const uint32_t *const source = (const uint32_t *)(uintptr_t)KSEG1(dram);
+        for (uint32_t w = 0; w < 1024u; ++w)
+            if (dmem[w] != source[w]) ++bad;
+    }
+    return bad;
+}
+
+/* ---- per-device run ---- */
+static bool candidate_after_setting(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD],
+                                    bool full, uint32_t seed, bool write_attempted, bool write_ok)
+{
+    uint32_t ras = ras_make(f);
+    timing_result_t timing_data;
     uint32_t e0 = RI_ERROR_REG;
-    bool wrote = ras_write(chip, ras);
     uint32_t rb = rdram_reg_read(chip, REG_RAS);
+#if !T64_RAS_READ_ONLY && T64_RAS_SINGLE_CANDIDATE
+    bool domain_ok = rdram_reg_read(4u, REG_RAS) == ras && rdram_reg_read(6u, REG_RAS) == ras &&
+                     rdram_reg_read(0u, REG_RAS) == RAS_EXPECTED && rdram_reg_read(2u, REG_RAS) == RAS_EXPECTED;
+#else
+    bool domain_ok = rb == ras;
+#endif
+    if (!write_ok || !domain_ok) {
+        emit("T64RAS,PREFLIGHT,tag=%s,chip=%u,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32
+             ",ras=%08" PRIx32 ",rb=%08" PRIx32 ",write_attempted=%u,write_ok=%u,domain_ok=%u,pass=0\n",
+             tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST], f[F_EREST], ras, rb,
+             write_attempted ? 1u : 0u, write_ok ? 1u : 0u, domain_ok ? 1u : 0u);
+        return false;
+    }
+    set_windows(base);
     vres_t v;
-    uint32_t dwell = 0;
-    if (full) verify_full(base, &v, &dwell, seed); else verify_fast(&v, seed);
+    dwell_result_t dwell = { 0, 0, 0 };
+    if (full) {
+        verify_full(base, &v, &dwell, seed);
+        vres_t fast;
+        verify_fast(&fast, seed ^ 0x7152u);
+        if (!v.mm && !v.mm_cached && (fast.mm || fast.mm_cached)) {
+            v.first_addr = fast.first_addr;
+            v.first_exp = fast.first_exp;
+            v.first_got = fast.first_got;
+        }
+        v.mm += fast.mm;
+        v.mm_cached += fast.mm_cached;
+    } else {
+        verify_fast(&v, seed);
+    }
     unsigned pi_bad = pi_check(base);
+    bool timings_ok = timing(base, full ? REPS_FULL : REPS_FAST, &timing_data);
+    unsigned sp_bad = timings_ok ? sp_dma_check(base) : 0u;
     uint32_t e1 = RI_ERROR_REG;
-    timing(base, full ? REPS_FULL : REPS_FAST, med);
-    fmt_t(tb, sizeof(tb), med);
-    bool pass = wrote && v.mm == 0 && v.mm_cached == 0 && dwell == 0 && pi_bad == 0;
+    bool dwell_ok = dwell.s1 == 0 && dwell.s10 == 0 && dwell.s60 == 0;
+    bool pass = timings_ok && write_ok && domain_ok && v.mm == 0 && v.mm_cached == 0 && dwell_ok &&
+                pi_bad == 0 && sp_bad == 0 && e0 == e1 && island_canary_check();
     emit("T64RAS,%s,chip=%u,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 ",ras=%08" PRIx32 ",rb=%08" PRIx32
-         ",full=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32 ",dwell_mm=%" PRIu32 ",pi_bad=%u,first=%08" PRIx32 ":%08" PRIx32
-         ":%08" PRIx32 ",ri_err=%" PRIx32 ":%" PRIx32 ",pass=%u%s\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST],
-         f[F_EREST], ras, rb, full ? 1u : 0u, v.mm, v.mm_cached, dwell, pi_bad, v.first_addr, v.first_exp, v.first_got,
-         e0 & 0xFu, e1 & 0xFu, pass ? 1u : 0u, tb);
+         ",write_attempted=%u,write_ok=%u,domain_ok=%u,full=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32
+         ",dwell_1s_mm=%" PRIu32 ",dwell_10s_mm=%" PRIu32 ",dwell_60s_mm=%" PRIu32
+         ",pi_bad=%u,sp_bad=%u,first=%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32
+         ",pi_status=%08" PRIx32 ",sp_status=%08" PRIx32 ",ri_rerror=%" PRIu32 ":%" PRIu32
+         ",timings_ok=%u,pass=%u\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST],
+         f[F_EREST], ras, rb, write_attempted ? 1u : 0u, write_ok ? 1u : 0u, domain_ok ? 1u : 0u,
+         full ? 1u : 0u, v.mm, v.mm_cached, dwell.s1, dwell.s10, dwell.s60, pi_bad, sp_bad,
+         v.first_addr, v.first_exp, v.first_got, g_pi_status_last, g_sp_status_last,
+         e0 & 0xFu, e1 & 0xFu, timings_ok ? 1u : 0u, pass ? 1u : 0u);
+    if (timings_ok)
+        emit_timing(chip, tag, &timing_data);
     return pass;
 }
 
+static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
+                      uint32_t seed)
+{
+    uint32_t ras = ras_make(f);
+    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
+    fflush(stderr);
+    bool wrote = ras_write(chip, ras);
+    return candidate_after_setting(chip, base, tag, f, full, seed, true, wrote);
+}
+
+static bool measure_at_setting(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
+                               uint32_t seed)
+{
+    uint32_t ras = ras_make(f);
+    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
+    fflush(stderr);
+    return candidate_after_setting(chip, base, tag, f, full, seed, false,
+                                   rdram_reg_read(chip, REG_RAS) == ras);
+}
+
+#if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
 static void restore_and_check(unsigned chip, uint32_t base, uint32_t seed)
 {
     bool ok = ras_restore(chip);
@@ -663,6 +894,53 @@ static void run_dut(unsigned chip)
     emit("T64RAS,DUT_DONE,chip=%u,agg_found=%u,agg=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 "\n", chip,
          agg_ok ? 1u : 0u, agg[F_PRE], agg[F_SENSE], agg[F_IREST], agg[F_EREST]);
 }
+#endif
+
+#if !T64_RAS_READ_ONLY && T64_RAS_SINGLE_CANDIDATE
+static void run_single_candidate(void)
+{
+    uint32_t boot[NFIELD], candidate_fields[NFIELD];
+    ras_split(RAS_EXPECTED, boot);
+    memcpy(candidate_fields, boot, sizeof(boot));
+    candidate_fields[T64_RAS_FIELD] = T64_RAS_VALUE;
+
+    /* Boot-timing controls are captured first for onboard chip 2 and both dies of the coupled Pak domain. */
+    if (!measure_at_setting(2u, 2u * MIB, "CONTROL_ONBOARD", boot, true, 0xB00002u) ||
+        !measure_at_setting(4u, 4u * MIB, "CONTROL_PAK", boot, true, 0xB00004u) ||
+        !measure_at_setting(6u, 6u * MIB, "CONTROL_PAK", boot, true, 0xB00006u))
+        fail_and_idle("boot_timing_control_failed");
+
+    /* Exactly one RAS register write: selector 4, changing only sense 7 -> 2.
+     * The readback preflight requires the coupled selector 6 to match before target traffic begins. */
+    if (!candidate(4u, 4u * MIB, "PAK_SENSE2", candidate_fields, true, 0x520004u))
+        fail_and_idle("pak_sense_candidate_chip4_failed");
+    if (!measure_at_setting(6u, 6u * MIB, "PAK_SENSE2", candidate_fields, true, 0x520006u))
+        fail_and_idle("pak_sense_candidate_chip6_failed");
+
+    /* Restore through one selector, verify both coupled readbacks and integrity before reporting completion. */
+    bool restored = ras_restore(4u);
+    bool rb4 = rdram_reg_read(4u, REG_RAS) == RAS_EXPECTED;
+    bool rb6 = rdram_reg_read(6u, REG_RAS) == RAS_EXPECTED;
+    vres_t v4, v6;
+    set_windows(4u * MIB);
+    verify_fast(&v4, 0xE004u);
+    set_windows(6u * MIB);
+    verify_fast(&v6, 0xE006u);
+    unsigned pi4 = pi_check(4u * MIB);
+    unsigned pi6 = pi_check(6u * MIB);
+    bool restore_pass = restored && rb4 && rb6 && v4.mm == 0 && v4.mm_cached == 0 &&
+                        v6.mm == 0 && v6.mm_cached == 0 && pi4 == 0 && pi6 == 0 && island_canary_check();
+    emit("T64RAS,RESTORE,chip=4,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32
+         ",ras=%08" PRIx32 ",rb4=%u,rb6=%u,mm4=%" PRIu32 ",mm6=%" PRIu32 ",pi4=%u,pi6=%u,pass=%u\n",
+         boot[F_PRE], boot[F_SENSE], boot[F_IREST], boot[F_EREST], RAS_EXPECTED, rb4 ? 1u : 0u, rb6 ? 1u : 0u,
+         v4.mm + v4.mm_cached, v6.mm + v6.mm_cached, pi4, pi6, restore_pass ? 1u : 0u);
+    if (!restore_pass) fail_and_idle("pak_boot_timing_restore_or_integrity_failed");
+
+    if (!measure_at_setting(4u, 4u * MIB, "BASE_END_PAK", boot, false, 0xE104u) ||
+        !measure_at_setting(6u, 6u * MIB, "BASE_END_PAK", boot, false, 0xE106u))
+        fail_and_idle("pak_boot_timing_end_control_failed");
+}
+#endif
 
 int main(void)
 {
@@ -694,9 +972,11 @@ int main(void)
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    emit("T64RAS,META,schema=t64_rdram_ras_v3,pak=%u,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
+    emit("T64RAS,META,schema=t64_rdram_ras_write_v1,pak=%u,build_id=%s,candidate=pak_sense_7_to_2,boot_ras=%08" PRIx32
+         ",candidate_ras=%08" PRIx32 ",count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
          ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
-         ",dwell_ms=%u,reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID, COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
+         ",dwell_ms=%u,reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
+         RAS_EXPECTED, ras_make((uint32_t[NFIELD]){ 1u, 2u, 10u, 4u }), COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
          (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
          DWELL_MS, REPS_FAST, REPS_FULL);
     if (mem != 8u * MIB) fail_and_idle("expansion_pak_required");
@@ -705,18 +985,28 @@ int main(void)
     uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
     uintptr_t heap_top = (uintptr_t)__heap_top & 0x1FFFFFFFu;
     uintptr_t sp_now = current_sp() & 0x1FFFFFFFu;
+    uintptr_t stack_base = (uintptr_t)__stack & 0x1FFFFFFFu;
     uintptr_t text_end = (uintptr_t)__text_end & 0x1FFFFFFFu;
     uintptr_t data_end = (uintptr_t)__data_end & 0x1FFFFFFFu;
     uintptr_t bss_end = (uintptr_t)__bss_end & 0x1FFFFFFFu;
+    uintptr_t ovh_buf = (uintptr_t)g_ovh_buf & 0x1FFFFFFFu;
+    uintptr_t win = (uintptr_t)g_win & 0x1FFFFFFFu;
+    uintptr_t canary = (uintptr_t)g_island_canary & 0x1FFFFFFFu;
+    bool buffers_ok = ovh_buf + sizeof(g_ovh_buf) <= ISLAND_HEAP_LIMIT &&
+                      win + sizeof(g_win) <= ISLAND_HEAP_LIMIT &&
+                      canary + sizeof(g_island_canary) <= ISLAND_HEAP_LIMIT;
+    bool layout_ok = heap_end < ISLAND_HEAP_LIMIT && heap_top == ISLAND_HEAP_LIMIT &&
+                     sp_now >= ISLAND_STACK_FLOOR && sp_now < ISLAND_STACK_LIMIT &&
+                     stack_base >= ISLAND_STACK_FLOOR && stack_base < ISLAND_STACK_LIMIT &&
+                     text_end < ISLAND_HEAP_LIMIT && data_end < ISLAND_HEAP_LIMIT &&
+                     bss_end < ISLAND_HEAP_LIMIT && buffers_ok;
     emit("T64RAS,ADDR,heap_end=%08" PRIx32 ",heap_top=%08" PRIx32 ",stack=%08" PRIx32
-         ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32
-         ",ovh_buf=%08" PRIx32 ",canary=%08" PRIx32 "\n",
-         (uint32_t)heap_end, (uint32_t)heap_top, (uint32_t)sp_now, (uint32_t)text_end, (uint32_t)data_end,
-         (uint32_t)bss_end, (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu),
-         (uint32_t)((uintptr_t)g_island_canary & 0x1FFFFFFFu));
-    if (heap_end >= ISLAND_HEAP_LIMIT || heap_top != ISLAND_HEAP_LIMIT || sp_now < ISLAND_STACK_FLOOR ||
-        sp_now >= ISLAND_STACK_LIMIT || text_end >= ISLAND_HEAP_LIMIT || data_end >= ISLAND_HEAP_LIMIT ||
-        bss_end >= ISLAND_HEAP_LIMIT)
+         ",stack_base=%08" PRIx32 ",text_end=%08" PRIx32 ",data_end=%08" PRIx32 ",bss_end=%08" PRIx32
+         ",ovh_buf=%08" PRIx32 ",win=%08" PRIx32 ",canary=%08" PRIx32 ",buffers_ok=%u,layout_ok=%u\n",
+         (uint32_t)heap_end, (uint32_t)heap_top, (uint32_t)sp_now, (uint32_t)stack_base,
+         (uint32_t)text_end, (uint32_t)data_end, (uint32_t)bss_end, (uint32_t)ovh_buf, (uint32_t)win,
+         (uint32_t)canary, buffers_ok ? 1u : 0u, layout_ok ? 1u : 0u);
+    if (!layout_ok)
         fail_and_idle("runtime_state_outside_chip0_island");
     island_canary_init();
 
@@ -791,8 +1081,12 @@ int main(void)
              asset, g_pi_src, g_pi_ref_crc, ovh);
     }
 
+#if !T64_RAS_READ_ONLY && T64_RAS_SINGLE_CANDIDATE
+    run_single_candidate();
+#else
     for (unsigned d = 0; d < NDUT; ++d)
         run_dut(k_duts[d]);
+#endif
 
     /* final: every chip back at its boot value */
     unsigned all_ok = 1;

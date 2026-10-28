@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Strict HIL runner for the stock read-only RDRAM physical probe.
+"""Strict HIL runner for identified stock and one-field RAS RDRAM probes.
 
 Guard check -> sc64_session (lock, preflight, AUX-reboot teardown) -> upload ->
 stream the USB debug log to DIR/usb_log.txt with host timestamps -> stop at
 the done-prefix / ERROR / AUX_IDLE / timeout -> DIR/run_meta.json.
-Every physical invocation requires the clean stock build receipt, exact ROM,
-canonical completion prefix, and private output path before the repository
-guard or SC64 session. Tick predictions are optional offline comparisons.
+Every physical invocation requires a committed build receipt for its identified
+probe, exact ROM, canonical completion prefix, and private output path before
+the repository guard or SC64 session. Tick predictions are optional offline comparisons.
 Operator-run only; never run from a worker.
 Existing diagnostic captures remain readable through their offline parsers;
 the legacy-diagnostic acquisition scope is disabled.
@@ -36,6 +36,22 @@ from sc64_lock import sc64_session  # noqa: E402
 PT = ZoneInfo("America/Los_Angeles")
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
+RAS_WRITE_BUILD_SCHEMA = "t64_rdram_ras_write_build_receipt_v1"
+RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v1"
+RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v4"
+RAS_WRITE_DONE_PREFIX = "T64RAS,DONE"
+RAS_WRITE_SOURCE_PATHS = (
+    "benchmarks/n64/rdram_ras_probe/Makefile",
+    "benchmarks/n64/rdram_ras_probe/main.c",
+    "benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
+    "benchmarks/n64/gen_pi_payload.py",
+    "benchmarks/n64/crash_recovery.c",
+    "benchmarks/n64/crash_recovery.h",
+    "benchmarks/n64/sc64aux.c",
+    "benchmarks/n64/sc64aux.h",
+    "scripts/build_rdram_ras_timing_write.go",
+    "scripts/run_rdram_probe_physical.py",
+)
 STOCK_ROM_MARKER = b"rom=t64_rdram_stock_probe_v2"
 STOCK_ROM_SIGNATURES = (STOCK_ROM_MARKER, b"t64_rdram_stock_probe_v2", b"T64RDRAMSTOCK,")
 STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
@@ -257,6 +273,145 @@ def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path:
         "source_commit_full": source_commit,
         "case_list_sha256": case_hash,
         "case_count": len(cases),
+    }
+
+
+def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                     rom_sha256: str, runner_sha256: str,
+                                     output_path: Path) -> dict:
+    """Validate the one-field Pak RAS candidate build before entering the SC64 path."""
+    if receipt.get("schema") != RAS_WRITE_BUILD_SCHEMA:
+        raise StockPreflightError("physical RAS write acquisition requires the RAS build receipt schema")
+    if receipt.get("dirty_sources") is not False:
+        raise StockPreflightError("RAS write build requires clean committed sources")
+    source_commit = receipt.get("source_commit_full")
+    if not _is_git_commit(source_commit):
+        raise StockPreflightError("RAS write build receipt has no valid full source commit")
+    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
+    if ancestor_rc:
+        raise StockPreflightError("RAS write build source commit is not an ancestor of the current repository")
+
+    source_paths = receipt.get("source_paths")
+    source_digest = receipt.get("source_sha256")
+    if (not isinstance(source_paths, list) or
+            any(not isinstance(path, str) or not path for path in source_paths) or
+            len(set(source_paths)) != len(source_paths) or
+            tuple(sorted(source_paths)) != tuple(sorted(RAS_WRITE_SOURCE_PATHS)) or
+            not _is_sha256(source_digest)):
+        raise StockPreflightError("RAS write build receipt has an invalid source inventory")
+    digest = hashlib.sha256()
+    for source_name in sorted(source_paths):
+        source_path, source_rel = _repo_relpath(source_name, "RAS write build source")
+        if source_rel != source_name or not source_path.is_file():
+            raise StockPreflightError(f"RAS write source is missing or non-canonical: {source_name}")
+        _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", source_rel], check=False)
+        dirty, dirty_rc = git_output(
+            ["status", "--porcelain", "--untracked-files=all", "--", source_rel], check=False)
+        if tracked_rc or dirty_rc or dirty:
+            raise StockPreflightError(f"RAS write source is untracked or modified: {source_rel}")
+        digest.update(source_rel.encode() + b"\0" + source_path.read_bytes() + b"\0")
+    if digest.hexdigest() != source_digest:
+        raise StockPreflightError("current committed RAS write sources differ from the build receipt digest")
+
+    receipt_path = _require_private_path(receipt_path, "RAS write build receipt")
+    rom_path = _require_private_path(rom_path, "RAS write ROM")
+    _require_private_path(output_path, "capture output")
+    recorded_rom = Path(str(receipt.get("rom", ""))).expanduser()
+    if not recorded_rom.is_absolute():
+        recorded_rom = receipt_path.parent / recorded_rom
+    recorded_rom = recorded_rom.resolve()
+    try:
+        rom_bytes = int(receipt.get("rom_bytes", -1))
+    except (TypeError, ValueError) as exc:
+        raise StockPreflightError("RAS write ROM size is invalid") from exc
+    if (recorded_rom != rom_path or not _is_sha256(rom_sha256) or
+            receipt.get("rom_sha256") != rom_sha256 or not rom_path.is_file() or
+            file_sha256(rom_path) != rom_sha256 or rom_bytes != rom_path.stat().st_size):
+        raise StockPreflightError("RAS write receipt does not match the clean ROM path, SHA-256, and size")
+    if RAS_WRITE_ROM_MARKER not in rom_path.read_bytes():
+        raise StockPreflightError("RAS write ROM identity marker is missing")
+
+    build_id = receipt.get("build_id")
+    if not isinstance(build_id, str) or not build_id or build_id.encode() not in rom_path.read_bytes():
+        raise StockPreflightError("RAS write build ID is absent from the ROM image")
+    if (receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
+            receipt.get("physical_runner_sha256") != runner_sha256 or
+            not _is_sha256(runner_sha256)):
+        raise StockPreflightError("RAS write receipt physical runner SHA-256 does not match this runner")
+    config = receipt.get("configuration")
+    expected_config = {
+        "pak": True,
+        "read_only": False,
+        "single_candidate": True,
+        "field": "sense",
+        "before_fields": [1, 7, 10, 4],
+        "after_fields": [1, 2, 10, 4],
+        "selectors": [0, 2, 4, 6],
+        "candidate_selector": 4,
+        "coupled_selectors": [4, 6],
+        "recovery_selector": 0,
+        "count_hz": 46875000,
+        "reps_full": 7,
+        "dwell_ms": [1000, 10000, 60000],
+    }
+    if config != expected_config:
+        raise StockPreflightError("RAS write receipt does not describe the authorized single-field candidate")
+
+    artifact_paths: dict[str, Path] = {}
+    for label, path_key, sha_key, bytes_key in (
+        ("RAS write ELF", "elf_path", "elf_sha256", "elf_bytes"),
+        ("RAS write link map", "map_path", "map_sha256", "map_bytes"),
+        ("RAS write symbol manifest", "symbols_path", "symbols_sha256", "symbols_bytes"),
+    ):
+        path = _require_private_path(Path(str(receipt.get(path_key, ""))), label)
+        if not _is_sha256(receipt.get(sha_key)) or not path.is_file() or file_sha256(path) != receipt.get(sha_key):
+            raise StockPreflightError(f"{label} is missing or its SHA-256 differs")
+        try:
+            size = int(receipt.get(bytes_key, -1))
+        except (TypeError, ValueError) as exc:
+            raise StockPreflightError(f"{label} size is invalid") from exc
+        if size != path.stat().st_size:
+            raise StockPreflightError(f"{label} size differs from the receipt")
+        artifact_paths[label] = path
+
+    symbols = _read_json_object(artifact_paths["RAS write symbol manifest"], "RAS write symbol manifest")
+    symbol_rows = symbols.get("symbols")
+    if symbols.get("schema") != "t64_rdram_link_symbols_v1" or not isinstance(symbol_rows, dict):
+        raise StockPreflightError("RAS write symbol manifest has the wrong schema")
+
+    def symbol(name: str) -> tuple[int, int]:
+        row = symbol_rows.get(name)
+        if not isinstance(row, dict) or not isinstance(row.get("address"), str):
+            raise StockPreflightError(f"RAS write link map is missing symbol {name}")
+        try:
+            address = int(row["address"], 16)
+            size = int(row.get("size", 0))
+        except (TypeError, ValueError) as exc:
+            raise StockPreflightError(f"RAS write link-map symbol {name} is invalid") from exc
+        return address & 0x1FFFFFFF, size
+
+    for name in ("t64_stack_entry", "main", "t64_crash_recovery_install", "t64_exception_handler",
+                 "ras_restore_duts_raw", "sc64aux_init"):
+        if symbol(name)[0] >= 0x00080000:
+            raise StockPreflightError(f"RAS write code symbol {name} is outside the chip-0 low-memory area")
+    for name in ("__text_end", "__data_end", "__bss_end"):
+        if symbol(name)[0] >= 0x00080000:
+            raise StockPreflightError(f"RAS write {name} is outside the chip-0 low-memory area")
+    stack = symbol("__stack")[0]
+    if not 0x00080000 <= stack < 0x00200000:
+        raise StockPreflightError("RAS write stack symbol is outside chip 0")
+    for name, expected_size in (("g_ovh_buf", 4096), ("g_win", 256), ("g_island_canary", 256)):
+        address, size = symbol(name)
+        if address + expected_size > 0x00080000 or size != expected_size:
+            raise StockPreflightError(f"RAS write buffer {name} is outside the chip-0 heap island")
+    if symbols.get("passed") is not True:
+        raise StockPreflightError("RAS write link-symbol isolation proof did not pass")
+
+    return {
+        "build_id": build_id,
+        "source_commit_full": source_commit,
+        "configuration": config,
+        "link_isolation_passed": True,
     }
 
 
@@ -656,7 +811,244 @@ def ras_fields(line: str) -> tuple[str, dict[str, str]]:
     return tag, fields
 
 
-def verify_ras_capture(path: Path) -> dict:
+def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -> dict:
+    errors: list[str] = []
+    crc = 0
+    count = 0
+    records: dict[str, list[dict[str, str]]] = {}
+    done: dict[str, str] | None = None
+    start: dict[str, str] | None = None
+    tries: list[dict[str, str]] = []
+    aux_idle = 0
+    error_records = 0
+    for raw in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        _, body = raw.split(" ", 1) if " " in raw else ("", raw)
+        if not body.startswith("T64RAS,"):
+            continue
+        tag, fields = ras_fields(body)
+        if tag == "DONE":
+            if done is not None:
+                errors.append("multiple DONE records")
+            done = fields
+            continue
+        if tag == "START":
+            if start is not None:
+                errors.append("multiple START records")
+            start = fields
+            continue
+        if tag == "TRY":
+            tries.append(fields)
+            continue
+        if tag == "ERROR":
+            error_records += 1
+            continue
+        if tag == "AUX_IDLE":
+            aux_idle += 1
+            continue
+        crc = crc32_update(crc, (body.rstrip("\r\n") + "\n").encode("utf-8"))
+        count += 1
+        records.setdefault(tag, []).append(fields)
+
+    if start is None or start.get("rom") != "t64_rdram_ras_probe_v4":
+        errors.append("missing or incorrect RAS write ROM START identity")
+    if error_records:
+        errors.append(f"capture contains {error_records} guest ERROR records")
+    if aux_idle != 1:
+        errors.append(f"expected one AUX_IDLE record, found {aux_idle}")
+    if done is None:
+        errors.append("missing DONE record")
+    else:
+        if done.get("status") != "passed":
+            errors.append(f"DONE status is {done.get('status', 'missing')}")
+        if done.get("lines") != str(count):
+            errors.append(f"DONE line count {done.get('lines', 'missing')} != {count}")
+        if done.get("crc32", "").lower() != f"{crc:08x}":
+            errors.append(f"DONE CRC {done.get('crc32', 'missing')} != {crc:08x}")
+
+    def one(tag: str) -> dict[str, str]:
+        rows = records.get(tag, [])
+        if len(rows) != 1:
+            errors.append(f"expected one {tag} record, found {len(rows)}")
+            return rows[0] if rows else {}
+        return rows[0]
+
+    meta = one("META")
+    addr = one("ADDR")
+    baseline = one("BASELINE")
+    if meta.get("schema") != "t64_rdram_ras_write_v1" or meta.get("pak") != "1":
+        errors.append("capture does not identify the one-field Pak RAS write profile")
+    if meta.get("memory_size") != str(8 * 1024 * 1024):
+        errors.append("expected 8 MiB RDRAM")
+    if (meta.get("candidate") != "pak_sense_7_to_2" or meta.get("boot_ras") != "040a1c10" or
+            meta.get("candidate_ras") != "040a0810"):
+        errors.append("META does not bind the requested Pak sense-only 7-to-2 change")
+    if expected_build_id is not None and meta.get("build_id") != expected_build_id:
+        errors.append("runtime build ID does not match the committed build receipt")
+
+    low_addresses = ("heap_end", "text_end", "data_end", "bss_end")
+    for key in low_addresses:
+        try:
+            if int(addr[key], 16) >= 0x00080000:
+                errors.append(f"ADDR.{key} is outside the chip-0 low-memory area")
+        except (KeyError, ValueError):
+            errors.append(f"missing or invalid ADDR.{key}")
+    for key, size in (("ovh_buf", 4096), ("win", 256), ("canary", 256)):
+        try:
+            if int(addr[key], 16) + size > 0x00080000:
+                errors.append(f"ADDR.{key} range is outside the chip-0 heap island")
+        except (KeyError, ValueError):
+            errors.append(f"missing or invalid ADDR.{key}")
+    try:
+        heap_top = int(addr["heap_top"], 16)
+        stack = int(addr["stack"], 16)
+        stack_base = int(addr["stack_base"], 16)
+        if heap_top != 0x00080000:
+            errors.append(f"heap_top {heap_top:08x} != 00080000")
+        if not 0 <= int(addr["heap_end"], 16) < heap_top:
+            errors.append("heap_end is not below the capped heap top")
+        if not 0x00080000 <= stack < 0x00200000 or not 0x00080000 <= stack_base < 0x00200000:
+            errors.append("runtime stack is outside chip 0")
+    except (KeyError, ValueError):
+        errors.append("missing or invalid heap_top/stack ADDR fields")
+    if addr.get("buffers_ok") != "1" or addr.get("layout_ok") != "1":
+        errors.append("runtime address-isolation preflight did not pass")
+    if baseline.get("read_only") != "0" or baseline.get("restored") != "1" or baseline.get("expected") != "040a1c10":
+        errors.append("boot-timing startup restore/readback did not pass")
+
+    expected_chips = {"0", "2", "4", "6"}
+    before = records.get("REG_BEFORE", [])
+    after = records.get("REG", [])
+    if {row.get("chip") for row in before} != expected_chips or len(before) != 4:
+        errors.append("raw startup register capture does not contain selectors 0, 2, 4, and 6 exactly once")
+    if {row.get("chip") for row in after} != expected_chips or len(after) != 4:
+        errors.append("boot-timing restore readback does not contain selectors 0, 2, 4, and 6 exactly once")
+    for row in before:
+        if row.get("chip") == "0" and row.get("ras") != "040a1c10":
+            errors.append("recovery selector 0 was not at the IPL3 boot timing")
+    for row in after:
+        if row.get("ras") != "040a1c10" or row.get("expected") != "040a1c10" or row.get("match") != "1":
+            errors.append(f"selector {row.get('chip', '?')} was not restored to boot timing")
+
+    expected_results = [
+        ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
+        ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
+        ("CONTROL_PAK", "6", "1/7/10/4", 0, 1),
+        ("PAK_SENSE2", "4", "1/2/10/4", 1, 1),
+        ("PAK_SENSE2", "6", "1/2/10/4", 0, 1),
+        ("BASE_END_PAK", "4", "1/7/10/4", 0, 0),
+        ("BASE_END_PAK", "6", "1/7/10/4", 0, 0),
+    ]
+    conditions: list[tuple[str, str, int]] = []
+    for tag, chip, fields_expected, write_attempted, full in expected_results:
+        rows = [row for row in records.get(tag, []) if row.get("chip") == chip]
+        if len(rows) != 1:
+            errors.append(f"expected one {tag} result for selector {chip}, found {len(rows)}")
+            continue
+        row = rows[0]
+        if (row.get("fields") != fields_expected or row.get("write_attempted") != str(write_attempted) or
+                row.get("write_ok") != "1" or row.get("domain_ok") != "1" or row.get("full") != str(full) or
+                row.get("pass") != "1"):
+            errors.append(f"{tag} selector {chip} does not match its required timing/write outcome")
+        for key in ("mm", "mm_cached", "dwell_1s_mm", "dwell_10s_mm", "dwell_60s_mm", "pi_bad", "sp_bad"):
+            if row.get(key) != "0":
+                errors.append(f"{tag} selector {chip} has nonzero {key}")
+        try:
+            pi_status = int(row["pi_status"], 16)
+            sp_status = int(row["sp_status"], 16)
+            if pi_status & 0x4:
+                errors.append(f"{tag} selector {chip} reports a PI DMA error")
+            if sp_status & 0xC:
+                errors.append(f"{tag} selector {chip} reports an unfinished SP DMA")
+        except (KeyError, ValueError):
+            errors.append(f"{tag} selector {chip} is missing DMA status")
+        if row.get("ri_rerror", "").count(":") != 1:
+            errors.append(f"{tag} selector {chip} has malformed RI RERROR evidence")
+        else:
+            before_error, after_error = row["ri_rerror"].split(":")
+            if before_error != after_error:
+                errors.append(f"{tag} selector {chip} changed RI RERROR during measurement")
+        conditions.append((tag, chip, 7 if full else 3))
+
+    try_records = {(row.get("tag"), row.get("chip")): row for row in tries}
+    expected_try_keys = {(tag, chip) for tag, chip, _ in conditions}
+    if len(try_records) != len(tries) or set(try_records) != expected_try_keys:
+        errors.append("TRY records do not match the paired control, candidate, and restored control sequence")
+    if try_records.get(("PAK_SENSE2", "4"), {}).get("ras") != "040a0810":
+        errors.append("selector 4 TRY record does not carry the one-field candidate value")
+    if len([row for row in records.get("PAK_SENSE2", []) if row.get("write_attempted") == "1"]) != 1:
+        errors.append("capture does not contain exactly one candidate timing write")
+    if records.get("PREFLIGHT"):
+        errors.append("candidate readback preflight failed before measurement")
+
+    restore = one("RESTORE")
+    if (restore.get("fields") != "1/7/10/4" or restore.get("rb4") != "1" or restore.get("rb6") != "1" or
+            restore.get("pass") != "1" or restore.get("mm4") != "0" or restore.get("mm6") != "0" or
+            restore.get("pi4") != "0" or restore.get("pi6") != "0"):
+        errors.append("Pak boot-timing restoration or integrity verification failed")
+    final = records.get("FINAL", [])
+    if {row.get("chip") for row in final} != expected_chips or len(final) != 4:
+        errors.append("final timing readback does not contain selectors 0, 2, 4, and 6 exactly once")
+    for row in final:
+        if row.get("ras") != "040a1c10" or row.get("boot") != "040a1c10" or row.get("match") != "1":
+            errors.append(f"selector {row.get('chip', '?')} did not finish at boot timing")
+
+    byte_counts = {
+        "hit": 8192, "miss": 8192, "fill_miss": 4096, "fill_seq": 65536,
+        "pi64k": 65536, "sp64k": 65536, "pi_sp_concurrent": 131072,
+    }
+    expected_timing_keys = {
+        (chip, tag, metric)
+        for tag, chip, reps in conditions
+        for metric in byte_counts
+    }
+    sample_rows = records.get("SAMPLE", [])
+    timing_rows = records.get("TIMING", [])
+    sample_by_key = {(r.get("chip"), r.get("tag"), r.get("metric")): r for r in sample_rows}
+    timing_by_key = {(r.get("chip"), r.get("tag"), r.get("metric")): r for r in timing_rows}
+    if len(sample_by_key) != len(sample_rows) or set(sample_by_key) != expected_timing_keys:
+        errors.append("raw timing sample set is incomplete, duplicated, or unexpected")
+    if len(timing_by_key) != len(timing_rows) or set(timing_by_key) != expected_timing_keys:
+        errors.append("timing summary set is incomplete, duplicated, or unexpected")
+    for tag, chip, reps in conditions:
+        for metric, byte_count in byte_counts.items():
+            key = (chip, tag, metric)
+            sample = sample_by_key.get(key, {})
+            timing = timing_by_key.get(key, {})
+            try:
+                windows = [int(value) for value in sample["windows"].split(":")]
+                if (sample.get("reps") != str(reps) or len(windows) != reps or
+                        any(value <= 0 for value in windows) or int(sample["bytes"]) != byte_count):
+                    raise ValueError
+                ordered = sorted(windows)
+                p50 = ordered[(reps - 1) // 2]
+                p95 = ordered[-1]
+                mbps_x100 = (byte_count * 46875000 * 100) // (p50 * 1000000)
+                if (int(timing["bytes"]) != byte_count or int(timing["p50_ticks"]) != p50 or
+                        int(timing["p95_desc_ticks"]) != p95 or int(timing["mbps_x100"]) != mbps_x100):
+                    errors.append(f"{tag} selector {chip} {metric} summary differs from raw windows")
+            except (KeyError, ValueError):
+                errors.append(f"{tag} selector {chip} {metric} raw windows or timing summary are invalid")
+
+    return {
+        "schema": "t64_rdram_ras_write_strict_v1",
+        "passed": not errors,
+        "errors": errors,
+        "emit_line_count": count,
+        "emit_crc32": f"{crc:08x}",
+        "done": done,
+        "checks": {
+            "start_rom": (start or {}).get("rom"),
+            "timing_write_records": len([r for r in records.get("PAK_SENSE2", []) if r.get("write_attempted") == "1"]),
+            "measurement_conditions": [f"{tag}:{chip}" for tag, chip, _ in conditions],
+            "safe_island": addr,
+            "timing_sample_records": len(sample_rows),
+        },
+    }
+
+
+def verify_ras_capture(path: Path, expected_build_id: str | None = None) -> dict:
+    if RAS_WRITE_ROM_MARKER.decode() in path.read_text(encoding="utf-8", errors="replace"):
+        return verify_ras_write_capture(path, expected_build_id=expected_build_id)
     errors: list[str] = []
     crc = 0
     count = 0
@@ -773,7 +1165,7 @@ def main() -> int:
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
-    ap.add_argument("--purpose", default="read-only RDRAM timing", help="lock-log description (R-P3 writes RAS)")
+    ap.add_argument("--purpose", help="lock-log description")
     args = ap.parse_args()
     if args.scope == "legacy-diagnostic":
         raise SystemExit(
@@ -803,28 +1195,53 @@ def main() -> int:
     except OSError as exc:
         raise SystemExit(f"cannot read ROM identity metadata: {exc}") from exc
     has_stock_identity = any(signature in rom_identity_bytes for signature in STOCK_ROM_SIGNATURES)
+    has_ras_write_identity = RAS_WRITE_ROM_MARKER in rom_identity_bytes
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
+    receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
+                                    build_receipt.get("schema") == RAS_WRITE_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
+    ras_write_prefix = args.done_prefix == RAS_WRITE_DONE_PREFIX
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
+    is_ras_write_probe = has_ras_write_identity or receipt_identifies_ras_write or ras_write_prefix
+    if is_stock_probe and is_ras_write_probe:
+        raise SystemExit("ROM identity and receipt select conflicting RDRAM probe types")
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
     if is_stock_probe and not has_stock_identity:
         raise SystemExit("stock RDRAM ROM identity marker is missing")
-    if is_stock_probe:
+    if is_ras_write_probe and args.done_prefix != RAS_WRITE_DONE_PREFIX:
+        raise SystemExit(f"RAS write ROM requires the canonical {RAS_WRITE_DONE_PREFIX} prefix")
+    if is_ras_write_probe and not has_ras_write_identity:
+        raise SystemExit("RAS write ROM identity marker is missing")
+    if is_ras_write_probe and not receipt_identifies_ras_write:
+        raise SystemExit("RAS write physical acquisition requires its committed build receipt")
+    if is_stock_probe or is_ras_write_probe:
         if build_receipt_path is None or build_receipt is None:
-            raise SystemExit("--build-receipt is required for the stock RDRAM probe")
+            raise SystemExit("--build-receipt is required for the identified RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
         try:
-            validate_stock_build_receipt(
-                build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
-                runner_sha256=runner_sha, output_path=args.output,
-            )
+            if is_ras_write_probe:
+                validate_ras_write_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    runner_sha256=runner_sha, output_path=args.output,
+                )
+            else:
+                validate_stock_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    runner_sha256=runner_sha, output_path=args.output,
+                )
         except StockPreflightError as exc:
-            raise SystemExit(f"stock RDRAM build preflight failed: {exc}") from exc
+            raise SystemExit(f"RDRAM build preflight failed: {exc}") from exc
     else:
-        raise SystemExit("physical acquisition requires the stock RDRAM build receipt")
+        raise SystemExit(
+            "physical acquisition requires the stock RDRAM build receipt or a dedicated RAS write build receipt"
+        )
+    is_supported_rdram_probe = is_stock_probe or is_ras_write_probe
+    purpose = args.purpose or (
+        "RDRAM Pak RAS sense 7-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
+    )
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
@@ -832,7 +1249,7 @@ def main() -> int:
     # ROM, build, case list, and private capture path are verified before the guard.
     live.guard()
 
-    meta: dict = {"schema": STOCK_SCHEMA,
+    meta: dict = {"schema": RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else STOCK_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "rom_bytes": rom.stat().st_size,
                   "done_prefix": args.done_prefix,
                   "candidate_source_commit": build_receipt["source_commit_full"],
@@ -845,7 +1262,7 @@ def main() -> int:
     t_start = time.monotonic()
     proc = None
     terminal = None
-    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {args.purpose}",
+    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}",
                       wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
                       preflight_ping=True, teardown_reboot=True) as session:
         out.mkdir(parents=True, exist_ok=False)
@@ -867,7 +1284,7 @@ def main() -> int:
                                    timeout=120)
             upload_log = out / "upload.log"
             upload_log.write_text(cp.stdout + cp.stderr, encoding="utf-8")
-            if is_stock_probe:
+            if is_supported_rdram_probe:
                 meta["upload"] = {"returncode": cp.returncode,
                                   "status": "passed" if cp.returncode == 0 else "failed",
                                   "log_path": upload_log.name, "log_sha256": zhash(upload_log),
@@ -875,7 +1292,7 @@ def main() -> int:
             if cp.returncode:
                 save()
                 raise RuntimeError("SC64 upload failed; see upload.log")
-            if is_stock_probe:
+            if is_supported_rdram_probe:
                 meta["uploaded"] = True
             save()
 
@@ -923,7 +1340,7 @@ def main() -> int:
                     log.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')} {line}")
             meta["terminal"] = terminal
             capture_log = out / "usb_log.txt"
-            if is_stock_probe:
+            if is_supported_rdram_probe:
                 meta["capture_log"] = {"path": capture_log.name, "sha256": zhash(capture_log),
                                        "bytes": capture_log.stat().st_size}
                 live.terminate_child(proc)
@@ -964,7 +1381,9 @@ def main() -> int:
             else:
                 meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             if args.done_prefix == "T64RAS,DONE":
-                strict = verify_ras_capture(out / "usb_log.txt")
+                strict = verify_ras_capture(
+                    out / "usb_log.txt", expected_build_id=build_receipt.get("build_id")
+                )
                 strict_tmp = out / "strict.json.tmp"
                 strict_tmp.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 strict_tmp.replace(out / "strict.json")

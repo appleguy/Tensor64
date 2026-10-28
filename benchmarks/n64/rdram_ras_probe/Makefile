@@ -2,6 +2,7 @@ ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the native libdragon installation prefix)
 endif
 
+PROBE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILD_DIR ?= build
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_TITLE = "T64 RDRAM RAS Tune"
@@ -31,23 +32,23 @@ t64_rdram_ras.z64: $(BUILD_DIR)/t64_rdram_ras.elf $(BUILD_DIR)/t64_rdram_ras.dfs
 
 $(BUILD_DIR)/t64_rdram_ras.dfs: $(BUILD_DIR)/fsroot/ras_pi.bin
 
-$(BUILD_DIR)/fsroot/ras_pi.bin: ../gen_pi_payload.py
+$(BUILD_DIR)/fsroot/ras_pi.bin: $(PROBE_DIR)/../gen_pi_payload.py
 	@mkdir -p $(dir $@)
 	python3 $< $@ --size $(PI_ASSET_BYTES)
 
-$(BUILD_DIR)/main.o: main.c ../crash_recovery.h ../sc64aux.h
+$(BUILD_DIR)/main.o: $(PROBE_DIR)/main.c $(PROBE_DIR)/../crash_recovery.h $(PROBE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 
-$(BUILD_DIR)/t64_stack_entry.o: t64_stack_entry.S
+$(BUILD_DIR)/t64_stack_entry.o: $(PROBE_DIR)/t64_stack_entry.S
 	@mkdir -p $(dir $@)
 	$(CC) -c $(ASFLAGS) -o $@ $<
 
-$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+$(BUILD_DIR)/sc64aux.o: $(PROBE_DIR)/../sc64aux.c $(PROBE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 
-$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
+$(BUILD_DIR)/crash_recovery.o: $(PROBE_DIR)/../crash_recovery.c $(PROBE_DIR)/../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 
