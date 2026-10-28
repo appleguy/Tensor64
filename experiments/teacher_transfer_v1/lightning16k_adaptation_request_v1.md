@@ -1,6 +1,6 @@
 # Lightning Base 16K adaptation request v1
 
-**Status:** request for `wrx-lead` to select the first quant and GPU method; route this file through `t64-lead`. No GPU training or adaptation has started. **Dory is canceled** and is not an input or gate.
+**Status:** the requested IQ4_XS one-batch T1 mechanics step passed on WRX GPU0; see `/Volumes/NVM/Research/teacher-quant-frontier-20261027/stage2-t1-qitem-20261028053012/attempt04/RESULT.md`. This is not a multi-batch adaptation or quality result. A larger streamed-state T1 run remains open. **Dory is canceled** and is not an input or gate.
 
 ## Starting artifact
 
@@ -15,7 +15,7 @@ The current measurements are native-Windows CUDA `HOST` results from the 4090 ge
 
 The only BF16-relative quality result is the eight-window pilot: BPB deltas were +0.005695 for IQ4_XS and -0.001038 for Q4_1, with mean KL 0.036781 and 0.030566 nats/token. These small-panel figures do not establish quant quality. Full 64-document candidate-only BPB was 0.843745 and 0.839730 respectively; no full-panel BF16 delta or KL exists. Q4_0's pilot delta was +0.045913, outside the stated 0.030 hypothesis.
 
-**Recommendation:** begin with IQ4_XS for the head-only memory smoke because it leaves more measured VRAM headroom; retain Q4_1 as the quality challenger if an empirical training peak stays below 21,504 MiB. These inference peaks do not predict optimizer or activation memory. `wrx-lead` selects the quant and must stop any run that exceeds the ceiling; do not infer fit from the generation benchmark alone. Start with one 4090 for the bounded smoke. The second 4090 can run an independent, non-duplicative measurement after its lease and workload are explicitly recorded.
+**Recommendation:** the WRX method verdict selected professional i1-IQ4_XS for the first one-4090 attempt; retain Q4_1 as the quality challenger if its empirical training peak stays below 21,504 MiB. The completed one-batch mechanics run used only cached states and the output head; it does not measure simultaneous model-plus-training residency. Stop any run that exceeds the ceiling; do not infer fit from generation benchmarks alone. Use the second 4090 only for an independent, non-duplicative workload with its own lease.
 
 Evidence source: `/Volumes/NVM/Research/teacher-quant-frontier-20261027/lightning-4090-frontier-20261028.md`. Preserve `UNCLEAN / owner-accepted residual risk` on all dataset comparisons.
 
