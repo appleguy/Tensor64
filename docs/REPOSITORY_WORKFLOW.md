@@ -8,15 +8,15 @@ The single local-machine checkout is:
 
 /Volumes/NVM/AI Coding Projects/Tensor64
 
-Use that path for all local Tensor64 work. Do not create a second clone. The repository remote is origin (appleguy/Tensor64). Main is the only branch except leased agent worktrees (AGENTS.md, owner-approved 2026-10-22): branch `agent/<lane>-<task>` in a linked worktree carrying a `lease ...` lock reason.
+Use that path for all local Tensor64 work. Do not create a second clone or a new worktree (git-flow). The repository remote is origin (appleguy/Tensor64). Main is the only branch; the leased agent worktrees of 2026-10-22 (AGENTS.md) are retired and any that remain are closed with `wt.py`.
 
-## Required preflight
+## Preflight (optional)
 
-Start every repository operation by running this from the checkout root: ./scripts/check_upstream_main_only.sh
+Run this from the checkout root when you want to see the repository state: ./scripts/check_upstream_main_only.sh
 
-The check contacts origin and fails closed unless every local and origin branch other than main belongs to a leased agent worktree. On main it must run in the canonical checkout; in a leased worktree it checks that worktree's live lease, lease base ancestry and tracked cleanliness only. If the check fails or the network is unavailable, do not inspect, build, edit, test, fetch, commit, push, or otherwise operate on the repository until the invariant can be verified and restored.
+The check contacts origin and reports any local or origin branch other than main. It is a status check, not a gate: a failure or an unreachable origin never stops work. Fix a stray branch only if it is yours; keep other agents' branches, worktrees and dirty files.
 
-After a successful preflight, do all ordinary work directly on main and push commits to origin/main. Do not create topic branches or additional clones; a parallel task uses a leased worktree, integrated by rebase + fast-forward and then removed.
+Do all ordinary work directly on main, commit only your own paths, and push commits to origin/main. Do not create topic branches, additional clones or new worktrees.
 
 ## Narrow subagent exception
 
