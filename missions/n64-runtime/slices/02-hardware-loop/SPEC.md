@@ -6,7 +6,7 @@ status: placeholder
 stage: wip
 verified: 2026-10-27 against scaffold (rig scope create)
 created: 2026-10-27
-intent: "Run registered predictions on the physical console under the SC64 lock with the strict verifier, and keep raw evidence private."
+intent: "Measure the physical console under the SC64 lock, preserve raw evidence, and compare with Tick when useful."
 depends_on: []
 ---
 
@@ -14,18 +14,18 @@ depends_on: []
 
 ## Intent
 
-Run registered predictions on the physical console under the SC64 lock with the strict verifier, and keep raw evidence private.
+Measure the physical console under the SC64 lock, preserve raw evidence, and compare with Tick when useful.
 
 ## Mini-requirements
 
-1. Every console run executes a prediction (Tick, the event simulator) already committed before the run, under the SC64 lock (`scripts/sc64_lock.py`), through t64-n64-runner on a queue row from t64-lead. No registered prediction, no run.
-2. Results are checked by the strict verifier (`experiments/t64_quality/verify_trained_G3_physical_sram_v1.py` or its resident-block siblings), which never touches the console. Raw SRAM, ROMs, logs and receipts stay under `/Volumes/NVM/Tensor64-Private/working/physical-sc64/<run>/`, never in Git; failed runs are preserved.
-3. Each result is labelled strict analyzer-grade PHYS, or "PHYS screen summary, not analyzer-grade" for an owner-read screen. Open probe: the multi-position RSP INT4 GEMV cost per position at M = 1, 2, 4, 8 (ABBA samples), which waits on slice 01 for host-readable results.
+1. t64-lead may route a console probe when it helps answer a hardware question. Tick prediction is optional and must never block acquisition. Every console touch uses the shared SC64 lock (`scripts/sc64_lock.py`), bounded session and recovery procedure, and private raw capture storage.
+2. Record ROM/source identity, what the probe did, raw output, success or failure, and any available integrity checks. Run a strict offline verifier when one exists; failure or absence limits the evidence claim but does not retroactively forbid a capture. Raw SRAM, ROMs, logs and receipts stay under `/Volumes/NVM/Tensor64-Private/working/physical-sc64/<run>/`, never in Git; failed runs are preserved.
+3. Label each result by its actual evidence: verified physical measurement when integrity checks pass, or diagnostic/partial physical capture with the exact limit. If Tick was run before capture, retain and score that prediction separately. The multi-position RSP INT4 GEMV cost per position at M = 1, 2, 4, 8 remains an open probe.
 
 ## Proof contract
 
 - [ ] One run.json per session (purpose, ROM sha256 and size, repo pin, port, start and finish UTC, status, upload and readback checks, teardown) beside its stdout and stderr, and a receipt to t64-lead: result, one line of evidence, artifact path.
-- [ ] Per run: the prediction's commit hash precedes the run, the strict-verifier output is attached, and the prediction is scored afterwards.
+- [ ] Per run: record the integrity result and evidence label. If a Tick prediction was used, record its revision and score it afterward; a missing prediction is not a run failure.
 
 ## Question
 
