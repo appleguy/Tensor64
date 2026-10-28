@@ -21,4 +21,4 @@ Passing a rung requires exact data and DMA checks, expected register readbacks, 
 
 ### Host-prepared stock baseline
 
-The read-only VI-off stock timing ROM and strict host verifier are committed in `a1a13346`; the Count-tick prediction was frozen first in `24c7e05f`. Build receipt, ROM SHA-256, host checks, and the exact runner/verification commands are recorded in [`proof/rdram-stock-probe-build-v1.md`](proof/rdram-stock-probe-build-v1.md). The host candidate is ready for the one-time reviewer audit; no physical run has occurred.
+The v2 read-only VI-off stock timing candidate is committed in `c9a8c226`; its host build and verifier evidence are recorded in [`proof/rdram-stock-probe-build-v2.md`](proof/rdram-stock-probe-build-v2.md). The verifier now checks raw RDRAM IDs and ordered CPU-read CRCs and derives physical evidence only from receipt-bound runner metadata. The existing forecast remains analytic: Tick does not support these standalone row/cache/DMA cases, so no physical run has occurred. The candidate is with `t64-reviewer` for one re-audit.
