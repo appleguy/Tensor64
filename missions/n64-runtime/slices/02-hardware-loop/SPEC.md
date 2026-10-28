@@ -19,6 +19,7 @@ Measure the physical console under the SC64 lock, preserve raw evidence, and com
 ## Mini-requirements
 
 1. t64-lead may route a console probe when it helps answer a hardware question. Tick prediction is optional and must never block acquisition. Every console touch uses the shared SC64 lock (`scripts/sc64_lock.py`), bounded session and recovery procedure, and private raw capture storage.
+   For the owner-directed RDRAM timing ladder, the planned experiment changes documented timing fields on the console. A boot-timing comparison and address-isolation preflight may run in the same write-enabled session; neither requires a separate read-only console run or a Tick/strict-verifier preregistration gate. Stop a particular timing write if its runtime isolation check fails, then repair that ROM.
 2. Record ROM/source identity, what the probe did, raw output, success or failure, and any available integrity checks. Run a strict offline verifier when one exists; failure or absence limits the evidence claim but does not retroactively forbid a capture. Raw SRAM, ROMs, logs and receipts stay under `/Volumes/NVM/Tensor64-Private/working/physical-sc64/<run>/`, never in Git; failed runs are preserved.
 3. Label each result by its actual evidence: verified physical measurement when integrity checks pass, or diagnostic/partial physical capture with the exact limit. If Tick was run before capture, retain and score that prediction separately. The multi-position RSP INT4 GEMV cost per position at M = 1, 2, 4, 8 remains an open probe.
 
