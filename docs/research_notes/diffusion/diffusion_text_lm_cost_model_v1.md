@@ -2,6 +2,12 @@
 
 **Scope:** preregistered arithmetic for `diffusion-text-lm/02-cost-model`, before any slice 03 run. No Tick prediction, whole-token latency prediction, model-quality result, or deployment-fit claim is made. No hardware or model was run for this note.
 
+## Candidate eligibility policy
+
+`FACT`: Tensor64's root policy excludes fully resident dense models from the candidate portfolio. The diffusion route is considered only with a non-resident dense-weight schedule that uses cartridge storage and PI transfers as part of inference; resident buffers and selected components remain allowed within that architecture. Source: root [`SPEC.md`](../../../SPEC.md), owner policy committed as `14b44405`.
+
+The streamed-weight grid below therefore prices a non-resident schedule; it is not an endorsement of a fully resident dense diffusion model. Any later comparison must use actually emitted tokens per second and report denoising passes, quality, live RDRAM high-water, and how cartridge, PI, RDRAM, CPU, and RSP work overlap. The current tile-scaled figures do not establish any of those end-to-end outcomes.
+
 ## Inputs and evidence classes
 
 | Input | Value and source |
