@@ -139,6 +139,30 @@ class VerifyCaptureTests(unittest.TestCase):
         self.assertEqual(len(result["cases"]), 33)
         self.assertEqual(result["pi_prediction_domain"], "in_domain")
 
+    def test_scores_frozen_tick_prediction_per_case(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        prediction["prediction_class"] = "SIM-TICK-PHYS-CALIBRATED"
+        prediction["sim_tick"] = {"status": "frozen"}
+        prediction["case_list_sha256"] = receipt["case_list_sha256"]
+        prediction["case_predictions"] = {
+            case["name"]: {
+                "family": case["family"],
+                "slice": case["slice"],
+                "metric": verifier.PREDICTION_METRICS[case["family"]],
+                "low": 0.001,
+                "median": 100.0,
+                "high": 1_000_000_000.0,
+            }
+            for case in case_list["cases"]
+        }
+        prediction["sha256"] = "2" * 64
+        receipt["prediction_sha256"] = prediction["sha256"]
+        result = verifier.verify(log, receipt, case_list, prediction)
+        self.assertEqual(len(result["prediction_checks"]), 33)
+        self.assertEqual(result["prediction_checks"][0]["metric"],
+                         verifier.PREDICTION_METRICS[case_list["cases"][0]["family"]])
+        self.assertTrue(all(row["outcome"] == "in_bounds" for row in result["prediction_checks"]))
+
     def test_caller_cannot_label_synthetic_capture_as_physical(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
         with self.assertRaises(TypeError):

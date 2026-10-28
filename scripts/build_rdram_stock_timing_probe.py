@@ -26,6 +26,7 @@ SOURCES = [
     Path("benchmarks/n64/rdram_stock_timing_probe/gen_cases.py"),
     Path("benchmarks/n64/rdram_stock_timing_probe/verify_capture.py"),
     Path("benchmarks/n64/rdram_stock_timing_probe/test_verify_capture.py"),
+    Path("benchmarks/n64/rdram_stock_timing_probe/test_physical_runner_preflight.py"),
     Path("scripts/run_rdram_probe_physical.py"),
     Path("benchmarks/n64/crash_recovery.c"),
     Path("benchmarks/n64/crash_recovery.h"),

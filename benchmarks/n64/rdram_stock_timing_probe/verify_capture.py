@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import statistics
 import sys
 import zlib
@@ -42,6 +43,17 @@ FAMILY_IDS = {
     "pi_to_rdram": 6,
     "sp_rdram_to_dmem": 7,
     "sp_dmem_to_rdram": 8,
+}
+PREDICTION_METRICS = {
+    "loop_control": "median_raw_count_ticks_per_operation",
+    "row_hit": "median_overhead_subtracted_count_ticks_per_operation",
+    "row_miss": "median_overhead_subtracted_count_ticks_per_operation",
+    "cached_fill": "median_raw_count_ticks_per_operation",
+    "uncached_seq_read": "median_raw_count_ticks_per_operation",
+    "uncached_seq_write": "median_raw_count_ticks_per_operation",
+    "pi_to_rdram": "median_raw_count_ticks_per_operation",
+    "sp_rdram_to_dmem": "median_raw_count_ticks_per_operation",
+    "sp_dmem_to_rdram": "median_raw_count_ticks_per_operation",
 }
 
 
@@ -497,30 +509,54 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
 
     prediction_checks = []
     values_by_family: dict[str, list[float]] = {}
-    contracts = {c["family"]: c for c in prediction["case_contract"]}
+    case_predictions = prediction.get("case_predictions")
+    if case_predictions is not None:
+        names = [case["name"] for case in cases]
+        if not isinstance(case_predictions, dict) or set(case_predictions) != set(names):
+            raise VerifyError("Tick case_predictions do not exactly match the build case list")
+        for case in cases:
+            row = case_predictions[case["name"]]
+            if not isinstance(row, dict):
+                raise VerifyError(f"{case['name']}: Tick prediction must be an object")
+            if (row.get("family") != case["family"] or row.get("slice") != case["slice"] or
+                    row.get("metric") != PREDICTION_METRICS.get(case["family"])):
+                raise VerifyError(f"{case['name']}: Tick prediction family, slice, or metric mismatch")
+            bounds = [row.get("low"), row.get("median"), row.get("high")]
+            if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+                    for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2]):
+                raise VerifyError(f"{case['name']}: invalid Tick prediction low/median/high bounds")
+        if prediction.get("case_list_sha256") != receipt.get("case_list_sha256"):
+            raise VerifyError("Tick case_predictions are not bound to the receipt case list")
+        contracts = case_predictions
+    else:
+        contracts = {c["family"]: c for c in prediction["case_contract"]}
     for case in cases:
         family = case["family"]
-        if family == "loop_control":
+        if family == "loop_control" and case_predictions is None:
             continue
         raw = parse_series(cases_seen[case["name"]]["ticks"], reps, f"{case['name']} ticks")
         value = prediction_metric(case, raw, loop_ticks_per_op)
-        contract = contracts[family]
+        contract = contracts[case["name"]] if case_predictions is not None else contracts[family]
         if family == "pi_to_rdram" and not pi_in_domain:
             outcome = "out_of_domain"
         else:
             outcome = "in_bounds" if contract["low"] <= value <= contract["high"] else "outside_frozen_band"
         prediction_checks.append({"case": case["name"], "family": family, "metric": contract["metric"],
                                   "observed": value, "low": contract["low"], "high": contract["high"],
-                                  "outcome": outcome})
-        if family in prediction["cross_slice_ratio_bounds"]["families"] and (family != "pi_to_rdram" or pi_in_domain):
+                                  "outcome": outcome,
+                                  **({"predicted_median": contract["median"]} if case_predictions is not None else {})})
+        ratio_bounds = prediction.get("cross_slice_ratio_bounds")
+        if (isinstance(ratio_bounds, dict) and family in ratio_bounds.get("families", []) and
+                (family != "pi_to_rdram" or pi_in_domain)):
             values_by_family.setdefault(family, []).append(value)
-    ratio_bounds = prediction["cross_slice_ratio_bounds"]
     cross_slice = {}
-    for family, values in values_by_family.items():
-        ratio = max(values) / min(values) if min(values) > 0 else None
-        cross_slice[family] = {"max_over_min": ratio, "low": ratio_bounds["low"], "high": ratio_bounds["high"],
-                               "outcome": "not_computable" if ratio is None else
-                               ("in_bounds" if ratio_bounds["low"] <= ratio <= ratio_bounds["high"] else "outside_frozen_band")}
+    ratio_bounds = prediction.get("cross_slice_ratio_bounds")
+    if isinstance(ratio_bounds, dict):
+        for family, values in values_by_family.items():
+            ratio = max(values) / min(values) if min(values) > 0 else None
+            cross_slice[family] = {"max_over_min": ratio, "low": ratio_bounds["low"], "high": ratio_bounds["high"],
+                                   "outcome": "not_computable" if ratio is None else
+                                   ("in_bounds" if ratio_bounds["low"] <= ratio <= ratio_bounds["high"] else "outside_frozen_band")}
 
     done = fields(next(rest for kind, rest, _ in records if kind == "DONE"))
     if done.get("status") != "passed" or int(done.get("cases", "-1")) != len(cases):

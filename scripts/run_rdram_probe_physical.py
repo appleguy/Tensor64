@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
+import math
 import platform
 import queue
 import subprocess
@@ -32,6 +34,155 @@ PT = ZoneInfo("America/Los_Angeles")
 GENERIC_SCHEMA = "t64_rdram_probe_run_meta_v1"
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
+STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
+STOCK_TICK_STATUS = "frozen"
+STOCK_CASE_METRICS = {
+    "loop_control": "median_raw_count_ticks_per_operation",
+    "row_hit": "median_overhead_subtracted_count_ticks_per_operation",
+    "row_miss": "median_overhead_subtracted_count_ticks_per_operation",
+    "cached_fill": "median_raw_count_ticks_per_operation",
+    "uncached_seq_read": "median_raw_count_ticks_per_operation",
+    "uncached_seq_write": "median_raw_count_ticks_per_operation",
+    "pi_to_rdram": "median_raw_count_ticks_per_operation",
+    "sp_rdram_to_dmem": "median_raw_count_ticks_per_operation",
+    "sp_dmem_to_rdram": "median_raw_count_ticks_per_operation",
+}
+
+
+class StockPreflightError(ValueError):
+    """The stock probe lacks a complete, committed Tick preregistration."""
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def git_output(args: list[str], *, check: bool = True) -> tuple[str, int]:
+    cp = subprocess.run(["git", *args], cwd=ROOT, text=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if check and cp.returncode:
+        raise StockPreflightError(f"cannot verify Tick preregistration with git {args[0]}: {cp.stdout.strip()}")
+    return cp.stdout.strip(), cp.returncode
+
+
+def _is_sha256(value: object) -> bool:
+    return (isinstance(value, str) and len(value) == 64 and
+            all(char in "0123456789abcdef" for char in value.lower()))
+
+
+def _is_git_commit(value: object) -> bool:
+    return (isinstance(value, str) and len(value) == 40 and
+            all(char in "0123456789abcdef" for char in value.lower()))
+
+
+def validate_stock_tick_preregistration(receipt: dict, receipt_path: Path) -> dict:
+    """Validate a frozen Tick result against the exact build and committed source tree."""
+    prediction_name = receipt.get("prediction_path")
+    prediction_sha = receipt.get("prediction_sha256")
+    if not isinstance(prediction_name, str) or not prediction_name:
+        raise StockPreflightError("build receipt is missing prediction_path")
+    if not _is_sha256(prediction_sha):
+        raise StockPreflightError("build receipt is missing a valid prediction_sha256")
+
+    prediction_path = Path(prediction_name).expanduser().resolve()
+    try:
+        prediction_rel = prediction_path.relative_to(ROOT).as_posix()
+    except ValueError as exc:
+        raise StockPreflightError("Tick prediction must be a tracked file inside the Tensor64 repository") from exc
+    if not prediction_path.is_file():
+        raise StockPreflightError(f"Tick prediction file is missing: {prediction_rel}")
+    if file_sha256(prediction_path) != prediction_sha:
+        raise StockPreflightError("Tick prediction SHA-256 does not match the build receipt")
+
+    _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", prediction_rel], check=False)
+    if tracked_rc:
+        raise StockPreflightError("Tick prediction is not committed (path is not tracked)")
+    dirty, dirty_rc = git_output(["status", "--porcelain", "--untracked-files=all", "--", prediction_rel], check=False)
+    if dirty_rc:
+        raise StockPreflightError("cannot verify Tick prediction working-tree state")
+    if dirty:
+        raise StockPreflightError("Tick prediction has uncommitted changes")
+
+    prediction_commit, commit_rc = git_output(["log", "-1", "--format=%H", "--", prediction_rel], check=False)
+    if commit_rc or not _is_git_commit(prediction_commit):
+        raise StockPreflightError("cannot identify a committed Tick prediction revision")
+    source_commit = receipt.get("source_commit_full")
+    if not _is_git_commit(source_commit):
+        raise StockPreflightError("build receipt has no valid full source commit")
+    _, pred_ancestor_rc = git_output(["merge-base", "--is-ancestor", prediction_commit, source_commit], check=False)
+    if pred_ancestor_rc:
+        raise StockPreflightError("Tick prediction commit does not precede the build source commit")
+    _, source_ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
+    if source_ancestor_rc:
+        raise StockPreflightError("build source commit is not an ancestor of the current repository commit")
+
+    case_list_path = receipt_path.resolve().parent / "case_list.json"
+    if not case_list_path.is_file():
+        raise StockPreflightError("build case_list.json is missing; cannot bind Tick results to ROM cases")
+    try:
+        case_list = json.loads(case_list_path.read_text(encoding="utf-8"))
+        prediction = json.loads(prediction_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise StockPreflightError(f"Tick prediction or case list is unreadable: {exc}") from exc
+    if not isinstance(case_list, dict):
+        raise StockPreflightError("build case_list.json must be a JSON object")
+    if not isinstance(prediction, dict):
+        raise StockPreflightError("Tick prediction must be a JSON object")
+    canonical_cases = json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()
+    case_list_sha = hashlib.sha256(canonical_cases).hexdigest()
+    if receipt.get("case_list_sha256") != case_list_sha:
+        raise StockPreflightError("case_list.json does not match the build receipt")
+    cases = case_list.get("cases") if isinstance(case_list, dict) else None
+    if (case_list.get("schema") != "t64_rdram_stock_cases_v1" or not isinstance(cases, list) or
+            len(cases) != receipt.get("case_count") or not cases):
+        raise StockPreflightError("build receipt does not describe a complete stock-probe case list")
+
+    sim_tick = prediction.get("sim_tick")
+    if (prediction.get("schema") != "t64_frozen_predictions_v1" or
+            prediction.get("probe") != "rdram_stock_timing_probe_v1" or
+            prediction.get("prediction_class") != STOCK_TICK_CLASS or
+            not isinstance(sim_tick, dict) or sim_tick.get("status") != STOCK_TICK_STATUS):
+        status = sim_tick.get("status", "missing") if isinstance(sim_tick, dict) else "missing"
+        raise StockPreflightError(
+            f"Tick prediction is not a frozen {STOCK_TICK_CLASS} result (sim_tick.status={status})"
+        )
+    if prediction.get("case_list_sha256") != case_list_sha:
+        raise StockPreflightError("Tick prediction is not bound to this ROM case list")
+
+    predictions = prediction.get("case_predictions")
+    if not isinstance(predictions, dict):
+        raise StockPreflightError("Tick prediction has no per-case case_predictions")
+    names = [case.get("name") for case in cases if isinstance(case, dict)]
+    if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
+            len(set(names)) != len(names) or set(predictions) != set(names)):
+        raise StockPreflightError("Tick prediction case set does not exactly match case_list.json")
+    by_name = {case["name"]: case for case in cases}
+    for name in names:
+        case = by_name[name]
+        row = predictions[name]
+        if not isinstance(row, dict):
+            raise StockPreflightError(f"Tick prediction for {name} is not an object")
+        expected_metric = STOCK_CASE_METRICS.get(case.get("family"))
+        if (expected_metric is None or row.get("family") != case.get("family") or
+                row.get("slice") != case.get("slice") or row.get("metric") != expected_metric):
+            raise StockPreflightError(f"Tick prediction for {name} has the wrong family, slice, or metric")
+        bounds = [row.get("low"), row.get("median"), row.get("high")]
+        if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+                for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2]):
+            raise StockPreflightError(f"Tick prediction for {name} has invalid low/median/high bounds")
+
+    return {
+        "prediction_path": str(prediction_path),
+        "prediction_sha256": prediction_sha,
+        "prediction_commit": prediction_commit,
+        "prediction_class": prediction["prediction_class"],
+        "sim_tick_status": sim_tick["status"],
+        "case_list_sha256": case_list_sha,
+    }
 
 
 def zhash(path: Path) -> str:
@@ -206,8 +357,9 @@ def main() -> int:
     ap.add_argument("--purpose", default="read-only RDRAM timing", help="lock-log description (R-P3 writes RAS)")
     args = ap.parse_args()
 
-    live.guard()
     is_stock_probe = args.done_prefix == "T64RDRAMSTOCK,DONE"
+    if not is_stock_probe:
+        live.guard()
     rom = args.rom.resolve()
     digest = zhash(rom)
     if digest != args.expect_sha:
@@ -216,27 +368,44 @@ def main() -> int:
     build_receipt_sha = None
     build_receipt = None
     runner_sha = None
+    tick_preregistration = None
     if is_stock_probe:
         if args.build_receipt is None:
             raise SystemExit("--build-receipt is required for the stock RDRAM probe")
         build_receipt_path = args.build_receipt.resolve()
-        build_receipt = json.loads(build_receipt_path.read_text(encoding="utf-8"))
+        try:
+            build_receipt = json.loads(build_receipt_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"cannot read stock-probe build receipt: {exc}") from exc
+        if not isinstance(build_receipt, dict):
+            raise SystemExit("stock-probe build receipt must be a JSON object")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
-        receipt_rom = Path(str(build_receipt.get("rom", "")))
+        try:
+            receipt_rom = Path(str(build_receipt.get("rom", ""))).resolve()
+            receipt_rom_bytes = int(build_receipt.get("rom_bytes", -1))
+        except (OSError, TypeError, ValueError) as exc:
+            raise SystemExit(f"invalid stock-probe ROM receipt fields: {exc}") from exc
         if (build_receipt.get("schema") != "t64_rdram_stock_build_receipt_v1" or
                 build_receipt.get("dirty_sources") is not False or
-                receipt_rom.resolve() != rom or
+                receipt_rom != rom or
                 build_receipt.get("rom_sha256") != digest or
-                int(build_receipt.get("rom_bytes", -1)) != rom.stat().st_size or
+                receipt_rom_bytes != rom.stat().st_size or
                 build_receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
-                build_receipt.get("physical_runner_sha256") != runner_sha or
-                not isinstance(build_receipt.get("source_commit_full"), str) or
-                len(build_receipt["source_commit_full"]) != 40):
+                not _is_git_commit(build_receipt.get("source_commit_full"))):
             raise SystemExit("build receipt does not match the clean ROM and physical runner")
+        try:
+            tick_preregistration = validate_stock_tick_preregistration(build_receipt, build_receipt_path)
+        except StockPreflightError as exc:
+            raise SystemExit(f"stock RDRAM Tick preflight failed: {exc}") from exc
+        if build_receipt.get("physical_runner_sha256") != runner_sha:
+            raise SystemExit("build receipt physical runner SHA-256 does not match this runner")
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
+
+    if is_stock_probe:
+        live.guard()
 
     meta: dict = {"schema": STOCK_SCHEMA if is_stock_probe else GENERIC_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "done_prefix": args.done_prefix,
@@ -248,6 +417,7 @@ def main() -> int:
                     build_receipt_path=str(build_receipt_path),
                     build_receipt_sha256=build_receipt_sha,
                     runner_path=build_receipt["physical_runner_path"], runner_sha256=runner_sha,
+                    tick_preregistration=tick_preregistration,
                     uploaded=False, physical_run_performed=False)
     t_start = time.monotonic()
     proc = None
