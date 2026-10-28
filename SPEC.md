@@ -20,10 +20,15 @@ Reading of that objective, from the repository's own statements:
 ## Missions
 
 1. `lightning-teacher-match`: slices `teacher-quant-cache`, `tokenizer-match`, `student-iterations`, `eval-integrity`.
-2. `n64-runtime`: slices `sc64-fault`, `hardware-loop` (console runs, SC64 lock, strict verifier), `bit-exact-deployment` (at least 1.0 tokens per second on the physical console, all resources used).
+2. `n64-runtime`: slices `sc64-fault`, `hardware-loop` (console runs, SC64 lock, raw evidence and scoped verification), `bit-exact-deployment` (at least 1.0 tokens per second on the physical console, all resources used).
+3. `diffusion-text-lm`: slices `landscape`, `cost-model`, `small-scale-screen`, `n64-fit`.
+
+## Current cross-mission priority: evidence for the Pro architecture thread
+
+Keep the existing approved GPT-6 Pro Web thread engaged with decision-changing Tensor64 evidence. Produce focused packets from Tick predictions, physical RSP/PI/RDRAM measurements, tokenizer and teacher/student quality work, and concrete sparse, Mamba2 and block-diffusion execution schedules. Bring new measurements and unresolved trade-offs back to that thread with a detailed question when they can change a candidate, schedule or experiment; preserve the reply and thread URL, then turn useful advice into bounded local tests. Fully resident dense models remain excluded. Web discussion is an input to the co-design loop, not a prerequisite for physical runs or training, and analytic Web estimates never become physical measurements. The saved Pro follow-up is `qitem-20261028043326-2c4f30c216924053` turn 002; the next packet should include the RDRAM timing ladder result and, when available, the production-shaped multi-position Q6 and integrated PI–RDRAM–SP measurements.
 
 Parked, not now: Neural Composer and the N64brew mirror (docs/PARKED.md, each with its revive trigger).
 
 ## Standing gates
 
-The two WRX RTX 4090s are operated directly and autonomously by t64-training (owner O59). The new wrx-lead@wrx owns general host work, GPU admission, reboots, driver and hardware stops, GPU 2/3090 and GLM; wrx-oc@wrx owns overclock, BMC, voltage and timing topics. Their stops in their host scope win. No cloud or paid spend without the owner's words. Physical console only under the SC64 lock with the strict verifier. Every prediction (Tick, the event simulator) is committed before the run it predicts. Failed runs are preserved. Held-out and locked evaluations never train. Timing predictions come from the simulator or a measurement, never from an LLM estimate. AGENTS.md stays authoritative for repository rules.
+The two WRX RTX 4090s are operated directly and autonomously by t64-training (owner O59). The new wrx-lead@wrx owns general host work, GPU admission, reboots, driver and hardware stops, GPU 2/3090 and GLM; wrx-oc@wrx owns overclock, BMC, voltage and timing topics. Their stops in their host scope win. No cloud or paid spend without the owner's words. Physical console operations use the SC64 lock, bounded recovery and private raw capture. Tick prediction is optional and never blocks physical acquisition; when used, commit it before the run it predicts and score it afterward. A strict verifier failure limits the evidence claim rather than forbidding a capture. Failed runs are preserved. Held-out and locked evaluations never train. Timing predictions come from the simulator or a measurement, never from an LLM estimate. AGENTS.md stays authoritative for repository rules.

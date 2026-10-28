@@ -16,15 +16,15 @@ Get a coherent model generating at 1.0 tokens per second or better on the physic
 
 ## Slices
 
-- `01-sc64-fault`: guest runs but the host gets no guest USB packets; the owner's screen read of the staged readout ROM is outstanding (held queue row).
-- `02-hardware-loop`: the SC64 lock, strict verifier and run-log procedure are in place; the multi-position probe (M = 1, 2, 4, 8) waits on slice 01.
-- `03-bit-exact-deployment`: no champion variant fits strict RDRAM yet (see mission lightning-teacher-match, slice 03).
+- `01-sc64-fault`: restore or localize the guest-to-host SummerCart64 data path; use current proof rather than the old screen-read handoff as a global gate.
+- `02-hardware-loop`: measure the real machine under the SC64 lock, preserve raw evidence and label the verified scope. Tick is optional. The RDRAM timing-write ladder and production-shaped multi-position RSP probe are active work.
+- `03-bit-exact-deployment`: integrate a candidate that fits the physical memory and cartridge schedule and generates at least 1.0 actual token/s; coordinate with teacher-match and diffusion results.
 
-Seats: t64-lead owns scope and the owner relay; t64-n64-runner touches the console only on a registered prediction, starts on demand and spins down after 55 minutes idle. Neural Composer stays parked (`docs/PARKED.md`).
+Seats: t64-lead owns scope and the owner relay; t64-n64-runner touches the console only on a lead-routed exact ROM, purpose, bounded session and stop condition. A registered Tick prediction is optional. Neural Composer stays parked (`docs/PARKED.md`).
 
 ## Status
 
-Scaffolded with its proof contracts; no slice has captured proof yet.
+The hardware loop has captured physical RDRAM baseline and timing-write evidence, with raw provenance and limits in slice 02 NOTES. Production-shaped Q6 remains not registerable under the current candidate; do not treat earlier diagnostic screen summaries as its measured result. Bring decision-changing physical and Tick results into the project's existing Pro architecture discussion, then convert useful options into bounded local experiments. Read slice PROGRESS and NOTES for live run state.
 
 ---
 
