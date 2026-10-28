@@ -192,6 +192,7 @@ static bool sp_wait_idle(uint32_t timeout_ticks)
 
 static ri_snapshot_t ri_snapshot(void)
 {
+    /* RI_WERROR is documented write-only; retain its readback as raw diagnostics only. */
     ri_snapshot_t out = {
         .mode = RI_MODE_REG,
         .config = RI_CONFIG_REG,
@@ -767,7 +768,8 @@ int main(void)
     bool ri_same = g_ri_boot.mode == g_ri_end.mode && g_ri_boot.config == g_ri_end.config &&
                    g_ri_boot.select == g_ri_end.select && g_ri_boot.refresh == g_ri_end.refresh &&
                    g_ri_boot.latency == g_ri_end.latency;
-    bool ri_errors_same = g_ri_boot.rerror == g_ri_end.rerror && g_ri_boot.werror == g_ri_end.werror;
+    /* Historical DONE field name; this now means documented-readable RERROR equality only. */
+    bool ri_errors_same = g_ri_boot.rerror == g_ri_end.rerror;
     bool dom1_same = memcmp(g_dom1_boot, dom1_end, sizeof(g_dom1_boot)) == 0;
     bool all_cases = g_output_cases == STOCK_CASE_COUNT;
     bool vi_off = VI_CONTROL_REG == 0;

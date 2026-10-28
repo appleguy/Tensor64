@@ -3,8 +3,12 @@
 This ROM measures the frozen v1 case geometry on an 8 MiB Expansion Pak console.
 Probe protocol v2 disables VI, records raw CP0 Count windows, captures raw
 RDRAM register IDs 2/3/4/5/6/8/9, and uses order-sensitive CRC32 validation after
-the timed CPU read windows. It verifies that RI timing, static RDRAM settings,
-and PI DOM1 timing registers are unchanged. RDRAM register 5 (`REF_ROW`) is
+the timed CPU read windows. It verifies that RI timing, documented-readable
+RERROR status, static RDRAM settings, and PI DOM1 timing registers are unchanged.
+RI_WERROR readback is retained as uninterpreted diagnostic data because the pinned
+SGI header documents that register as write-only and supplies no read semantics.
+The completion field `ri_errors_same` means only that boot/end RERROR values match;
+it does not require zero RERROR at entry. RDRAM register 5 (`REF_ROW`) is
 recorded but excluded from static equality because it is the moving next-refresh
 row/bank cursor. The probe does not write RI or RDRAM timing registers.
 

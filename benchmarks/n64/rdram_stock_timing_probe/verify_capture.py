@@ -40,7 +40,7 @@ REG_FIELDS = ("r2_delay", "r3_mode", "r4_ref_interval", "r5_ref_row",
 # but do not treat its autonomous movement as a configuration write.
 REG_STATIC_FIELDS = tuple(name for name in REG_FIELDS if name != "r5_ref_row")
 RI_STABLE = ("mode", "config", "select", "refresh", "latency")
-RI_ERRORS = ("rerror", "werror")
+RI_READABLE_STATUS = ("rerror",)
 FAMILY_IDS = {
     "loop_control": 0,
     "row_hit": 1,
@@ -455,9 +455,11 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict | Non
     for name in RI_STABLE:
         if ri["boot"][name] != ri["end"][name]:
             raise VerifyError(f"RI timing register changed: {name}")
-    for name in RI_ERRORS:
+    # RI_WERROR is documented write-only. Preserve it in ri_registers below,
+    # but do not interpret its readback or use it as an acceptance gate.
+    for name in RI_READABLE_STATUS:
         if ri["boot"][name] != ri["end"][name]:
-            raise VerifyError(f"RI error status changed: {name}")
+            raise VerifyError(f"documented-readable RI status changed: {name}")
     dom1 = {fields(rest)["snapshot"]: fields(rest) for kind, rest, _ in records if kind == "DOM1"}
     if any(dom1["boot"][name] != dom1["end"][name] for name in ("lat", "pwd", "pgs", "rls")):
         raise VerifyError("PI DOM1 timing tuple changed during probe")

@@ -279,7 +279,7 @@ class VerifyCaptureTests(unittest.TestCase):
         self.assertTrue(any(row["snapshot"] == "end" and row["r5_ref_row"] == "80000100"
                             for row in result["rdram_registers"]))
 
-    def test_rejects_new_ri_error_status(self) -> None:
+    def test_rejects_changed_documented_readable_rerror(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
         changed = log.replace("snapshot=end,mode=00000001,config=00000002,current_load=00000003,"
                               "select=00000004,refresh=00000005,latency=00000006,rerror=00000000,werror=00000000",
@@ -288,6 +288,22 @@ class VerifyCaptureTests(unittest.TestCase):
         self.assertNotEqual(log, changed)
         with self.assertRaises(verifier.VerifyError):
             verifier.verify(changed, receipt, case_list, prediction)
+
+    def test_allows_changed_write_only_werror_readback(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        changed = log.replace(
+            "snapshot=end,mode=00000001,config=00000002,current_load=00000003,"
+            "select=00000004,refresh=00000005,latency=00000006,rerror=00000000,werror=00000000",
+            "snapshot=end,mode=00000001,config=00000002,current_load=00000003,"
+            "select=00000004,refresh=00000005,latency=00000006,rerror=00000000,werror=00008000",
+            1,
+        )
+        self.assertNotEqual(log, changed)
+        changed = _rechecksum(changed)
+        result = verifier.verify(changed, receipt, case_list, prediction)
+        self.assertEqual(result["evidence_class"], "UNBOUND")
+        end_ri = next(item for item in result["ri_registers"] if item["snapshot"] == "end")
+        self.assertEqual(end_ri["werror"], "00008000")
 
     def test_rejects_missing_per_case_vi_check(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
