@@ -1,0 +1,29 @@
+{
+  "schema": "tensor64.seat-delay-audit-receipt/v1",
+  "incident_report": {
+    "path": "docs/research_notes/t64-training/seat-delay-incident.md",
+    "sha256": "c72d93af04daa0a034191637b129d5fd4eb519eae7fbc60a29432f51c4303f00"
+  },
+  "queue_rows_reviewed": [
+    {
+      "id": "qitem-20261027180816-b5b781739ed288b7",
+      "purpose": "Lightning GPU work, host gates, and Stage A progress",
+      "state_at_review": "in-progress"
+    },
+    {
+      "id": "qitem-20261027185218-7fc7d8cbb04525d7",
+      "purpose": "Dory-dependent tokenizer continuation and repeated wakes",
+      "state_at_review": "canceled"
+    },
+    {
+      "id": "qitem-20261027175548-32f13962a2786b71",
+      "purpose": "Lightning tokenizer parent blocked on Dory and resumed Lightning-only",
+      "state_at_review": "in-progress"
+    },
+    {
+      "id": "qitem-20261028032349-d72962c136158ddc",
+      "purpose": "Lead-owned mixed Lightning/Dory decision memo",
+      "state_at_review": "done"
+    }
+  ]
+}
