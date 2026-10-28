@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Check the candidate's schedule-specific SP-DMA accounting and no-run state."""
+import json
+from pathlib import Path
+
+
+doc = json.loads(Path(__file__).with_name("q6_candidate_contract.json").read_text())
+assert doc["registration_eligible"] is False
+assert doc["tick_preregistration"]["status"] == "NOT_REGISTERABLE"
+assert doc["shape"]["rows"] == 32 and doc["shape"]["columns"] == 512
+assert doc["shape"]["commands_per_sample"] == 8
+assert "eight sequential" in doc["event_assumptions"]["commands"]
+assert "no intended DMA/compute overlap" in doc["event_assumptions"]["input_dma"]
+assert "t64-n64-runner" in doc["event_assumptions"]["direct_runner"]
+
+for m in (1, 2, 4, 8):
+    a = doc["schedules"]["A"]
+    s = doc["schedules"]["S"]
+    n = doc["schedules"]["N"]
+    assert a["sp_dma_transfers"] == 19
+    assert a["sp_dma_bytes"] == "8256 + 1184*M"
+    assert (8 * 1024) + (8 * 128 * m) + (64 + 32 * m) + (2 * 64 * m) == 8256 + 1184 * m
+    assert s["sp_dma_transfers"] == "16*M + 3"
+    assert s["sp_dma_bytes"] == "64 + 9376*M"
+    assert (8 * m) + (8 * m) + 1 + 2 == 16 * m + 3
+    assert (8 * m * 1024) + (8 * m * 128) + (64 + 32 * m) + (2 * 64 * m) == 64 + 9376 * m
+    assert n["sp_dma_transfers"] == 2
+    assert n["sp_dma_bytes"] == "128*M"
+    assert 2 * 64 * m == 128 * m
+    assert n["macs"] == 0 and n["raw_ticks_must_not_be_subtracted"] is True
+
+print("PASS q6 candidate schedule contract: A/S/N bytes and transfer counts for M=1/2/4/8")

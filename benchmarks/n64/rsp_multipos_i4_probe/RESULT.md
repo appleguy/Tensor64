@@ -1,4 +1,22 @@
-# RSP INT4 multi-position probe result
+# Production-Q6 32x512 multi-position candidate
+
+**Status: HOST-BUILT, NOT REGISTERABLE, NOT PHYSICALLY RUN.** This candidate is the bounded 32-row x 512-column shape, with eight 64-column groups and M=1/2/4/8. The earlier 32x64 DMEM diagnostic is retained below as historical evidence and is not a result for this candidate.
+
+## Candidate and checks
+
+- `main_q6.c` submits eight RSPQ group commands per sample. Schedule A loads each 1 KiB weight group once and consumes M activation vectors; S reloads the same weight group serially per position; N submits the same eight commands, skips matrix DMA/MAC, and drains two zero output planes. The timer reads modular CP0 Count immediately before the first `rspq_write` and ends after `rspq_flush`/`rspq_wait`; the final RSP command synchronously drains both output-plane DMAs. Overlay warmup and fixture/cache setup are outside the interval.
+- The RSP group kernel uses production Q6 correction/scaling. The ROM computes an independent int64 oracle and runs the production `ScaledGemv_Batch` command serially for every position, then compares A/S outputs to both references. `q6_candidate_contract.json` freezes the exact transfer accounting and event assumptions: A is 19 transfers and `8,256 + 1,184M` bytes; S is `16M + 3` transfers and `64 + 9,376M` bytes; N is 2 output transfers and `128M` bytes, with raw ticks retained.
+- `make -f Makefile.q6 candidate-check` passes: 1,920 host oracle-vs-production-CPU row comparisons across M=1/2/4/8, both implementations reject the deliberately overflowing int32 fixture, the A/S/N byte and transfer contract checks pass, four offline-analyzer receipt-binding tests pass, and the historical direct runner rejects `--execute` before ROM inspection or any SC64 import. The offline analyzer requires the standard t64-n64-runner `run.json`, binds the ROM path/hash/size and repository pin, and checks upload/readback/passive-listener/teardown fields; it remains offline validation, not the strict slice-02 verifier. The RSP overlay's linked DMEM data is exactly 4,096 bytes. ROM: 212,992 bytes, SHA-256 `b6ab90cfd4cc10b457454793ce203cc6c13d5a8e1d972bac3b347a8a4d816399`.
+
+## Tick and run boundary
+
+`q6_candidate_contract.json` is an **ANALYTIC-CANDIDATE**, explicitly `NOT_REGISTERABLE`; it is not SIM-TICK and contains no invented tick values. The current event model lacks SP-DMA service by size and busy/full completion, RSPQ dispatch/submission/wait costs and overlap, and an exact production-Q6 compute event bound. Its bounded route is recorded with these gaps. The old direct uploader is disabled; future slice-02 acquisition must use t64-n64-runner with a committed valid Tick prediction and the existing run.json/verifier interface.
+
+This is a host build and software review boundary. The ROM's RSP runtime comparisons have not executed, no strict run receipt or verifier result exists, and no console or SC64 lock was used. A successful build does not establish RSP numerical correctness or physical performance.
+
+---
+
+# Historical 32x64 RSP INT4 multi-position probe result
 
 **Status: INCOMPLETE.** The physical console produced no guest samples, and the Ares attempt did not reach the functional check. No M=1/2/4/8 cost or Tick residual is available.
 

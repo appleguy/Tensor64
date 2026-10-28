@@ -1,0 +1,52 @@
+N64_INST ?= /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain
+export N64_INST
+PROJECT_ROOT := ../../..
+BUILD_DIR := obj_q6
+N64_ROM_ELFCOMPRESS = 0
+N64_ROM_SAVETYPE = sram256k
+N64_ROM_TITLE = "T64 32x512 Multiposition Q6"
+HOST_CC ?= cc
+
+CFLAGS += -I. -I.. -I../kernels -O2 -fno-fast-math -ffp-contract=off
+include $(N64_INST)/include/n64.mk
+LDFLAGS += --wrap=debug_assert_func_f
+N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
+
+OBJS = $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i4.o \
+       $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+       $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_scaled_i4_prod.o
+
+.PHONY: all host-check candidate-check
+all: rsp_multipos_q6_candidate.z64
+	printf 'NZL' | dd of=rsp_multipos_q6_candidate.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
+
+rsp_multipos_q6_candidate.z64: $(BUILD_DIR)/rsp_multipos_q6_candidate.elf
+$(BUILD_DIR)/rsp_multipos_q6_candidate.elf: $(OBJS)
+
+$(BUILD_DIR)/main_q6.o: main_q6.c q6_contract.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/gemv_i4.o: ../kernels/gemv_i4.c ../kernels/t64_kernels.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/rsp_multipos_q6.o: rsp_multipos_q6.S
+$(BUILD_DIR)/rsp_scaled_i4_prod.o: rsp_scaled_i4_prod.S ../kernels/rsp_scaled_i4.S
+
+host-check:
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -I../kernels \
+	  test_q6_contract.c ../kernels/gemv_i4.c -o $(BUILD_DIR)/test_q6_contract
+	$(BUILD_DIR)/test_q6_contract
+	python3 test_q6_candidate_contract.py
+	python3 test_analyze_q6_log.py
+	python3 test_run_console_guard.py
+
+candidate-check: host-check all
+
+-include $(wildcard $(BUILD_DIR)/*.d)

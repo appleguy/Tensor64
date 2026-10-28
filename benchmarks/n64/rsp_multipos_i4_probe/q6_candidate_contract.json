@@ -1,0 +1,97 @@
+{
+  "schema": "tensor64.rsp-multipos-q6-candidate.v1",
+  "candidate": "RSP 32-row x 512-column multi-position Q6",
+  "evidence_class": "ANALYTIC-CANDIDATE",
+  "registration_eligible": false,
+  "shape": {
+    "rows": 32,
+    "columns": 512,
+    "k_groups": 8,
+    "group_columns": 64,
+    "positions": [1, 2, 4, 8],
+    "commands_per_sample": 8
+  },
+  "numerics": {
+    "activation_range": [-8191, 8191],
+    "group_dot": "sum((nibble - 8) * activation)",
+    "group_contribution": "floor(group_dot * unsigned_Q0.15_scale / 512)",
+    "output": "checked signed int32 sum of eight group contributions",
+    "independent_oracle": "int64 scalar implementation in q6_contract.h",
+    "production_reference": "ScaledGemv_Batch command 1, one serial command per position"
+  },
+  "fixture_coverage": "Four deterministic weight/activation fixtures; one exercises +/-8191 activation extrema at an int32-safe scale, while high Q15 scale is covered with bounded activations. The host check separately verifies int32-overflow rejection.",
+  "timing": {
+    "counter": "modular CP0 Count",
+    "start": "immediately before the first of eight rspq_write submissions",
+    "end": "after rspq_flush and rspq_wait, whose final command drains both output-plane SP-DMAs",
+    "setup_outside_interval": [
+      "fixture and metadata construction",
+      "cache writeback/invalidate",
+      "overlay registration and loading",
+      "serial production reference and output comparison"
+    ],
+    "N_is_reported_raw": true
+  },
+  "event_assumptions": {
+    "commands": "The CPU submits eight sequential Multipos_Group commands, then flushes and waits once. The RSP consumes one FIFO command stream.",
+    "cpu_rsp_overlap": "The RSP may begin work while the CPU submits later commands; the candidate contract does not assume a fixed amount of this overlap.",
+    "input_dma": "All candidate input SP-DMAs use the synchronous DMAIn helper; each transfer completes before dependent computation begins, with no intended DMA/compute overlap.",
+    "output_dma": "The final command synchronously drains the low and high output planes before the RSPQ command returns.",
+    "cpu_setup": "Fixture generation, cache maintenance, overlay registration, production-reference checks, and overlay warmup are outside the timed interval.",
+    "direct_runner": "Disabled; physical capture must use t64-n64-runner and the slice-02 run.json/verifier contract after prediction registration."
+  },
+  "schedules": {
+    "A": {
+      "meaning": "retain each 1 KiB weight group while consuming M activation vectors",
+      "sp_dma_transfers": 19,
+      "sp_dma_bytes": "8256 + 1184*M",
+      "transfers": [
+        {"kind": "weight", "count": 8, "bytes_each": 1024},
+        {"kind": "activation", "count": 8, "bytes_each": "128*M"},
+        {"kind": "metadata_scales_and_sums", "count": 1, "bytes": "64 + 32*M"},
+        {"kind": "output_low_and_high", "count": 2, "bytes_each": "64*M"}
+      ],
+      "macs": "16384*M"
+    },
+    "S": {
+      "meaning": "reload each 1 KiB weight group serially for every position",
+      "sp_dma_transfers": "16*M + 3",
+      "sp_dma_bytes": "64 + 9376*M",
+      "transfers": [
+        {"kind": "weight", "count": "8*M", "bytes_each": 1024},
+        {"kind": "activation", "count": "8*M", "bytes_each": 128},
+        {"kind": "metadata_scales_and_sums", "count": 1, "bytes": "64 + 32*M"},
+        {"kind": "output_low_and_high", "count": 2, "bytes_each": "64*M"}
+      ],
+      "macs": "16384*M"
+    },
+    "N": {
+      "meaning": "same eight command submissions and final output drain; no matrix reads or MACs",
+      "sp_dma_transfers": 2,
+      "sp_dma_bytes": "128*M",
+      "transfers": [
+        {"kind": "output_low_and_high", "count": 2, "bytes_each": "64*M"}
+      ],
+      "macs": 0,
+      "raw_ticks_must_not_be_subtracted": true
+    }
+  },
+  "tick_preregistration": {
+    "status": "NOT_REGISTERABLE",
+    "reason": "No valid Tick event prediction exists for this command/DMA schedule; this document is a schedule contract, not a SIM-TICK prediction.",
+    "missing_primitives": [
+      "RSPQ command issue/dispatch cost and overlap between eight CPU submissions and RSP execution",
+      "SP-DMA service time by payload size for these weight, activation, metadata, and output transfers",
+      "DMA busy/full queue behavior and completion dependencies in the RSP event timeline",
+      "production Q6 RSP instruction/compute duration bound to the exact command path",
+      "CPU work and synchronization costs through rspq_flush/rspq_wait, including final output-drain completion"
+    ],
+    "bounded_route": [
+      "Add a Tick event primitive for SP-DMA with payload-size service calibration and busy/full queue semantics.",
+      "Add RSPQ submission/dispatch and wait events, retaining CPU submission overlap with the single RSP command stream.",
+      "Bind compute work to the built candidate command and model per-group dependencies for A, S, and N.",
+      "Calibrate on disjoint physical command, DMA-size, and compute fixtures; freeze fit/held-out evidence before prediction.",
+      "Emit and commit the resulting Tick execution receipt and frozen prediction before routing any slice-02 run."
+    ]
+  }
+}

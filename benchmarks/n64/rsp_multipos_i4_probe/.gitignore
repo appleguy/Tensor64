@@ -2,3 +2,4 @@ obj/
 *.elf
 *.z64
 __pycache__/
+obj_q6/
