@@ -5,7 +5,7 @@
   "registration_eligible": false,
   "rom_sha256": "ef7fc23e91d8ed73b91a08a67fcbc3a8ba562c738c824f9bee54a2f172eb35e7",
   "build_manifest_path": "benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json",
-  "build_manifest_sha256": "20efd02acb6ff513a77d470d41f1b25b7546845c0668ec334de6a02774138e6e",
+  "build_manifest_sha256": "63b755db420e40c2580fa065a79686f9b862aed1361c61fba811093b2079cea9",
   "event_plan_path": "codesign/event_sim/q6_multiposition_event_plan_v1.json",
   "event_plan_sha256": "ab04c0262b5d44500142ab2cffb3189c7c92be682ac8b613d9d4ce1f6d303d51",
   "address_binding": {
