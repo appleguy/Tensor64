@@ -53,6 +53,7 @@ host-check:
 	python3 test_q6_boot_stages.py
 	python3 test_runner_capture_binding.py
 	python3 test_q6_candidate_contract.py
+	python3 test_q6_rsp_vu_hazards.py
 	python3 test_q6_output_hashes.py
 	python3 test_analyze_q6_log.py
 	python3 test_verify_q6_capture.py

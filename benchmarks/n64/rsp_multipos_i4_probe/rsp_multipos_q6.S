@@ -92,6 +92,9 @@ MP_CONST_DATA:
     nop
     vaddc $v29, $v29, $v18
     vadd  $v30, $v30, $v19
+    /* The VU result is not readable by SQV until four issue slots later. */
+    nop
+    nop
     sqv $v29, 0, 0x00, t6
     sqv $v30, 0, 0x10, t6
 .endm
@@ -146,6 +149,10 @@ MP_CONST_DATA:
     lqv $v30, 0, 0x10, t6
     mtc2 t2, $v08.e0
     mtc2 t3, $v09.e0
+    /* Preserve the four-issue-slot scalar-to-VU transfer latency. */
+    nop
+    nop
+    nop
     vsubc $v29, $v29, $v08.e0
     vsub  $v30, $v30, $v09.e0
     andi t0, t7, 511
@@ -153,6 +160,10 @@ MP_CONST_DATA:
     mtc2 t0, $v01.e0
     srl t7, t7, 9
     mtc2 t7, $v02.e0
+    /* MTC2 values must retire before the multiply reads them. */
+    nop
+    nop
+    nop
     vmudl $v28, $v29, $v01.e0
     vmadm $v28, $v30, $v01.e0
     vmadn $v28, $v29, $v02.e0
@@ -171,6 +182,9 @@ MP_CONST_DATA:
     nop
     vaddc $v12, $v12, $v04
     vadd  $v14, $v14, $v05
+    /* Keep the four-cycle VU writeback gap before the DMEM stores. */
+    nop
+    nop
     sqv $v12, 0, 0x00, t5
     sqv $v14, 0, 0x00, t6
 
