@@ -164,17 +164,22 @@ select an evidence class.
 
 ## Physical runner
 
-Only `t64.n64-runner` should invoke the physical runner. Every physical upload
-now requires `--build-receipt` before the repository guard or SC64 session. A
-stock probe uses the builder's `t64_rdram_stock_build_receipt_v1`, which also
-validates the complete frozen Tick registration. A generic probe must use
-`t64_rdram_probe_build_receipt_v1` and record `dirty_sources: false`, the exact
-absolute ROM path, ROM SHA-256 and size, the exact `done_prefix`,
-`physical_runner_path: scripts/run_rdram_probe_physical.py`, its current
-`physical_runner_sha256`, and an ancestor `source_commit_full`. The runner
-checks those values against the requested ROM and prefix before any hardware
-access. This keeps generic captures available through an explicit registration
-without allowing an unregistered markerless ROM to reach the shared runner.
+Only `t64.n64-runner` should invoke either hardware entry point under its
+routed authorization. Every invocation of
+`scripts/run_rdram_probe_physical.py` requires the stock builder's
+`t64_rdram_stock_build_receipt_v1` and its complete committed Tick
+preregistration before the repository guard or SC64 session. Marker, prefix,
+and receipt schema do not select a no-Tick path.
+
+Legacy captures are separate diagnostic runs. Use
+`scripts/run_rdram_probe_legacy_diagnostic.py --scope legacy-diagnostic` with a
+`t64_rdram_probe_build_receipt_v1` receipt that records
+`diagnostic_scope: legacy-diagnostic`, `dirty_sources: false`, the exact
+absolute ROM path, ROM SHA-256 and size, the exact `done_prefix`, both the
+diagnostic entrypoint path/digest and capture runner path/digest, and an
+ancestor `source_commit_full`. These outputs are labelled
+`LEGACY-DIAGNOSTIC`; they do not satisfy slice 02's preregistered physical-run
+contract or derive `MEASURED-PHYS`.
 
 The stock command shape is:
 
