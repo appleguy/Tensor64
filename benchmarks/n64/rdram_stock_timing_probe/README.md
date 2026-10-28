@@ -155,12 +155,28 @@ python3 benchmarks/n64/rdram_stock_timing_probe/verify_capture.py \
 The verifier derives `MEASURED-PHYS` only from a complete runner record whose
 candidate source commit, runner digest, build-receipt path/hash, final ROM hash
 and size, upload log, SC64 SDRAM readback, and capture-log hash all match.
+It reopens the saved prediction and case list, revalidates the referenced Tick
+execution receipt, simulator sources, calibration and held-out evidence, and
+requires the runner's saved Tick summary to equal the newly validated result.
+The final frozen medians must also equal the predeclared held-out forecast.
 Without a run record, a structurally valid log is `UNBOUND`; callers cannot
 select an evidence class.
 
 ## Physical runner
 
-Only `t64.n64-runner` should invoke the physical runner. The command shape is:
+Only `t64.n64-runner` should invoke the physical runner. Every physical upload
+now requires `--build-receipt` before the repository guard or SC64 session. A
+stock probe uses the builder's `t64_rdram_stock_build_receipt_v1`, which also
+validates the complete frozen Tick registration. A generic probe must use
+`t64_rdram_probe_build_receipt_v1` and record `dirty_sources: false`, the exact
+absolute ROM path, ROM SHA-256 and size, the exact `done_prefix`,
+`physical_runner_path: scripts/run_rdram_probe_physical.py`, its current
+`physical_runner_sha256`, and an ancestor `source_commit_full`. The runner
+checks those values against the requested ROM and prefix before any hardware
+access. This keeps generic captures available through an explicit registration
+without allowing an unregistered markerless ROM to reach the shared runner.
+
+The stock command shape is:
 
 ```sh
 python3 scripts/run_rdram_probe_physical.py \

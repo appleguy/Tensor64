@@ -35,6 +35,7 @@ GENERIC_SCHEMA = "t64_rdram_probe_run_meta_v1"
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
 STOCK_ROM_MARKER = b"rom=t64_rdram_stock_probe_v2"
+GENERIC_BUILD_RECEIPT_SCHEMA = "t64_rdram_probe_build_receipt_v1"
 STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
 STOCK_TICK_STATUS = "frozen"
 STOCK_TICK_ENTRYPOINT = "codesign/event_sim/rdram_probe_tick.py"
@@ -186,6 +187,19 @@ def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
             raise StockPreflightError(f"Tick prediction for {name} has invalid or excessively wide bounds")
 
 
+def _validate_tick_heldout_medians(predictions: dict, forecast_rows: list) -> None:
+    """Keep the final frozen prediction identical to its preregistered hold-out forecast."""
+    for row in forecast_rows:
+        if not isinstance(row, dict) or not isinstance(row.get("case_id"), str):
+            raise StockPreflightError("Tick held-out forecast contains an invalid case")
+        case_id = row["case_id"]
+        final = predictions.get(case_id)
+        if not isinstance(final, dict) or row.get("predicted") != final.get("median"):
+            raise StockPreflightError(
+                f"Tick final frozen median for {case_id} differs from the preregistered held-out forecast"
+            )
+
+
 def _verify_tick_execution_receipt(prediction: dict, case_list: dict, case_sha: str,
                                    predictions: dict, source_commit: str,
                                    prediction_commit: str) -> dict:
@@ -287,6 +301,7 @@ def _verify_tick_execution_receipt(prediction: dict, case_list: dict, case_sha: 
         if (row.get("family") != case.get("family") or row.get("slice") != case.get("slice") or
                 row.get("metric") != STOCK_CASE_METRICS.get(case.get("family"))):
             raise StockPreflightError("Tick held-out forecast has the wrong family, slice, or metric")
+    _validate_tick_heldout_medians(predictions, forecast_rows)
     heldout_forecasts = {row["case_id"]: row["predicted"] for row in forecast_rows}
 
     results_ref = receipt.get("heldout_results")
@@ -494,6 +509,35 @@ def validate_stock_tick_preregistration(receipt: dict, receipt_path: Path) -> di
     }
 
 
+def validate_generic_build_registration(receipt: dict, rom: Path, rom_sha: str,
+                                        done_prefix: str, runner_sha: str) -> None:
+    """Require generic probe runs to be registered to an exact ROM/prefix/source build."""
+    rom_name = receipt.get("rom")
+    rom_size = receipt.get("rom_bytes")
+    if (not isinstance(rom_name, str) or not rom_name or
+            isinstance(rom_size, bool) or not isinstance(rom_size, int)):
+        raise StockPreflightError("generic build receipt must use a ROM path and integer byte count")
+    try:
+        registered_rom = Path(rom_name).expanduser().resolve()
+    except (OSError, TypeError, ValueError) as exc:
+        raise StockPreflightError(f"invalid generic build receipt ROM fields: {exc}") from exc
+    source_commit = receipt.get("source_commit_full")
+    if (receipt.get("schema") != GENERIC_BUILD_RECEIPT_SCHEMA or
+            receipt.get("dirty_sources") is not False or
+            registered_rom != rom.resolve() or
+            receipt.get("rom_sha256") != rom_sha or
+            rom_size != rom.stat().st_size or
+            not done_prefix or "," not in done_prefix or
+            receipt.get("done_prefix") != done_prefix or
+            receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
+            receipt.get("physical_runner_sha256") != runner_sha or
+            not _is_git_commit(source_commit)):
+        raise StockPreflightError("generic build receipt does not match the clean ROM, prefix, and physical runner")
+    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
+    if ancestor_rc:
+        raise StockPreflightError("generic build receipt source commit is not an ancestor of the current repository")
+
+
 def zhash(path: Path) -> str:
     cp = subprocess.run(["zhash", str(path)], check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return cp.stdout.split()[0]
@@ -659,7 +703,7 @@ def main() -> int:
     ap.add_argument("--done-prefix", required=True)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--build-receipt", type=Path,
-                    help="stock-probe build_receipt.json; required for a T64RDRAMSTOCK run")
+                    help="registered build_receipt.json; required for every physical run")
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
@@ -720,6 +764,15 @@ def main() -> int:
             raise SystemExit(f"stock RDRAM Tick preflight failed: {exc}") from exc
         if build_receipt.get("physical_runner_sha256") != runner_sha:
             raise SystemExit("build receipt physical runner SHA-256 does not match this runner")
+    else:
+        if build_receipt_path is None or build_receipt is None:
+            raise SystemExit("--build-receipt is required for every physical RDRAM probe run")
+        build_receipt_sha = zhash(build_receipt_path)
+        runner_sha = zhash(Path(__file__).resolve())
+        try:
+            validate_generic_build_registration(build_receipt, rom, digest, args.done_prefix, runner_sha)
+        except StockPreflightError as exc:
+            raise SystemExit(f"generic RDRAM build preflight failed: {exc}") from exc
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
@@ -728,15 +781,16 @@ def main() -> int:
     live.guard()
 
     meta: dict = {"schema": STOCK_SCHEMA if is_stock_probe else GENERIC_SCHEMA,
-                  "rom": str(rom), "rom_sha256": digest, "done_prefix": args.done_prefix,
+                  "rom": str(rom), "rom_sha256": digest, "rom_bytes": rom.stat().st_size,
+                  "done_prefix": args.done_prefix,
+                  "candidate_source_commit": build_receipt["source_commit_full"],
+                  "build_receipt_path": str(build_receipt_path),
+                  "build_receipt_sha256": build_receipt_sha,
+                  "runner_path": "scripts/run_rdram_probe_physical.py", "runner_sha256": runner_sha,
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
     if is_stock_probe:
-        meta.update(rom_bytes=rom.stat().st_size, repo_commit=repo_commit(),
-                    candidate_source_commit=build_receipt["source_commit_full"],
-                    build_receipt_path=str(build_receipt_path),
-                    build_receipt_sha256=build_receipt_sha,
-                    runner_path=build_receipt["physical_runner_path"], runner_sha256=runner_sha,
+        meta.update(repo_commit=repo_commit(),
                     tick_preregistration=tick_preregistration,
                     uploaded=False, physical_run_performed=False)
     t_start = time.monotonic()

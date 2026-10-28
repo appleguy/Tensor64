@@ -17,6 +17,10 @@ import sys
 import zlib
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+import run_rdram_probe_physical as physical_runner  # noqa: E402
+
 TOKEN = "T64RDRAMSTOCK,"
 COUNT_HZ = 46_875_000
 MIB = 1024 * 1024
@@ -63,6 +67,42 @@ MAX_HELDOUT_MAX_RELATIVE_ERROR = 0.10
 
 class VerifyError(ValueError):
     pass
+
+
+def _revalidate_saved_tick_preregistration(receipt: dict, receipt_path: Path,
+                                           case_list: dict, prediction: dict) -> dict:
+    """Reopen the exact frozen inputs and validate their committed Tick evidence chain."""
+    if not isinstance(case_list, dict) or not isinstance(prediction, dict):
+        raise VerifyError("Tick case list and prediction must be JSON objects")
+    if receipt.get("schema") != "t64_rdram_stock_build_receipt_v1":
+        raise VerifyError("unsupported stock build receipt schema")
+    case_list_path = receipt_path.resolve().parent / "case_list.json"
+    try:
+        saved_cases = json.loads(case_list_path.read_text(encoding="utf-8"))
+        prediction_name = receipt.get("prediction_path")
+        if not isinstance(prediction_name, str) or not prediction_name:
+            raise VerifyError("build receipt has no frozen Tick prediction path")
+        prediction_path = Path(prediction_name).expanduser().resolve()
+        saved_prediction = json.loads(prediction_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise VerifyError(f"cannot reopen frozen Tick inputs: {exc}") from exc
+    if saved_cases != case_list:
+        raise VerifyError("loaded case list differs from build-dir case_list.json")
+    if receipt.get("case_list_sha256") != hashlib.sha256(
+            json.dumps(saved_cases, sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+        raise VerifyError("saved Tick case list differs from build receipt")
+    prediction_body = {key: value for key, value in prediction.items() if key != "sha256"}
+    prediction_sha = sha256(prediction_path)
+    if (not isinstance(saved_prediction, dict) or saved_prediction != prediction_body or
+            receipt.get("prediction_sha256") != prediction_sha or prediction.get("sha256") != prediction_sha):
+        raise VerifyError("loaded Tick prediction differs from the saved frozen prediction")
+    try:
+        validated = physical_runner.validate_stock_tick_preregistration(receipt, receipt_path)
+    except (OSError, ValueError) as exc:
+        raise VerifyError(f"Tick preregistration chain failed revalidation: {exc}") from exc
+    if not isinstance(validated, dict):
+        raise VerifyError("Tick preregistration validator returned no evidence summary")
+    return validated
 
 
 def sha256(path: Path) -> str:
@@ -179,7 +219,8 @@ def _check_artifact(run_dir: Path, record: dict, path_key: str, sha_key: str,
 
 def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | None,
                                  capture_path: Path | None, receipt_path: Path | None,
-                                 receipt: dict) -> str:
+                                 receipt: dict, case_list: dict,
+                                 prediction: dict) -> str:
     """Derive physical evidence only from the runner's complete, hash-bound record."""
     if run_meta is None:
         if run_meta_path is not None:
@@ -196,14 +237,7 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
             raise VerifyError("loaded run metadata differs from the saved runner record")
         if not receipt_path.is_file() or json.loads(receipt_path.read_text(encoding="utf-8")) != receipt:
             raise VerifyError("loaded build receipt differs from the saved build record")
-    except json.JSONDecodeError as exc:
-        raise VerifyError("run metadata or build receipt is not valid JSON") from exc
-    try:
-        if not run_meta_path.is_file() or json.loads(run_meta_path.read_text(encoding="utf-8")) != run_meta:
-            raise VerifyError("loaded run metadata differs from the saved runner record")
-        if not receipt_path.is_file() or json.loads(receipt_path.read_text(encoding="utf-8")) != receipt:
-            raise VerifyError("loaded build receipt differs from the saved build record")
-    except json.JSONDecodeError as exc:
+    except (OSError, json.JSONDecodeError) as exc:
         raise VerifyError("run metadata or build receipt is not valid JSON") from exc
     if (run_meta.get("status") != "captured" or run_meta.get("terminal") != "DONE" or
             run_meta.get("physical_run_performed") is not True):
@@ -218,47 +252,9 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
     tick = run_meta.get("tick_preregistration")
     if not isinstance(tick, dict):
         raise VerifyError("run metadata has no validated Tick preregistration")
-    if (tick.get("prediction_class") != STOCK_TICK_CLASS or tick.get("sim_tick_status") != STOCK_TICK_STATUS or
-            tick.get("prediction_sha256") != receipt.get("prediction_sha256") or
-            tick.get("case_list_sha256") != receipt.get("case_list_sha256")):
-        raise VerifyError("run metadata Tick preregistration differs from the build prediction")
-    if (not isinstance(tick.get("execution_receipt_sha256"), str) or
-            len(tick["execution_receipt_sha256"]) != 64 or
-            any(ch not in "0123456789abcdef" for ch in tick["execution_receipt_sha256"]) or
-            not isinstance(tick.get("simulator_revision"), str) or len(tick["simulator_revision"]) != 40 or
-            any(ch not in "0123456789abcdef" for ch in tick["simulator_revision"])):
-        raise VerifyError("run metadata does not pin the Tick execution receipt and simulator revision")
-    heldout_error, heldout_threshold = tick.get("heldout_max_absolute_relative_error"), tick.get("heldout_threshold")
-    if (isinstance(heldout_error, bool) or not isinstance(heldout_error, (int, float)) or
-            not math.isfinite(heldout_error) or heldout_error < 0 or
-            isinstance(heldout_threshold, bool) or not isinstance(heldout_threshold, (int, float)) or
-            not math.isfinite(heldout_threshold) or heldout_threshold <= 0 or
-            heldout_threshold > MAX_HELDOUT_MAX_RELATIVE_ERROR or heldout_error > heldout_threshold):
-        raise VerifyError("run metadata Tick held-out result does not meet its predeclared threshold")
-    for key in ("calibration_sources", "heldout_sources"):
-        sources = tick.get(key)
-        if (not isinstance(sources, list) or not sources or
-                any(not isinstance(source, dict) or not isinstance(source.get("id"), str) or
-                    not source["id"] or not isinstance(source.get("path"), str) or
-                    not isinstance(source.get("sha256"), str) or len(source["sha256"]) != 64 or
-                    any(ch not in "0123456789abcdef" for ch in source["sha256"])
-                    for source in sources)):
-            raise VerifyError(f"run metadata Tick {key} lack source IDs and SHA-256 digests")
-    feature_domain = tick.get("feature_domain")
-    if not isinstance(feature_domain, dict):
-        raise VerifyError("run metadata Tick preregistration has no feature-domain declaration")
-    domain_sets = [feature_domain.get(key) for key in
-                   ("supported_case_names", "extrapolated_case_names", "unsupported_case_names")]
-    if (any(not isinstance(names, list) or any(not isinstance(name, str) for name in names)
-            for names in domain_sets) or domain_sets[2] or
-            sum(len(names) for names in domain_sets) != receipt.get("case_count") or
-            len(set().union(*(set(names) for names in domain_sets))) != receipt.get("case_count")):
-        raise VerifyError("run metadata Tick feature-domain partition is incomplete or unsupported")
-    hardware_domain = feature_domain.get("hardware_domain")
-    if (not isinstance(hardware_domain, dict) or hardware_domain.get("memory_bytes") != 8 * MIB or
-            hardware_domain.get("expansion_pak") is not True or hardware_domain.get("vi") != "off" or
-            hardware_domain.get("ri_timing") != "boot_read_only"):
-        raise VerifyError("run metadata Tick hardware domain differs from the stock probe")
+    validated_tick = _revalidate_saved_tick_preregistration(receipt, receipt_path, case_list, prediction)
+    if tick != validated_tick:
+        raise VerifyError("run metadata Tick preregistration differs from the revalidated receipt/evidence chain")
     repo_commit = run_meta.get("repo_commit")
     if (not isinstance(repo_commit, str) or len(repo_commit) != 40 or
             any(ch not in "0123456789abcdef" for ch in repo_commit)):
@@ -319,7 +315,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
            run_meta: dict | None = None, run_meta_path: Path | None = None,
            capture_path: Path | None = None, receipt_path: Path | None = None) -> dict:
     evidence_class = evidence_class_from_run_meta(
-        run_meta, run_meta_path, capture_path, receipt_path, receipt)
+        run_meta, run_meta_path, capture_path, receipt_path, receipt, case_list, prediction)
     reps = int(case_list["reps"])
     cases = case_list["cases"]
     slices = case_list["slices"]

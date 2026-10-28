@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -354,15 +355,13 @@ class VerifyCaptureTests(unittest.TestCase):
         run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
         return receipt, run_meta, run_meta_path, capture, receipt_path
 
-    def test_valid_hash_bound_run_meta_derives_physical_class(self) -> None:
+    def test_fake_run_meta_and_build_receipt_cannot_derive_physical_class(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
-            self.assertEqual(
+            with self.assertRaisesRegex(verifier.VerifyError, "unsupported stock build receipt schema"):
                 verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt),
-                "MEASURED-PHYS",
-            )
+                    run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
 
     def test_rejects_run_meta_without_tick_preregistration(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -372,7 +371,7 @@ class VerifyCaptureTests(unittest.TestCase):
             run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
             with self.assertRaisesRegex(verifier.VerifyError, "no validated Tick preregistration"):
                 verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt)
+                    run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
 
     def test_rejects_run_meta_with_wrong_sc64_readback(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -380,9 +379,11 @@ class VerifyCaptureTests(unittest.TestCase):
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
             readback_path = root / run_meta["upload_readback"]["path"]
             readback_path.write_bytes(b"different ROM image")
-            with self.assertRaises(verifier.VerifyError):
-                verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt)
+            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
+                              return_value=run_meta["tick_preregistration"]):
+                with self.assertRaises(verifier.VerifyError):
+                    verifier.evidence_class_from_run_meta(
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
 
     def test_rejects_run_meta_bound_to_a_different_build_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -390,9 +391,68 @@ class VerifyCaptureTests(unittest.TestCase):
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
             run_meta["build_receipt_sha256"] = "0" * 64
             run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
-            with self.assertRaises(verifier.VerifyError):
-                verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt)
+            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
+                              return_value=run_meta["tick_preregistration"]):
+                with self.assertRaises(verifier.VerifyError):
+                    verifier.evidence_class_from_run_meta(
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
+
+    def test_saved_prediction_must_match_the_prediction_being_scored(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case_list = {"schema": "test-case-list"}
+            saved_prediction = {"schema": "saved-prediction"}
+            prediction_path = root / "prediction.json"
+            prediction_path.write_text(json.dumps(saved_prediction), encoding="utf-8")
+            receipt_path = root / "build_receipt.json"
+            receipt = {
+                "schema": "t64_rdram_stock_build_receipt_v1",
+                "prediction_path": str(prediction_path),
+                "prediction_sha256": verifier.sha256(prediction_path),
+                "case_list_sha256": hashlib.sha256(
+                    json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest(),
+            }
+            (root / "case_list.json").write_text(json.dumps(case_list), encoding="utf-8")
+            prediction = {"schema": "different-prediction", "sha256": verifier.sha256(prediction_path)}
+            with self.assertRaisesRegex(verifier.VerifyError, "differs from the saved frozen prediction"):
+                verifier._revalidate_saved_tick_preregistration(
+                    receipt, receipt_path, case_list, prediction)
+
+    def test_saved_tick_receipt_chain_is_revalidated(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case_list = {"schema": "test-case-list"}
+            prediction_body = {"schema": "saved-prediction"}
+            prediction_path = root / "prediction.json"
+            prediction_path.write_text(json.dumps(prediction_body), encoding="utf-8")
+            receipt_path = root / "build_receipt.json"
+            receipt = {
+                "schema": "t64_rdram_stock_build_receipt_v1",
+                "prediction_path": str(prediction_path),
+                "prediction_sha256": verifier.sha256(prediction_path),
+                "case_list_sha256": hashlib.sha256(
+                    json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()
+                ).hexdigest(),
+            }
+            (root / "case_list.json").write_text(json.dumps(case_list), encoding="utf-8")
+            prediction = {**prediction_body, "sha256": verifier.sha256(prediction_path)}
+            with patch.object(verifier.physical_runner, "validate_stock_tick_preregistration",
+                              side_effect=ValueError("execution receipt rejected")) as validate:
+                with self.assertRaisesRegex(verifier.VerifyError, "execution receipt rejected"):
+                    verifier._revalidate_saved_tick_preregistration(
+                        receipt, receipt_path, case_list, prediction)
+            validate.assert_called_once_with(receipt, receipt_path)
+
+    def test_run_meta_tick_summary_must_equal_revalidated_chain(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
+                              return_value={"execution_receipt_sha256": "actual"}):
+                with self.assertRaisesRegex(verifier.VerifyError, "differs from the revalidated"):
+                    verifier.evidence_class_from_run_meta(
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
 
 
 if __name__ == "__main__":
