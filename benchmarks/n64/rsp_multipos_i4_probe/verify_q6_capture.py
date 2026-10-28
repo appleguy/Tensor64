@@ -38,6 +38,7 @@ REQUIRED_BUILD_SOURCES = {
     "benchmarks/n64/rsp_multipos_i4_probe/q6_mailbox_writer.h",
     "benchmarks/n64/rsp_multipos_i4_probe/q6_expected_output_hashes.json",
     "benchmarks/n64/rsp_multipos_i4_probe/q6_candidate_contract.json",
+    "benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
 }
 RUNNER_SUCCESS = {"complete", "mailbox-recovered"}
 

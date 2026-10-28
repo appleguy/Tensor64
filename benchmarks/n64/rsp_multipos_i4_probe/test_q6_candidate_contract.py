@@ -5,6 +5,12 @@ from pathlib import Path
 
 
 doc = json.loads(Path(__file__).with_name("q6_candidate_contract.json").read_text())
+makefile = Path(__file__).with_name("Makefile.q6").read_text()
+stack_entry = Path(__file__).parents[1] / "rdram_ras_probe" / "t64_stack_entry.S"
+stack_source = stack_entry.read_text()
+assert "LDFLAGS += -e,t64_stack_entry" in makefile
+assert "$(BUILD_DIR)/t64_stack_entry.o" in makefile
+assert "lui     $sp" in stack_source and "j       _start" in stack_source
 assert doc["registration_eligible"] is False
 assert doc["tick_preregistration"]["status"] == "NOT_REGISTERABLE"
 assert doc["shape"]["rows"] == 32 and doc["shape"]["columns"] == 512

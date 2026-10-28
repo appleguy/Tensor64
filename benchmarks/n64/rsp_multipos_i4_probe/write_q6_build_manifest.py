@@ -25,6 +25,7 @@ SOURCES = (
     "benchmarks/n64/rsp_multipos_i4_probe/q6_expected_output_hashes.json",
     "benchmarks/n64/rsp_multipos_i4_probe/Makefile.q6",
     "benchmarks/n64/rsp_multipos_i4_probe/write_q6_build_manifest.py",
+    "benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
     "benchmarks/n64/kernels/gemv_i4.c",
     "benchmarks/n64/kernels/t64_kernels.h",
     "benchmarks/n64/sc64aux.c",

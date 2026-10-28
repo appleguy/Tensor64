@@ -10,13 +10,14 @@ HOST_CC ?= cc
 CFLAGS += -I. -I.. -I../kernels -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
+LDFLAGS += -e,t64_stack_entry
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-OBJS = $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i4.o \
+OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i4.o \
        $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_scaled_i4_prod.o
 
-.PHONY: all host-check candidate-check
+.PHONY: all host-check candidate-check startup-check
 all: rsp_multipos_q6_candidate.z64
 	printf 'NZL' | dd of=rsp_multipos_q6_candidate.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 
@@ -26,6 +27,9 @@ $(BUILD_DIR)/rsp_multipos_q6_candidate.elf: $(OBJS)
 $(BUILD_DIR)/main_q6.o: main_q6.c q6_contract.h q6_mailbox_wire.h q6_mailbox_writer.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/t64_stack_entry.o: ../rdram_ras_probe/t64_stack_entry.S
+	@mkdir -p $(dir $@)
+	$(CC) -c $(ASFLAGS) -o $@ $<
 $(BUILD_DIR)/gemv_i4.o: ../kernels/gemv_i4.c ../kernels/t64_kernels.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -54,6 +58,10 @@ host-check:
 	python3 test_run_console_guard.py
 	python3 ../../../codesign/event_sim/test_q6_event_dag_v1.py
 
-candidate-check: host-check all
+candidate-check: host-check all startup-check
+
+startup-check: $(BUILD_DIR)/rsp_multipos_q6_candidate.elf
+	@$(N64_GCCPREFIX_TRIPLET)readelf -h $< | grep -Eq 'Entry point address:[[:space:]]+0x80000400'
+	@$(N64_NM) -n $< | grep -Eq '^80000400 T t64_stack_entry$$'
 
 -include $(wildcard $(BUILD_DIR)/*.d)
