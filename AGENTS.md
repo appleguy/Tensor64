@@ -85,3 +85,5 @@ Falcon-H1-90M is retained as a reference workload and optional historical bit-ex
 - Canonical checkout is for single-agent work on `main`. If `git status` shows files you did not touch, or `main` is ahead of origin with commits that are not yours, do not clean, reset, rebase or stash them: make a leased worktree with `python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/wt.py --repo <this repo> new ...` (NOT the Homebrew `wt`, which is a different tool), and land with `wt.py integrate`. Process: z-agent `docs/specs/MULTI_WORKTREE_PROCESS_20261022.md`; git-flow paths.
 - In canonical, commit only your own paths (`git add <paths>`, never `commit -a`); re-check `git status` and `git log @{u}..` right before committing and pushing.
 - Renew leases with `wt.py touch`, finish with `wt.py integrate`, and remove the worktree; the daily checkout audit reports strays and the dirty/ahead trend.
+
+vault-write-scope: Keep large training data, including `working/t64-corpus`, and artifacts directly needed to process it on Vault; store all other Tensor64 assets under the physical `/Volumes/NVM/Tensor64-Private` root.
