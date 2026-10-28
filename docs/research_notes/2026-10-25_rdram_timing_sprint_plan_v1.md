@@ -1,7 +1,7 @@
 # RDRAM timing sprint plan v1
 
 Date: 2026-10-25 PDT
-Status: **plan committed before any new ROM; execute after the FFN 1024/1088 job**. No ROM was built, uploaded, or run for this plan.
+Status: **owner-directed RAS timing-write ladder active**. The earlier FFN ordering and separate read-only prerequisite are superseded; first new Pak rung is assigned in qitem-20261028165318-9b1e06cfd4e84c88. The prior timing-register-read-only stock attempt is diagnostic/failed, not a gate.
 
 ## Owner direction (verbatim)
 
@@ -11,7 +11,7 @@ Status: **plan committed before any new ROM; execute after the FFN 1024/1088 job
 
 ## Scope and evidence boundary
 
-The sprint follows the FFN 1024/1088 paired physical run. It does not delay that run. The RAS work below uses only the existing identified SC64A9NQ69 N64 + 8 MiB Expansion Pak setup unless a separate no-Pak run is specifically scheduled. The current no-Pak map is source-derived, not a physical measurement of this console without its Pak.
+The RAS work below uses only the existing identified SC64A9NQ69 N64 + 8 MiB Expansion Pak setup unless a separate no-Pak run is specifically scheduled. The current no-Pak map is source-derived, not a physical measurement of this console without its Pak.
 
 Physical measurements remain specific to the identified console, cart, ROM, and firmware. Register arithmetic, vendor part-family data, source code, and emulator behavior are not physical timing results. Do not claim a faster setting from a shorter programmed delay; compare measured latency and bandwidth against a same-ROM boot-timing control.
 
