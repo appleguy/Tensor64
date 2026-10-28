@@ -3,11 +3,14 @@
 This ROM measures the frozen v1 case geometry on an 8 MiB Expansion Pak console.
 Probe protocol v2 disables VI, records raw CP0 Count windows, captures raw
 RDRAM register IDs 2/3/4/5/6/8/9, and uses order-sensitive CRC32 validation after
-the timed CPU read windows. It verifies that RI, RDRAM, and PI DOM1 timing
-registers are unchanged. It does not write RI or RDRAM timing registers.
+the timed CPU read windows. It verifies that RI timing, static RDRAM settings,
+and PI DOM1 timing registers are unchanged. RDRAM register 5 (`REF_ROW`) is
+recorded but excluded from static equality because it is the moving next-refresh
+row/bank cursor. The probe does not write RI or RDRAM timing registers.
 
-The stock probe is a read-only physical measurement candidate and does not need
-a Tick prediction to run. The pre-run Count-tick bands in
+The stock probe is register-read-only, but it writes scratch RDRAM regions and
+uses PI and SP DMA to measure those paths. It is a physical measurement
+candidate and does not need a Tick prediction to run. The pre-run Count-tick bands in
 `docs/research_notes/rdram_stock_timing_prediction_v1.json` are analytic
 comparisons, not SIM-TICK output. Tick still has no per-access RDRAM row,
 cache-fill, or standalone PI/SP microbenchmark model. Supplying a CPU duration

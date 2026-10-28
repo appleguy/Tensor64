@@ -23,6 +23,18 @@ def _record(kind: str, fields: str = "") -> str:
     return f"T64RDRAMSTOCK,{kind}{',' + fields if fields else ''}\n"
 
 
+def _rechecksum(log: str) -> str:
+    crc = 0
+    for line in log.splitlines():
+        kind = line[len(verifier.TOKEN):].split(",", 1)[0]
+        if kind not in ("START", "META", "DONE", "AUX_IDLE"):
+            crc = zlib.crc32((line + "\n").encode(), crc)
+    done = next(line for line in log.splitlines() if line.startswith(verifier.TOKEN + "DONE,"))
+    old_crc = done.split("crc32=", 1)[1].split(",", 1)[0]
+    new_done = done.replace("crc32=" + old_crc, f"crc32={crc:08x}", 1)
+    return log.replace(done, new_done, 1)
+
+
 def _case_digest(case: dict, pi_window: bytes) -> int:
     return verifier.expected_digest(case, pi_window)
 
@@ -251,6 +263,22 @@ class VerifyCaptureTests(unittest.TestCase):
         with self.assertRaises(verifier.VerifyError):
             verifier.verify(changed, receipt, case_list, prediction)
 
+    def test_allows_dynamic_refresh_row_cursor_to_advance(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        changed = log.replace(
+            "snapshot=end,slice=0,selector=0,chip=0,id=0,r2_delay=00001000,r3_mode=00001001,"
+            "r4_ref_interval=00001002,r5_ref_row=00001003",
+            "snapshot=end,slice=0,selector=0,chip=0,id=0,r2_delay=00001000,r3_mode=00001001,"
+            "r4_ref_interval=00001002,r5_ref_row=80000100",
+            1,
+        )
+        self.assertNotEqual(log, changed)
+        changed = _rechecksum(changed)
+        result = verifier.verify(changed, receipt, case_list, prediction)
+        self.assertEqual(result["evidence_class"], "UNBOUND")
+        self.assertTrue(any(row["snapshot"] == "end" and row["r5_ref_row"] == "80000100"
+                            for row in result["rdram_registers"]))
+
     def test_rejects_new_ri_error_status(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
         changed = log.replace("snapshot=end,mode=00000001,config=00000002,current_load=00000003,"
@@ -333,7 +361,8 @@ class VerifyCaptureTests(unittest.TestCase):
             "rom_bytes": receipt["rom_bytes"],
             "uploaded": True,
             "console_id_expected": verifier.EXPECTED_CONSOLE_ID,
-            "console_identity": verifier.EXPECTED_CONSOLE_ID,
+            "console_identity": "SC64 identify: SCv2",
+            "port": "ftdi://s:0x0403:0x6014:SC64A9NQ69",
             "upload": {"returncode": 0, "status": "passed", "log_path": upload_log.name,
                        "log_sha256": verifier.sha256(upload_log), "log_bytes": upload_log.stat().st_size},
             "upload_readback": {"returncode": 0, "status": "passed", "address": 0,
@@ -355,6 +384,17 @@ class VerifyCaptureTests(unittest.TestCase):
                 evidence = verifier.evidence_class_from_run_meta(
                     run_meta, run_meta_path, capture, receipt_path, receipt, {})
             self.assertEqual(evidence, "MEASURED-PHYS")
+
+    def test_rejects_identity_bound_run_meta_with_wrong_ftdi_serial(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            run_meta["port"] = "ftdi://s:0x0403:0x6014:SC64WRONG"
+            run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
+                with self.assertRaisesRegex(verifier.VerifyError, "FTDI port serial"):
+                    verifier.evidence_class_from_run_meta(
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {})
 
     def test_complete_identity_bound_capture_is_measured_without_tick(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

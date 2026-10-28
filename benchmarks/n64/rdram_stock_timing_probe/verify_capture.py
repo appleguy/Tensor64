@@ -2,7 +2,7 @@
 """Strictly verify and summarize one stock-timing probe capture.
 
 The verifier checks build provenance, exact case order, raw Count arithmetic,
-checksums, DMA status, memory map, VI blanking, and read-only register invariance.
+checksums, DMA status, memory map, VI blanking, and static register invariance.
 Prediction comparison is optional and never determines physical evidence class.
 """
 
@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import statistics
 import sys
 import zlib
@@ -35,6 +36,9 @@ RUN_META_SCHEMA = "t64_rdram_probe_run_meta_v2"
 EXPECTED_CONSOLE_ID = "SC64A9NQ69"
 REG_FIELDS = ("r2_delay", "r3_mode", "r4_ref_interval", "r5_ref_row",
               "r6_ras_interval", "r8_addr_select", "r9_manuf")
+# RDRAM register 5 is the next-refresh row/bank cursor; preserve it in records,
+# but do not treat its autonomous movement as a configuration write.
+REG_STATIC_FIELDS = tuple(name for name in REG_FIELDS if name != "r5_ref_row")
 RI_STABLE = ("mode", "config", "select", "refresh", "latency")
 RI_ERRORS = ("rerror", "werror")
 FAMILY_IDS = {
@@ -227,6 +231,13 @@ def _require_private_path(path: Path, label: str) -> Path:
     return resolved
 
 
+def _ftdi_port_serial(port: object) -> str | None:
+    if not isinstance(port, str):
+        return None
+    match = re.fullmatch(r"ftdi://s:0x0403:0x6014:([A-Za-z0-9_-]+)", port)
+    return match.group(1) if match else None
+
+
 def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | None,
                                  capture_path: Path | None, receipt_path: Path | None,
                                  receipt: dict, case_list: dict) -> str:
@@ -291,10 +302,14 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
     if (not receipt_rom_path.is_file() or sha256(receipt_rom_path) != receipt.get("rom_sha256") or
             receipt_rom_path.stat().st_size != int(receipt.get("rom_bytes", -1))):
         raise VerifyError("build receipt final ROM bytes do not verify")
-    if (run_meta.get("uploaded") is not True or
-            run_meta.get("console_id_expected") != EXPECTED_CONSOLE_ID or
-            run_meta.get("console_identity") != EXPECTED_CONSOLE_ID):
-        raise VerifyError("run metadata does not confirm the expected console and upload")
+    identity = run_meta.get("console_identity")
+    if run_meta.get("uploaded") is not True:
+        raise VerifyError("run metadata does not confirm ROM upload")
+    if (run_meta.get("console_id_expected") != EXPECTED_CONSOLE_ID or
+            _ftdi_port_serial(run_meta.get("port")) != EXPECTED_CONSOLE_ID):
+        raise VerifyError("run metadata FTDI port serial does not match the expected console")
+    if not isinstance(identity, str) or not identity.startswith("SC64 identify:"):
+        raise VerifyError("run metadata is missing the SC64 identify response")
 
     run_dir = run_meta_path.resolve().parent
     upload = run_meta.get("upload")
@@ -432,7 +447,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict | Non
             reg_fields = {key for key in f if key.startswith("r")}
             if reg_fields != set(REG_FIELDS):
                 raise VerifyError(f"slice {s} RDRAM register snapshot has missing or unknown raw IDs")
-        for name in REG_FIELDS:
+        for name in REG_STATIC_FIELDS:
             if boot[name] != end[name]:
                 raise VerifyError(f"RDRAM register changed: slice {s} {name}")
 

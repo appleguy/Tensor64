@@ -212,6 +212,20 @@ static void read_rdram_snapshot(uint32_t out[SLICE_COUNT][REG_COUNT])
             out[s][r] = rdram_reg_raw(g_slice_chip[s], g_rdram_regs[r]);
 }
 
+static bool rdram_static_regs_same(void)
+{
+    for (unsigned s = 0; s < SLICE_COUNT; ++s) {
+        for (unsigned r = 0; r < REG_COUNT; ++r) {
+            /* REF_ROW is the moving next-refresh cursor, not a static config value. */
+            if (g_rdram_regs[r] == 5u)
+                continue;
+            if (g_regs_boot[s][r] != g_regs_end[s][r])
+                return false;
+        }
+    }
+    return true;
+}
+
 static bool discover_slices(void)
 {
     for (unsigned s = 0; s < SLICE_COUNT; ++s) {
@@ -749,7 +763,7 @@ int main(void)
     emit("VI", fields, true);
     emit_cases();
 
-    bool regs_same = memcmp(g_regs_boot, g_regs_end, sizeof(g_regs_boot)) == 0;
+    bool regs_same = rdram_static_regs_same();
     bool ri_same = g_ri_boot.mode == g_ri_end.mode && g_ri_boot.config == g_ri_end.config &&
                    g_ri_boot.select == g_ri_end.select && g_ri_boot.refresh == g_ri_end.refresh &&
                    g_ri_boot.latency == g_ri_end.latency;
