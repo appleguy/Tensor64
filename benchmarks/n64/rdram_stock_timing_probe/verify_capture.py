@@ -25,7 +25,11 @@ SP_BYTES = 256 * 1024
 PI_BYTES = 256 * 1024
 PI_ASSET_BYTES = 327680
 SP_XFER_BYTES = 1024
-REG_NAMES = ("mode", "ref_interval", "ras_interval", "addr_select", "manuf", "ref_row")
+ROM_ID = "t64_rdram_stock_probe_v2"
+RUN_META_SCHEMA = "t64_rdram_probe_run_meta_v2"
+EXPECTED_CONSOLE_ID = "SC64A9NQ69"
+REG_FIELDS = ("r2_delay", "r3_mode", "r4_ref_interval", "r5_ref_row",
+              "r6_ras_interval", "r8_addr_select", "r9_manuf")
 RI_STABLE = ("mode", "config", "select", "refresh", "latency")
 RI_ERRORS = ("rerror", "werror")
 FAMILY_IDS = {
@@ -99,17 +103,21 @@ def expected_digest(case: dict, pi_window: bytes) -> int:
     if family == "loop_control":
         a = 0x10203040
         b = 0x10203040 ^ (16 * 0x01010101)
-        return ((operations + 1) // 2 * a + operations // 2 * b) & 0xFFFFFFFF
+        return crc_words([a if i % 2 == 0 else b for i in range(operations)])
     if family in ("row_hit", "row_miss"):
         s = case["slice"]
         cpu_base = s * SLICE_BYTES + 0x80000
         a = word_pattern(s, (case["address"] - cpu_base) // 4)
         b = word_pattern(s, (case["aux"] - cpu_base) // 4)
-        return ((operations + 1) // 2 * a + operations // 2 * b) & 0xFFFFFFFF
+        return crc_words([a if i % 2 == 0 else b for i in range(operations)])
     if family == "cached_fill":
-        return sum(word_pattern(case["slice"], i * 4) for i in range(operations)) & 0xFFFFFFFF
+        cpu_base = case["slice"] * SLICE_BYTES + 0x80000
+        first_word = (case["address"] - cpu_base) // 4
+        return crc_words([word_pattern(case["slice"], first_word + i * 4) for i in range(operations)])
     if family == "uncached_seq_read":
-        return sum(word_pattern(case["slice"], i) for i in range(operations)) & 0xFFFFFFFF
+        cpu_base = case["slice"] * SLICE_BYTES + 0x80000
+        first_word = (case["address"] - cpu_base) // 4
+        return crc_words([word_pattern(case["slice"], first_word + i) for i in range(operations)])
     if family == "uncached_seq_write":
         return crc_words([write_pattern(case["slice"], i) for i in range(operations)])
     if family == "pi_to_rdram":
@@ -128,8 +136,130 @@ def prediction_metric(case: dict, raw_ticks: list[int], loop_ticks_per_op: float
     return per_op
 
 
-def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
-           evidence_class: str) -> dict:
+def _run_artifact(run_dir: Path, value: str, label: str) -> Path:
+    if not isinstance(value, str) or not value:
+        raise VerifyError(f"run metadata is missing {label} artifact path")
+    relative = Path(value)
+    if relative.is_absolute():
+        raise VerifyError(f"run metadata {label} artifact path must be relative")
+    root = run_dir.resolve()
+    path = (root / relative).resolve()
+    if root not in path.parents:
+        raise VerifyError(f"run metadata {label} artifact escapes its run directory")
+    if not path.is_file():
+        raise VerifyError(f"run metadata {label} artifact is missing: {value}")
+    return path
+
+
+def _check_artifact(run_dir: Path, record: dict, path_key: str, sha_key: str,
+                    size_key: str | None, label: str) -> Path:
+    path = _run_artifact(run_dir, record.get(path_key), label)
+    if record.get(sha_key) != sha256(path):
+        raise VerifyError(f"run metadata {label} artifact SHA-256 mismatch")
+    if size_key and int(record.get(size_key, -1)) != path.stat().st_size:
+        raise VerifyError(f"run metadata {label} artifact size mismatch")
+    return path
+
+
+def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | None,
+                                 capture_path: Path | None, receipt_path: Path | None,
+                                 receipt: dict) -> str:
+    """Derive physical evidence only from the runner's complete, hash-bound record."""
+    if run_meta is None:
+        if run_meta_path is not None:
+            raise VerifyError("run metadata path was supplied but no record was loaded")
+        return "UNBOUND"
+    if not isinstance(run_meta, dict):
+        raise VerifyError("run metadata must be a JSON object")
+    if run_meta_path is None or capture_path is None or receipt_path is None:
+        raise VerifyError("physical classification requires run metadata, capture, and build receipt paths")
+    if run_meta.get("schema") != RUN_META_SCHEMA:
+        raise VerifyError("unsupported physical-run metadata schema")
+    try:
+        if not run_meta_path.is_file() or json.loads(run_meta_path.read_text(encoding="utf-8")) != run_meta:
+            raise VerifyError("loaded run metadata differs from the saved runner record")
+        if not receipt_path.is_file() or json.loads(receipt_path.read_text(encoding="utf-8")) != receipt:
+            raise VerifyError("loaded build receipt differs from the saved build record")
+    except json.JSONDecodeError as exc:
+        raise VerifyError("run metadata or build receipt is not valid JSON") from exc
+    try:
+        if not run_meta_path.is_file() or json.loads(run_meta_path.read_text(encoding="utf-8")) != run_meta:
+            raise VerifyError("loaded run metadata differs from the saved runner record")
+        if not receipt_path.is_file() or json.loads(receipt_path.read_text(encoding="utf-8")) != receipt:
+            raise VerifyError("loaded build receipt differs from the saved build record")
+    except json.JSONDecodeError as exc:
+        raise VerifyError("run metadata or build receipt is not valid JSON") from exc
+    if (run_meta.get("status") != "captured" or run_meta.get("terminal") != "DONE" or
+            run_meta.get("physical_run_performed") is not True):
+        raise VerifyError("run metadata does not record a completed physical probe")
+    if run_meta.get("done_prefix") != "T64RDRAMSTOCK,DONE":
+        raise VerifyError("run metadata done-prefix is not the stock RDRAM probe")
+    candidate_commit = receipt.get("source_commit_full")
+    if (not isinstance(candidate_commit, str) or len(candidate_commit) != 40 or
+            any(ch not in "0123456789abcdef" for ch in candidate_commit) or
+            run_meta.get("candidate_source_commit") != candidate_commit):
+        raise VerifyError("run metadata candidate source commit differs from the build receipt")
+    repo_commit = run_meta.get("repo_commit")
+    if (not isinstance(repo_commit, str) or len(repo_commit) != 40 or
+            any(ch not in "0123456789abcdef" for ch in repo_commit)):
+        raise VerifyError("run metadata does not pin the repository commit used for capture")
+    runner_path = receipt.get("physical_runner_path")
+    runner_sha = receipt.get("physical_runner_sha256")
+    if (runner_path != "scripts/run_rdram_probe_physical.py" or
+            run_meta.get("runner_path") != runner_path or
+            run_meta.get("runner_sha256") != runner_sha):
+        raise VerifyError("run metadata runner pin differs from the build receipt")
+    recorded_receipt_path = Path(str(run_meta.get("build_receipt_path", "")))
+    if (not recorded_receipt_path.is_absolute() or
+            recorded_receipt_path.resolve() != receipt_path.resolve() or
+            run_meta.get("build_receipt_sha256") != sha256(receipt_path)):
+        raise VerifyError("run metadata build receipt path/hash differs from --build-dir")
+    rom_path = Path(str(run_meta.get("rom", "")))
+    receipt_rom_path = Path(str(receipt.get("rom", "")))
+    if (not rom_path.is_absolute() or not receipt_rom_path.is_absolute() or
+            rom_path.resolve() != receipt_rom_path.resolve()):
+        raise VerifyError("run metadata ROM path differs from the build receipt")
+    if (run_meta.get("rom_sha256") != receipt.get("rom_sha256") or
+            int(run_meta.get("rom_bytes", -1)) != int(receipt.get("rom_bytes", -2))):
+        raise VerifyError("run metadata final ROM hash/size differs from the build receipt")
+    if (not receipt_rom_path.is_file() or sha256(receipt_rom_path) != receipt.get("rom_sha256") or
+            receipt_rom_path.stat().st_size != int(receipt.get("rom_bytes", -1))):
+        raise VerifyError("build receipt final ROM bytes do not verify")
+    if (run_meta.get("uploaded") is not True or
+            run_meta.get("console_id_expected") != EXPECTED_CONSOLE_ID or
+            run_meta.get("console_identity") != EXPECTED_CONSOLE_ID):
+        raise VerifyError("run metadata does not confirm the expected console and upload")
+
+    run_dir = run_meta_path.resolve().parent
+    upload = run_meta.get("upload")
+    if not isinstance(upload, dict) or upload.get("returncode") != 0 or upload.get("status") != "passed":
+        raise VerifyError("run metadata has no successful ROM upload record")
+    _check_artifact(run_dir, upload, "log_path", "log_sha256", "log_bytes", "upload log")
+
+    readback = run_meta.get("upload_readback")
+    if not isinstance(readback, dict) or readback.get("returncode") != 0 or readback.get("status") != "passed":
+        raise VerifyError("run metadata has no successful ROM readback record")
+    if (int(readback.get("address", -1)) != 0 or
+            int(readback.get("bytes", -1)) != int(receipt.get("rom_bytes", -2)) or
+            readback.get("sha256") != receipt.get("rom_sha256")):
+        raise VerifyError("SC64 ROM readback does not match the final build image")
+    _check_artifact(run_dir, readback, "path", "sha256", "bytes", "ROM readback")
+    _check_artifact(run_dir, readback, "log_path", "log_sha256", "log_bytes", "readback log")
+
+    capture = run_meta.get("capture_log")
+    if not isinstance(capture, dict):
+        raise VerifyError("run metadata has no capture log record")
+    recorded_capture = _check_artifact(run_dir, capture, "path", "sha256", "bytes", "capture log")
+    if recorded_capture != capture_path.resolve():
+        raise VerifyError("run metadata capture path differs from --capture")
+    return "MEASURED-PHYS"
+
+
+def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
+           run_meta: dict | None = None, run_meta_path: Path | None = None,
+           capture_path: Path | None = None, receipt_path: Path | None = None) -> dict:
+    evidence_class = evidence_class_from_run_meta(
+        run_meta, run_meta_path, capture_path, receipt_path, receipt)
     reps = int(case_list["reps"])
     cases = case_list["cases"]
     slices = case_list["slices"]
@@ -166,8 +296,11 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
     if any(kind != "AUX_IDLE" for kind in kinds[done_at + 1:]):
         raise VerifyError("non-AUX record appears after DONE")
 
+    start = fields(next(r[1] for r in records if r[0] == "START"))
+    if start.get("rom") != ROM_ID:
+        raise VerifyError("START ROM identity differs from the stock RDRAM probe v2")
     meta = fields(next(r[1] for r in records if r[0] == "META"))
-    if meta.get("schema") != "t64_rdram_stock_timing_v1":
+    if meta.get("schema") != "t64_rdram_stock_timing_v2":
         raise VerifyError("unsupported probe schema")
     if meta.get("build_id") != receipt.get("build_id"):
         raise VerifyError("META build_id differs from build receipt")
@@ -232,9 +365,12 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
         for f in (boot, end):
             if int(f["selector"]) != entry["selector"] or int(f["chip"]) != 2 * s or int(f["id"]) != entry["device_id"]:
                 raise VerifyError(f"slice {s} register header disagrees with the address map")
-        for name in REG_NAMES:
+            reg_fields = {key for key in f if key.startswith("r")}
+            if reg_fields != set(REG_FIELDS):
+                raise VerifyError(f"slice {s} RDRAM register snapshot has missing or unknown raw IDs")
+        for name in REG_FIELDS:
             if boot[name] != end[name]:
-                raise VerifyError(f"RDRAM timing register changed: slice {s} {name}")
+                raise VerifyError(f"RDRAM register changed: slice {s} {name}")
 
     ri = {fields(rest)["snapshot"]: fields(rest) for kind, rest, _ in records if kind == "RI"}
     for name in RI_STABLE:
@@ -328,7 +464,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
         starts = parse_series(f["start"], reps, f"{case['name']} start")
         ends = parse_series(f["end"], reps, f"{case['name']} end")
         ticks = parse_series(f["ticks"], reps, f"{case['name']} ticks")
-        checksums = parse_series(f["checksum"], reps, f"{case['name']} checksum", 16)
+        checksums = parse_series(f["data_crc32"], reps, f"{case['name']} data CRC", 16)
         statuses = parse_series(f["status"], reps, f"{case['name']} status")
         deltas = [((end - start) & 0xFFFFFFFF) for start, end in zip(starts, ends, strict=True)]
         if deltas != ticks or any(tick == 0 for tick in ticks):
@@ -337,7 +473,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
             raise VerifyError(f"{case['name']}: DMA or data status is not passed in every repetition")
         want = expected_digest(case, pi_window)
         if any(checksum != want for checksum in checksums):
-            raise VerifyError(f"{case['name']}: output checksum differs from deterministic input/output")
+            raise VerifyError(f"{case['name']}: data CRC differs from deterministic input/output")
         raw_median = statistics.median(ticks)
         per_operation = [tick / case["operations"] for tick in ticks]
         bytes_per_tick = [case["bytes"] / tick for tick in ticks]
@@ -351,7 +487,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
             "raw_start_count": starts,
             "raw_end_count": ends,
             "raw_delta_count": ticks,
-            "checksums_hex": [f"{value:08x}" for value in checksums],
+            "data_crc32_hex": [f"{value:08x}" for value in checksums],
             "status": statuses,
             "median_window_ticks": raw_median,
             "median_ticks_per_operation": statistics.median(per_operation),
@@ -400,7 +536,7 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict,
         raise VerifyError(f"DONE CRC {done['crc32']} does not match capture {computed_crc:08x}")
 
     return {
-        "schema": "t64_rdram_stock_timing_summary_v1",
+        "schema": "t64_rdram_stock_timing_summary_v2",
         "evidence_class": evidence_class,
         "build_id": build_id,
         "rom_sha256": receipt["rom_sha256"],
@@ -427,7 +563,8 @@ def main() -> int:
     ap.add_argument("--build-dir", required=True, type=Path)
     ap.add_argument("--prediction", required=True, type=Path)
     ap.add_argument("--output", required=True, type=Path)
-    ap.add_argument("--evidence-class", required=True, choices=("MEASURED-PHYS", "SYNTHETIC"))
+    ap.add_argument("--run-meta", type=Path,
+                    help="runner run_meta.json; required to derive MEASURED-PHYS")
     args = ap.parse_args()
     try:
         receipt = json.loads((args.build_dir / "build_receipt.json").read_text(encoding="utf-8"))
@@ -441,7 +578,8 @@ def main() -> int:
         rom_path = Path(receipt["rom"])
         if not rom_path.is_absolute():
             rom_path = args.build_dir / rom_path
-        if not rom_path.is_file() or sha256(rom_path) != receipt.get("rom_sha256"):
+        if (not rom_path.is_file() or sha256(rom_path) != receipt.get("rom_sha256") or
+                rom_path.stat().st_size != int(receipt.get("rom_bytes", -1))):
             raise VerifyError("build receipt ROM path/hash does not verify")
         pi_path = args.build_dir / "stock_pi.bin"
         if (not pi_path.is_file() or sha256(pi_path) != receipt.get("pi_asset_sha256") or
@@ -452,8 +590,12 @@ def main() -> int:
             raise VerifyError("build receipt does not match case_list.json")
         if receipt.get("prediction_sha256") != prediction_doc["sha256"]:
             raise VerifyError("build receipt does not match frozen prediction file")
+        run_meta = (json.loads(args.run_meta.read_text(encoding="utf-8"))
+                    if args.run_meta else None)
         result = verify(args.capture.read_text(encoding="utf-8", errors="replace"), receipt, case_list,
-                        prediction_doc, args.evidence_class)
+                        prediction_doc, run_meta=run_meta, run_meta_path=args.run_meta,
+                        capture_path=args.capture,
+                        receipt_path=args.build_dir / "build_receipt.json")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(json.dumps({"status": "verified", "evidence_class": result["evidence_class"],

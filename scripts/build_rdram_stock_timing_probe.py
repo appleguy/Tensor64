@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "benchmarks/n64/rdram_stock_timing_probe"
 PREDICTION = ROOT / "docs/research_notes/rdram_stock_timing_prediction_v1.json"
-DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v1")
+DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2")
 ROM_IN_REPO = PROBE / "t64_rdram_stock_probe.z64"
 HEAP_LIMIT = 0x80000
 SOURCES = [
@@ -26,6 +26,7 @@ SOURCES = [
     Path("benchmarks/n64/rdram_stock_timing_probe/gen_cases.py"),
     Path("benchmarks/n64/rdram_stock_timing_probe/verify_capture.py"),
     Path("benchmarks/n64/rdram_stock_timing_probe/test_verify_capture.py"),
+    Path("scripts/run_rdram_probe_physical.py"),
     Path("benchmarks/n64/crash_recovery.c"),
     Path("benchmarks/n64/crash_recovery.h"),
     Path("benchmarks/n64/sc64aux.c"),
@@ -122,6 +123,11 @@ def main() -> int:
         print(commit.stdout, file=sys.stderr)
         return commit.returncode
     commit_id = commit.stdout.strip()
+    commit_full = run(["git", "rev-parse", "HEAD"], cwd=ROOT)
+    if commit_full.returncode:
+        print(commit_full.stdout, file=sys.stderr)
+        return commit_full.returncode
+    commit_full_id = commit_full.stdout.strip()
     build_id = f"{commit_id}-{source_digest[:12]}" + ("-dirty" if dirty else "")
     output.mkdir(parents=True)
     obj = output / "obj"
@@ -181,10 +187,14 @@ def main() -> int:
         "schema": "t64_rdram_stock_build_receipt_v1",
         "build_id": build_id,
         "source_commit": commit_id,
+        "source_commit_full": commit_full_id,
         "source_sha256": source_digest,
         "source_paths": source_paths,
         "rom": str(rom),
         "rom_sha256": sha256(rom),
+        "rom_bytes": rom.stat().st_size,
+        "physical_runner_path": "scripts/run_rdram_probe_physical.py",
+        "physical_runner_sha256": sha256(ROOT / "scripts/run_rdram_probe_physical.py"),
         "elf_sha256": sha256(output / elf_source.name),
         "elf_section_map_sha256": sha256(output / "elf_sections.txt"),
         "elf_max_allocated_phys_end": max_phys_end,

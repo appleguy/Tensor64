@@ -29,7 +29,9 @@ import sc64_live as live  # noqa: E402
 from sc64_lock import sc64_session  # noqa: E402
 
 PT = ZoneInfo("America/Los_Angeles")
-SCHEMA = "t64_rdram_probe_run_meta_v1"
+GENERIC_SCHEMA = "t64_rdram_probe_run_meta_v1"
+STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
+ROM_SDRAM_ADDRESS = 0
 
 
 def zhash(path: Path) -> str:
@@ -49,6 +51,14 @@ def deployer_version() -> str:
         return cp.stdout.strip() or f"rc={cp.returncode}"
     except Exception as exc:  # noqa: BLE001
         return f"unavailable: {exc}"
+
+
+def repo_commit() -> str:
+    cp = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if cp.returncode:
+        raise RuntimeError(f"cannot pin repository commit: {cp.stdout.strip()}")
+    return cp.stdout.strip()
 
 
 def reader(proc: subprocess.Popen, q: "queue.Queue[str | None]") -> None:
@@ -188,6 +198,8 @@ def main() -> int:
     ap.add_argument("--expect-sha", required=True, help="expected ROM sha256 (from the build receipt)")
     ap.add_argument("--done-prefix", required=True)
     ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--build-receipt", type=Path,
+                    help="stock-probe build_receipt.json; required for a T64RDRAMSTOCK run")
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
@@ -195,17 +207,48 @@ def main() -> int:
     args = ap.parse_args()
 
     live.guard()
+    is_stock_probe = args.done_prefix == "T64RDRAMSTOCK,DONE"
     rom = args.rom.resolve()
     digest = zhash(rom)
     if digest != args.expect_sha:
         raise SystemExit(f"ROM sha256 {digest} != --expect-sha {args.expect_sha}")
+    build_receipt_path = None
+    build_receipt_sha = None
+    build_receipt = None
+    runner_sha = None
+    if is_stock_probe:
+        if args.build_receipt is None:
+            raise SystemExit("--build-receipt is required for the stock RDRAM probe")
+        build_receipt_path = args.build_receipt.resolve()
+        build_receipt = json.loads(build_receipt_path.read_text(encoding="utf-8"))
+        build_receipt_sha = zhash(build_receipt_path)
+        runner_sha = zhash(Path(__file__).resolve())
+        receipt_rom = Path(str(build_receipt.get("rom", "")))
+        if (build_receipt.get("schema") != "t64_rdram_stock_build_receipt_v1" or
+                build_receipt.get("dirty_sources") is not False or
+                receipt_rom.resolve() != rom or
+                build_receipt.get("rom_sha256") != digest or
+                int(build_receipt.get("rom_bytes", -1)) != rom.stat().st_size or
+                build_receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
+                build_receipt.get("physical_runner_sha256") != runner_sha or
+                not isinstance(build_receipt.get("source_commit_full"), str) or
+                len(build_receipt["source_commit_full"]) != 40):
+            raise SystemExit("build receipt does not match the clean ROM and physical runner")
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
 
-    meta: dict = {"schema": SCHEMA, "rom": str(rom), "rom_sha256": digest, "done_prefix": args.done_prefix,
+    meta: dict = {"schema": STOCK_SCHEMA if is_stock_probe else GENERIC_SCHEMA,
+                  "rom": str(rom), "rom_sha256": digest, "done_prefix": args.done_prefix,
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
+    if is_stock_probe:
+        meta.update(rom_bytes=rom.stat().st_size, repo_commit=repo_commit(),
+                    candidate_source_commit=build_receipt["source_commit_full"],
+                    build_receipt_path=str(build_receipt_path),
+                    build_receipt_sha256=build_receipt_sha,
+                    runner_path=build_receipt["physical_runner_path"], runner_sha256=runner_sha,
+                    uploaded=False, physical_run_performed=False)
     t_start = time.monotonic()
     proc = None
     terminal = None
@@ -229,10 +272,18 @@ def main() -> int:
             save()
             cp = live.deployer_cmd(port, ["upload", "--reboot", "--save-type", args.save_type, "--no-shadow", str(rom)],
                                    timeout=120)
-            (out / "upload.log").write_text(cp.stdout + cp.stderr, encoding="utf-8")
+            upload_log = out / "upload.log"
+            upload_log.write_text(cp.stdout + cp.stderr, encoding="utf-8")
+            if is_stock_probe:
+                meta["upload"] = {"returncode": cp.returncode,
+                                  "status": "passed" if cp.returncode == 0 else "failed",
+                                  "log_path": upload_log.name, "log_sha256": zhash(upload_log),
+                                  "log_bytes": upload_log.stat().st_size}
             if cp.returncode:
+                save()
                 raise RuntimeError("SC64 upload failed; see upload.log")
-            meta["uploaded"] = True
+            if is_stock_probe:
+                meta["uploaded"] = True
             save()
 
             proc = live.debug_process(port)
@@ -278,7 +329,47 @@ def main() -> int:
                         break
                     log.write(f"{dt.datetime.now(dt.timezone.utc).isoformat(timespec='milliseconds')} {line}")
             meta["terminal"] = terminal
-            meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
+            capture_log = out / "usb_log.txt"
+            if is_stock_probe:
+                meta["capture_log"] = {"path": capture_log.name, "sha256": zhash(capture_log),
+                                       "bytes": capture_log.stat().st_size}
+                live.terminate_child(proc)
+                proc = None
+
+                # Read back after capture so the transfer proof does not overlap
+                # or perturb the measured ROM run.
+                readback_path = out / "uploaded_rom_readback.z64"
+                readback_log = out / "readback.log"
+                readback_cp = live.deployer_cmd(
+                    port,
+                    ["dump", "0x00000000", hex(rom.stat().st_size), str(readback_path)],
+                    timeout=120,
+                )
+                readback_log.write_text(readback_cp.stdout + readback_cp.stderr, encoding="utf-8")
+                readback_exists = readback_path.is_file()
+                readback_bytes = readback_path.stat().st_size if readback_exists else 0
+                readback_sha = zhash(readback_path) if readback_exists else ""
+                readback_ok = (readback_cp.returncode == 0 and readback_exists and
+                               readback_bytes == rom.stat().st_size and readback_sha == digest)
+                meta["upload_readback"] = {
+                    "returncode": readback_cp.returncode,
+                    "status": "passed" if readback_ok else "failed",
+                    "address": ROM_SDRAM_ADDRESS,
+                    "path": readback_path.name,
+                    "sha256": readback_sha,
+                    "bytes": readback_bytes,
+                    "log_path": readback_log.name,
+                    "log_sha256": zhash(readback_log),
+                    "log_bytes": readback_log.stat().st_size,
+                }
+                if not readback_ok:
+                    save()
+                    raise RuntimeError("SC64 ROM readback differs from the final local image; see readback.log")
+
+                meta["physical_run_performed"] = terminal == "DONE"
+                meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
+            else:
+                meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             if args.done_prefix == "T64RAS,DONE":
                 strict = verify_ras_capture(out / "usb_log.txt")
                 strict_tmp = out / "strict.json.tmp"

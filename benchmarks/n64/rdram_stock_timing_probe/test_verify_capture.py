@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -26,7 +27,7 @@ def _case_digest(case: dict, pi_window: bytes) -> int:
 
 
 def synthetic_capture() -> tuple[str, dict, dict, dict]:
-    """Produce a clearly synthetic log with the same strict v1 record contract."""
+    """Produce a clearly synthetic log with the strict v2 record contract."""
     case_list = {
         "schema": "t64_rdram_stock_cases_v1",
         "seed": gen_cases.SEED,
@@ -45,8 +46,8 @@ def synthetic_capture() -> tuple[str, dict, dict, dict]:
         "case_list_sha256": case_hash,
         "prediction_sha256": prediction["sha256"],
     }
-    records = [_record("START", "rom=synthetic")]
-    records.append(_record("META", f"schema=t64_rdram_stock_timing_v1,build_id={receipt['build_id']},"
+    records = [_record("START", f"rom={verifier.ROM_ID}")]
+    records.append(_record("META", f"schema=t64_rdram_stock_timing_v2,build_id={receipt['build_id']},"
                            f"seed=0x{gen_cases.SEED:08x},count_hz={verifier.COUNT_HZ},memory_size={8 * verifier.MIB},"
                            f"expanded=1,reps={gen_cases.REPS},cases={len(case_list['cases'])},usb_log=1,"
                            "vi_before=00000003,mi_version=00000002"))
@@ -67,7 +68,8 @@ def synthetic_capture() -> tuple[str, dict, dict, dict]:
         ]
     for snapshot in ("boot", "end"):
         for s, entry in enumerate(case_list["slices"]):
-            regs = ",".join(f"{n}={0x1000 + s * 0x100 + i:08x}" for i, n in enumerate(verifier.REG_NAMES))
+            regs = ",".join(f"{n}={0x1000 + s * 0x100 + i:08x}"
+                            for i, n in enumerate(verifier.REG_FIELDS))
             records.append(_record("REG", f"snapshot={snapshot},slice={s},selector={entry['selector']},"
                                    f"chip={2*s},id={entry['device_id']},{regs}"))
     for snapshot in ("boot", "end"):
@@ -118,7 +120,7 @@ def synthetic_capture() -> tuple[str, dict, dict, dict]:
                                f"aux={case['aux']:08x},operations={case['operations']},bytes={case['bytes']},"
                                f"transfer_bytes={case['transfer_bytes']},start={':'.join(map(str, start))},"
                                f"end={':'.join(map(str, end))},ticks={':'.join(map(str, ticks))},"
-                               f"checksum={':'.join(f'{digest:08x}' for _ in ticks)},status={':'.join('1' for _ in ticks)}"))
+                               f"data_crc32={':'.join(f'{digest:08x}' for _ in ticks)},status={':'.join('1' for _ in ticks)}"))
     crc = 0
     for line in records:
         kind = line[len(verifier.TOKEN):].split(",", 1)[0]
@@ -132,34 +134,48 @@ def synthetic_capture() -> tuple[str, dict, dict, dict]:
 class VerifyCaptureTests(unittest.TestCase):
     def test_accepts_complete_synthetic_capture(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
-        result = verifier.verify(log, receipt, case_list, prediction, "SYNTHETIC")
-        self.assertEqual(result["evidence_class"], "SYNTHETIC")
+        result = verifier.verify(log, receipt, case_list, prediction)
+        self.assertEqual(result["evidence_class"], "UNBOUND")
         self.assertEqual(len(result["cases"]), 33)
         self.assertEqual(result["pi_prediction_domain"], "in_domain")
+
+    def test_caller_cannot_label_synthetic_capture_as_physical(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        with self.assertRaises(TypeError):
+            verifier.verify(log, receipt, case_list, prediction, "MEASURED-PHYS")
+
+    def test_row_read_integrity_is_order_sensitive(self) -> None:
+        _, _, case_list, _ = synthetic_capture()
+        case = next(c for c in case_list["cases"] if c["family"] == "row_hit")
+        swapped = dict(case, address=case["aux"], aux=case["address"])
+        self.assertNotEqual(
+            verifier.expected_digest(case, b""),
+            verifier.expected_digest(swapped, b""),
+        )
 
     def test_rejects_modified_case_checksum(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
         target = case_list["cases"][0]["name"]
         original = next(line for line in log.splitlines() if f"CASE,name={target}," in line)
-        changed = original.replace("checksum=", "checksum=")
+        changed = original.replace("data_crc32=", "data_crc32=")
         fields = changed.split(",")
         for i, part in enumerate(fields):
-            if part.startswith("checksum="):
+            if part.startswith("data_crc32="):
                 values = part.partition("=")[2].split(":")
                 values[0] = f"{(int(values[0], 16) ^ 1):08x}"
-                fields[i] = "checksum=" + ":".join(values)
+                fields[i] = "data_crc32=" + ":".join(values)
                 break
         altered = log.replace(original, ",".join(fields))
         with self.assertRaises(verifier.VerifyError):
-            verifier.verify(altered, receipt, case_list, prediction, "SYNTHETIC")
+            verifier.verify(altered, receipt, case_list, prediction)
 
     def test_rejects_changed_timing_register(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
-        changed = log.replace("snapshot=end,slice=0,selector=0,chip=0,id=0,mode=00001000",
-                              "snapshot=end,slice=0,selector=0,chip=0,id=0,mode=00001001")
+        changed = log.replace("snapshot=end,slice=0,selector=0,chip=0,id=0,r2_delay=00001000",
+                              "snapshot=end,slice=0,selector=0,chip=0,id=0,r2_delay=00001001")
         self.assertNotEqual(log, changed)
         with self.assertRaises(verifier.VerifyError):
-            verifier.verify(changed, receipt, case_list, prediction, "SYNTHETIC")
+            verifier.verify(changed, receipt, case_list, prediction)
 
     def test_rejects_new_ri_error_status(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -169,7 +185,7 @@ class VerifyCaptureTests(unittest.TestCase):
                               "select=00000004,refresh=00000005,latency=00000006,rerror=00000001,werror=00000000")
         self.assertNotEqual(log, changed)
         with self.assertRaises(verifier.VerifyError):
-            verifier.verify(changed, receipt, case_list, prediction, "SYNTHETIC")
+            verifier.verify(changed, receipt, case_list, prediction)
 
     def test_rejects_missing_per_case_vi_check(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -177,7 +193,7 @@ class VerifyCaptureTests(unittest.TestCase):
         line = next(line for line in log.splitlines() if f"VICHECK,case={target}," in line)
         changed = log.replace(line + "\n", "", 1)
         with self.assertRaises(verifier.VerifyError):
-            verifier.verify(changed, receipt, case_list, prediction, "SYNTHETIC")
+            verifier.verify(changed, receipt, case_list, prediction)
 
     def test_rejects_changed_done_crc(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -189,7 +205,98 @@ class VerifyCaptureTests(unittest.TestCase):
         changed = log.replace(done, changed_done)
         self.assertNotEqual(log, changed)
         with self.assertRaises(verifier.VerifyError):
-            verifier.verify(changed, receipt, case_list, prediction, "SYNTHETIC")
+            verifier.verify(changed, receipt, case_list, prediction)
+
+    def test_rejects_missing_rdram_raw_id(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        changed = log.replace(",r2_delay=00001000", "", 1)
+        self.assertNotEqual(log, changed)
+        with self.assertRaises(verifier.VerifyError):
+            verifier.verify(changed, receipt, case_list, prediction)
+
+    def _physical_run_fixture(self, root: Path) -> tuple[dict, dict, Path, Path, Path]:
+        capture = root / "usb_log.txt"
+        upload_log = root / "upload.log"
+        readback_log = root / "readback.log"
+        readback = root / "uploaded_rom_readback.z64"
+        run_meta_path = root / "run_meta.json"
+        receipt_path = root / "build_receipt.json"
+        rom = root / "candidate.z64"
+        capture.write_text("T64RDRAMSTOCK,DONE,status=passed\\n", encoding="utf-8")
+        upload_log.write_text("upload completed\\n", encoding="utf-8")
+        readback_log.write_text("dump completed\\n", encoding="utf-8")
+        rom_bytes = b"final ROM image bytes"
+        rom.write_bytes(rom_bytes)
+        readback.write_bytes(rom_bytes)
+        receipt = {
+            "source_commit_full": "a" * 40,
+            "physical_runner_path": "scripts/run_rdram_probe_physical.py",
+            "physical_runner_sha256": "b" * 64,
+            "rom": str(rom.resolve()),
+            "rom_sha256": hashlib.sha256(rom_bytes).hexdigest(),
+            "rom_bytes": len(rom_bytes),
+        }
+        receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+        run_meta = {
+            "schema": verifier.RUN_META_SCHEMA,
+            "status": "captured",
+            "terminal": "DONE",
+            "physical_run_performed": True,
+            "done_prefix": "T64RDRAMSTOCK,DONE",
+            "repo_commit": "c" * 40,
+            "candidate_source_commit": receipt["source_commit_full"],
+            "build_receipt_path": str(receipt_path.resolve()),
+            "build_receipt_sha256": verifier.sha256(receipt_path),
+            "runner_path": receipt["physical_runner_path"],
+            "runner_sha256": receipt["physical_runner_sha256"],
+            "rom": receipt["rom"],
+            "rom_sha256": receipt["rom_sha256"],
+            "rom_bytes": receipt["rom_bytes"],
+            "uploaded": True,
+            "console_id_expected": verifier.EXPECTED_CONSOLE_ID,
+            "console_identity": verifier.EXPECTED_CONSOLE_ID,
+            "upload": {"returncode": 0, "status": "passed", "log_path": upload_log.name,
+                       "log_sha256": verifier.sha256(upload_log), "log_bytes": upload_log.stat().st_size},
+            "upload_readback": {"returncode": 0, "status": "passed", "address": 0,
+                                "path": readback.name, "sha256": verifier.sha256(readback),
+                                "bytes": readback.stat().st_size, "log_path": readback_log.name,
+                                "log_sha256": verifier.sha256(readback_log),
+                                "log_bytes": readback_log.stat().st_size},
+            "capture_log": {"path": capture.name, "sha256": verifier.sha256(capture),
+                            "bytes": capture.stat().st_size},
+        }
+        run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+        return receipt, run_meta, run_meta_path, capture, receipt_path
+
+    def test_valid_hash_bound_run_meta_derives_physical_class(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            self.assertEqual(
+                verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt),
+                "MEASURED-PHYS",
+            )
+
+    def test_rejects_run_meta_with_wrong_sc64_readback(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            readback_path = root / run_meta["upload_readback"]["path"]
+            readback_path.write_bytes(b"different ROM image")
+            with self.assertRaises(verifier.VerifyError):
+                verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt)
+
+    def test_rejects_run_meta_bound_to_a_different_build_receipt(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            run_meta["build_receipt_sha256"] = "0" * 64
+            run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+            with self.assertRaises(verifier.VerifyError):
+                verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt)
 
 
 if __name__ == "__main__":

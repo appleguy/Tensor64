@@ -16,7 +16,7 @@
 #define T64_RDSTOCK_BUILD_ID "unbuilt"
 #endif
 
-#define ROM_ID "t64_rdram_stock_probe_v1"
+#define ROM_ID "t64_rdram_stock_probe_v2"
 #define COUNT_HZ 46875000u
 #define MIB (1024u * 1024u)
 #define SLICE_BYTES (2u * MIB)
@@ -64,11 +64,13 @@
 
 extern char *__heap_top;
 
-enum { REG_COUNT = 6, SLICE_COUNT = 4 };
+enum { REG_COUNT = 7, SLICE_COUNT = 4 };
 static const unsigned g_slice_chip[SLICE_COUNT] = { 0, 2, 4, 6 };
 static const unsigned g_expected_ids[SLICE_COUNT] = { 0, 2, 4, 4 };
-static const unsigned g_rdram_regs[REG_COUNT] = { 3, 4, 6, 8, 9, 10 };
-static const char *const g_rdram_names[REG_COUNT] = { "mode", "ref_interval", "ras_interval", "addr_select", "manuf", "ref_row" };
+static const unsigned g_rdram_regs[REG_COUNT] = { 2, 3, 4, 5, 6, 8, 9 };
+static const char *const g_rdram_names[REG_COUNT] = {
+    "delay", "mode", "ref_interval", "ref_row", "ras_interval", "addr_select", "manuf"
+};
 
 typedef struct {
     uint32_t mode, config, current_load, select, refresh, latency, rerror, werror;
@@ -129,6 +131,15 @@ static uint32_t crc_update(uint32_t crc, const uint8_t *data, size_t size)
     for (size_t i = 0; i < size; ++i)
         crc = (crc >> 8) ^ (g_crc_table[(crc ^ data[i]) & 0xFFu]);
     return ~crc;
+}
+
+static uint32_t crc_word_be(uint32_t crc, uint32_t value)
+{
+    const uint8_t bytes[4] = {
+        (uint8_t)(value >> 24), (uint8_t)(value >> 16),
+        (uint8_t)(value >> 8), (uint8_t)value,
+    };
+    return crc_update(crc, bytes, sizeof(bytes));
 }
 
 static uint32_t crc_region(uintptr_t uncached, uint32_t size)
@@ -249,29 +260,40 @@ static void prepare_regions(void)
     data_cache_writeback_invalidate_all();
 }
 
-static uint32_t k_alternate(uintptr_t p0, uintptr_t p1, uint32_t count)
+/* Volatile loads keep the timed window to the access loop; CRC runs afterwards. */
+static void k_alternate(uintptr_t p0, uintptr_t p1, uint32_t count)
 {
-    uint32_t sum = 0;
     for (uint32_t i = 0; i < count; ++i)
-        sum += V32((i & 1u) ? p1 : p0);
-    return sum;
+        (void)V32((i & 1u) ? p1 : p0);
 }
 
-static uint32_t k_read_sequential(uintptr_t base, uint32_t words)
+static uint32_t crc_alternate(uintptr_t p0, uintptr_t p1, uint32_t count)
 {
-    uint32_t sum = 0;
+    uint32_t crc = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        crc = crc_word_be(crc, V32((i & 1u) ? p1 : p0));
+    return crc;
+}
+
+static void k_read_sequential(uintptr_t base, uint32_t words)
+{
     volatile uint32_t *p = (volatile uint32_t *)base;
     for (uint32_t i = 0; i < words; ++i)
-        sum += p[i];
-    return sum;
+        (void)p[i];
 }
 
-static uint32_t k_read_lines(uintptr_t base, uint32_t lines)
+static uint32_t crc_read_strided(uintptr_t base, uint32_t count, uint32_t stride_bytes)
 {
-    uint32_t sum = 0;
+    uint32_t crc = 0;
+    for (uint32_t i = 0; i < count; ++i)
+        crc = crc_word_be(crc, V32(base + i * stride_bytes));
+    return crc;
+}
+
+static void k_read_lines(uintptr_t base, uint32_t lines)
+{
     for (uint32_t i = 0; i < lines; ++i)
-        sum += V32(base + i * 16u);
-    return sum;
+        (void)V32(base + i * 16u);
 }
 
 static void k_write_sequential(uintptr_t base, unsigned slice, uint32_t words)
@@ -434,32 +456,36 @@ static bool run_one_case(unsigned index)
             g_sink ^= warm;
             disable_interrupts();
             start = count_read();
-            digest = k_alternate(p0, p1, c->operations);
+            k_alternate(p0, p1, c->operations);
             end = count_read();
             enable_interrupts();
+            digest = crc_alternate(p0, p1, c->operations);
         } else if (c->family == STOCK_ROW_HIT || c->family == STOCK_ROW_MISS) {
             uintptr_t p0 = KSEG1(phys);
             uintptr_t p1 = KSEG1(c->aux);
             disable_interrupts();
             start = count_read();
-            digest = k_alternate(p0, p1, c->operations);
+            k_alternate(p0, p1, c->operations);
             end = count_read();
             enable_interrupts();
+            digest = crc_alternate(p0, p1, c->operations);
         } else if (c->family == STOCK_CACHED_FILL) {
             uintptr_t cached = KSEG0(phys);
             data_cache_writeback_invalidate_all();
             invalidate_lines(cached, c->operations);
             disable_interrupts();
             start = count_read();
-            digest = k_read_lines(cached, c->operations);
+            k_read_lines(cached, c->operations);
             end = count_read();
             enable_interrupts();
+            digest = crc_read_strided(cached, c->operations, 16u);
         } else if (c->family == STOCK_UNCACHED_SEQ_READ) {
             disable_interrupts();
             start = count_read();
-            digest = k_read_sequential(KSEG1(phys), c->operations);
+            k_read_sequential(KSEG1(phys), c->operations);
             end = count_read();
             enable_interrupts();
+            digest = crc_read_strided(KSEG1(phys), c->operations, 4u);
         } else if (c->family == STOCK_UNCACHED_SEQ_WRITE) {
             data_cache_writeback_invalidate_all();
             disable_interrupts();
@@ -502,8 +528,8 @@ static void emit_reg_snapshot(const char *which, const uint32_t regs[SLICE_COUNT
         int n = snprintf(fields, sizeof(fields), "snapshot=%s,slice=%u,selector=%u,chip=%u,id=%" PRIu32,
                          which, s, 2u * s, g_slice_chip[s], g_device_ids[s]);
         for (unsigned r = 0; r < REG_COUNT; ++r)
-            n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",%s=%08" PRIx32,
-                          g_rdram_names[r], regs[s][r]);
+            n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",r%u_%s=%08" PRIx32,
+                          g_rdram_regs[r], g_rdram_names[r], regs[s][r]);
         emit("REG", fields, true);
     }
 }
@@ -556,7 +582,7 @@ static void emit_cases(void)
         n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",ticks=");
         for (unsigned r = 0; r < STOCK_CASE_REPS; ++r)
             n += snprintf(fields + n, sizeof(fields) - (size_t)n, "%s%" PRIu32, r ? ":" : "", g_ticks[i][r]);
-        n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",checksum=");
+        n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",data_crc32=");
         for (unsigned r = 0; r < STOCK_CASE_REPS; ++r)
             n += snprintf(fields + n, sizeof(fields) - (size_t)n, "%s%08" PRIx32, r ? ":" : "", g_digest[i][r]);
         n += snprintf(fields + n, sizeof(fields) - (size_t)n, ",status=");
@@ -657,7 +683,7 @@ int main(void)
 
     char fields[500];
     emit("START", "rom=" ROM_ID, false);
-    snprintf(fields, sizeof(fields), "schema=t64_rdram_stock_timing_v1,build_id=%s,seed=0x%08x,count_hz=%u"
+    snprintf(fields, sizeof(fields), "schema=t64_rdram_stock_timing_v2,build_id=%s,seed=0x%08x,count_hz=%u"
              ",memory_size=%" PRIu32 ",expanded=%u,reps=%u,cases=%u,usb_log=%u,vi_before=%08" PRIx32
              ",mi_version=%08" PRIx32,
              T64_RDSTOCK_BUILD_ID, STOCK_CASE_SEED, COUNT_HZ, memory, expanded ? 1u : 0u,
