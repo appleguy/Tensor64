@@ -39,10 +39,10 @@ from sc64_lock import sc64_session  # noqa: E402
 PT = ZoneInfo("America/Los_Angeles")
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
-RAS_WRITE_BUILD_SCHEMA = "t64_rdram_ras_write_build_receipt_v2"
+RAS_WRITE_BUILD_SCHEMA = "t64_rdram_ras_write_build_receipt_v3"
 RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v2"
-RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v5"
-RAS_WRITE_ROM_MARKERS = (b"t64_rdram_ras_probe_v4", RAS_WRITE_ROM_MARKER)
+RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v6"
+RAS_WRITE_ROM_MARKERS = (b"t64_rdram_ras_probe_v4", b"t64_rdram_ras_probe_v5", RAS_WRITE_ROM_MARKER)
 RAS_WRITE_DONE_PREFIX = "T64RAS,DONE"
 RUNNER_SESSION_HEADER_PREFIX = b"T64RUNNER,SESSION,id="
 RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -352,13 +352,15 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
         "pak": True,
         "read_only": False,
         "single_candidate": True,
-        "field": "implicit_restore",
+        "field": "explicit_restore",
         "boot_fields": [1, 7, 10, 4],
-        "stage_fields": [1, 2, 10, 4],
-        "before_fields": [1, 2, 10, 4],
-        "after_fields": [1, 2, 2, 4],
+        "stage_sense_fields": [1, 2, 10, 4],
+        "stage_irest_fields": [1, 2, 2, 4],
+        "before_fields": [1, 2, 2, 4],
+        "after_fields": [1, 2, 2, 2],
         "selectors": [0, 2, 4, 6],
-        "stage_selector": 4,
+        "stage_sense_selector": 4,
+        "stage_irest_selector": 4,
         "candidate_selector": 4,
         "coupled_selectors": [4, 6],
         "recovery_selector": 0,
@@ -1011,14 +1013,28 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
     baseline = one("BASELINE")
     profile = meta.get("schema")
     is_v2 = profile == "t64_rdram_ras_write_v2"
-    if (profile not in ("t64_rdram_ras_write_v1", "t64_rdram_ras_write_v2") or meta.get("pak") != "1"):
+    is_v3 = profile == "t64_rdram_ras_write_v3"
+    if (profile not in ("t64_rdram_ras_write_v1", "t64_rdram_ras_write_v2", "t64_rdram_ras_write_v3") or
+            meta.get("pak") != "1"):
         errors.append("capture does not identify the one-field Pak RAS write profile")
-    expected_rom = "t64_rdram_ras_probe_v5" if is_v2 else "t64_rdram_ras_probe_v4"
+    expected_rom = ("t64_rdram_ras_probe_v6" if is_v3 else
+                    "t64_rdram_ras_probe_v5" if is_v2 else "t64_rdram_ras_probe_v4")
     if start is not None and start.get("rom") != expected_rom:
         errors.append("missing or incorrect RAS write ROM START identity")
     if meta.get("memory_size") != str(8 * 1024 * 1024):
         errors.append("expected 8 MiB RDRAM")
-    if is_v2:
+    if is_v3:
+        if (meta.get("candidate") != "pak_explicit_restore_4_to_2" or
+                meta.get("boot_fields") != "1/7/10/4" or
+                meta.get("stage_sense_fields") != "1/2/10/4" or
+                meta.get("stage_irest_fields") != "1/2/2/4" or
+                meta.get("candidate_fields") != "1/2/2/2" or
+                meta.get("boot_ras") != "040a1c10" or
+                meta.get("stage_sense_ras") != "040a0810" or
+                meta.get("stage_irest_ras") != "04080810" or
+                meta.get("candidate_ras") != "08080810"):
+            errors.append("META does not bind both passing Pak stages and the one-field explicit-restore 4-to-2 change")
+    elif is_v2:
         if (meta.get("candidate") != "pak_implicit_restore_10_to_2" or
                 meta.get("boot_fields") != "1/7/10/4" or meta.get("stage_fields") != "1/2/10/4" or
                 meta.get("candidate_fields") != "1/2/2/4" or meta.get("boot_ras") != "040a1c10" or
@@ -1074,7 +1090,21 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         if row.get("ras") != "040a1c10" or row.get("expected") != "040a1c10" or row.get("match") != "1":
             errors.append(f"selector {row.get('chip', '?')} was not restored to boot timing")
 
-    if is_v2:
+    if is_v3:
+        expected_results = [
+            ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
+            ("CONTROL_PAK", "6", "1/7/10/4", 0, 1),
+            ("STAGE_PAK_SENSE2", "4", "1/2/10/4", 1, 1),
+            ("STAGE_PAK_SENSE2", "6", "1/2/10/4", 0, 1),
+            ("STAGE_PAK_IREST2", "4", "1/2/2/4", 1, 1),
+            ("STAGE_PAK_IREST2", "6", "1/2/2/4", 0, 1),
+            ("PAK_EREST2", "4", "1/2/2/2", 1, 1),
+            ("PAK_EREST2", "6", "1/2/2/2", 0, 1),
+            ("BASE_END_PAK", "4", "1/7/10/4", 0, 0),
+            ("BASE_END_PAK", "6", "1/7/10/4", 0, 0),
+        ]
+    elif is_v2:
         expected_results = [
             ("CONTROL_ONBOARD", "2", "1/7/10/4", 0, 1),
             ("CONTROL_PAK", "4", "1/7/10/4", 0, 1),
@@ -1134,7 +1164,23 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
     if (len(try_records) != len(tries) or set(try_records) != expected_try_keys or
             actual_try_sequence != expected_try_sequence):
         errors.append("TRY records do not match the paired control, candidate, and restored control sequence")
-    if is_v2:
+    if is_v3:
+        expected_try_values = {
+            ("STAGE_PAK_SENSE2", "4"): "040a0810",
+            ("STAGE_PAK_IREST2", "4"): "04080810",
+            ("PAK_EREST2", "4"): "08080810",
+        }
+        for key, expected_ras in expected_try_values.items():
+            if try_records.get(key, {}).get("ras") != expected_ras:
+                errors.append(f"selector {key[1]} TRY record for {key[0]} does not carry {expected_ras}")
+        stage_tags = ("STAGE_PAK_SENSE2", "STAGE_PAK_IREST2", "PAK_EREST2")
+        for tag in stage_tags:
+            if len([row for row in records.get(tag, []) if row.get("write_attempted") == "1"]) != 1:
+                errors.append(f"capture does not contain exactly one {tag} selector-4 write")
+        if len([row for tag in stage_tags for row in records.get(tag, [])
+                if row.get("write_attempted") == "1"]) != 3:
+            errors.append("capture does not contain exactly two passing stage writes and one new candidate write")
+    elif is_v2:
         if try_records.get(("STAGE_PAK_SENSE2", "4"), {}).get("ras") != "040a0810":
             errors.append("selector 4 stage TRY record does not carry the passing sense-2 value")
         if try_records.get(("PAK_IREST2", "4"), {}).get("ras") != "04080810":
@@ -1203,7 +1249,8 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
                 errors.append(f"{tag} selector {chip} {metric} raw windows or timing summary are invalid")
 
     return {
-        "schema": "t64_rdram_ras_write_strict_v2" if is_v2 else "t64_rdram_ras_write_strict_v1",
+        "schema": ("t64_rdram_ras_write_strict_v3" if is_v3 else
+                   "t64_rdram_ras_write_strict_v2" if is_v2 else "t64_rdram_ras_write_strict_v1"),
         "passed": not errors,
         "errors": errors,
         "emit_line_count": count,
@@ -1212,7 +1259,8 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         "checks": {
             "start_rom": (start or {}).get("rom"),
             "timing_write_records": sum(
-                1 for tag in (("STAGE_PAK_SENSE2", "PAK_IREST2") if is_v2 else ("PAK_SENSE2",))
+                1 for tag in (("STAGE_PAK_SENSE2", "STAGE_PAK_IREST2", "PAK_EREST2") if is_v3 else
+                              ("STAGE_PAK_SENSE2", "PAK_IREST2") if is_v2 else ("PAK_SENSE2",))
                 for row in records.get(tag, []) if row.get("write_attempted") == "1"
             ),
             "measurement_conditions": [f"{tag}:{chip}" for tag, chip, _ in conditions],
@@ -1454,7 +1502,7 @@ def main() -> int:
         )
     is_supported_rdram_probe = is_stock_probe or is_ras_write_probe
     purpose = args.purpose or (
-        "RDRAM Pak implicit-restore 10-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
+        "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
     )
     out = args.output.resolve()
     if out.exists():

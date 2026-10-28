@@ -1,11 +1,11 @@
 # RDRAM RAS probe
 
-The write-enabled image is compile-restricted to the next Pak RAS rung. It first
-stages the already passing sense value, 1/7/10/4 → 1/2/10/4, then changes only
-implicit restore, 1/2/10/4 → 1/2/2/4, through selector 4. Selectors 4 and 6
-are treated as one Pak timing domain. Selector 0 remains the recovery island at
-boot timing. The guest restores boot timing and checks both Pak selectors
-before it reports completion.
+The write-enabled image is compile-restricted to the final planned Pak RAS rung.
+It stages the previously passing settings in order, 1/7/10/4 → 1/2/10/4 →
+1/2/2/4, then changes only explicit restore, 1/2/2/4 → 1/2/2/2, through
+selector 4. Selectors 4 and 6 are treated as one Pak timing domain. Selector 0
+remains the recovery island at boot timing. The guest restores boot timing and
+checks both Pak selectors before it reports completion.
 
 Build the committed candidate from the repository root:
 
