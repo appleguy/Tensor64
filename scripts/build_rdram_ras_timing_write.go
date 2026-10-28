@@ -30,6 +30,7 @@ const (
 var sourcePaths = []string{
 	"benchmarks/n64/rdram_ras_probe/Makefile",
 	"benchmarks/n64/rdram_ras_probe/main.c",
+	"benchmarks/n64/rdram_ras_probe/record_format.h",
 	"benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
 	"benchmarks/n64/gen_pi_payload.py",
 	"benchmarks/n64/crash_recovery.c",
@@ -57,7 +58,7 @@ func run() error {
 	}
 	repo := filepath.Dir(filepath.Dir(scriptFile))
 	outputFlag := flag.String("output",
-		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_explicit_restore_4_to_2_candidate_dwell_v1"),
+		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_explicit_restore_4_to_2_candidate_dwell_meta_v1"),
 		"create-only private build output directory")
 	n64InstDefault := os.Getenv("N64_INST")
 	if n64InstDefault == "" {
@@ -81,7 +82,7 @@ func run() error {
 	}
 	capture := *captureFlag
 	if capture == "" {
-		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_explicit_restore_4_to_2_candidate_dwell_v1")
+		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_explicit_restore_4_to_2_candidate_dwell_meta_v1")
 	}
 	capture, err = privatePath(capture)
 	if err != nil {
@@ -118,7 +119,7 @@ func run() error {
 		return err
 	}
 
-	buildID := "ras-pak-explicit-restore-4-to-2-candidate-dwell-" + commit[:10]
+	buildID := "ras-pak-explicit-restore-4-to-2-candidate-dwell-meta-" + commit[:10]
 	buildDir := filepath.Join(output, "build")
 	makeLog := filepath.Join(output, "build.log")
 	makeArgs := []string{
@@ -227,7 +228,7 @@ func run() error {
 	commandText := fmt.Sprintf(
 		"python3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix T64RAS,DONE --output %s --build-receipt %s --purpose %q --session-limit 1200 --wait-lock 300\n",
 		rom, romHash, capture, filepath.Join(output, "build_receipt.json"),
-		"RDRAM Pak RAS explicit-restore 4-to-2 candidate retention-dwell probe",
+		"RDRAM Pak RAS explicit-restore 4-to-2 candidate with fail-closed record framing",
 	)
 	if err := os.WriteFile(filepath.Join(output, "run_command.txt"), []byte(commandText), 0o644); err != nil {
 		return fmt.Errorf("save exact runner command: %w", err)

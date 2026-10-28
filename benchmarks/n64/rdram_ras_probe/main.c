@@ -42,6 +42,7 @@
 
 #include "../crash_recovery.h"
 #include "../sc64aux.h"
+#include "record_format.h"
 
 #ifndef T64_RAS_BUILD_ID
 #define T64_RAS_BUILD_ID "unbuilt"
@@ -268,16 +269,20 @@ static uint32_t crc_update(uint32_t crc, const uint8_t *p, size_t n)
 }
 
 /* Every result line goes into the DONE CRC so the host can prove nothing was dropped. */
+static void __attribute__((noreturn)) fail_and_idle(const char *why);
 static void emit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void emit(const char *fmt, ...)
 {
-    char line[480];
+    char line[T64_RAS_RECORD_BUFFER_SIZE];
+    size_t length = 0;
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(line, sizeof(line), fmt, ap);
+    t64_ras_record_status status = t64_ras_vformat_record(line, sizeof(line), &length, fmt, ap);
     va_end(ap);
+    if (status == T64_RAS_RECORD_TOO_LONG) fail_and_idle("record_too_long");
+    if (status != T64_RAS_RECORD_OK) fail_and_idle("record_format_or_framing_error");
     debugf("%s", line);
-    g_out_crc = crc_update(g_out_crc, (const uint8_t *)line, strlen(line));
+    g_out_crc = crc_update(g_out_crc, (const uint8_t *)line, length);
     ++g_out_lines;
 }
 
@@ -1018,13 +1023,7 @@ int main(void)
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    emit("T64RAS,META,schema=t64_rdram_ras_write_v3,pak=%u,build_id=%s,candidate=pak_explicit_restore_4_to_2"
-         ",boot_fields=1/7/10/4,stage_sense_fields=1/2/10/4,stage_irest_fields=1/2/2/4"
-         ",candidate_fields=1/2/2/2,retention_policy=new_candidate_only,candidate_dwell_ms=1000/10000/60000"
-         ",boot_control_dwell_ms=0,stage_dwell_ms=0,boot_ras=%08" PRIx32 ",stage_sense_ras=%08" PRIx32
-         ",stage_irest_ras=%08" PRIx32 ",candidate_ras=%08" PRIx32 ",count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
-         ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
-         ",reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
+    emit(T64_RAS_META_FORMAT, (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
          RAS_EXPECTED, ras_make((uint32_t[NFIELD]){ 1u, 2u, 10u, 4u }),
          ras_make((uint32_t[NFIELD]){ 1u, 2u, 2u, 4u }),
          ras_make((uint32_t[NFIELD]){ 1u, 2u, 2u, 2u }), COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,

@@ -50,6 +50,7 @@ RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][
 RAS_WRITE_SOURCE_PATHS = (
     "benchmarks/n64/rdram_ras_probe/Makefile",
     "benchmarks/n64/rdram_ras_probe/main.c",
+    "benchmarks/n64/rdram_ras_probe/record_format.h",
     "benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
     "benchmarks/n64/gen_pi_payload.py",
     "benchmarks/n64/crash_recovery.c",

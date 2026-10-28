@@ -47,6 +47,7 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
                       implicit_restore: bool = False, stage_write: bool = True,
                       stage_irest_write: bool = True, explicit_restore: bool = False,
                       candidate_retention_check: int | None = None,
+                      meta_line: str | None = None,
                       timestamped: bool = True) -> None:
     lines: list[str] = []
     crc = 0
@@ -63,15 +64,20 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
 
     if explicit_restore:
         debug("T64RAS,START,rom=t64_rdram_ras_probe_v6,usb_log=1")
-        emit(
-            f"T64RAS,META,schema=t64_rdram_ras_write_v3,pak=1,build_id={build_id},"
-            "candidate=pak_explicit_restore_4_to_2,boot_fields=1/7/10/4,"
-            "stage_sense_fields=1/2/10/4,stage_irest_fields=1/2/2/4,candidate_fields=1/2/2/2,"
-            "retention_policy=new_candidate_only,candidate_dwell_ms=1000/10000/60000,"
-            "boot_control_dwell_ms=0,stage_dwell_ms=0,"
-            "boot_ras=040a1c10,stage_sense_ras=040a0810,stage_irest_ras=04080810,"
-            "candidate_ras=08080810,count_hz=46875000,memory_size=8388608"
-        )
+        if meta_line is not None:
+            if not meta_line.endswith("\n") or meta_line.count("\n") != 1:
+                raise ValueError("C-formatted META must contain exactly one terminal newline")
+            emit(meta_line[:-1])
+        else:
+            emit(
+                f"T64RAS,META,schema=t64_rdram_ras_write_v3,pak=1,build_id={build_id},"
+                "candidate=pak_explicit_restore_4_to_2,boot_fields=1/7/10/4,"
+                "stage_sense_fields=1/2/10/4,stage_irest_fields=1/2/2/4,candidate_fields=1/2/2/2,"
+                "retention_policy=new_candidate_only,candidate_dwell_ms=1000/10000/60000,"
+                "boot_control_dwell_ms=0,stage_dwell_ms=0,"
+                "boot_ras=040a1c10,stage_sense_ras=040a0810,stage_irest_ras=04080810,"
+                "candidate_ras=08080810,count_hz=46875000,memory_size=8388608"
+            )
     elif implicit_restore:
         debug("T64RAS,START,rom=t64_rdram_ras_probe_v5,usb_log=1")
         emit(
@@ -330,6 +336,45 @@ class RasWriteRunnerTests(unittest.TestCase):
             rejected = runner.verify_ras_write_capture(missing_retention)
             self.assertFalse(rejected["passed"])
             self.assertTrue(any("long-dwell retention policy" in item for item in rejected["errors"]))
+
+    def test_full_c_formatted_meta_is_framed_and_verifies_done_crc(self):
+        probe_dir = Path(__file__).resolve().parent
+        build_id = "ras-pak-explicit-restore-4-to-2-candidate-dwell-meta-deadbeef01"
+        with tempfile.TemporaryDirectory(prefix="t64-ras-format-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            executable = directory / "test_record_format"
+            compile_result = subprocess.run(
+                ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(probe_dir),
+                 str(probe_dir / "test_record_format.c"), "-o", str(executable)],
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stdout)
+            format_result = subprocess.run(
+                [str(executable), build_id], text=True, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            self.assertEqual(format_result.returncode, 0, format_result.stdout)
+            meta_line = format_result.stdout
+
+            self.assertTrue(meta_line.endswith("\n"))
+            self.assertEqual(meta_line.count("\n"), 1)
+            self.assertGreater(len(meta_line.encode("utf-8")), 479)
+            self.assertLess(len(meta_line.encode("utf-8")), 1024)
+            self.assertIn(f"build_id={build_id},", meta_line)
+
+            capture = directory / "raw.txt"
+            synthetic_capture(capture, build_id=build_id, explicit_restore=True,
+                              meta_line=meta_line, timestamped=False)
+            raw_records = capture.read_bytes().splitlines(keepends=True)
+            self.assertTrue(raw_records[1].startswith(b"T64RAS,META,"))
+            self.assertTrue(raw_records[1].endswith(b"\n"))
+            self.assertTrue(raw_records[2].startswith(b"T64RAS,ADDR,"))
+            self.assertNotIn(b"T64RAS,ADDR,", raw_records[1])
+
+            result = runner.verify_ras_write_capture(capture, expected_build_id=build_id)
+            self.assertTrue(result["passed"], result["errors"])
+            self.assertEqual(str(result["emit_line_count"]), result["done"]["lines"])
+            self.assertEqual(result["emit_crc32"], result["done"]["crc32"])
 
     def test_terminal_suffix_waits_for_aux_idle_and_preserves_raw_chunks(self):
         stream = queue.Queue()

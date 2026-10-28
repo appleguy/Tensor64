@@ -36,7 +36,7 @@ $(BUILD_DIR)/fsroot/ras_pi.bin: $(PROBE_DIR)/../gen_pi_payload.py
 	@mkdir -p $(dir $@)
 	python3 $< $@ --size $(PI_ASSET_BYTES)
 
-$(BUILD_DIR)/main.o: $(PROBE_DIR)/main.c $(PROBE_DIR)/../crash_recovery.h $(PROBE_DIR)/../sc64aux.h
+$(BUILD_DIR)/main.o: $(PROBE_DIR)/main.c $(PROBE_DIR)/record_format.h $(PROBE_DIR)/../crash_recovery.h $(PROBE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) -c $(CFLAGS) -o $@ $<
 
