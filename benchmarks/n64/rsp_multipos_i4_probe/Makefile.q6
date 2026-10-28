@@ -51,6 +51,7 @@ host-check:
 	  test_q6_contract.c ../kernels/gemv_i4.c -o $(BUILD_DIR)/test_q6_contract
 	$(BUILD_DIR)/test_q6_contract
 	python3 test_q6_boot_stages.py
+	python3 test_runner_capture_binding.py
 	python3 test_q6_candidate_contract.py
 	python3 test_q6_output_hashes.py
 	python3 test_analyze_q6_log.py

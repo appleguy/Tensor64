@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 import re
 
@@ -18,6 +19,9 @@ def validate_runner_capture_binding(capture: Path | bytes, run: dict) -> bytes:
     session_id = run.get("runner_session_id")
     if not isinstance(session_id, str) or not SESSION_ID_RE.fullmatch(session_id):
         raise ValueError("runner run.json has no valid UUIDv4 runner_session_id")
+    marker_id = run.get("capture_marker_uuid")
+    if marker_id is not None and marker_id != session_id:
+        raise ValueError("runner capture_marker_uuid differs from runner_session_id")
 
     capture_sha256 = run.get("capture_sha256")
     if not isinstance(capture_sha256, str) or not SHA256_RE.fullmatch(capture_sha256):
@@ -44,3 +48,21 @@ def validate_runner_capture_binding(capture: Path | bytes, run: dict) -> bytes:
     if hashlib.sha256(raw).hexdigest() != capture_sha256:
         raise ValueError("capture SHA-256 differs from runner run.json")
     return raw
+
+
+def start_marker_bound_capture(run: dict, capture_stream, persist_run_json,
+                               start_listener, *, fsync=os.fsync):
+    """Persist one UUID and its fsynced raw marker before starting a listener."""
+    session_id = run.get("runner_session_id")
+    if not isinstance(session_id, str) or not SESSION_ID_RE.fullmatch(session_id):
+        raise ValueError("runner run.json has no valid lowercase UUIDv4 runner_session_id")
+    marker_id = run.get("capture_marker_uuid")
+    if marker_id not in (None, "", session_id):
+        raise ValueError("runner capture_marker_uuid differs from runner_session_id")
+
+    run["capture_marker_uuid"] = session_id
+    capture_stream.write(SESSION_HEADER_PREFIX + session_id.encode("ascii") + b"\n")
+    capture_stream.flush()
+    fsync(capture_stream.fileno())
+    persist_run_json(run)
+    return start_listener()

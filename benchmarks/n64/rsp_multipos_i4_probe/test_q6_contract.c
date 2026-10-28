@@ -16,6 +16,49 @@ int main(void)
     const unsigned m_values[] = { 1, 2, 4, 8 };
     unsigned comparisons = 0;
 
+    /* The production RSP command stores eight low halves followed by eight
+     * high halves. This captured first group began C084 87AD ..., which the
+     * old row-major int32 read reported as 0xC08487AD instead of row0 0xC084. */
+    static uint8_t production_raw[T64MP_OUTPUT_BYTES];
+    static int32_t unpacked[T64MP_ROWS];
+    t64mp_build_fixture(0, codes, scales, act, sums);
+    if (!t64mp_oracle(codes, scales, act[0], oracle) ||
+        oracle[0] != 49284 || oracle[1] != 34733) {
+        fprintf(stderr, "fixture 0 does not reproduce the captured first two low halves\n");
+        return 1;
+    }
+    const uint32_t captured_word = ((uint32_t)oracle[0] << 16) | (uint16_t)oracle[1];
+    const int64_t captured_word_signed = captured_word <= INT32_MAX ? (int64_t)captured_word :
+                                         (int64_t)captured_word - INT64_C(0x100000000);
+    if (captured_word_signed != INT64_C(-1065056339)) {
+        fprintf(stderr, "fixture 0 no longer reproduces the captured row-major read\n");
+        return 1;
+    }
+    for (unsigned r = 0; r < T64MP_ROWS; ++r) {
+        const int32_t expected = oracle[r];
+        const uint32_t bits = (uint32_t)expected;
+        const size_t group = (size_t)(r / 8u) * 32u;
+        t64mp_be16(production_raw + group + (r % 8u) * 2u, (uint16_t)bits);
+        t64mp_be16(production_raw + group + 16u + (r % 8u) * 2u,
+                   (uint16_t)(bits >> 16));
+    }
+    if (!t64mp_unpack_production_output(production_raw, T64MP_ROWS, unpacked)) {
+        fprintf(stderr, "production RSP planar output decoder rejected 32 rows\n");
+        return 1;
+    }
+    for (unsigned r = 0; r < T64MP_ROWS; ++r) {
+        if (unpacked[r] != oracle[r]) {
+            fprintf(stderr, "production RSP planar decode mismatch row=%u expected=%d got=%d\n",
+                    r, oracle[r], unpacked[r]);
+            return 1;
+        }
+    }
+    printf("PASS production RSP planar decoder reproduces captured row-major mismatch\n");
+    if (t64mp_unpack_production_output(production_raw, 31, unpacked)) {
+        fprintf(stderr, "production RSP planar decoder accepted a partial 8-row group\n");
+        return 1;
+    }
+
     for (unsigned fixture = 0; fixture < 4; ++fixture) {
         t64mp_build_fixture(fixture, codes, scales, act, sums);
         const t64_mat matrix = { T64MP_ROWS, T64MP_COLS, codes, scales };

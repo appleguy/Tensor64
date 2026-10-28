@@ -28,6 +28,7 @@ static int32_t sums[T64MP_MAX_POSITIONS][T64MP_GROUPS] __attribute__((aligned(16
 static uint8_t metadata[64 + T64MP_GROUPS * T64MP_MAX_POSITIONS * 4] __attribute__((aligned(16)));
 static int32_t oracle[T64MP_MAX_POSITIONS][T64MP_ROWS] __attribute__((aligned(16)));
 static int32_t production[T64MP_MAX_POSITIONS][T64MP_ROWS] __attribute__((aligned(16)));
+static uint8_t production_raw[T64MP_MAX_POSITIONS][T64MP_OUTPUT_BYTES] __attribute__((aligned(16)));
 static uint8_t output_planes[T64MP_MAX_POSITIONS * T64MP_ROWS * 4] __attribute__((aligned(16)));
 static uint32_t sample_ticks[M_COUNT][SCHEDULE_COUNT][MAX_SCHEDULE_SAMPLES];
 static uint32_t fixture_hashes[M_COUNT][SCHEDULE_COUNT][FIXTURE_COUNT];
@@ -191,16 +192,22 @@ static bool verify_oracle_and_serial_production(unsigned m)
     data_cache_hit_writeback(scales, sizeof(scales));
     data_cache_hit_writeback(act_positions, sizeof(act_positions));
     data_cache_hit_writeback(sums, sizeof(sums));
-    data_cache_hit_writeback_invalidate(production, sizeof(production));
+    data_cache_hit_writeback_invalidate(production_raw, sizeof(production_raw));
     for (unsigned p = 0; p < m; ++p) {
         rspq_write(production_overlay, COMMAND_PRODUCTION_BATCH,
                    physical24(codes), physical24(act_positions[p]),
-                   physical24(production[p]), T64MP_ROWS,
+                   physical24(production_raw[p]), T64MP_ROWS,
                    physical24(scales), physical24(sums[p]), T64MP_GROUPS, 0);
     }
     rspq_flush();
     rspq_wait();
-    data_cache_hit_invalidate(production, sizeof(production));
+    data_cache_hit_invalidate(production_raw, sizeof(production_raw));
+
+    for (unsigned p = 0; p < m; ++p)
+        if (!t64mp_unpack_production_output(production_raw[p], T64MP_ROWS, production[p])) {
+            debugf("T64MPQ,FAIL,reason=production_output_layout,position=%u\n", p);
+            return false;
+        }
 
     for (unsigned p = 0; p < m; ++p)
         for (unsigned r = 0; r < T64MP_ROWS; ++r)

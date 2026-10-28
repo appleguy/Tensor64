@@ -28,6 +28,27 @@ static inline uint16_t t64mp_read_be16(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
 
+/* Decode the production ScaledGemv_Batch output: for each eight-row group,
+ * the RSP stores eight low uint16 halves followed by eight high halves. */
+static inline bool t64mp_unpack_production_output(const uint8_t *raw,
+                                                   unsigned rows,
+                                                   int32_t *output)
+{
+    if (!raw || !output || !rows || (rows % 8u) != 0u) return false;
+    for (unsigned base = 0; base < rows; base += 8u) {
+        const uint8_t *group = raw + (size_t)base * 4u;
+        for (unsigned i = 0; i < 8u; ++i) {
+            const uint32_t low = t64mp_read_be16(group + i * 2u);
+            const uint32_t high = t64mp_read_be16(group + 16u + i * 2u);
+            const uint32_t bits = (high << 16) | low;
+            const int64_t signed_value = bits <= INT32_MAX ? (int64_t)bits :
+                                         (int64_t)bits - INT64_C(0x100000000);
+            output[base + i] = (int32_t)signed_value;
+        }
+    }
+    return true;
+}
+
 static inline void t64mp_be32(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24);

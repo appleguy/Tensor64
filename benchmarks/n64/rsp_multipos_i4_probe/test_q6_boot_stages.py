@@ -10,6 +10,22 @@ PROBE = ROOT / "benchmarks/n64/rsp_multipos_i4_probe"
 
 
 class Q6BootStagesTests(unittest.TestCase):
+    def test_serial_production_path_decodes_grouped_output_after_dma_fence(self):
+        source = (PROBE / "main_q6.c").read_text(encoding="utf-8")
+        self.assertIn("production_raw[T64MP_MAX_POSITIONS][T64MP_OUTPUT_BYTES]", source)
+        verify = source[source.index("static bool verify_oracle_and_serial_production"):
+                        source.index("static void decode_candidate")]
+        self.assertIn("physical24(production_raw[p])", verify)
+        self.assertIn("data_cache_hit_writeback_invalidate(production_raw", verify)
+        self.assertIn("rspq_flush();", verify)
+        self.assertIn("rspq_wait();", verify)
+        self.assertIn("data_cache_hit_invalidate(production_raw", verify)
+        self.assertIn("t64mp_unpack_production_output(production_raw[p]", verify)
+        self.assertLess(verify.index("rspq_wait();"),
+                        verify.index("data_cache_hit_invalidate(production_raw"))
+        self.assertLess(verify.index("t64mp_unpack_production_output"),
+                        verify.index("production[p][r] != oracle[p][r]"))
+
     def test_listener_delay_and_boot_stages_precede_success_start(self):
         source = (PROBE / "main_q6.c").read_text(encoding="utf-8")
         main = source[source.index("int main(void)"):]
