@@ -1,0 +1,67 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "probe": "rdram_stock_timing_probe_v1",
+  "author": "t64.hw-builder",
+  "frozen_on": "{{d}}",
+  "prediction_class": "ANALYTIC_COUNT_TICK_BOUNDS",
+  "sim_tick": {
+    "status": "not_applicable",
+    "reason": "The token-level event simulator has no supported standalone RDRAM row, cache-fill, or these PI/SP microbenchmark cases. Numeric bounds below are prior-anchored forecasts in CP0 Count ticks, not SIM-TICK output."
+  },
+  "hardware_domain": {
+    "memory_bytes": 8388608,
+    "expansion_pak_required": true,
+    "slices": [
+      {"index": 0, "base": 0, "bytes": 2097152, "selector": 0, "decoded_device_id": 0, "prior": "MEASURED-PHYS"},
+      {"index": 1, "base": 2097152, "bytes": 2097152, "selector": 2, "decoded_device_id": 2, "prior": "MEASURED-PHYS"},
+      {"index": 2, "base": 4194304, "bytes": 2097152, "selector": 4, "decoded_device_id": 4, "prior": "MEASURED-PHYS"},
+      {"index": 3, "base": 6291456, "bytes": 2097152, "selector": 6, "decoded_device_id": 4, "prior": "MEASURED-PHYS"}
+    ],
+    "vi": "off for every timed case",
+    "rdram_ri_timing": "boot state, read-only",
+    "repetitions": 7,
+    "nominal_count_hz": 46875000,
+    "primary_timing_evidence": "raw CP0 Count start/end/delta"
+  },
+  "prior_sources": [
+    {
+      "path": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md",
+      "evidence_class": "MEASURED-PHYS",
+      "setup": "SC64A9NQ69, N64 plus 8 MiB Expansion Pak, 2026-10-20",
+      "limits": "Different ROM. Most B-P2 cases were VI-active; only named controls were VI-off."
+    },
+    {
+      "path": "docs/research_notes/2026-10-20_rdram_bp2_v2_predictions.json",
+      "evidence_class": "ANALYTIC prior and pre-capture bounds",
+      "limits": "PI and SP bands apply only to their exact historical transfer profiles; this probe changes profile and slice coverage."
+    },
+    {
+      "path": "codesign/event_sim/README.md",
+      "evidence_class": "SIM-TICK scope definition",
+      "limits": "Token event simulator; not a standalone RDRAM microbenchmark model."
+    }
+  ],
+  "case_contract": [
+    {"family": "row_hit", "per_slice": true, "loads": 2048, "bytes": 8192, "metric": "median overhead-subtracted Count ticks/load", "low": 15.0, "high": 17.2, "basis": "VI-off physical load prior; new sequence"},
+    {"family": "row_miss", "per_slice": true, "loads": 2048, "bytes": 8192, "metric": "median overhead-subtracted Count ticks/load", "low": 18.0, "high": 21.5, "basis": "VI-off physical row-miss prior; new alternating sequence"},
+    {"family": "cached_fill", "per_slice": true, "lines": 4096, "bytes": 65536, "metric": "median Count ticks/16-byte line", "low": 18.0, "high": 21.0, "basis": "VI-off fill prior on slices 0 and 2; slices 4 and 6 extrapolated"},
+    {"family": "uncached_seq_read", "per_slice": true, "loads": 16384, "bytes": 65536, "metric": "median Count ticks/4-byte word", "low": 15.0, "high": 18.0, "basis": "same-row/page-local physical prior; 64 KiB walk is new"},
+    {"family": "uncached_seq_write", "per_slice": true, "stores": 16384, "bytes": 65536, "metric": "median Count ticks/4-byte store", "low": 4.8, "high": 7.5, "basis": "physical store prior widened for short-window variation"},
+    {"family": "pi_to_rdram", "per_slice": true, "transfers": 1, "bytes": 262144, "metric": "median raw Count ticks/transfer", "low": 787000, "high": 853000, "condition": "captured boot PI DOM1 tuple equals 5/5/15/1", "basis": "historical frozen prediction P16a; slice 0 extrapolated"},
+    {"family": "sp_rdram_to_dmem", "per_slice": true, "transfers": 256, "bytes": 262144, "transfer_bytes": 1024, "metric": "median Count ticks/1 KiB transfer", "low": 125, "high": 215, "basis": "historical frozen prediction P13a; aggregate window is new"},
+    {"family": "sp_dmem_to_rdram", "per_slice": true, "transfers": 256, "bytes": 262144, "transfer_bytes": 1024, "metric": "median Count ticks/1 KiB transfer", "low": 125, "high": 250, "basis": "new analytic direction-symmetry hypothesis; no physical write-direction prior"}
+  ],
+  "cross_slice_ratio_bounds": {
+    "families": ["row_hit", "row_miss", "cached_fill", "uncached_seq_read", "uncached_seq_write", "pi_to_rdram", "sp_rdram_to_dmem"],
+    "metric": "max slice median / min slice median",
+    "low": 0.95,
+    "high": 1.05,
+    "condition": "PI ratio is scored only when the boot PI tuple is 5/5/15/1"
+  },
+  "not_scored": [
+    "PI throughput if the captured boot tuple is not 5/5/15/1",
+    "absolute seconds or calibrated decimal MB/s without external Count calibration",
+    "any prediction for other console, Pak, region, or firmware revisions",
+    "Tick event-simulator predictions for standalone row/cache/DMA cases"
+  ]
+}
