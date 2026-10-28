@@ -2,7 +2,7 @@
   "schema": "tensor64.seat-delay-audit-receipt/v1",
   "incident_report": {
     "path": "docs/research_notes/t64-training/seat-delay-incident.md",
-    "sha256": "c72d93af04daa0a034191637b129d5fd4eb519eae7fbc60a29432f51c4303f00"
+    "sha256": "a936e0c47afd23cd2baafad2dd2ebfcadbb4a615cf605dd01905c2125981e308"
   },
   "queue_rows_reviewed": [
     {
@@ -25,5 +25,49 @@
       "purpose": "Lead-owned mixed Lightning/Dory decision memo",
       "state_at_review": "done"
     }
-  ]
+  ],
+  "recheck": {
+    "scope": "Full current report, including Stage A attempt and Dory cleanup sections",
+    "stage_a_queue_row": "qitem-20261027180816-b5b781739ed288b7",
+    "request_pack": {
+      "path": "/Volumes/NVM/Research/teacher-quant-frontier-20261027/stagea-score/inputs/attempt01/requests.bin",
+      "sha256": "d0dd26ee001d036ae43f620888852c3f082fb4f47e673b150d218126a1d75e2d"
+    },
+    "run_receipt": {
+      "path": "/Volumes/NVM/Research/teacher-quant-frontier-20261027/stagea-score/reference-attempt01/run.json",
+      "sha256": "0308f8edba14fbdfede3a0ec7bad8c980a2a478e59b0a4399ec52d77b885722d",
+      "mode": "reference",
+      "exit_code": -1
+    },
+    "partial_reference": {
+      "path": "/Volumes/NVM/Research/teacher-quant-frontier-20261027/stagea-score/reference-attempt01/lightning-bf16-reference.logp.bin",
+      "bytes": 1726464000,
+      "sha256": "d4a3365260a95ce350d7eac215d6bb4869e8702b95fee42cba0283f1fae2dd09"
+    },
+    "partial_scores": {
+      "path": "/Volumes/NVM/Research/teacher-quant-frontier-20261027/stagea-score/reference-attempt01/lightning-bf16-reference.scores.jsonl",
+      "bytes": 319488,
+      "newline_terminated_rows": 3287,
+      "final_byte_is_newline": false,
+      "sha256": "a87e67781de5768896c9fff1db2abbb9a70e007ceee0c2e389eae30fb2e20c29"
+    },
+    "gpu_trace": {
+      "path": "/Volumes/NVM/Research/teacher-quant-frontier-20261027/stagea-score/reference-attempt01/gpu-samples.csv",
+      "sha256": "353aba01e12de5307489d77a69bc65467a36767f5db6a1f554a9cce1154911a3",
+      "records_per_gpu_including_initial_sample": 287,
+      "records_per_gpu_after_initial_sample": 286,
+      "mean_utilization_percent_after_initial_sample": {
+        "gpu0": 5.748,
+        "gpu1": 0.703
+      }
+    },
+    "scorer_source": "experiments/teacher_transfer_v1/lightning30b_package/src/stagea_score.cpp",
+    "dory_model_directory_currently_present": false,
+    "not_independently_verified": [
+      "Whether exit -1 was caused by the deliberate stop rather than another process event",
+      "Dory model hash verification immediately before deletion",
+      "Dory process and open-handle state at deletion time",
+      "Absence of Dory assets in the broader NVM and Hugging Face caches"
+    ]
+  }
 }

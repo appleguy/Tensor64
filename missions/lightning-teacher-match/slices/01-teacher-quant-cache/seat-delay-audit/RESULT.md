@@ -2,7 +2,7 @@
 
 ## Scope
 
-I read `docs/research_notes/t64-training/seat-delay-incident.md` as the primary account, the active Lightning teacher-quant slice contract and progress record, and the bodies plus append-only transitions for the four assigned queue rows. This is a process audit. I did not access WRX, launch a run, inspect private model inputs, or change the incident report or experiment code.
+I read `docs/research_notes/t64-training/seat-delay-incident.md` as the primary account, the active Lightning teacher-quant slice contract and progress record, and the bodies plus append-only transitions for the four assigned queue rows. This is a process audit. I did not interact with WRX or inspect token-ID request contents; I inspected the shared run receipt, output metadata and hashes, GPU trace, and local scorer source. I did not launch a run or change the incident report or experiment code.
 
 ## Verified facts
 
@@ -31,3 +31,20 @@ There is also a recorded 22-minute gap between the main Lightning row's 02:17Z a
 ## Evidence limits
 
 Queue transitions verify durable status changes and recorded notes, not every foreground action. The first-person incident report supplies the author's explanation of some gaps; neither the queue nor this audit proves that the seat was idle during unrecorded periods. No Stage A quality, quality-per-token, or leakage-clearance claim is made here.
+
+## Recheck of current report bytes
+
+I reread the full current incident report, including its Stage A attempt and Dory cleanup additions. The exact report SHA-256 is recorded in `receipt.json` as `a936e0c47afd23cd2baafad2dd2ebfcadbb4a615cf605dd01905c2125981e308`; the prior receipt hash was stale. The review scope remains the same four queue rows above.
+
+### Stage A evidence
+
+- The Lightning row records a HOST BF16 reference launch at 03:32Z on the exact 64-document token-ID pack, followed by a 03:40Z note that the attempt was intentionally stopped after 4m51s. The queued request-pack SHA matches an independent hash of the available `requests.bin`. The shared `run.json` agrees on the start and finish times, reference mode, `-1` exit, and partial file sizes. Its own `failure` field only says `stagea_score exited -1`; intentional stopping is supported by the queue note and author's report, not by an independently inspected process-control log. There is no evidence here of a scorer crash.
+- I independently verified the SHA-256 values of `run.json`, the partial reference log-probabilities, and the partial score JSONL; they match the values in the incident report. The log-probability file is 1,726,464,000 bytes. Given the source's 20-byte header and 131,072-float vectors, its length implies 3,292 complete vectors plus 507,884 bytes of the next vector. The score file has 3,287 newline-terminated rows and a non-newline final byte, consistent with a truncated tail. These are partial reference outputs, not a completed score or quality result.
+- I recomputed the GPU trace from the shared CSV: 287 records per GPU, including the initial sample; the remaining 286 samples average 5.748% utilization on GPU0 and 0.703% on GPU1. This rounds to the report's 5.75% and 0.70%. The report's 44,927,811,604-byte expected file size follows from 85,693 rows × 131,072 vocabulary entries × 4 bytes, plus the 20-byte header. The roughly 126-minute completion estimate is an extrapolation from the partial run, not an observed duration.
+- Local scorer source confirms a sequential request loop, `llama_synchronize` after each request decode, three serial double-precision vocabulary passes for normalization, then one 4-byte stream write per vocabulary entry. At 131,072 entries that is 524,288 bytes of output per scored row. This is a concrete and credible bottleneck mechanism; the low GPU utilization is consistent with it. However, the run receipt has no per-window timing breakdown, so these artifacts do not prove how much wall time came from normalization versus output I/O or other host-side work. The receipt routes output to the N: Research share, and the corresponding partial artifacts are available under `/Volumes/NVM/Research` here.
+
+The revised correction is well supported: prove one bounded reference-and-candidate window end to end before scaling to the 64-document panel, and measure the full path including output I/O. Keep independent windows isolated while batching work where safe; avoid per-request synchronization and per-value output writes on the full panel. The existing partial run confirms that the current implementation is not a viable full-panel path. It does not establish teacher fidelity, BPB/KL, or any physical N64 performance.
+
+### Dory cleanup evidence
+
+The Dory child row is currently canceled, its transition records the owner's direction to cancel Dory work, and the Lightning parent is active with Lightning-only scope. The reported dedicated model directory is absent at the checked NVM path. I did not independently verify the claimed pre-deletion model hash, the lack of open handles at deletion time, or the broader NVM/Hugging Face cache searches; those remain author-attributed. The directory's current absence does not establish those historical claims.
