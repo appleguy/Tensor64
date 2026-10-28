@@ -3,9 +3,9 @@
   "candidate": "RSP 32x512 production-Q6 multi-position",
   "status": "NOT_REGISTERABLE",
   "registration_eligible": false,
-  "rom_sha256": "0e2a0a646fadb8c6612dab80e9766eceacc4dce736ee333944ca8bb00b317ab7",
+  "rom_sha256": "ef7fc23e91d8ed73b91a08a67fcbc3a8ba562c738c824f9bee54a2f172eb35e7",
   "build_manifest_path": "benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json",
-  "build_manifest_sha256": "20d4cf555fd548699d8638b61d7a7f7d27d934c84763647987e90dceddca4d13",
+  "build_manifest_sha256": "20efd02acb6ff513a77d470d41f1b25b7546845c0668ec334de6a02774138e6e",
   "event_plan_path": "codesign/event_sim/q6_multiposition_event_plan_v1.json",
   "event_plan_sha256": "ab04c0262b5d44500142ab2cffb3189c7c92be682ac8b613d9d4ce1f6d303d51",
   "address_binding": {
@@ -14,15 +14,15 @@
     "method": "exact_build_manifest_physical24",
     "build_manifest_path": "benchmarks/n64/rsp_multipos_i4_probe/q6_build_manifest.json",
     "buffers_physical24": {
-      "codes": 183440,
-      "scales": 183376,
-      "acts": 166992,
-      "metadata": 166416,
-      "outputs": 163344
+      "codes": 183648,
+      "scales": 183584,
+      "acts": 167200,
+      "metadata": 166624,
+      "outputs": 163552
     },
     "service_cost_status": "UNPRICED"
   },
-  "reason": "The available physical terms do not bound the exact eight-command Q6 schedule. Do not run this ROM until a source-bound event model has measured CPU/RSPQ submission and wait, DMA direction/size/address service and queue completion, and exact production-Q6 compute with disjoint held-out validation.",
+  "reason": "The available physical terms do not bound the exact eight-command Q6 schedule, so this sidecar supports no numeric Tick forecast and cannot be registered or scored. A lead-routed startup diagnostic is permitted by the slice contract; its capture is diagnostic evidence, not a performance result.",
   "missing_cost_keys": [
     "rspq.cpu_submit",
     "rspq.dispatch",

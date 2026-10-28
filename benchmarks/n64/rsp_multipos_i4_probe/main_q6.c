@@ -16,6 +16,7 @@ DEFINE_RSP_UCODE(rsp_scaled_i4_prod);
 enum { COMMAND_MULTIPOS_GROUP = 0, COMMAND_PRODUCTION_BATCH = 1 };
 enum { SCHEDULE_A = 0, SCHEDULE_S = 1, SCHEDULE_N = 2, FIXTURE_COUNT = 4, TRIAL_COUNT = 4 };
 enum { M_COUNT = 4, SCHEDULE_COUNT = 3, MAX_SCHEDULE_SAMPLES = 16 };
+enum { Q6_BOOT_LISTENER_WAIT_MS = 3000u };
 
 static uint32_t multipos_overlay;
 static uint32_t production_overlay;
@@ -294,6 +295,8 @@ int main(void)
     t64_crash_recovery_install(); /* First executable line, mandatory. */
     debug_init_usblog();
     sc64aux_init(NULL);
+    wait_ms(Q6_BOOT_LISTENER_WAIT_MS);
+    debugf("T64MPQ,BOOT,stage=pre_mailbox\n");
 
     t64q6_mailbox_summary_t mailbox_summary = {0};
     physical_buffer_addresses(mailbox_summary.addresses_physical24);
@@ -302,10 +305,12 @@ int main(void)
         (void)t64q6mb_write_sram_failure(&mailbox_summary, T64Q6_MBOX_FAIL_SC64_CONFIG);
         for (;;) { sc64aux_poll(); wait_ms(10); }
     }
+    debugf("T64MPQ,BOOT,stage=post_mailbox\n");
 
     rspq_init();
     production_overlay = rspq_overlay_register(&rsp_scaled_i4_prod);
     multipos_overlay = rspq_overlay_register(&rsp_multipos_q6);
+    debugf("T64MPQ,BOOT,stage=post_rspq_overlays\n");
     debugf("T64MPQ,START,version=2,rows=32,columns=512,k_groups=8,group_columns=64,"
            "fixtures=4,m_values=1:2:4:8,trials=4,commands_per_sample=8,"
            "timer=modular_cp0_count,scope=first_rspq_write_through_rspq_wait_after_output_dma,"
@@ -315,7 +320,6 @@ int main(void)
            mailbox_summary.addresses_physical24[0], mailbox_summary.addresses_physical24[1],
            mailbox_summary.addresses_physical24[2], mailbox_summary.addresses_physical24[3],
            mailbox_summary.addresses_physical24[4]);
-    wait_ms(3000);
 
     bool ok = true;
     bool oracle_ok = true;

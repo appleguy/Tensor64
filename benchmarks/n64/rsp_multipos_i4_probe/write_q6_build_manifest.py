@@ -16,6 +16,7 @@ PROBE = Path(__file__).resolve().parent
 OBJCOPY = Path("/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy")
 SOURCES = (
     "benchmarks/n64/rsp_multipos_i4_probe/main_q6.c",
+    "benchmarks/n64/rsp_multipos_i4_probe/test_q6_boot_stages.py",
     "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S",
     "benchmarks/n64/rsp_multipos_i4_probe/rsp_scaled_i4_prod.S",
     "benchmarks/n64/rsp_multipos_i4_probe/q6_contract.h",
