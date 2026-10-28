@@ -1,0 +1,55 @@
+N64_INST ?= /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain
+export N64_INST
+SOURCE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+BUILD_DIR := .
+HOST_CC ?= cc
+
+CFLAGS += -I$(SOURCE_DIR) -I$(SOURCE_DIR)/.. -I$(SOURCE_DIR)/../kernels -O2 -fno-fast-math -ffp-contract=off
+include $(N64_INST)/include/n64.mk
+N64_ROM_ELFCOMPRESS = 0
+N64_ROM_SAVETYPE =
+N64_ROM_TITLE = "T64 Q6 Value Trace"
+LDFLAGS += --wrap=debug_assert_func_f
+LDFLAGS += -e,t64_stack_entry
+N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
+
+OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6_trace.o \
+       $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+       $(BUILD_DIR)/rsp_multipos_q6_trace.o
+
+.PHONY: all host-check candidate-check startup-check
+all: rsp_multipos_q6_value_trace.z64
+	printf 'NZL' | dd of=rsp_multipos_q6_value_trace.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
+
+rsp_multipos_q6_value_trace.z64: $(BUILD_DIR)/rsp_multipos_q6_value_trace.elf
+
+$(BUILD_DIR)/rsp_multipos_q6_value_trace.elf: $(OBJS)
+
+$(BUILD_DIR)/t64_stack_entry.o: $(SOURCE_DIR)/../rdram_ras_probe/t64_stack_entry.S
+	@mkdir -p $(dir $@)
+	$(CC) -c $(ASFLAGS) -o $@ $<
+$(BUILD_DIR)/main_q6_trace.o: $(SOURCE_DIR)/main_q6_trace.c $(SOURCE_DIR)/q6_contract.h $(SOURCE_DIR)/q6_mailbox_wire.h $(SOURCE_DIR)/q6_trace_support.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c $(SOURCE_DIR)/../crash_recovery.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/rsp_multipos_q6_trace.o: $(SOURCE_DIR)/rsp_multipos_q6_trace.S $(SOURCE_DIR)/rsp_multipos_q6.S
+
+host-check:
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror -I$(SOURCE_DIR)/.. \
+	  $(SOURCE_DIR)/test_q6_trace.c -o $(BUILD_DIR)/test_q6_trace
+	$(BUILD_DIR)/test_q6_trace
+	python3 $(SOURCE_DIR)/test_q6_trace_source.py
+
+candidate-check: host-check all startup-check
+
+startup-check: $(BUILD_DIR)/rsp_multipos_q6_value_trace.elf
+	@$(N64_GCCPREFIX_TRIPLET)readelf -h $< | grep -Eq 'Entry point address:[[:space:]]+0x80000400'
+	@$(N64_NM) -n $< | grep -Eq '^80000400 T t64_stack_entry$$'
+
+-include $(wildcard $(BUILD_DIR)/*.d)

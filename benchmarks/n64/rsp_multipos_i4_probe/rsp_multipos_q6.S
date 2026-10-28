@@ -9,10 +9,17 @@
 #define MP_OUT_LO   (%lo(MP_STATE)+0x960)
 #define MP_OUT_HI   (%lo(MP_STATE)+0xB60)
 #define MP_CONSTS   (%lo(MP_STATE)+0xDA0)
+#define MP_TRACE_PTR (%lo(MP_STATE)+0xD80)
 
 .data
 RSPQ_BeginOverlayHeader
- RSPQ_DefineCommand Multipos_Group, 28
+#ifdef T64MP_Q6_TRACE
+ #define MP_CMD_SIZE 32
+ RSPQ_DefineCommand Multipos_Group_Trace, MP_CMD_SIZE
+#else
+ #define MP_CMD_SIZE 28
+ RSPQ_DefineCommand Multipos_Group, MP_CMD_SIZE
+#endif
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
@@ -195,13 +202,20 @@ MP_CONST_DATA:
 .endm
 
 .text
+#ifdef T64MP_Q6_TRACE
+Multipos_Group_Trace:
+    li t0, MP_TRACE_PTR
+    lw t1, CMD_ADDR(28,MP_CMD_SIZE) # DMEM snapshot destination
+    sw t1, 0(t0)
+#else
 Multipos_Group:
+#endif
     move s7, ra
-    lw t0, CMD_ADDR(16,28)       # M
+    lw t0, CMD_ADDR(16,MP_CMD_SIZE) # M
     move s1, t0
-    lw t0, CMD_ADDR(20,28)       # schedule: 0=A, 1=S, 2=N
+    lw t0, CMD_ADDR(20,MP_CMD_SIZE) # schedule: 0=A, 1=S, 2=N
     move k0, t0
-    lw t0, CMD_ADDR(24,28)       # K group index
+    lw t0, CMD_ADDR(24,MP_CMD_SIZE) # K group index
     move s2, t0
     sll t0, s1, 6                # high plane immediately follows low plane
     addu k1, a3, t0
@@ -320,5 +334,19 @@ Multipos_Group:
     nop
 
 .Lcommand_return:
+#ifdef T64MP_Q6_TRACE
+    /* Trace-only command snapshots inputs, metadata, accumulators, and output
+     * DMEM after this group. The normal 28-byte command remains unchanged. */
+    li t0, MP_TRACE_PTR
+    lw s0, 0(t0)
+    beqz s0, .Ltrace_return
+    nop
+    li s4, MP_STATE
+    li t0, 0xDA0-1
+    move t1, zero
+    jal DMAOut
+    nop
+.Ltrace_return:
+#endif
     jr s7
     nop
