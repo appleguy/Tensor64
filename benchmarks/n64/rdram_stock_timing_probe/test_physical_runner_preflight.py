@@ -53,9 +53,9 @@ def frozen_prediction(manifest: dict) -> dict:
             "family": case["family"],
             "slice": case["slice"],
             "metric": runner.STOCK_CASE_METRICS[case["family"]],
-            "low": 1.0,
+            "low": 1.7,
             "median": 2.0,
-            "high": 3.0,
+            "high": 2.3,
         }
     return {
         "schema": "t64_frozen_predictions_v1",
@@ -107,16 +107,23 @@ class StockRunnerPreflightTests(unittest.TestCase):
         receipt_path.write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
         return repo, pred_path, receipt, receipt_path
 
-    def test_complete_committed_tick_prediction_is_accepted(self):
+    def test_sim_tick_labels_without_execution_receipt_are_rejected(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
             directory = Path(tmp)
-            prediction = frozen_prediction(case_manifest())
-            repo, pred_path, receipt, receipt_path = self.context(directory, prediction)
-            with patch.object(runner, "ROOT", repo):
-                result = runner.validate_stock_tick_preregistration(receipt, receipt_path)
-            self.assertEqual(result["prediction_commit"], receipt["source_commit_full"])
-            self.assertEqual(result["prediction_sha256"], sha256(pred_path))
-            self.assertEqual(result["sim_tick_status"], "frozen")
+            repo, _, receipt, receipt_path = self.context(directory, frozen_prediction(case_manifest()))
+            with patch.object(runner, "ROOT", repo), self.assertRaisesRegex(
+                    runner.StockPreflightError, "source-pinned execution/freeze receipt"):
+                runner.validate_stock_tick_preregistration(receipt, receipt_path)
+
+    def test_arbitrarily_wide_tick_bounds_are_rejected(self):
+        prediction = frozen_prediction(case_manifest())
+        prediction["case_predictions"][next(iter(prediction["case_predictions"]))]["high"] = 4.0
+        with self.assertRaisesRegex(runner.StockPreflightError, "excessively wide"):
+            runner._validate_tick_case_predictions(case_manifest()["cases"], prediction["case_predictions"])
+
+    def test_bounded_tick_case_predictions_are_accepted(self):
+        prediction = frozen_prediction(case_manifest())
+        runner._validate_tick_case_predictions(case_manifest()["cases"], prediction["case_predictions"])
 
     def test_missing_prediction_hash_is_rejected(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
@@ -165,7 +172,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
             )
             repo, _, receipt, receipt_path = self.context(directory, current_prediction)
             rom = directory / "probe.z64"
-            rom.write_bytes(b"host-only probe fixture")
+            rom.write_bytes(b"host-only rom=t64_rdram_stock_probe_v2 fixture")
             output = directory / "capture"
             receipt.update({
                 "dirty_sources": False,
@@ -191,6 +198,42 @@ class StockRunnerPreflightTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "not a frozen SIM-TICK-PHYS-CALIBRATED"):
                     runner.main()
             self.assertFalse(output.exists())
+
+    def test_stock_rom_with_noncanonical_done_prefix_fails_before_guard_or_session(self):
+        with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            rom = directory / "stock.z64"
+            rom.write_bytes(b"host-only " + runner.STOCK_ROM_MARKER + b" fixture")
+            output = directory / "capture"
+            with patch.object(runner, "zhash", side_effect=sha256), \
+                    patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
+                    patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
+                    patch.object(sys, "argv", [
+                        "run_rdram_probe_physical.py", "--rom", str(rom), "--expect-sha", sha256(rom),
+                        "--done-prefix", "CUSTOM,DONE", "--output", str(output),
+                    ]):
+                with self.assertRaisesRegex(SystemExit, "canonical T64RDRAMSTOCK,DONE"):
+                    runner.main()
+            self.assertFalse(output.exists())
+
+    def test_generic_rom_keeps_working_runner_path(self):
+        with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            rom = directory / "generic.z64"
+            rom.write_bytes(b"host-only generic fixture")
+            stop_before_console = RuntimeError("mocked SC64 session")
+            with patch.object(runner, "zhash", side_effect=sha256), \
+                    patch.object(runner.live, "guard") as guard, \
+                    patch.object(runner, "deployer_version", return_value="test"), \
+                    patch.object(runner, "sc64_session", side_effect=stop_before_console) as session, \
+                    patch.object(sys, "argv", [
+                        "run_rdram_probe_physical.py", "--rom", str(rom), "--expect-sha", sha256(rom),
+                        "--done-prefix", "GENERIC,DONE", "--output", str(directory / "capture"),
+                    ]):
+                with self.assertRaisesRegex(RuntimeError, "mocked SC64 session"):
+                    runner.main()
+            guard.assert_called_once()
+            session.assert_called_once()
 
 
 if __name__ == "__main__":

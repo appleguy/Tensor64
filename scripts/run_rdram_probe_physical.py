@@ -34,8 +34,14 @@ PT = ZoneInfo("America/Los_Angeles")
 GENERIC_SCHEMA = "t64_rdram_probe_run_meta_v1"
 STOCK_SCHEMA = "t64_rdram_probe_run_meta_v2"
 ROM_SDRAM_ADDRESS = 0
+STOCK_ROM_MARKER = b"rom=t64_rdram_stock_probe_v2"
 STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
 STOCK_TICK_STATUS = "frozen"
+STOCK_TICK_ENTRYPOINT = "codesign/event_sim/rdram_probe_tick.py"
+STOCK_TICK_MODULE = "codesign.event_sim.rdram_probe_tick"
+MAX_HELDOUT_MAX_RELATIVE_ERROR = 0.10
+MAX_PREDICTION_RELATIVE_WIDTH = 0.40
+PRIVATE_ROOT = Path("/Volumes/NVM/Tensor64-Private").resolve()
 STOCK_CASE_METRICS = {
     "loop_control": "median_raw_count_ticks_per_operation",
     "row_hit": "median_overhead_subtracted_count_ticks_per_operation",
@@ -77,6 +83,321 @@ def _is_sha256(value: object) -> bool:
 def _is_git_commit(value: object) -> bool:
     return (isinstance(value, str) and len(value) == 40 and
             all(char in "0123456789abcdef" for char in value.lower()))
+
+
+def _read_json_object(path: Path, label: str) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise StockPreflightError(f"cannot read {label}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise StockPreflightError(f"{label} must be a JSON object")
+    return value
+
+
+def _repo_relpath(value: object, label: str) -> tuple[Path, str]:
+    if not isinstance(value, str) or not value:
+        raise StockPreflightError(f"{label} path is missing")
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = ROOT / path
+    try:
+        resolved = path.resolve()
+        rel = resolved.relative_to(ROOT).as_posix()
+    except (OSError, ValueError) as exc:
+        raise StockPreflightError(f"{label} must be inside the Tensor64 repository") from exc
+    return resolved, rel
+
+
+def _committed_artifact(path_value: object, expected_sha: object, label: str,
+                        ancestor: str) -> tuple[Path, str, str]:
+    path, rel = _repo_relpath(path_value, label)
+    if not _is_sha256(expected_sha):
+        raise StockPreflightError(f"{label} has no valid SHA-256")
+    if not path.is_file() or file_sha256(path) != expected_sha:
+        raise StockPreflightError(f"{label} is missing or its SHA-256 differs")
+    _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", rel], check=False)
+    if tracked_rc:
+        raise StockPreflightError(f"{label} is not committed")
+    dirty, dirty_rc = git_output(["status", "--porcelain", "--untracked-files=all", "--", rel], check=False)
+    if dirty_rc or dirty:
+        raise StockPreflightError(f"{label} has uncommitted changes")
+    revision, revision_rc = git_output(["log", "-1", "--format=%H", "--", rel], check=False)
+    if revision_rc or not _is_git_commit(revision):
+        raise StockPreflightError(f"cannot identify the committed revision for {label}")
+    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", revision, ancestor], check=False)
+    if ancestor_rc:
+        raise StockPreflightError(f"{label} commit does not precede the build source commit")
+    return path, rel, revision
+
+
+def _evidence_file(record: object, label: str) -> tuple[str, str]:
+    if not isinstance(record, dict):
+        raise StockPreflightError(f"{label} evidence record must be an object")
+    path_value = record.get("path")
+    digest = record.get("sha256")
+    if not isinstance(path_value, str) or not path_value or not _is_sha256(digest):
+        raise StockPreflightError(f"{label} evidence needs a path and SHA-256")
+    path = Path(path_value).expanduser()
+    if not path.is_absolute():
+        path = ROOT / path
+    try:
+        resolved = path.resolve()
+    except OSError as exc:
+        raise StockPreflightError(f"{label} evidence path cannot be resolved") from exc
+    try:
+        resolved.relative_to(PRIVATE_ROOT)
+    except ValueError as exc:
+        raise StockPreflightError(f"{label} evidence must remain under Tensor64-Private") from exc
+    rel = str(resolved)
+    if not resolved.is_file() or file_sha256(resolved) != digest:
+        raise StockPreflightError(f"{label} evidence is missing or its SHA-256 differs: {rel}")
+    return rel, digest
+
+
+def _positive_finite(value: object) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float)) and
+            math.isfinite(value) and value > 0)
+
+
+def _is_ancestor(ancestor: str, descendant: str) -> bool:
+    _, rc = git_output(["merge-base", "--is-ancestor", ancestor, descendant], check=False)
+    return rc == 0
+
+
+def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
+    names = [case.get("name") for case in cases if isinstance(case, dict)]
+    if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
+            len(set(names)) != len(names) or set(predictions) != set(names)):
+        raise StockPreflightError("Tick prediction case set does not exactly match case_list.json")
+    case_by_name = {case["name"]: case for case in cases}
+    for name, row in predictions.items():
+        if not isinstance(row, dict):
+            raise StockPreflightError(f"Tick prediction for {name} is not an object")
+        case = case_by_name[name]
+        expected_metric = STOCK_CASE_METRICS.get(case.get("family"))
+        if (expected_metric is None or row.get("family") != case.get("family") or
+                row.get("slice") != case.get("slice") or row.get("metric") != expected_metric):
+            raise StockPreflightError(f"Tick prediction for {name} has the wrong family, slice, or metric")
+        bounds = [row.get("low"), row.get("median"), row.get("high")]
+        if (any(not _positive_finite(value) for value in bounds) or
+                not bounds[0] <= bounds[1] <= bounds[2] or
+                (bounds[2] - bounds[0]) / bounds[1] > MAX_PREDICTION_RELATIVE_WIDTH):
+            raise StockPreflightError(f"Tick prediction for {name} has invalid or excessively wide bounds")
+
+
+def _verify_tick_execution_receipt(prediction: dict, case_list: dict, case_sha: str,
+                                   predictions: dict, source_commit: str,
+                                   prediction_commit: str) -> dict:
+    ref = prediction.get("tick_execution_receipt")
+    if not isinstance(ref, dict):
+        raise StockPreflightError("SIM-TICK label has no source-pinned execution/freeze receipt")
+    receipt_path, receipt_rel, receipt_commit = _committed_artifact(
+        ref.get("path"), ref.get("sha256"), "Tick execution receipt", source_commit)
+    if receipt_commit == prediction_commit or not _is_ancestor(receipt_commit, prediction_commit):
+        raise StockPreflightError("Tick execution receipt must be committed before the frozen prediction")
+    receipt = _read_json_object(receipt_path, "Tick execution receipt")
+    if (receipt.get("schema") != "t64_rdram_tick_execution_receipt_v1" or
+            receipt.get("case_list_sha256") != case_sha):
+        raise StockPreflightError("Tick execution receipt schema or case-list binding is invalid")
+    payload_sha = hashlib.sha256(json.dumps(predictions, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if receipt.get("prediction_payload_sha256") != payload_sha:
+        raise StockPreflightError("Tick execution receipt does not bind these per-case predictions")
+
+    simulator = receipt.get("simulator")
+    execution = receipt.get("execution")
+    if not isinstance(simulator, dict) or not isinstance(execution, dict):
+        raise StockPreflightError("Tick execution receipt has no simulator source pin")
+    revision = simulator.get("revision")
+    source_files = simulator.get("source_files")
+    if (not _is_git_commit(revision) or not isinstance(source_files, list) or not source_files or
+            simulator.get("module") != STOCK_TICK_MODULE or
+            execution.get("status") != "completed" or execution.get("module") != STOCK_TICK_MODULE or
+            execution.get("source_revision") != revision or
+            execution.get("prediction_payload_sha256") != payload_sha or
+            not _is_sha256(execution.get("stdout_sha256")) or
+            not _is_sha256(execution.get("stderr_sha256"))):
+        raise StockPreflightError("Tick simulator revision/source files are missing")
+    source_digest = hashlib.sha256()
+    seen_sources: set[str] = set()
+    for row in sorted(source_files, key=lambda item: item.get("path", "") if isinstance(item, dict) else ""):
+        if not isinstance(row, dict):
+            raise StockPreflightError("Tick simulator source entry must be an object")
+        rel = row.get("path")
+        expected = row.get("sha256")
+        if (not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts or
+                rel in seen_sources or not _is_sha256(expected)):
+            raise StockPreflightError("Tick simulator source path/hash list is invalid")
+        seen_sources.add(rel)
+        cp = subprocess.run(["git", "show", f"{revision}:{rel}"], cwd=ROOT,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if cp.returncode or hashlib.sha256(cp.stdout).hexdigest() != expected:
+            raise StockPreflightError(f"Tick simulator source differs at pinned revision: {rel}")
+        source_digest.update(rel.encode() + b"\0" + cp.stdout + b"\0")
+    if (STOCK_TICK_ENTRYPOINT not in seen_sources or
+            simulator.get("entrypoint") != STOCK_TICK_ENTRYPOINT or
+            source_digest.hexdigest() != simulator.get("source_tree_sha256")):
+        raise StockPreflightError("Tick simulator entrypoint or source-tree digest is invalid")
+    if not _is_ancestor(revision, source_commit):
+        raise StockPreflightError("Tick simulator revision does not precede the stock build")
+    plan_ref = receipt.get("validation_plan")
+    plan_path, plan_rel, plan_commit = _committed_artifact(
+        plan_ref.get("path") if isinstance(plan_ref, dict) else None,
+        plan_ref.get("sha256") if isinstance(plan_ref, dict) else None,
+        "Tick validation plan", source_commit)
+    plan = _read_json_object(plan_path, "Tick validation plan")
+    fit_ids, heldout_ids = plan.get("fit_case_ids"), plan.get("heldout_case_ids")
+    threshold = plan.get("max_absolute_relative_error")
+    case_rows = case_list.get("cases")
+    expected_names = {row["name"] for row in case_rows if isinstance(row, dict) and isinstance(row.get("name"), str)}
+    minimum_heldout = max(3, math.ceil(0.20 * len(expected_names)))
+    if (plan.get("schema") != "t64_rdram_tick_validation_plan_v1" or
+            plan.get("metric") != "max_absolute_relative_error" or
+            plan.get("case_list_sha256") != case_sha or
+            not isinstance(fit_ids, list) or not fit_ids or
+            not isinstance(heldout_ids, list) or len(heldout_ids) < minimum_heldout or
+            any(not isinstance(x, str) or not x for x in fit_ids + heldout_ids) or
+            len(set(fit_ids + heldout_ids)) != len(fit_ids) + len(heldout_ids) or
+            set(fit_ids + heldout_ids) != expected_names or
+            not _positive_finite(threshold) or threshold > MAX_HELDOUT_MAX_RELATIVE_ERROR):
+        raise StockPreflightError("Tick validation plan lacks a disjoint split or a sufficiently strict threshold")
+    if not _is_ancestor(revision, plan_commit):
+        raise StockPreflightError("Tick validation plan predates neither the source-pinned simulator nor its freeze")
+
+    forecast_ref = receipt.get("heldout_forecast")
+    forecast_path, forecast_rel, forecast_commit = _committed_artifact(
+        forecast_ref.get("path") if isinstance(forecast_ref, dict) else None,
+        forecast_ref.get("sha256") if isinstance(forecast_ref, dict) else None,
+        "Tick held-out forecast", source_commit)
+    forecast = _read_json_object(forecast_path, "Tick held-out forecast")
+    forecast_rows = forecast.get("cases")
+    if (not _is_ancestor(plan_commit, forecast_commit) or plan_commit == forecast_commit or
+            forecast.get("schema") != "t64_rdram_tick_heldout_forecast_v1" or
+            forecast.get("validation_plan_sha256") != plan_ref.get("sha256") or
+            forecast.get("simulator_revision") != revision or not isinstance(forecast_rows, list)):
+        raise StockPreflightError("Tick held-out forecast is not frozen after the plan and before observations")
+    if (len(forecast_rows) != len(heldout_ids) or
+            any(not isinstance(row, dict) or not isinstance(row.get("case_id"), str) or
+                not _positive_finite(row.get("predicted")) for row in forecast_rows) or
+            {row["case_id"] for row in forecast_rows} != set(heldout_ids)):
+        raise StockPreflightError("Tick held-out forecast does not cover the predeclared hold-out cases")
+    case_by_name = {row["name"]: row for row in case_rows if isinstance(row, dict)}
+    for row in forecast_rows:
+        case = case_by_name[row["case_id"]]
+        if (row.get("family") != case.get("family") or row.get("slice") != case.get("slice") or
+                row.get("metric") != STOCK_CASE_METRICS.get(case.get("family"))):
+            raise StockPreflightError("Tick held-out forecast has the wrong family, slice, or metric")
+    heldout_forecasts = {row["case_id"]: row["predicted"] for row in forecast_rows}
+
+    results_ref = receipt.get("heldout_results")
+    results_path, results_rel, results_commit = _committed_artifact(
+        results_ref.get("path") if isinstance(results_ref, dict) else None,
+        results_ref.get("sha256") if isinstance(results_ref, dict) else None,
+        "Tick held-out results", source_commit)
+    results = _read_json_object(results_path, "Tick held-out results")
+    if (not _is_ancestor(forecast_commit, results_commit) or forecast_commit == results_commit or
+            results_commit == receipt_commit or not _is_ancestor(results_commit, receipt_commit)):
+        raise StockPreflightError("Tick held-out results were not committed after the forecast and before the freeze")
+    result_rows = results.get("cases")
+    if (results.get("schema") != "t64_rdram_tick_heldout_results_v1" or
+            results.get("validation_plan_sha256") != plan_ref.get("sha256") or
+            results.get("simulator_revision") != revision or not isinstance(result_rows, list)):
+        raise StockPreflightError("Tick held-out results are not bound to the plan and simulator revision")
+    if (len(result_rows) != len(heldout_ids) or
+            any(not isinstance(row, dict) or not isinstance(row.get("case_id"), str) for row in result_rows) or
+            {row["case_id"] for row in result_rows} != set(heldout_ids)):
+        raise StockPreflightError("Tick held-out results do not cover the predeclared hold-out cases")
+    errors = []
+    for row in result_rows:
+        if (not isinstance(row, dict) or not _positive_finite(row.get("predicted")) or
+                not _positive_finite(row.get("observed")) or
+                row.get("predicted") != heldout_forecasts.get(row.get("case_id"))):
+            raise StockPreflightError("Tick held-out result has an invalid predicted/observed value")
+        error = abs(row["predicted"] - row["observed"]) / row["observed"]
+        if (isinstance(row.get("absolute_relative_error"), bool) or
+                not isinstance(row.get("absolute_relative_error"), (int, float)) or
+                not math.isclose(row["absolute_relative_error"], error, rel_tol=1e-6, abs_tol=1e-9)):
+            raise StockPreflightError("Tick held-out relative error does not recompute")
+        errors.append(error)
+    max_error = max(errors)
+    if (results.get("max_absolute_relative_error") != max_error or
+            results.get("threshold") != threshold or max_error > threshold or
+            results.get("status") != "PASS"):
+        raise StockPreflightError("Tick held-out results fail the predeclared maximum-error threshold")
+    heldout_sources = results.get("sources")
+    if not isinstance(heldout_sources, list) or not heldout_sources:
+        raise StockPreflightError("Tick held-out results have no measured evidence sources")
+    heldout_source_cases: set[str] = set()
+    heldout_source_refs = []
+    for item in heldout_sources:
+        if (not isinstance(item, dict) or item.get("evidence_class") != "MEASURED-PHYS" or
+                item.get("role") != "heldout" or not isinstance(item.get("id"), str) or not item["id"]):
+            raise StockPreflightError("Tick held-out evidence needs a MEASURED-PHYS held-out source ID")
+        cases_used = item.get("case_ids")
+        if not isinstance(cases_used, list) or not cases_used or any(not isinstance(x, str) for x in cases_used):
+            raise StockPreflightError("Tick held-out evidence omits its case IDs")
+        heldout_source_cases.update(cases_used)
+        rel, evidence_sha = _evidence_file(item, "held-out")
+        heldout_source_refs.append({"id": item["id"], "path": rel, "sha256": evidence_sha})
+    if heldout_source_cases != set(heldout_ids):
+        raise StockPreflightError("Tick held-out evidence does not exactly cover the hold-out split")
+
+    calibration = receipt.get("calibration_sources")
+    if not isinstance(calibration, list) or not calibration:
+        raise StockPreflightError("Tick receipt has no calibration source IDs/digests")
+    calibration_ids: set[str] = set()
+    fit_source_cases: set[str] = set()
+    calibration_source_refs = []
+    for item in calibration:
+        if (not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"] or
+                item.get("role") != "fit" or item.get("evidence_class") != "MEASURED-PHYS"):
+            raise StockPreflightError("Tick calibration source needs a unique MEASURED-PHYS fit ID")
+        if item["id"] in calibration_ids:
+            raise StockPreflightError("Tick calibration source IDs are duplicated")
+        calibration_ids.add(item["id"])
+        cases_used = item.get("case_ids")
+        if not isinstance(cases_used, list) or not cases_used or any(not isinstance(x, str) for x in cases_used):
+            raise StockPreflightError("Tick calibration source omits its fit case IDs")
+        fit_source_cases.update(cases_used)
+        rel, evidence_sha = _evidence_file(item, "calibration")
+        calibration_source_refs.append({"id": item["id"], "path": rel, "sha256": evidence_sha})
+    if (fit_source_cases != set(fit_ids) or set(heldout_ids) & fit_source_cases or
+            calibration_ids & {item["id"] for item in heldout_sources}):
+        raise StockPreflightError("Tick calibration inputs leak held-out cases or omit predeclared fit cases")
+
+    feature_domain = receipt.get("feature_domain")
+    expected_names = {case["name"] for case in case_list["cases"]}
+    if not isinstance(feature_domain, dict):
+        raise StockPreflightError("Tick receipt has no feature-domain/extrapolation declaration")
+    supported = feature_domain.get("supported_case_names")
+    extrapolated = feature_domain.get("extrapolated_case_names")
+    unsupported = feature_domain.get("unsupported_case_names")
+    domain = feature_domain.get("hardware_domain")
+    if (not isinstance(supported, list) or not isinstance(extrapolated, list) or
+            not isinstance(unsupported, list) or not isinstance(domain, dict) or
+            any(not isinstance(name, str) for names in (supported, extrapolated, unsupported) for name in names) or
+            set(supported) & set(extrapolated) or set(supported) & set(unsupported) or
+            set(extrapolated) & set(unsupported) or set(supported) | set(extrapolated) | set(unsupported) != expected_names or
+            unsupported or domain.get("memory_bytes") != 8 * 1024 * 1024 or
+            domain.get("expansion_pak") is not True or domain.get("vi") != "off" or
+            domain.get("ri_timing") != "boot_read_only"):
+        raise StockPreflightError("Tick feature-domain declaration is incomplete or includes unsupported cases")
+    _validate_tick_case_predictions(case_list["cases"], predictions)
+    return {
+        "prediction_commit": prediction_commit,
+        "execution_receipt_path": receipt_rel,
+        "execution_receipt_sha256": ref["sha256"],
+        "simulator_revision": revision,
+        "validation_plan_path": plan_rel,
+        "heldout_forecast_path": forecast_rel,
+        "heldout_results_path": results_rel,
+        "heldout_max_absolute_relative_error": max_error,
+        "heldout_threshold": threshold,
+        "calibration_sources": calibration_source_refs,
+        "heldout_sources": heldout_source_refs,
+        "feature_domain": feature_domain,
+        "case_list_sha256": case_sha,
+    }
 
 
 def validate_stock_tick_preregistration(receipt: dict, receipt_path: Path) -> dict:
@@ -160,28 +481,16 @@ def validate_stock_tick_preregistration(receipt: dict, receipt_path: Path) -> di
     if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
             len(set(names)) != len(names) or set(predictions) != set(names)):
         raise StockPreflightError("Tick prediction case set does not exactly match case_list.json")
-    by_name = {case["name"]: case for case in cases}
-    for name in names:
-        case = by_name[name]
-        row = predictions[name]
-        if not isinstance(row, dict):
-            raise StockPreflightError(f"Tick prediction for {name} is not an object")
-        expected_metric = STOCK_CASE_METRICS.get(case.get("family"))
-        if (expected_metric is None or row.get("family") != case.get("family") or
-                row.get("slice") != case.get("slice") or row.get("metric") != expected_metric):
-            raise StockPreflightError(f"Tick prediction for {name} has the wrong family, slice, or metric")
-        bounds = [row.get("low"), row.get("median"), row.get("high")]
-        if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-                for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2]):
-            raise StockPreflightError(f"Tick prediction for {name} has invalid low/median/high bounds")
-
+    execution = _verify_tick_execution_receipt(
+        prediction, case_list, case_list_sha, predictions, source_commit, prediction_commit
+    )
     return {
         "prediction_path": str(prediction_path),
         "prediction_sha256": prediction_sha,
-        "prediction_commit": prediction_commit,
         "prediction_class": prediction["prediction_class"],
         "sim_tick_status": sim_tick["status"],
         "case_list_sha256": case_list_sha,
+        **execution,
     }
 
 
@@ -357,9 +666,6 @@ def main() -> int:
     ap.add_argument("--purpose", default="read-only RDRAM timing", help="lock-log description (R-P3 writes RAS)")
     args = ap.parse_args()
 
-    is_stock_probe = args.done_prefix == "T64RDRAMSTOCK,DONE"
-    if not is_stock_probe:
-        live.guard()
     rom = args.rom.resolve()
     digest = zhash(rom)
     if digest != args.expect_sha:
@@ -369,16 +675,30 @@ def main() -> int:
     build_receipt = None
     runner_sha = None
     tick_preregistration = None
-    if is_stock_probe:
-        if args.build_receipt is None:
-            raise SystemExit("--build-receipt is required for the stock RDRAM probe")
+    if args.build_receipt is not None:
         build_receipt_path = args.build_receipt.resolve()
         try:
             build_receipt = json.loads(build_receipt_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise SystemExit(f"cannot read stock-probe build receipt: {exc}") from exc
+            raise SystemExit(f"cannot read build receipt: {exc}") from exc
         if not isinstance(build_receipt, dict):
-            raise SystemExit("stock-probe build receipt must be a JSON object")
+            raise SystemExit("build receipt must be a JSON object")
+
+    try:
+        has_stock_marker = STOCK_ROM_MARKER in rom.read_bytes()
+    except OSError as exc:
+        raise SystemExit(f"cannot read ROM identity metadata: {exc}") from exc
+    receipt_identifies_stock = (isinstance(build_receipt, dict) and
+                                build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
+    stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
+    is_stock_probe = has_stock_marker or receipt_identifies_stock or stock_prefix
+    if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
+        raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
+    if is_stock_probe and not (has_stock_marker or receipt_identifies_stock):
+        raise SystemExit("stock completion prefix is not backed by verified stock ROM/build metadata")
+    if is_stock_probe:
+        if build_receipt_path is None or build_receipt is None:
+            raise SystemExit("--build-receipt is required for the stock RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
         try:
@@ -404,8 +724,8 @@ def main() -> int:
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
 
-    if is_stock_probe:
-        live.guard()
+    # Both branches have a verified ROM identity before any repository guard.
+    live.guard()
 
     meta: dict = {"schema": STOCK_SCHEMA if is_stock_probe else GENERIC_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "done_prefix": args.done_prefix,

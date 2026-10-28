@@ -144,17 +144,37 @@ class VerifyCaptureTests(unittest.TestCase):
         prediction["prediction_class"] = "SIM-TICK-PHYS-CALIBRATED"
         prediction["sim_tick"] = {"status": "frozen"}
         prediction["case_list_sha256"] = receipt["case_list_sha256"]
-        prediction["case_predictions"] = {
-            case["name"]: {
+        loop = next(case for case in case_list["cases"] if case["family"] == "loop_control")
+        loop_ticks_per_op = 6145 / loop["operations"]
+        prediction["case_predictions"] = {}
+        for case in case_list["cases"]:
+            if case["family"] == "loop_control":
+                ticks = 6145
+            elif case["family"] == "row_hit":
+                ticks = case["operations"] * 18 + 1
+            elif case["family"] == "row_miss":
+                ticks = case["operations"] * 22 + 1
+            elif case["family"] == "cached_fill":
+                ticks = case["operations"] * 19 + 1
+            elif case["family"] == "uncached_seq_read":
+                ticks = case["operations"] * 16 + 1
+            elif case["family"] == "uncached_seq_write":
+                ticks = case["operations"] * 6 + 1
+            elif case["family"] == "pi_to_rdram":
+                ticks = 820001
+            else:
+                ticks = 170 * case["operations"] + 1
+            median = ticks / case["operations"]
+            if case["family"] in ("row_hit", "row_miss"):
+                median -= loop_ticks_per_op
+            prediction["case_predictions"][case["name"]] = {
                 "family": case["family"],
                 "slice": case["slice"],
                 "metric": verifier.PREDICTION_METRICS[case["family"]],
-                "low": 0.001,
-                "median": 100.0,
-                "high": 1_000_000_000.0,
+                "low": median * 0.9,
+                "median": median,
+                "high": median * 1.1,
             }
-            for case in case_list["cases"]
-        }
         prediction["sha256"] = "2" * 64
         receipt["prediction_sha256"] = prediction["sha256"]
         result = verifier.verify(log, receipt, case_list, prediction)
@@ -162,6 +182,22 @@ class VerifyCaptureTests(unittest.TestCase):
         self.assertEqual(result["prediction_checks"][0]["metric"],
                          verifier.PREDICTION_METRICS[case_list["cases"][0]["family"]])
         self.assertTrue(all(row["outcome"] == "in_bounds" for row in result["prediction_checks"]))
+
+    def test_rejects_arbitrarily_wide_tick_prediction_band(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        prediction["case_list_sha256"] = receipt["case_list_sha256"]
+        prediction["case_predictions"] = {
+            row["name"]: {
+                "family": row["family"], "slice": row["slice"],
+                "metric": verifier.PREDICTION_METRICS[row["family"]],
+                "low": 0.001, "median": 100.0, "high": 1_000_000_000.0,
+            }
+            for row in case_list["cases"]
+        }
+        prediction["sha256"] = "3" * 64
+        receipt["prediction_sha256"] = prediction["sha256"]
+        with self.assertRaisesRegex(verifier.VerifyError, "excessively wide"):
+            verifier.verify(log, receipt, case_list, prediction)
 
     def test_caller_cannot_label_synthetic_capture_as_physical(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -259,6 +295,9 @@ class VerifyCaptureTests(unittest.TestCase):
             "rom": str(rom.resolve()),
             "rom_sha256": hashlib.sha256(rom_bytes).hexdigest(),
             "rom_bytes": len(rom_bytes),
+            "case_count": 33,
+            "case_list_sha256": "c" * 64,
+            "prediction_sha256": "d" * 64,
         }
         receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
         run_meta = {
@@ -276,6 +315,29 @@ class VerifyCaptureTests(unittest.TestCase):
             "rom": receipt["rom"],
             "rom_sha256": receipt["rom_sha256"],
             "rom_bytes": receipt["rom_bytes"],
+            "tick_preregistration": {
+                "prediction_class": verifier.STOCK_TICK_CLASS,
+                "sim_tick_status": verifier.STOCK_TICK_STATUS,
+                "prediction_sha256": receipt["prediction_sha256"],
+                "case_list_sha256": receipt["case_list_sha256"],
+                "execution_receipt_sha256": "e" * 64,
+                "simulator_revision": "f" * 40,
+                "heldout_max_absolute_relative_error": 0.04,
+                "heldout_threshold": 0.10,
+                "calibration_sources": [{"id": "fit", "path": "fit.json", "sha256": "1" * 64}],
+                "heldout_sources": [{"id": "heldout", "path": "heldout.json", "sha256": "2" * 64}],
+                "feature_domain": {
+                    "supported_case_names": [f"case-{i}" for i in range(33)],
+                    "extrapolated_case_names": [],
+                    "unsupported_case_names": [],
+                    "hardware_domain": {
+                        "memory_bytes": 8 * 1024 * 1024,
+                        "expansion_pak": True,
+                        "vi": "off",
+                        "ri_timing": "boot_read_only",
+                    },
+                },
+            },
             "uploaded": True,
             "console_id_expected": verifier.EXPECTED_CONSOLE_ID,
             "console_identity": verifier.EXPECTED_CONSOLE_ID,
@@ -301,6 +363,16 @@ class VerifyCaptureTests(unittest.TestCase):
                     run_meta, run_meta_path, capture, receipt_path, receipt),
                 "MEASURED-PHYS",
             )
+
+    def test_rejects_run_meta_without_tick_preregistration(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            del run_meta["tick_preregistration"]
+            run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+            with self.assertRaisesRegex(verifier.VerifyError, "no validated Tick preregistration"):
+                verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt)
 
     def test_rejects_run_meta_with_wrong_sc64_readback(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

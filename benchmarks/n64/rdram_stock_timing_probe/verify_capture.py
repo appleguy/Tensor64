@@ -55,6 +55,10 @@ PREDICTION_METRICS = {
     "sp_rdram_to_dmem": "median_raw_count_ticks_per_operation",
     "sp_dmem_to_rdram": "median_raw_count_ticks_per_operation",
 }
+MAX_PREDICTION_RELATIVE_WIDTH = 0.40
+STOCK_TICK_CLASS = "SIM-TICK-PHYS-CALIBRATED"
+STOCK_TICK_STATUS = "frozen"
+MAX_HELDOUT_MAX_RELATIVE_ERROR = 0.10
 
 
 class VerifyError(ValueError):
@@ -211,6 +215,50 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
             any(ch not in "0123456789abcdef" for ch in candidate_commit) or
             run_meta.get("candidate_source_commit") != candidate_commit):
         raise VerifyError("run metadata candidate source commit differs from the build receipt")
+    tick = run_meta.get("tick_preregistration")
+    if not isinstance(tick, dict):
+        raise VerifyError("run metadata has no validated Tick preregistration")
+    if (tick.get("prediction_class") != STOCK_TICK_CLASS or tick.get("sim_tick_status") != STOCK_TICK_STATUS or
+            tick.get("prediction_sha256") != receipt.get("prediction_sha256") or
+            tick.get("case_list_sha256") != receipt.get("case_list_sha256")):
+        raise VerifyError("run metadata Tick preregistration differs from the build prediction")
+    if (not isinstance(tick.get("execution_receipt_sha256"), str) or
+            len(tick["execution_receipt_sha256"]) != 64 or
+            any(ch not in "0123456789abcdef" for ch in tick["execution_receipt_sha256"]) or
+            not isinstance(tick.get("simulator_revision"), str) or len(tick["simulator_revision"]) != 40 or
+            any(ch not in "0123456789abcdef" for ch in tick["simulator_revision"])):
+        raise VerifyError("run metadata does not pin the Tick execution receipt and simulator revision")
+    heldout_error, heldout_threshold = tick.get("heldout_max_absolute_relative_error"), tick.get("heldout_threshold")
+    if (isinstance(heldout_error, bool) or not isinstance(heldout_error, (int, float)) or
+            not math.isfinite(heldout_error) or heldout_error < 0 or
+            isinstance(heldout_threshold, bool) or not isinstance(heldout_threshold, (int, float)) or
+            not math.isfinite(heldout_threshold) or heldout_threshold <= 0 or
+            heldout_threshold > MAX_HELDOUT_MAX_RELATIVE_ERROR or heldout_error > heldout_threshold):
+        raise VerifyError("run metadata Tick held-out result does not meet its predeclared threshold")
+    for key in ("calibration_sources", "heldout_sources"):
+        sources = tick.get(key)
+        if (not isinstance(sources, list) or not sources or
+                any(not isinstance(source, dict) or not isinstance(source.get("id"), str) or
+                    not source["id"] or not isinstance(source.get("path"), str) or
+                    not isinstance(source.get("sha256"), str) or len(source["sha256"]) != 64 or
+                    any(ch not in "0123456789abcdef" for ch in source["sha256"])
+                    for source in sources)):
+            raise VerifyError(f"run metadata Tick {key} lack source IDs and SHA-256 digests")
+    feature_domain = tick.get("feature_domain")
+    if not isinstance(feature_domain, dict):
+        raise VerifyError("run metadata Tick preregistration has no feature-domain declaration")
+    domain_sets = [feature_domain.get(key) for key in
+                   ("supported_case_names", "extrapolated_case_names", "unsupported_case_names")]
+    if (any(not isinstance(names, list) or any(not isinstance(name, str) for name in names)
+            for names in domain_sets) or domain_sets[2] or
+            sum(len(names) for names in domain_sets) != receipt.get("case_count") or
+            len(set().union(*(set(names) for names in domain_sets))) != receipt.get("case_count")):
+        raise VerifyError("run metadata Tick feature-domain partition is incomplete or unsupported")
+    hardware_domain = feature_domain.get("hardware_domain")
+    if (not isinstance(hardware_domain, dict) or hardware_domain.get("memory_bytes") != 8 * MIB or
+            hardware_domain.get("expansion_pak") is not True or hardware_domain.get("vi") != "off" or
+            hardware_domain.get("ri_timing") != "boot_read_only"):
+        raise VerifyError("run metadata Tick hardware domain differs from the stock probe")
     repo_commit = run_meta.get("repo_commit")
     if (not isinstance(repo_commit, str) or len(repo_commit) != 40 or
             any(ch not in "0123456789abcdef" for ch in repo_commit)):
@@ -523,8 +571,9 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
                 raise VerifyError(f"{case['name']}: Tick prediction family, slice, or metric mismatch")
             bounds = [row.get("low"), row.get("median"), row.get("high")]
             if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-                    for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2]):
-                raise VerifyError(f"{case['name']}: invalid Tick prediction low/median/high bounds")
+                    for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2] or
+                    (bounds[2] - bounds[0]) / bounds[1] > MAX_PREDICTION_RELATIVE_WIDTH):
+                raise VerifyError(f"{case['name']}: invalid or excessively wide Tick prediction bounds")
         if prediction.get("case_list_sha256") != receipt.get("case_list_sha256"):
             raise VerifyError("Tick case_predictions are not bound to the receipt case list")
         contracts = case_predictions
