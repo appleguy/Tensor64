@@ -23,13 +23,23 @@ runner validates the dedicated receipt and canonical T64RAS,DONE identity
 before live.guard() and sc64_session(). Before starting the byte-mode listener,
 it creates usb_raw.bin exclusively and fsyncs a runner UUID marker. Child bytes
 are preserved unchanged there; usb_log.txt is a separate timestamped display
-log. The strict verifier binds the raw capture hash, size and UUID to run_meta,
-then checks the guest records directly from the raw bytes. ROMs and captures
-remain outside Git.
+log. Once DONE bytes reach the host queue, they wake the consumer without an
+extra polling interval. After DONE, the runner waits for the guest's explicit
+AUX_IDLE marker, bounded at three seconds if that marker is missing, and drains
+bytes already queued without another silence delay. This bounds the host's
+post-DONE suffix wait; USB transport latency itself has no fixed bound here.
+run_meta records host terminal, capture, readback, verification and teardown
+timestamps. The strict verifier binds the raw capture hash, size and UUID to
+run_meta, then checks the guest records directly from the raw bytes. ROMs and
+captures remain outside Git.
 
 Each measurement emits raw CP0 Count windows and summaries for uncached row
 hit/miss, cached fills, PI DMA, SP DMA and concurrent PI+SP DMA. The full
-conditions include AA/55, address and inverse-address, seeded PRNG,
-walking-one/zero, zero and one patterns, followed by 1/10/60-second
-refresh-only checks. A failed candidate
-is preserved and is not automatically retried.
+full conditions include AA/55, address and inverse-address, seeded PRNG,
+walking-one/zero, zero and one patterns, seven timing windows, PI/SP DMA and
+concurrent-transfer checks. Boot controls and the two physically passed Pak
+stages still run those full correctness and timing checks, but skip repeated
+1/10/60-second retention dwell. Only the new candidate gets all three dwell
+checks on both coupled Pak selectors: the current nine-condition ladder drops
+from 639 to 142 seconds of deliberate dwell, saving 497 seconds. A failed
+candidate is preserved and is not automatically retried.

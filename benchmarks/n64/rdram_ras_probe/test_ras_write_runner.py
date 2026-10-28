@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import queue
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import zlib
@@ -44,6 +46,7 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
                       candidate_write: bool = True, wrong_timing_summary: bool = False,
                       implicit_restore: bool = False, stage_write: bool = True,
                       stage_irest_write: bool = True, explicit_restore: bool = False,
+                      candidate_retention_check: int | None = None,
                       timestamped: bool = True) -> None:
     lines: list[str] = []
     crc = 0
@@ -64,6 +67,8 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
             f"T64RAS,META,schema=t64_rdram_ras_write_v3,pak=1,build_id={build_id},"
             "candidate=pak_explicit_restore_4_to_2,boot_fields=1/7/10/4,"
             "stage_sense_fields=1/2/10/4,stage_irest_fields=1/2/2/4,candidate_fields=1/2/2/2,"
+            "retention_policy=new_candidate_only,candidate_dwell_ms=1000/10000/60000,"
+            "boot_control_dwell_ms=0,stage_dwell_ms=0,"
             "boot_ras=040a1c10,stage_sense_ras=040a0810,stage_irest_ras=04080810,"
             "candidate_ras=08080810,count_hz=46875000,memory_size=8388608"
         )
@@ -131,13 +136,17 @@ def synthetic_capture(path: Path, *, build_id: str = "test-build-01",
             ("BASE_END_PAK", 6, BOOT_FIELDS, 0, 0, 3),
         ]
     for tag, chip, fields, wrote, full, reps in conditions:
+        retention_check = int(explicit_restore and tag == "PAK_EREST2")
+        if explicit_restore and tag == "PAK_EREST2" and candidate_retention_check is not None:
+            retention_check = candidate_retention_check
         ras = ("08080810" if fields == EREST_CANDIDATE_FIELDS else
                "04080810" if fields == IREST_CANDIDATE_FIELDS else
                CANDIDATE_RAS if fields == CANDIDATE_FIELDS else BOOT_RAS)
         debug(f"T64RAS,TRY,chip={chip},tag={tag},ras={ras}")
         emit(
             f"T64RAS,{tag},chip={chip},fields={'/'.join(map(str, fields))},ras={ras},rb={ras},"
-            f"write_attempted={wrote},write_ok=1,domain_ok=1,full={full},mm=0,mm_cached=0,"
+            f"write_attempted={wrote},write_ok=1,domain_ok=1,full={full},retention_check={retention_check},"
+            "mm=0,mm_cached=0,"
             "dwell_1s_mm=0,dwell_10s_mm=0,dwell_60s_mm=0,pi_bad=0,sp_bad=0,"
             "first=00000000:00000000:00000000,pi_status=00000000,sp_status=00000000,"
             "ri_rerror=0:0,timings_ok=1,pass=1"
@@ -232,7 +241,9 @@ class RasWriteRunnerTests(unittest.TestCase):
             "selectors": [0, 2, 4, 6], "stage_sense_selector": 4,
             "stage_irest_selector": 4, "candidate_selector": 4,
             "coupled_selectors": [4, 6], "recovery_selector": 0,
-            "count_hz": 46875000, "reps_full": 7, "dwell_ms": [1000, 10000, 60000],
+            "count_hz": 46875000, "reps_full": 7, "retention_policy": "new_candidate_only",
+            "candidate_dwell_ms": [1000, 10000, 60000],
+            "boot_control_dwell_ms": [], "stage_dwell_ms": [],
         }
         receipt = {
             "schema": runner.RAS_WRITE_BUILD_SCHEMA, "build_id": "test-build-01",
@@ -313,6 +324,52 @@ class RasWriteRunnerTests(unittest.TestCase):
             rejected = runner.verify_ras_write_capture(missing_candidate)
             self.assertFalse(rejected["passed"])
             self.assertTrue(any("PAK_EREST2" in item for item in rejected["errors"]))
+
+            missing_retention = directory / "missing-candidate-retention.txt"
+            synthetic_capture(missing_retention, explicit_restore=True, candidate_retention_check=0)
+            rejected = runner.verify_ras_write_capture(missing_retention)
+            self.assertFalse(rejected["passed"])
+            self.assertTrue(any("long-dwell retention policy" in item for item in rejected["errors"]))
+
+    def test_terminal_suffix_waits_for_aux_idle_and_preserves_raw_chunks(self):
+        stream = queue.Queue()
+        chunks = [
+            b"\xffT64RAS,AUX_IDLE,ready=1\n",
+            b"trailing\x00",
+        ]
+
+        def publish_suffix() -> None:
+            for chunk in chunks:
+                stream.put(chunk)
+
+        publisher = threading.Timer(0.02, publish_suffix)
+        publisher.start()
+        captured = bytearray()
+
+        def consume(chunk: bytes) -> bool:
+            captured.extend(chunk)
+            return b"AUX_IDLE" in captured
+
+        self.assertTrue(runner.drain_terminal_suffix(
+            stream, consume, aux_idle_seen=False, wait_for_aux_idle=True, timeout_seconds=1.0
+        ))
+        publisher.join()
+        self.assertEqual(bytes(captured), b"".join(chunks))
+
+    def test_terminal_suffix_missing_aux_idle_stops_at_stream_close(self):
+        stream = queue.Queue()
+        stream.put(b"T64RAS,DONE,status=passed\n")
+        stream.put(None)
+        captured = bytearray()
+
+        def consume(chunk: bytes) -> bool:
+            captured.extend(chunk)
+            return b"AUX_IDLE" in captured
+
+        self.assertFalse(runner.drain_terminal_suffix(
+            stream, consume, aux_idle_seen=False, wait_for_aux_idle=True, timeout_seconds=1.0
+        ))
+        self.assertEqual(bytes(captured), b"T64RAS,DONE,status=passed\n")
 
     def test_raw_capture_is_exclusive_marker_bound_and_byte_preserving(self):
         with tempfile.TemporaryDirectory(prefix="t64-ras-write-", dir=SCRATCH) as tmp:

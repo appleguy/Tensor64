@@ -44,6 +44,7 @@ RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v2"
 RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v6"
 RAS_WRITE_ROM_MARKERS = (b"t64_rdram_ras_probe_v4", b"t64_rdram_ras_probe_v5", RAS_WRITE_ROM_MARKER)
 RAS_WRITE_DONE_PREFIX = "T64RAS,DONE"
+RAS_TERMINAL_SUFFIX_TIMEOUT_SECONDS = 3.0
 RUNNER_SESSION_HEADER_PREFIX = b"T64RUNNER,SESSION,id="
 RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 RAS_WRITE_SOURCE_PATHS = (
@@ -366,7 +367,10 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
         "recovery_selector": 0,
         "count_hz": 46875000,
         "reps_full": 7,
-        "dwell_ms": [1000, 10000, 60000],
+        "retention_policy": "new_candidate_only",
+        "candidate_dwell_ms": [1000, 10000, 60000],
+        "boot_control_dwell_ms": [],
+        "stage_dwell_ms": [],
     }
     if config != expected_config:
         raise StockPreflightError("RAS write receipt does not describe the authorized single-field candidate")
@@ -812,6 +816,36 @@ def reader(proc: subprocess.Popen, q: "queue.Queue[bytes | None]") -> None:
     q.put(None)
 
 
+def drain_terminal_suffix(q: "queue.Queue[bytes | None]", consume, *, aux_idle_seen: bool,
+                          wait_for_aux_idle: bool, timeout_seconds: float = RAS_TERMINAL_SUFFIX_TIMEOUT_SECONDS) -> bool:
+    """Wait for the guest's explicit idle marker, then preserve bytes already queued by the reader."""
+    if wait_for_aux_idle and not aux_idle_seen:
+        deadline = time.monotonic() + max(0.0, timeout_seconds)
+        while not aux_idle_seen:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                chunk = q.get(timeout=remaining)
+            except queue.Empty:
+                break
+            if chunk is None:
+                break
+            aux_idle_seen = bool(consume(chunk)) or aux_idle_seen
+
+    # The reader is asynchronous; drain everything it has already received without adding
+    # another quiet-period wait after the guest has declared itself idle.
+    while True:
+        try:
+            chunk = q.get_nowait()
+        except queue.Empty:
+            break
+        if chunk is None:
+            break
+        aux_idle_seen = bool(consume(chunk)) or aux_idle_seen
+    return aux_idle_seen
+
+
 class RawCapture:
     """Exclusive marker-bound byte capture, created before the USB listener."""
 
@@ -1014,6 +1048,7 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
     profile = meta.get("schema")
     is_v2 = profile == "t64_rdram_ras_write_v2"
     is_v3 = profile == "t64_rdram_ras_write_v3"
+    new_retention_policy = is_v3 and meta.get("retention_policy") == "new_candidate_only"
     if (profile not in ("t64_rdram_ras_write_v1", "t64_rdram_ras_write_v2", "t64_rdram_ras_write_v3") or
             meta.get("pak") != "1"):
         errors.append("capture does not identify the one-field Pak RAS write profile")
@@ -1045,6 +1080,8 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
         errors.append("META does not bind the requested Pak sense-only 7-to-2 change")
     if expected_build_id is not None and meta.get("build_id") != expected_build_id:
         errors.append("runtime build ID does not match the committed build receipt")
+    if new_retention_policy and meta.get("candidate_dwell_ms") != "1000/10000/60000":
+        errors.append("META does not bind the candidate's full retention dwell")
 
     low_addresses = ("heap_end", "text_end", "data_end", "bss_end")
     for key in low_addresses:
@@ -1137,6 +1174,10 @@ def verify_ras_write_capture(path: Path, expected_build_id: str | None = None) -
                 row.get("write_ok") != "1" or row.get("domain_ok") != "1" or row.get("full") != str(full) or
                 row.get("pass") != "1"):
             errors.append(f"{tag} selector {chip} does not match its required timing/write outcome")
+        if new_retention_policy:
+            expected_retention = "1" if tag == "PAK_EREST2" else "0"
+            if row.get("retention_check") != expected_retention:
+                errors.append(f"{tag} selector {chip} has the wrong long-dwell retention policy")
         for key in ("mm", "mm_cached", "dwell_1s_mm", "dwell_10s_mm", "dwell_60s_mm", "pi_bad", "sp_bad"):
             if row.get(key) != "0":
                 errors.append(f"{tag} selector {chip} has nonzero {key}")
@@ -1525,6 +1566,8 @@ def main() -> int:
     proc = None
     terminal = None
     raw_capture = None
+    terminal_observed_monotonic = None
+    teardown_started_monotonic = None
     with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}",
                       wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
                       preflight_ping=True, teardown_reboot=True) as session:
@@ -1569,51 +1612,71 @@ def main() -> int:
 
             # Byte mode plus the exclusive, fsynced UUID header binds the listener
             # output to this invocation before any child bytes can arrive.
+            meta["capture_stream_started_at"] = stamps()
             proc = live.debug_process_bytes(port)
             q: "queue.Queue[bytes | None]" = queue.Queue()
             threading.Thread(target=reader, args=(proc, q), daemon=True).start()
             deadline = session_started + args.session_limit - 30
             error_token = args.done_prefix.split(",")[0] + ",ERROR"
             pending = bytearray()
+            aux_idle_seen = False
+
+            def set_terminal(value: str) -> None:
+                nonlocal terminal, terminal_observed_monotonic
+                if terminal is None:
+                    terminal = value
+                    terminal_observed_monotonic = time.monotonic()
+                    meta["terminal_observed_at"] = stamps()
+                    meta["terminal_elapsed_ms"] = round((time.monotonic() - session_started) * 1000, 3)
+
             with (out / "usb_log.txt").open("x", encoding="utf-8") as log:
                 def record_lines(lines: list[str]) -> None:
-                    nonlocal terminal
+                    nonlocal aux_idle_seen
                     for line in lines:
+                        if "first_guest_line_received_at" not in meta:
+                            meta["first_guest_line_received_at"] = stamps()
                         if args.done_prefix in line:
-                            terminal = terminal or "DONE"
+                            set_terminal("DONE")
                         elif error_token in line:
                             meta.setdefault("error_lines", []).append(line.strip())
+                            meta.setdefault("guest_error_observed_at", stamps())
                         elif "AUX_IDLE" in line:
-                            terminal = terminal or "AUX_IDLE"
+                            aux_idle_seen = True
+                            meta.setdefault("aux_idle_observed_at", stamps())
+                            set_terminal("AUX_IDLE")
                         elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
-                            terminal = terminal or "CRASH"
+                            set_terminal("CRASH")
+
+                def record_chunk(chunk: bytes) -> bool:
+                    meta.setdefault("first_payload_received_at", stamps())
+                    raw_capture.write(chunk)
+                    record_lines(timestamp_usb_bytes(log, pending, chunk))
+                    return aux_idle_seen
 
                 while terminal is None:
                     left = deadline - time.monotonic()
                     if left <= 0:
-                        terminal = "TIMEOUT"
+                        set_terminal("TIMEOUT")
                         break
                     try:
                         chunk = q.get(timeout=min(left, 1.0))
                     except queue.Empty:
                         continue
                     if chunk is None:
-                        terminal = "STREAM_CLOSED"
+                        set_terminal("STREAM_CLOSED")
                         break
-                    raw_capture.write(chunk)
-                    record_lines(timestamp_usb_bytes(log, pending, chunk))
-                # drain briefly so AUX_IDLE / trailing lines are kept after DONE
-                end = time.monotonic() + 3
-                while time.monotonic() < end:
-                    try:
-                        chunk = q.get(timeout=0.5)
-                    except queue.Empty:
-                        break
-                    if chunk is None:
-                        break
-                    raw_capture.write(chunk)
-                    record_lines(timestamp_usb_bytes(log, pending, chunk))
+                    record_chunk(chunk)
+
+                suffix_started = time.monotonic()
+                meta["terminal_suffix_wait_started_at"] = stamps()
+                aux_idle_seen = drain_terminal_suffix(
+                    q, record_chunk, aux_idle_seen=aux_idle_seen,
+                    wait_for_aux_idle=terminal == "DONE",
+                )
+                meta["terminal_suffix_wait_ms"] = round((time.monotonic() - suffix_started) * 1000, 3)
                 record_lines(timestamp_usb_bytes(log, pending, flush_tail=True))
+                meta["aux_idle_seen"] = aux_idle_seen
+                meta["capture_drain_completed_at"] = stamps()
             meta["terminal"] = terminal
             capture_log = out / "usb_log.txt"
             if is_supported_rdram_probe:
@@ -1623,10 +1686,16 @@ def main() -> int:
                 proc = None
                 raw_capture.close()
                 meta.update(raw_capture.receipt_fields())
+                meta["raw_capture_closed_at"] = stamps()
+                if terminal_observed_monotonic is not None:
+                    meta["terminal_to_raw_capture_close_ms"] = round(
+                        (time.monotonic() - terminal_observed_monotonic) * 1000, 3
+                    )
                 save()
 
                 # Read back after capture so the transfer proof does not overlap
                 # or perturb the measured ROM run.
+                meta["rom_readback_started_at"] = stamps()
                 readback_path = out / "uploaded_rom_readback.z64"
                 readback_log = out / "readback.log"
                 readback_cp = live.deployer_cmd(
@@ -1651,8 +1720,13 @@ def main() -> int:
                     "log_sha256": zhash(readback_log),
                     "log_bytes": readback_log.stat().st_size,
                 }
+                meta["rom_readback_completed_at"] = stamps()
+                if terminal_observed_monotonic is not None:
+                    meta["terminal_to_readback_complete_ms"] = round(
+                        (time.monotonic() - terminal_observed_monotonic) * 1000, 3
+                    )
+                save()
                 if not readback_ok:
-                    save()
                     raise RuntimeError("SC64 ROM readback differs from the final local image; see readback.log")
 
                 meta["physical_run_performed"] = terminal == "DONE"
@@ -1660,6 +1734,8 @@ def main() -> int:
             else:
                 meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             if args.done_prefix == "T64RAS,DONE":
+                meta["strict_verification_started_at"] = stamps()
+                save()
                 strict = verify_ras_run_artifacts(
                     capture_log, raw_path, out / "run_meta.json",
                     expected_build_id=build_receipt.get("build_id")
@@ -1667,6 +1743,11 @@ def main() -> int:
                 strict_tmp = out / "strict.json.tmp"
                 strict_tmp.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 strict_tmp.replace(out / "strict.json")
+                meta["strict_verification_completed_at"] = stamps()
+                if terminal_observed_monotonic is not None:
+                    meta["terminal_to_strict_complete_ms"] = round(
+                        (time.monotonic() - terminal_observed_monotonic) * 1000, 3
+                    )
                 meta["strict_report"] = "strict.json"
                 meta["strict_passed"] = strict["passed"]
                 if not strict["passed"]:
@@ -1681,10 +1762,19 @@ def main() -> int:
                 if raw_capture is not None:
                     raw_capture.close()
                     meta.update(raw_capture.receipt_fields())
+                teardown_started_monotonic = time.monotonic()
+                meta["teardown_started_at"] = stamps()
                 meta["end"] = stamps()
                 meta["locked_session_seconds"] = time.monotonic() - session_started
                 meta["teardown"] = "AUX reboot on sc64_session exit"
                 save()
+    meta["teardown_completed_at"] = stamps()
+    if teardown_started_monotonic is not None:
+        meta["teardown_seconds"] = round(time.monotonic() - teardown_started_monotonic, 3)
+    if session_started is not None:
+        meta["locked_session_seconds"] = time.monotonic() - session_started
+    meta["end"] = meta["teardown_completed_at"]
+    save()
     return 0 if meta["status"] == "captured" else 1
 
 

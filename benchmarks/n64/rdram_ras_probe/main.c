@@ -420,7 +420,8 @@ static void verify_fast(vres_t *r, uint32_t seed)
 }
 
 /* Whole 2 MiB device, row-hopping patterns, then refresh-only dwell checks. */
-static void verify_full(uint32_t base, vres_t *r, dwell_result_t *dwell, uint32_t seed)
+static void verify_full(uint32_t base, vres_t *r, dwell_result_t *dwell, uint32_t seed,
+                        bool retention_check)
 {
     memset(r, 0, sizeof(*r));
     memset(dwell, 0, sizeof(*dwell));
@@ -446,9 +447,14 @@ static void verify_full(uint32_t base, vres_t *r, dwell_result_t *dwell, uint32_
         V32(KSEG1(a)) = pat(2, a, s);
     uint32_t *const misses[3] = { &dwell->s1, &dwell->s10, &dwell->s60 };
 #if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
+    (void)retention_check;
     const uint32_t active_intervals_ms[3] = { DWELL_MS, 0u, 0u };
 #else
-    const uint32_t active_intervals_ms[3] = { 1000u, 10000u, 60000u };
+    const uint32_t active_intervals_ms[3] = {
+        retention_check ? 1000u : 0u,
+        retention_check ? 10000u : 0u,
+        retention_check ? 60000u : 0u,
+    };
 #endif
     for (unsigned i = 0; i < 3 && active_intervals_ms[i]; ++i) {
         wait_ms(active_intervals_ms[i]);
@@ -712,7 +718,8 @@ static unsigned sp_dma_check(uint32_t base)
 
 /* ---- per-device run ---- */
 static bool candidate_after_setting(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD],
-                                    bool full, uint32_t seed, bool write_attempted, bool write_ok)
+                                    bool full, bool retention_check, uint32_t seed,
+                                    bool write_attempted, bool write_ok)
 {
     uint32_t ras = ras_make(f);
     timing_result_t timing_data;
@@ -735,7 +742,7 @@ static bool candidate_after_setting(unsigned chip, uint32_t base, const char *ta
     vres_t v;
     dwell_result_t dwell = { 0, 0, 0 };
     if (full) {
-        verify_full(base, &v, &dwell, seed);
+        verify_full(base, &v, &dwell, seed, retention_check);
         vres_t fast;
         verify_fast(&fast, seed ^ 0x7152u);
         if (!v.mm && !v.mm_cached && (fast.mm || fast.mm_cached)) {
@@ -756,13 +763,13 @@ static bool candidate_after_setting(unsigned chip, uint32_t base, const char *ta
     bool pass = timings_ok && write_ok && domain_ok && v.mm == 0 && v.mm_cached == 0 && dwell_ok &&
                 pi_bad == 0 && sp_bad == 0 && e0 == e1 && island_canary_check();
     emit("T64RAS,%s,chip=%u,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 ",ras=%08" PRIx32 ",rb=%08" PRIx32
-         ",write_attempted=%u,write_ok=%u,domain_ok=%u,full=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32
+         ",write_attempted=%u,write_ok=%u,domain_ok=%u,full=%u,retention_check=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32
          ",dwell_1s_mm=%" PRIu32 ",dwell_10s_mm=%" PRIu32 ",dwell_60s_mm=%" PRIu32
          ",pi_bad=%u,sp_bad=%u,first=%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32
          ",pi_status=%08" PRIx32 ",sp_status=%08" PRIx32 ",ri_rerror=%" PRIu32 ":%" PRIu32
          ",timings_ok=%u,pass=%u\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST],
          f[F_EREST], ras, rb, write_attempted ? 1u : 0u, write_ok ? 1u : 0u, domain_ok ? 1u : 0u,
-         full ? 1u : 0u, v.mm, v.mm_cached, dwell.s1, dwell.s10, dwell.s60, pi_bad, sp_bad,
+         full ? 1u : 0u, retention_check ? 1u : 0u, v.mm, v.mm_cached, dwell.s1, dwell.s10, dwell.s60, pi_bad, sp_bad,
          v.first_addr, v.first_exp, v.first_got, g_pi_status_last, g_sp_status_last,
          e0 & 0xFu, e1 & 0xFu, timings_ok ? 1u : 0u, pass ? 1u : 0u);
     if (timings_ok)
@@ -770,24 +777,49 @@ static bool candidate_after_setting(unsigned chip, uint32_t base, const char *ta
     return pass;
 }
 
-static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
-                      uint32_t seed)
+static bool candidate_with_retention(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD],
+                                     bool full, bool retention_check, uint32_t seed)
 {
     uint32_t ras = ras_make(f);
     debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
     fflush(stderr);
     bool wrote = ras_write(chip, ras);
-    return candidate_after_setting(chip, base, tag, f, full, seed, true, wrote);
+    return candidate_after_setting(chip, base, tag, f, full, retention_check, seed, true, wrote);
+}
+
+static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
+                      uint32_t seed)
+{
+    return candidate_with_retention(chip, base, tag, f, full, full, seed);
+}
+
+static bool candidate_full_without_retention(unsigned chip, uint32_t base, const char *tag,
+                                             const uint32_t f[NFIELD], uint32_t seed)
+{
+    return candidate_with_retention(chip, base, tag, f, true, false, seed);
+}
+
+static bool measure_at_setting_with_retention(unsigned chip, uint32_t base, const char *tag,
+                                              const uint32_t f[NFIELD], bool full,
+                                              bool retention_check, uint32_t seed)
+{
+    uint32_t ras = ras_make(f);
+    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
+    fflush(stderr);
+    return candidate_after_setting(chip, base, tag, f, full, retention_check, seed, false,
+                                   rdram_reg_read(chip, REG_RAS) == ras);
 }
 
 static bool measure_at_setting(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
                                uint32_t seed)
 {
-    uint32_t ras = ras_make(f);
-    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
-    fflush(stderr);
-    return candidate_after_setting(chip, base, tag, f, full, seed, false,
-                                   rdram_reg_read(chip, REG_RAS) == ras);
+    return measure_at_setting_with_retention(chip, base, tag, f, full, full, seed);
+}
+
+static bool measure_full_without_retention(unsigned chip, uint32_t base, const char *tag,
+                                           const uint32_t f[NFIELD], uint32_t seed)
+{
+    return measure_at_setting_with_retention(chip, base, tag, f, true, false, seed);
 }
 
 #if T64_RAS_READ_ONLY || !T64_RAS_SINGLE_CANDIDATE
@@ -909,20 +941,20 @@ static void run_single_candidate(void)
     candidate_fields[T64_RAS_FIELD] = T64_RAS_VALUE;
 
     /* Boot-timing controls are captured first for onboard chip 2 and both dies of the coupled Pak domain. */
-    if (!measure_at_setting(2u, 2u * MIB, "CONTROL_ONBOARD", boot, true, 0xB00002u) ||
-        !measure_at_setting(4u, 4u * MIB, "CONTROL_PAK", boot, true, 0xB00004u) ||
-        !measure_at_setting(6u, 6u * MIB, "CONTROL_PAK", boot, true, 0xB00006u))
+    if (!measure_full_without_retention(2u, 2u * MIB, "CONTROL_ONBOARD", boot, 0xB00002u) ||
+        !measure_full_without_retention(4u, 4u * MIB, "CONTROL_PAK", boot, 0xB00004u) ||
+        !measure_full_without_retention(6u, 6u * MIB, "CONTROL_PAK", boot, 0xB00006u))
         fail_and_idle("boot_timing_control_failed");
 
     /* Recreate the two physically passing prior settings from this ROM's boot state. */
-    if (!candidate(4u, 4u * MIB, "STAGE_PAK_SENSE2", staged_sense_fields, true, 0x510004u))
+    if (!candidate_full_without_retention(4u, 4u * MIB, "STAGE_PAK_SENSE2", staged_sense_fields, 0x510004u))
         fail_and_idle("pak_sense_stage_chip4_failed");
-    if (!measure_at_setting(6u, 6u * MIB, "STAGE_PAK_SENSE2", staged_sense_fields, true, 0x510006u))
+    if (!measure_full_without_retention(6u, 6u * MIB, "STAGE_PAK_SENSE2", staged_sense_fields, 0x510006u))
         fail_and_idle("pak_sense_stage_chip6_failed");
 
-    if (!candidate(4u, 4u * MIB, "STAGE_PAK_IREST2", staged_irest_fields, true, 0x520004u))
+    if (!candidate_full_without_retention(4u, 4u * MIB, "STAGE_PAK_IREST2", staged_irest_fields, 0x520004u))
         fail_and_idle("pak_irest_stage_chip4_failed");
-    if (!measure_at_setting(6u, 6u * MIB, "STAGE_PAK_IREST2", staged_irest_fields, true, 0x520006u))
+    if (!measure_full_without_retention(6u, 6u * MIB, "STAGE_PAK_IREST2", staged_irest_fields, 0x520006u))
         fail_and_idle("pak_irest_stage_chip6_failed");
 
     /* The final planned candidate changes only explicit restore 4 -> 2. */
@@ -988,15 +1020,16 @@ int main(void)
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
     emit("T64RAS,META,schema=t64_rdram_ras_write_v3,pak=%u,build_id=%s,candidate=pak_explicit_restore_4_to_2"
          ",boot_fields=1/7/10/4,stage_sense_fields=1/2/10/4,stage_irest_fields=1/2/2/4"
-         ",candidate_fields=1/2/2/2,boot_ras=%08" PRIx32 ",stage_sense_ras=%08" PRIx32
+         ",candidate_fields=1/2/2/2,retention_policy=new_candidate_only,candidate_dwell_ms=1000/10000/60000"
+         ",boot_control_dwell_ms=0,stage_dwell_ms=0,boot_ras=%08" PRIx32 ",stage_sense_ras=%08" PRIx32
          ",stage_irest_ras=%08" PRIx32 ",candidate_ras=%08" PRIx32 ",count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
          ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
-         ",dwell_ms=%u,reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
+         ",reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID,
          RAS_EXPECTED, ras_make((uint32_t[NFIELD]){ 1u, 2u, 10u, 4u }),
          ras_make((uint32_t[NFIELD]){ 1u, 2u, 2u, 4u }),
          ras_make((uint32_t[NFIELD]){ 1u, 2u, 2u, 2u }), COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
          (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
-         DWELL_MS, REPS_FAST, REPS_FULL);
+         REPS_FAST, REPS_FULL);
     if (mem != 8u * MIB) fail_and_idle("expansion_pak_required");
     if ((MI_VERSION_REG & 0xFFu) == 1u) fail_and_idle("mi_version_1_unsupported");
 

@@ -57,7 +57,7 @@ func run() error {
 	}
 	repo := filepath.Dir(filepath.Dir(scriptFile))
 	outputFlag := flag.String("output",
-		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_explicit_restore_4_to_2_v1"),
+		filepath.Join(privateRoot, "working", "rdram_timing_sprint", "pak_explicit_restore_4_to_2_candidate_dwell_v1"),
 		"create-only private build output directory")
 	n64InstDefault := os.Getenv("N64_INST")
 	if n64InstDefault == "" {
@@ -81,7 +81,7 @@ func run() error {
 	}
 	capture := *captureFlag
 	if capture == "" {
-		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_explicit_restore_4_to_2_v1")
+		capture = filepath.Join(privateRoot, "working", "rdram_timing_sprint", "captures", "pak_explicit_restore_4_to_2_candidate_dwell_v1")
 	}
 	capture, err = privatePath(capture)
 	if err != nil {
@@ -118,7 +118,7 @@ func run() error {
 		return err
 	}
 
-	buildID := "ras-pak-explicit-restore-4-to-2-" + commit[:10]
+	buildID := "ras-pak-explicit-restore-4-to-2-candidate-dwell-" + commit[:10]
 	buildDir := filepath.Join(output, "build")
 	makeLog := filepath.Join(output, "build.log")
 	makeArgs := []string{
@@ -227,7 +227,7 @@ func run() error {
 	commandText := fmt.Sprintf(
 		"python3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix T64RAS,DONE --output %s --build-receipt %s --purpose %q --session-limit 1200 --wait-lock 300\n",
 		rom, romHash, capture, filepath.Join(output, "build_receipt.json"),
-		"RDRAM Pak RAS explicit-restore 4-to-2 timing write",
+		"RDRAM Pak RAS explicit-restore 4-to-2 candidate retention-dwell probe",
 	)
 	if err := os.WriteFile(filepath.Join(output, "run_command.txt"), []byte(commandText), 0o644); err != nil {
 		return fmt.Errorf("save exact runner command: %w", err)
@@ -240,7 +240,9 @@ func run() error {
 		"selectors":    []int{0, 2, 4, 6}, "stage_sense_selector": 4,
 		"stage_irest_selector": 4, "candidate_selector": 4,
 		"coupled_selectors": []int{4, 6}, "recovery_selector": 0,
-		"count_hz": 46875000, "reps_full": 7, "dwell_ms": []int{1000, 10000, 60000},
+		"count_hz": 46875000, "reps_full": 7, "retention_policy": "new_candidate_only",
+		"candidate_dwell_ms":    []int{1000, 10000, 60000},
+		"boot_control_dwell_ms": []int{}, "stage_dwell_ms": []int{},
 	}
 	result := map[string]any{
 		"schema":   "t64_rdram_ras_write_build_receipt_v3",
