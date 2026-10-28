@@ -6,52 +6,42 @@ RDRAM register IDs 2/3/4/5/6/8/9, and uses order-sensitive CRC32 validation afte
 the timed CPU read windows. It verifies that RI, RDRAM, and PI DOM1 timing
 registers are unchanged. It does not write RI or RDRAM timing registers.
 
-The pre-run Count-tick bands are frozen in
-`docs/research_notes/rdram_stock_timing_prediction_v1.json`. That file marks the
-standalone cases as outside the token-level Tick simulator's supported input
-domain. The analytic Count bands are not SIM-TICK. **Do not run this candidate
-on the console yet.** Tick has no per-access RDRAM row, cache-fill, or standalone
-PI/SP microbenchmark model. Supplying a CPU duration or replaying a measured
-trace would be an input assumption, not a Tick forecast. The recommended boundary
-is a separately calibrated RDRAM event resource with CPU cache-state and PI/SP
-request events, followed by held-out physical validation and a frozen prediction.
+The stock probe is a read-only physical measurement candidate and does not need
+a Tick prediction to run. The pre-run Count-tick bands in
+`docs/research_notes/rdram_stock_timing_prediction_v1.json` are analytic
+comparisons, not SIM-TICK output. Tick still has no per-access RDRAM row,
+cache-fill, or standalone PI/SP microbenchmark model. Supplying a CPU duration
+or replaying a measured trace would be an input assumption, not a Tick forecast.
+A separately calibrated RDRAM event resource remains future work for making
+such forecasts.
 
-## Stock-probe Tick preregistration
+## Physical admission and optional prediction comparison
 
-Before any repository guard or SC64 session, the runner verifies the ROM SHA
-and looks for the embedded `rom=t64_rdram_stock_probe_v2` marker and stock build
-receipt schema. Either identifies a stock image; `T64RDRAMSTOCK,DONE` alone
-does not. A stock image paired with any other done prefix is rejected. A stock
-run needs a build receipt whose ROM path, SHA, size, source commit, and runner
-digest match the verified artifacts.
+Before the repository guard or SC64 session, the runner requires the stock
+build receipt and verifies the exact ROM path, SHA, size, source commit, runner
+digest, clean-source flag, case-list digest, canonical completion prefix, and
+private create-only capture path. Embedded stock markers, build receipt, and
+completion prefix are checked together so a generic receipt or custom prefix
+cannot reach hardware. `--scope legacy-diagnostic` fails closed; existing
+historical captures remain readable through their offline parsers.
 
-The prediction must be committed, clean, and an ancestor of both the build
-source commit and current `HEAD`. Its full file hash and exact case-list hash
-must match. The class/status labels alone are not provenance: a complete
-`tick_execution_receipt` reference is also required. The receipt binds:
+Prediction comparison is optional. With no `--prediction`, the verifier checks
+the capture's build identity, exact case order, raw Count arithmetic, data
+checksums, DMA status, memory map, VI blanking, and read-only register
+invariance. A complete identity-bound capture can be `MEASURED-PHYS` without
+Tick metadata. An incomplete capture or a failed data/CRC check does not pass.
 
-1. Tick module, source revision, entrypoint and source-file SHA-256 values;
-   the source tree digest and recorded successful execution/output digests;
-2. a committed validation plan, with a disjoint fit/held-out partition covering
-   the case manifest, at least 20% of cases held out, and a predeclared maximum
-   absolute relative error no greater than 10%;
-3. a source-pinned held-out forecast committed after the plan and before the
-   measured results, plus held-out results committed after that forecast and
-   before the freeze receipt; the scorer recomputes every error and the maximum;
-4. measured calibration and held-out source IDs, private asset paths and
-   SHA-256 digests under `/Volumes/NVM/Tensor64-Private`, each bound to its fit
-   or held-out case IDs; and
-5. an exact supported/extrapolated/unsupported case partition and the hardware
-   domain (8 MiB Expansion Pak, VI off, boot RI timing read-only).
+When explicitly supplied, a prediction must match the build receipt's path and
+SHA-256 and is scored in a separate `prediction_comparison` result. The existing
+`ANALYTIC_COUNT_TICK_BOUNDS` file is labeled as analytic Count bands, never
+SIM-TICK. A SIM-TICK comparison additionally revalidates its source, execution,
+and held-out evidence chain; invalid optional comparison data is reported as
+invalid without changing the independent physical-capture result.
 
-The full 33-case runner rejects any unsupported case. Each prediction row must
-name the exact family, slice and metric, contain positive ordered
-`low`/`median`/`high` ticks, and keep `(high - low) / median <= 0.40`. The
-strict verifier requires the runner's validated Tick preregistration summary
-in `run_meta.json` and enforces the same interval-width limit when scoring a
-capture. The current analytic v2 prediction remains rejected before `live.guard()` and
-`sc64_session`; passing host fixtures are explicitly synthetic and do not
-create a physical result or a preregistered real prediction.
+The runner records ROM upload and SC64 SDRAM readback hashes plus the raw USB
+capture digest under the private capture directory. The verifier derives
+`MEASURED-PHYS` only from a complete runner record bound to that build, ROM,
+console, readback, and raw capture.
 
 ## Event-model boundary
 
@@ -72,7 +62,8 @@ primary-source locators are in `docs/research_notes/2026-10-20_rdram_physical_an
 It has VI-off controls only for selected 64 KiB cache-fill and uncached-pair cases.
 Its 1 KiB and 4 KiB SP cases are RDRAM-to-DMEM; there is no physical
 DMEM-to-RDRAM direction result. These facts are insufficient to freeze an
-honest 33-case SIM-TICK prediction today.
+honest 33-case SIM-TICK prediction today, but do not prevent collecting the
+stock physical measurement.
 
 All stock case families remain unsupported as standalone Tick forecasts:
 
@@ -88,28 +79,26 @@ All stock case families remain unsupported as standalone Tick forecasts:
 
 ## Calibration bootstrap and model work
 
-The required `sp_dmem_to_rdram` direction has no measured physical result. Do
-not infer it by symmetry from `sp_rdram_to_dmem`, and do not register the
-current full 33-case ROM with a fabricated band. The staged bootstrap remains
-an explicit implementation dependency:
+The `sp_dmem_to_rdram` direction has no measured physical result. Do not infer
+it by symmetry from `sp_rdram_to_dmem`, and do not label the current 33-case
+analytic comparison as SIM-TICK. The following work is needed for a future
+SIM-TICK comparison:
 
 1. Build a separate, narrowly scoped calibration ROM with its own verified ROM
    identity and case manifest. Its cases must be a subset that the source-pinned
-   Tick model actually supports; the full slice 02 case contract remains
-   unchanged and still requires all 33 cases.
-2. Add a runner/build-receipt path for that manifest that applies the same
-   commit, execution receipt, held-out threshold, feature-domain and interval
-   checks. Do not bypass the stock preflight with a custom done prefix.
-3. Use that preregistered subset to collect missing calibration evidence. Before
-   running a directional DMEM-to-RDRAM probe, its own Tick model must emit a
-   forecast with an explicit extrapolation declaration and a validated bound.
-   Preserve the first directional capture as held-out physical evidence, then
-   refit/revalidate on disjoint cases before freezing the full 33-case forecast.
+   Tick model actually supports; the stock physical probe can still collect
+   its full 33-case measurement independently.
+2. Add a separate prediction-comparison path that applies the appropriate
+   source, execution, held-out, and feature-domain checks.
+3. Use physical measurements to collect missing calibration evidence. Keep the
+   first directional capture held out, then refit and revalidate on disjoint
+   cases before freezing a full 33-case SIM-TICK forecast.
 
-The subset ROM and manifest runner are not implemented yet. Until they are, this
-bootstrap is planned work only; no physical calibration run is admitted.
+The subset ROM and manifest runner are not implemented yet. This limits
+SIM-TICK calibration; the stock physical runner remains available for the
+read-only measurement described here.
 
-Minimum model work before the full stock preregistration:
+Minimum model work before calling a result SIM-TICK:
 
 1. Add a shared RDRAM event resource with explicit chip/bank/row state and
    calibrated row-hit, row-conflict, and service timing. Do not pass measured
@@ -134,42 +123,36 @@ python3 scripts/build_rdram_stock_timing_probe.py
 ```
 
 The default output directory is
-`/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2/`.
+`/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v3/`.
 The build receipt pins the final ROM bytes and SHA-256, generated case list,
-analytic prediction, source commit/digest, and physical runner digest. The build
-checks that every allocated ELF section ends below the capped 512 KiB heap
-boundary. It runs the host verifier tests and does not access the console.
+optional analytic prediction, source commit/digest, and physical runner digest.
+The build checks that every allocated ELF section ends below the capped 512 KiB
+heap boundary. It runs the host verifier tests and does not access the console.
 
-After a future authorized physical run has produced `usb_log.txt` and
-`run_meta.json`, verify it with:
+After an authorized physical run has produced `usb_log.txt` and `run_meta.json`,
+verify it without prediction comparison with:
 
 ```sh
 python3 benchmarks/n64/rdram_stock_timing_probe/verify_capture.py \
-  --capture /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v2/usb_log.txt \
-  --run-meta /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v2/run_meta.json \
-  --build-dir /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2 \
-  --prediction docs/research_notes/rdram_stock_timing_prediction_v1.json \
-  --output /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v2/summary.json
+  --capture /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v3/usb_log.txt \
+  --run-meta /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v3/run_meta.json \
+  --build-dir /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v3 \
+  --output /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v3/summary.json
 ```
 
-The verifier derives `MEASURED-PHYS` only from a complete runner record whose
-candidate source commit, runner digest, build-receipt path/hash, final ROM hash
-and size, upload log, SC64 SDRAM readback, and capture-log hash all match.
-It reopens the saved prediction and case list, revalidates the referenced Tick
-execution receipt, simulator sources, calibration and held-out evidence, and
-requires the runner's saved Tick summary to equal the newly validated result.
-The final frozen medians must also equal the predeclared held-out forecast.
+An optional comparison can be requested by adding
+`--prediction docs/research_notes/rdram_stock_timing_prediction_v1.json`.
 Without a run record, a structurally valid log is `UNBOUND`; callers cannot
 select an evidence class.
 
 ## Physical runner
 
-Only `t64.n64-runner` should invoke this hardware runner under its routed
-authorization. Every invocation of
+Use this runner only under the current SC64 device-sharing protocol and routed
+operator authorization. Every physical invocation of
 `scripts/run_rdram_probe_physical.py` requires the stock builder's
-`t64_rdram_stock_build_receipt_v1` and its complete committed Tick
-preregistration before the repository guard or SC64 session. Marker, prefix,
-and receipt schema do not select a no-Tick path.
+`t64_rdram_stock_build_receipt_v1`, exact ROM identity, canonical
+`T64RDRAMSTOCK,DONE` prefix, and a private create-only output directory before
+the repository guard or SC64 session. No Tick prediction is required.
 
 The legacy `--scope legacy-diagnostic` option is retained only as a
 fail-closed compatibility signal. It exits before reading the ROM or build
@@ -185,16 +168,15 @@ The stock command shape is:
 
 ```sh
 python3 scripts/run_rdram_probe_physical.py \
-  --rom /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2/t64_rdram_stock_probe.z64 \
-  --build-receipt /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2/build_receipt.json \
+  --rom /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v3/t64_rdram_stock_probe.z64 \
+  --build-receipt /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v3/build_receipt.json \
   --expect-sha <rom_sha256 from build_receipt.json> \
   --done-prefix 'T64RDRAMSTOCK,DONE' \
-  --output /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v2 \
+  --output /Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/captures/v3 \
   --wait-lock 300 --session-limit 600
 ```
 
 The ROM never requests a console reset or lock itself. The runner owns the SC64
 session and capture teardown protocol. After capture, it dumps the uploaded ROM
 from SC64 SDRAM offset 0 under the same lock and compares its SHA-256 before
-writing `run_meta.json`. Slice 02 still forbids this physical run until a real
-Tick prediction is committed before it.
+writing `run_meta.json`.

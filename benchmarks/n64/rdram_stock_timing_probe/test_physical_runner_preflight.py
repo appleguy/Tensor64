@@ -88,6 +88,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
         source_commit = subprocess.check_output(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
         ).strip()
+        source_digest = hashlib.sha256(b"seed.txt\0" + seed.read_bytes() + b"\0").hexdigest()
 
         manifest = case_manifest()
         canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
@@ -98,6 +99,8 @@ class StockRunnerPreflightTests(unittest.TestCase):
         receipt = {
             "schema": "t64_rdram_stock_build_receipt_v1",
             "source_commit_full": source_commit,
+            "source_paths": ["seed.txt"],
+            "source_sha256": source_digest,
             "case_list_sha256": hashlib.sha256(canonical).hexdigest(),
             "case_count": len(manifest["cases"]),
             "prediction_path": str(pred_path),
@@ -164,14 +167,14 @@ class StockRunnerPreflightTests(unittest.TestCase):
                     runner.StockPreflightError, "not committed"):
                 runner.validate_stock_tick_preregistration(receipt, receipt_path)
 
-    def test_current_analytic_prediction_fails_before_hardware_session(self):
+    def test_stock_runner_reaches_sc64_session_without_any_prediction(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
             directory = Path(tmp)
             current_prediction = json.loads(
                 (ROOT / "docs/research_notes/rdram_stock_timing_prediction_v1.json").read_text(encoding="utf-8")
             )
             repo, _, receipt, receipt_path = self.context(directory, current_prediction)
-            rom = directory / "probe.z64"
+            rom = receipt_path.parent / "probe.z64"
             rom.write_bytes(b"host-only rom=t64_rdram_stock_probe_v2 fixture")
             output = directory / "capture"
             receipt.update({
@@ -182,11 +185,18 @@ class StockRunnerPreflightTests(unittest.TestCase):
                 "physical_runner_path": "scripts/run_rdram_probe_physical.py",
                 "physical_runner_sha256": sha256(Path(runner.__file__)),
             })
+            receipt.pop("prediction_path")
+            receipt.pop("prediction_sha256")
             receipt_path.write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
+            class SessionReached(Exception):
+                pass
+
             with patch.object(runner, "ROOT", repo), \
+                    patch.object(runner, "PRIVATE_ROOT", directory), \
                     patch.object(runner, "zhash", side_effect=sha256), \
-                    patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
-                    patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
+                    patch.object(runner, "deployer_version", return_value="test host build"), \
+                    patch.object(runner.live, "guard") as guard, \
+                    patch.object(runner, "sc64_session", side_effect=SessionReached) as session, \
                     patch.object(sys, "argv", [
                         "run_rdram_probe_physical.py",
                         "--rom", str(rom),
@@ -195,9 +205,30 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "--output", str(output),
                         "--build-receipt", str(receipt_path),
                     ]):
-                with self.assertRaisesRegex(SystemExit, "not a frozen SIM-TICK-PHYS-CALIBRATED"):
+                with self.assertRaises(SessionReached):
                     runner.main()
+            guard.assert_called_once()
+            session.assert_called_once()
             self.assertFalse(output.exists())
+
+            outside_output = directory.parent / f"{directory.name}-outside"
+            with patch.object(runner, "ROOT", repo), \
+                    patch.object(runner, "PRIVATE_ROOT", directory), \
+                    patch.object(runner, "zhash", side_effect=sha256), \
+                    patch.object(runner.live, "guard") as outside_guard, \
+                    patch.object(runner, "sc64_session") as outside_session, \
+                    patch.object(sys, "argv", [
+                        "run_rdram_probe_physical.py",
+                        "--rom", str(rom),
+                        "--expect-sha", sha256(rom),
+                        "--done-prefix", "T64RDRAMSTOCK,DONE",
+                        "--output", str(outside_output),
+                        "--build-receipt", str(receipt_path),
+                    ]):
+                with self.assertRaisesRegex(SystemExit, "capture output must remain under Tensor64-Private"):
+                    runner.main()
+            outside_guard.assert_not_called()
+            outside_session.assert_not_called()
 
     def test_markerless_rom_without_registration_fails_before_guard_or_session(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
@@ -212,7 +243,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "run_rdram_probe_physical.py", "--rom", str(rom), "--expect-sha", sha256(rom),
                         "--done-prefix", "CUSTOM,DONE", "--output", str(output),
                     ]):
-                with self.assertRaisesRegex(SystemExit, "requires a stock build receipt with committed Tick"):
+                with self.assertRaisesRegex(SystemExit, "requires the stock RDRAM build receipt"):
                     runner.main()
             self.assertFalse(output.exists())
 
@@ -234,6 +265,26 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "--build-receipt", str(receipt_path),
                     ]):
                 with self.assertRaisesRegex(SystemExit, "canonical T64RDRAMSTOCK,DONE"):
+                    runner.main()
+
+    def test_markerless_rom_with_stock_receipt_is_rejected_before_guard_or_session(self):
+        with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            rom = directory / "markerless-stock.z64"
+            rom.write_bytes(b"host-only ROM with no stock identity")
+            receipt_path = directory / "build_receipt.json"
+            receipt_path.write_text(json.dumps({
+                "schema": "t64_rdram_stock_build_receipt_v1",
+            }), encoding="utf-8")
+            with patch.object(runner, "zhash", side_effect=sha256), \
+                    patch.object(runner.live, "guard", side_effect=AssertionError("repo guard reached")), \
+                    patch.object(runner, "sc64_session", side_effect=AssertionError("SC64 session reached")), \
+                    patch.object(sys, "argv", [
+                        "run_rdram_probe_physical.py", "--rom", str(rom), "--expect-sha", sha256(rom),
+                        "--done-prefix", "T64RDRAMSTOCK,DONE", "--output", str(directory / "capture"),
+                        "--build-receipt", str(receipt_path),
+                    ]):
+                with self.assertRaisesRegex(SystemExit, "ROM identity marker is missing"):
                     runner.main()
 
     def test_final_tick_heldout_medians_must_match_the_frozen_forecast(self):
@@ -293,7 +344,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "canonical T64RDRAMSTOCK,DONE"):
                     runner.main()
 
-    def test_generic_receipt_without_stock_marker_still_needs_tick_for_physical_runner(self):
+    def test_generic_receipt_without_stock_marker_is_rejected_for_physical_runner(self):
         with tempfile.TemporaryDirectory(prefix="t64-rdram-preflight-", dir=SCRATCH) as tmp:
             directory = Path(tmp)
             rom = directory / "generic-markerless.z64"
@@ -307,7 +358,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
                         "--done-prefix", "CUSTOM,DONE", "--output", str(directory / "capture"),
                         "--build-receipt", str(receipt_path),
                     ]):
-                with self.assertRaisesRegex(SystemExit, "requires a stock build receipt with committed Tick"):
+                with self.assertRaisesRegex(SystemExit, "requires the stock RDRAM build receipt"):
                     runner.main()
 
     def test_legacy_diagnostic_scope_with_generic_receipt_fails_before_guard_or_session(self):

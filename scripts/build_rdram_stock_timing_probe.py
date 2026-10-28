@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "benchmarks/n64/rdram_stock_timing_probe"
 PREDICTION = ROOT / "docs/research_notes/rdram_stock_timing_prediction_v1.json"
-DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v2")
+DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_stock_timing_probe/build_v3")
 ROM_IN_REPO = PROBE / "t64_rdram_stock_probe.z64"
 HEAP_LIMIT = 0x80000
 SOURCES = [

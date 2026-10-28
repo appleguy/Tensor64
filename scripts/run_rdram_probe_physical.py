@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Strict HIL runner for Tick-registered RDRAM physical probes.
+"""Strict HIL runner for the stock read-only RDRAM physical probe.
 
 Guard check -> sc64_session (lock, preflight, AUX-reboot teardown) -> upload ->
 stream the USB debug log to DIR/usb_log.txt with host timestamps -> stop at
 the done-prefix / ERROR / AUX_IDLE / timeout -> DIR/run_meta.json.
-Every invocation requires the committed stock Tick preregistration before the
-repository guard or SC64 session. Operator-run only; never run from a worker.
+Every physical invocation requires the clean stock build receipt, exact ROM,
+canonical completion prefix, and private output path before the repository
+guard or SC64 session. Tick predictions are optional offline comparisons.
+Operator-run only; never run from a worker.
 Existing diagnostic captures remain readable through their offline parsers;
 the legacy-diagnostic acquisition scope is disabled.
 """
@@ -57,7 +59,7 @@ STOCK_CASE_METRICS = {
 
 
 class StockPreflightError(ValueError):
-    """The stock probe lacks a complete, committed Tick preregistration."""
+    """The stock probe lacks a valid identity-bound build or capture path."""
 
 
 def file_sha256(path: Path) -> str:
@@ -72,7 +74,7 @@ def git_output(args: list[str], *, check: bool = True) -> tuple[str, int]:
     cp = subprocess.run(["git", *args], cwd=ROOT, text=True,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if check and cp.returncode:
-        raise StockPreflightError(f"cannot verify Tick preregistration with git {args[0]}: {cp.stdout.strip()}")
+        raise StockPreflightError(f"cannot verify stock build provenance with git {args[0]}: {cp.stdout.strip()}")
     return cp.stdout.strip(), cp.returncode
 
 
@@ -164,6 +166,98 @@ def _positive_finite(value: object) -> bool:
 def _is_ancestor(ancestor: str, descendant: str) -> bool:
     _, rc = git_output(["merge-base", "--is-ancestor", ancestor, descendant], check=False)
     return rc == 0
+
+
+def _require_private_path(path: Path, label: str) -> Path:
+    resolved = path.expanduser().resolve()
+    private_root = PRIVATE_ROOT.expanduser().resolve()
+    try:
+        resolved.relative_to(private_root)
+    except ValueError as exc:
+        raise StockPreflightError(f"{label} must remain under Tensor64-Private") from exc
+    return resolved
+
+
+def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                 rom_sha256: str, runner_sha256: str,
+                                 output_path: Path) -> dict:
+    """Validate stock build and case identity without requiring any prediction."""
+    if receipt.get("schema") != "t64_rdram_stock_build_receipt_v1":
+        raise StockPreflightError("physical acquisition requires the stock RDRAM build receipt schema")
+    if receipt.get("dirty_sources") is not False:
+        raise StockPreflightError("physical acquisition requires a clean committed build")
+    source_commit = receipt.get("source_commit_full")
+    if not _is_git_commit(source_commit):
+        raise StockPreflightError("build receipt has no valid full source commit")
+    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
+    if ancestor_rc:
+        raise StockPreflightError("build source commit is not an ancestor of the current repository commit")
+    source_paths = receipt.get("source_paths")
+    source_digest = receipt.get("source_sha256")
+    if (not isinstance(source_paths, list) or not source_paths or
+            any(not isinstance(path, str) or not path for path in source_paths) or
+            len(set(source_paths)) != len(source_paths) or not _is_sha256(source_digest)):
+        raise StockPreflightError("build receipt has no valid source path/digest inventory")
+    digest = hashlib.sha256()
+    for source_name in sorted(source_paths):
+        source_path, source_rel = _repo_relpath(source_name, "build source")
+        if source_rel != source_name or not source_path.is_file():
+            raise StockPreflightError(f"build source path is missing or non-canonical: {source_name}")
+        _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", source_rel], check=False)
+        dirty, dirty_rc = git_output(
+            ["status", "--porcelain", "--untracked-files=all", "--", source_rel], check=False)
+        if tracked_rc or dirty_rc or dirty:
+            raise StockPreflightError(f"build source is untracked or modified: {source_rel}")
+        digest.update(source_rel.encode() + b"\0" + source_path.read_bytes() + b"\0")
+    if digest.hexdigest() != source_digest:
+        raise StockPreflightError("current committed build sources differ from the receipt digest")
+
+    receipt_path = _require_private_path(receipt_path, "build receipt")
+    rom_path = _require_private_path(rom_path, "stock ROM")
+    _require_private_path(output_path, "capture output")
+    if not receipt_path.is_file():
+        raise StockPreflightError("stock build receipt is missing")
+    recorded_rom = Path(str(receipt.get("rom", ""))).expanduser()
+    if not recorded_rom.is_absolute():
+        recorded_rom = receipt_path.parent / recorded_rom
+    recorded_rom = recorded_rom.resolve()
+    try:
+        rom_bytes = int(receipt.get("rom_bytes", -1))
+    except (TypeError, ValueError) as exc:
+        raise StockPreflightError("build receipt ROM size is invalid") from exc
+    if (recorded_rom != rom_path or receipt.get("rom_sha256") != rom_sha256 or
+            not _is_sha256(rom_sha256) or not rom_path.is_file() or
+            file_sha256(rom_path) != rom_sha256 or rom_bytes != rom_path.stat().st_size):
+        raise StockPreflightError("build receipt does not match the clean ROM path, SHA-256, and size")
+    if (receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
+            receipt.get("physical_runner_sha256") != runner_sha256 or
+            not _is_sha256(runner_sha256)):
+        raise StockPreflightError("build receipt physical runner SHA-256 does not match this runner")
+
+    case_path = receipt_path.parent / "case_list.json"
+    try:
+        case_list = json.loads(case_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise StockPreflightError(f"cannot read stock build case list: {exc}") from exc
+    if not isinstance(case_list, dict):
+        raise StockPreflightError("stock build case list must be a JSON object")
+    case_hash = hashlib.sha256(json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    cases = case_list.get("cases")
+    if (case_list.get("schema") != "t64_rdram_stock_cases_v1" or
+            not isinstance(cases, list) or not cases or
+            len(cases) != receipt.get("case_count") or
+            receipt.get("case_list_sha256") != case_hash):
+        raise StockPreflightError("stock build receipt does not bind a complete case_list.json")
+    names = [case.get("name") for case in cases if isinstance(case, dict)]
+    if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
+            len(set(names)) != len(names)):
+        raise StockPreflightError("stock build case list has invalid or duplicate case names")
+    return {
+        "build_id": receipt.get("build_id"),
+        "source_commit_full": source_commit,
+        "case_list_sha256": case_hash,
+        "case_count": len(cases),
+    }
 
 
 def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
@@ -695,7 +789,6 @@ def main() -> int:
     build_receipt_sha = None
     build_receipt = None
     runner_sha = None
-    tick_preregistration = None
     if args.build_receipt is not None:
         build_receipt_path = args.build_receipt.resolve()
         try:
@@ -716,39 +809,27 @@ def main() -> int:
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
-    if is_stock_probe and not (has_stock_identity or receipt_identifies_stock):
-        raise SystemExit("stock completion prefix is not backed by verified stock ROM/build metadata")
+    if is_stock_probe and not has_stock_identity:
+        raise SystemExit("stock RDRAM ROM identity marker is missing")
     if is_stock_probe:
         if build_receipt_path is None or build_receipt is None:
             raise SystemExit("--build-receipt is required for the stock RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
         try:
-            receipt_rom = Path(str(build_receipt.get("rom", ""))).resolve()
-            receipt_rom_bytes = int(build_receipt.get("rom_bytes", -1))
-        except (OSError, TypeError, ValueError) as exc:
-            raise SystemExit(f"invalid stock-probe ROM receipt fields: {exc}") from exc
-        if (build_receipt.get("schema") != "t64_rdram_stock_build_receipt_v1" or
-                build_receipt.get("dirty_sources") is not False or
-                receipt_rom != rom or
-                build_receipt.get("rom_sha256") != digest or
-                receipt_rom_bytes != rom.stat().st_size or
-                build_receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
-                not _is_git_commit(build_receipt.get("source_commit_full"))):
-            raise SystemExit("build receipt does not match the clean ROM and physical runner")
-        try:
-            tick_preregistration = validate_stock_tick_preregistration(build_receipt, build_receipt_path)
+            validate_stock_build_receipt(
+                build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                runner_sha256=runner_sha, output_path=args.output,
+            )
         except StockPreflightError as exc:
-            raise SystemExit(f"stock RDRAM Tick preflight failed: {exc}") from exc
-        if build_receipt.get("physical_runner_sha256") != runner_sha:
-            raise SystemExit("build receipt physical runner SHA-256 does not match this runner")
+            raise SystemExit(f"stock RDRAM build preflight failed: {exc}") from exc
     else:
-        raise SystemExit("this runner requires a stock build receipt with committed Tick preregistration")
+        raise SystemExit("physical acquisition requires the stock RDRAM build receipt")
     out = args.output.resolve()
     if out.exists():
         raise SystemExit(f"capture is create-only; output exists: {out}")
 
-    # ROM identity and Tick registration are verified before any repository guard.
+    # ROM, build, case list, and private capture path are verified before the guard.
     live.guard()
 
     meta: dict = {"schema": STOCK_SCHEMA,
@@ -760,9 +841,7 @@ def main() -> int:
                   "runner_path": "scripts/run_rdram_probe_physical.py", "runner_sha256": runner_sha,
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
-    meta.update(repo_commit=repo_commit(),
-                tick_preregistration=tick_preregistration,
-                uploaded=False, physical_run_performed=False)
+    meta.update(repo_commit=repo_commit(), uploaded=False, physical_run_performed=False)
     t_start = time.monotonic()
     proc = None
     terminal = None

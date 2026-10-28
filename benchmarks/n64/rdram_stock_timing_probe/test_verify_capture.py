@@ -135,10 +135,18 @@ def synthetic_capture() -> tuple[str, dict, dict, dict]:
 class VerifyCaptureTests(unittest.TestCase):
     def test_accepts_complete_synthetic_capture(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
-        result = verifier.verify(log, receipt, case_list, prediction)
+        result = verifier.verify(log, receipt, case_list)
         self.assertEqual(result["evidence_class"], "UNBOUND")
         self.assertEqual(len(result["cases"]), 33)
-        self.assertEqual(result["pi_prediction_domain"], "in_domain")
+        self.assertEqual(result["pi_comparison_domain"], "in_domain")
+        self.assertEqual(result["prediction_comparison"]["status"], "not_requested")
+
+    def test_analytic_count_bands_are_optional_and_never_labeled_sim_tick(self) -> None:
+        log, receipt, case_list, prediction = synthetic_capture()
+        result = verifier.verify(log, receipt, case_list, prediction)
+        self.assertEqual(result["prediction_comparison"]["status"], "scored")
+        self.assertEqual(result["prediction_comparison"]["kind"], "ANALYTIC_COUNT_TICK_BOUNDS")
+        self.assertNotIn("sim_tick", result)
 
     def test_scores_frozen_tick_prediction_per_case(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -179,13 +187,16 @@ class VerifyCaptureTests(unittest.TestCase):
         prediction["sha256"] = "2" * 64
         receipt["prediction_sha256"] = prediction["sha256"]
         result = verifier.verify(log, receipt, case_list, prediction)
-        self.assertEqual(len(result["prediction_checks"]), 33)
-        self.assertEqual(result["prediction_checks"][0]["metric"],
+        self.assertEqual(len(result["prediction_comparison"]["checks"]), 33)
+        self.assertEqual(result["prediction_comparison"]["checks"][0]["metric"],
                          verifier.PREDICTION_METRICS[case_list["cases"][0]["family"]])
-        self.assertTrue(all(row["outcome"] == "in_bounds" for row in result["prediction_checks"]))
+        self.assertTrue(all(row["outcome"] == "in_bounds"
+                            for row in result["prediction_comparison"]["checks"]))
 
-    def test_rejects_arbitrarily_wide_tick_prediction_band(self) -> None:
+    def test_invalid_optional_tick_band_does_not_invalidate_capture(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
+        prediction["prediction_class"] = "SIM-TICK-PHYS-CALIBRATED"
+        prediction["sim_tick"] = {"status": "frozen"}
         prediction["case_list_sha256"] = receipt["case_list_sha256"]
         prediction["case_predictions"] = {
             row["name"]: {
@@ -197,8 +208,10 @@ class VerifyCaptureTests(unittest.TestCase):
         }
         prediction["sha256"] = "3" * 64
         receipt["prediction_sha256"] = prediction["sha256"]
-        with self.assertRaisesRegex(verifier.VerifyError, "excessively wide"):
-            verifier.verify(log, receipt, case_list, prediction)
+        result = verifier.verify(log, receipt, case_list, prediction)
+        self.assertEqual(result["evidence_class"], "UNBOUND")
+        self.assertEqual(result["prediction_comparison"]["status"], "invalid")
+        self.assertIn("excessively wide", result["prediction_comparison"]["error"])
 
     def test_caller_cannot_label_synthetic_capture_as_physical(self) -> None:
         log, receipt, case_list, prediction = synthetic_capture()
@@ -290,6 +303,8 @@ class VerifyCaptureTests(unittest.TestCase):
         rom.write_bytes(rom_bytes)
         readback.write_bytes(rom_bytes)
         receipt = {
+            "schema": "t64_rdram_stock_build_receipt_v1",
+            "dirty_sources": False,
             "source_commit_full": "a" * 40,
             "physical_runner_path": "scripts/run_rdram_probe_physical.py",
             "physical_runner_sha256": "b" * 64,
@@ -316,29 +331,6 @@ class VerifyCaptureTests(unittest.TestCase):
             "rom": receipt["rom"],
             "rom_sha256": receipt["rom_sha256"],
             "rom_bytes": receipt["rom_bytes"],
-            "tick_preregistration": {
-                "prediction_class": verifier.STOCK_TICK_CLASS,
-                "sim_tick_status": verifier.STOCK_TICK_STATUS,
-                "prediction_sha256": receipt["prediction_sha256"],
-                "case_list_sha256": receipt["case_list_sha256"],
-                "execution_receipt_sha256": "e" * 64,
-                "simulator_revision": "f" * 40,
-                "heldout_max_absolute_relative_error": 0.04,
-                "heldout_threshold": 0.10,
-                "calibration_sources": [{"id": "fit", "path": "fit.json", "sha256": "1" * 64}],
-                "heldout_sources": [{"id": "heldout", "path": "heldout.json", "sha256": "2" * 64}],
-                "feature_domain": {
-                    "supported_case_names": [f"case-{i}" for i in range(33)],
-                    "extrapolated_case_names": [],
-                    "unsupported_case_names": [],
-                    "hardware_domain": {
-                        "memory_bytes": 8 * 1024 * 1024,
-                        "expansion_pak": True,
-                        "vi": "off",
-                        "ri_timing": "boot_read_only",
-                    },
-                },
-            },
             "uploaded": True,
             "console_id_expected": verifier.EXPECTED_CONSOLE_ID,
             "console_identity": verifier.EXPECTED_CONSOLE_ID,
@@ -355,23 +347,51 @@ class VerifyCaptureTests(unittest.TestCase):
         run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
         return receipt, run_meta, run_meta_path, capture, receipt_path
 
+    def test_identity_bound_run_meta_without_tick_derives_physical_class(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
+                evidence = verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt, {})
+            self.assertEqual(evidence, "MEASURED-PHYS")
+
+    def test_complete_identity_bound_capture_is_measured_without_tick(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
+            log, synthetic_receipt, case_list, _ = synthetic_capture()
+            capture.write_text(log, encoding="utf-8")
+            receipt.update({
+                "build_id": synthetic_receipt["build_id"],
+                "case_list_sha256": synthetic_receipt["case_list_sha256"],
+                "case_count": len(case_list["cases"]),
+            })
+            receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+            run_meta["build_receipt_sha256"] = verifier.sha256(receipt_path)
+            run_meta["capture_log"].update({
+                "sha256": verifier.sha256(capture), "bytes": capture.stat().st_size,
+            })
+            run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
+                result = verifier.verify(
+                    log, receipt, case_list, run_meta=run_meta, run_meta_path=run_meta_path,
+                    capture_path=capture, receipt_path=receipt_path)
+            self.assertEqual(result["evidence_class"], "MEASURED-PHYS")
+            self.assertEqual(result["prediction_comparison"]["status"], "not_requested")
+
     def test_fake_run_meta_and_build_receipt_cannot_derive_physical_class(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
-            with self.assertRaisesRegex(verifier.VerifyError, "unsupported stock build receipt schema"):
-                verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
-
-    def test_rejects_run_meta_without_tick_preregistration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
-            del run_meta["tick_preregistration"]
+            receipt["schema"] = "wrong-schema"
+            receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+            run_meta["build_receipt_sha256"] = verifier.sha256(receipt_path)
             run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
-            with self.assertRaisesRegex(verifier.VerifyError, "no validated Tick preregistration"):
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root), self.assertRaisesRegex(
+                    verifier.VerifyError, "clean stock build receipt"):
                 verifier.evidence_class_from_run_meta(
-                    run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
+                    run_meta, run_meta_path, capture, receipt_path, receipt, {})
 
     def test_rejects_run_meta_with_wrong_sc64_readback(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -379,11 +399,10 @@ class VerifyCaptureTests(unittest.TestCase):
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
             readback_path = root / run_meta["upload_readback"]["path"]
             readback_path.write_bytes(b"different ROM image")
-            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
-                              return_value=run_meta["tick_preregistration"]):
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
                 with self.assertRaises(verifier.VerifyError):
                     verifier.evidence_class_from_run_meta(
-                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {})
 
     def test_rejects_run_meta_bound_to_a_different_build_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -391,11 +410,10 @@ class VerifyCaptureTests(unittest.TestCase):
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
             run_meta["build_receipt_sha256"] = "0" * 64
             run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
-            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
-                              return_value=run_meta["tick_preregistration"]):
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
                 with self.assertRaises(verifier.VerifyError):
                     verifier.evidence_class_from_run_meta(
-                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
+                        run_meta, run_meta_path, capture, receipt_path, receipt, {})
 
     def test_saved_prediction_must_match_the_prediction_being_scored(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -444,15 +462,16 @@ class VerifyCaptureTests(unittest.TestCase):
                         receipt, receipt_path, case_list, prediction)
             validate.assert_called_once_with(receipt, receipt_path)
 
-    def test_run_meta_tick_summary_must_equal_revalidated_chain(self) -> None:
+    def test_old_tick_metadata_is_ignored_for_physical_classification(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             receipt, run_meta, run_meta_path, capture, receipt_path = self._physical_run_fixture(root)
-            with patch.object(verifier, "_revalidate_saved_tick_preregistration",
-                              return_value={"execution_receipt_sha256": "actual"}):
-                with self.assertRaisesRegex(verifier.VerifyError, "differs from the revalidated"):
-                    verifier.evidence_class_from_run_meta(
-                        run_meta, run_meta_path, capture, receipt_path, receipt, {}, {})
+            run_meta["tick_preregistration"] = {"stale": True}
+            run_meta_path.write_text(json.dumps(run_meta, sort_keys=True), encoding="utf-8")
+            with patch.object(verifier.physical_runner, "PRIVATE_ROOT", root):
+                result = verifier.evidence_class_from_run_meta(
+                    run_meta, run_meta_path, capture, receipt_path, receipt, {})
+            self.assertEqual(result, "MEASURED-PHYS")
 
 
 if __name__ == "__main__":

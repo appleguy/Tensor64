@@ -3,7 +3,7 @@
 
 The verifier checks build provenance, exact case order, raw Count arithmetic,
 checksums, DMA status, memory map, VI blanking, and read-only register invariance.
-Prediction misses remain valid measurements and are reported separately.
+Prediction comparison is optional and never determines physical evidence class.
 """
 
 from __future__ import annotations
@@ -217,10 +217,19 @@ def _check_artifact(run_dir: Path, record: dict, path_key: str, sha_key: str,
     return path
 
 
+def _require_private_path(path: Path, label: str) -> Path:
+    resolved = path.expanduser().resolve()
+    private_root = physical_runner.PRIVATE_ROOT.expanduser().resolve()
+    try:
+        resolved.relative_to(private_root)
+    except ValueError as exc:
+        raise VerifyError(f"{label} must remain under Tensor64-Private") from exc
+    return resolved
+
+
 def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | None,
                                  capture_path: Path | None, receipt_path: Path | None,
-                                 receipt: dict, case_list: dict,
-                                 prediction: dict) -> str:
+                                 receipt: dict, case_list: dict) -> str:
     """Derive physical evidence only from the runner's complete, hash-bound record."""
     if run_meta is None:
         if run_meta_path is not None:
@@ -230,6 +239,12 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
         raise VerifyError("run metadata must be a JSON object")
     if run_meta_path is None or capture_path is None or receipt_path is None:
         raise VerifyError("physical classification requires run metadata, capture, and build receipt paths")
+    run_meta_path = _require_private_path(run_meta_path, "run metadata")
+    capture_path = _require_private_path(capture_path, "capture log")
+    receipt_path = _require_private_path(receipt_path, "build receipt")
+    if (receipt.get("schema") != "t64_rdram_stock_build_receipt_v1" or
+            receipt.get("dirty_sources") is not False):
+        raise VerifyError("physical classification requires the clean stock build receipt")
     if run_meta.get("schema") != RUN_META_SCHEMA:
         raise VerifyError("unsupported physical-run metadata schema")
     try:
@@ -249,12 +264,6 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
             any(ch not in "0123456789abcdef" for ch in candidate_commit) or
             run_meta.get("candidate_source_commit") != candidate_commit):
         raise VerifyError("run metadata candidate source commit differs from the build receipt")
-    tick = run_meta.get("tick_preregistration")
-    if not isinstance(tick, dict):
-        raise VerifyError("run metadata has no validated Tick preregistration")
-    validated_tick = _revalidate_saved_tick_preregistration(receipt, receipt_path, case_list, prediction)
-    if tick != validated_tick:
-        raise VerifyError("run metadata Tick preregistration differs from the revalidated receipt/evidence chain")
     repo_commit = run_meta.get("repo_commit")
     if (not isinstance(repo_commit, str) or len(repo_commit) != 40 or
             any(ch not in "0123456789abcdef" for ch in repo_commit)):
@@ -275,6 +284,7 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
     if (not rom_path.is_absolute() or not receipt_rom_path.is_absolute() or
             rom_path.resolve() != receipt_rom_path.resolve()):
         raise VerifyError("run metadata ROM path differs from the build receipt")
+    receipt_rom_path = _require_private_path(receipt_rom_path, "stock ROM")
     if (run_meta.get("rom_sha256") != receipt.get("rom_sha256") or
             int(run_meta.get("rom_bytes", -1)) != int(receipt.get("rom_bytes", -2))):
         raise VerifyError("run metadata final ROM hash/size differs from the build receipt")
@@ -311,11 +321,12 @@ def evidence_class_from_run_meta(run_meta: dict | None, run_meta_path: Path | No
     return "MEASURED-PHYS"
 
 
-def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
+def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict | None = None, *,
            run_meta: dict | None = None, run_meta_path: Path | None = None,
-           capture_path: Path | None = None, receipt_path: Path | None = None) -> dict:
+           capture_path: Path | None = None, receipt_path: Path | None = None,
+           prediction_error: str | None = None) -> dict:
     evidence_class = evidence_class_from_run_meta(
-        run_meta, run_meta_path, capture_path, receipt_path, receipt, case_list, prediction)
+        run_meta, run_meta_path, capture_path, receipt_path, receipt, case_list)
     reps = int(case_list["reps"])
     cases = case_list["cases"]
     slices = case_list["slices"]
@@ -377,9 +388,6 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
     if receipt.get("case_list_sha256") != hashlib.sha256(
             json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest():
         raise VerifyError("receipt case-list digest mismatch")
-    if receipt.get("prediction_sha256") != prediction.get("sha256"):
-        raise VerifyError("receipt prediction digest mismatch")
-
     map_records = [fields(rest) for kind, rest, _ in records if kind == "MAP"]
     for i, (entry, actual) in enumerate(zip(slices, map_records, strict=True)):
         if (int(actual["slice"]) != i or int(actual["base"], 16) != entry["base"] or
@@ -551,57 +559,111 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
             "nominal_MBps_uncalibrated": case["bytes"] * COUNT_HZ / raw_median / 1_000_000,
         }
 
-    prediction_checks = []
-    values_by_family: dict[str, list[float]] = {}
-    case_predictions = prediction.get("case_predictions")
-    if case_predictions is not None:
-        names = [case["name"] for case in cases]
-        if not isinstance(case_predictions, dict) or set(case_predictions) != set(names):
-            raise VerifyError("Tick case_predictions do not exactly match the build case list")
-        for case in cases:
-            row = case_predictions[case["name"]]
-            if not isinstance(row, dict):
-                raise VerifyError(f"{case['name']}: Tick prediction must be an object")
-            if (row.get("family") != case["family"] or row.get("slice") != case["slice"] or
-                    row.get("metric") != PREDICTION_METRICS.get(case["family"])):
-                raise VerifyError(f"{case['name']}: Tick prediction family, slice, or metric mismatch")
-            bounds = [row.get("low"), row.get("median"), row.get("high")]
-            if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-                    for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2] or
-                    (bounds[2] - bounds[0]) / bounds[1] > MAX_PREDICTION_RELATIVE_WIDTH):
-                raise VerifyError(f"{case['name']}: invalid or excessively wide Tick prediction bounds")
-        if prediction.get("case_list_sha256") != receipt.get("case_list_sha256"):
-            raise VerifyError("Tick case_predictions are not bound to the receipt case list")
-        contracts = case_predictions
-    else:
-        contracts = {c["family"]: c for c in prediction["case_contract"]}
-    for case in cases:
-        family = case["family"]
-        if family == "loop_control" and case_predictions is None:
-            continue
-        raw = parse_series(cases_seen[case["name"]]["ticks"], reps, f"{case['name']} ticks")
-        value = prediction_metric(case, raw, loop_ticks_per_op)
-        contract = contracts[case["name"]] if case_predictions is not None else contracts[family]
-        if family == "pi_to_rdram" and not pi_in_domain:
-            outcome = "out_of_domain"
-        else:
-            outcome = "in_bounds" if contract["low"] <= value <= contract["high"] else "outside_frozen_band"
-        prediction_checks.append({"case": case["name"], "family": family, "metric": contract["metric"],
-                                  "observed": value, "low": contract["low"], "high": contract["high"],
-                                  "outcome": outcome,
-                                  **({"predicted_median": contract["median"]} if case_predictions is not None else {})})
-        ratio_bounds = prediction.get("cross_slice_ratio_bounds")
-        if (isinstance(ratio_bounds, dict) and family in ratio_bounds.get("families", []) and
-                (family != "pi_to_rdram" or pi_in_domain)):
-            values_by_family.setdefault(family, []).append(value)
-    cross_slice = {}
-    ratio_bounds = prediction.get("cross_slice_ratio_bounds")
-    if isinstance(ratio_bounds, dict):
-        for family, values in values_by_family.items():
-            ratio = max(values) / min(values) if min(values) > 0 else None
-            cross_slice[family] = {"max_over_min": ratio, "low": ratio_bounds["low"], "high": ratio_bounds["high"],
-                                   "outcome": "not_computable" if ratio is None else
-                                   ("in_bounds" if ratio_bounds["low"] <= ratio <= ratio_bounds["high"] else "outside_frozen_band")}
+    prediction_comparison: dict = {"status": "not_requested", "checks": [], "cross_slice_checks": {}}
+    if prediction_error is not None:
+        prediction_comparison = {"status": "invalid", "error": prediction_error, "checks": [],
+                                 "cross_slice_checks": {}}
+    elif prediction is not None:
+        try:
+            if not isinstance(prediction, dict):
+                raise VerifyError("prediction must be a JSON object")
+            prediction_sha = prediction.get("sha256")
+            if (not isinstance(prediction_sha, str) or
+                    receipt.get("prediction_sha256") != prediction_sha):
+                raise VerifyError("optional prediction digest does not match the build receipt")
+            prediction_class = prediction.get("prediction_class")
+            case_predictions = prediction.get("case_predictions")
+            if prediction_class == STOCK_TICK_CLASS:
+                if (not isinstance(prediction.get("sim_tick"), dict) or
+                        prediction["sim_tick"].get("status") != STOCK_TICK_STATUS):
+                    raise VerifyError("SIM-TICK comparison is not marked frozen")
+                if receipt_path is not None:
+                    _revalidate_saved_tick_preregistration(receipt, receipt_path, case_list, prediction)
+                elif run_meta is not None:
+                    raise VerifyError("physical SIM-TICK comparison needs the build receipt path")
+                names = [case["name"] for case in cases]
+                if not isinstance(case_predictions, dict) or set(case_predictions) != set(names):
+                    raise VerifyError("Tick case_predictions do not exactly match the build case list")
+                contracts = case_predictions
+                for case in cases:
+                    row = contracts[case["name"]]
+                    if not isinstance(row, dict):
+                        raise VerifyError(f"{case['name']}: Tick prediction must be an object")
+                    if (row.get("family") != case["family"] or row.get("slice") != case["slice"] or
+                            row.get("metric") != PREDICTION_METRICS.get(case["family"])):
+                        raise VerifyError(f"{case['name']}: Tick prediction family, slice, or metric mismatch")
+                    bounds = [row.get("low"), row.get("median"), row.get("high")]
+                    if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+                            for value in bounds) or bounds[0] <= 0 or not bounds[0] <= bounds[1] <= bounds[2] or
+                            (bounds[2] - bounds[0]) / bounds[1] > MAX_PREDICTION_RELATIVE_WIDTH):
+                        raise VerifyError(f"{case['name']}: invalid or excessively wide Tick prediction bounds")
+                if prediction.get("case_list_sha256") != receipt.get("case_list_sha256"):
+                    raise VerifyError("Tick case_predictions are not bound to the receipt case list")
+            elif prediction_class == "ANALYTIC_COUNT_TICK_BOUNDS":
+                sim_tick = prediction.get("sim_tick")
+                if not isinstance(sim_tick, dict) or sim_tick.get("status") != "not_applicable":
+                    raise VerifyError("analytic Count bands must state that SIM-TICK is not applicable")
+                rows = prediction.get("case_contract")
+                if not isinstance(rows, list):
+                    raise VerifyError("analytic Count comparison has no case_contract list")
+                contracts = {row.get("family"): row for row in rows if isinstance(row, dict)}
+                expected_families = {case["family"] for case in cases if case["family"] != "loop_control"}
+                if set(contracts) != expected_families or len(contracts) != len(rows):
+                    raise VerifyError("analytic Count contract does not exactly cover probe case families")
+                for family, row in contracts.items():
+                    bounds = [row.get("low"), row.get("high")]
+                    if (row.get("metric") is None or
+                            any(isinstance(value, bool) or not isinstance(value, (int, float)) or
+                                not math.isfinite(value) or value <= 0 for value in bounds) or
+                            bounds[0] > bounds[1]):
+                        raise VerifyError(f"{family}: invalid analytic Count comparison bounds")
+            else:
+                raise VerifyError("unsupported optional prediction class")
+
+            prediction_checks = []
+            values_by_family: dict[str, list[float]] = {}
+            for case in cases:
+                family = case["family"]
+                if family == "loop_control" and case_predictions is None:
+                    continue
+                raw = parse_series(cases_seen[case["name"]]["ticks"], reps, f"{case['name']} ticks")
+                value = prediction_metric(case, raw, loop_ticks_per_op)
+                contract = contracts[case["name"]] if case_predictions is not None else contracts[family]
+                if family == "pi_to_rdram" and not pi_in_domain:
+                    outcome = "out_of_domain"
+                else:
+                    outcome = "in_bounds" if contract["low"] <= value <= contract["high"] else "outside_frozen_band"
+                prediction_checks.append({"case": case["name"], "family": family, "metric": contract["metric"],
+                                          "observed": value, "low": contract["low"], "high": contract["high"],
+                                          "outcome": outcome,
+                                          **({"predicted_median": contract["median"]} if case_predictions is not None else {})})
+                ratio_bounds = prediction.get("cross_slice_ratio_bounds")
+                if (isinstance(ratio_bounds, dict) and family in ratio_bounds.get("families", []) and
+                        (family != "pi_to_rdram" or pi_in_domain)):
+                    values_by_family.setdefault(family, []).append(value)
+            cross_slice = {}
+            ratio_bounds = prediction.get("cross_slice_ratio_bounds")
+            if isinstance(ratio_bounds, dict):
+                low, high = ratio_bounds.get("low"), ratio_bounds.get("high")
+                if (any(isinstance(value, bool) or not isinstance(value, (int, float)) or
+                        not math.isfinite(value) for value in (low, high)) or low <= 0 or low > high):
+                    raise VerifyError("invalid optional cross-slice comparison bounds")
+                for family, values in values_by_family.items():
+                    ratio = max(values) / min(values) if min(values) > 0 else None
+                    cross_slice[family] = {"max_over_min": ratio, "low": low, "high": high,
+                                           "outcome": "not_computable" if ratio is None else
+                                           ("in_bounds" if low <= ratio <= high else "outside_frozen_band")}
+            prediction_comparison = {
+                "status": "scored", "kind": prediction_class, "sha256": prediction_sha,
+                "checks": prediction_checks, "cross_slice_checks": cross_slice,
+            }
+        except (VerifyError, KeyError, TypeError, ValueError) as exc:
+            prediction_comparison = {
+                "status": "invalid", "kind": prediction.get("prediction_class")
+                if isinstance(prediction, dict) else None,
+                "sha256": prediction.get("sha256") if isinstance(prediction, dict) else None,
+                "error": str(exc), "checks": [], "cross_slice_checks": {},
+            }
 
     done = fields(next(rest for kind, rest, _ in records if kind == "DONE"))
     if done.get("status") != "passed" or int(done.get("cases", "-1")) != len(cases):
@@ -622,16 +684,13 @@ def verify(log_text: str, receipt: dict, case_list: dict, prediction: dict, *,
         "build_id": build_id,
         "rom_sha256": receipt["rom_sha256"],
         "case_list_sha256": receipt["case_list_sha256"],
-        "prediction_sha256": receipt["prediction_sha256"],
         "meta": meta,
         "slice_map": map_records,
         "rdram_registers": [fields(rest) for kind, rest, _ in records if kind == "REG"],
         "ri_registers": list(ri.values()),
         "pi_dom1_boot": {key: dom1["boot"][key] for key in ("lat", "pwd", "pgs", "rls")},
-        "pi_prediction_domain": "in_domain" if pi_in_domain else "out_of_domain",
-        "sim_tick": prediction["sim_tick"],
-        "prediction_checks": prediction_checks,
-        "cross_slice_prediction_checks": cross_slice,
+        "pi_comparison_domain": "in_domain" if pi_in_domain else "out_of_domain",
+        "prediction_comparison": prediction_comparison,
         "cases": summary_cases,
         "capture_crc32": f"{computed_crc:08x}",
         "count_hz_calibration": "nominal only; raw CP0 Count is authoritative",
@@ -642,47 +701,68 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--capture", required=True, type=Path)
     ap.add_argument("--build-dir", required=True, type=Path)
-    ap.add_argument("--prediction", required=True, type=Path)
+    ap.add_argument("--prediction", type=Path,
+                    help="optional prediction comparison; it does not gate physical evidence")
     ap.add_argument("--output", required=True, type=Path)
     ap.add_argument("--run-meta", type=Path,
                     help="runner run_meta.json; required to derive MEASURED-PHYS")
     args = ap.parse_args()
     try:
-        receipt = json.loads((args.build_dir / "build_receipt.json").read_text(encoding="utf-8"))
-        case_list = json.loads((args.build_dir / "case_list.json").read_text(encoding="utf-8"))
-        prediction_doc = json.loads(args.prediction.read_text(encoding="utf-8"))
-        prediction_doc["sha256"] = sha256(args.prediction)
+        build_dir = _require_private_path(args.build_dir, "build directory")
+        capture_path = _require_private_path(args.capture, "capture log")
+        output_path = _require_private_path(args.output, "verification summary")
+        receipt_path = build_dir / "build_receipt.json"
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        case_list = json.loads((build_dir / "case_list.json").read_text(encoding="utf-8"))
+        prediction_doc = None
+        prediction_error = None
+        if args.prediction is not None:
+            try:
+                prediction_path = args.prediction.expanduser().resolve()
+                recorded_prediction_path = Path(str(receipt.get("prediction_path", ""))).expanduser()
+                if not recorded_prediction_path.is_absolute():
+                    recorded_prediction_path = ROOT / recorded_prediction_path
+                if prediction_path != recorded_prediction_path.resolve():
+                    raise VerifyError("optional prediction path differs from the build receipt")
+                prediction_doc = json.loads(prediction_path.read_text(encoding="utf-8"))
+                if not isinstance(prediction_doc, dict):
+                    raise VerifyError("optional prediction must be a JSON object")
+                prediction_doc["sha256"] = sha256(prediction_path)
+                if receipt.get("prediction_sha256") != prediction_doc["sha256"]:
+                    raise VerifyError("optional prediction digest does not match the build receipt")
+            except (OSError, json.JSONDecodeError, VerifyError, TypeError, ValueError) as exc:
+                prediction_doc = None
+                prediction_error = str(exc)
         if receipt.get("schema") != "t64_rdram_stock_build_receipt_v1":
             raise VerifyError("unsupported build receipt schema")
-        if receipt.get("dirty_sources"):
+        if receipt.get("dirty_sources") is not False:
             raise VerifyError("physical capture verification requires a clean committed build")
         rom_path = Path(receipt["rom"])
         if not rom_path.is_absolute():
-            rom_path = args.build_dir / rom_path
+            rom_path = build_dir / rom_path
+        rom_path = _require_private_path(rom_path, "stock ROM")
         if (not rom_path.is_file() or sha256(rom_path) != receipt.get("rom_sha256") or
                 rom_path.stat().st_size != int(receipt.get("rom_bytes", -1))):
             raise VerifyError("build receipt ROM path/hash does not verify")
-        pi_path = args.build_dir / "stock_pi.bin"
+        pi_path = build_dir / "stock_pi.bin"
         if (not pi_path.is_file() or sha256(pi_path) != receipt.get("pi_asset_sha256") or
                 pi_path.read_bytes() != payload(PI_ASSET_BYTES)):
             raise VerifyError("build receipt PI payload path/hash/content does not verify")
         if receipt.get("case_list_sha256") != hashlib.sha256(
                 json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest():
             raise VerifyError("build receipt does not match case_list.json")
-        if receipt.get("prediction_sha256") != prediction_doc["sha256"]:
-            raise VerifyError("build receipt does not match frozen prediction file")
         run_meta = (json.loads(args.run_meta.read_text(encoding="utf-8"))
                     if args.run_meta else None)
-        result = verify(args.capture.read_text(encoding="utf-8", errors="replace"), receipt, case_list,
+        result = verify(capture_path.read_text(encoding="utf-8", errors="replace"), receipt, case_list,
                         prediction_doc, run_meta=run_meta, run_meta_path=args.run_meta,
-                        capture_path=args.capture,
-                        receipt_path=args.build_dir / "build_receipt.json")
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                        capture_path=capture_path, receipt_path=receipt_path,
+                        prediction_error=prediction_error)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(json.dumps({"status": "verified", "evidence_class": result["evidence_class"],
                           "case_count": len(result["cases"]), "capture_crc32": result["capture_crc32"],
-                          "pi_prediction_domain": result["pi_prediction_domain"],
-                          "summary": str(args.output)}, indent=2))
+                          "prediction_comparison": result["prediction_comparison"]["status"],
+                          "summary": str(output_path)}, indent=2))
         return 0
     except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         print(f"verification failed: {exc}", file=sys.stderr)
