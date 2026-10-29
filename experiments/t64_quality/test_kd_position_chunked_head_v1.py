@@ -29,7 +29,7 @@ def _fixture(seed: int):
 def _diff(reference: torch.Tensor, candidate: torch.Tensor):
     delta = (reference - candidate).abs()
     relative = delta / reference.abs().clamp_min(torch.finfo(reference.dtype).tiny)
-    return float(delta.max()), float(relative.max()), torch.equal(reference, candidate)
+    return float(delta.max().detach()), float(relative.max().detach()), torch.equal(reference, candidate)
 
 
 def _compare_grads(reference: T64CSHybrid, candidate: T64CSHybrid):
@@ -65,7 +65,7 @@ def _one_loss(model: T64CSHybrid, x, y, topi, q, tail, valid, lam: float, chunke
     return mixed, nll, kd, coverage, aux
 
 
-def _run_case(head: str, qat: bool):
+def _run_case(head: str, qat: bool, lam: float):
     cfg = T64CSConfig(
         vocab_size=128, d_model=64, n_heads=4, n_kv_heads=2, head_dim=16,
         max_seq_len=16, n_physical_layers=1, loops=2, shared_ffn_hidden=64,
@@ -76,8 +76,6 @@ def _run_case(head: str, qat: bool):
     chunked = copy.deepcopy(baseline)
     baseline.enable_qat(qat)
     chunked.enable_qat(qat)
-    lam = 0.37
-
     x, y, topi, q, tail, valid = _fixture(1001)
     base_loss, base_nll, base_kd, base_cov, base_aux = _one_loss(
         baseline, x, y, topi, q, tail, valid, lam, False)
@@ -114,6 +112,7 @@ def _run_case(head: str, qat: bool):
     return {
         "head": head,
         "qat": qat,
+        "lambda": lam,
         "single_microbatch": {
             "loss_max_abs": loss_diff[0], "loss_max_rel": loss_diff[1], "loss_exact": loss_diff[2],
             "loss_with_aux_max_abs": total_diff[0], "loss_with_aux_max_rel": total_diff[1],
@@ -132,7 +131,8 @@ def _run_case(head: str, qat: bool):
 
 def main():
     torch.set_num_threads(4)
-    reports = [_run_case(head, qat) for head in ("tied", "factorized") for qat in (False, True)]
+    reports = [_run_case(head, qat, lam)
+               for head in ("tied", "factorized") for qat in (False, True) for lam in (0.0, 0.37)]
     print(json.dumps({"torch": torch.__version__, "threads": torch.get_num_threads(), "cases": reports}, sort_keys=True))
     failures = []
     for case in reports:
