@@ -43,10 +43,40 @@ python3 benchmarks/n64/rsp_multipos_i4_probe/replay_q6_dmem.py \
   --capture <capture.log>
 ```
 
-This verifier does not authenticate physical acquisition for this diagnostic
-ROM. Do not relabel a physical capture as HOST, EMU, or SIM to pass it through;
-the exporter rejects `PHYS`, and the replay tool rejects PHYS because no
-separate acquisition-verifier receipt is implemented. A manifest label alone
-cannot elevate HOST, EMU, or SIM evidence to PHYS. Generated fixture success is
-HOST-only and is not captured execution evidence. No physical capture is
-included by this implementation.
+For a single bounded SC64 capture, use the marker-bound runner with a new
+external evidence directory (the runner shares the normal SC64 lock and always
+attempts the pinned stock park upload during teardown):
+
+```sh
+python3 benchmarks/n64/rsp_multipos_i4_probe/run_q6_dmem_physical.py \
+  --execute --output /Volumes/NVM/Tensor64-Private/working/physical-sc64/q6-dmem-<unique-id>
+```
+
+The runner is one-shot and does not retry. It records `run.json` and the raw
+debug stream. Validate the physical receipt, then export and replay it:
+
+```sh
+python3 benchmarks/n64/rsp_multipos_i4_probe/verify_q6_dmem_physical.py \
+  --run-json <evidence>/run.json --capture <evidence>/capture.raw \
+  --rom benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_value_trace.z64 \
+  --input-manifest benchmarks/n64/rsp_multipos_i4_probe/q6_dmem_input_manifest.json \
+  --output <evidence>/physical-verification.json
+python3 benchmarks/n64/rsp_multipos_i4_probe/export_q6_dmem_capture.py \
+  <evidence>/capture.raw --run-json <evidence>/run.json \
+  --input-manifest benchmarks/n64/rsp_multipos_i4_probe/q6_dmem_input_manifest.json \
+  --rom benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_value_trace.z64 \
+  --output <evidence>/export --evidence-class PHYS
+python3 benchmarks/n64/rsp_multipos_i4_probe/replay_q6_dmem.py \
+  <evidence>/export/manifest.json --physical-run-json <evidence>/run.json \
+  --input-manifest benchmarks/n64/rsp_multipos_i4_probe/q6_dmem_input_manifest.json \
+  --rom benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_value_trace.z64 \
+  --capture <evidence>/capture.raw
+```
+
+PHYS replay recomputes the acquisition verification from the raw stream and
+SC64 run receipt. It requires one matching session marker, successful upload,
+exact capture and ROM/input hashes, a full ordered DMEM matrix, the guest
+`DONE` marker, and successful stock park upload at teardown. The installed
+SC64 deployer has no ROM readback command, so the receipt records that limit;
+the captured guest `START` binds the compiled input manifest. PHYS evidence is
+a correctness diagnostic only and makes no timing or throughput claim.

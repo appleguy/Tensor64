@@ -20,9 +20,9 @@ from replay_q6_dmem import (Q6_DIAGNOSTIC_ROM_SHA256, Q6_INPUT_MANIFEST_SHA256,
 
 
 def export(capture: Path, input_manifest_path: Path, rom_path: Path,
-           output_dir: Path, evidence_class: str) -> dict:
-    if evidence_class not in {"HOST", "EMU", "SIM"}:
-        raise ReplayError("export supports HOST, EMU, or SIM only; PHYS needs a verified acquisition receipt")
+           output_dir: Path, evidence_class: str, run_json_path: Path | None = None) -> dict:
+    if evidence_class not in {"HOST", "EMU", "SIM", "PHYS"}:
+        raise ReplayError("unsupported evidence class")
     capture_bytes = capture.read_bytes()
     input_bytes = input_manifest_path.read_bytes()
     rom_bytes = rom_path.read_bytes()
@@ -40,6 +40,12 @@ def export(capture: Path, input_manifest_path: Path, rom_path: Path,
     if rom_hash != Q6_DIAGNOSTIC_ROM_SHA256:
         raise ReplayError("supplied ROM is not the pinned Q6 diagnostic ROM")
     snapshots = _decode_capture(capture_bytes, expected_keys, input_hash)
+    physical_report = None
+    if evidence_class == "PHYS":
+        if run_json_path is None:
+            raise ReplayError("PHYS export requires the SC64 run.json receipt")
+        from verify_q6_dmem_physical import verify
+        physical_report = verify(run_json_path, capture, rom_path, input_manifest_path)
     if output_dir.exists():
         raise ReplayError(f"refusing to overwrite existing evidence directory: {output_dir}")
 
@@ -54,12 +60,23 @@ def export(capture: Path, input_manifest_path: Path, rom_path: Path,
         (snapshot_dir / name).write_bytes(data)
         rows.append({"m": m, "schedule": schedule, "trial": trial, "fixture": fixture,
                      "group": group, "file": f"snapshots/{name}", "sha256": sha256(data)})
-    kind = {"HOST": "host_capture", "EMU": "emulator", "SIM": "simulator"}[evidence_class]
+    kind = {"HOST": "host_capture", "EMU": "emulator", "SIM": "simulator",
+            "PHYS": "sc64_usb_debug_capture"}[evidence_class]
+    acquisition = {"kind": kind, "capture_sha256": sha256(capture_bytes),
+                   "capture_size_bytes": len(capture_bytes)}
+    if physical_report is not None:
+        report_path = output_dir / "physical_verification.json"
+        report_path.write_text(json.dumps(physical_report, indent=2, sort_keys=True) + "\n",
+                                encoding="utf-8")
+        acquisition.update({"verified_by": "verify_q6_dmem_physical.py",
+                            "verification_report": report_path.name,
+                            "verification_report_sha256": sha256(report_path.read_bytes()),
+                            "run_json": str(run_json_path.resolve()),
+                            "run_json_sha256": sha256(run_json_path.read_bytes())})
     manifest = {
         "schema": "tensor64.q6-dmem-capture.v1",
         "evidence_class": evidence_class,
-        "acquisition": {"kind": kind, "capture_sha256": sha256(capture_bytes),
-                        "capture_size_bytes": len(capture_bytes)},
+        "acquisition": acquisition,
         "input_manifest_sha256": input_hash,
         "rom_sha256": rom_hash,
         "snapshot_bytes": STATE_BYTES,
@@ -76,10 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input-manifest", type=Path, required=True)
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--evidence-class", choices=("HOST", "EMU", "SIM"), required=True)
+    parser.add_argument("--evidence-class", choices=("HOST", "EMU", "SIM", "PHYS"), required=True)
+    parser.add_argument("--run-json", type=Path,
+                        help="required only for PHYS acquisition receipts")
     args = parser.parse_args(argv)
     try:
-        result = export(args.capture, args.input_manifest, args.rom, args.output, args.evidence_class)
+        result = export(args.capture, args.input_manifest, args.rom, args.output,
+                        args.evidence_class, args.run_json)
     except (OSError, UnicodeError, ReplayError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

@@ -250,7 +250,7 @@ def _decode_capture(capture: bytes, expected_keys: list[tuple[int, str, int, int
 
 
 def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
-           capture_path: Path) -> dict[str, Any]:
+           capture_path: Path, physical_run_json_path: Path | None = None) -> dict[str, Any]:
     raw_manifest = manifest_path.read_bytes()
     try:
         manifest = json.loads(raw_manifest)
@@ -283,13 +283,29 @@ def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
             acquisition.get("capture_size_bytes") != len(capture_bytes)):
         raise ReplayError("raw acquisition capture does not match its recorded SHA-256/size")
     if evidence == "PHYS":
-        # A user-editable manifest label is never physical provenance. The physical
-        # acquisition verifier must issue a receipt before a PHYS replay is admitted.
         if (not isinstance(acquisition, dict) or
-                acquisition.get("verified_by") != "verify_q6_capture.py" or
-                acquisition.get("verification_report_sha256") is None):
-            raise ReplayError("PHYS requires a separately verified physical-acquisition receipt")
-        raise ReplayError("Q6 DMEM trace captures are not covered by the current PHYS verifier contract")
+                acquisition.get("verified_by") != "verify_q6_dmem_physical.py" or
+                physical_run_json_path is None):
+            raise ReplayError("PHYS requires the Q6 DMEM verifier receipt and SC64 run.json")
+        report_rel = acquisition.get("verification_report")
+        if not isinstance(report_rel, str):
+            raise ReplayError("PHYS verification report path is missing")
+        report_path = (manifest_path.parent / report_rel).resolve()
+        if not report_path.is_relative_to(manifest_path.parent.resolve()):
+            raise ReplayError("PHYS verification report escapes manifest directory")
+        try:
+            report_bytes = report_path.read_bytes()
+            recorded_report = json.loads(report_bytes)
+            from verify_q6_dmem_physical import verify as verify_physical
+            verified_report = verify_physical(physical_run_json_path, capture_path,
+                                              rom_path, input_manifest_path)
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ReplayError(f"PHYS acquisition receipt did not verify: {exc}") from exc
+        if (sha256(report_bytes) != acquisition.get("verification_report_sha256") or
+                recorded_report != verified_report or
+                sha256(physical_run_json_path.read_bytes()) != acquisition.get("run_json_sha256") or
+                str(physical_run_json_path.resolve()) != acquisition.get("run_json")):
+            raise ReplayError("PHYS verifier report or SC64 run.json binding mismatch")
     if evidence in {"EMU", "SIM"} and (not isinstance(acquisition, dict) or
                                         acquisition.get("kind") not in {"emulator", "simulator"}):
         raise ReplayError(f"{evidence} requires an explicit matching acquisition record")
@@ -405,9 +421,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input-manifest", type=Path, required=True)
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--capture", type=Path, required=True)
+    parser.add_argument("--physical-run-json", type=Path,
+                        help="required when replaying PHYS evidence")
     args = parser.parse_args(argv)
     try:
-        report = replay(args.manifest, args.input_manifest, args.rom, args.capture)
+        report = replay(args.manifest, args.input_manifest, args.rom, args.capture,
+                        args.physical_run_json)
     except (OSError, ReplayError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
