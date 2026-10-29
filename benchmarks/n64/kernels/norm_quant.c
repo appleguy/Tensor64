@@ -2,6 +2,15 @@
 #include <math.h>
 #include <string.h>
 
+int32_t t64_rne_f32_to_i32(float value) {
+    float lower = floorf(value);
+    float fraction = value - lower;
+    int32_t base = (int32_t)lower;
+    if (fraction < 0.5f) return base;
+    if (fraction > 0.5f) return base + 1;
+    return base % 2 == 0 ? base : base + 1;
+}
+
 void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out) {
     float s = 0.0f;
     for (unsigned i = 0; i < d; i++) {
@@ -21,35 +30,33 @@ void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out) {
 }
 
 bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {
+    if (x == NULL || q == NULL || q->act == NULL || q->sums == NULL || cols == 0)
+        return false;
     float amax = 1e-8f;
     for (unsigned c = 0; c < cols; c++) {
         if (!isfinite(x[c])) return false;
         float a = fabsf(x[c]);
         if (a > amax) amax = a;
     }
-    q->scale = amax / 8191.0f;
+    volatile float scale = amax / 8191.0f;
+    q->scale = scale;
     q->cols = cols;
-    float inv = 1.0f / q->scale;
+    volatile float inverse = 1.0f / q->scale;
+    float inv = inverse;
     unsigned num_groups = (cols + 63) / 64;
     for (unsigned g = 0; g < num_groups; g++) {
         int32_t sum = 0;
-        const float *xg = x + g * 64;
         int16_t *ag = q->act + g * 64;
-        for (unsigned j = 0; j < (g * 64 + 64 <= cols ? 64u : cols - g * 64); j += 4) {
-            long a0 = lrintf(xg[j + 0] * inv);
-            long a1 = lrintf(xg[j + 1] * inv);
-            long a2 = lrintf(xg[j + 2] * inv);
-            long a3 = lrintf(xg[j + 3] * inv);
-            if (a0 > 8191) a0 = 8191; else if (a0 < -8191) a0 = -8191;
-            if (a1 > 8191) a1 = 8191; else if (a1 < -8191) a1 = -8191;
-            if (a2 > 8191) a2 = 8191; else if (a2 < -8191) a2 = -8191;
-            if (a3 > 8191) a3 = 8191; else if (a3 < -8191) a3 = -8191;
-            ag[j + 0] = (int16_t)a0;
-            ag[j + 1] = (int16_t)a1;
-            ag[j + 2] = (int16_t)a2;
-            ag[j + 3] = (int16_t)a3;
-            sum += (int32_t)(a0 + a1 + a2 + a3);
+        unsigned width = cols - g * 64 < 64 ? cols - g * 64 : 64;
+        for (unsigned j = 0; j < width; j++) {
+            volatile float product = x[g * 64 + j] * inv;
+            int32_t quantized = t64_rne_f32_to_i32(product);
+            if (quantized > 8191) quantized = 8191;
+            else if (quantized < -8191) quantized = -8191;
+            ag[j] = (int16_t)quantized;
+            sum += quantized;
         }
+        for (unsigned j = width; j < 64; j++) ag[j] = 0;
         q->sums[g] = sum;
     }
     return true;

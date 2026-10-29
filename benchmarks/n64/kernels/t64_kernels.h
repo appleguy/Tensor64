@@ -5,7 +5,8 @@
  * Unified C API for accelerated and host-reference inference primitives.
  *
  * All kernels strictly follow the bit-exact numerical contract of Tensor64 L30:
- * - Integer INT4 GEMV with Q0.15 tile scales and signed 32-bit Q6 accumulation.
+ * - Integer INT4 GEMV with Q0.15 tile scales, floor-per-group Q6 math,
+ *   int64 totals and checked signed 32-bit results.
  * - Dynamic INT16 activation quantization (+-8191 peak, per-group sums).
  * - Fused RMSNorm + activation quantization.
  * - Deterministic SwiGLU activation with exact exp approximation.
@@ -46,12 +47,24 @@ typedef struct {
     unsigned cols;
 } t64_quant;
 
+/* Checked v1 numerical operations use a status separate from their outputs.
+ * T64_STATUS_OVERFLOW never authorizes consuming a partial score array. */
+typedef enum {
+    T64_STATUS_OK = 0,
+    T64_STATUS_ARGUMENT,
+    T64_STATUS_NONFINITE,
+    T64_STATUS_RANGE,
+    T64_STATUS_OVERFLOW,
+    T64_STATUS_ALLOCATION
+} t64_status;
+
 /* -------------------------------------------------------------------------
  * Kernel 1: INT4 GEMV with fused Q0.15 scale epilogue
  * ------------------------------------------------------------------------- */
 
 /* Compute integer Q6 partials: out_q6[r] = sum_g floor( (dot(W_rg, act_g) * Scale_rg) / 512 ) */
 bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
+t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
 
 /* Fused GEMV + scale epilogue directly yielding float32 outputs:
  * out_f32[r] = out_q6[r] * (q->scale / 64.0f) */
@@ -87,6 +100,8 @@ void t64_rmsnorm(const float *x, const float *gamma, unsigned d, float *out);
 
 /* Standalone activation quantization */
 bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q);
+int32_t t64_rne_f32_to_i32(float value);
+bool t64_q6_epilogue(int32_t q6, float activation_scale, float *out);
 
 /* -------------------------------------------------------------------------
  * Kernel 3: SwiGLU Activation & Residual Addition
@@ -163,14 +178,38 @@ bool t64_attention_gqa(
 
 /* Computes head projection and returns greedy argmax token:
  * If out_logits is non-NULL, writes full vocab float32 logits.
- * If out_logits is NULL, computes argmax directly in Q6 integer domain,
- * bypassing 8192 float conversions and logit buffer writeback. */
-int t64_head_argmax(
+ * Stage A materializes binary32 outputs for requantization. Stage B retains
+ * signed Q6 scores for integer winner selection even when diagnostic logits
+ * are requested. Overflow returns a status and UINT32_MAX, never a token. */
+t64_status t64_head_stage_a(
+    const t64_mat *head_a,
+    const t64_quant *q,
+    float *out_f32,
+    unsigned out_count
+);
+
+t64_status t64_head_stage_b(
     const t64_mat *emb,
     const t64_quant *q,
     float *out_logits,          /* Optional, length 8192 */
-    unsigned vocab_size         /* 8192 */
+    unsigned vocab_size,
+    uint32_t *out_token
 );
+
+/* Compatibility entry point for existing host/ROM callers: returns token ID
+ * or -1 on any checked failure. New code should use t64_head_stage_b. */
+int t64_head_argmax(const t64_mat *emb, const t64_quant *q,
+                    float *out_logits, unsigned vocab_size);
+uint32_t t64_argmax_q6(const int32_t *scores, unsigned count);
+
+/* Deterministic router arithmetic for the host reference. expf is the
+ * versioned host-libm exponential implementation; see t64_math_version(). */
+const char *t64_math_version(void);
+t64_status t64_router_logits(const float *input, const float *weights,
+                             unsigned experts, unsigned width, float *logits);
+t64_status t64_router_softmax(const float *logits, unsigned experts,
+                              float *probabilities, uint32_t *out_expert,
+                              float *out_raw_gate);
 
 /* -------------------------------------------------------------------------
  * Kernel 7: INT8 KV Store

@@ -1,5 +1,7 @@
 #include "t64_kernels.h"
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 int t64_mat_get_code(const t64_mat *m, unsigned r, unsigned c) {
     size_t t = (size_t)(c / 64) * (m->rows / 8) + r / 8;
@@ -16,41 +18,79 @@ unsigned t64_mat_get_scale_q15(const t64_mat *m, unsigned r, unsigned g) {
     return ((unsigned)m->scales[2 * t] << 8) | m->scales[2 * t + 1];
 }
 
-bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
-    for (unsigned r = 0; r < m->rows; r++) {
-        int64_t acc = 0;
-        for (unsigned g = 0; g < (m->cols + 63) / 64; g++) {
-            int32_t dot = 0;
-            const int16_t *act_g = q->act + g * 64;
-            for (unsigned j = 0; j < (g * 64 + 64 <= m->cols ? 64u : m->cols - g * 64); j++) {
-                dot += t64_mat_get_code(m, r, g * 64 + j) * (int32_t)act_g[j];
-            }
-            int64_t prod = (int64_t)dot * t64_mat_get_scale_q15(m, r, g);
-            acc += prod >= 0 ? prod / 512 : -((-prod + 511) / 512);
+static bool t64_mat_quant_valid(const t64_mat *m, const t64_quant *q) {
+    return m != NULL && q != NULL && m->codes != NULL && m->scales != NULL
+        && q->act != NULL && m->rows > 0 && m->rows % 8 == 0
+        && m->cols > 0 && q->cols > 0 && q->cols <= m->cols;
+}
+
+static int64_t t64_floor_div_512(int64_t value) {
+    int64_t quotient = value / 512;
+    int64_t remainder = value % 512;
+    return quotient - (remainder < 0 ? 1 : 0);
+}
+
+static t64_status t64_row_q6(const t64_mat *m, const t64_quant *q,
+                             unsigned row, int32_t *out) {
+    int64_t acc = 0;
+    unsigned groups = (m->cols + 63) / 64;
+    for (unsigned g = 0; g < groups; g++) {
+        int32_t dot = 0;
+        const int16_t *act_g = q->act + g * 64;
+        unsigned start = g * 64;
+        unsigned width = m->cols - start < 64 ? m->cols - start : 64;
+        for (unsigned j = 0; j < width; j++) {
+            dot += t64_mat_get_code(m, row, start + j) * (int32_t)act_g[j];
         }
-        if (acc < INT32_MIN || acc > INT32_MAX) return false;
-        out_q6[r] = (int32_t)acc;
+        unsigned scale = t64_mat_get_scale_q15(m, row, g);
+        if (scale > 32767) return T64_STATUS_RANGE;
+        int64_t product = (int64_t)dot * (int64_t)scale;
+        acc += t64_floor_div_512(product);
     }
+    if (acc < INT32_MIN || acc > INT32_MAX) return T64_STATUS_OVERFLOW;
+    *out = (int32_t)acc;
+    return T64_STATUS_OK;
+}
+
+t64_status t64_gemv_i4_q6_checked(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
+    if (!t64_mat_quant_valid(m, q) || out_q6 == NULL) return T64_STATUS_ARGUMENT;
+    for (unsigned r = 0; r < m->rows; r++) {
+        t64_status status = t64_row_q6(m, q, r, &out_q6[r]);
+        if (status != T64_STATUS_OK) return status;
+    }
+    return T64_STATUS_OK;
+}
+
+bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6) {
+    return t64_gemv_i4_q6_checked(m, q, out_q6) == T64_STATUS_OK;
+}
+
+bool t64_q6_epilogue(int32_t q6, float activation_scale, float *out) {
+    if (out == NULL || !isfinite(activation_scale) || activation_scale <= 0.0f)
+        return false;
+    volatile float factor = activation_scale / 64.0f;
+    volatile float value = (float)q6 * factor;
+    if (!isfinite(value)) return false;
+    *out = value == 0.0f ? 0.0f : value;
     return true;
 }
 
 bool t64_gemv_i4_f32(const t64_mat *m, const t64_quant *q, float *out_f32) {
-    float f = q->scale / 64.0f;
-    for (unsigned r = 0; r < m->rows; r++) {
-        int64_t acc = 0;
-        for (unsigned g = 0; g < (m->cols + 63) / 64; g++) {
-            int32_t dot = 0;
-            const int16_t *act_g = q->act + g * 64;
-            for (unsigned j = 0; j < (g * 64 + 64 <= m->cols ? 64u : m->cols - g * 64); j++) {
-                dot += t64_mat_get_code(m, r, g * 64 + j) * (int32_t)act_g[j];
+    if (!t64_mat_quant_valid(m, q) || out_f32 == NULL
+            || !isfinite(q->scale) || q->scale <= 0.0f) return false;
+    if ((size_t)m->rows > SIZE_MAX / sizeof(int32_t)) return false;
+    int32_t *scores = (int32_t *)malloc((size_t)m->rows * sizeof(*scores));
+    if (scores == NULL) return false;
+    t64_status status = t64_gemv_i4_q6_checked(m, q, scores);
+    if (status == T64_STATUS_OK) {
+        for (unsigned r = 0; r < m->rows; r++) {
+            if (!t64_q6_epilogue(scores[r], q->scale, &out_f32[r])) {
+                status = T64_STATUS_NONFINITE;
+                break;
             }
-            int64_t prod = (int64_t)dot * t64_mat_get_scale_q15(m, r, g);
-            acc += prod >= 0 ? prod / 512 : -((-prod + 511) / 512);
         }
-        if (acc < INT32_MIN || acc > INT32_MAX) return false;
-        float v = (float)((int32_t)acc) * f;
-        if (!isfinite(v)) return false;
-        out_f32[r] = v;
     }
+    free(scores);
+    if (status != T64_STATUS_OK) return false;
     return true;
 }
