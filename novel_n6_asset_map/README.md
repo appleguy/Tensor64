@@ -1,10 +1,11 @@
 # N6 SC64 cartridge and SD asset map
 
-**Status:** UNCLEAN. The pinned SC64 address map is validated; the candidate-trained export, section offsets, and access trace are absent. No clean fit, performance, or quality claim follows.
+**Status:** UNCLEAN. The pinned SC64 address map is validated. SCO-133 provides grouped packer sizes for 103 tensors, but the trained export, section offsets, runtime ABI, and access trace are absent. No clean fit, performance, or quality claim follows.
 
 ## Files
 
 - `media_map_v1.json`: versioned medium, mapped-region, read/write lifecycle, source provenance, candidate placeholders, and page-cache policy.
+- `candidate_export_inventory_v1.json`: retained SCO-133 grouped-size inventory; it records source hashes and explicitly leaves the trained image and placement unresolved.
 - `validate_asset_map.py`: fail-closed interval and lifecycle validator, capacity comparison, mode enumeration, and synthetic LRU/page-service model.
 - `self_test_results_v1.json`: boundary and collision fixture results.
 - `mode_matrix_v1.json`: 16 combinations of debug, save, DD, and paging flags. Candidate modes remain indeterminate while asset sections are unresolved.
@@ -30,4 +31,4 @@ The candidate command exits `3` while any runtime-read asset remains unresolved 
 
 ## Evidence boundary
 
-All new execution is HOST. Capacity rows are ANALYTIC from the pinned plan. The page service input uses an existing PHYS reference capture and the page-policy outputs are HOST SIM; no new device operation was run. The sparse files test aggregate extents and boundary handling only. A candidate-pinned exporter manifest is required before replacing unknown asset fields with actual offsets, lengths, byte order, alignment, access maximums, and lifetimes.
+All new execution is HOST. Capacity rows are ANALYTIC from the pinned plan. The page service input uses an existing PHYS reference capture and the page-policy outputs are HOST SIM; no new device operation was run. The sparse files test aggregate extents and boundary handling only. The retained SCO-133 exporter inventory supplies grouped sizes but no offsets, byte order, runtime alignment, access maximums, or lifetimes; those fields remain unresolved.

@@ -1,0 +1,123 @@
+{
+  "candidate_config": {
+    "disposition": "DRAFT_CONFIG_ONLY",
+    "path": "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+    "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92"
+  },
+  "candidate_export_status": "GROUPED_SIZES_ONLY_NO_LOADABLE_IMAGE_OR_SECTION_MAP",
+  "evidence_label": "HOST_RETAINED_EXPORTER_SHAPE_SUMMARY_ONLY",
+  "exporter": {
+    "is_candidate_pinned": false,
+    "path": "experiments/t64_quality/export_tile_bits_v1.py",
+    "sha256_at_prior_run": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347"
+  },
+  "image": {
+    "elf_or_linker_map_present": false,
+    "exporter_rerun": false,
+    "image_path": null,
+    "image_sha256": null,
+    "parity_receipt_sha256": "07f6887d63bc90a425ea95a194c3c7fabfd5e32dc633b85b70bbe328cfa090a4",
+    "trained_image_present": false
+  },
+  "interpretation": "The retained SCO-133 manifest pins grouped packer byte counts, not a trained export or N64 media layout. One-byte alignment applies to exporter-returned blobs only; it does not establish enclosing-file offsets or runtime alignment. This inventory cannot replace the unresolved entries in the N6 media map.",
+  "packed_group_inventory": [
+    {
+      "alignment": 1,
+      "basis": "HOST_EXPORTER_RESULT_RETAINED_FROM_REPORT",
+      "charged_blob_bytes": 4227072,
+      "name": "token_embedding",
+      "parameters": 8388608,
+      "placement": "UNRESOLVED",
+      "raw_packed_bytes": 4227072,
+      "tensors": 1
+    },
+    {
+      "alignment": 1,
+      "basis": "HOST_EXPORTER_RESULT_RETAINED_FROM_REPORT",
+      "charged_blob_bytes": 427824992,
+      "name": "engram_v2_tables",
+      "parameters": 805317632,
+      "placement": "UNRESOLVED",
+      "raw_packed_bytes": 427824992,
+      "tensors": 8
+    },
+    {
+      "alignment": 1,
+      "basis": "HOST_EXPORTER_RESULT_RETAINED_FROM_REPORT",
+      "charged_blob_bytes": 264192,
+      "name": "engram_v2_projections",
+      "parameters": 524288,
+      "placement": "UNRESOLVED",
+      "raw_packed_bytes": 264192,
+      "tensors": 2
+    },
+    {
+      "alignment": 1,
+      "basis": "HOST_EXPORTER_RESULT_RETAINED_FROM_REPORT",
+      "charged_blob_bytes": 58287360,
+      "name": "trunk_attention_shared_ffn_experts",
+      "parameters": 115671040,
+      "placement": "UNRESOLVED",
+      "raw_packed_bytes": 58287360,
+      "tensors": 90
+    },
+    {
+      "alignment": 1,
+      "basis": "HOST_EXPORTER_RESULT_RETAINED_FROM_REPORT",
+      "charged_blob_bytes": 1089792,
+      "name": "rank128_head",
+      "parameters": 2162688,
+      "placement": "UNRESOLVED",
+      "raw_packed_bytes": 1089792,
+      "tensors": 2
+    }
+  ],
+  "packed_group_totals": {
+    "manifest_packed_blob_bytes": 491693408,
+    "packed_blob_bytes": 491693408,
+    "parameter_count": 932064256,
+    "tensor_count": 103
+  },
+  "runtime_asset_abi": {
+    "details": "Existing E_CTX=128, E_VOCAB=8192, E_LAYERS=3, E_NMAT=7 core has no Arch-A G5xP2xR2 MoE/early-route composition or 16K candidate asset. Exporter CLI yields parity JSON, not a loadable weights.bin with all 139 tensors. Shape flags only expose FFN width and loops. No candidate ELF/map found in scoped benchmarks/n64 file inventory. Generic decoder link would describe another graph.",
+    "expected_asset_contract": "benchmarks/n64/e2e_decoder_v1/Makefile:34",
+    "source_target": "benchmarks/n64/e2e_decoder_v1/e2e_core.h:18",
+    "status": "MISSING_CANDIDATE_RUNTIME_AND_ASSET_ABI",
+    "unresolved": [
+      "candidate text/rodata/data/BSS map",
+      "heap/stack/scratch/staging/metadata/tokenizer/display",
+      "complete peak-live allocation timeline"
+    ]
+  },
+  "schema": "tensor64.n6_candidate_export_inventory.v1",
+  "source": {
+    "archive_member": "sco133/retained_exporter_manifest.json",
+    "archive_member_sha256": "8aa1c650469f462c2f576e4ec30217dd8f6bed8fca72a7478dce50a7a10ca3a5",
+    "attachment_sha256": "fa1818d124dc8eda725540c69ef0d4e180973b88fc4ddb735514b83e642cf6f1",
+    "paperclip_attachment_id": "f9a68b1c-0996-4417-9bf9-8071e7c7fc4b",
+    "paperclip_document": "report",
+    "paperclip_issue": "SCO-133",
+    "paperclip_issue_id": "61a8bb38-9e54-44f2-9331-0e9e58873dee",
+    "source_report_body_sha256": "638b8c0a9812799781696ca78073053caf882856878932053597989ee52811ad",
+    "source_report_revision": "0d0b7c6f-1c3c-406d-ba79-23e54b291ff1"
+  },
+  "unexported_learned_tensors": {
+    "alignment": null,
+    "deployed_bytes": null,
+    "parameters": 74240,
+    "placement": "UNRESOLVED",
+    "source_fp32_bytes": 296960,
+    "tensors": 36
+  },
+  "unresolved_layout_fields": {
+    "asset_lifetimes": null,
+    "enclosing_file_layout": null,
+    "maximum_runtime_read_length": null,
+    "maximum_runtime_write_length": null,
+    "medium_placement": null,
+    "per_tensor_offsets": null,
+    "runtime_byte_order": null,
+    "runtime_section_alignment": null,
+    "sd_page_request_trace": null
+  }
+}

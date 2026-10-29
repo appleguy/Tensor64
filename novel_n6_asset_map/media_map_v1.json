@@ -30,7 +30,12 @@
     "candidate_model_impl_semantics": "T64CSHybrid constructs EngramV2 for non-null engram_v2 and asserts use_engram is false (lines 408-411); false is the required legacy-engram flag, not evidence that EngramV2 is inactive",
     "candidate_export_manifest": null,
     "candidate_elf_or_linker_map": null,
-    "source_note": "SCO-133 captured a generic exporter path and scenario ledger but no exact Lightning candidate export manifest or ELF/linker map. The exporter source exists in the canonical checkout; a candidate-pinned output does not."
+    "source_note": "SCO-133 retains grouped packer byte counts for 103 tensors but no trained image, per-tensor offsets, enclosing-file layout, runtime asset ABI, or ELF/linker map. See candidate_export_inventory_v1.json. A complete candidate section map remains absent.",
+    "candidate_export_inventory_path": "novel_n6_asset_map/candidate_export_inventory_v1.json",
+    "candidate_export_inventory_sha256": "3e32ba220a4da4b8c50cb57889a6848d063d91bf68efb76c35a382b3ab5344ad",
+    "candidate_export_inventory_origin": "SCO-133 attachment f9a68b1c-0996-4417-9bf9-8071e7c7fc4b; grouped-size manifest only",
+    "candidate_image_sha256": null,
+    "candidate_export_inventory_status": "GROUPED_SIZES_ONLY_NO_IMAGE_OR_SECTION_OFFSETS"
   },
   "media": {
     "cart_sdram": {

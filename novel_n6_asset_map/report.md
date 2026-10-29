@@ -6,7 +6,7 @@
 
 The pinned SC64 map exposes a fixed 64 MiB SDRAM ROM window at N64 PI `0x10000000`–`0x13FFFFFF`, mapped to internal SDRAM offsets `0x00000000`–`0x03FFFFFF`. The source map and `n64_pi.sv` contain no N64-visible SDRAM bank-select register. A 512 MiB SD backing size therefore cannot be described as 512 MiB of direct PI-addressable ROM. Bytes above the 64 MiB window need an explicit fill into a PI-addressable destination and a measured access schedule; otherwise the validator rejects them.
 
-The current Lightning candidate remains unvalidated. The canonical tree has a draft architecture config and a generic tile quantization/parity utility, but no candidate-pinned export section manifest, trained image, or ELF/linker map. The validator represents all seven runtime-read groups as unresolved and fails closed. The two generated images are sparse all-zero **aggregate extent** fixtures; they prove boundary behavior and flag the absent candidate bytes. They do not establish a tensor-level same-layout synthetic export because the export section map is missing.
+The current Lightning candidate remains unvalidated. The canonical tree has a draft architecture config and a generic tile quantization/parity utility. A read-only SCO-133 artifact lookup found a retained grouped-size exporter manifest, but no trained image, per-tensor offsets, enclosing-file layout, runtime asset ABI, or ELF/linker map. The validator therefore represents all seven runtime-read groups as unresolved and fails closed. The two generated images are sparse all-zero **aggregate extent** fixtures; they prove boundary behavior and flag absent candidate bytes. They do not establish a tensor-level same-layout synthetic export because the exporter did not define a loadable N64 section layout.
 
 ## Pinned source and corrections
 
@@ -15,7 +15,7 @@ The SC64 mirror is pinned to upstream commit `a1e7996d2cbece686820a5c785029c6851
 - `docs/01_memory_map.md`: `f1520373c05a7becaf571aff059f0e668a75f9a3e4b8c8c58bac2d0fb8c12e9b`
 - `fw/rtl/n64/n64_pi.sv`: `2a6dc471072392c20a53fa34039cad437ba233828320c75aeb9b821a208d615a`
 
-The memory-map document gives a 64 MiB SDRAM ROM mapping at `0x10000000`, a separate 14 MiB extended Flash mapping at `0x14000000`, and a separate 8 KiB BlockRAM mapping at `0x1FFE0000`. In `n64_pi.sv`, the ROM decode selects the SDRAM path from the PI address and computes the internal offset; no software-selectable ROM bank appears in that path. `ROM_WRITE_ENABLE` can enable writes to the normal ROM mapping, so runtime writes must also be listed when that configuration is used.
+The memory-map document lines 44–64 give a 64 MiB SDRAM ROM mapping at `0x10000000`, a separate 14 MiB extended Flash mapping at `0x14000000`, an 8 KiB BlockRAM mapping at `0x1FFE0000`, and write-enable conditions. In `n64_pi.sv` lines 151–156 define the overlay offsets and lines 183–247 decode DD, save, and normal ROM access; the normal ROM mapping subtracts `0x10000000` to form the fixed SDRAM offset and gates writes on `rom_write_enabled`. No software-selectable SDRAM bank appears in that N64-facing decode. This is source-derived behavior for the pinned upstream revision, not proof of an installed cart image.
 
 The mapped overlays and lifetimes are now explicit:
 
@@ -75,6 +75,43 @@ This HOST work does not show an exact trained candidate export, a per-tensor sam
 
 ## Residuals and exact next step
 
-UNCLEAN residuals: candidate code/tensor offsets and sizes; export byte order and section alignments; actual maximum runtime read and write lengths; asset lifetimes/aliasing; candidate SD lookup trace and CRCs; and candidate build/export digest are unresolved. The current candidate report remains `REJECT_OR_INDETERMINATE` by design.
+UNCLEAN residuals: candidate code/tensor offsets and sizes; export byte order and section alignments; actual maximum runtime read and write lengths; asset lifetimes/aliasing; candidate SD lookup trace and CRCs; complete build/export digest; and deployed serialization for 36 learned tensors remain unresolved. The current candidate result remains `REJECT_OR_INDETERMINATE` by design.
 
-**Next step:** the Mac Inference Lead supplies a candidate-pinned export manifest and image digest containing every runtime-read asset’s medium, offset, raw length, byte order, alignment, max read, and lifetime, plus every runtime-written telemetry/save/debug/page-cache interval and max write. Then replace the aggregate-only fixtures with a shape-faithful synthetic export, rerun all 16 modes and the page-service trace against the actual request sequence, and attach the deterministic CRC read list. Until that input exists, retain the current fail-closed disposition.
+**Next machine action:** if a complete candidate export/loader manifest is published in the exporter lane, run it through this validator and replace only the resolved fields. Until then, keep the current fail-closed disposition and do not infer a 512 MiB direct PI window from SD backing capacity. The dismissed human question is answered in the interaction history; this report does not repeat it or require a trained image to preserve the current result.
+
+
+## Continuation update — automatic candidate evidence lookup
+
+The user response said they did not know the candidate image location and that this should not be a human question. I treated that as direction to search the existing candidate lane, not as a source of missing technical values. The lookup found [SCO-133's report](/SCO/issues/SCO-133#document-report) and its attached evidence package (attachment `f9a68b1c-0996-4417-9bf9-8071e7c7fc4b`, SHA-256 `fa1818d124dc8eda725540c69ef0d4e180973b88fc4ddb735514b83e642cf6f1`). The ZIP contains `sco133/retained_exporter_manifest.json`; the member SHA-256 is `8aa1c650469f462c2f576e4ec30217dd8f6bed8fca72a7478dce50a7a10ca3a5`.
+
+The retained manifest pins the draft config SHA-256 `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92` and records the prior exporter SHA-256 `a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347`. It says `exporter_rerun=false`; the result is a parity receipt, not a trained image. The SCO-133 ZIP has no packed model file or ELF/map. No trained image SHA-256 or workspace path is recorded in the accessible SCO-133 artifacts; its report states that no trained checkpoint/export was used.
+
+| Retained exporter group | Tensors | Packer bytes | Placement |
+|---|---:|---:|---|
+| Token embedding | 1 | 4,227,072 | unresolved |
+| Engram-v2 tables | 8 | 427,824,992 | unresolved |
+| Engram-v2 projections | 2 | 264,192 | unresolved |
+| Trunk, attention, shared FFN, and experts | 90 | 58,287,360 | unresolved |
+| Rank-128 head | 2 | 1,089,792 | unresolved |
+| **Packed total** | **103** | **491,693,408** | **not an image layout** |
+
+This size inventory narrows the candidate question but does not give a runtime asset map. The 103 packed blobs alone are 424,584,544 bytes larger than the full 64 MiB direct SDRAM window. They are 45,177,504 bytes below the nominal 512 MiB SD backing capacity, before code, metadata, and the 36 learned tensors omitted from the exporter. These are ANALYTIC totals only: no offsets or loader are specified, SD bytes are not directly PI-addressable, and the omitted tensors' deployed sizes are unknown. The `alignment=1` entries apply to blobs returned by the host packer, not to an enclosing image or N64 runtime addresses.
+
+The machine-readable follow-up inventory is [candidate_export_inventory_v1.json](/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/candidate_export_inventory_v1.json), SHA-256 `3e32ba220a4da4b8c50cb57889a6848d063d91bf68efb76c35a382b3ab5344ad`. The updated [media_map_v1.json](/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/media_map_v1.json) links that inventory while retaining null candidate offsets and seven unresolved runtime-read groups. No validator code changed in this continuation; the previously reported 14/14 synthetic checks and 16-mode enumeration remain the last validator run. The dismissed question was not reopened.
+
+Continuation lookup and artifact checks were read-only except for the N6 files listed above:
+
+- Paperclip `GET /api/companies/{companyId}/issues?q=SCO-133`, then `GET /api/issues/61a8bb38-9e54-44f2-9331-0e9e58873dee/documents` and `/attachments`.
+- Downloaded the listed attachment and inspected its ZIP members without executing any included code; verified archive SHA-256 against the attachment record and hashed the retained manifest member.
+- Parsed the retained manifest into `candidate_export_inventory_v1.json`; checked the group sums equal 103 tensors and 491,693,408 packed bytes.
+- No exporter rerun or image-generation command was used.
+
+## Manual N64 skills loaded for this run
+
+Loaded in full from their on-disk `SKILL.md` paths: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `tensor64-assets`, `z-agent-tensor64-hil`, `n64-pi-dma-analysis`, `n64-cartridge-streaming-engram`, `n64-summercart64`, `n64-physical-measurement`, `n64-benchmark-rom`, `n64-rom-layout-and-assets`, and `n64-flashcart-usb-debugging`. All paths were readable. The `z-agent-tensor64-hil` console reference was loaded because the deliverable includes a nonexecuted Lead CRC replay recipe; it supplied guidance only and no console authority.
+
+Skipped on purpose: `n64-libdragon-development` (no application build or SDK change), `n64-cache-and-dma-coherency` (no candidate DMA implementation or cache-buffer contract is available), `tensor64-sc64-loop` (no console session), and `n64-flashcart-implementation-analysis` (no cross-cart comparison). Other subsystem rows for RDRAM/RI hardware, Expansion Pak design, RSP/RDP, CPU, Joybus, and ROM byte-order conversion do not affect this host-side address map.
+
+## Plain-language Tensor64 Wiki note
+
+SummerCart64 exposes 64 MiB of cartridge SDRAM through the N64's Parallel Interface. A 512 MiB SD card is storage space; the N64 cannot read all of it directly through PI without an explicit fill into a mapped destination. SCO-133 supplies packer size totals for 103 candidate tensors, but no trained image, runtime address map, or loader format. The N6 validator therefore keeps candidate placement and SD paging unqualified. Evidence pointers: this report; `media_map_v1.json`; `candidate_export_inventory_v1.json`; `validate_asset_map.py`; and the pinned SC64 sources `n64-reference/flashcarts/sc64/source/docs/01_memory_map.md` and `fw/rtl/n64/n64_pi.sv` at upstream revision `a1e7996d2cbece686820a5c785029c68514f17b0`.
