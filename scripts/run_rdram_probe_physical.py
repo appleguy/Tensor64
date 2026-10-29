@@ -1850,7 +1850,7 @@ def main() -> int:
                                                       indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 strict = _read_json_object(strict_path, "geometry strict report")
                 strict["capture_binding"] = binding
-                strict["passed"] = verify_cp.returncode == 0 and binding["passed"] and separator
+                strict["passed"] = bool(verify_cp.returncode == 0 and binding["passed"] and separator)
                 if verify_cp.returncode and "error" not in strict:
                     strict["error"] = verify_cp.stdout
                 if not binding["passed"]:
