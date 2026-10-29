@@ -359,9 +359,10 @@ clean-data claim is made; the lockbox role was never accessed, trained on or sco
 ## Final handoff metadata
 
 - Existing N2 workspace checkpoint: `6196fab36dcdd5bc08d5f3c24960acd9ac284c57`.
-- Updated bundle size and SHA-256 are recorded in the Paperclip report and the
-  issue attachment receipt; the bundle contains this report, source, graph archive,
-  event ledger, replay evidence and verification records.
+- The bundle contains this report, source, graph archive, event ledger, replay
+  evidence and verification records. The Paperclip attachment service rejected a
+  single 33 MB archive at its 10 MB limit; distribute the final archive as numbered
+  parts with a sidecar reconstruction and checksum manifest.
 - Graph archive: `novel_n2_shadow_decoder/graphs.zip`, SHA-256
   `4fee4441638dc75a45cf572a306b8c9605ee009c829a22f884994a9278fd679f`.
 - Final replay: exit 0, 48/48 cases and 13/13 adverse checks, HOST; no physical
