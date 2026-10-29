@@ -56,6 +56,18 @@ class KDCache:
         return topi, q, tail, valid
 
 
+def _bucket_log_probs(lg, topi):
+    """Compute the complement directly: 1-sum(top-p) loses tail gradients near 1."""
+    lse = torch.logsumexp(lg, dim=-1)
+    got = lg.gather(-1, topi) - lse[..., None]
+    if topi.shape[-1] == lg.shape[-1]:
+        log_tail = torch.zeros_like(lse)  # full vocabulary; a valid target has zero tail
+    else:
+        outside = lg.scatter(-1, topi, float("-inf"))
+        log_tail = torch.logsumexp(outside, dim=-1) - lse
+    return got, log_tail
+
+
 def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.Tensor, tail: torch.Tensor,
             valid: torch.Tensor) -> torch.Tensor:
     """Cross-entropy of the student's full-vocab softmax to the teacher target with a tail bucket (no renormalisation of the
@@ -63,10 +75,8 @@ def kd_term(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: torch.
     labelled positions. Differs from the full KL only by the teacher-entropy constant and the top-K truncation of the within-tail
     distribution."""
     lg = logits.float()
-    lse = torch.logsumexp(lg, dim=-1)
-    got = lg.gather(-1, topi) - lse[..., None]                       # student log p of the teacher's top-K ids
-    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
-    per = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
+    got, log_tail = _bucket_log_probs(lg, topi)
+    per = -(q * got).sum(-1) - tail * log_tail
     mask = valid & (y != -100)
     if not bool(mask.any()):
         return lg.sum() * 0.0
@@ -83,9 +93,8 @@ def kd_mixed_loss(logits: torch.Tensor, y: torch.Tensor, topi: torch.Tensor, q: 
     lab = y != -100
     safe_y = torch.where(lab, y, torch.zeros_like(y))
     ce = lse - lg.gather(-1, safe_y[..., None]).squeeze(-1)
-    got = lg.gather(-1, topi) - lse[..., None]
-    p_top = torch.exp(got).sum(-1).clamp(max=1.0 - 1e-6)
-    kd = -(q * got).sum(-1) - tail * torch.log1p(-p_top)
+    got, log_tail = _bucket_log_probs(lg, topi)
+    kd = -(q * got).sum(-1) - tail * log_tail
     m = (valid & lab).to(lg.dtype)
     n = lab.sum().clamp(min=1).to(lg.dtype)
     loss = ((((1.0 - lam * m) * ce + lam * m * kd) * lab.to(lg.dtype)).sum()) / n

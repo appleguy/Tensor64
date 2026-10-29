@@ -812,7 +812,7 @@ def main() -> None:
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
-    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache dir (kd_loss_v1.py); draw index = (step - step the windows were recorded at) * grad_accum + micro, so a cache recorded from the same checkpoint replays exactly, also after a mid-run pause and resume")
+    ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache directory or immutable t64-kd-shards-v1 JSON; draw index counts from the record start step, including after pause/resume")
     ap.add_argument("--kd-semantics", choices=("global", "per-position"), default="global",
                     help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
                          "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
@@ -1317,7 +1317,11 @@ def main() -> None:
     if not args.no_resume and ck is None and any(
             q.exists() for q in (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest))):
         raise RuntimeError(f"no readable checkpoint among {latest}, its .tmp and {prev_generation_path(latest)}: refusing to restart from step 0")
+    saved_kd_cache_state = None
     if ck is not None:
+        saved_kd_cache_state = ck.get("kd_cache_state")
+        if saved_kd_cache_state is not None and args.kd_cache is None:
+            raise ValueError("cannot resume a sharded KD checkpoint without its cache")
         # Restore into the existing model/optimizer without a second GPU model.
         # Optimizer.load_state_dict moves its state to each parameter's device.
         saved_ddp = ck.get("distributed")
@@ -1385,6 +1389,10 @@ def main() -> None:
         }
         if args.kd_cache is not None:
             d["kd_lambda_contract"] = kd_lambda_contract(args)
+            d.update(kd_evidence)
+            if hasattr(kd_cache, "state_at"):
+                d["kd_cache_state"] = kd_cache.state_at((step - kd_origin) * args.grad_accum)
+                d["kd_cache_state"]["exclude_target_id"] = args.kd_exclude_target_id
         if args.arch_file is not None:
             d["arch_provenance"] = {
                 "design_sha256": arch_provenance["design_sha256"],
@@ -1463,11 +1471,28 @@ def main() -> None:
         print(f"[+] kd-record done: {n_micro} micro-batches in {args.kd_record}")
         return
     kd_cache = None
+    kd_evidence = {}
     if args.kd_cache is not None:
         if is_distributed or accum_ramp is not None:
             raise ValueError("--kd-cache needs a single-process run without --accum-ramp")
         from experiments.t64_quality.kd_loss_v1 import KDCache, kd_term
-        kd_cache = KDCache(args.kd_cache, args.batch_size, args.seq_len)
+        if args.kd_cache.is_file():
+            from experiments.t64_quality.kd_shards_v1 import KDShardCache
+            kd_cache = KDShardCache(args.kd_cache, args.batch_size, args.seq_len)
+            if hashlib.sha256((tokenizer_path / "tokenizer.json").read_bytes()).hexdigest() != kd_cache.meta["teacher"]["student_tokenizer_sha256"]:
+                raise ValueError("KD student tokenizer hash differs from trainer")
+            if args.kd_semantics != "per-position":
+                raise ValueError("partial sharded KD requires per-position semantics")
+            if kd_cache.meta["record_meta"]["grad_accum"] != args.grad_accum:
+                raise ValueError("KD shard record grad_accum differs from trainer")
+            print("[kd-shards] " + json.dumps(kd_cache.validate_all()), flush=True)
+            kd_evidence = {"evidence": "HOST", "label": "UNCLEAN", "residuals": kd_cache.meta["residuals"],
+                           "kd_manifest_sha256": kd_cache.manifest_sha256}
+            run_meta.update(kd_evidence)
+            if is_main:
+                (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
+        else:
+            kd_cache = KDCache(args.kd_cache, args.batch_size, args.seq_len)
         pins = kd_cache.meta.get("teacher", {})
         for key, expected in (
             ("projection_policy", args.kd_require_projection_policy),
@@ -1482,6 +1507,13 @@ def main() -> None:
             raise ValueError(f"KD cache was recorded from step {kd_origin}, after this run's start step {start_step}")
         if kd_cache.n_micro < (args.steps - kd_origin) * args.grad_accum:
             raise ValueError("KD cache is shorter than the run")
+        if saved_kd_cache_state is not None:
+            expected_cursor = kd_cache.state_at((start_step - kd_origin) * args.grad_accum) if hasattr(kd_cache, "state_at") else {}
+            expected_cursor["exclude_target_id"] = args.kd_exclude_target_id
+            if saved_kd_cache_state != expected_cursor:
+                raise ValueError("checkpoint KD cache manifest/cursor differs from requested run")
+        elif start_step and hasattr(kd_cache, "state_at"):
+            raise ValueError("sharded KD resume requires a checkpoint with a pinned cache cursor")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
     qat_step = int(args.steps * args.qat_start_frac)
@@ -1513,6 +1545,7 @@ def main() -> None:
                 previous_handlers[getattr(signal, name)] = signal.signal(getattr(signal, name), lambda *_: stop_signal.append(1))
 
     for step in range(start_step, args.steps):
+        step_started = time.perf_counter()
         step_kd_lambda = (kd_lambda_at(step, args.steps, args.kd_lambda, args.kd_lambda_schedule)
                           if kd_cache is not None else args.kd_lambda)
         eff_accum = accum_ramp[0] if accum_ramp is not None and step < accum_ramp[1] else args.grad_accum
@@ -1534,6 +1567,7 @@ def main() -> None:
             prof = StepProfiler(model, opt, args.torch_profile_dir)
             prof.start()
         opt.zero_grad(set_to_none=True)
+        kd_step_stats = torch.zeros(5, device=device) if kd_cache is not None else None
         active_microbatches = 0
         byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
         prefetched = None
@@ -1578,10 +1612,16 @@ def main() -> None:
                     if args.kd_semantics == "per-position":
                         from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
                         mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda)
-                        loss = (mixed + args.aux_coef * aux) / eff_accum
                     else:
                         kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
-                        loss = ((1.0 - step_kd_lambda) * nll + step_kd_lambda * kd + args.aux_coef * aux) / eff_accum
+                        mixed = (1.0 - step_kd_lambda) * nll + step_kd_lambda * kd
+                    if step_kd_lambda == 0.0:
+                        mixed = nll  # preserve the CE gradient/reduction exactly at schedule endpoints
+                    loss = (mixed + args.aux_coef * aux) / eff_accum
+                    labelled = (y != -100).sum()
+                    usable = (kd_valid & (y != -100)).sum()
+                    kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
+                                                  usable, labelled, mixed.detach() * labelled))
                 else:
                     loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
@@ -1617,12 +1657,24 @@ def main() -> None:
         rec: Optional[Dict[str, Any]] = None
         if is_main and done % args.log_every == 0:
             el = time.time() - t0
+            kd_log = {}
+            if kd_step_stats is not None:
+                ce_sum, kd_sum, usable, labelled, mixed_sum = kd_step_stats.tolist()
+                kd_log = {"ce": ce_sum / max(labelled, 1), "kd": kd_sum / max(usable, 1),
+                          "kd_lambda": step_kd_lambda, "kd_mask_cov": usable / max(labelled, 1),
+                          "kd_valid_targets": int(usable), "kd_labelled_positions": int(labelled),
+                          "mixed_loss": mixed_sum / max(labelled, 1),
+                          "step_seconds": time.perf_counter() - step_started,
+                          "kd_loss_scope": "all-microbatches-in-this-optimizer-step"}
+                if args.kd_semantics == "per-position":
+                    kd_log["kd_contribution"] = step_kd_lambda * kd_sum / max(labelled, 1)
+                    kd_log["ce_contribution"] = kd_log["mixed_loss"] - kd_log["kd_contribution"]
+                if hasattr(kd_cache, "state_at"):
+                    kd_log["kd_cache_state"] = kd_cache.state_at((done - kd_origin) * args.grad_accum)
             rec = {
                 "step": done,
                 "loss": round(nll.item(), 4),
-                **({"kd": round(kd.item(), 4)} if kd_cache is not None else {}),
-                **({"kd_lambda": step_kd_lambda} if kd_cache is not None else {}),
-                **({"kd_mask_cov": round(float(kd_cov), 4)} if kd_cache is not None and args.kd_semantics == "per-position" else {}),
+                **kd_log,
                 "aux": round(float(aux), 4),
                 "lr": lr,
                 "grad_norm": round(float(gnorm), 3),
@@ -1662,6 +1714,7 @@ def main() -> None:
                 if removed:
                     rec["pruned"] = removed
         if is_main and rec is not None:
+            rec.update(kd_evidence)
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")
@@ -1677,6 +1730,7 @@ def main() -> None:
             if last_latest_step != done:
                 save_latest(done)
             (save / "PAUSED").write_text(json.dumps({"step": done, "tokens_seen": tokens_seen,
+                                                     **kd_evidence,
                                                      "time": dt.datetime.now().astimezone().isoformat(timespec="seconds")}) + "\n",
                                          encoding="utf-8")
             print(f"[pause] {'stop signal' if stop_signal else str(args.pause_file) + ' present'}: saved latest.pt at step {done}, wrote PAUSED, exiting 0", flush=True)
