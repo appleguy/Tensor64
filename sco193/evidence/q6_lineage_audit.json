@@ -1,0 +1,181 @@
+{
+  "cases": [
+    {
+      "case": "M1_reuse0_R64_fixture0",
+      "pass_case_2pct": null,
+      "physical_median_count_ticks": null,
+      "prediction_count_ticks": 70999.5,
+      "signed_error_pct": null,
+      "status": "NO_MATCHING_ACCEPTED_CAPTURE"
+    },
+    {
+      "case": "M1_reuse1_R64_fixture0",
+      "pass_case_2pct": null,
+      "physical_median_count_ticks": null,
+      "prediction_count_ticks": 72535.5,
+      "signed_error_pct": null,
+      "status": "NO_MATCHING_ACCEPTED_CAPTURE"
+    },
+    {
+      "case": "M2_reuse1_R64_fixture0",
+      "pass_case_2pct": null,
+      "physical_median_count_ticks": null,
+      "prediction_count_ticks": 114199.5,
+      "signed_error_pct": null,
+      "status": "NO_MATCHING_ACCEPTED_CAPTURE"
+    },
+    {
+      "case": "M4_reuse1_R64_fixture0",
+      "pass_case_2pct": null,
+      "physical_median_count_ticks": null,
+      "prediction_count_ticks": 197527.5,
+      "signed_error_pct": null,
+      "status": "NO_MATCHING_ACCEPTED_CAPTURE"
+    },
+    {
+      "case": "M8_reuse1_R64_fixture0",
+      "pass_case_2pct": null,
+      "physical_median_count_ticks": null,
+      "prediction_count_ticks": 364183.5,
+      "signed_error_pct": null,
+      "status": "NO_MATCHING_ACCEPTED_CAPTURE"
+    }
+  ],
+  "evidence": "HOST lineage audit / SIM freeze / accepted diagnostic PHYS / UNCLEAN",
+  "frozen_bound": {
+    "max_case_abs_pct": 2.0,
+    "signed_error_pct": "100 * (prediction - physical_median) / physical_median",
+    "source": "codesign/ares_rsp_profiler/score_rsp_prediction_v1.py",
+    "sum_error_abs_pct": 1.5
+  },
+  "frozen_commit": "f8c634b8db5d08b35e58210b6ba3d079d88341f4",
+  "frozen_sha256": "999d0bbcefb5fd82f13da65c219690faa51101295d5409e1d763009065c34ebb",
+  "frozen_source_sha256": "a6b0b789b40870ea66539dbfab96345fa62a6dfa4d11ca8db98dc235712bf43c",
+  "independent_review": false,
+  "mismatch_reasons": [
+    "Frozen source is standalone rsp_multipos.S, not the Q6 RSPQ overlay.",
+    "Frozen work is 64 repetitions of 32x64; Q6 work is eight 32x64 column groups (32x512).",
+    "Frozen timer is launch-to-HALT without timed DMA; Q6 includes eight RSPQ commands, DMA and output drain.",
+    "Frozen reuse=0/1 are not a preregistered mapping to Q6 A/S/N; no N prediction exists.",
+    "Q6 correctness acceptance is diagnostic; its own timing prediction remains NOT_REGISTERABLE."
+  ],
+  "no_model_change": true,
+  "no_tuning": true,
+  "oracle_sha256": "4e8eadbfc94d1840d0b9afc93e125070367fbd017c91562edf7dc8eb3da9bd0d",
+  "q6_diagnostic_summary_only": [
+    {
+      "boot": "lead-runner",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/physical-sc64/q6-root-cause-sco131-hostonly-v1/lead-runner/usb_raw.bin",
+      "capture_sha256": "b2a0ce642bc832977b6e85cfb75cba9ca1bbe349ee9241faf821eb710cd6c200",
+      "median_count_ticks_all_fixtures": {
+        "1": {
+          "A": 12474.0,
+          "N": 1931.0,
+          "S": 12226.0
+        },
+        "2": {
+          "A": 20859.5,
+          "N": 2004.0,
+          "S": 22422.0
+        },
+        "4": {
+          "A": 38007.5,
+          "N": 2087.5,
+          "S": 42740.0
+        },
+        "8": {
+          "A": 72560.0,
+          "N": 2331.5,
+          "S": 83519.5
+        }
+      },
+      "median_count_ticks_fixture0": {
+        "1": {
+          "A": 12335.5,
+          "N": 1922.5,
+          "S": 12225.0
+        },
+        "2": {
+          "A": 23183.0,
+          "N": 1988.0,
+          "S": 22362.5
+        },
+        "4": {
+          "A": 40583.0,
+          "N": 2084.0,
+          "S": 42782.0
+        },
+        "8": {
+          "A": 72608.5,
+          "N": 2323.5,
+          "S": 83550.5
+        }
+      },
+      "oracle_errors": 0,
+      "rom_sha256": "f901620c754bfc8bdd55a29bc746e0eae6c45c43aef50dbdd9bb4ae5598a8cdc",
+      "run_receipt_sha256": "620a0d24851b223071f3dbc5ad2b22461fe198f40ec6b1ce4fb5107fcb638e7d",
+      "samples": 128
+    },
+    {
+      "boot": "lead-runner-boot2",
+      "capture": "/Volumes/NVM/Tensor64-Private/working/physical-sc64/q6-root-cause-sco131-hostonly-v1/lead-runner-boot2/usb_raw.bin",
+      "capture_sha256": "bbd67dd7853e4719e67ea9c2d9b04f32c4d87e80975c5bde24c7b62f761eea51",
+      "median_count_ticks_all_fixtures": {
+        "1": {
+          "A": 12402.0,
+          "N": 1927.0,
+          "S": 12245.0
+        },
+        "2": {
+          "A": 20863.0,
+          "N": 2042.0,
+          "S": 22433.5
+        },
+        "4": {
+          "A": 38094.0,
+          "N": 2094.0,
+          "S": 42766.0
+        },
+        "8": {
+          "A": 72470.0,
+          "N": 2340.5,
+          "S": 83486.5
+        }
+      },
+      "median_count_ticks_fixture0": {
+        "1": {
+          "A": 12286.0,
+          "N": 1950.5,
+          "S": 12224.0
+        },
+        "2": {
+          "A": 23229.0,
+          "N": 2020.0,
+          "S": 22443.0
+        },
+        "4": {
+          "A": 40626.0,
+          "N": 2094.5,
+          "S": 42778.5
+        },
+        "8": {
+          "A": 72461.5,
+          "N": 2367.0,
+          "S": 83499.5
+        }
+      },
+      "oracle_errors": 0,
+      "rom_sha256": "f901620c754bfc8bdd55a29bc746e0eae6c45c43aef50dbdd9bb4ae5598a8cdc",
+      "run_receipt_sha256": "fa68f3fbf709ec5194d3866817a876dde50cd96e629d158541686a7950835e21",
+      "samples": 128
+    }
+  ],
+  "residuals": [
+    "Neither scaling by 8/64 nor subtracting N was frozen; neither is performed.",
+    "Q6 timing fields are exposed now; a later prediction is not blind for these cells.",
+    "Raw captures remain private; historical acceptance is not a new strict timing receipt.",
+    "One console/two boots, no independent Count calibration; non-exhaustive evidence.",
+    "No training, lockbox, clean-data, model-quality, speed or fit claim."
+  ],
+  "verdict": "INELIGIBLE_EXPERIMENT_MISMATCH"
+}
