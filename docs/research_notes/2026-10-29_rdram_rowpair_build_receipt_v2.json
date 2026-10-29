@@ -1,0 +1,25 @@
+{
+  "build_dir": "/Volumes/Vault/Agentic/Tensor64/working/rdram_rowpair_probe/build_v2",
+  "build_id": "8c249fbb",
+  "case_list_path": "/Volumes/Vault/Agentic/Tensor64/working/rdram_rowpair_probe/build_v2/case_list.json",
+  "case_list_sha256": "bc743c7b425e0c44f6f23555d9f098e8208e06114bcea8b112c5ea1da7829bbc",
+  "evidence_class": "HOST-BUILD",
+  "physical_measurement_performed": false,
+  "physical_upload_performed": false,
+  "rom_bytes": 196608,
+  "rom_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rdram_rowpair_probe/t64_rdram_rowpair_probe.z64",
+  "rom_sha256": "4c2d606da2d1bd46e0e88bb5433833dbd1b466fa82e4431cb9bbf543751c50ee",
+  "schema": "t64_rdram_rowpair_build_receipt_v1",
+  "source_commit": "8c249fbbec43de42b437ef109678bd5bdb0aec04",
+  "source_files_sha256": {
+    "../crash_recovery.c": "b3775f00eb1f74e8a14a0920b48d4b295529056f091f4a24ccaa5a69d2157a1f",
+    "../crash_recovery.h": "20ad8b757094d39bfca580dd1facfb5b3119fd84a462858499cd3d774e31d3b0",
+    "../sc64aux.c": "2de2bffc97f5e667b4061ea8ecb1eeb33cd59dc80924a32d6180f3b0a8b78315",
+    "../sc64aux.h": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016",
+    "Makefile": "2957b34bdb0ac14f7765fb36924649114bfbc119cdf0e0341a9ef03747046ac1",
+    "gen_cases.py": "9c9210ffa195da820608355696defb140ea8d34f5059c072eeaacbaef16a0523",
+    "main.c": "80f99e39c5aa093049f959141256f7cbed65bd1fbbb9d89050279430be502c3f",
+    "verify_capture.py": "1663427e15f59c9d2b2052ead5a8ed4b8817ca3a37c0624c09d04e961736fd46",
+    "write_build_receipt.py": "c7a9d1e5345c7253aaeeb7a6e5fd139135fbd19120e72582dad7327b68baa4dc"
+  }
+}
