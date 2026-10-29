@@ -1,0 +1,83 @@
+{
+  "classification": "ANALYTIC; computed on HOST; no new PHYS or SIM result",
+  "sample_size_method": "Conservative planning approximation, n >= 7, paired log-time SD, 3.5 factor; not exact power or a confidence interval",
+  "sample_sizes": [
+    {
+      "assumed_paired_log_sd_percent": 0.01,
+      "n_5pct_time_reduction": 7,
+      "n_20pct_time_reduction": 7,
+      "n7_planning_mde_percent_time": 0.013227881593902424
+    },
+    {
+      "assumed_paired_log_sd_percent": 0.1,
+      "n_5pct_time_reduction": 7,
+      "n_20pct_time_reduction": 7,
+      "n7_planning_mde_percent_time": 0.13220010412434702
+    },
+    {
+      "assumed_paired_log_sd_percent": 1.0,
+      "n_5pct_time_reduction": 7,
+      "n_20pct_time_reduction": 7,
+      "n7_planning_mde_percent_time": 1.314164112138283
+    },
+    {
+      "assumed_paired_log_sd_percent": 5.0,
+      "n_5pct_time_reduction": 12,
+      "n_20pct_time_reduction": 7,
+      "n7_planning_mde_percent_time": 6.400372552724298
+    },
+    {
+      "assumed_paired_log_sd_percent": 10.0,
+      "n_5pct_time_reduction": 47,
+      "n_20pct_time_reduction": 7,
+      "n7_planning_mde_percent_time": 12.391097417311936
+    }
+  ],
+  "nominal_tick_ns": 21.333333333333332,
+  "stock_row_delta_ns_per_two_address_iteration": 80.42666666666666,
+  "stock_row_delta_ns_per_access_if_two_penalized_accesses": 40.21333333333333,
+  "historical_row_delta_ns_per_access": 80.57999999999998,
+  "historical_conflict_to_hit_kernel_gain_percent": 21.819067991660113,
+  "sp_1KiB_to_4KiB_throughput_gain_percent": 22.810457516339877,
+  "sp_1KiB_to_4KiB_time_reduction_percent": 18.573709419904205,
+  "sp_same_to_opposite_selector_gain_if_times_1p058_and_1p040": 1.7307692307692246,
+  "sp_time_penalty_5p8_implies_throughput_loss_percent": 5.482041587901709,
+  "sp_throughput_loss_5p8_implies_recovery_gain_percent": 6.157112526539277,
+  "cpu_64bit_to_32bit_throughput_ratio": 1.9218436873747493,
+  "cpu_1pct_token_share_width_change_gain_percent": 0.4819782062028599,
+  "serial_same_bytes_PI_SP_scenarios": [
+    {
+      "pi_MBps": 5.3,
+      "sp_4KiB_MBps": 375.8,
+      "sp_share_serial_PI_plus_SP": 0.013907110994489633,
+      "sp_5pct_time_reduction_token_gain_percent": 0.06958394055167627,
+      "sp_20pct_time_reduction_token_gain_percent": 0.2789180086306686,
+      "zero_sp_time_token_gain_percent": 1.4103246407663583,
+      "sp_1KiB_to_4KiB_serial_token_gain_percent": 0.3172275645148215
+    },
+    {
+      "pi_MBps": 14.79,
+      "sp_4KiB_MBps": 375.8,
+      "sp_share_serial_PI_plus_SP": 0.03786579277503264,
+      "sp_5pct_time_reduction_token_gain_percent": 0.1896880983864424,
+      "sp_20pct_time_reduction_token_gain_percent": 0.7630948941263815,
+      "zero_sp_time_token_gain_percent": 3.9356040447046325,
+      "sp_1KiB_to_4KiB_serial_token_gain_percent": 0.863736057417408
+    }
+  ],
+  "run_budget_minutes": [
+    15,
+    15,
+    15,
+    20,
+    20,
+    20,
+    20,
+    15,
+    20,
+    25,
+    25,
+    30
+  ],
+  "run_budget_total_hours": 4.0
+}
