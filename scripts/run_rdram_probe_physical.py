@@ -15,8 +15,10 @@ the legacy-diagnostic acquisition scope is disabled.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import json
 import math
 import os
@@ -48,6 +50,27 @@ GEOMETRY_BUILD_SCHEMA = "t64_rdram_geometry_build_v1"
 GEOMETRY_RUN_SCHEMA = "t64_rdram_geometry_run_meta_v1"
 GEOMETRY_ROM_MARKER = b"t64_rdram_geometry_probe_v1"
 GEOMETRY_DONE_PREFIX = "T64RDGEO,DONE"
+ROWPAIR_BUILD_SCHEMA = "t64_rdram_rowpair_build_receipt_v1"
+ROWPAIR_RUN_SCHEMA = "t64_rdram_rowpair_run_meta_v1"
+ROWPAIR_ROM_MARKER = b"t64_rdram_rowpair_probe_v1"
+ROWPAIR_DONE_PREFIX = "T64RDRAMROWPAIR,DONE,status=passed"
+ROWPAIR_AUX_IDLE = "T64RDRAMROWPAIR,AUX_IDLE,ready=1"
+ROWPAIR_SOURCE_FILES = (
+    "Makefile",
+    "main.c",
+    "gen_cases.py",
+    "verify_capture.py",
+    "write_build_receipt.py",
+    "../crash_recovery.c",
+    "../crash_recovery.h",
+    "../sc64aux.c",
+    "../sc64aux.h",
+)
+# Existing committed stock/RAS receipts bind the pre-dispatch runner bytes. Keep
+# those exact builds usable after this additive receipt-dispatch change.
+LEGACY_PHYSICAL_RUNNER_SHA256 = frozenset({
+    "b757771d4c8bda5d4cda27f9270245dcf476a106c7ce44c0c7f4b928bbaf5f36",
+})
 RAS_TERMINAL_SUFFIX_TIMEOUT_SECONDS = 3.0
 RUNNER_SESSION_HEADER_PREFIX = b"T64RUNNER,SESSION,id="
 RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -107,6 +130,33 @@ def git_output(args: list[str], *, check: bool = True) -> tuple[str, int]:
     if check and cp.returncode:
         raise StockPreflightError(f"cannot verify stock build provenance with git {args[0]}: {cp.stdout.strip()}")
     return cp.stdout.strip(), cp.returncode
+
+
+def _git_file_bytes(revision: str, repo_path: str) -> bytes:
+    cp = subprocess.run(["git", "show", f"{revision}:{repo_path}"], cwd=ROOT,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if cp.returncode:
+        raise StockPreflightError(f"cannot read committed source {repo_path} at {revision}: "
+                                  f"{cp.stderr.decode('utf-8', errors='replace').strip()}")
+    return cp.stdout
+
+
+def _receipt_runner_bytes(receipt: dict, source_commit: str, current_runner_sha256: str) -> bytes:
+    """Return the runner bytes pinned by a build receipt, including known additive legacy pins."""
+    runner_path = "scripts/run_rdram_probe_physical.py"
+    receipt_path = receipt.get("physical_runner_path")
+    receipt_sha = receipt.get("physical_runner_sha256")
+    if receipt_path != runner_path or not _is_sha256(receipt_sha):
+        raise StockPreflightError("build receipt has no valid physical runner path/SHA-256")
+    if receipt_sha == current_runner_sha256:
+        checkout_runner = ROOT / runner_path
+        return checkout_runner.read_bytes() if checkout_runner.is_file() else Path(__file__).resolve().read_bytes()
+    if receipt_sha not in LEGACY_PHYSICAL_RUNNER_SHA256:
+        raise StockPreflightError("build receipt physical runner SHA-256 does not match this runner")
+    pinned = _git_file_bytes(source_commit, runner_path)
+    if hashlib.sha256(pinned).hexdigest() != receipt_sha:
+        raise StockPreflightError("legacy physical runner SHA-256 does not match its committed source revision")
+    return pinned
 
 
 def _is_sha256(value: object) -> bool:
@@ -209,6 +259,14 @@ def _require_private_path(path: Path, label: str) -> Path:
     return resolved
 
 
+def _is_relative_to(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
 def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
                                  rom_sha256: str, runner_sha256: str,
                                  output_path: Path) -> dict:
@@ -223,6 +281,7 @@ def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path:
     _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
     if ancestor_rc:
         raise StockPreflightError("build source commit is not an ancestor of the current repository commit")
+    pinned_runner_bytes = _receipt_runner_bytes(receipt, source_commit, runner_sha256)
     source_paths = receipt.get("source_paths")
     source_digest = receipt.get("source_sha256")
     if (not isinstance(source_paths, list) or not source_paths or
@@ -239,7 +298,9 @@ def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path:
             ["status", "--porcelain", "--untracked-files=all", "--", source_rel], check=False)
         if tracked_rc or dirty_rc or dirty:
             raise StockPreflightError(f"build source is untracked or modified: {source_rel}")
-        digest.update(source_rel.encode() + b"\0" + source_path.read_bytes() + b"\0")
+        source_bytes = (pinned_runner_bytes if source_rel == "scripts/run_rdram_probe_physical.py"
+                        else source_path.read_bytes())
+        digest.update(source_rel.encode() + b"\0" + source_bytes + b"\0")
     if digest.hexdigest() != source_digest:
         raise StockPreflightError("current committed build sources differ from the receipt digest")
 
@@ -260,10 +321,8 @@ def validate_stock_build_receipt(receipt: dict, receipt_path: Path, *, rom_path:
             not _is_sha256(rom_sha256) or not rom_path.is_file() or
             file_sha256(rom_path) != rom_sha256 or rom_bytes != rom_path.stat().st_size):
         raise StockPreflightError("build receipt does not match the clean ROM path, SHA-256, and size")
-    if (receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
-            receipt.get("physical_runner_sha256") != runner_sha256 or
-            not _is_sha256(runner_sha256)):
-        raise StockPreflightError("build receipt physical runner SHA-256 does not match this runner")
+    if not _is_sha256(runner_sha256):
+        raise StockPreflightError("current physical runner SHA-256 is invalid")
 
     case_path = receipt_path.parent / "case_list.json"
     try:
@@ -305,6 +364,7 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
     _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
     if ancestor_rc:
         raise StockPreflightError("RAS write build source commit is not an ancestor of the current repository")
+    pinned_runner_bytes = _receipt_runner_bytes(receipt, source_commit, runner_sha256)
 
     source_paths = receipt.get("source_paths")
     source_digest = receipt.get("source_sha256")
@@ -324,7 +384,9 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
             ["status", "--porcelain", "--untracked-files=all", "--", source_rel], check=False)
         if tracked_rc or dirty_rc or dirty:
             raise StockPreflightError(f"RAS write source is untracked or modified: {source_rel}")
-        digest.update(source_rel.encode() + b"\0" + source_path.read_bytes() + b"\0")
+        source_bytes = (pinned_runner_bytes if source_rel == "scripts/run_rdram_probe_physical.py"
+                        else source_path.read_bytes())
+        digest.update(source_rel.encode() + b"\0" + source_bytes + b"\0")
     if digest.hexdigest() != source_digest:
         raise StockPreflightError("current committed RAS write sources differ from the build receipt digest")
 
@@ -349,10 +411,8 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
     build_id = receipt.get("build_id")
     if not isinstance(build_id, str) or not build_id or build_id.encode() not in rom_path.read_bytes():
         raise StockPreflightError("RAS write build ID is absent from the ROM image")
-    if (receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py" or
-            receipt.get("physical_runner_sha256") != runner_sha256 or
-            not _is_sha256(runner_sha256)):
-        raise StockPreflightError("RAS write receipt physical runner SHA-256 does not match this runner")
+    if not _is_sha256(runner_sha256):
+        raise StockPreflightError("current physical runner SHA-256 is invalid")
     config = receipt.get("configuration")
     expected_config = {
         "pak": True,
@@ -490,6 +550,119 @@ def validate_geometry_build_receipt(receipt: dict, receipt_path: Path, *, rom_pa
             case_count != len(cases.get("cases", []))):
         raise StockPreflightError("geometry receipt case count does not match its nonempty case list")
     return {"build_id": build_id, "source_commit_full": source_commit, "case_list_path": str(case_list)}
+
+
+def validate_rowpair_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                   rom_sha256: str, runner_sha256: str,
+                                   output_path: Path) -> dict:
+    """Bind the matched row-pair run to its committed HOST-BUILD receipt and case list."""
+    if receipt.get("schema") != ROWPAIR_BUILD_SCHEMA:
+        raise StockPreflightError("row-pair acquisition requires the row-pair build receipt schema")
+    if (receipt.get("evidence_class") != "HOST-BUILD" or
+            receipt.get("physical_upload_performed") is not False or
+            receipt.get("physical_measurement_performed") is not False):
+        raise StockPreflightError("row-pair receipt must identify an unuploaded HOST-BUILD")
+
+    source_commit = receipt.get("source_commit")
+    if not _is_git_commit(source_commit) or not _is_ancestor(source_commit, git_output(["rev-parse", "HEAD"])[0]):
+        raise StockPreflightError("row-pair build source commit is not an ancestor of the current repository")
+
+    # The committed receipt is part of the experiment registration; the ignored
+    # host-built ROM may remain in the checkout or in private build storage.
+    receipt_resolved, receipt_rel = _repo_relpath(str(receipt_path), "row-pair build receipt")
+    if not receipt_resolved.is_file():
+        raise StockPreflightError("row-pair build receipt is missing")
+    _, receipt_tracked_rc = git_output(["ls-files", "--error-unmatch", "--", receipt_rel], check=False)
+    receipt_dirty, receipt_dirty_rc = git_output(
+        ["status", "--porcelain", "--untracked-files=all", "--", receipt_rel], check=False)
+    if receipt_tracked_rc or receipt_dirty_rc or receipt_dirty:
+        raise StockPreflightError("row-pair build receipt must be committed and clean")
+
+    output_path = _require_private_path(output_path, "row-pair capture output")
+    rom_resolved = rom_path.expanduser().resolve()
+    allowed_rom_roots = (ROOT.resolve(), PRIVATE_ROOT.expanduser().resolve())
+    if not any(_is_relative_to(rom_resolved, allowed_root) for allowed_root in allowed_rom_roots):
+        raise StockPreflightError("row-pair ROM must remain in the Tensor64 repository or Tensor64-Private")
+    recorded_rom = Path(str(receipt.get("rom_path", ""))).expanduser()
+    if not recorded_rom.is_absolute():
+        recorded_rom = receipt_resolved.parent / recorded_rom
+    recorded_rom = recorded_rom.resolve()
+    try:
+        rom_bytes = int(receipt.get("rom_bytes", -1))
+    except (TypeError, ValueError) as exc:
+        raise StockPreflightError("row-pair ROM size is invalid") from exc
+    if (recorded_rom != rom_resolved or not _is_sha256(rom_sha256) or
+            receipt.get("rom_sha256") != rom_sha256 or not rom_resolved.is_file() or
+            file_sha256(rom_resolved) != rom_sha256 or rom_bytes != rom_resolved.stat().st_size):
+        raise StockPreflightError("row-pair receipt does not match the ROM path, SHA-256, and size")
+    if ROWPAIR_ROM_MARKER not in rom_resolved.read_bytes():
+        raise StockPreflightError("row-pair ROM identity marker is missing")
+    build_id = receipt.get("build_id")
+    if not isinstance(build_id, str) or not build_id or build_id.encode() not in rom_resolved.read_bytes():
+        raise StockPreflightError("row-pair build ID is absent from the ROM")
+
+    if not _is_sha256(runner_sha256) or file_sha256(Path(__file__).resolve()) != runner_sha256:
+        raise StockPreflightError("current row-pair runner SHA-256 is invalid")
+    runner_rel = "scripts/run_rdram_probe_physical.py"
+    runner_source_path = ROOT / runner_rel
+    if not runner_source_path.is_file() or file_sha256(runner_source_path) != runner_sha256:
+        raise StockPreflightError("row-pair runner checkout differs from the executed runner")
+    _, runner_tracked_rc = git_output(["ls-files", "--error-unmatch", "--", runner_rel], check=False)
+    runner_dirty, runner_dirty_rc = git_output(
+        ["status", "--porcelain", "--untracked-files=all", "--", runner_rel], check=False)
+    if runner_tracked_rc or runner_dirty_rc or runner_dirty:
+        raise StockPreflightError("row-pair physical runner must be committed and clean")
+
+    source_inventory = receipt.get("source_files_sha256")
+    if (not isinstance(source_inventory, dict) or
+            set(source_inventory) != set(ROWPAIR_SOURCE_FILES)):
+        raise StockPreflightError("row-pair receipt has an invalid source-file inventory")
+    probe_root = ROOT / "benchmarks/n64/rdram_rowpair_probe"
+    for name in ROWPAIR_SOURCE_FILES:
+        source_path = (probe_root / name).resolve()
+        try:
+            source_rel = source_path.relative_to(ROOT.resolve()).as_posix()
+        except ValueError as exc:
+            raise StockPreflightError(f"row-pair source escapes the Tensor64 repository: {name}") from exc
+        expected_sha = source_inventory.get(name)
+        if (not source_path.is_file() or not _is_sha256(expected_sha) or
+                file_sha256(source_path) != expected_sha):
+            raise StockPreflightError(f"row-pair source differs from its receipt: {name}")
+        _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", source_rel], check=False)
+        dirty, dirty_rc = git_output(
+            ["status", "--porcelain", "--untracked-files=all", "--", source_rel], check=False)
+        if tracked_rc or dirty_rc or dirty:
+            raise StockPreflightError(f"row-pair source is untracked or modified: {source_rel}")
+
+    case_list_path = Path(str(receipt.get("case_list_path", ""))).expanduser()
+    if not case_list_path.is_absolute():
+        case_list_path = Path(str(receipt.get("build_dir", ""))).expanduser() / case_list_path
+    case_list_path = case_list_path.resolve()
+    build_dir = Path(str(receipt.get("build_dir", ""))).expanduser().resolve()
+    if not _is_relative_to(case_list_path, build_dir) or not case_list_path.is_file():
+        raise StockPreflightError("row-pair case list is missing or outside its recorded build directory")
+    case_list = _read_json_object(case_list_path, "row-pair case list")
+    case_list_sha = hashlib.sha256(
+        json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    cases = case_list.get("cases")
+    orders = case_list.get("orders")
+    orders_ok = isinstance(orders, dict) and set(orders) == {str(rep) for rep in range(7)}
+    if (case_list.get("schema") != "t64_rdram_rowpair_cases_v1" or
+            not isinstance(cases, list) or len(cases) != 12 or case_list.get("reps") != 7 or
+            case_list.get("operations") != 2048 or case_list.get("count_hz_nominal") != 46_875_000 or
+            case_list.get("pair_control") != {
+                "name": "cached_hot_pair", "address": "g_hot", "cache": "D-cache hot"
+            } or not orders_ok or
+            receipt.get("case_list_sha256") != case_list_sha):
+        raise StockPreflightError("row-pair receipt does not bind the preregistered 12-case, 7-repetition list")
+    return {
+        "build_id": build_id,
+        "source_commit_full": source_commit,
+        "case_list_path": str(case_list_path),
+        "case_list_sha256": case_list_sha,
+        "case_count": len(cases),
+    }
 
 
 def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
@@ -954,6 +1127,58 @@ class RawCapture:
             "capture_payload_sha256": self.payload_hash.hexdigest(),
             "capture_payload_size_bytes": self.payload_size,
         }
+
+
+class _Tee:
+    """Mirror SC64 session diagnostics to stderr and a host evidence buffer."""
+
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, value: str) -> int:
+        for stream in self.streams:
+            stream.write(value)
+        return len(value)
+
+    def flush(self) -> None:
+        for stream in self.streams:
+            stream.flush()
+
+
+@contextlib.contextmanager
+def _recorded_rowpair_session(action: str, *, wait_timeout: float, hold_timeout: float,
+                              output_path: Path, meta: dict):
+    """Run the normal lock context and preserve its park/fallback teardown evidence."""
+    diagnostic = io.StringIO()
+    tee = _Tee(sys.stderr, diagnostic)
+    try:
+        with contextlib.redirect_stderr(tee):
+            with sc64_session(action, wait_timeout=wait_timeout, hold_timeout=hold_timeout,
+                              preflight_ping=True, teardown_reboot=True) as session:
+                yield session
+    finally:
+        if output_path.is_dir():
+            log_path = output_path / "session_stderr.log"
+            log_path.write_text(diagnostic.getvalue(), encoding="utf-8")
+            transcript = diagnostic.getvalue()
+            park_match = re.search(r"Teardown: parked console on ([0-9a-fA-F]{8})", transcript)
+            fallback = "Teardown: fallback AUX reboot" in transcript
+            if park_match:
+                teardown = {"mode": "park_rom_uploaded", "park_rom_sha256_prefix": park_match.group(1).lower()}
+            elif fallback:
+                teardown = {"mode": "aux_reboot_fallback"}
+            else:
+                teardown = {"mode": "result_not_reported_by_session"}
+            teardown["evidence_log"] = log_path.name
+            meta["teardown"] = teardown
+            meta["teardown_evidence_lines"] = [
+                line for line in transcript.splitlines() if "Teardown:" in line
+            ]
+            meta_path = output_path / "run_meta.json"
+            if meta_path.exists():
+                tmp_path = output_path / "run_meta.json.tmp"
+                tmp_path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                tmp_path.replace(meta_path)
 
 
 def timestamp_usb_bytes(display, pending: bytearray, data: bytes = b"", *, flush_tail: bool = False) -> list[str]:
@@ -1565,13 +1790,18 @@ def main() -> int:
                                     build_receipt.get("schema") == RAS_WRITE_BUILD_SCHEMA)
     receipt_identifies_geometry = (isinstance(build_receipt, dict) and
                                    build_receipt.get("schema") == GEOMETRY_BUILD_SCHEMA)
+    receipt_identifies_rowpair = (isinstance(build_receipt, dict) and
+                                  build_receipt.get("schema") == ROWPAIR_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
     ras_write_prefix = args.done_prefix == RAS_WRITE_DONE_PREFIX
     geometry_prefix = args.done_prefix == GEOMETRY_DONE_PREFIX
+    rowpair_prefix = args.done_prefix == ROWPAIR_DONE_PREFIX
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
     is_ras_write_probe = has_ras_write_identity or receipt_identifies_ras_write or ras_write_prefix
     is_geometry_probe = has_geometry_identity or receipt_identifies_geometry or geometry_prefix
-    if sum((is_stock_probe, is_ras_write_probe, is_geometry_probe)) > 1:
+    has_rowpair_identity = ROWPAIR_ROM_MARKER in rom_identity_bytes
+    is_rowpair_probe = has_rowpair_identity or receipt_identifies_rowpair or rowpair_prefix
+    if sum((is_stock_probe, is_ras_write_probe, is_geometry_probe, is_rowpair_probe)) > 1:
         raise SystemExit("ROM identity and receipt select conflicting RDRAM probe types")
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
@@ -1589,7 +1819,13 @@ def main() -> int:
         raise SystemExit("geometry ROM identity marker is missing")
     if is_geometry_probe and not receipt_identifies_geometry:
         raise SystemExit("geometry physical acquisition requires its build receipt")
-    if is_stock_probe or is_ras_write_probe or is_geometry_probe:
+    if is_rowpair_probe and args.done_prefix != ROWPAIR_DONE_PREFIX:
+        raise SystemExit(f"row-pair ROM requires the canonical {ROWPAIR_DONE_PREFIX} prefix")
+    if is_rowpair_probe and not has_rowpair_identity:
+        raise SystemExit("row-pair ROM identity marker is missing")
+    if is_rowpair_probe and not receipt_identifies_rowpair:
+        raise SystemExit("row-pair physical acquisition requires its build receipt")
+    if is_stock_probe or is_ras_write_probe or is_geometry_probe or is_rowpair_probe:
         if build_receipt_path is None or build_receipt is None:
             raise SystemExit("--build-receipt is required for the identified RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
@@ -1606,6 +1842,16 @@ def main() -> int:
                     output_path=args.output,
                 )
                 build_receipt = {**build_receipt, "source_commit_full": geometry_identity["source_commit_full"]}
+            elif is_rowpair_probe:
+                rowpair_identity = validate_rowpair_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    runner_sha256=runner_sha, output_path=args.output,
+                )
+                build_receipt = {
+                    **build_receipt,
+                    "source_commit_full": rowpair_identity["source_commit_full"],
+                    "case_list_path": rowpair_identity["case_list_path"],
+                }
             else:
                 validate_stock_build_receipt(
                     build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
@@ -1617,9 +1863,10 @@ def main() -> int:
         raise SystemExit(
             "physical acquisition requires the stock RDRAM build receipt or a dedicated RAS write build receipt"
         )
-    is_supported_rdram_probe = is_stock_probe or is_ras_write_probe or is_geometry_probe
+    is_supported_rdram_probe = is_stock_probe or is_ras_write_probe or is_geometry_probe or is_rowpair_probe
     purpose = args.purpose or (
         "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else
+        "RDRAM matched row-pair locality probe" if is_rowpair_probe else
         "RDRAM geometry/CPU-cache/SP/PI contention comparison" if is_geometry_probe else
         "read-only RDRAM timing"
     )
@@ -1630,14 +1877,22 @@ def main() -> int:
     # ROM, build, case list, and private capture path are verified before the guard.
     live.guard()
 
+    receipt_runner_sha = build_receipt.get("physical_runner_sha256")
+    run_meta_runner_sha = (receipt_runner_sha if (is_stock_probe or is_ras_write_probe)
+                           else runner_sha)
     meta: dict = {"schema": RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else
+                  ROWPAIR_RUN_SCHEMA if is_rowpair_probe else
                   GEOMETRY_RUN_SCHEMA if is_geometry_probe else STOCK_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "rom_bytes": rom.stat().st_size,
                   "done_prefix": args.done_prefix,
                   "candidate_source_commit": build_receipt["source_commit_full"],
                   "build_receipt_path": str(build_receipt_path),
                   "build_receipt_sha256": build_receipt_sha,
-                  "runner_path": "scripts/run_rdram_probe_physical.py", "runner_sha256": runner_sha,
+                  "runner_path": "scripts/run_rdram_probe_physical.py", "runner_sha256": run_meta_runner_sha,
+                  **({"runner_executed_sha256": runner_sha}
+                     if run_meta_runner_sha != runner_sha else {}),
+                  **({"case_list_path": build_receipt.get("case_list_path"),
+                      "case_list_sha256": build_receipt.get("case_list_sha256")} if is_rowpair_probe else {}),
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
     meta.update(repo_commit=repo_commit(), uploaded=False, physical_run_performed=False)
@@ -1645,11 +1900,20 @@ def main() -> int:
     proc = None
     terminal = None
     raw_capture = None
+    rowpair_aux_idle_ready_seen = False
     terminal_observed_monotonic = None
     teardown_started_monotonic = None
-    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}",
-                      wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
-                      preflight_ping=True, teardown_reboot=True) as session:
+    session_action = f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}"
+    if is_rowpair_probe:
+        session_context = _recorded_rowpair_session(
+            session_action, wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
+            output_path=out, meta=meta,
+        )
+    else:
+        session_context = sc64_session(session_action, wait_timeout=args.wait_lock,
+                                       hold_timeout=args.session_limit,
+                                       preflight_ping=True, teardown_reboot=True)
+    with session_context as session:
         out.mkdir(parents=True, exist_ok=False)
         session_started = time.monotonic()
         meta["start"] = stamps()
@@ -1710,7 +1974,7 @@ def main() -> int:
 
             with (out / "usb_log.txt").open("x", encoding="utf-8") as log:
                 def record_lines(lines: list[str]) -> None:
-                    nonlocal aux_idle_seen
+                    nonlocal aux_idle_seen, rowpair_aux_idle_ready_seen
                     for line in lines:
                         if "first_guest_line_received_at" not in meta:
                             meta["first_guest_line_received_at"] = stamps()
@@ -1721,6 +1985,8 @@ def main() -> int:
                             meta.setdefault("guest_error_observed_at", stamps())
                         elif "AUX_IDLE" in line:
                             aux_idle_seen = True
+                            if ROWPAIR_AUX_IDLE in line:
+                                rowpair_aux_idle_ready_seen = True
                             meta.setdefault("aux_idle_observed_at", stamps())
                             set_terminal("AUX_IDLE")
                         elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
@@ -1756,6 +2022,8 @@ def main() -> int:
                 record_lines(timestamp_usb_bytes(log, pending, flush_tail=True))
                 meta["aux_idle_seen"] = aux_idle_seen
                 meta["capture_drain_completed_at"] = stamps()
+            if is_rowpair_probe:
+                meta["rowpair_aux_idle_ready_seen"] = rowpair_aux_idle_ready_seen
             meta["terminal"] = terminal
             capture_log = out / "usb_log.txt"
             if is_supported_rdram_probe:
@@ -1863,6 +2131,54 @@ def main() -> int:
                 meta["strict_verification_completed_at"] = stamps()
                 meta["strict_report"] = strict_path.name
                 meta["strict_passed"] = strict["passed"]
+                if not strict["passed"]:
+                    meta["status"] = "failed"
+            elif is_rowpair_probe:
+                meta["strict_verification_started_at"] = stamps()
+                save()
+                strict_path = out / "strict.json"
+                binding = validate_runner_capture_binding(raw_path, meta)
+                raw_bytes = raw_path.read_bytes()
+                expected_marker = RUNNER_SESSION_HEADER_PREFIX + str(meta.get("runner_session_id", "")).encode("ascii")
+                header, separator, guest_bytes = raw_bytes.partition(b"\n")
+                marker_matches = bool(separator and header == expected_marker)
+                raw_payload_path = out / "usb_guest_raw.txt"
+                raw_payload_path.write_bytes(guest_bytes if separator else b"")
+                verifier = ROOT / "benchmarks/n64/rdram_rowpair_probe/verify_capture.py"
+                verify_cp = subprocess.run(
+                    [sys.executable, str(verifier), "--log", str(raw_payload_path),
+                     "--case-list", str(build_receipt["case_list_path"]),
+                     "--build-receipt", str(build_receipt_path)],
+                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                )
+                try:
+                    strict = json.loads(verify_cp.stdout)
+                    if not isinstance(strict, dict):
+                        raise json.JSONDecodeError("verifier output is not an object", verify_cp.stdout, 0)
+                except json.JSONDecodeError:
+                    strict = {"error": verify_cp.stdout.strip() or "row-pair verifier returned no JSON object"}
+                strict["capture_binding"] = binding
+                strict["uuid_marker_matches"] = marker_matches
+                strict["verifier_returncode"] = verify_cp.returncode
+                strict_errors = strict.setdefault("errors", [])
+                if not binding["passed"]:
+                    strict_errors.extend(binding["errors"])
+                if not marker_matches:
+                    strict_errors.append("raw capture UUID marker does not match the extracted guest payload")
+                if terminal != "DONE":
+                    strict_errors.append("canonical row-pair DONE terminal marker was not observed")
+                if not rowpair_aux_idle_ready_seen:
+                    strict_errors.append("canonical row-pair AUX_IDLE,ready=1 marker was not observed")
+                strict["passed"] = bool(
+                    verify_cp.returncode == 0 and binding["passed"] and marker_matches and
+                    terminal == "DONE" and rowpair_aux_idle_ready_seen
+                )
+                strict_path.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                meta["strict_verification_completed_at"] = stamps()
+                meta["strict_report"] = strict_path.name
+                meta["guest_payload_path"] = raw_payload_path.name
+                meta["strict_passed"] = strict["passed"]
+                meta["physical_run_performed"] = bool(terminal == "DONE" and rowpair_aux_idle_ready_seen)
                 if not strict["passed"]:
                     meta["status"] = "failed"
         except BaseException as exc:
