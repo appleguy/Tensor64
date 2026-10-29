@@ -59,4 +59,18 @@ Wait for the N2 complete schedule (SCO-174), N4 policy/state transaction artifac
 
 ## Commits and hashes
 
-Implementation commit and final artifact SHA-256 values are recorded in the SCO-180 `report` issue document after commit. The commit scope is limited to `novel_n8_visible_generation/`.
+Workspace implementation commit: `7211ec9bba93f8a3e05fe7c5d27e210ae8aa7e01`. This report-provenance update is committed separately after that implementation commit. Both commits are scoped to `novel_n8_visible_generation/`.
+
+| Deliverable | SHA-256 |
+|---|---|
+| `receipt.schema.json` | `dbc01083e404edafe774c39a80254a3553266a0dd761025e4bd15a1505fd5a32` |
+| `n8_receipt.py` | `3411f575dcf970094d768498552f877908d39e5e4c91595f02f0d02f68c8a919` |
+| `compare_arms.py` | `b8b088fad53c2ce4a8087c82c71849d9ed89b22b194aa61a7f1b2eab2d5fd36c` |
+| `test_receipt.py` | `ee4c5f44080f345733731141146d9ef2f4f4833ba6d7df26648b93cda46bb95a` |
+| `fixtures/valid_wrap_and_reject.json` | `82c468db46870b4f983a73572f41317ec82724d147bff7c0f8db3413268b32ef` |
+| `fixtures/paired_manifest.json` | `e57b7b782393451b341edcf07ae9b39a79faecf990587d4dff58d3e007267365` |
+| `RUN_SHEET_LEAD_NONEXECUTED.md` | `6290453dd5453f3f5a06d9cd54905825eea94e64fcb8d94c00a069b211cbeb6f` |
+| `QUALITY_EVIDENCE_CHECKLIST.md` | `b110fcf9e33fc7c20700d71dbc39637b98a42cdbc6b74a4d5c6d0c176c98f807` |
+| `README.md` | `27a8820d80472d81004d4dcd475ba7f9b22905bf551a2b3402d945de74372732` |
+
+The Paperclip issue `report` document records both commits and the final workspace report hash after commit.
