@@ -2623,12 +2623,13 @@ def main() -> int:
     except OSError as exc:
         raise SystemExit(f"cannot read ROM identity metadata: {exc}") from exc
     has_stock_identity = any(signature in rom_identity_bytes for signature in STOCK_ROM_SIGNATURES)
-    has_ras_write_identity = any(marker in rom_identity_bytes for marker in RAS_WRITE_ROM_MARKERS)
+    has_timing_ladder_identity = TIMING_LADDER_ROM_MARKER in rom_identity_bytes
+    has_ras_write_identity = (any(marker in rom_identity_bytes for marker in RAS_WRITE_ROM_MARKERS) and
+                              not has_timing_ladder_identity)
     has_geometry_identity = GEOMETRY_ROM_MARKER in rom_identity_bytes
     has_cpu_pipeline_identity = CPU_PIPELINE_ROM_MARKER in rom_identity_bytes
     has_rsp_pairing_identity = RSP_PAIRING_ROM_MARKER in rom_identity_bytes
     has_q6_identity = Q6_ROM_MARKER in rom_identity_bytes
-    has_timing_ladder_identity = TIMING_LADDER_ROM_MARKER in rom_identity_bytes
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
     receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
