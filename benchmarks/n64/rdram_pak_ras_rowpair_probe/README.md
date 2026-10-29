@@ -1,8 +1,8 @@
 # SCO-225 Expansion Pak RAS row-pair probe
 
-This host-built Nintendo 64 program runs exactly one boot with three phases over Expansion Pak addresses: stock row-access timing `1/7/10/4`, candidate timing `1/2/2/2`, and boot timing restored. It asks whether the matched, same-bank row-conflict load penalty changes. It reuses the register write, readback, and restore helpers in `../rdram_ras_probe/main.c`; it does not add a register access path.
+This host-built Nintendo 64 program runs exactly one boot with three phases over Expansion Pak addresses: stock row-access timing `1/7/10/4`, candidate timing `1/2/2/2`, and boot timing restored. It asks whether the matched, same-bank row-conflict load penalty changes. It reuses the register write, readback, and restore helpers in `../rdram_ras_probe/main.c`; it does not add a register access path. The SCO-248 addendum clarifies the dynamic `REF_ROW` and MODE current-control comparison masks and requires visible per-chip change counters while retaining exact `RAS_INTERVAL` checks.
 
-The frozen design and decision bands are in `preregistration.json`. The case generator keeps 12 load/store cases, 7 repetitions, and the same per-repetition case and control order in each phase. Samples retain raw CP0 Count values. Data digests and v2 register-state comparisons are checked by `verify_capture.py`.
+The frozen design and decision bands are in `preregistration.json`; the SCO-248 comparator clarification is in [`2026-10-29_rdram_pak_rowpair_sco248_mask_preregistration_v2.md`](../../../docs/research_notes/2026-10-29_rdram_pak_rowpair_sco248_mask_preregistration_v2.md). The case generator keeps 12 load/store cases, 7 repetitions, and the same per-repetition case and control order in each phase. Samples retain raw CP0 Count values. Data digests and v2 register-state comparisons are checked by `verify_capture.py`. Every emitted non-boot state boundary compares other fields exactly, counts per-chip REF_ROW differences and MODE-mask changes, and checks those counters against the raw words.
 
 All build artifacts are **HOST** and **UNCLEAN**. A future physical capture is **UNCLEAN** and has no independent review. The experiment cannot show streaming-workload behavior, results on other consoles, tokens per second, the effect of an individual RAS tuple field, or an isolated DRAM row-buffer mechanism.
 
@@ -21,7 +21,7 @@ python3 benchmarks/n64/rdram_pak_ras_rowpair_probe/test_probe.py
 Build and preregistered artifacts are host-side inputs. The roadmap session's Lead owns the physical run. For a fresh private run directory, set these paths from the committed build receipt:
 
 ```sh
-ROM=/Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/build-sco225-20261029/t64_rdram_pak_ras_rowpair.z64
+ROM=/Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/build-sco248-20261029-v2/t64_rdram_pak_ras_rowpair.z64
 BUILD_RECEIPT=/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rdram_pak_ras_rowpair_probe/build_receipt.json
 RUN_OUT=/Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/runs/<unique-UTC-run>
 ROM_SHA256=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["rom_sha256"])' "$BUILD_RECEIPT")
@@ -47,7 +47,7 @@ After the runner completes, the strict verifier command is:
 ```sh
 python3 benchmarks/n64/rdram_pak_ras_rowpair_probe/verify_capture.py \
   --log "$RUN_OUT/usb_guest_raw.txt" --rom "$ROM" \
-  --case-list /Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/build-sco225-20261029/case_list.json \
+  --case-list /Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/build-sco248-20261029-v2/case_list.json \
   --build-receipt "$BUILD_RECEIPT" \
   --preregistration benchmarks/n64/rdram_pak_ras_rowpair_probe/preregistration.json \
   --output "$RUN_OUT/offline_summary.json"

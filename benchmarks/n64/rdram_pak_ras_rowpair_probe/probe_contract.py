@@ -19,6 +19,18 @@ RDRAM_FIELDS = ("delay", "mode", "ref_interval", "ref_row", "ras_interval", "add
 RDRAM_CHIPS = (0, 2, 4, 6)
 RDRAM_IDS = (0, 2, 4, 4)
 MODE_CURRENT_MASK = 0x00C0C0C0
+U32_MASK = 0xFFFFFFFF
+
+
+def bswap32(value: int) -> int:
+    """Convert a logged readback word to the register/as-read byte order."""
+    value &= U32_MASK
+    return int.from_bytes(value.to_bytes(4, "big"), "little")
+
+
+def mode_current_changed(before: int, after: int) -> bool:
+    """Test the six current-control bits in register/as-read bit positions."""
+    return bool(bswap32(before ^ after) & MODE_CURRENT_MASK)
 
 
 def bitswap5(value: int) -> int:

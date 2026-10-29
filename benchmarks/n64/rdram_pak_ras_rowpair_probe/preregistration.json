@@ -3,6 +3,7 @@
   "status": "FROZEN_BEFORE_BUILD",
   "label": "HOST preregistration; all future capture data UNCLEAN",
   "issue": "SCO-225",
+  "amendment": "SCO-248: make the existing dynamic REF_ROW and MODE current-control exclusions explicit, byte-order-correct, and counted per chip",
   "question": "In one boot on the Expansion Pak address range, does changing the Pak RAS_INTERVAL tuple from the measured boot value 1/7/10/4 to 1/2/2/2 change the same-bank, different-row load penalty measured by the matched row-hit versus row-conflict kernel, and does the penalty return after restoring the boot tuple?",
   "source_basis": {
     "rowpair_kernel": {
@@ -29,9 +30,12 @@
       "restore_rule": "warm/AUX reboot can retain RAS state; keep the established boot-value restoration hook and require selector 4 and 6 readback"
     },
     "state_comparison": {
-      "policy": "v2 from commits b73d7d3e and 4c4321ca, applied with the current RDRAM snapshot exceptions from row-pair v3",
-      "ignore_only": "dynamic RI_CURRENT_LOAD and write-only RI_WERROR are diagnostic-only; RDRAM REF_ROW register 5 is a moving cursor; MODE bits 0x00C0C0C0 are the current-control field",
-      "required": "all other readable static RI/PI/RDRAM fields must match their phase-appropriate expected values"
+      "policy": "v2 from commits b73d7d3e and 4c4321ca, with the SCO-248 comparison and tripwire-counter clarification",
+      "ignore_only": "dynamic RI_CURRENT_LOAD and write-only RI_WERROR remain diagnostic-only; ignore RDRAM REF_ROW register 5 entirely in equality checks; on chips 0, 2, 4, and 6 ignore only MODE current-control mask 0x00C0C0C0 after converting the logged raw word back to register/as-read byte order",
+      "mode_mask_register_order": "0x00C0C0C0 (bits 6, 7, 14, 15, 22, and 23)",
+      "raw_capture": "keep the unmodified MODE and REF_ROW words in every emitted RDRAM row",
+      "tripwire_counters": "at each emitted non-boot boundary, count per chip whether REF_ROW differs from its boot word and whether any masked MODE bit differs from its boot value; emit cumulative counters in STATE and final totals in DONE",
+      "required": "all other readable static RI/PI/RDRAM fields must match exactly; RAS_INTERVAL is checked exactly against the phase-appropriate value, with selectors 4 and 6 restored to the boot value before completion"
     }
   },
   "design": {
@@ -100,7 +104,7 @@
     "data": "Verify the expected value or final store pattern and digest after every sample; any mismatch is corruption and aborts.",
     "runtime_timeout_seconds_nominal": 60,
     "timeout_clock": "unsigned CP0 Count delta at 46.875 MHz nominal; timeout is a bound only and is not an SI time result",
-    "register_change": "At phase boundaries compare readable stable RI/PI state and RDRAM fields under policy v2; ignore only the explicitly dynamic/write-only fields listed above and MODE mask 0x00C0C0C0, with REF_ROW excluded. Enforce expected per-selector RAS values separately."
+    "register_change": "At every emitted state boundary compare readable stable RI/PI state and RDRAM fields under policy v2; ignore REF_ROW register 5 and only MODE mask 0x00C0C0C0 in register/as-read byte order. Preserve raw words and verify per-chip cumulative difference counters. Enforce RAS_INTERVAL exactly at each phase boundary, including exact restore readback."
   },
   "claims_out_of_scope": [
     "streaming or sequential workloads",

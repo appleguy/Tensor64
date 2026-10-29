@@ -13,7 +13,8 @@ from pathlib import Path
 
 from gen_cases import build_manifest
 from probe_contract import (
-    BOOT_RAW, CANDIDATE_RAW, PHASES, expected_digest, init_word, ras_raw, store_word,
+    BOOT_RAW, CANDIDATE_RAW, MODE_CURRENT_MASK, PHASES, bswap32, expected_digest,
+    init_word, mode_current_changed, ras_raw, store_word,
 )
 from verify_capture import VerifyError, verify_capture
 
@@ -26,7 +27,27 @@ def canonical_hash(value: object) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def transcript_fixture(case_list: dict, receipt: dict) -> str:
+SCO127_BOOT_ROWS = (
+    {"id": 0, "delay": "0b1a3b2b", "mode": "80c04006", "ref_interval": "00000000",
+     "ref_row": "000300c0", "ras_interval": "040a1c10", "addr_select": "00000000", "manuf": "00050000"},
+    {"id": 2, "delay": "0b1a3b2b", "mode": "c0c04006", "ref_interval": "00000000",
+     "ref_row": "000300c0", "ras_interval": "040a1c10", "addr_select": "00000000", "manuf": "00050000"},
+    {"id": 4, "delay": "0b1a3b2b", "mode": "c0800016", "ref_interval": "00000000",
+     "ref_row": "000300c0", "ras_interval": "040a1c10", "addr_select": "00000000", "manuf": "00050000"},
+    {"id": 4, "delay": "0b1a3b2b", "mode": "c0800016", "ref_interval": "00000000",
+     "ref_row": "000308c0", "ras_interval": "040a1c10", "addr_select": "00000000", "manuf": "00050000"},
+)
+SCO127_STOCK_START_ROWS = (
+    {"mode": "c0804006", "ref_row": "000208c8"},
+    {"mode": "80c04006", "ref_row": "000200d0"},
+    {"mode": "c0800016", "ref_row": "000200d0"},
+    {"mode": "c0800016", "ref_row": "000200d0"},
+)
+
+
+def transcript_fixture(case_list: dict, receipt: dict, *,
+                       boot_rows: tuple[dict, ...] | None = None,
+                       snapshot_overrides: dict[tuple[str, str, int], dict[str, str]] | None = None) -> str:
     lines: list[str] = []
     emitted: list[str] = []
 
@@ -47,20 +68,45 @@ def transcript_fixture(case_list: dict, receipt: dict) -> str:
           "ri_refresh=00000005,ri_latency=00000006,ri_rerror=00000007,ri_werror=00000008,"
           "pi_lat=1,pi_pwd=2,pi_pgs=3,pi_rls=1")
     ids = (0, 2, 4, 4)
+    default_boot_rows = tuple(
+        {"id": ids[i], "delay": "00000001", "mode": "12345678", "ref_interval": "00000003",
+         "ref_row": f"{0x100+i:08x}", "ras_interval": f"{BOOT_RAW:08x}",
+         "addr_select": "00000005", "manuf": "00000006"}
+        for i in range(4)
+    )
+    base_rows = boot_rows or default_boot_rows
+    overrides = snapshot_overrides or {}
+    dynamic_counts = {chip: {"ref_row": 0, "mode_cc": 0} for chip in (0, 2, 4, 6)}
 
     def snapshot(phase: str, boundary: str, expected_ras: int) -> None:
         for i, (chip, device_id) in enumerate(zip((0, 2, 4, 6), ids)):
             ras = expected_ras if i in (2, 3) else BOOT_RAW
-            emit("RDRAM", f"phase={phase},boundary={boundary},slice={i},selector={2*i},chip={chip},id={device_id},"
-                 f"delay=00000001,mode=12345678,ref_interval=00000003,ref_row={0x100+i:08x},"
-                 f"ras_interval={ras:08x},addr_select=00000005,manuf=00000006")
+            row = dict(base_rows[i])
+            row["ras_interval"] = f"{ras:08x}"
+            row.update(overrides.get((phase, boundary, i), {}))
+            if phase != "boot":
+                if row["ref_row"] != base_rows[i]["ref_row"]:
+                    dynamic_counts[chip]["ref_row"] += 1
+                if mode_current_changed(int(base_rows[i]["mode"], 16), int(row["mode"], 16)):
+                    dynamic_counts[chip]["mode_cc"] += 1
+            emit("RDRAM", f"phase={phase},boundary={boundary},slice={i},selector={2*i},chip={chip},id={row['id']},"
+                 f"delay={row['delay']},mode={row['mode']},ref_interval={row['ref_interval']},ref_row={row['ref_row']},"
+                 f"ras_interval={row['ras_interval']},addr_select={row['addr_select']},manuf={row['manuf']}")
+
+    def emit_state(phase: str, boundary: str) -> None:
+        checks = "readbacks_same=1,rdram_other_same=1,ras_expected=1,device_ids_expected=1,"
+        checks += "island_canary=1,stack_canary=1,vi_off=1,pass=1"
+        for chip in (0, 2, 4, 6):
+            checks += f",ref_row_diff_chip{chip}={dynamic_counts[chip]['ref_row']}"
+        for chip in (0, 2, 4, 6):
+            checks += f",mode_cc_diff_chip{chip}={dynamic_counts[chip]['mode_cc']}"
+        emit("STATE", f"phase={phase},boundary={boundary},{checks}")
 
     def bundle(phase: str, boundary: str, expected_ras: int) -> None:
         emit("PHASE", f"phase={phase},boundary={boundary},expected_ras={expected_ras:08x}")
         emit("READBACK", f"phase={phase},boundary={boundary},{rb}")
         snapshot(phase, boundary, expected_ras)
-        emit("STATE", f"phase={phase},boundary={boundary},readbacks_same=1,rdram_other_same=1,"
-             "ras_expected=1,device_ids_expected=1,island_canary=1,stack_canary=1,vi_off=1,pass=1")
+        emit_state(phase, boundary)
 
     emit("READBACK", f"phase=boot,boundary=initial,{rb}")
     snapshot("boot", "initial", BOOT_RAW)
@@ -101,7 +147,9 @@ def transcript_fixture(case_list: dict, receipt: dict) -> str:
     crc = 0
     for line in emitted:
         crc = zlib.crc32(line.encode("ascii"), crc)
-    direct("DONE", f"status=passed,phases=3,samples=504,lines={len(emitted)},crc32={crc:08x},restore_pass=1")
+    counters = ",".join(f"ref_row_diff_chip{chip}={dynamic_counts[chip]['ref_row']}" for chip in (0, 2, 4, 6))
+    counters += "," + ",".join(f"mode_cc_diff_chip{chip}={dynamic_counts[chip]['mode_cc']}" for chip in (0, 2, 4, 6))
+    direct("DONE", f"status=passed,phases=3,samples=504,lines={len(emitted)},crc32={crc:08x},restore_pass=1,{counters}")
     direct("AUX_IDLE", "ready=1,waiting_for_host_reboot=1")
     return "".join(lines)
 
@@ -135,6 +183,7 @@ class ProbeHostTests(unittest.TestCase):
             "schema": "t64_rdram_pak_ras_rowpair_build_receipt_v1",
             "evidence_class": "HOST",
             "label": "UNCLEAN",
+            "dirty": False,
             "physical_upload_performed": False,
             "physical_measurement_performed": False,
             "independent_review": False,
@@ -176,12 +225,94 @@ class ProbeHostTests(unittest.TestCase):
         self.assertEqual(result["samples"], 504)
         self.assertEqual(result["candidate_band"], "H-effect")
         self.assertTrue(result["restore_pass"])
+        self.assertEqual(result["masked_field_tripwires"]["chip0"], {
+            "ref_row_diff_samples": 0, "mode_cc_diff_samples": 0,
+        })
+
+    def test_masked_ref_row_and_mode_bits_pass_and_are_counted_per_chip(self) -> None:
+        overrides = {
+            ("stock", "start", i): {
+                "ref_row": f"{0x200 + i:08x}",
+                "mode": f"{int('12345678', 16) ^ bswap32(MODE_CURRENT_MASK):08x}",
+            }
+            for i in range(4)
+        }
+        capture = transcript_fixture(self.case_list, self.receipt, snapshot_overrides=overrides)
+        result = verify_capture(capture, self.case_list, self.receipt, self.preregistration, ROM)
+        for chip in (0, 2, 4, 6):
+            self.assertEqual(result["masked_field_tripwires"][f"chip{chip}"], {
+                "ref_row_diff_samples": 1, "mode_cc_diff_samples": 1,
+            })
+        self.assertIn("ref_row=00000200", capture)
+        self.assertIn(f"mode={int('12345678', 16) ^ bswap32(MODE_CURRENT_MASK):08x}", capture)
+
+    def test_sco127_213351z_boot_to_stock_start_pair_passes_new_verifier(self) -> None:
+        overrides = {
+            ("stock", "start", i): SCO127_STOCK_START_ROWS[i]
+            for i in range(4)
+        }
+        capture = transcript_fixture(self.case_list, self.receipt,
+                                     boot_rows=SCO127_BOOT_ROWS,
+                                     snapshot_overrides=overrides)
+        result = verify_capture(capture, self.case_list, self.receipt, self.preregistration, ROM)
+        self.assertEqual(result["masked_field_tripwires"]["chip0"], {
+            "ref_row_diff_samples": 1, "mode_cc_diff_samples": 1,
+        })
+        self.assertEqual(result["masked_field_tripwires"]["chip2"], {
+            "ref_row_diff_samples": 1, "mode_cc_diff_samples": 1,
+        })
+        self.assertEqual(result["masked_field_tripwires"]["chip4"]["ref_row_diff_samples"], 1)
+        self.assertEqual(result["masked_field_tripwires"]["chip6"]["ref_row_diff_samples"], 1)
+
+    def test_unmasked_register_id_and_mode_changes_fail(self) -> None:
+        mutations = (
+            ("delay", {"delay": "00000002"}, "unexpected RDRAM register change.*delay"),
+            ("ref_interval", {"ref_interval": "00000004"}, "unexpected RDRAM register change.*ref_interval"),
+            ("addr_select", {"addr_select": "00000004"}, "unexpected RDRAM register change.*addr_select"),
+            ("manuf", {"manuf": "00000007"}, "unexpected RDRAM register change.*manuf"),
+            ("id", {"id": 1}, "unexpected RDRAM device map"),
+            ("MODE outside mask", {"mode": f"{int('12345678', 16) ^ bswap32(1):08x}"},
+             "unexpected MODE change"),
+        )
+        for name, row_change, error in mutations:
+            with self.subTest(name=name):
+                capture = transcript_fixture(
+                    self.case_list, self.receipt,
+                    snapshot_overrides={("stock", "start", 0): row_change},
+                )
+                capture = rechecksum(capture)
+                with self.assertRaisesRegex(VerifyError, error):
+                    verify_capture(capture, self.case_list, self.receipt, self.preregistration, ROM)
+
+    def test_ras_interval_remains_an_exact_phase_readback(self) -> None:
+        capture = transcript_fixture(
+            self.case_list, self.receipt,
+            snapshot_overrides={("stock", "start", 0): {"ras_interval": "040a1c11"}},
+        )
+        capture = rechecksum(capture)
+        with self.assertRaisesRegex(VerifyError, "wrong RAS readback"):
+            verify_capture(capture, self.case_list, self.receipt, self.preregistration, ROM)
+
+    def test_tripwire_counter_must_match_raw_snapshot_changes(self) -> None:
+        capture = transcript_fixture(
+            self.case_list, self.receipt,
+            snapshot_overrides={("stock", "start", 0): {"ref_row": "00000200"}},
+        )
+        self.assertIn("ref_row_diff_chip0=1", capture)
+        mutated = rechecksum(capture.replace("ref_row_diff_chip0=1", "ref_row_diff_chip0=0", 1))
+        with self.assertRaisesRegex(VerifyError, "tripwire counter mismatch.*ref_row_diff_chip0"):
+            verify_capture(mutated, self.case_list, self.receipt, self.preregistration, ROM)
 
     def test_verifier_rejects_data_digest_mismatch_even_with_valid_line_crc(self) -> None:
         mutated = self.capture.replace("digest=", "digest=f", 1)
         mutated = rechecksum(mutated)
         with self.assertRaisesRegex(VerifyError, "data digest mismatch"):
             verify_capture(mutated, self.case_list, self.receipt, self.preregistration, ROM)
+
+    def test_verifier_rejects_receipt_that_is_not_pinned_clean(self) -> None:
+        receipt = dict(self.receipt, dirty=True)
+        with self.assertRaisesRegex(VerifyError, "HOST/UNCLEAN"):
+            verify_capture(self.capture, self.case_list, receipt, self.preregistration, ROM)
 
     def test_dry_run_execute_request_is_refused(self) -> None:
         result = subprocess.run(

@@ -13,8 +13,10 @@ import zlib
 from pathlib import Path
 
 from probe_contract import (
-    BOOT_RAW, CANDIDATE_RAW, COUNT_HZ, PHASES, READBACK_STABLE, RDRAM_CHIPS, RDRAM_FIELDS,
-    RDRAM_IDS, expected_digest, load_json, order_for_rep, phase_penalties,
+    BOOT_RAW, CANDIDATE_RAW, COUNT_HZ, MODE_CURRENT_MASK, PHASES, READBACK_STABLE,
+    RDRAM_CHIPS, RDRAM_FIELDS, RDRAM_IDS, bswap32, expected_digest, load_json,
+    mode_current_changed,
+    order_for_rep, phase_penalties,
 )
 from gen_cases import build_manifest
 
@@ -88,7 +90,8 @@ def _check_readback(row: dict[str, str], phase: str, boundary: str,
 
 def _check_snapshot(rows: list[tuple[str, dict[str, str], str]], phase: str,
                     boundary: str, boot_rows: list[dict[str, str]] | None,
-                    expected_ras: int) -> list[dict[str, str]]:
+                    expected_ras: int,
+                    dynamic_counts: dict[int, dict[str, int]] | None = None) -> list[dict[str, str]]:
     if len(rows) != 4:
         raise VerifyError(f"expected four RDRAM rows at {phase}/{boundary}")
     current = []
@@ -107,11 +110,22 @@ def _check_snapshot(rows: list[tuple[str, dict[str, str], str]], phase: str,
         if boot_rows is not None:
             old = boot_rows[i]
             for field in RDRAM_FIELDS:
-                if field in ("ref_row", "ras_interval"):
+                if field == "ref_row":
+                    if int(old[field], 16) != int(row[field], 16):
+                        assert dynamic_counts is not None
+                        dynamic_counts[RDRAM_CHIPS[i]]["ref_row"] += 1
+                    continue
+                if field == "ras_interval":
                     continue
                 before, after = int(old[field], 16), int(row[field], 16)
                 if field == "mode":
-                    if (before ^ after) & ~0x00C0C0C0:
+                    # Captures keep the raw guest word. Convert only for applying
+                    # the register/as-read MODE mask; never rewrite the capture.
+                    diff_as_read = bswap32(before ^ after)
+                    if mode_current_changed(before, after):
+                        assert dynamic_counts is not None
+                        dynamic_counts[RDRAM_CHIPS[i]]["mode_cc"] += 1
+                    if diff_as_read & ~MODE_CURRENT_MASK:
                         raise VerifyError(f"unexpected MODE change at {phase}/{boundary}")
                 elif before != after:
                     raise VerifyError(f"unexpected RDRAM register change at {phase}/{boundary}: {field}")
@@ -121,7 +135,8 @@ def _check_snapshot(rows: list[tuple[str, dict[str, str], str]], phase: str,
 
 def _check_bundle(records: list[tuple[str, dict[str, str], str]], index: int,
                   phase: str, boundary: str, boot_readback: dict[str, str],
-                  boot_rows: list[dict[str, str]], expected_ras: int) -> int:
+                  boot_rows: list[dict[str, str]], expected_ras: int,
+                  dynamic_counts: dict[int, dict[str, int]]) -> int:
     row, index = _expect(records, index, "PHASE", f"{phase}/{boundary} phase record")
     if row.get("phase") != phase or row.get("boundary") != boundary or _int(row, "expected_ras", 16) != expected_ras:
         raise VerifyError(f"phase marker mismatch at {phase}/{boundary}")
@@ -133,12 +148,17 @@ def _check_bundle(records: list[tuple[str, dict[str, str], str]], index: int,
             raise VerifyError(f"capture ended inside {phase}/{boundary} RDRAM snapshot")
         rdram_rows.append(records[index])
         index += 1
-    current = _check_snapshot(rdram_rows, phase, boundary, boot_rows, expected_ras)
+    current = _check_snapshot(rdram_rows, phase, boundary, boot_rows, expected_ras, dynamic_counts)
     state, index = _expect(records, index, "STATE", f"{phase}/{boundary} state verdict")
     for key in ("readbacks_same", "rdram_other_same", "ras_expected", "device_ids_expected",
                 "island_canary", "stack_canary", "vi_off", "pass"):
         if state.get(key) != "1":
             raise VerifyError(f"state check {key} failed at {phase}/{boundary}")
+    for chip in RDRAM_CHIPS:
+        for field in ("ref_row", "mode_cc"):
+            key = f"{field}_diff_chip{chip}"
+            if _int(state, key) != dynamic_counts[chip][field]:
+                raise VerifyError(f"masked-field tripwire counter mismatch at {phase}/{boundary}: {key}")
     if current is None:
         raise VerifyError("internal snapshot validation failure")
     return index
@@ -151,6 +171,7 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
     if build_receipt.get("schema") != RECEIPT_SCHEMA:
         raise VerifyError("unsupported build receipt schema")
     if (build_receipt.get("evidence_class") != "HOST" or build_receipt.get("label") != "UNCLEAN" or
+            build_receipt.get("dirty") is not False or
             build_receipt.get("physical_upload_performed") is not False or
             build_receipt.get("physical_measurement_performed") is not False or
             build_receipt.get("independent_review") is not False or
@@ -234,6 +255,9 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
         raise VerifyError("DONE line count or CRC does not match capture")
     if _int(done, "restore_pass") != 1:
         raise VerifyError("guest did not prove boot tuple restoration")
+    dynamic_counts = {
+        chip: {"ref_row": 0, "mode_cc": 0} for chip in RDRAM_CHIPS
+    }
     if records[-1][1].get("ready") != "1":
         raise VerifyError("AUX_IDLE ready marker missing")
 
@@ -252,7 +276,8 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
     expected_phase_ras = {"stock": BOOT_RAW, "candidate": CANDIDATE_RAW, "restored": BOOT_RAW}
     for phase in PHASES:
         expected_ras = expected_phase_ras[phase]
-        index = _check_bundle(records, index, phase, "start", boot_rb, boot_rows, expected_ras)
+        index = _check_bundle(records, index, phase, "start", boot_rb, boot_rows,
+                              expected_ras, dynamic_counts)
         for rep in range(reps):
             order_record, index = _expect(records, index, "ORDER", f"{phase} repetition {rep} order")
             expected_order = order_for_rep(case_list, rep)
@@ -285,8 +310,10 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
                         raise VerifyError(f"data digest mismatch for {phase}/{case_name}/{role}")
                     all_samples[phase].append({"phase": phase, "rep": rep, "case": case_name,
                                                "role": role, "ticks": ticks, "digest": sample["digest"]})
-            index = _check_bundle(records, index, phase, "rep_end", boot_rb, boot_rows, expected_ras)
-        index = _check_bundle(records, index, phase, "end", boot_rb, boot_rows, expected_ras)
+            index = _check_bundle(records, index, phase, "rep_end", boot_rb, boot_rows,
+                                  expected_ras, dynamic_counts)
+        index = _check_bundle(records, index, phase, "end", boot_rb, boot_rows,
+                              expected_ras, dynamic_counts)
         if phase == "stock":
             write, index = _expect(records, index, "WRITE", "candidate RAS write")
             if (write.get("phase") != "candidate" or _int(write, "selector") != 4 or
@@ -309,6 +336,12 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
     for phase in PHASES:
         if len(all_samples[phase]) != 168:
             raise VerifyError(f"wrong sample count in phase {phase}")
+    done = records[done_index][1]
+    for chip in RDRAM_CHIPS:
+        for field in ("ref_row", "mode_cc"):
+            key = f"{field}_diff_chip{chip}"
+            if _int(done, key) != dynamic_counts[chip][field]:
+                raise VerifyError(f"DONE masked-field tripwire counter mismatch: {key}")
 
     metrics = {phase: phase_penalties(all_samples[phase], case_list) for phase in PHASES}
     d2 = metrics["candidate"]["mean_ticks_per_load"] - metrics["stock"]["mean_ticks_per_load"]
@@ -330,6 +363,13 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
         "restore_change_ticks_per_load": d3,
         "candidate_band": "mixed/indeterminate" if mixed_sign else ("H-null" if abs(d2) <= 0.5 else "H-effect" if abs(d2) >= 1.0 else "H-coupling"),
         "restore_pass": abs(d3) <= 0.5,
+        "masked_field_tripwires": {
+            f"chip{chip}": {
+                "ref_row_diff_samples": dynamic_counts[chip]["ref_row"],
+                "mode_cc_diff_samples": dynamic_counts[chip]["mode_cc"],
+            }
+            for chip in RDRAM_CHIPS
+        },
         "samples": 504,
         "output_crc32": f"{crc:08x}",
         "emitted_lines": line_count,

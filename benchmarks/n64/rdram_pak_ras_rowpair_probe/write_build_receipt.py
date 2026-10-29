@@ -99,6 +99,8 @@ def main() -> int:
         "schema": "t64_rdram_pak_ras_rowpair_build_receipt_v1",
         "evidence_class": "HOST",
         "label": "UNCLEAN",
+        "dirty": False,
+        "dirty_scope": "all receipt-pinned build inputs were clean and byte-matched source_commit; unrelated checkout edits were not build inputs",
         "build_id": args.build_id,
         "source_commit": commit,
         "source_files_sha256": {name: sha256(REPO / name) for name in SOURCE_FILES},

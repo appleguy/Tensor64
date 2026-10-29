@@ -46,6 +46,8 @@ typedef struct {
 static uint32_t g_pak_rp_boot_rdram[PAK_RP_SLICE_COUNT][PAK_RP_REG_COUNT];
 static uint32_t g_pak_rp_current_rdram[PAK_RP_SLICE_COUNT][PAK_RP_REG_COUNT];
 static uint32_t g_pak_rp_current_ids[PAK_RP_SLICE_COUNT];
+static uint32_t g_pak_rp_ref_row_diff_samples[PAK_RP_SLICE_COUNT];
+static uint32_t g_pak_rp_mode_cc_diff_samples[PAK_RP_SLICE_COUNT];
 static uint8_t g_pak_rp_hot[128] __attribute__((aligned(64)));
 static volatile bool g_pak_rp_candidate_active;
 static bool g_pak_rp_restore_attempted;
@@ -144,15 +146,34 @@ static bool pak_rp_ids_expected(const uint32_t ids[PAK_RP_SLICE_COUNT])
     return true;
 }
 
+/* Count every emitted non-boot snapshot that differs in an intentionally ignored field. */
+static void pak_rp_count_dynamic_differences(void)
+{
+    for (unsigned slice = 0; slice < PAK_RP_SLICE_COUNT; ++slice) {
+        if (g_pak_rp_boot_rdram[slice][3] != g_pak_rp_current_rdram[slice][3])
+            ++g_pak_rp_ref_row_diff_samples[slice];
+        uint32_t mode_diff_as_read = bswap32(
+            g_pak_rp_boot_rdram[slice][1] ^ g_pak_rp_current_rdram[slice][1]);
+        if ((mode_diff_as_read & PAK_RP_MODE_CURRENT_MASK) != 0u)
+            ++g_pak_rp_mode_cc_diff_samples[slice];
+    }
+}
+
 static bool pak_rp_other_rdram_same(void)
 {
     for (unsigned slice = 0; slice < PAK_RP_SLICE_COUNT; ++slice) {
         for (unsigned reg = 0; reg < PAK_RP_REG_COUNT; ++reg) {
             unsigned reg_num = g_pak_rp_regs[reg];
+            /* REF_ROW is a moving cursor; RAS_INTERVAL is checked exactly below. */
             if (reg_num == 5u || reg_num == 6u) continue;
-            uint32_t ignore = reg_num == 3u ? PAK_RP_MODE_CURRENT_MASK : 0u;
-            if (((g_pak_rp_boot_rdram[slice][reg] ^ g_pak_rp_current_rdram[slice][reg]) & ~ignore) != 0u)
+            uint32_t diff = g_pak_rp_boot_rdram[slice][reg] ^ g_pak_rp_current_rdram[slice][reg];
+            if (reg_num == 3u) {
+                /* Apply 0x00C0C0C0 in register/as-read order, preserving logged raw words. */
+                diff = bswap32(diff);
+                if ((diff & ~PAK_RP_MODE_CURRENT_MASK) != 0u) return false;
+            } else if (diff != 0u) {
                 return false;
+            }
         }
     }
     return true;
@@ -174,6 +195,7 @@ static bool pak_rp_boundary(const char *phase, const char *boundary, uint32_t ex
 {
     pak_rp_readback_t rb = pak_rp_readback();
     pak_rp_read_snapshot(g_pak_rp_current_rdram, g_pak_rp_current_ids);
+    pak_rp_count_dynamic_differences();
     emit("T64RAS,PHASE,phase=%s,boundary=%s,expected_ras=%08" PRIx32 "\n",
          phase, boundary, expected_ras);
     pak_rp_emit_readback(phase, boundary, &rb);
@@ -185,11 +207,19 @@ static bool pak_rp_boundary(const char *phase, const char *boundary, uint32_t ex
                 pak_rp_other_rdram_same() && pak_rp_ras_expected(expected_ras) &&
                 island_canary_check() && stack_ok && VI_CONTROL_REG == 0u;
     emit("T64RAS,STATE,phase=%s,boundary=%s,readbacks_same=%u,rdram_other_same=%u,ras_expected=%u,"
-         "device_ids_expected=%u,island_canary=%u,stack_canary=%u,vi_off=%u,pass=%u\n",
+         "device_ids_expected=%u,island_canary=%u,stack_canary=%u,vi_off=%u,pass=%u,"
+         "ref_row_diff_chip0=%" PRIu32 ",ref_row_diff_chip2=%" PRIu32
+         ",ref_row_diff_chip4=%" PRIu32 ",ref_row_diff_chip6=%" PRIu32
+         ",mode_cc_diff_chip0=%" PRIu32 ",mode_cc_diff_chip2=%" PRIu32
+         ",mode_cc_diff_chip4=%" PRIu32 ",mode_cc_diff_chip6=%" PRIu32 "\n",
          phase, boundary, pak_rp_stable_readbacks(boot_readback, &rb) ? 1u : 0u,
          pak_rp_other_rdram_same() ? 1u : 0u, pak_rp_ras_expected(expected_ras) ? 1u : 0u,
          pak_rp_ids_expected(g_pak_rp_current_ids) ? 1u : 0u, island_canary_check() ? 1u : 0u,
-         stack_ok ? 1u : 0u, VI_CONTROL_REG == 0u ? 1u : 0u, pass ? 1u : 0u);
+         stack_ok ? 1u : 0u, VI_CONTROL_REG == 0u ? 1u : 0u, pass ? 1u : 0u,
+         g_pak_rp_ref_row_diff_samples[0], g_pak_rp_ref_row_diff_samples[1],
+         g_pak_rp_ref_row_diff_samples[2], g_pak_rp_ref_row_diff_samples[3],
+         g_pak_rp_mode_cc_diff_samples[0], g_pak_rp_mode_cc_diff_samples[1],
+         g_pak_rp_mode_cc_diff_samples[2], g_pak_rp_mode_cc_diff_samples[3]);
     return pass && !g_pak_rp_failed;
 }
 
@@ -380,9 +410,17 @@ static void __attribute__((noreturn)) pak_rp_finish(bool passed, const char *rea
                       reason, g_pak_rp_restore_attempted ? 1u : 0u,
                       g_pak_rp_restore_proven ? 1u : 0u);
     debugf("T64RAS,DONE,status=%s,phases=%u,samples=%" PRIu32 ",lines=%u,crc32=%08" PRIx32
-           ",restore_pass=%u\n", passed ? "passed" : "failed", passed ? 3u : 0u,
+           ",restore_pass=%u,ref_row_diff_chip0=%" PRIu32 ",ref_row_diff_chip2=%" PRIu32
+           ",ref_row_diff_chip4=%" PRIu32 ",ref_row_diff_chip6=%" PRIu32
+           ",mode_cc_diff_chip0=%" PRIu32 ",mode_cc_diff_chip2=%" PRIu32
+           ",mode_cc_diff_chip4=%" PRIu32 ",mode_cc_diff_chip6=%" PRIu32 "\n",
+           passed ? "passed" : "failed", passed ? 3u : 0u,
            g_pak_rp_samples, g_out_lines, g_out_crc,
-           g_pak_rp_restore_proven ? 1u : 0u);
+           g_pak_rp_restore_proven ? 1u : 0u,
+           g_pak_rp_ref_row_diff_samples[0], g_pak_rp_ref_row_diff_samples[1],
+           g_pak_rp_ref_row_diff_samples[2], g_pak_rp_ref_row_diff_samples[3],
+           g_pak_rp_mode_cc_diff_samples[0], g_pak_rp_mode_cc_diff_samples[1],
+           g_pak_rp_mode_cc_diff_samples[2], g_pak_rp_mode_cc_diff_samples[3]);
     fflush(stderr);
     wait_for_host_reboot();
 }
