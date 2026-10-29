@@ -11,6 +11,7 @@ paths. A zero-overlap result is not a data-integrity clearance.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import re
@@ -152,6 +153,21 @@ def validate_receipts(paths: dict[str, Path], roots: dict[str, Path]) -> dict:
     }
 
 
+def _os_error_category(exc: OSError) -> str:
+    """Return a path-free cause category for CLI-facing input errors."""
+    if isinstance(exc, FileNotFoundError) or exc.errno == errno.ENOENT:
+        return "file not found"
+    if isinstance(exc, PermissionError) or exc.errno in (errno.EACCES, errno.EPERM):
+        return "permission denied"
+    if isinstance(exc, IsADirectoryError) or exc.errno == errno.EISDIR:
+        return "expected a file, found a directory"
+    if isinstance(exc, NotADirectoryError) or exc.errno == errno.ENOTDIR:
+        return "invalid path component"
+    if exc.errno == errno.EIO:
+        return "input/output error"
+    return "operating system error"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     for role in ROLES:
@@ -164,7 +180,11 @@ def main(argv: list[str] | None = None) -> int:
             {role: getattr(args, role) for role in ROLES},
             {role: getattr(args, f"{role}_root") for role in ROLES},
         )
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
+        error = f"receipt input error: {_os_error_category(exc)}"
+        print(json.dumps({"result": "FAIL_INPUT", "error": error, "clearance": False}, sort_keys=True), file=sys.stderr)
+        return 2
+    except ValueError as exc:
         print(json.dumps({"result": "FAIL_INPUT", "error": str(exc), "clearance": False}, sort_keys=True), file=sys.stderr)
         return 2
     print(json.dumps(report, sort_keys=True, indent=2))

@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -144,6 +146,25 @@ class SplitIntegrityTests(unittest.TestCase):
         with contextlib.redirect_stderr(stderr):
             self.assertEqual(main(args), 2)
         self.assertIn('"result": "FAIL_INPUT"', stderr.getvalue())
+
+    def test_missing_receipt_cli_hides_caller_path_and_reports_cause(self):
+        marker = "PRIVATE_RECEIPT_PATH_MARKER_4f7c91"
+        missing = self.root / f"{marker}.json"
+        args = [sys.executable, str(Path(__file__).with_name("split_integrity_v1.py"))]
+        for role in ROLES:
+            receipt = missing if role == "confirmation" else self.paths[role]
+            args.extend([f"--{role}", str(receipt), f"--{role}-root", str(self.roots[role])])
+
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn(marker, result.stdout)
+        self.assertNotIn(marker, result.stderr)
+        error = json.loads(result.stderr)
+        self.assertEqual(error["result"], "FAIL_INPUT")
+        self.assertEqual(error["error"], "receipt input error: file not found")
+        self.assertFalse(error["clearance"])
 
     def test_stale_tokenizer_is_rejected(self):
         self.write("train", [self.item("train", "stale")], "1888c8595d7dc066e7ebc13b15d84f8bac1349ad8d8b6a8ffe38a0df7f1843db")
