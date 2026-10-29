@@ -1,0 +1,4 @@
+/build/
+/*.z64
+__pycache__/
+.pytest_cache/
