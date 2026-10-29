@@ -7,7 +7,8 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_TITLE = "T64 RDRAM Geometry"
 N64_ROM_ELFCOMPRESS = 0
 T64_RDGEO_BUILD_ID ?= unbuilt
-PI_ASSET_BYTES = 327680
+T64_RDGEO_SUITE ?= geometry
+PI_ASSET_BYTES = $(if $(filter boundary,$(T64_RDGEO_SUITE)),393216,327680)
 
 CFLAGS += -I. -DT64_RDGEO_BUILD_ID='"$(T64_RDGEO_BUILD_ID)"'
 
@@ -21,7 +22,7 @@ OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 all: t64_rdram_geometry.z64
 
 cases_gen.h case_list.json: gen_cases.py
-	python3 gen_cases.py
+	python3 gen_cases.py --suite $(T64_RDGEO_SUITE)
 
 t64_rdram_geometry.z64: $(BUILD_DIR)/t64_rdram_geometry.elf $(BUILD_DIR)/t64_rdram_geometry.dfs
 

@@ -22,7 +22,7 @@ from pathlib import Path
 
 TOKEN = "T64RDGEO,"
 COUNT_HZ = 46_875_000
-SCHEMAS = {"t64_rdram_geometry_v1", "t64_rdram_geometry_v2"}
+SCHEMAS = {"t64_rdram_geometry_v1", "t64_rdram_geometry_v2", "t64_rdram_geometry_v3"}
 PI_ASSET_BYTES = 327_680
 PI_BYTES = 256 * 1024
 
@@ -117,6 +117,9 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         raise VerifyError(f"META build_id {meta.get('build_id')!r} != receipt {receipt['build_id']!r}")
     if int(meta.get("count_hz", 0)) != COUNT_HZ:
         raise VerifyError("count_hz mismatch")
+    boundary = schema == "t64_rdram_geometry_v3"
+    if boundary != (case_list.get("suite") == "boundary"):
+        raise VerifyError("META suite/schema mismatch")
     cases = case_list["cases"]
     reps = case_list["reps"]
     if int(meta.get("reps", 0)) != reps or int(meta.get("cases", 0)) != len(cases):
@@ -125,9 +128,9 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         raise VerifyError("console is not an 8 MiB expanded system")
     if int(meta["seed"], 0) != case_list["seed"]:
         raise VerifyError("seed mismatch")
-    if schema.endswith("_v2") and any(k not in meta for k in
+    if (schema.endswith("_v2") or boundary) and any(k not in meta for k in
                                          ("vi_control", "vi_origin", "vi_width", "vi_v_current", "vi_moving", "mi_version")):
-        raise VerifyError("v2 META is missing VI or MI register fields")
+        raise VerifyError("META is missing VI or MI register fields")
 
     order: list[str] = []
     for kind, rest, _ in recs:
@@ -154,7 +157,7 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         elif kind == "ROWREG":
             rowreg_lines += 1
             crc = zlib.crc32(text.encode(), crc)
-        elif kind == "VIBLANK":
+        elif kind in ("VIBLANK", "STATE"):
             crc = zlib.crc32(text.encode(), crc)
     expected_names = {c["name"] for c in cases}
     missing = sorted(expected_names - set(seen))
@@ -178,7 +181,10 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
     if not src:
         raise VerifyError("missing ADDR pi_src_rom")
     off = int(src["phys"], 16) - int(src["asset_base"], 16)
-    window = payload(PI_ASSET_BYTES)[off:off + PI_BYTES]
+    if boundary and (not 0 <= off < 65536 or int(src["phys"], 16) & 0xFFFF):
+        raise VerifyError("boundary PI source is not the aligned asset window")
+    asset = payload(393216 if boundary else PI_ASSET_BYTES)
+    window = asset[off:off + PI_BYTES]
     if len(window) != PI_BYTES:
         raise VerifyError("PI source offset outside the asset")
     host_crc = zlib.crc32(window)
@@ -194,6 +200,32 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             raise VerifyError(f"{name}: n/reps mismatch")
         totals = parse_series(f["t"], reps, f"{name}.t")
         entry: dict = {"group": c["group"], "n": c["n"], "raw_total_ticks": totals}
+        if boundary and any(t <= 0 or t >= COUNT_HZ * 2 for t in totals):
+            raise VerifyError(f"{name}: nonpositive or out-of-bounds timing")
+        if boundary:
+            starts = parse_series(f.get("start", ""), reps, f"{name}.start")
+            ends = parse_series(f.get("end", ""), reps, f"{name}.end")
+            if any(not 0 <= x <= 0xFFFFFFFF for x in starts + ends) or any(
+                    (end - start) & 0xFFFFFFFF != t for start, end, t in zip(starts, ends, totals)):
+                raise VerifyError(f"{name}: raw Count endpoint mismatch")
+            entry.update(raw_start_count=starts, raw_end_count=ends,
+                         axis=c.get("axis"), offset=c.get("offset"),
+                         control_case=c.get("control"), address=c["a"], bytes=c["bytes"])
+            if c["kind"] in ("SW", "PIDMA"):
+                for key in ("data_ok", "guard_ok"):
+                    if any(x != 1 for x in parse_series(f.get(key, ""), reps, f"{name}.{key}")):
+                        raise VerifyError(f"{name}: {key} failure")
+            if c["kind"] == "PIDMA":
+                start = off + c["c"]
+                transferred = asset[start:start + c["b"]]
+                if len(transferred) != c["b"]:
+                    raise VerifyError(f"{name}: PI source outside asset")
+                expected = zlib.crc32(transferred)
+                raw_crc = parse_series(f.get("data_crc", ""), reps, f"{name}.data_crc")
+                if int(f.get("expected_crc", "-1"), 16) != expected or any(x != expected for x in raw_crc):
+                    raise VerifyError(f"{name}: per-transfer host PI CRC mismatch")
+                entry.update(pi_source_offset=c["c"], pi_crc32=f"{expected:08x}")
+
         if "phase" in c:
             entry["phase"] = c["phase"]
         if c["kind"] == "CONTEND":
@@ -229,6 +261,31 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             entry["overhead_subtracted_ticks_per_access_median"] = sub
             entry["overhead_subtracted_ns_per_access_median"] = sub / COUNT_HZ * 1e9
 
+    if boundary:
+        state = [fields(r[1]) for r in recs if r[0] == "STATE"]
+        if len(state) != 2 or [x.get("snapshot") for x in state] != ["boot", "end"]:
+            raise VerifyError("boundary state snapshots missing")
+        try:
+            values = [[int(w, 16) for w in x["words"].split(":")] for x in state]
+        except (KeyError, ValueError) as exc:
+            raise VerifyError("boundary state snapshot malformed") from exc
+        if any(len(words) != 35 or any(not 0 <= w <= 0xFFFFFFFF for w in words) for words in values) or values[0] != values[1]:
+            raise VerifyError("boundary readable state changed or malformed")
+        if values[0][-1] != 0:
+            raise VerifyError("boundary VI state is not off")
+        if values[0][-5:-1] != [int(x) for x in meta.get("dom1_boot", "").split("/")]:
+            raise VerifyError("boundary state PI tuple differs from boot metadata")
+        checked = sum(reps for c in cases if c["kind"] == "PIDMA")
+        if int(pi[0]["checked"]) != checked:
+            raise VerifyError("PI checked count mismatch")
+        if pi[0].get("dom1_after") != meta.get("dom1_boot"):
+            raise VerifyError("PI boot tuple mismatch")
+        for name, entry in summary_cases.items():
+            control = by_name[name].get("control")
+            if control:
+                base_ticks = quantile(summary_cases[control]["raw_total_ticks"], 0.5)
+                entry["control_median_ratio"] = quantile(entry["raw_total_ticks"], 0.5) / base_ticks
+
     rowreg = [{"raw_line": r[1]} for r in recs if r[0] == "ROWREG"]
     rowmap = next((fields(r[1]) for r in recs if r[0] == "ROWREG" and r[1].startswith("map,")), {})
     aliases = [fields(r[1]) for r in recs if r[0] == "ROWREG" and r[1].startswith("alias,")]
@@ -239,7 +296,14 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
     viblank = [fields(r[1]) for r in recs if r[0] == "VIBLANK"]
     if schema.endswith("_v2") and len(viblank) != 2:
         raise VerifyError(f"expected before/after VIBLANK lines, got {len(viblank)}")
+    if boundary:
+        if len(aliases) != 8 or not all(k in rowmap for k in ("slices", "expected", "ids")):
+            raise VerifyError("v3 ROWREG identity/map missing")
+        if len(viblank) != 2 or viblank[1].get("after") != "00000000":
+            raise VerifyError("boundary suite requires verified VI off")
     return {
+        "count_conversion": "nominal_unverified",
+        "state_snapshots": [fields(r[1]) for r in recs if r[0] == "STATE"],
         "schema": f"t64_rdram_geometry_summary_{schema[-2:]}",
         "build_id": receipt["build_id"],
         "meta": meta,

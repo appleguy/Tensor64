@@ -59,7 +59,8 @@
 #define PI_BUSY_MASK 3u
 #define PI_BYTES (256u * 1024u)
 #define PI_ASSET "geo_pi.bin"
-#define PI_ASSET_BYTES (PI_BYTES + 65536u)
+#define PI_ASSET_BYTES (PI_BYTES + (GEO_BOUNDARY ? 131072u : 65536u))
+#define PI_REFERENCE_BYTES (PI_BYTES + (GEO_BOUNDARY ? 65536u : 0u))
 #define SP_STREAM_L 1024u
 
 enum { NOT_USED = 0xFF };
@@ -69,6 +70,11 @@ static uint32_t g_t[GEO_CASE_COUNT][GEO_REPS];
 static uint32_t g_pi_t[GEO_CASE_COUNT][GEO_REPS];
 static uint8_t g_busy[GEO_CASE_COUNT][GEO_REPS];
 static uint8_t g_crc_ok[GEO_CASE_COUNT][GEO_REPS];
+#if GEO_BOUNDARY
+static uint32_t g_start[GEO_CASE_COUNT][GEO_REPS], g_end[GEO_CASE_COUNT][GEO_REPS];
+static uint32_t g_data_crc[GEO_CASE_COUNT][GEO_REPS], g_expected_crc[GEO_CASE_COUNT];
+static uint8_t g_data_ok[GEO_CASE_COUNT][GEO_REPS], g_guard_ok[GEO_CASE_COUNT][GEO_REPS];
+#endif
 static volatile uint64_t g_sink;
 static uint8_t g_ovh_buf[4096] __attribute__((aligned(64)));
 static uint32_t g_crc_table[256];
@@ -253,6 +259,113 @@ static void k_contend(const geo_case_t *c, uint32_t pi_len, uint32_t sp_count,
     *pi_ticks = use_pi ? t_end - t0 : 0;
 }
 
+#if GEO_BOUNDARY
+/* Check all destructive ranges before the first write, including guard bytes.
+ * All kernels here are sequential; no wrapping/strided write can hide a span.
+ */
+enum { BOUNDARY_STATE_WORDS = 35 };
+static uint32_t g_state_boot[BOUNDARY_STATE_WORDS];
+
+static void boundary_state(uint32_t *out)
+{
+    /* Same readable/static whitelist as the corrected stock probe. */
+    const unsigned regs[] = {2, 3, 4, 6, 8, 9}; /* exclude moving REF_ROW */
+    unsigned n = 0;
+    for (unsigned d = 0; d < 4; ++d)
+        for (unsigned r = 0; r < 6; ++r) out[n++] = rdram_reg_raw(2u * d, regs[r]);
+    const uint32_t ri[] = {0xA4700000u, 0xA4700004u, 0xA470000Cu,
+                           0xA4700010u, 0xA4700014u, 0xA4700018u};
+    for (unsigned r = 0; r < 6; ++r) out[n++] = V32(ri[r]); /* no RI_WERROR */
+    out[n++] = PI_LAT_REG & 0xFFu; out[n++] = PI_PWD_REG & 0xFFu;
+    out[n++] = PI_PGS_REG & 0xFu; out[n++] = PI_RLS_REG & 0x3u;
+    out[n++] = VI_CONTROL_REG;
+}
+
+static void boundary_emit_state(const char *which, const uint32_t *state)
+{
+    char line[512];
+    int len = snprintf(line, sizeof(line), "T64RDGEO,STATE,snapshot=%s,words=", which);
+    for (unsigned i = 0; i < BOUNDARY_STATE_WORDS; ++i)
+        len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%08" PRIx32, i ? ":" : "", state[i]);
+    snprintf(line + len, sizeof(line) - (size_t)len, "\n");
+    emit_line(line, true);
+}
+
+static bool boundary_layout_ok(void)
+{
+    for (unsigned i = 0; i < GEO_CASE_COUNT; ++i) {
+        const geo_case_t *c = &g_cases[i];
+        uint32_t bytes = c->kind == GK_PIDMA ? c->b : c->n * (c->kind == GK_CFILL ? 16u : (c->kind == GK_WALK_LD ? 8u : 4u));
+        if (c->a < 0x80010u || c->a > 0x7DFFF0u || bytes > 0x7DFFF0u - c->a)
+            return false;
+        if (c->kind == GK_PIDMA) {
+            if ((c->a & 7u) || (c->b & 1u) || !c->b || c->c > PI_REFERENCE_BYTES ||
+                c->b > PI_REFERENCE_BYTES - c->c) return false;
+        } else if (c->kind == GK_CFILL) {
+            if ((c->n & 7u) || !c->n || c->b != 16u || (c->a & 7u) || c->c != bytes) return false;
+        } else if ((c->n & 7u) || !c->n || c->b != (c->kind == GK_WALK_LD ? 8u : 4u) ||
+                   (c->a & (c->b - 1u)) || c->c != bytes - 1u) return false;
+    }
+    return true;
+}
+
+static void set_guards(uint32_t a, uint32_t bytes)
+{
+    for (unsigned i = 0; i < 16; i += 4) {
+        V32(KSEG1(a - 16u + i)) = 0xC39A5E71u;
+        V32(KSEG1(a + bytes + i)) = 0xC39A5E71u;
+    }
+    asm volatile("sync" ::: "memory");
+}
+
+static bool check_guards(uint32_t a, uint32_t bytes)
+{
+    for (unsigned i = 0; i < 16; i += 4)
+        if (V32(KSEG1(a - 16u + i)) != 0xC39A5E71u ||
+            V32(KSEG1(a + bytes + i)) != 0xC39A5E71u) return false;
+    return true;
+}
+
+static bool check_store(const geo_case_t *c)
+{
+    uint32_t v = 0x5A5A0000u;
+    for (uint32_t i = 0; i < c->n; ++i, v += 0x10001u)
+        if (V32(KSEG1(c->a + i * 4u)) != v) return false;
+    return true;
+}
+
+static bool run_boundary_pi(unsigned idx, const geo_case_t *c)
+{
+    for (unsigned r = 0; r < GEO_REPS; ++r) {
+        /* Untimed cache ownership transition; verify via uncached alias. */
+        data_cache_writeback_invalidate_all();
+        memset((void *)KSEG1(c->a), 0xA5, c->b);
+        set_guards(c->a, c->b);
+        if (!pi_wait_idle(COUNT_HZ)) return false;
+        PI_STATUS_REG = 2u;
+        disable_interrupts();
+        uint32_t start = C0_COUNT();
+        PI_DRAM_REG = c->a;
+        PI_CART_REG = (g_pi_src + c->c) & 0x1FFFFFFFu;
+        PI_WR_LEN_REG = c->b - 1u;
+        bool completed = pi_wait_idle(COUNT_HZ * 2u);
+        uint32_t end = C0_COUNT();
+        enable_interrupts();
+        if (!completed) { PI_STATUS_REG = 3u; return false; }
+        g_start[idx][r] = start; g_end[idx][r] = end; g_t[idx][r] = end - start;
+        g_data_crc[idx][r] = crc_update(0, (const uint8_t *)KSEG1(c->a), c->b);
+        g_data_ok[idx][r] = g_data_crc[idx][r] == g_expected_crc[idx];
+        g_guard_ok[idx][r] = check_guards(c->a, c->b);
+        ++g_pi_checked;
+        if (!g_data_ok[idx][r] || !g_guard_ok[idx][r] || (PI_STATUS_REG & 4u)) {
+            ++g_pi_failed;
+            return false;
+        }
+    }
+    return true;
+}
+#endif
+
 /* ---- case execution ---- */
 static void quiesce_cache(void)
 {
@@ -262,7 +375,7 @@ static void quiesce_cache(void)
 static void inval_lines(uintptr_t base, uint32_t stride, uint32_t n)
 {
     for (uint32_t i = 0; i < n; ++i)
-        data_cache_hit_invalidate((void *)(base + i * stride), 16);
+        data_cache_hit_invalidate((void *)((base + i * stride) & ~(uintptr_t)15), 16);
 }
 
 static bool run_pi_case(unsigned idx, const geo_case_t *c)
@@ -320,6 +433,11 @@ static void run_case(unsigned idx)
     uint64_t sink = 0;
 
     switch (c->kind) {
+#if GEO_BOUNDARY
+    case GK_PIDMA:
+        if (!run_boundary_pi(idx, c)) g_failed = true;
+        return;
+#endif
     case GK_CONTEND:
         if (!run_pi_case(idx, c)) g_failed = true;
         return;
@@ -345,8 +463,12 @@ static void run_case(unsigned idx)
             disable_interrupts();
             uint32_t t0 = C0_COUNT();
             sink += k_cfill(base, c->b, c->n);
-            g_t[idx][r] = C0_COUNT() - t0;
+            uint32_t t1 = C0_COUNT();
+            g_t[idx][r] = t1 - t0;
             enable_interrupts();
+#if GEO_BOUNDARY
+            g_start[idx][r] = t0; g_end[idx][r] = t1;
+#endif
         }
         g_sink ^= sink;
         return;
@@ -360,7 +482,16 @@ static void run_case(unsigned idx)
         bool timed = pass > 0;
         uint32_t t0 = 0, t1 = 0;
         bool ovh = c->kind >= GK_OVH_WALK; /* overhead baselines must stay D-cache hot */
-        if (timed) { if (!ovh) quiesce_cache(); disable_interrupts(); t0 = C0_COUNT(); }
+        if (timed) {
+            if (!ovh) quiesce_cache();
+#if GEO_BOUNDARY
+            if (c->kind == GK_SW) {
+                memset((void *)KSEG1(c->a), 0xA5, c->n * 4u);
+                set_guards(c->a, c->n * 4u);
+            }
+#endif
+            disable_interrupts(); t0 = C0_COUNT();
+        }
         switch (c->kind) {
         case GK_WALK_LW: sink += k_walk_lw(base_u, c->off0, c->b, c->c, c->n); break;
         case GK_WALK_LD: sink += k_walk_ld(base_u, c->off0, c->b, c->c, c->n); break;
@@ -372,7 +503,17 @@ static void run_case(unsigned idx)
         case GK_OVH_PAIR: sink += k_pair(cbase, cached_hot_b, c->n); break;
         default: break;
         }
-        if (timed) { t1 = C0_COUNT(); enable_interrupts(); g_t[idx][pass - 1] = t1 - t0; }
+        if (timed) {
+            t1 = C0_COUNT(); enable_interrupts(); g_t[idx][pass - 1] = t1 - t0;
+#if GEO_BOUNDARY
+            g_start[idx][pass - 1] = t0; g_end[idx][pass - 1] = t1;
+            if (c->kind == GK_SW) {
+                g_data_ok[idx][pass - 1] = check_store(c);
+                g_guard_ok[idx][pass - 1] = check_guards(c->a, c->n * 4u);
+                if (!g_data_ok[idx][pass - 1] || !g_guard_ok[idx][pass - 1]) { g_failed = true; return; }
+            }
+#endif
+        }
     }
     g_sink ^= sink;
 }
@@ -467,22 +608,36 @@ static bool setup_pi_source(void)
     if (h < 0 || !g_pi_asset_base || (uint32_t)dfs_size((uint32_t)h) < PI_ASSET_BYTES) return false;
     g_pi_src = g_pi_asset_base + ((0x10000u - (g_pi_asset_base & 0xFFFFu)) & 0xFFFFu);
     /* reference: boot-timing DMA into the d1 buffer, CRC layout-independent */
+
+#if !GEO_BOUNDARY
     const geo_case_t *c = NULL;
     for (unsigned i = 0; i < GEO_CASE_COUNT; ++i)
         if (g_cases[i].kind == GK_CONTEND && g_cases[i].dev2 != NOT_USED) { c = &g_cases[i]; break; }
+#endif
+#if GEO_BOUNDARY
+    uint32_t ref_dest = 0x200000u;
+#else
     if (!c) return false;
-    uintptr_t dest_c = KSEG0(c->b);
-    memset((void *)dest_c, 0, PI_BYTES);
-    data_cache_hit_writeback_invalidate((void *)dest_c, PI_BYTES);
+    uint32_t ref_dest = c->b;
+#endif
+    uintptr_t dest_c = KSEG0(ref_dest);
+    memset((void *)dest_c, 0, PI_REFERENCE_BYTES);
+    data_cache_hit_writeback_invalidate((void *)dest_c, PI_REFERENCE_BYTES);
     if (!pi_wait_idle(COUNT_HZ)) return false;
     PI_STATUS_REG = 2u;
-    PI_DRAM_REG = c->b;
+    PI_DRAM_REG = ref_dest;
     PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
-    PI_WR_LEN_REG = PI_BYTES - 1u;
+    PI_WR_LEN_REG = PI_REFERENCE_BYTES - 1u;
     if (!pi_wait_idle(COUNT_HZ * 2)) return false;
-    data_cache_hit_invalidate((void *)dest_c, PI_BYTES);
+    data_cache_hit_invalidate((void *)dest_c, PI_REFERENCE_BYTES);
     g_pi_ref_crc = crc_update(0, (const uint8_t *)dest_c, PI_BYTES);
-    data_cache_hit_invalidate((void *)dest_c, PI_BYTES);
+    data_cache_hit_invalidate((void *)dest_c, PI_REFERENCE_BYTES);
+#if GEO_BOUNDARY
+    for (unsigned i = 0; i < GEO_CASE_COUNT; ++i)
+        if (g_cases[i].kind == GK_PIDMA)
+            g_expected_crc[i] = crc_update(0, (const uint8_t *)dest_c + g_cases[i].c, g_cases[i].b);
+    data_cache_hit_invalidate((void *)dest_c, PI_REFERENCE_BYTES);
+#endif
     return true;
 }
 
@@ -527,11 +682,11 @@ int main(void)
     uint32_t vi_v0 = VI_V_CURRENT_REG;
     wait_ms(1);
     uint32_t vi_v1 = VI_V_CURRENT_REG;
-    debugf("T64RDGEO,META,schema=t64_rdram_geometry_v2,build_id=%s,rom_id=%s,seed=0x%08x,count_hz=%u"
+    debugf("T64RDGEO,META,schema=%s,build_id=%s,rom_id=%s,seed=0x%08x,count_hz=%u"
            ",memory_size=%" PRIu32 ",expanded=%u,reps=%u,cases=%u,sp_status_boot=%08" PRIx32
            ",vi_control=%08" PRIx32 ",vi_origin=%08" PRIx32 ",vi_width=%08" PRIx32
            ",vi_v_current=%08" PRIx32 "/%08" PRIx32 ",vi_moving=%u,mi_version=%08" PRIx32 ",dom1_boot=%u/%u/%u/%u\n",
-           T64_RDGEO_BUILD_ID, ROM_ID, (unsigned)GEO_SEED, COUNT_HZ, mem, expanded ? 1u : 0u,
+           GEO_SCHEMA, T64_RDGEO_BUILD_ID, ROM_ID, (unsigned)GEO_SEED, COUNT_HZ, mem, expanded ? 1u : 0u,
            (unsigned)GEO_REPS, (unsigned)GEO_CASE_COUNT, sp_status, (uint32_t)VI_CONTROL_REG,
            (uint32_t)VI_ORIGIN_REG, (uint32_t)VI_WIDTH_REG, vi_v0, vi_v1, vi_v0 != vi_v1 ? 1u : 0u,
            (uint32_t)MI_VERSION_REG, (unsigned)g_dom1_boot[0], (unsigned)g_dom1_boot[1],
@@ -550,6 +705,9 @@ int main(void)
            (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu));
     if ((heap_end & 0x1FFFFFFFu) >= 0x80000u || (sp_now & 0x1FFFFFFFu) < 0x7E0000u)
         fail_and_idle("heap_or_stack_overlaps_scratch_assumption");
+#if GEO_BOUNDARY
+    if (!boundary_layout_ok()) fail_and_idle("boundary_range_or_alignment");
+#else
     for (unsigned d = 0; d < 4; ++d) {
         uint32_t b = d * (2u * 1024 * 1024);
         debugf("T64RDGEO,ADDR,name=R_d%u,phys=%08" PRIx32 ",bytes=1048576,note=read_only\n", d, b + 0x80000u);
@@ -568,11 +726,18 @@ int main(void)
         if (d) debugf("T64RDGEO,ADDR,name=PI_d%u,phys=%08" PRIx32 ",bytes=%u,note=pi_dma_dest\n", d, b, PI_BYTES);
     }
 
+#endif
+
     scan_chips();
     if (g_failed) fail_and_idle("chip_scan");
 
     if (!setup_pi_source())
         fail_and_idle("pi_setup_failed");
+#if GEO_BOUNDARY
+    uint32_t heap_after_setup = (uint32_t)((uintptr_t)sbrk(0) & 0x1FFFFFFFu);
+    debugf("T64RDGEO,ADDR,name=heap_after_setup,phys=%08" PRIx32 "\n", heap_after_setup);
+    if (heap_after_setup >= 0x80000u) fail_and_idle("post_setup_heap_overlaps_scratch");
+#endif
     debugf("T64RDGEO,ADDR,name=pi_src_rom,phys=%08" PRIx32 ",bytes=%u,asset_base=%08" PRIx32
            ",ref_crc32=%08" PRIx32 "\n", g_pi_src, PI_BYTES, g_pi_asset_base, g_pi_ref_crc);
 
@@ -587,10 +752,12 @@ int main(void)
         }
     }
 
-    char line[360];
+    char line[1024];
+#if !GEO_BOUNDARY
     /* every timed case runs now; nothing is printed until the end */
     for (unsigned i = 0; i < GEO_SHUFFLED_COUNT; ++i)
         run_case(i);
+#endif
     uint32_t vi_before = VI_CONTROL_REG;
     snprintf(line, sizeof(line), "T64RDGEO,VIBLANK,before=%08" PRIx32 "\n", vi_before);
     emit_line(line, true);
@@ -602,9 +769,28 @@ int main(void)
     snprintf(line, sizeof(line), "T64RDGEO,VIBLANK,after=%08" PRIx32 ",v_current=%08" PRIx32 "/%08" PRIx32 "\n",
              vi_after, vc0, vc1);
     emit_line(line, true);
+#if GEO_BOUNDARY
+    boundary_state(g_state_boot);
+    boundary_emit_state("boot", g_state_boot);
+    uint32_t state_end[BOUNDARY_STATE_WORDS];
+    for (unsigned i = 0; i < GEO_CASE_COUNT; ++i) {
+        run_case(i);
+        boundary_state(state_end);
+        if (memcmp(g_state_boot, state_end, sizeof(state_end))) g_failed = true;
+        if (g_failed) {
+            debugf("T64RDGEO,ERROR,case_failed,name=%s,index=%u\n", g_cases[i].name, i);
+            boundary_emit_state("failed", state_end);
+            fail_and_idle("boundary_integrity_timeout_or_state");
+        }
+    }
+    boundary_emit_state("end", state_end);
+#else
     for (unsigned i = GEO_SHUFFLED_COUNT; i < GEO_CASE_COUNT; ++i)
         run_case(i);
+#endif
+#if !GEO_BOUNDARY
     pi_restore_boot();
+#endif
     uint32_t dom1_after[4] = { PI_LAT_REG & 0xFFu, PI_PWD_REG & 0xFFu, PI_PGS_REG & 0xFu, PI_RLS_REG & 0x3u };
     bool dom1_restored = !memcmp(dom1_after, g_dom1_boot, sizeof(dom1_after));
 
@@ -626,6 +812,27 @@ int main(void)
             for (unsigned r = 0; r < GEO_REPS; ++r)
                 len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%u", r ? ":" : "", (unsigned)g_crc_ok[i][r]);
         }
+#if GEO_BOUNDARY
+        len += snprintf(line + len, sizeof(line) - (size_t)len, ",start=");
+        for (unsigned r = 0; r < GEO_REPS; ++r)
+            len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%" PRIu32, r ? ":" : "", g_start[i][r]);
+        len += snprintf(line + len, sizeof(line) - (size_t)len, ",end=");
+        for (unsigned r = 0; r < GEO_REPS; ++r)
+            len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%" PRIu32, r ? ":" : "", g_end[i][r]);
+        if (c->kind == GK_SW || c->kind == GK_PIDMA) {
+            len += snprintf(line + len, sizeof(line) - (size_t)len, ",data_ok=");
+            for (unsigned r = 0; r < GEO_REPS; ++r)
+                len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%u", r ? ":" : "", g_data_ok[i][r]);
+            len += snprintf(line + len, sizeof(line) - (size_t)len, ",guard_ok=");
+            for (unsigned r = 0; r < GEO_REPS; ++r)
+                len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%u", r ? ":" : "", g_guard_ok[i][r]);
+        }
+        if (c->kind == GK_PIDMA) {
+            len += snprintf(line + len, sizeof(line) - (size_t)len, ",expected_crc=%08" PRIx32 ",data_crc=", g_expected_crc[i]);
+            for (unsigned r = 0; r < GEO_REPS; ++r)
+                len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%" PRIu32, r ? ":" : "", g_data_crc[i][r]);
+        }
+#endif
         snprintf(line + len, sizeof(line) - (size_t)len, "\n");
         emit_line(line, true);
         ++g_out_cases;

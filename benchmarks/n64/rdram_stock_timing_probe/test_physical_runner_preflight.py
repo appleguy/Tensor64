@@ -68,29 +68,56 @@ def frozen_prediction(manifest: dict) -> dict:
 
 
 class StockRunnerPreflightTests(unittest.TestCase):
+    def geometry_context(self, directory):
+        # A historical private build cannot remain "current" after source edits.
+        # Exercise provenance in a disposable committed fixture instead.
+        repo, _, stock_receipt, receipt_path = self.context(directory, frozen_prediction(case_manifest()))
+        rom_path = receipt_path.parent / "t64_rdram_geometry.z64"
+        rom_path.write_bytes(runner.GEOMETRY_ROM_MARKER + b"\0geometry-test-build")
+        receipt = {
+            "schema": runner.GEOMETRY_BUILD_SCHEMA, "dirty": False,
+            "git_commit": stock_receipt["source_commit_full"], "build_id": "geometry-test-build",
+            "sources": {"seed.txt": sha256(repo / "seed.txt")},
+            "source_hash_sha256": stock_receipt["source_sha256"],
+            "rom": {"path": str(rom_path), "sha256": sha256(rom_path), "bytes": rom_path.stat().st_size},
+            "case_list_sha256": sha256(receipt_path.with_name("case_list.json")),
+            "case_count": len(case_manifest()["cases"]),
+        }
+        receipt_path.write_text(json.dumps(receipt))
+        return repo, receipt, receipt_path, rom_path
+
     def test_geometry_build_receipt_accepts_current_clean_build(self):
-        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion_edge_v1")
-        receipt_path = build / "build_receipt.json"
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        result = runner.validate_geometry_build_receipt(
-            receipt, receipt_path, rom_path=build / "t64_rdram_geometry.z64",
-            rom_sha256=sha256(build / "t64_rdram_geometry.z64"),
-            output_path=Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/test-geometry"),
-        )
-        self.assertEqual(result["build_id"], receipt["build_id"])
-        self.assertEqual(result["source_commit_full"], receipt["git_commit"])
+        with tempfile.TemporaryDirectory(prefix="t64-geometry-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            repo, receipt, receipt_path, rom_path = self.geometry_context(directory)
+            with patch.object(runner, "ROOT", repo), patch.object(runner, "PRIVATE_ROOT", directory):
+                result = runner.validate_geometry_build_receipt(
+                    receipt, receipt_path, rom_path=rom_path, rom_sha256=sha256(rom_path),
+                    output_path=directory / "capture")
+            self.assertEqual(result["build_id"], receipt["build_id"])
+            self.assertEqual(result["source_commit_full"], receipt["git_commit"])
 
     def test_geometry_build_receipt_rejects_modified_case_list(self):
-        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion_edge_v1")
-        receipt_path = build / "build_receipt.json"
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        receipt["case_list_sha256"] = "0" * 64
-        with self.assertRaisesRegex(runner.StockPreflightError, "case list"):
-            runner.validate_geometry_build_receipt(
-                receipt, receipt_path, rom_path=build / "t64_rdram_geometry.z64",
-                rom_sha256=sha256(build / "t64_rdram_geometry.z64"),
-                output_path=Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/test-geometry-bad"),
-            )
+        with tempfile.TemporaryDirectory(prefix="t64-geometry-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            repo, receipt, receipt_path, rom_path = self.geometry_context(directory)
+            receipt_path.with_name("case_list.json").write_text("{}")
+            with patch.object(runner, "ROOT", repo), patch.object(runner, "PRIVATE_ROOT", directory):
+                with self.assertRaisesRegex(runner.StockPreflightError, "case list"):
+                    runner.validate_geometry_build_receipt(
+                        receipt, receipt_path, rom_path=rom_path, rom_sha256=sha256(rom_path),
+                        output_path=directory / "capture")
+
+    def test_geometry_build_receipt_rejects_modified_source(self):
+        with tempfile.TemporaryDirectory(prefix="t64-geometry-preflight-", dir=SCRATCH) as tmp:
+            directory = Path(tmp)
+            repo, receipt, receipt_path, rom_path = self.geometry_context(directory)
+            (repo / "seed.txt").write_text("changed source")
+            with patch.object(runner, "ROOT", repo), patch.object(runner, "PRIVATE_ROOT", directory):
+                with self.assertRaisesRegex(runner.StockPreflightError, "source differs"):
+                    runner.validate_geometry_build_receipt(
+                        receipt, receipt_path, rom_path=rom_path, rom_sha256=sha256(rom_path),
+                        output_path=directory / "capture")
 
     def context(self, directory: Path, prediction: dict, *, track_prediction: bool = True):
         repo = directory / "repo"

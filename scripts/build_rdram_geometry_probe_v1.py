@@ -23,6 +23,7 @@ N64 = ROOT / "benchmarks" / "n64"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2_v2")
 SOURCES = [
     PROBE / "main.c", PROBE / "gen_cases.py", PROBE / "Makefile",
+    PROBE / "verify_capture.py", Path(__file__).resolve(),
     N64 / "crash_recovery.c", N64 / "crash_recovery.h", N64 / "sc64aux.c", N64 / "sc64aux.h",
     N64 / "gen_pi_payload.py", N64 / "patch_telemetry_rom_header.py",
 ]
@@ -46,9 +47,10 @@ def source_hash() -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--output", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--output", type=Path, help="new private output directory; defaults depend on suite")
     ap.add_argument("--n64-inst", default=os.environ.get("N64_INST", "/Users/tech/.local/share/n64-toolchain"))
     ap.add_argument("--allow-dirty", action="store_true", help="test builds only; the build id is marked dirty")
+    ap.add_argument("--suite", choices=("geometry", "boundary"), default="geometry")
     args = ap.parse_args()
 
     run([str(ROOT / "scripts" / "check_upstream_main_only.sh")], cwd=ROOT)
@@ -59,17 +61,18 @@ def main() -> int:
         return 1
     commit = run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT).strip()
     shash = source_hash()
-    build_id = f"{commit}-{shash[:12]}" + ("-dirty" if dirty else "")
+    build_id = f"{commit}-{shash[:12]}-{args.suite}" + ("-dirty" if dirty else "")
 
-    out = args.output
+    out = args.output or (DEFAULT_OUT.with_name("build_boundary_v1") if args.suite == "boundary" else DEFAULT_OUT)
     if out.exists():
-        shutil.rmtree(out)
+        print(f"refusing to overwrite preserved build directory: {out}", file=sys.stderr)
+        return 1
     obj = out / "obj"
     obj.mkdir(parents=True)
     env = dict(os.environ, N64_INST=args.n64_inst)
     log = subprocess.run(
         ["make", "-C", str(PROBE), f"N64_INST={args.n64_inst}", f"BUILD_DIR={obj}",
-         f"T64_RDGEO_BUILD_ID={build_id}", "-B", "all"],
+         f"T64_RDGEO_BUILD_ID={build_id}", f"T64_RDGEO_SUITE={args.suite}", "-B", "all"],
         env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (out / "build.log").write_text(log.stdout, encoding="utf-8")
     if log.returncode:
@@ -88,6 +91,7 @@ def main() -> int:
     receipt = {
         "schema": "t64_rdram_geometry_build_v1",
         "build_id": build_id,
+        "suite": args.suite,
         "git_commit": run(["git", "rev-parse", "HEAD"], cwd=ROOT).strip(),
         "source_hash_sha256": shash,
         "sources": {str(p.relative_to(ROOT)): sha256(p) for p in sorted(SOURCES)},
@@ -96,6 +100,8 @@ def main() -> int:
         "case_list_sha256": sha256(out / "case_list.json"),
         "case_count": len(json.loads((out / "case_list.json").read_text())["cases"]),
         "toolchain": run([f"{args.n64_inst}/bin/mips64-elf-gcc", "--version"]).splitlines()[0],
+        "sdk_files_sha256": {name: sha256(Path(args.n64_inst) / name) for name in
+                             ("include/n64.mk", "mips64-elf/include/n64sys.h", "mips64-elf/include/dma.h", "mips64-elf/lib/libdragon.a")},
         "session_estimate_seconds": SESSION_ESTIMATE_S,
         "dirty": bool(dirty),
     }
