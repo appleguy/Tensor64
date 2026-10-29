@@ -149,3 +149,35 @@ Next: independent code/evidence review; resolve substantive findings, then run
 the pinned matrix through the existing locked runner when the console is actually
 available. Preserve failed/corrected records. Continue into CPU/RSP/SP overlap
 and matched VI arms afterward; no arbitrary experiment-count cap applies.
+
+## Prepared host candidate
+
+- Committed implementation: `70a47c9fb77b7d56079e4ce630475bf56272449b`.
+- Clean build ID: `70a47c9fb-d90454104e3b-boundary`, 1,089 cases.
+- ROM: 671,744 bytes, SHA-256
+  `02f131296fd7ec2c11bbee1188a3c43765383387a268d38cd648c550cc55a2c9`.
+- Source inventory SHA-256:
+  `d90454104e3ba598f67db2ec7e13fb78e01916eb5f19ccacc3b29595919b1293`.
+- Toolchain: `mips64-elf-gcc (GCC) 16.2.0`; SDK file hashes are in
+  `build_receipt.json`. The final compile has no warnings. ELF size reports
+  209,212 text / 4,256 data / 197,108 BSS bytes; runtime heap/stack guards still
+  decide whether execution may start.
+- Host tests: 20 geometry/verifier tests and 42 stock/runner tests pass. Both
+  opt-in boundary and legacy 323-case modes compile. The preflight tests now
+  use a disposable committed fixture; they no longer require a dated private
+  build to match forever-changing source bytes.
+- Host-only `validate_geometry_build_receipt` accepts the clean candidate,
+  source inventory, case-list hash, ROM identity, and private output namespace.
+  This validation does not acquire the console, identify hardware, or establish
+  physical correctness. No emulator execution or physical run occurred.
+
+Artifacts are addressed under
+`/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_boundary_v1/`.
+The existing private-root symlink currently resolves to
+`/Volumes/Vault/Agentic/Tensor64`; the validator uses that resolved namespace.
+This differs from the repository instruction calling for a physical NVM private
+root. Historical assets and that shared symlink were not moved or changed.
+Runtime engineering must reconcile the storage-location conflict before new
+physical capture writes; the successful host preflight is not proof of NVM
+residency. Earlier development builds remain labelled dirty or incomplete and
+are not physical candidates.
