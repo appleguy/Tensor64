@@ -146,8 +146,14 @@ def run(output: Path, timeout: float, wait_lock: float) -> dict:
 
                 listener = start_marker_bound_capture(run_record, raw,
                     lambda value: persist(run_path, value), start_listener)
-                if not capture_until_done(listener, raw, timeout):
-                    raise TimeoutError("missing successful Q6 DMEM terminal marker")
+                try:
+                    if not capture_until_done(listener, raw, timeout):
+                        raise TimeoutError("missing successful Q6 DMEM terminal marker")
+                finally:
+                    # The SC64 debug child can hold the USB interface. Reap it
+                    # before sc64_session runs the stock park upload at exit.
+                    sc64_live.terminate_child(listener)
+                    listener = None
         run_record["status"] = "complete"
     except BaseException as exc:
         run_record["status"] = "failed"
