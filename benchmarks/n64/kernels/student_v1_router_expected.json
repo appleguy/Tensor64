@@ -1,0 +1,37 @@
+{
+  "schema": "student-v1-router-fixtures-v1",
+  "router-equal-logits-raw-gate": {
+    "expert": 0,
+    "logits_sha256": "2c34ce1df23b838c5abf2a7f6437cca3d3067ed509ff25f11df6b11b582b51eb",
+    "probabilities_sha256": "5bc86ab6626f1207354e87027c2e84d030b1410b1eaee15dd3ffe92ec2a966e9",
+    "raw_gate_bits": 1036831949
+  },
+  "router-near-margin-lookahead-shift": {
+    "document_start": {
+      "expert": 0,
+      "logits_sha256": "2c34ce1df23b838c5abf2a7f6437cca3d3067ed509ff25f11df6b11b582b51eb",
+      "probabilities_sha256": "5bc86ab6626f1207354e87027c2e84d030b1410b1eaee15dd3ffe92ec2a966e9",
+      "raw_gate_bits": 1036831949
+    },
+    "token1_uses_token0_early": {
+      "expert": 0,
+      "logits_sha256": "c76b02c45fec317ea92ea595f8d512e264f68588f32b6c0853e042e49f442786",
+      "probabilities_sha256": "b43616b3a9ff9e088871446328add8477a002615326e7ed0f06d8fa0b978f5c5",
+      "raw_gate_bits": 1045375233
+    },
+    "token2_after_token1_commit": {
+      "expert": 1,
+      "logits_sha256": "8a85481e77643aaa0cd8261a0d1a1f6fbf7b760b6132b68855a82ef0b28077f7",
+      "probabilities_sha256": "80f634e8689231af5a9f3135f161570aee062864b5b85de0c1d3a7b0066e2056",
+      "raw_gate_bits": 1045375233
+    }
+  },
+  "scale-route": {
+    "early_source_sha256": "e4f5670debbcf5c50810ccccf28f22907061a861af2a4313bb4e2727faa820f6",
+    "shared_ffn_sha256": "e65f6edb8ad1f1c23b6c1953910968442353f4aebcd5460b38f9e540e98fa11d",
+    "logits_sha256": "17aefc4f0e3736682d867ca36fe11e22bde8a03d9421cf7c4f8d3d3e88f8d725",
+    "probabilities_sha256": "46d1e1063348f51dcb02f75c72c33b08cc75deffd04f9f5fb315007fe5ba1c18",
+    "expert": 0,
+    "raw_gate_bits": 1037068468
+  }
+}

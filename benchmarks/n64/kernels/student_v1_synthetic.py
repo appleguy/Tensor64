@@ -73,13 +73,32 @@ def write_artifact(root: str | Path) -> Path:
     embedding = [_f32(((i * 11 + token * 17) % 29 - 14) / 4096.0)
                  for token in range(4) for i in range(width)]
     gamma = [_f32(1.0 + ((i * 5) % 17 - 8) / 128.0) for i in range(width)]
+    router_weights = [0.0] * (10 * width)
+    for expert in range(1, 10):
+        router_weights[expert * width] = _f32(expert / 256.0)
     tensors = [
         _write_fp32(root, "embedding_table", [4, width], embedding),
         _write_fp32(root, "attn_norm_gamma", [width], gamma),
         _write_q15(root, "q_proj", 512, width, 3),
         _write_q15(root, "k_proj", 128, width, 5),
         _write_q15(root, "v_proj", 128, width, 9),
+        _write_fp32(root, "ffn_norm_gamma", [width], [1.0] * width),
+        _write_fp32(root, "default_route_vector", [width], [0.0] * width),
+        _write_fp32(root, "router_weights", [10, width], router_weights),
+        _write_q15(root, "shared_gate_proj", 704, width, 13),
+        _write_q15(root, "shared_up_proj", 704, width, 17),
+        _write_q15(root, "shared_down_proj", width, 704, 19),
     ]
+    expert_common = [
+        _write_q15(root, "expert_common_gate_proj", 640, width, 23),
+        _write_q15(root, "expert_common_up_proj", 640, width, 29),
+        _write_q15(root, "expert_common_down_proj", width, 640, 31),
+    ]
+    for expert in range(10):
+        for suffix, common in zip(("gate_proj", "up_proj", "down_proj"), expert_common):
+            descriptor = dict(common)
+            descriptor["name"] = f"expert_{expert}_{suffix}"
+            tensors.append(descriptor)
     manifest = {
         "schema": "t64-student-artifact-v1", "artifact_version": 1,
         "endianness": "big", "fixture_label": "HOST / ANALYTIC / UNCLEAN synthetic",

@@ -1,0 +1,21 @@
+{
+  "schema": "student-v1-linear-order-fixture-v1",
+  "input_width": 4,
+  "output_width": 3,
+  "weights_output_major": [
+    1.0e20, 1.0, -1.0e20, 1.0,
+    0.125, -0.25, 0.5, 2.0,
+    -3.0, 2.0, 1.0, -1.0
+  ],
+  "singleton_inputs": [1.0, 1.0, 1.0, 1.0],
+  "multi_token_inputs": [
+    1.0, 1.0, 1.0, 1.0,
+    0.5, -2.0, 1.5, 0.25,
+    -1.0, 3.0, 2.0, 1.0
+  ],
+  "expected": {
+    "singleton_sha256": "dbf4df619188261058892a96344928331edc16dfaa30ffd155d1cea988c95a2d",
+    "multi_token_sha256": "513912a51c4a1c8be075e99f9b80c8912bc9e9c425bd210e0715154f54926d60",
+    "numpy_matmul_matches_scalar": true
+  }
+}
