@@ -102,8 +102,12 @@ def simulate_cpu(instructions, parameters=CPUParameters(), *, warm_i=(), warm_d=
                 count["i_fills"] += 1
                 return 1 + reserve(cycle, parameters.i_fill.point, "I-fill")
         if stage == 2:
-            if op.kind in {"mult", "dmult", "div", "ddiv", "eret"}:
-                return 1 + getattr(parameters, op.kind + "_stall").point
+            if op.kind in {"mult", "dmult", "div", "ddiv"}:
+                # SCO-145 C03: table durations include the normal issue cycle.
+                # Global extra hold is duration-1, not duration+base issue.
+                return getattr(parameters, op.kind + "_cycles").point
+            if op.kind == "eret":
+                return 1 + parameters.eret_stall.point
             if op.kind == "fpu":
                 return op.ex_cycles
         if stage == 3:

@@ -1,0 +1,154 @@
+{
+  "analyzer_sha256": "8648a77c6d974176e55c1000d24883879da9ffa9350abd8c883fab785becea0d",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_stopwatch_probe/run_20261024_1901/capture.log",
+  "capture_sha256": "b0def501a5f2e75846a92cf59bcceb7a4e4d20fcdfeb7bf76db0cd36966bae02",
+  "cases": [
+    {
+      "case": "baseline_tiles64_fixture0",
+      "evidence": "SIM vs PHYS / UNCLEAN / historical capture UNREVIEWED",
+      "pass_case_2pct": true,
+      "physical_median_count_ticks": 42314.5,
+      "physical_samples": [
+        42304,
+        42240,
+        42350,
+        42325
+      ],
+      "prediction_count_ticks": 41808.75,
+      "signed_error_pct": -1.1952167696652447,
+      "signed_residual_sim_minus_phys_ticks": -505.75
+    },
+    {
+      "case": "early_tiles64_fixture0",
+      "evidence": "SIM vs PHYS / UNCLEAN / historical capture UNREVIEWED",
+      "pass_case_2pct": true,
+      "physical_median_count_ticks": 42315.5,
+      "physical_samples": [
+        42242,
+        42389
+      ],
+      "prediction_count_ticks": 41616.75,
+      "signed_error_pct": -1.651286171733762,
+      "signed_residual_sim_minus_phys_ticks": -698.75
+    },
+    {
+      "case": "hoist_tiles64_fixture0",
+      "evidence": "SIM vs PHYS / UNCLEAN / historical capture UNREVIEWED",
+      "pass_case_2pct": true,
+      "physical_median_count_ticks": 42275.0,
+      "physical_samples": [
+        42266,
+        42284
+      ],
+      "prediction_count_ticks": 42000.75,
+      "signed_error_pct": -0.6487285629804849,
+      "signed_residual_sim_minus_phys_ticks": -274.25
+    },
+    {
+      "case": "empty_tiles64_fixture0",
+      "evidence": "SIM vs PHYS / UNCLEAN / historical capture UNREVIEWED",
+      "pass_case_2pct": false,
+      "physical_median_count_ticks": 4195,
+      "physical_samples": [
+        4195
+      ],
+      "prediction_count_ticks": 2832.75,
+      "signed_error_pct": -32.473182359952325,
+      "signed_residual_sim_minus_phys_ticks": -1362.25
+    },
+    {
+      "case": "baseline_tiles256_fixture0",
+      "evidence": "SIM vs PHYS / UNCLEAN / historical capture UNREVIEWED",
+      "pass_case_2pct": true,
+      "physical_median_count_ticks": 167312.5,
+      "physical_samples": [
+        167332,
+        167293,
+        167337,
+        167291
+      ],
+      "prediction_count_ticks": 167232.75,
+      "signed_error_pct": -0.04766529697422488,
+      "signed_residual_sim_minus_phys_ticks": -79.75
+    }
+  ],
+  "data_status": "UNCLEAN; no training, teacher scoring, distillation or lockbox data used",
+  "evidence": "HOST score / SIM vs historical PHYS / UNCLEAN",
+  "frozen_bindings": {
+    "codesign/pipeline/cpu.py": "4dd0b1ea2e2dd715028ab594450cba397fb7eb716b33b7ec5791f0bc536fe87a",
+    "codesign/pipeline/parameters.py": "b7cba4b8d0e1c2fd1199079b2737835341a9002f1513cf9fd3e80780f55c0c65",
+    "codesign/pipeline/probe_trace.py": "15fe9097526a161818eb07e48c218c71e6591d0189ef9535e323de8f7aa25d3b",
+    "codesign/pipeline/rsp.py": "d732225df7d8a0b9b06705d9a732f050e6079ec305659e36bff26a1732cb934f",
+    "codesign/pipeline/stopwatch_validation.py": "f05152e5dfe306b14a8e8ddf58acd64ab2ff492fec1cf1fa5ddee53a0eb40cd8",
+    "docs/research_notes/2026-10-29_tick_pipeline_stopwatch_predictions_v1.json": "f265cbf668f9582b4546815dc4cbefd94dfe2fb3db1034a620999bf7fedb0ea7"
+  },
+  "frozen_commit": "d5c638daedf5e54481c93decfcdf82682f170355",
+  "full_capture_validation": {
+    "errors": 0,
+    "ordered_ABBA_and_DONE": true,
+    "samples": 108
+  },
+  "historical_bytecheck_format": "make stdout prefix plus one final JSON payload; original bytes preserved",
+  "historical_bytecheck_sha256": "6a5abb564de8e37003f7553a25ab7b4f5100e93cb8243e09404e407963f78d57",
+  "no_tuning": true,
+  "residuals": [
+    "UNCLEAN: priors uncalibrated; ranges are sensitivity envelopes, not confidence intervals",
+    "No fitted PI/SP/RI arbitration, refresh, VI/AI/DP contention, or DMA coherency oracle",
+    "Timing only: no vector arithmetic, saturation, partial-lane or wrong-value reproduction",
+    "Dynamic traces require exact branch outcomes/addresses; no exceptions or TLB translation",
+    "CPU launch/wait point=0; no calibrated constant subtraction",
+    "Source trace must match capture's linked IMEM; source digest alone is insufficient",
+    "Historical capture remains UNREVIEWED: no console/cart serial, independent clock calibration, temperature or cold repeat",
+    "Current whole-ELF hashes differ from old receipt; exact current .text is uniquely embedded in the hash-attested ROM. Source count/loop alignment matched, but no independent every-opcode source encoding proof or new ROM readback",
+    "Same-session correlated cases, one fixture; does not validate general CPU, PI, SP, RI, DMEM bank or hazard semantics",
+    "Empty64 has one sample, no variance estimate; zero CPU launch/wait point is uncalibrated",
+    "Aggregate agreement cannot rescue a failing case or establish a validated microcode ranker"
+  ],
+  "rom_sha256": "030cfcfb690b900835e65b0f7361a6240f57b8391633e12b220163a3f2dd5817",
+  "source_elf_checks": [
+    {
+      "elf_sha256": "0c0348bd2a158d62768913db50da1709e80bc05b2094d4da3f2da31830f0d72a",
+      "historical_elf_sha256": "c65782d3e62155d042704f43edc6eeca35cf93b63b3fe2afbde4cc94f8e6aede",
+      "imem_sha256": "fea45f1f9a50d759a7ddc3ac2f28d82ced62597f12ce54a67ee22b7bfbde603d",
+      "imem_unique_offset_in_attested_rom": 136208,
+      "instruction_words": 262,
+      "source_count_and_inner_target_match": true,
+      "variant": "baseline",
+      "whole_elf_matches_historical_receipt": false
+    },
+    {
+      "elf_sha256": "6296318a48d9db1109514e43d22e81e05a65fee2b42840a9e981326dd72b59db",
+      "historical_elf_sha256": "0640cabadca0fb707a0ddfad7b2129d887375fe192af114f3366c84b47a9e736",
+      "imem_sha256": "25001e36a351cf47e14945466bf0529cc4727ccb068094275c83532985c0a074",
+      "imem_unique_offset_in_attested_rom": 137264,
+      "instruction_words": 262,
+      "source_count_and_inner_target_match": true,
+      "variant": "early",
+      "whole_elf_matches_historical_receipt": false
+    },
+    {
+      "elf_sha256": "93d7f1598d302e89ac86f848a692d2c2dc924751662ed1a3e15cdcb6bb7933f4",
+      "historical_elf_sha256": "c100915aefe8eb4b0554d6c8f62188e94760562946102bdbd98512d2c57d4f4a",
+      "imem_sha256": "5d9debe513d7f5e16c801287f769072b779f91960d84484fa1e55fe05e58a46e",
+      "imem_unique_offset_in_attested_rom": 138320,
+      "instruction_words": 262,
+      "source_count_and_inner_target_match": true,
+      "variant": "hoist",
+      "whole_elf_matches_historical_receipt": false
+    },
+    {
+      "elf_sha256": "bc93372566b8e88b8de2d31272e4d7edd6c4bf98883fa65b18cb70f525a73e52",
+      "historical_elf_sha256": "9c7c54c322eb7e1bbec693dc7e42f3f1cd111701cbe30a2b8a51a8a24b8165b5",
+      "imem_sha256": "34b0d68d4584e6db76a8576cef831fad8549d9fbdefad90b1de1474d0bfa2e1b",
+      "imem_unique_offset_in_attested_rom": 139376,
+      "instruction_words": 46,
+      "source_count_and_inner_target_match": true,
+      "variant": "empty",
+      "whole_elf_matches_historical_receipt": false
+    }
+  ],
+  "sum_signed_error_pct": -0.9787626188581242,
+  "unscored_initial_M_freeze": "f8c634b8: zero accepted M tile samples; Q6 wrong-value diagnostics excluded",
+  "verdict": "FAIL",
+  "worst_case_abs_error_pct": 32.473182359952325
+}

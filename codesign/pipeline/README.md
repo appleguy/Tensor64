@@ -58,6 +58,21 @@ HOST tests use the existing predictor environment (Python with SimPy/pytest):
 PYTHONDONTWRITEBYTECODE=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-predictor-fitter-20261026/bin/python -m pytest -q codesign/pipeline/test_pipeline.py
 ```
 
+After SCO-145 research landed, CPU MULT/DMULT/DIV/DDIV durations use total EX
+occupancy5/8/37/69 (extra global hold4/7/36/68), rather than adding another base
+issue cycle. The archived five-case score uses the earlier frozen code; its
+five RSP cases do not exercise the CPU model. ERET restart timing remains a
+prior, and its current range0..8 corrects the initial freeze's overconfident
+singleton. The VCC forwarding locator is SGI p72. No scored timing was fitted.
+
+`simulate_rsp(..., pairing="ares_registers_v1")` exposes the research-derived
+directional write/read-write predicate and group-wide readiness stall. The
+default `conservative_v1` retains the original freeze's stronger WAR exclusion
+and first-ready issue behavior. The new named profile has HOST tests only; it
+has not been re-scored as a fresh holdout. It does not port raw VNOP/single-lane
+false-dependency fields, and it refuses transpose opcodes until their register-
+group masks have an exact decoder. Neither profile proves retail silicon rules.
+
 Residuals: uncalibrated timings and initial state; conservative dependency
 granularity; no numerical oracle; no cache coherence oracle; no functional DMA,
 TLB, exceptions, refresh or VI/AI/DP contention; no whole-token prediction.

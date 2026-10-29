@@ -60,14 +60,20 @@ def _unprotected(reg):
     return reg in {"ACC", "VCO", "VCC", "VCE"}
 
 
-def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=()):
+def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=(), pairing="conservative_v1"):
     """busy_windows: explicit (start,end,'DMEM'|'IMEM') RSP-clock intervals.
 
     Windows are an exogenous single-port DMA occupancy hypothesis. They do not
     model queueing, PI arbitration or DMA data visibility. Bank/alignment knobs
     are OFF at the default; a nonzero setting is a sensitivity experiment.
     """
+    if pairing not in {"conservative_v1", "ares_registers_v1"}:
+        raise ValueError("unknown pairing profile")
+    if parameters.dmem_bank_bytes.point < 1:
+        raise ValueError("bank sensitivity stride must be positive")
     seq = tuple(instructions)
+    if pairing == "ares_registers_v1" and any(e.instruction.op in {"ltv", "stv"} for e in seq):
+        raise ValueError("transpose register-group masks need a final-opcode decoder")
     windows = tuple(busy_windows)
     for start, end, port in windows:
         if type(start) is not int or type(end) is not int or start < 0 or end <= start or port not in {"DMEM", "IMEM"}:
@@ -107,19 +113,6 @@ def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=()):
             continue
         entry = seq[i]
         op = entry.instruction
-        # Charge an optional hypothesis once, before issuing either member of
-        # a pair. This keeps result availability and pair issue timestamps equal.
-        if i not in memory_penalty_charged and entry.memory_bytes and entry.address is not None:
-            bank = (entry.address // parameters.dmem_bank_bytes.point) % 2
-            penalty = 0
-            if bank == last_mem_bank and last_mem_cycle == cycle-1:
-                penalty += parameters.dmem_bank_penalty.point
-                stalls["bank_hypothesis"] += parameters.dmem_bank_penalty.point
-            if entry.address % min(entry.memory_bytes, 16):
-                penalty += parameters.dmem_unaligned_penalty.point
-                stalls["alignment_hypothesis"] += parameters.dmem_unaligned_penalty.point
-            cycle += penalty
-            memory_penalty_charged.add(i)
         reason = blocked(entry)
         if reason:
             stalls[reason] += 1
@@ -130,14 +123,44 @@ def simulate_rsp(instructions, parameters=RSPParameters(), *, busy_windows=()):
         if not delay and not op.branch and not (entry.target_entry and entry.pc % 8) and i+1 < len(seq):
             nxt = seq[i+1].instruction
             # Whole vector RAW/WAW/WAR conservatively excludes pair hazards.
-            conflicts = (op.writes & (nxt.reads | nxt.writes)) | (nxt.writes & op.reads)
+            conflicts = op.writes & (nxt.reads | nxt.writes)
+            if pairing == "conservative_v1":
+                conflicts |= nxt.writes & op.reads
             conflicts -= {"S:zero"}
-            pair = op.unit != nxt.unit and not conflicts and not blocked(seq[i+1])
+            pair = op.unit != nxt.unit and not conflicts
+            if pairing == "conservative_v1":
+                pair &= not blocked(seq[i+1])
+            elif pair and blocked(seq[i+1]):
+                # ares Pipeline::end: choose pair first, then wait as a group.
+                # Both instructions retain their common issue timestamp.
+                stalls["pair_register_or_port_interlock"] += 1
+                cycle += 1
+                continue
         current = seq[i:i+2] if pair else seq[i:i+1]
+        # Charge an optional memory hypothesis once for the whole issue group,
+        # including memory in its second slot; recheck readiness/ports afterward.
+        penalty = 0
+        for j, item in enumerate(current):
+            if i+j not in memory_penalty_charged and item.memory_bytes and item.address is not None:
+                bank = (item.address // parameters.dmem_bank_bytes.point) % 2
+                if bank == last_mem_bank and last_mem_cycle == cycle-1:
+                    penalty += parameters.dmem_bank_penalty.point
+                    stalls["bank_hypothesis"] += parameters.dmem_bank_penalty.point
+                if item.address % min(item.memory_bytes, 16):
+                    penalty += parameters.dmem_unaligned_penalty.point
+                    stalls["alignment_hypothesis"] += parameters.dmem_unaligned_penalty.point
+                memory_penalty_charged.add(i+j)
+        if penalty:
+            cycle += penalty
+            continue
         for j, item in enumerate(current):
             ins = item.instruction
             for reg in sorted(ins.reads):
                 if _unprotected(reg) and ready.get(reg, 0) > cycle:
+                    if reg == "VCC" and ins.op == "vmrg" and seq[writer[reg]].instruction.op in {"veq", "vne", "vlt", "vge", "vcl", "vch", "vcr"}:
+                        # SGI p72 explicitly documents this forwarding path.
+                        # Do not turn the broad flags prior into a false warning.
+                        continue
                     hazards.append(Hazard(i+j, writer[reg], reg, cycle, ready[reg], "UNKNOWN no-interlock/forwarding path"))
             for reg in ins.writes - {"S:zero"}:
                 ready[reg] = cycle + _latency(ins, reg, parameters)

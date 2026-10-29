@@ -29,7 +29,7 @@ def test_cpu_load_use_and_scheduled_independent_instruction():
     assert scheduled.cycles == 7 and not scheduled.counters["load_use"]
 
 
-@pytest.mark.parametrize("kind,extra", [("mult", 5), ("dmult", 8), ("div", 37), ("ddiv", 69), ("eret", 2)])
+@pytest.mark.parametrize("kind,extra", [("mult", 4), ("dmult", 7), ("div", 36), ("ddiv", 68), ("eret", 2)])
 def test_cpu_multicycle_is_global(kind, extra):
     r = simulate_cpu([C(0), C(4, kind), C(8)], warm_i=[0])
     assert r.cycles == 7+extra and r.counters["multicycle"] == extra
@@ -148,3 +148,34 @@ def test_stopwatch_alignment_and_control_trace():
     trace = stopwatch_trace(text, tiles=2)
     assert sum(op.instruction.op == "sqv" for op in trace) == 16
     assert sum(op.taken for op in trace) == 7  # 3 inner backedges per tile, 1 outer
+
+
+def test_ares_profile_directional_war_and_group_wide_wait():
+    seq = decode("vand $v00, $v01, $v02\nmtc2 t0, $v01.e0")
+    assert simulate_rsp(seq).cycles == 2
+    assert simulate_rsp(seq, pairing="ares_registers_v1").cycles == 1
+    seq = decode("lqv $v00, 0, 0, t0\naddiu t1, 1\nvand $v01, $v00, $v02")
+    assert simulate_rsp(seq).issue_cycles == (0, 1, 4)
+    grouped = simulate_rsp(seq, pairing="ares_registers_v1")
+    assert grouped.issue_cycles == (0, 4, 4)
+    assert grouped.stalls["pair_register_or_port_interlock"] == 3
+
+
+def test_cpu_mult_mflo_total_duration_includes_base_issue():
+    # SCO-145 C03 / nemu64-test: MULT;MFLO effective work is 5+1,
+    # plus this model's four pipeline fill/drain cycles.
+    r = simulate_cpu([C(0, "mult", writes=("LO",)), C(4, reads=("LO",))], warm_i=[0])
+    assert r.cycles == 10
+
+
+def test_memory_sensitivity_charges_whole_pair_in_either_order():
+    p = replace(RSPParameters(), dmem_unaligned_penalty=exact(2))
+    seq = list(decode("vand $v00, $v01, $v02\nlqv $v03, 0, 1, t0"))
+    seq[1] = replace(seq[1], address=1, memory_bytes=16)
+    assert simulate_rsp(seq, p).issue_cycles == (2, 2)
+    assert simulate_rsp(seq[::-1], p).issue_cycles == (2, 2)
+
+
+def test_documented_compare_vcc_vmrg_forwarding_is_not_an_unknown_hazard():
+    seq = decode("vlt $v00, $v01, $v02\nvmrg $v03, $v04, $v05")
+    assert not hazard_check(seq)["slow_prior"]
