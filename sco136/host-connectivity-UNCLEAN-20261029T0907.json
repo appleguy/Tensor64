@@ -1,0 +1,42 @@
+{
+  "capturedAtUtc": "2026-10-29T09:01:54.4855237Z",
+  "kind": "HOST_CONNECTIVITY_READ_ONLY",
+  "classification": "UNCLEAN",
+  "sshSnapshot": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/wrx-ssh-readonly-20261029T0902.json",
+  "sshSnapshotSha256": "82e69ef4d6c4a7d2f4fc28934e46b4459911169ff06340937e52ba767b15d482",
+  "sshResult": {
+    "host": "WRX80",
+    "powerShell": "7.6.8",
+    "mappedN": "\\\\10.77.0.2\\NVM",
+    "batchMode": true,
+    "strictHostKeyChecking": true
+  },
+  "remoteDesktopCommander": {
+    "WRX80": {
+      "deviceId": "42de1787-a0f4-47ad-abc7-ac9f4c7bc7f1",
+      "command": "hostname",
+      "output": "WRX80"
+    },
+    "MacPro": {
+      "deviceId": "3ba7417a-46df-423e-b34d-8bf3a5f308ca",
+      "command": "hostname",
+      "output": "Scotts-Mac-Pro.local"
+    }
+  },
+  "leaseObservation": {
+    "path": "/Volumes/NVM/AI_Agent_Runtime/state/wrx80/gpu-lease.tsv",
+    "sha256": "4c8f708949c9a22bffd81e068bce47cedb719937479a8604159f51ebe2a5b48a",
+    "content": "gpu\tholder\tpurpose\tsince_utc\tnotes\n0\tfree\t\t\tSCO-67 lease released 2026-10-29T03:08:35Z; output N:\\Research\\teacher-quant-frontier-20261027\\lightning16k-globalmass-one-step\\SCO-67-continuation-seed1996-step1to9-GPU0-20261029T0310Z; exit 0\n1\tfree\t\t\tSCO-57 lease released 2026-10-29T01:59:17Z; output N:\\Research\\teacher-quant-frontier-20261027\\lightning16k-globalmass-one-step\\SCO-57-cuda1-profile02; exit \n2\twrx-lead\t3090 / GLM, not covered by the t64-training grant\t\t\n"
+  },
+  "limitations": [
+    "Connectivity/admission observations are point-in-time, not a lease or BF16 qualification.",
+    "Training actual-agent smoke pending on SCO-160.",
+    "Existing native sessions preserved; changed adapters apply on next run.",
+    "Wiki runner has inherited host fields restricted by configuration API; no permission bypass attempted."
+  ],
+  "residuals": [
+    "178 train / 4 validation legacy hits unresolved",
+    "297 train / 2 selection lexical candidates excluded but not independently dispositioned",
+    "No semantic/near-duplicate/source-family/SFT-all-turn scan; never train or score lockbox"
+  ]
+}
