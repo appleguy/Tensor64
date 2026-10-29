@@ -101,7 +101,8 @@ static void __attribute__((noreturn)) state_stability_fail(const char *reason)
 static void __attribute__((noreturn)) run_state_stability(bool usb_log)
 {
     const uint32_t memory_size = (uint32_t)get_memory_size();
-    debugf("T64RDGEO,START,rom=t64_rdram_state_stability_v1,usb_log=%u\n", usb_log ? 1u : 0u);
+    debugf("T64RDGEO,START,rom=t64_rdram_state_stability_v1,family=t64_rdram_geometry_probe_v1,usb_log=%u\n",
+           usb_log ? 1u : 0u);
     debugf("T64RDGEO,META,schema=t64_rdram_state_stability_v1,build_id=%s,source_commit=%s,count_hz=%u,snapshots=%u,words=%u,duration_ticks=%u,memory_size=%" PRIu32 ",expanded=%u,cases=0,store_cases=0\n",
            T64_RDGEO_BUILD_ID, T64_RDGEO_SOURCE_COMMIT, COUNT_HZ,
            STATE_STABILITY_SNAPSHOTS, BOUNDARY_STATE_WORDS, COUNT_HZ, memory_size,

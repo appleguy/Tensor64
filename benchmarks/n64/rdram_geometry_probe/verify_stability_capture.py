@@ -111,8 +111,8 @@ def verify(lines: list[str], receipt: dict, boot_id: str) -> dict:
         raise VerifyError("record sequence must be START, META, 64 ordered SNAPs, 35 ordered SUMMARYs, DONE, AUX_IDLE")
 
     _, start, _ = records[0]
-    _exact_fields("START", start, {"rom", "usb_log"})
-    if start != {"rom": SCHEMA, "usb_log": "1"}:
+    _exact_fields("START", start, {"rom", "family", "usb_log"})
+    if start != {"rom": SCHEMA, "family": "t64_rdram_geometry_probe_v1", "usb_log": "1"}:
         raise VerifyError("START ROM or USB logging flag mismatch")
 
     _, meta, _ = records[1]

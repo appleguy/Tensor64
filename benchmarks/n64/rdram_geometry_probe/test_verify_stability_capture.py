@@ -33,7 +33,7 @@ def capture(boot_number=1, mode="flat"):
             row[0] |= 1
 
     records = [
-        "T64RDGEO,START,rom=t64_rdram_state_stability_v1,usb_log=1",
+        "T64RDGEO,START,rom=t64_rdram_state_stability_v1,family=t64_rdram_geometry_probe_v1,usb_log=1",
         f"T64RDGEO,META,schema={v.SCHEMA},build_id={BUILD_ID},source_commit={COMMIT},"
         f"count_hz={v.COUNT_HZ},snapshots={v.SNAPSHOTS},words={len(v.WORDS)},"
         f"duration_ticks={v.COUNT_HZ},memory_size=8388608,expanded=1,cases=0,store_cases=0",
