@@ -1,0 +1,107 @@
+{
+  "schema": "tensor64.q6-integrated-build.v1",
+  "domain": "HOST",
+  "data_status": "UNCLEAN",
+  "independent_review": false,
+  "calibration_eligible": false,
+  "built_at_utc": "2026-10-29T09:58:11.552782+00:00",
+  "source_commit": "abd3dceac415b666714c315c3faef9b7e7a72a01",
+  "build_id": "cf9b6ac6b9e771dd93c0c2801c41a41740fbf529d6a5f8853a3cbd1332b8060b",
+  "source_sha256": {
+    "main.c": "8912cacce19113063d3110aebc5634364c86b0f641788e9c50d697dc6c4b4238",
+    "contract.h": "caa8d494cae1aa18df1ad6b792bb834e2fb8ca48ec2f64f06bb48e3af9938afc",
+    "q6_contract.h": "ed7471eb9826d9892de61e9a09f5183fdee5580c9ca2222f78b9e93ab0b7c016",
+    "rsp_multipos_q6.S": "da5d1078da80c339e2b7e3604e3680e09e0b207d71bdba40de2a74438742f913",
+    "oracle_generated.h": "d44dc37b323e76fbc3731bc7b5f42729d1876797e48576b1635deb72cb810b75",
+    "oracle.json": "5af3893ac6d2fa93874a1c7c0b46e1e03b54c9a8f304b31282d2d1c483174eb1",
+    "generate_inputs.c": "b3cc18902e78226dcc82b69017bfd1d64142c1db86325a7ca58e05ccf5117e76",
+    "Makefile": "c6ae12810830beb41348dfe251fb487536f7450e548ce3d0331c80c5cb923ccc",
+    "build.py": "d886f0dd2a7e3f0a128e52176a95ebd6f07520fab8e41242f6ab2b9e5835daf4",
+    "preregistration.json": "3b68a40827aafd0e4d40b70b2695700c8065234b656a76ad88b18aeb70466bc2",
+    "preregistration.sha256": "9b6c724b420c9ad7141062778b24c9980684dcf1d0765f271964fb1fb27c6566",
+    "upstream_pins.json": "82c62d1c359f710b77bcd049f337e7d3c13055ac59bf9f2e362dcff9b8b52fbd",
+    "q6_expected_output_hashes.json": "4e8eadbfc94d1840d0b9afc93e125070367fbd017c91562edf7dc8eb3da9bd0d",
+    "verify_capture.py": "c7d4bf9c9ccfdaf9a9ca225f0dc7edcffc96442e9a0167f888e2af548c3f5bca",
+    "test_probe.py": "4588d926feb55459d6e32bb9a060c29498d484ee5445d35834e49dc440bed607",
+    "dry_run.py": "9a635e09aea6e08b9568f17847361067a8b23f6d46d769ad441d114a3676deae",
+    "CONSOLE_RECIPE.md": "3bde5380072d366d8db1cdc27aafa9d418e153c0b7fa9281e4f5280055902784",
+    "run_receipt.template.json": "c19551fd8a26b143c8240657c50c3389cccad44acecf791ee90487443c92a875",
+    "DESIGN.md": "1734f63fb478adec27c8c0bb71afab93616d4cb77a425c2fa0e4a3b2b32eb198",
+    "../rdram_ras_probe/t64_stack_entry.S": "e6dc92ca1b2355027d0c2116c8817c3d6858d6ae78a3471d765d296900d25a94",
+    "../crash_recovery.c": "b3775f00eb1f74e8a14a0920b48d4b295529056f091f4a24ccaa5a69d2157a1f",
+    "../crash_recovery.h": "20ad8b757094d39bfca580dd1facfb5b3119fd84a462858499cd3d774e31d3b0",
+    "../sc64aux.c": "2de2bffc97f5e667b4061ea8ecb1eeb33cd59dc80924a32d6180f3b0a8b78315",
+    "../sc64aux.h": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016"
+  },
+  "toolchain_sha256": {
+    "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/include/n64.mk": "7a3aa19e4d2f4aa145b503bf757d59eadb908c6b984c99a4d729f909cf8b7a43",
+    "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/libdragon.a": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+    "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/n64.ld": "b37d78f7b752b681d3c6076fba9b508b6c837adea5c8143ca7860869aaaba0aa",
+    "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c"
+  },
+  "compiler": "mips64-elf-gcc (GCC) 16.2.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "artifacts": {
+    "q6_integrated.z64": {
+      "sha256": "d1b9e06794cd0171505838e1d41e9f7b1088dee1cb728632166647effd6d79ad",
+      "bytes": 4194304
+    },
+    "obj/q6_integrated_base.elf": {
+      "sha256": "562c1d7132866a4cca0116d6a4e0706bdb77c202bfced4e5e72996d8b017ea78",
+      "bytes": 694408
+    },
+    "obj/q6_integrated_base.map": {
+      "sha256": "16d64cbfa1c2dbd4addc217f04d93773a8c63a3266e707b6131f16c34dcc6eaa",
+      "bytes": 728327
+    },
+    "obj/rsp_multipos_q6.elf": {
+      "sha256": "4c5fb3392448c1164cb3a0d0252862176c81d6fe8b2e05857965dc28a760d6e2",
+      "bytes": 14256
+    },
+    "obj/rsp_multipos_q6.o": {
+      "sha256": "e5d8101d2f1cd173ab4849f70df44c7dd6c6dfff8c29cd868adc6095166030eb",
+      "bytes": 6856
+    },
+    "obj/weights.bin": {
+      "sha256": "b57093a9275ae62207e5e1a72cc561b0daf76ad3be062b3dae84209affcc5023",
+      "bytes": 131072
+    }
+  },
+  "symbols": {
+    "t64_stack_entry": 2147484672,
+    "capture": 2147846144,
+    "buffers": 2147772416,
+    "resident": 2147641344,
+    "groups": 2147819264,
+    "metadata": 2147813888,
+    "outputs": 2147796992,
+    "end": 2148429488
+  },
+  "buffers_physical24": [
+    290816,
+    303104,
+    157696,
+    335616,
+    330240,
+    313344,
+    362496,
+    1572864
+  ],
+  "rom_regions": {
+    "weight_offset": 1048576,
+    "weight_bytes": 131072,
+    "capture_offset": 2097152,
+    "capture_capacity": 1048576
+  },
+  "preregistration_sha256": "3b68a40827aafd0e4d40b70b2695700c8065234b656a76ad88b18aeb70466bc2",
+  "flags": "-march=vr4300 -mtune=vr4300 -mabi=o64 -O2 -fno-fast-math -ffp-contract=off; RSP: -march=mips1 -mabi=32",
+  "shared_tree_dirty": true,
+  "residuals": [
+    "No console run or physical timing acceptance.",
+    "No emulator completion; installed Ares Metal path is not authorized by this no-GPU task.",
+    "Nominal Count clock is uncalibrated.",
+    "Pilot only; no confirmatory confidence claim.",
+    "Full raw state equality is required; dynamic fields can reject captures.",
+    "No independent review.",
+    "No trained model, useful-token rate or clean-data claim."
+  ]
+}

@@ -1,0 +1,22 @@
+HOST / UNCLEAN. Forced rebuild and byte reproducibility check.
+No PHYS, EMU, speed, quality or clean-data claim. No independent review.
+
+Command: make -B manifest
+    [RSP] rsp_multipos_q6.S
+      text       data        bss      total filename
+      2184       4096          0       6280 obj/rsp_multipos_q6.elf
+    [LD] obj/q6_integrated_base.elf
+      text       data        bss      total filename
+    120920      31980     790688     943588 obj/q6_integrated_base.elf
+    [RSP] rsp_multipos_q6.S
+      text       data        bss      total filename
+      2184       4096          0       6280 obj/rsp_multipos_q6.elf
+    [LD] obj/q6_integrated_base.elf
+      text       data        bss      total filename
+    120920      31980     790688     943588 obj/q6_integrated_base.elf
+    [Z64] q6_integrated_base.z64
+{"domain": "HOST", "rom_sha256": "d1b9e06794cd0171505838e1d41e9f7b1088dee1cb728632166647effd6d79ad", "build_id": "cf9b6ac6b9e771dd93c0c2801c41a41740fbf529d6a5f8853a3cbd1332b8060b"}
+
+ROM_SHA256_BEFORE=d1b9e06794cd0171505838e1d41e9f7b1088dee1cb728632166647effd6d79ad
+ROM_SHA256_AFTER=d1b9e06794cd0171505838e1d41e9f7b1088dee1cb728632166647effd6d79ad
+BYTE_REPRODUCIBLE=True
