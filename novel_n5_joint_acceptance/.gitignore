@@ -1,6 +1,7 @@
 __pycache__/
 results_*/traces/
 results_*/schedules/
+results_n4/results.json
 evidence/cli_replay.json
 evidence/audit.json
 evidence/n4_search.json

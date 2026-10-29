@@ -1,0 +1,9 @@
+{
+  "command": [
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/.sco140-venv/bin/python",
+    "n4_adapter.py"
+  ],
+  "started_utc": "2026-10-29T09:55:01.571955+00:00",
+  "exit_code": 0,
+  "output": "{\"evidence\": \"HOST\", \"accounting_evidence\": \"SIM\", \"data_status\": \"UNCLEAN\", \"cases\": 76, \"widths\": [1, 2, 4, 8], \"state_mismatches\": 0, \"target_acceptance_measured\": false}\n"
+}
