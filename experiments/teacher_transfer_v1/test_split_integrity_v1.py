@@ -61,6 +61,22 @@ class SplitIntegrityTests(unittest.TestCase):
         self.assertTrue(any(row["left"] == "train" and row["right"] == "lockbox"
                             and any(row["overlap_counts"].values()) for row in report["pairwise_intersections"]))
 
+    def test_report_never_emits_item_values_or_paths(self):
+        stdout = io.StringIO()
+        args = []
+        for role in ROLES:
+            args.extend([f"--{role}", str(self.paths[role])])
+            args.extend([f"--{role}-root", str(self.roots[role])])
+        with contextlib.redirect_stdout(stdout):
+            self.assertEqual(main(args), 0)
+        report = stdout.getvalue()
+        for role in ROLES:
+            item = json.loads(self.paths[role].read_text())["items"][0]
+            for private_value in (item["item_key_sha256"], item["source_sha256"],
+                                  item["normalized_sha256"], item["source_path"],
+                                  item["normalized_path"], f"{role} source one", f"{role} normalized one"):
+                self.assertNotIn(private_value, report)
+
     def test_fabricated_digest_and_tampered_file_fail_closed(self):
         receipt = json.loads(self.paths["train"].read_text())
         receipt["items"][0]["source_sha256"] = h(b"fabricated source bytes")
