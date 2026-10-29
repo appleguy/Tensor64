@@ -114,7 +114,8 @@ def _validate_q15(root: Path, tensor: dict[str, Any], logical: tuple[int, ...],
     groups = storage_cols // 64
     if len(codes) != rows * storage_cols // 2:
         raise ManifestError("INT4 code payload size does not match storage dimensions")
-    if len(scales) != groups * rows * 2:
+    row_tiles = rows // 8
+    if len(scales) != groups * row_tiles * 2:
         raise ManifestError("Q0.15 scale payload size does not match storage dimensions")
 
     # The storage tail is explicit zero weight; the logical activation width
@@ -124,14 +125,16 @@ def _validate_q15(root: Path, tensor: dict[str, Any], logical: tuple[int, ...],
             if _code_at(codes, rows, storage_cols, row, col) != 0:
                 raise ManifestError("nonzero code in padded input columns")
     for group in range(groups):
-        for row in range(rows):
-            q15 = int.from_bytes(scales[2 * (group * rows + row):2 * (group * rows + row + 1)], "big")
+        for row_tile in range(row_tiles):
+            scale_index = group * row_tiles + row_tile
+            q15 = int.from_bytes(scales[2 * scale_index:2 * scale_index + 2], "big")
             if q15 > 32767:
                 raise ManifestError("Q0.15 scale is outside [0,32767]")
             if q15 == 0:
                 c0 = group * 64
+                r0 = row_tile * 8
                 if any(_code_at(codes, rows, storage_cols, row, c) != 0
-                       for c in range(c0, c0 + 64)):
+                       for row in range(r0, r0 + 8) for c in range(c0, c0 + 64)):
                     raise ManifestError("nonzero INT4 tile has zero Q0.15 scale")
 
 

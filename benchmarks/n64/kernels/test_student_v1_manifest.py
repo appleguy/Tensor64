@@ -53,10 +53,11 @@ class ManifestFixture(unittest.TestCase):
             _set_t64_code(codes, rows, 0, 64, 2)
         scales = bytearray()
         groups = storage_cols // 64
+        row_tiles = rows // 8
         for group in range(groups):
-            for row in range(rows):
-                value = 3277 if row == 0 and group == 0 else (
-                    3 if row == 0 and group == 1 else 0)
+            for row_tile in range(row_tiles):
+                value = 3277 if row_tile == 0 and group == 0 else (
+                    3 if row_tile == 0 and group == 1 else 0)
                 scales.extend(value.to_bytes(2, "big"))
         code_name, scale_name = name + ".codes", name + ".scales"
         code_hash = self.write_blob(code_name, codes)
