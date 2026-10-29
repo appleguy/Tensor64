@@ -114,3 +114,68 @@ historical Stage B sidecar not an exact-current-train audit; duplicated domain
 validation arrays; teacher-runtime/conditioning/fidelity qualification pending;
 packed arithmetic and physical fit unproven. HOST tests and ANALYTIC plans show
 neither model quality nor EMU/SIM/PHYS performance.
+
+
+## 2026-10-29 CE-source equivalence and common runtime addendum
+
+HOST / UNCLEAN; no independent review. This append-only addendum answers Lead
+comment `9dcaed67-3d5d-4daa-bcf6-9ca7ff7ccfb6`. The preceding preregistration
+had SHA-256 `6c70f5c544b4ea37d044b6472298ca463118a640cafe013b3a5235dbe1f248c9`;
+its choices and immutable recipe bytes are unchanged. Full receipts are in
+`sco140_ce_equivalence_receipt_v1.json` and the issue report/artifact bundle.
+
+Exported byte-for-byte with `git show 6813b0d8:experiments/t64_quality/train_t64cs.py`
+and `git show 1d55152e:experiments/t64_quality/train_t64cs.py`, SHA-256 respectively
+`ce6a78679a129d4a14f8fb6a542758561c32daf8d365936ac0b876c01fb34b98` and
+`e6fed3148177ea294207731709c812e08c5a56a662f5084928587fab1768b4fe`.
+The old trainer was never taken from the working copy. Both use seed1996,
+tokenizer b6f63c50..., unchanged train-role replay and 32x256x16 batches, with
+three updates of the original 1526-update WSD/QAT schedule. Thus QAT remains
+off throughout this prefix; this is not QAT-phase or full-trajectory parity.
+All replay arrays and the 16 recipe source pins were checked before runs.
+
+| HOST check | Old CE losses, updates 1/2/3 | New CE losses, updates 1/2/3 | Result |
+|---|---|---|---|
+| CPU d16 fixture, real replay/tokenizer | 9.7064 / 9.7081 / 9.7083 | 9.7064 / 9.7081 / 9.7083 | All 48 raw microbatch losses and model/AdamW/RNG/sampler digests identical |
+| WRX full Arch A, eager | 9.7058 / 9.6462 / 9.6116 | 9.7058 / 9.6462 / 9.6116 | Printed CE/aux/LR/grad-norm identical at all 3 updates |
+
+WRX raw microbatch CE differs by at most `1.33514404296875e-5`; RNG and sampler
+digests match, model and AdamW digests do not. The preserved strict bitwise
+checker returns exit1 / `pass=false`; it is not relabelled as a bitwise pass.
+The pre-existing Lead printed-loss criterion passes. Cause of the small GPU
+drift was not isolated; shared model `index_add_` reductions make nondeterminism
+a plausible inference, not a demonstrated diagnosis. No second CE control is
+needed solely because of these two trainer versions under the accepted criterion.
+The Lead explicitly accepted the CPU source-equivalence result and made the WRX
+prefix optional (comment `303254f0-58a4-4e73-ac41-ea7f5450a7e8`).
+
+The pinned compiled first forward failed with `torch._inductor.exc.TritonMissing`
+in Python3.12.9 / torch2.11.0+cu128. Per that Lead direction, BOTH full arms must
+record this common runtime override in their separate launch receipts:
+`compile off: Triton unavailable in the pinned runtime; eager rate measured at
+29,443 positions/s on GPU0 in the earlier step test (HOST)`.
+That historical rate is not this diagnostic's throughput. No Triton/environment
+change was made. Keep data, roles, seed, schedule, QAT and checkpoint policies.
+
+Diagnostic observations only: log each update, observe each CE scalar, skip
+validation, hash checkpoint tensors instead of writing them, and use the existing
+pause path after update3. An empty unused `train_persona.bin` avoids a shared
+startup TypeError from default persona mix plus `_LightTokenizer`; replay never
+reads the placeholder. The frozen CLI otherwise retains its values.
+
+The optional WRX smoke also found **23.86 decimal GB peak allocation from
+update2 in BOTH versions**, about 22754.67 MiB versus the 21504 MiB envelope. The
+first-update 16.38 GB peak does not establish multi-step fit. A pause was requested
+at 09:27:06Z; both workers had already begun and completed 3 updates. An earlier
+claim that the second worker was blocked was corrected. Canonical GPU0 lease
+released 09:27:13.72Z; post-run GPU0 was 0%/23 MiB. No further GPU diagnostic ran.
+Training/runtime owners must handle the observed envelope before long-run fit
+can be claimed. The final diagnostic runner now bounds future CUDA allocator
+usage and requires a single admitted 4090 UUID; that added guard is CPU-checked,
+not GPU-validated. The exact executed WRX runner remains archived separately.
+
+All prior UNCLEAN residuals remain, including 178 train/4 validation crosswalk gaps,
+297 train/2 selection candidates excluded without independent disposition,
+incomplete semantic/source-family/MinHash/SFT scans and historical Stage B flags.
+No lockbox was trained on or scored. These are training-loss checks, not model
+quality, independent review, packed arithmetic, EMU/SIM/PHYS or N64-fit evidence.

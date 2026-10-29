@@ -1,0 +1,237 @@
+{
+  "assessment": {
+    "all_logged_core_metrics_identical": true,
+    "criterion": "Lead: same printed CE loss for N optimizer updates, or explained bounded difference",
+    "does_not_show": "No quality, clean-data, lockbox, QAT-phase, EMU/SIM/PHYS or cross-runtime reproducibility claim. CPU fixture is not Arch A/CUDA validation.",
+    "evidence": "HOST",
+    "gpu_difference_cause": "Not isolated. Shared model source uses GPU index_add_ reductions; nondeterminism is a plausible inference, not demonstrated by a repeated same-version GPU run. No additional GPU repeat was run after memory finding.",
+    "label": "UNCLEAN",
+    "max_raw_microbatch_ce_difference": 1.33514404296875e-05,
+    "memory_finding": {
+      "approx_MiB": 22754.67,
+      "at_update": 2,
+      "both_trainers": true,
+      "envelope_MiB": 21504,
+      "lease_released_utc": "2026-10-29T09:27:13.719991+00:00",
+      "no_further_gpu_work": true,
+      "peak_decimal_GB": 23.86,
+      "stop_outcome": "Both workers had already begun and completed 3 updates. Earlier claim of blocking new worker was corrected.",
+      "stop_request_utc": "2026-10-29T09:27:06.5484412Z"
+    },
+    "model_optimizer_bitwise_equal": false,
+    "printed_ce_identical": true,
+    "residuals": [
+      "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+      "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+      "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+      "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+      "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+      "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+      "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+      "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+    ],
+    "rng_sampler_equal": true,
+    "source_match_decision": "PASS under Lead printed-loss criterion plus accepted bitwise CPU fixture; no second CE control solely for trainer source difference. No long-trajectory or bitwise CUDA equivalence claim.",
+    "strict_gpu_bitwise_pass": false
+  },
+  "common_inputs": {
+    "batch_size": 32,
+    "external_initializer": null,
+    "grad_accum": 16,
+    "lr_prefix": [
+      2e-05,
+      4e-05,
+      6e-05
+    ],
+    "qat_start_step": 305,
+    "replay_record_meta_sha256": "7f78eee88c108b91619db8f098d8bc64f9c88e6a92636d63a2f369bb9d635bcd",
+    "roles": "unchanged train replay only; no lockbox opened or scored",
+    "schedule_steps": 1526,
+    "seed": 1996,
+    "sequence_length": 256,
+    "tested_positions_per_arm": 393216,
+    "tested_updates": 3,
+    "tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+  },
+  "cpu_fixture": {
+    "architecture": "d16 single-layer dense fixture; real 16K tokenizer and full batch/replay/schedule prefix",
+    "losses": [
+      9.7064,
+      9.7081,
+      9.7083
+    ],
+    "max_abs_ce_difference": 0.0,
+    "result_sha256": "5e439a13a4c081fed02cd9282d8bb59f04a428010656aced4972ff56116d48f7",
+    "state_digests": {
+      "new": {
+        "model_state_dict": "66dc0c20b4e884f3e56af46b5b1dc5d0b09fa176457316bd30de161a0effd3c3",
+        "optimizer": "614a87c5f43bdf6ffe0bc4a499d30f49d346fcf4189734e111b66c533d51c847",
+        "sampler_state": "6b69a90b5d6d01bc2b5479f2cba5d101444e357f1430e25f122e19d6c32b61a8",
+        "step": 3,
+        "tokens_seen": 393216,
+        "torch_rng": "1e3dc0b8d4a1c82bb254f0655e0055b12042862fbbe052b7ecde73ff41f4494b"
+      },
+      "old": {
+        "model_state_dict": "66dc0c20b4e884f3e56af46b5b1dc5d0b09fa176457316bd30de161a0effd3c3",
+        "optimizer": "614a87c5f43bdf6ffe0bc4a499d30f49d346fcf4189734e111b66c533d51c847",
+        "sampler_state": "6b69a90b5d6d01bc2b5479f2cba5d101444e357f1430e25f122e19d6c32b61a8",
+        "step": 3,
+        "tokens_seen": 393216,
+        "torch_rng": "1e3dc0b8d4a1c82bb254f0655e0055b12042862fbbe052b7ecde73ff41f4494b"
+      }
+    },
+    "strict_pass": true
+  },
+  "does_not_show": "No quality, clean-data, independent review, QAT-phase or long-run equivalence; no bitwise CUDA parity, packed arithmetic, EMU/SIM/PHYS behavior or physical N64 fit. Memory peak exceeds envelope; no full-run fit claim. No KD job or full CE job launched by this worker.",
+  "evidence": "HOST",
+  "failures": [
+    "First CPU attempt: unused persona synthesis TypeError; corrected with unused empty placeholder, final CPU check passes.",
+    "WRX v1: SMB namespace Invalid Signature before optimizer; fixed with 29-file local source/config closure and exact replay copy.",
+    "WRX v2: TritonMissing at first compiled forward; no optimizer update. Lead selected common eager runtime.",
+    "Conservative admission classifications initially rejected active GPU1 teacher; process tree verified teacher GPU1 lease, no GPU0 overlap. No launches under rejected admissions.",
+    "WRX v3: strict bitwise check fails despite equal printed losses; both workers observed 23.86GB peak from update2."
+  ],
+  "final_runner_sha256": "585885c8030b585dab3af36a512b8263348bd70aba02d17cc5b8ad8afb4c9305",
+  "frozen_recipe_sha256": "f4e4a8d1050f9b257e0af52cdc5e235b2717ae0aa41a9690b8db63758e4304e0",
+  "independent_review": false,
+  "label": "UNCLEAN",
+  "lead_direction_comment_id": "303254f0-58a4-4e73-ac41-ea7f5450a7e8",
+  "observational_changes": [
+    "log_every=1",
+    "validation skipped",
+    "checkpoint persistence replaced by model/optimizer/RNG/sampler digests",
+    "existing pause after third optimizer update",
+    "CE scalar observation per microbatch",
+    "separate fresh output directories; no resume from diagnostic"
+  ],
+  "original_preregistration_sha256": "6c70f5c544b4ea37d044b6472298ca463118a640cafe013b3a5235dbe1f248c9",
+  "post_observation_guard": "Final runner now requires an admitted single-4090 UUID mask and bounds PyTorch allocator to <=21504MiB before CUDA model construction. Final CPU comparison passed; new CUDA guard was not GPU-tested. Executed unguarded WRX runner is preserved separately.",
+  "residuals": [
+    "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+    "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+    "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+    "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+    "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+    "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+    "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+    "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+  ],
+  "runtime_deviation": "Both arms --compile off: Triton unavailable in the pinned runtime; eager rate measured at 29,443 positions/s on GPU0 in the earlier step test (HOST). Lead direction; historical rate is not this run throughput. No Triton installation/environment modification.",
+  "schema": "t64-sco140-ce-equivalence-receipt-v1",
+  "startup_preparation": "Empty unused save-dir/train_persona.bin prevents default positive persona mix from triggering an incompatible _LightTokenizer synthetic build. ReplaySampler never reads it. CLI math and replay unchanged.",
+  "trainer_pins": {
+    "new": [
+      "1d55152e",
+      "e6fed3148177ea294207731709c812e08c5a56a662f5084928587fab1768b4fe"
+    ],
+    "old": [
+      "6813b0d8",
+      "ce6a78679a129d4a14f8fb6a542758561c32daf8d365936ac0b876c01fb34b98"
+    ]
+  },
+  "wrx_arch_a": {
+    "admission_sha256": "0370b43dc51fc7955aa31c5b61773523001d5d827a2c0ca2c1a0a48746a3ede1",
+    "admission_snapshot_sha256": "6b462336823d5c209f7ebc527a16886da3c79f308a5496615301dee69bee9d72",
+    "executed_runner_sha256": "47416e231322f2ead2e7c1b0034201c5558af1fbe4e47c93bf10c89927d47276",
+    "lease_released_utc": "2026-10-29T09:27:13.719991+00:00",
+    "max_abs_ce_difference": 1.33514404296875e-05,
+    "printed_loss_criterion_pass": true,
+    "raw_loss_count": 48,
+    "result_sha256": "f2c61c93a14e28cb81415c57cab1c5d547cf0b83d1627df79a6c9f4a2e4a85da",
+    "rows": {
+      "new": [
+        {
+          "aux": 2.0384,
+          "grad_norm": 3.19,
+          "loss": 9.7058,
+          "lr": 2e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 1,
+          "tokens_seen": 131072
+        },
+        {
+          "aux": 1.9657,
+          "grad_norm": 1.89,
+          "loss": 9.6462,
+          "lr": 4e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 2,
+          "tokens_seen": 262144
+        },
+        {
+          "aux": 1.8232,
+          "grad_norm": 1.215,
+          "loss": 9.6116,
+          "lr": 6e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 3,
+          "tokens_seen": 393216
+        }
+      ],
+      "old": [
+        {
+          "aux": 2.0384,
+          "grad_norm": 3.19,
+          "loss": 9.7058,
+          "lr": 2e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 1,
+          "tokens_seen": 131072
+        },
+        {
+          "aux": 1.9657,
+          "grad_norm": 1.89,
+          "loss": 9.6462,
+          "lr": 4e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 2,
+          "tokens_seen": 262144
+        },
+        {
+          "aux": 1.8232,
+          "grad_norm": 1.215,
+          "loss": 9.6116,
+          "lr": 6e-05,
+          "nonfinite_total": 0,
+          "qat": false,
+          "step": 3,
+          "tokens_seen": 393216
+        }
+      ]
+    },
+    "runtime": {
+      "compile": "off",
+      "cuda": "12.8",
+      "device": "cuda",
+      "python": "3.12.9 (tags/v3.12.9:fdb8142, Feb  4 2025, 15:27:58) [MSC v.1942 64 bit (AMD64)]",
+      "runner_sha256": "47416e231322f2ead2e7c1b0034201c5558af1fbe4e47c93bf10c89927d47276",
+      "threads": 4,
+      "torch": "2.11.0+cu128"
+    },
+    "state_digests": {
+      "new": {
+        "model_state_dict": "e0cab3130fbbdd2f399b3b0579a8ca2c2fdd64889275e4900157787bcf81b37b",
+        "optimizer": "4322fdce74b31de6c81f7ecf86fa11e1fa00a44ff9f2e36e20aa01dfd8ea8de0",
+        "sampler_state": "6b69a90b5d6d01bc2b5479f2cba5d101444e357f1430e25f122e19d6c32b61a8",
+        "step": 3,
+        "tokens_seen": 393216,
+        "torch_rng": "1795599a5e0dd54e833cd21cf8eed984d79139bc5115251278737d227c3cea0f"
+      },
+      "old": {
+        "model_state_dict": "ff4bc4efc75aef5e55826cb13800b658988db4e313dab4d46e10b465c5704711",
+        "optimizer": "01a7b583b6ae071b1f15ba66957ef91f2bc1a761f21fdb613a87e2034903272e",
+        "sampler_state": "6b69a90b5d6d01bc2b5479f2cba5d101444e357f1430e25f122e19d6c32b61a8",
+        "step": 3,
+        "tokens_seen": 393216,
+        "torch_rng": "1795599a5e0dd54e833cd21cf8eed984d79139bc5115251278737d227c3cea0f"
+      }
+    },
+    "strict_checker_exit_code": 1,
+    "strict_pass": false
+  }
+}
