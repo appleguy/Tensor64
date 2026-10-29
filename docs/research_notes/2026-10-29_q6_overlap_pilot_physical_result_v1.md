@@ -44,3 +44,29 @@ State activity in boot 2 (masked or recorded, never silently ignored): RI_REFRES
 ## What this does not show
 
 One console, two boots of one design, eight repetitions per cell, resident scales and a known next block (no expert routing, no metadata streaming), the default PI timing only, no CPU stress panel, no separate PI/SP interference fit, uncalibrated Count clock, no tokens per second, no trained model. The preregistration states a confirmatory design (at least 20 new outer blocks) that has not been run. This is a pilot: it supports using the two-buffer prefetch schedule as the working assumption and testing it at the fast PI setting and under the real routing pattern. It does not support a speed or fit claim.
+
+## Fast-PI variant (amendment 2): one boot, verified
+
+**PHYS diagnostic, HOST-verified, UNCLEAN, no independent review.** Same pilot, same schedule, same oracle; the guest sets PI DOM1 (lat,pwd,pgs,rls) to (5,4,15,0) after the boot snapshot, reads it back, and restores the boot values (64,18,7,3) before the end snapshot, so the verifier's boot-equals-end check on the PI words also proves the restore. The tuple is the stock-SC64 optimum from the 2026-10-24 soak (`2026-10-24_fast_pi_headroom_v1.md`). Predictions P1-P4 and the stopping rule were committed before the run (`c8a5b78e`, ROM repinned in `db3a146e`). ROM `5741a427e0b7d07400950a5520ad4995f12e3250efac50a772077cf2c788a03e`, build id `6cf9c7dd...`, one boot at 17:20:14Z, token 3, `DONE ok=1 cases=672 saved=1` at 17:23:54Z, capture SHA `4300554ada478f70f2369f683e697da6ce0897c696085913abb789722fa91a65`, private session `7f29f3ac-5581-4c87-a3f2-8b81f33c0da4`. Strict verifier passed; re-run by hand is byte-identical; all readbacks matched; park ROM `019da4e5` read back; console alive afterwards (17:24Z). State activity: RI_REFRESH bit 16, chip 2 and chip 4 current-control bits (masked); REF_ROW recorded on all chips (`0xa0080100` to `0x08000300`), not compared.
+
+Median raw Count ticks (nominal 46.875 MHz, uncalibrated). P and R are the q=1 PI-only and SP/RSP-only medians; ideal = P + R + 15 max(P, R); the last column is concurrent minus 16 max(P, R), per block.
+
+| Path | M | P | R | larger term | serial (q=16) | concurrent (q=16) | ideal | concurrent vs ideal | concurrent / serial | extra per block |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A | 1 | 20,120 | 12,394 | PI | 515,880 | 344,150 | 334,322 | +2.94% | 0.667 | 1,389 |
+| A | 2 | 20,114 | 21,069 | vector unit | 654,851 | 360,423 | 357,218 | +0.90% | 0.550 | 1,457 |
+| A | 4 | 20,103 | 38,310 | vector unit | 930,608 | 636,350 | 633,071 | +0.52% | 0.684 | 1,461 |
+| A | 8 | 20,130 | 72,796 | vector unit | 1,481,814 | 1,187,143 | 1,184,858 | +0.19% | 0.801 | 1,401 |
+| S | 1 | 20,132 | 12,385 | PI | 515,590 | 342,956 | 334,497 | +2.53% | 0.665 | 1,303 |
+| S | 2 | 20,135 | 22,686 | vector unit | 679,462 | 386,992 | 383,103 | +1.02% | 0.570 | 1,501 |
+| S | 4 | 20,140 | 43,014 | vector unit | 1,005,571 | 710,142 | 708,356 | +0.25% | 0.706 | 1,370 |
+| S | 8 | 20,151 | 83,704 | vector unit | 1,655,976 | 1,361,886 | 1,359,415 | +0.18% | 0.822 | 1,414 |
+
+**Scorecard against the preregistered predictions**
+- **P1 (one block of PI 18,700 to 20,800 ticks): met.** 20,103 to 20,151 ticks per 8 KiB block, about 429 microseconds, 19.1 MB/s if the clock is nominal. PI is about 3.6 times faster than at the default timing (73,300 ticks), so the timing was live.
+- **P2 (serial within 0.5% of 16 P + 16 R at q=16): not met.** The gap is 0.34% to 0.90% (largest at M=1, 0.84% and 0.90%). Serial is a little cheaper than 16 times the one-block sum; the likely cause is per-run setup shared across blocks, which I did not test.
+- **P3 (full overlap, concurrent within 3% of ideal, every M and command): met, with the M=1 cells close to the limit** (+2.9% and +2.5%); M>=2 cells are within +1.0%.
+- **P4 (PI-bound at M=1, vector-unit-bound at M>=2): met** on both paths (R is 12,394 against P 20,120 at M=1; R is 21,069 against P 20,114 at M=2).
+- Not predicted, reported as measured: the extra cost per block above max(P, R) is about 1,300 to 1,500 ticks at every M (it grew from 1,200 to 5,000 ticks with M at the default timing). In the PI-bound M=1 case the 16-block cell takes 1.079 times the PI-only time, which is a weight-stream rate of about 17.8 MB/s (nominal clock) with all vector work hidden.
+
+**What the fast-PI result adds, and what it does not show.** At the fast cartridge setting the two-buffer prefetch schedule still reaches the preregistered full-overlap prediction, so the larger PI duty did not break the overlap, and the vector unit is now the larger term for M>=2. It does not show a tokens-per-second figure, any cost of the real expert routing and metadata, behavior over long runs, other consoles or cartridges, or the effect of CPU load. One boot, eight repetitions per cell, uncalibrated Count clock, and the fast setting stays an owner/hardware decision for production use.
