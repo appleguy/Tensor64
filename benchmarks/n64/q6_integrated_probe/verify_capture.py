@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import statistics
 import struct
+from state_comparator import EVIDENCE_COMMITS, MASKED_WORDS, POLICY_ID, StateComparisonError, compare_state_words
 
 HERE=Path(__file__).resolve().parent
 MAGIC=0x51364931
@@ -23,7 +24,7 @@ CASE_FIELDS=('seq','phase','rep','fixture','m','q','command','condition','role',
              'pi_requests','pi_bytes','sp_reads','sp_writes','sp_bytes','commands','errors','checksum')
 BLOCK_FIELDS=('pi_issue','pi_submitted','pi_done','rsp_issue','rsp_submitted','rsp_done',
               'output_hash','weight_hash','errors','pi_polls','pi_status','guards_ok')
-STATE_NAMES=[f'pak{d}.{name}' for d in range(4) for name in ('delay','mode','ref_interval','ref_row','ras_interval','addr_select','manuf')]+[
+STATE_NAMES=[f'chip{d}.{name}' for d in (0,2,4,6) for name in ('delay','mode','ref_interval','ref_row','ras_interval','addr_select','manuf')]+[
     'ri.mode','ri.config','ri.current_load','ri.select','ri.refresh','ri.latency','ri.rerror',
     'pi.lat','pi.pwd','pi.pgs','pi.rls','vi.control','ai.control','ai.status','si.status','dp.status','pi.status']
 def sha(raw): return hashlib.sha256(raw).hexdigest()
@@ -42,6 +43,14 @@ def checked_json(raw):
             result[k]=v
         return result
     return json.loads(raw,object_pairs_hook=pairs,parse_constant=lambda x:(_ for _ in ()).throw(ValueError('nonfinite JSON')))
+def preregistered_state_comparator():
+    return {
+        'policy_id': POLICY_ID,
+        'masks': {name: f'0x{mask:08x}' for name, mask in MASKED_WORDS.items()},
+        'evidence_commits': list(EVIDENCE_COMMITS),
+        'comparator_path': 'state_comparator.py',
+        'comparator_sha256': sha((HERE/'state_comparator.py').read_bytes()),
+    }
 def cell_order(rep):
     s=(0x51683219^(0x9E3779B9*(rep+1)))&0xffffffff
     result=list(range(80))
@@ -68,8 +77,10 @@ def parse(raw,oracle):
     require((h[5]<<32|h[6])>0,'zero run token')
     check=bytearray(raw);check[28:32]=bytes(4)
     require(fnv(check)==h[7],'capture checksum')
-    changed=[STATE_NAMES[i] for i,(a,b) in enumerate(zip(h[16:61],h[61:106])) if a!=b]
-    require(not changed,'boot readbacks changed: '+','.join(changed))
+    try:
+        state_comparison=compare_state_words(h[16:61],h[61:106])
+    except StateComparisonError as exc:
+        raise ValueError(str(exc)) from exc
     require(h[51:55]==(64,18,7,3),'boot PI tuple')
     require(h[55]==0,'VI scanout enabled')
     require(h[57]&0x40000000==0 and h[58]&3==0 and h[59]&0x1e0==0 and h[60]&7==0,'background engine busy/error')
@@ -135,7 +146,7 @@ def parse(raw,oracle):
         row['blocks']=blocks;row['ticks']=elapsed;rows.append(row)
     return {'build_id':build,'run_token':f'{h[5]:08x}{h[6]:08x}','checksum':h[7],
             'boot':dict(zip(STATE_NAMES,h[16:61])),'end':dict(zip(STATE_NAMES,h[61:106])),
-            'addresses':list(addresses),'rows':rows}
+            'state_comparison':state_comparison,'addresses':list(addresses),'rows':rows}
 
 def summarize(parsed):
     cells=defaultdict(dict)
@@ -167,20 +178,48 @@ def verify_files(capture_path,run_path,receipt_path):
     rom_sha=receipt['artifacts']['q6_integrated.z64']['sha256'];require(sha(rom)==rom_sha,'ROM hash')
     require(run.get('schema')=='tensor64.q6-integrated-run.v1','run receipt schema')
     require(run.get('domain')=='PHYS' and run.get('data_status')=='UNCLEAN','run domain/UNCLEAN')
-    require(run.get('raw_sha256')==sha(raw) and run.get('raw_bytes')==len(raw),'raw capture receipt binding')
-    require(run.get('rom_sha256')==rom_sha==run.get('rom_readback_sha256'),'ROM readback digest')
+    require(run.get('capture_path')==capture_path.name and run.get('raw_sha256')==sha(raw) and
+            run.get('capture_sha256')==sha(raw) and run.get('raw_bytes')==len(raw),
+            'raw capture receipt binding')
+    require(run.get('rom_sha256')==rom_sha,'ROM input digest')
     readback=(run_path.parent/run['rom_readback_path']).read_bytes()
-    require(sha(readback)==run.get('rom_readback_raw_sha256'),'raw ROM readback digest')
+    require(sha(readback)==run.get('rom_readback_raw_sha256'),'unedited ROM readback digest')
     require(len(readback)==len(rom),'full ROM readback length')
-    require(readback[0x200000:0x200000+CAPTURE_BYTES]==raw,'capture differs from cartridge readback')
+    lo,hi=0x200000,0x200000+CAPTURE_BYTES
+    require(readback[lo:hi]==raw,'capture differs from cartridge readback')
     normalized=bytearray(readback)
-    normalized[0x200000:0x200000+CAPTURE_BYTES]=rom[0x200000:0x200000+CAPTURE_BYTES]
+    normalized[lo:hi]=rom[lo:hi]
     require(bytes(normalized)==rom,'ROM readback outside declared capture payload')
+    normalized_path=run_path.parent/run['rom_readback_normalized_path']
+    normalized_saved=normalized_path.read_bytes()
+    require(sha(normalized_saved)==run.get('rom_readback_sha256')==rom_sha,
+            'normalized ROM readback digest')
+    require(normalized_saved==bytes(normalized)==rom,
+            'normalized readback is not the reserved-interval-only reconstruction')
     require(run.get('build_receipt_sha256')==sha(receipt_path.read_bytes()),'receipt binding')
-    prereg=(HERE/'preregistration.json').read_bytes()
+    prereg_path=HERE/'preregistration.json'
+    prereg=prereg_path.read_bytes()
     require(run.get('preregistration_sha256')==sha(prereg)==receipt['preregistration_sha256'],'preregistration hash')
+    prereg_doc=checked_json(prereg)
+    comparator=preregistered_state_comparator()
+    require(prereg_doc.get('state_comparator')==comparator,'state comparator preregistration/hash')
+    helpers=prereg_doc.get('host_helpers_sha256')
+    require(run.get('helpers_sha256')==helpers and isinstance(helpers,dict),'host helper receipt binding')
+    repo_root=HERE.parents[2]
+    for rel,digest in helpers.items():
+        require(re.fullmatch(r'[0-9a-f]{64}',str(digest)) is not None and
+                sha((repo_root/rel).read_bytes())==digest,'host helper hash: '+rel)
+    external=prereg_doc.get('external_helpers')
+    require(run.get('external_helpers')==external and isinstance(external,dict),
+            'external helper receipt binding')
+    for name,row in external.items():
+        path=Path(row['path']).expanduser()
+        require(path.is_file() and sha(path.read_bytes())==row['sha256'],'external helper hash: '+name)
+    prereg_sum=(HERE/'preregistration.sha256').read_text().split()[0]
+    require(prereg_sum==sha(prereg),'preregistration .sha256')
+    require(run.get('state_comparator_sha256')==comparator['comparator_sha256'],'run comparator hash')
     started=datetime.fromisoformat(run['started_at_utc'].replace('Z','+00:00'))
-    registered=datetime.fromisoformat(checked_json(prereg)['registered_at_utc'].replace('Z','+00:00'))
+    registered=datetime.fromisoformat(prereg_doc['registered_at_utc'].replace('Z','+00:00'))
     require(started.utcoffset()==timezone.utc.utcoffset(started) and registered<started,'registration does not precede run')
     require(started<datetime(2026,10,29,18,tzinfo=timezone.utc),'outside authorized initiation window')
     for k in ('lock_receipt_ref','operator_session_ref','console_id','cart_id','expansion_pak_id','quiet_window_ref','park_restore_ref'):
@@ -200,11 +239,22 @@ def verify_files(capture_path,run_path,receipt_path):
     require(usb.splitlines().count(start)==1 and usb.splitlines().index(start)<usb.splitlines().index(expected),'missing/duplicate/reordered START')
     sram=(run_path.parent/run['mailbox_path']).read_bytes()
     require(len(sram)==32,'mailbox size')
+    require(sha(sram)==run.get('mailbox_sha256'),'mailbox readback hash')
+    save=(run_path.parent/run['mailbox_source_path']).read_bytes()
+    require(len(save)==run.get('mailbox_source_bytes') and sha(save)==run.get('mailbox_source_sha256'),
+            'save readback hash/size')
+    require(save[:32]==sram,'mailbox differs from the SRAM save readback')
+    park=(run_path.parent/run['park_rom_readback_path']).read_bytes()
+    require(sha(park)==run.get('park_rom_readback_sha256')==run.get('park_rom_sha256')==
+            external['park_rom']['sha256'],'park ROM readback digest')
     words=struct.unpack('>8I',sram)
     require(words==(MAGIC,int(parsed['run_token'][:8],16),int(parsed['run_token'][8:],16),1,
                     parsed['checksum'],CAPTURE_BYTES,fnv(sram[:24]),(~MAGIC)&0xffffffff),'mailbox generation binding')
     result=summarize(parsed);result.update({'capture_sha256':sha(raw),'rom_sha256':rom_sha,'run_token':parsed['run_token'],
-        'strict_capture_verified':True,'physical_acceptance':False,'state_comparator':'all45_full_equality_v1'})
+        'strict_capture_verified':True,'physical_acceptance':False,
+        'state_comparator':{'policy_id':comparator['policy_id'],'comparator_sha256':comparator['comparator_sha256'],
+                            'evidence_commits':comparator['evidence_commits'],'masks':comparator['masks'],
+                            'masked_activity':parsed['state_comparison']['masked_activity']}})
     return result
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('capture',type=Path);p.add_argument('--run',type=Path,required=True)

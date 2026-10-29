@@ -1,5 +1,6 @@
 """HOST adversarial capture tests and an independent Python numeric oracle."""
 import copy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -77,7 +78,24 @@ class CaptureTests(unittest.TestCase):
     def test_all_readbacks_are_strict(self):
         for i,name in enumerate(v.STATE_NAMES):
             raw=bytearray(self.raw);struct.pack_into('>I',raw,(61+i)*4,1)
-            self.reject(repair(raw),'readbacks changed')
+            self.reject(repair(raw),'readbacks changed outside preregistered mask')
+    def test_exact_preregistered_state_bits_are_recorded_and_accepted(self):
+        for index,bit,name in ((1,6,'chip0.mode'),(1,14,'chip0.mode'),
+                               (8,6,'chip2.mode'),(32,16,'ri.refresh')):
+            with self.subTest(word=name,bit=bit):
+                raw=bytearray(self.raw)
+                struct.pack_into('>I',raw,(61+index)*4,1<<bit)
+                parsed=v.parse(repair(raw),self.oracle)
+                activity=parsed['state_comparison']['masked_activity']
+                self.assertEqual(len(activity),1)
+                self.assertEqual(activity[0]['word'],name)
+                self.assertEqual(activity[0]['changed_bits'],1<<bit)
+    def test_every_state_bit_outside_the_four_bit_mask_rejects(self):
+        for index,bit in ((1,15),(8,14),(32,17),(33,0),(0,0)):
+            with self.subTest(word=index,bit=bit):
+                raw=bytearray(self.raw)
+                struct.pack_into('>I',raw,(61+index)*4,1<<bit)
+                self.reject(repair(raw),'outside preregistered mask')
     def test_duplicate_reorder_and_missing_case(self):
         self.reject(self.mutate_word(33,0,32),'identity/order')
         self.reject(self.mutate_word(33,2,7),'identity/order')
@@ -95,7 +113,9 @@ class CaptureTests(unittest.TestCase):
         q=v.expected_cases()[i][4]
         self.reject(self.mutate_word(i,24+(q-1)*12+7,0),'PI target hash')
     def test_no_posthoc_mask(self):
-        self.assertIn('ri.refresh',v.STATE_NAMES);self.assertIn('pak3.ref_row',v.STATE_NAMES)
+        self.assertIn('ri.refresh',v.STATE_NAMES);self.assertIn('chip6.ref_row',v.STATE_NAMES)
+        self.assertEqual(v.preregistered_state_comparator()['masks'],{
+            'chip0.mode':'0x00004040','chip2.mode':'0x00000040','ri.refresh':'0x00010000'})
     def test_json_duplicates_and_nonfinite(self):
         for text in ('{"x":1,"x":2}','{"x":NaN}'):
             with self.assertRaises(ValueError):v.checked_json(text)
@@ -152,18 +172,27 @@ class ReceiptTests(unittest.TestCase):
         import build
         raw=bytearray(self.raw)
         sources=build.SOURCES+build.DEPENDENCIES
-        root=Path(directory)/'probe';root.mkdir()
+        repo=Path(directory)/'repo'
+        root=repo/'benchmarks/n64/q6_integrated_probe';root.mkdir(parents=True)
         # Relative dependency paths are retained in this isolated test bundle.
         for name in sources:
             dest=root/name;dest.parent.mkdir(parents=True,exist_ok=True)
             dest.write_bytes((HERE/name).read_bytes())
+        prereg=json.loads((HERE/'preregistration.json').read_text())
+        for rel in prereg['host_helpers_sha256']:
+            dest=repo/rel;dest.parent.mkdir(parents=True,exist_ok=True)
+            dest.write_bytes((HERE.parents[2]/rel).read_bytes())
         source_hashes={n:v.sha((root/n).read_bytes()) for n in sources}
         build_id=v.sha(json.dumps(source_hashes,sort_keys=True,separators=(',',':')).encode())
         raw[456:520]=build_id.encode()
-        rom=bytes(0x400000);(root/'q6_integrated.z64').write_bytes(rom)
+        rom_buf=bytearray(0x400000);rom_buf[0x400:0x400+len(b'T64QI,START')]=b'T64QI,START'
+        rom_buf[0x500:0x500+len(build_id)]=build_id.encode();rom=bytes(rom_buf)
+        (root/'q6_integrated.z64').write_bytes(rom)
         raw=repair(raw);(root/'capture.bin').write_bytes(raw)
         readback=bytearray(rom);readback[0x200000:0x200000+len(raw)]=raw
         (root/'rom_readback.bin').write_bytes(readback)
+        (root/'rom_readback.normalized.z64').write_bytes(rom)
+        (root/'preregistration.sha256').write_bytes((v.sha((root/'preregistration.json').read_bytes())+'  preregistration.json\n').encode())
         session='12345678-1234-4123-8123-123456789abc'
         usb=(f'T64RUNNER,SESSION,id={session}\nT64QI,START,build='+build_id+
              ',token=0000000000000007\nT64QI,DONE,build='+build_id+
@@ -173,18 +202,31 @@ class ReceiptTests(unittest.TestCase):
         mailbox=struct.pack('>6I',v.MAGIC,0,7,1,checksum,len(raw))
         mailbox+=struct.pack('>2I',v.fnv(mailbox),(~v.MAGIC)&0xffffffff)
         (root/'mailbox.bin').write_bytes(mailbox)
+        save=bytearray(32768);save[:32]=mailbox;(root/'save_readback.sav').write_bytes(save)
+        external=prereg['external_helpers']
+        park=Path(external['park_rom']['path']).read_bytes();(root/'park_rom_readback.z64').write_bytes(park)
         receipt={'schema':'tensor64.q6-integrated-build.v1',
             'source_sha256':source_hashes,
-            'artifacts':{'q6_integrated.z64':{'sha256':v.sha(rom)}},
+            'artifacts':{'q6_integrated.z64':{'sha256':v.sha(rom),'bytes':len(rom)}},
             'preregistration_sha256':v.sha((root/'preregistration.json').read_bytes()),
             'build_id':build_id,'buffers_physical24':[0x10000,0x13000,0x20000,0x40000,0x50000,0x60000,0x70000,0x180000]}
-        (root/'build_receipt.json').write_text(json.dumps(receipt))
+        receipt_path=root/'build_receipt.json';receipt_path.write_text(json.dumps(receipt))
         run=json.loads((HERE/'run_receipt.template.json').read_text())
-        run.update({'started_at_utc':'2026-10-29T12:00:00Z','runner_session_id':session,'run_token':'0000000000000007',
-            'raw_sha256':v.sha(raw),'raw_bytes':len(raw),'rom_sha256':v.sha(rom),'rom_readback_sha256':v.sha(rom),
-            'rom_readback_raw_sha256':v.sha(readback),'usb_sha256':v.sha(usb),
+        registered=datetime.fromisoformat(prereg['registered_at_utc'].replace('Z','+00:00'))
+        started=max(datetime.now(timezone.utc),registered+timedelta(seconds=1)).isoformat().replace('+00:00','Z')
+        run.update({'started_at_utc':started,'runner_session_id':session,'run_token':'0000000000000007',
+            'raw_sha256':v.sha(raw),'raw_bytes':len(raw),'capture_path':'capture.bin','capture_sha256':v.sha(raw),'rom_sha256':v.sha(rom),
+            'rom_readback_sha256':v.sha(rom),
+            'rom_readback_path':'rom_readback.bin','rom_readback_raw_sha256':v.sha(readback),
+            'rom_readback_normalized_path':'rom_readback.normalized.z64','usb_path':'usb_raw.bin','usb_sha256':v.sha(usb),
             'build_receipt_sha256':v.sha((root/'build_receipt.json').read_bytes()),
-            'preregistration_sha256':receipt['preregistration_sha256']})
+            'preregistration_sha256':receipt['preregistration_sha256'],
+            'state_comparator_sha256':v.preregistered_state_comparator()['comparator_sha256'],
+            'mailbox_path':'mailbox.bin','mailbox_sha256':v.sha(mailbox),
+            'mailbox_source_path':'save_readback.sav','mailbox_source_sha256':v.sha(save),
+            'mailbox_source_bytes':len(save),'park_rom_readback_path':'park_rom_readback.z64',
+            'park_rom_readback_sha256':v.sha(park),'park_rom_sha256':external['park_rom']['sha256'],
+            'helpers_sha256':prereg['host_helpers_sha256'],'external_helpers':external})
         for k in ('lock_receipt_ref','operator_session_ref','console_id','cart_id','expansion_pak_id','quiet_window_ref','park_restore_ref'):run[k]='HOST synthetic test only'
         (root/'run.json').write_text(json.dumps(run))
         return root,run
@@ -209,7 +251,11 @@ class ReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'outside declared'):self.check(root)
     def test_stale_mailbox(self):
         with tempfile.TemporaryDirectory() as d:
-            root,_=self.bundle(d);(root/'mailbox.bin').write_bytes(bytes(32))
+            root,run=self.bundle(d);mailbox=bytes(32);(root/'mailbox.bin').write_bytes(mailbox)
+            save=bytearray((root/'save_readback.sav').read_bytes());save[:32]=mailbox
+            (root/'save_readback.sav').write_bytes(save)
+            run['mailbox_sha256']=v.sha(mailbox);run['mailbox_source_sha256']=v.sha(save)
+            (root/'run.json').write_text(json.dumps(run))
             with self.assertRaisesRegex(ValueError,'generation binding'):self.check(root)
 
 if __name__=='__main__':unittest.main()

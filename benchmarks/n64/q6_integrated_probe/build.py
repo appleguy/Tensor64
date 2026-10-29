@@ -13,7 +13,8 @@ TOOL = Path('/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain')
 SOURCES = ['main.c','contract.h','q6_contract.h','rsp_multipos_q6.S',
            'oracle_generated.h','oracle.json','generate_inputs.c','Makefile','build.py',
            'preregistration.json','preregistration.sha256','upstream_pins.json',
-           'q6_expected_output_hashes.json','verify_capture.py','test_probe.py',
+           'q6_expected_output_hashes.json','verify_capture.py','state_comparator.py','test_probe.py',
+           'test_physical_runner.py',
            'dry_run.py','CONSOLE_RECIPE.md','run_receipt.template.json','DESIGN.md']
 DEPENDENCIES = ['../rdram_ras_probe/t64_stack_entry.S','../crash_recovery.c',
                 '../crash_recovery.h','../sc64aux.c','../sc64aux.h']
@@ -60,9 +61,10 @@ def receipt():
          'preregistration_sha256':sha((HERE/'preregistration.json').read_bytes()),
          'flags':'-march=vr4300 -mtune=vr4300 -mabi=o64 -O2 -fno-fast-math -ffp-contract=off; RSP: -march=mips1 -mabi=32',
          'shared_tree_dirty':bool(run('git','status','--porcelain')),
-         'residuals':['No console run or physical timing acceptance.','No emulator completion; installed Ares Metal path is not authorized by this no-GPU task.',
+         'residuals':['No console run or physical timing acceptance.',
+                      'Emulator functional result is reported in the SCO-212 task report; this receipt makes no timing claim.',
                       'Nominal Count clock is uncalibrated.','Pilot only; no confirmatory confidence claim.',
-                      'Full raw state equality is required; dynamic fields can reject captures.',
+                      'Four preregistered dynamic state bits are masked; every other raw state bit requires equality.',
                       'No independent review.','No trained model, useful-token rate or clean-data claim.']}
     (HERE/'build_receipt.json').write_text(json.dumps(doc,indent=2)+'\n')
     print(json.dumps({'domain':'HOST','rom_sha256':doc['artifacts']['q6_integrated.z64']['sha256'],'build_id':doc['build_id']}))

@@ -1,77 +1,72 @@
-# Lead-only console recipe — HOST dry run, UNCLEAN
+# Lead console recipe — Q6 overlap pilot, HOST / UNCLEAN preparation
 
-This recipe has not been executed. The Source Worker has no console assignment.
-`python3 dry_run.py` verifies local artifacts and prints this document; it has no
-device imports, no execution option, and rejects `--execute`.
+This eight-block pilot asks whether cartridge-to-RDRAM transfers overlap RSP
+vector work. It is diagnostic only: no timing or speed claim follows. The
+Source Worker does not use the console. This recipe may be used only by the
+Lead after the host bundle is committed and the runner's live guard accepts it.
+Do not start at or after **2026-10-29 18:00 UTC**. The emulator is a functional
+check only; a missing or failed emulator completion does not block this
+console recipe, and must be reported plainly.
 
-The Lead must first supply a separate console assignment, complete the functional
-emulator gate through an authorized CPU-only path, and resolve or explicitly retain
-the strict raw state comparator's diagnostic limitations. This ROM is an eight-block
-pilot, not a calibration or confirmatory build. SCO-155's broader staged mechanism
-panels are not implemented here. Do not initiate a session at or after
-2026-10-29 18:00 UTC.
-
-1. Outside the lock, pin the commit, build receipt, ROM/ELF/map, verifier, oracle,
-   preregistration and every host helper. Run `make host-check` and `python3
-   dry_run.py`. Save their output. Store the immutable run bundle under
+1. Before the live guard, commit the runner, lock readback change, verifier,
+   state comparator, tests, preregistration and hash file, build receipt, and
+   exact ROM. The committed receipt binds the ROM, ELF, map, RSP ELF/object,
+   weights, toolchain files, source files, preregistration and helpers by
+   SHA-256. Run `make host-check` and `python3 dry_run.py`; save their output.
+   Keep the immutable run bundle and all raw files under
    `/Volumes/NVM/Tensor64-Private/working/physical-sc64/q6-integrated-SCO-168/<session>/`.
-   Record console/region, Expansion Pak and cartridge identity, firmware/gateware
-   hashes or explicit `unknown`, nominal Count clock and no external calibration.
-   No GPU or model data is involved.
-2. Use the existing Lead-owned `t64-n64-runner` acquisition lane and the shared
-   `scripts/sc64_lock.py:sc64_session` context for the entire upload/capture/readback
-   and park sequence. A printed command is not a lock receipt. Keep teardown park
-   enabled, with its digest-pinned stock idle ROM. Do not invoke the disabled
-   legacy `rsp_multipos_i4_probe/run_console.py --execute` runner.
-3. The upload argument vector inside that session is the established deployer
-   path `dist/summercart64_payload/host-tools/sc64deployer`, `-p`, the session's
-   verified FTDI port, `upload`, `--reboot`, `--save-type`, `sram`, `--no-shadow`,
-   and the absolute path to `q6_integrated.z64`. Do not add an AUX reboot after
-   upload. The ROM itself installs crash recovery as its first executable line.
-4. Before starting the USB listener, create a fresh UUIDv4, write and fsync the
-   first line `T64RUNNER,SESSION,id=<uuid>` to `usb_raw.bin`, and persist the same
-   UUID in the live runner receipt. Start the passive USB listener. The guest
-   sends no USB output during the matrix. Make no AUX, SRAM, cartridge readback,
-   debug command, SD or save access while the guest is timing. Do not impose an
-   invented short completion deadline from the analytic stage predictions:
-   CPU input preparation and scalar oracle validation are outside the reported
-   timers and can dominate wall time. Use a bounded 900-second acquisition window
-   within the session's declared hold timeout. A timeout is failed evidence;
-   preserve it and do not rerun until fast or correct.
-5. Require exactly one live `T64QI,DONE,build=<64 hex>,token=<16 hex>,ok=1,
-   cases=672,bytes=581128,saved=1` line (the actual line has no spaces/newline after
-   commas). It appears only after all timing, final state reads and durable writes.
-   Do not treat crash, incomplete or saved=0 output as completion. Record the live
-   generation token from the matching live `T64QI,START` line in the run receipt.
-   START follows a fixed three-second listener-attachment delay and precedes
-   admission; no further transport occurs until DONE. An incomplete matrix stops on its first
-   output/hash/canary/timeout failure and remains rejected.
-6. Only after DONE, use the Lead runner's existing read-only SC64 host protocol
-   to read the full 4,194,304-byte staged ROM, the 581,128 bytes at cartridge
-   SDRAM offset `0x00200000` (`PI 0x10200000`), and the 32-byte SRAM mailbox.
-   Save unedited bytes as `rom_readback.bin`, `capture.bin`, `mailbox.bin`.
-   The ROM deliberately writes its own reserved capture region after timing.
-   Reconstruct the pre-execution image by replacing ONLY the reserved capture
-   payload interval `[0x00200000,0x00200000+581128)` with the original ROM's bytes, and require
-   exact equality for every other byte, including unused capture capacity and
-   every weight byte. Require the raw readback's written payload to equal
-   `capture.bin`. Retain the
-   original readback and a separately named normalized derivative. Hash both.
-   This is a post-run upload-integrity check with an explicitly writable region,
-   not a claim that raw post-run ROM bytes equal the uploaded image.
-7. In the same lock session, let normal teardown upload the pinned park ROM with
-   `--reboot`; verify its readback matches the stock park digest. Record park
-   restoration before releasing the session. Never change firmware, voltage,
-   power, Pak timing or RI settings. A wedge follows the Lead's recovery policy;
-   this recipe authorizes no power cycle.
-8. Save `run.json` using schema `tensor64.q6-integrated-run.v1` with fields from
-   `run_receipt.template.json`. This is an adapter beside the original live
-   runner receipt; preserve that original too. Bind the session UUID, live token,
-   raw/USB/mailbox hashes, exact ROM and normalized readback hashes, the unedited
-   readback path, build/preregistration hashes, UTC initiation time, quiet-window
-   evidence, lock receipt and park restoration. Never populate these from an old
-   run or a synthetic fixture. The verifier checks exact bytes and marker/token
-   association, but cannot authenticate an operator's apparatus description.
+   Record console and region, Expansion Pak, cartridge identity, firmware and
+   gateware hashes or explicit `unknown`, nominal Count clock, and no external
+   calibration. No GPU or model data is involved.
+   The preregistered state comparator accepts changes in exactly four raw
+   state bits: chip 0 MODE bits 6 and 14, chip 2 MODE bit 6, and RI_REFRESH bit
+   16. These four bits moved without probe stores in the three-boot SCO-164
+   stability measurement; the evidence commits and comparator hash are in
+   `preregistration.json`. Every other bit of all 45 words must match boot.
+2. Run the strict physical runner from the canonical checkout. It uses the
+   Lead-owned `t64-n64-runner` acquisition lane and the shared
+   `scripts/sc64_lock.py:sc64_session` context for upload, capture, readback,
+   and park readback. The output directory is create-only. Do not invoke the
+   disabled legacy `rsp_multipos_i4_probe/run_console.py --execute` runner.
+3. In that lock session, the runner uploads with the established deployer
+   argument vector: `sc64deployer -p <verified FTDI port> upload --reboot
+   --save-type sram --no-shadow <absolute q6_integrated.z64 path>`. It sends no
+   extra AUX reboot after upload. Crash recovery is installed by the ROM as
+   its first executable line.
+4. Before the passive USB listener starts, the runner creates `usb_raw.bin`
+   exclusively, writes `T64RUNNER,SESSION,id=<fresh UUIDv4>` as its first
+   line, flushes and fsyncs it, and saves the same UUID in `run_meta.json`.
+   The runner then waits up to exactly 900 seconds from listener start for
+   one matching START and one exact successful DONE record. No AUX, SRAM,
+   cartridge readback, debug command, SD or save access occurs while the guest
+   is timing. Do not impose a shorter completion window. Timeout and partial
+   output remain failed evidence; do not retry automatically.
+5. Acceptance requires exactly one line matching
+   `T64QI,DONE,build=<64 lowercase hex>,token=<16 lowercase hex>,ok=1,cases=672,bytes=581128,saved=1`,
+   after exactly one matching `T64QI,START` line. A crash, duplicate, malformed,
+   incomplete, or `saved=0` line is rejected and remains failed evidence.
+6. Only after DONE, still under the same lock, the runner reads the full
+   4,194,304-byte staged ROM, separately reads 581,128 bytes at cartridge
+   offset `0x00200000` (PI address `0x10200000`), and downloads SRAM for the
+   32-byte mailbox at offset zero. It preserves unedited `rom_readback.bin`,
+   `capture.bin`, the full save readback, `mailbox.bin`, and a separately named
+   `rom_readback.normalized.z64`. The normalized image is made by replacing
+   only `[0x00200000, 0x00200000 + 581128)` in the raw readback with the original
+   ROM bytes. The raw capture must match the ROM readback payload; every byte
+   outside that reserved interval must match the original ROM exactly. Both
+   readback images and all captures are hashed.
+7. Normal session teardown uploads the pinned stock park ROM with `--reboot`
+   and reads it back before releasing the lock. The readback must match the
+   pinned stock digest. The runner records the readback and teardown transcript.
+   Firmware, voltage, power, Pak timing and RI settings are not changed. A
+   wedge follows the Lead's existing recovery policy; this recipe authorizes
+   no power cycle.
+8. `run_meta.json` is the original live-runner receipt. After park teardown,
+   the runner writes `run.json` using
+   `run_receipt.template.json` / schema `tensor64.q6-integrated-run.v1`, binding
+   the UUID, live token, raw USB/capture/mailbox hashes, raw and normalized ROM
+   readbacks, build and preregistration hashes, helper hashes, start time, quiet
+   window, lock record, apparatus fields, and verified park readback.
 9. Run offline:
 
    ```sh
@@ -80,14 +75,10 @@ panels are not implemented here. Do not initiate a session at or after
      --output /private/session/verified-host.json
    ```
 
-   The verifier rejects missing/duplicate/reordered cases, altered work, stale
-   tokens, mismatched readback, wrong hashes, changed boot RI/Pak/PI readbacks,
-   missing overlap opportunity and negative null subtraction. It retains raw
-   ticks and exports paired null subtraction separately. Even PASS remains a
-   HOST verification of a PHYS diagnostic capture; `physical_acceptance=false`.
-   No speed, quality, clean-data or independent-review claim follows.
-
-The host-memory readback adapter must be supplied by the Lead's existing runner;
-this task deliberately provides no executable device-access runner. If that runner
-cannot read the three regions under one session, stop with that exact capability
-gap. Do not switch to an unprotected serial utility.
+   The verifier rejects missing, duplicate or reordered cases; altered work;
+   stale tokens; wrong ROM, save, mailbox or helper hashes; any changed state bit
+   outside the four preregistered bits; readback differences outside the one
+   reserved interval; changed boot RI/Pak/PI readbacks; missing overlap
+   opportunity; and negative null subtraction. Even PASS is HOST verification
+   of a PHYS diagnostic capture; `physical_acceptance=false`. No speed, quality,
+   clean-data or independent-review claim follows.

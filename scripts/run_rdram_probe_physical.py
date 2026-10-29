@@ -82,6 +82,31 @@ RSP_PAIRING_DONE_PREFIX = "T64RSPPAIR,DONE,status=passed,pairs=1078,rows=2156,cr
 RSP_PAIRING_TERMINAL_MARKER = (
     "T64RSPPAIR,DONE,status=passed,pairs=1078,rows=2156,crc32=<8 lower hex>"
 )
+Q6_BUILD_SCHEMA = "tensor64.q6-integrated-build.v1"
+Q6_RUN_SCHEMA = "tensor64.q6-integrated-run.v1"
+Q6_ROM_MARKER = b"T64QI,START"
+Q6_DONE_PREFIX = "T64QI,DONE"
+Q6_DONE_LINE_RE = re.compile(
+    r"T64QI,DONE,build=([0-9a-f]{64}),token=([0-9a-f]{16}),"
+    r"ok=1,cases=672,bytes=581128,saved=1"
+)
+Q6_START_LINE_RE = re.compile(r"T64QI,START,build=([0-9a-f]{64}),token=([0-9a-f]{16})")
+Q6_CAPTURE_TIMEOUT_SECONDS = 900.0
+Q6_CAPTURE_OFFSET = 0x00200000
+Q6_CAPTURE_BYTES = 581128
+Q6_MAILBOX_BYTES = 32
+Q6_PRIVATE_SUBDIR = Path("working/physical-sc64/q6-integrated-SCO-168")
+Q6_HELPER_FILES = (
+    "scripts/run_rdram_probe_physical.py",
+    "scripts/sc64_live.py",
+    "scripts/sc64_lock.py",
+    "scripts/sc64_aux_control.py",
+    "scripts/check_upstream_main_only.sh",
+    "benchmarks/n64/q6_integrated_probe/build.py",
+    "benchmarks/n64/q6_integrated_probe/dry_run.py",
+    "benchmarks/n64/q6_integrated_probe/verify_capture.py",
+    "benchmarks/n64/q6_integrated_probe/state_comparator.py",
+)
 RSP_PAIRING_SOURCE_FILES = (
     "benchmarks/n64/rsp_pairing_ident_probe/.gitignore",
     "benchmarks/n64/rsp_pairing_ident_probe/Makefile",
@@ -978,6 +1003,160 @@ def validate_rsp_pairing_build_receipt(receipt: dict, receipt_path: Path, *, rom
     }
 
 
+def validate_q6_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                              rom_sha256: str, output_path: Path,
+                              runner_sha256: str) -> dict:
+    """Bind the Q6 overlap pilot to its committed ROM, comparator and host helpers."""
+    label = "Q6 integrated"
+    if receipt.get("schema") != Q6_BUILD_SCHEMA:
+        raise StockPreflightError("Q6 acquisition requires the Q6 integrated build receipt schema")
+    if (receipt.get("domain") != "HOST" or receipt.get("data_status") != "UNCLEAN" or
+            receipt.get("independent_review") is not False or
+            receipt.get("calibration_eligible") is not False):
+        raise StockPreflightError("Q6 receipt must identify an unreviewed HOST / UNCLEAN build")
+
+    head, _ = git_output(["rev-parse", "HEAD"])
+    source_commit = _require_probe_commit(receipt.get("source_commit"), f"{label} source commit")
+    probe_root = ROOT / "benchmarks/n64/q6_integrated_probe"
+    receipt_resolved, receipt_rel = _repo_relpath(str(receipt_path), f"{label} build receipt")
+    if receipt_rel != "benchmarks/n64/q6_integrated_probe/build_receipt.json":
+        raise StockPreflightError("Q6 build receipt must be the committed canonical receipt")
+    if not receipt_resolved.is_file():
+        raise StockPreflightError("Q6 build receipt is missing")
+    _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", receipt_rel], check=False)
+    dirty, dirty_rc = git_output(["status", "--porcelain", "--untracked-files=all", "--", receipt_rel], check=False)
+    if tracked_rc or dirty_rc or dirty:
+        raise StockPreflightError("Q6 build receipt must be committed and clean")
+
+    build_spec = importlib.util.spec_from_file_location("t64_q6_build_inventory", probe_root / "build.py")
+    if build_spec is None or build_spec.loader is None:
+        raise StockPreflightError("cannot load Q6 build inventory")
+    build_module = importlib.util.module_from_spec(build_spec)
+    try:
+        build_spec.loader.exec_module(build_module)
+    except Exception as exc:  # noqa: BLE001
+        raise StockPreflightError(f"cannot load Q6 build inventory: {exc}") from exc
+    q6_sources = build_module.SOURCES
+    q6_dependencies = build_module.DEPENDENCIES
+    source_inventory = receipt.get("source_sha256")
+    expected_sources = tuple(q6_sources + q6_dependencies)
+    if not isinstance(source_inventory, dict) or set(source_inventory) != set(expected_sources):
+        raise StockPreflightError("Q6 receipt has an invalid source-file inventory")
+    for name in expected_sources:
+        source_path = (probe_root / name).resolve()
+        try:
+            source_rel = source_path.relative_to(ROOT.resolve()).as_posix()
+        except ValueError as exc:
+            raise StockPreflightError(f"Q6 source escapes the Tensor64 repository: {name}") from exc
+        _committed_artifact(source_rel, source_inventory.get(name), f"Q6 source {name}", source_commit)
+    build_id = hashlib.sha256(_canonical_json_bytes(source_inventory)).hexdigest()
+    if receipt.get("build_id") != build_id:
+        raise StockPreflightError("Q6 build ID does not bind the committed source inventory")
+
+    prereg_path = probe_root / "preregistration.json"
+    prereg_raw = prereg_path.read_bytes()
+    prereg_sha = hashlib.sha256(prereg_raw).hexdigest()
+    if receipt.get("preregistration_sha256") != prereg_sha:
+        raise StockPreflightError("Q6 build receipt preregistration hash differs")
+    prereg_pin = (probe_root / "preregistration.sha256").read_text(encoding="ascii").split()[0]
+    if prereg_pin != prereg_sha:
+        raise StockPreflightError("Q6 preregistration .sha256 differs from preregistration.json")
+    prereg = _read_json_object(prereg_path, "Q6 preregistration")
+    expected_comparator = {
+        "policy_id": "q6-known-dynamic-bits-v1",
+        "masks": {
+            "chip0.mode": "0x00004040",
+            "chip2.mode": "0x00000040",
+            "ri.refresh": "0x00010000",
+        },
+        "evidence_commits": [
+            "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
+            "f0687449147cbffbb5e98e2122261f94ef443394",
+            "db814282266b233d2be553df93524e6dc88dc3b4",
+            "2ab63b0d199057a7fd2460113c510ced23453e23",
+            "163a06cfa0b689b1ea89b580f5d303f9862d48f3",
+            "f9e821673660c246e6c1bc4b04c5e8a4bb8430c6",
+        ],
+        "comparator_path": "state_comparator.py",
+        "comparator_sha256": file_sha256(probe_root / "state_comparator.py"),
+    }
+    if prereg.get("state_comparator") != expected_comparator:
+        raise StockPreflightError("Q6 preregistration does not bind the exact state comparator policy")
+
+    helper_inventory = prereg.get("host_helpers_sha256")
+    if not isinstance(helper_inventory, dict) or set(helper_inventory) != set(Q6_HELPER_FILES):
+        raise StockPreflightError("Q6 preregistration has an incomplete host-helper hash inventory")
+    for rel in Q6_HELPER_FILES:
+        expected = helper_inventory.get(rel)
+        _committed_artifact(rel, expected, f"Q6 host helper {rel}", source_commit)
+    if (not _is_sha256(runner_sha256) or
+            helper_inventory.get("scripts/run_rdram_probe_physical.py") != runner_sha256 or
+            file_sha256(Path(__file__).resolve()) != runner_sha256):
+        raise StockPreflightError("Q6 preregistration does not match the executed physical runner")
+
+    external = prereg.get("external_helpers")
+    expected_external_paths = {
+        "sc64_deployer": Path(live.DEPLOYER).expanduser().resolve(),
+        "park_rom": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64"),
+        "park_rom_pin": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256"),
+    }
+    if not isinstance(external, dict) or set(external) != set(expected_external_paths):
+        raise StockPreflightError("Q6 preregistration has an incomplete external-helper inventory")
+    for name, expected_path in expected_external_paths.items():
+        row = external.get(name)
+        if not isinstance(row, dict) or Path(str(row.get("path", ""))).expanduser().resolve() != expected_path:
+            raise StockPreflightError(f"Q6 external helper path changed: {name}")
+        if not _is_sha256(row.get("sha256")) or not expected_path.is_file() or file_sha256(expected_path) != row["sha256"]:
+            raise StockPreflightError(f"Q6 external helper hash differs: {name}")
+    if external["park_rom_pin"]["sha256"] != hashlib.sha256(expected_external_paths["park_rom_pin"].read_bytes()).hexdigest():
+        raise StockPreflightError("Q6 park-ROM digest pin file differs")
+    park_pin = expected_external_paths["park_rom_pin"].read_text(encoding="ascii").split()[0]
+    if park_pin != external["park_rom"]["sha256"]:
+        raise StockPreflightError("Q6 park-ROM pin does not name the preregistered park ROM")
+
+    output_resolved = _require_private_path(output_path, f"{label} capture output")
+    q6_output_root = (PRIVATE_ROOT / Q6_PRIVATE_SUBDIR).resolve()
+    if not _is_relative_to(output_resolved, q6_output_root) or output_resolved == q6_output_root:
+        raise StockPreflightError("Q6 capture output must be a new child of the recipe's private directory")
+    rom_resolved = rom_path.expanduser().resolve()
+    canonical_rom = (probe_root / "q6_integrated.z64").resolve()
+    if (rom_resolved != canonical_rom or not _is_sha256(rom_sha256) or
+            not rom_resolved.is_file() or file_sha256(rom_resolved) != rom_sha256):
+        raise StockPreflightError("Q6 receipt does not match the canonical ROM path and SHA-256")
+    artifact = receipt.get("artifacts", {}).get("q6_integrated.z64", {})
+    if (artifact.get("sha256") != rom_sha256 or
+            artifact.get("bytes") != rom_resolved.stat().st_size or
+            rom_resolved.stat().st_size != 4_194_304):
+        raise StockPreflightError("Q6 receipt does not pin the complete 4 MiB ROM")
+    rom_bytes = rom_resolved.read_bytes()
+    if Q6_ROM_MARKER not in rom_bytes or not isinstance(receipt.get("build_id"), str) or \
+            receipt["build_id"].encode("ascii") not in rom_bytes:
+        raise StockPreflightError("Q6 ROM marker or build ID is absent")
+
+    artifacts = receipt.get("artifacts")
+    if not isinstance(artifacts, dict) or set(artifacts) != {
+            "q6_integrated.z64", "obj/q6_integrated_base.elf", "obj/q6_integrated_base.map",
+            "obj/rsp_multipos_q6.elf", "obj/rsp_multipos_q6.o", "obj/weights.bin"}:
+        raise StockPreflightError("Q6 receipt has an incomplete artifact hash inventory")
+    for name, row in artifacts.items():
+        path = probe_root / name
+        if (not path.is_file() or not isinstance(row, dict) or
+                not _is_sha256(row.get("sha256")) or file_sha256(path) != row["sha256"] or
+                row.get("bytes") != path.stat().st_size):
+            raise StockPreflightError(f"Q6 build artifact differs from its receipt: {name}")
+    _committed_artifact(str(canonical_rom), rom_sha256, "Q6 ROM", head)
+
+    return {
+        "build_id": build_id,
+        "source_commit_full": source_commit,
+        "preregistration_sha256": prereg_sha,
+        "state_comparator_sha256": expected_comparator["comparator_sha256"],
+        "host_helpers_sha256": helper_inventory,
+        "external_helpers": external,
+        "rom_sha256": rom_sha256,
+    }
+
+
 def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
     names = [case.get("name") for case in cases if isinstance(case, dict)]
     if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
@@ -1485,14 +1664,16 @@ class _Tee:
 
 @contextlib.contextmanager
 def _recorded_rowpair_session(action: str, *, wait_timeout: float, hold_timeout: float,
-                              output_path: Path, meta: dict):
+                              output_path: Path, meta: dict,
+                              park_readback_path: Path | None = None):
     """Run the normal lock context and preserve its park/fallback teardown evidence."""
     diagnostic = io.StringIO()
     tee = _Tee(sys.stderr, diagnostic)
     try:
         with contextlib.redirect_stderr(tee):
             with sc64_session(action, wait_timeout=wait_timeout, hold_timeout=hold_timeout,
-                              preflight_ping=True, teardown_reboot=True) as session:
+                              preflight_ping=True, teardown_reboot=True,
+                              park_readback_path=park_readback_path) as session:
                 yield session
     finally:
         if output_path.is_dir():
@@ -1500,8 +1681,12 @@ def _recorded_rowpair_session(action: str, *, wait_timeout: float, hold_timeout:
             log_path.write_text(diagnostic.getvalue(), encoding="utf-8")
             transcript = diagnostic.getvalue()
             park_match = re.search(r"Teardown: parked console on ([0-9a-fA-F]{8})", transcript)
+            readback_match = re.search(r"Teardown: park readback matched ([0-9a-fA-F]{8})", transcript)
             fallback = "Teardown: fallback AUX reboot" in transcript
-            if park_match:
+            if readback_match:
+                teardown = {"mode": "park_rom_readback_verified",
+                            "park_rom_sha256_prefix": readback_match.group(1).lower()}
+            elif park_match:
                 teardown = {"mode": "park_rom_uploaded", "park_rom_sha256_prefix": park_match.group(1).lower()}
             elif fallback:
                 teardown = {"mode": "aux_reboot_fallback"}
@@ -2078,6 +2263,165 @@ def verify_ras_run_artifacts(display_path: Path, raw_path: Path, run_meta_path: 
     }
 
 
+def _write_exclusive_bytes(path: Path, data: bytes) -> None:
+    with path.open("xb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _q6_dump(port: str, address: int, length: int, destination: Path,
+             log_path: Path, *, timeout: float = 120.0) -> dict:
+    cp = live.deployer_cmd(port, ["dump", hex(address), hex(length), str(destination)], timeout=timeout)
+    _write_exclusive_bytes(log_path, (cp.stdout + cp.stderr).encode("utf-8", errors="replace"))
+    raw = destination.read_bytes() if destination.is_file() else b""
+    return {
+        "returncode": cp.returncode,
+        "path": destination.name,
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest() if raw else "",
+        "log_path": log_path.name,
+        "log_sha256": file_sha256(log_path),
+        "log_bytes": log_path.stat().st_size,
+    }
+
+
+def _q6_readbacks(port: str, rom: Path, output: Path) -> dict:
+    """Read the post-DONE ROM, capture range and SRAM mailbox using the current host protocol."""
+    result: dict = {"status": "starting", "capture_offset": Q6_CAPTURE_OFFSET,
+                    "capture_bytes_expected": Q6_CAPTURE_BYTES, "mailbox_bytes_expected": Q6_MAILBOX_BYTES}
+    rom_readback = output / "rom_readback.bin"
+    capture = output / "capture.bin"
+    save_readback = output / "save_readback.sav"
+    result["rom"] = _q6_dump(port, 0, rom.stat().st_size, rom_readback, output / "rom_readback.log")
+    result["capture"] = _q6_dump(port, Q6_CAPTURE_OFFSET, Q6_CAPTURE_BYTES, capture,
+                                 output / "capture_readback.log")
+
+    save_cp = live.deployer_cmd(port, ["download", "save", str(save_readback)], timeout=120)
+    _write_exclusive_bytes(output / "save_readback.log",
+                           (save_cp.stdout + save_cp.stderr).encode("utf-8", errors="replace"))
+    save_bytes = save_readback.read_bytes() if save_readback.is_file() else b""
+    result["save"] = {
+        "returncode": save_cp.returncode,
+        "path": save_readback.name,
+        "bytes": len(save_bytes),
+        "sha256": hashlib.sha256(save_bytes).hexdigest() if save_bytes else "",
+        "log_path": "save_readback.log",
+        "log_sha256": file_sha256(output / "save_readback.log"),
+        "log_bytes": (output / "save_readback.log").stat().st_size,
+    }
+    mailbox = save_bytes[:Q6_MAILBOX_BYTES]
+    if mailbox:
+        _write_exclusive_bytes(output / "mailbox.bin", mailbox)
+    result["mailbox"] = {
+        "path": "mailbox.bin",
+        "bytes": len(mailbox),
+        "sha256": hashlib.sha256(mailbox).hexdigest() if mailbox else "",
+    }
+
+    rom_bytes = rom.read_bytes()
+    readback_bytes = rom_readback.read_bytes() if rom_readback.is_file() else b""
+    capture_bytes = capture.read_bytes() if capture.is_file() else b""
+    normalized = output / "rom_readback.normalized.z64"
+    if len(readback_bytes) == len(rom_bytes):
+        image = bytearray(readback_bytes)
+        lo, hi = Q6_CAPTURE_OFFSET, Q6_CAPTURE_OFFSET + Q6_CAPTURE_BYTES
+        image[lo:hi] = rom_bytes[lo:hi]
+        _write_exclusive_bytes(normalized, bytes(image))
+    normalized_bytes = normalized.read_bytes() if normalized.is_file() else b""
+    result["normalized_rom"] = {
+        "path": normalized.name,
+        "bytes": len(normalized_bytes),
+        "sha256": hashlib.sha256(normalized_bytes).hexdigest() if normalized_bytes else "",
+    }
+    outside_matches = (len(readback_bytes) == len(rom_bytes) and
+                       normalized_bytes == rom_bytes)
+    result["capture_matches_rom_payload"] = (
+        len(capture_bytes) == Q6_CAPTURE_BYTES and
+        len(readback_bytes) == len(rom_bytes) and
+        capture_bytes == readback_bytes[Q6_CAPTURE_OFFSET:Q6_CAPTURE_OFFSET + Q6_CAPTURE_BYTES]
+    )
+    result["outside_reserved_interval_matches"] = outside_matches
+    result["status"] = "passed" if (
+        result["rom"]["returncode"] == 0 and result["rom"]["bytes"] == len(rom_bytes) and
+        result["capture"]["returncode"] == 0 and result["capture"]["bytes"] == Q6_CAPTURE_BYTES and
+        result["save"]["returncode"] == 0 and len(mailbox) == Q6_MAILBOX_BYTES and
+        result["capture_matches_rom_payload"] and outside_matches
+    ) else "failed"
+    return result
+
+
+def _q6_run_receipt(output: Path, meta: dict, build_receipt: dict,
+                    build_receipt_path: Path, probe_identity: dict,
+                    args: argparse.Namespace) -> dict:
+    template = _read_json_object(ROOT / "benchmarks/n64/q6_integrated_probe/run_receipt.template.json",
+                                 "Q6 run receipt template")
+    readbacks = meta.get("q6_readbacks", {})
+    raw_capture = output / "capture.bin"
+    capture_bytes = raw_capture.read_bytes() if raw_capture.is_file() else b""
+    usb_path = output / "usb_raw.bin"
+    usb_bytes = usb_path.read_bytes() if usb_path.is_file() else b""
+    mailbox_path = output / "mailbox.bin"
+    mailbox_bytes = mailbox_path.read_bytes() if mailbox_path.is_file() else b""
+    save_path = output / "save_readback.sav"
+    save_bytes = save_path.read_bytes() if save_path.is_file() else b""
+    park_path = output / "park_rom_readback.z64"
+    park_bytes = park_path.read_bytes() if park_path.is_file() else b""
+    prereg_path = ROOT / "benchmarks/n64/q6_integrated_probe/preregistration.json"
+    prereg = _read_json_object(prereg_path, "Q6 preregistration")
+    run = dict(template)
+    run.update({
+        "domain": "PHYS",
+        "data_status": "UNCLEAN",
+        "started_at_utc": meta.get("started_utc", ""),
+        "runner_session_id": meta.get("runner_session_id", ""),
+        "run_token": (Q6_DONE_LINE_RE.fullmatch((meta.get("q6_done_lines") or [""])[0]).group(2)
+                      if len(meta.get("q6_done_lines", [])) == 1 and
+                      Q6_DONE_LINE_RE.fullmatch(meta["q6_done_lines"][0]) else ""),
+        "raw_sha256": hashlib.sha256(capture_bytes).hexdigest() if capture_bytes else "",
+        "raw_bytes": len(capture_bytes),
+        "capture_path": "capture.bin",
+        "capture_sha256": hashlib.sha256(capture_bytes).hexdigest() if capture_bytes else "",
+        "rom_sha256": meta.get("rom_sha256", ""),
+        "rom_readback_sha256": readbacks.get("normalized_rom", {}).get("sha256", ""),
+        "rom_readback_path": "rom_readback.bin",
+        "rom_readback_raw_sha256": readbacks.get("rom", {}).get("sha256", ""),
+        "rom_readback_normalized_path": "rom_readback.normalized.z64",
+        "build_receipt_sha256": file_sha256(build_receipt_path),
+        "preregistration_sha256": probe_identity["preregistration_sha256"],
+        "state_comparator_sha256": probe_identity["state_comparator_sha256"],
+        "usb_path": "usb_raw.bin",
+        "usb_sha256": hashlib.sha256(usb_bytes).hexdigest() if usb_bytes else "",
+        "mailbox_path": "mailbox.bin",
+        "mailbox_sha256": hashlib.sha256(mailbox_bytes).hexdigest() if mailbox_bytes else "",
+        "mailbox_source_path": "save_readback.sav",
+        "mailbox_source_sha256": hashlib.sha256(save_bytes).hexdigest() if save_bytes else "",
+        "mailbox_source_bytes": len(save_bytes),
+        "lock_receipt_ref": "session_stderr.log",
+        "operator_session_ref": "run_meta.json",
+        "console_id": args.console_identity,
+        "cart_id": meta.get("cart_identity", "unknown"),
+        "expansion_pak_id": args.expansion_pak_identity,
+        "quiet_window_ref": "usb_raw.bin",
+        "park_restore_ref": "session_stderr.log",
+        "park_rom_readback_path": "park_rom_readback.z64",
+        "park_rom_readback_sha256": hashlib.sha256(park_bytes).hexdigest() if park_bytes else "",
+        "park_rom_sha256": probe_identity["external_helpers"]["park_rom"]["sha256"],
+        "helpers_sha256": probe_identity["host_helpers_sha256"],
+        "external_helpers": probe_identity["external_helpers"],
+        "apparatus": {
+            "console_region": args.console_region,
+            "cart_firmware_sha256": args.cart_firmware_sha256,
+            "cart_gateware_sha256": args.cart_gateware_sha256,
+            "nominal_count_hz": 46_875_000,
+            "external_clock_calibration": args.external_clock_calibration,
+        },
+    })
+    path = output / "run.json"
+    _write_exclusive_bytes(path, (json.dumps(run, indent=2, sort_keys=True) + "\n").encode())
+    return run
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", type=Path, required=True)
@@ -2091,6 +2435,11 @@ def main() -> int:
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
     ap.add_argument("--console-identity", default="unknown (not supplied by the operator)")
+    ap.add_argument("--console-region", default="unknown")
+    ap.add_argument("--expansion-pak-identity", default="unknown")
+    ap.add_argument("--cart-firmware-sha256", default="unknown")
+    ap.add_argument("--cart-gateware-sha256", default="unknown")
+    ap.add_argument("--external-clock-calibration", default="none")
     ap.add_argument("--boot-state", default="unknown before upload; runner starts ROM with --reboot")
     ap.add_argument("--purpose", help="lock-log description")
     args = ap.parse_args()
@@ -2126,6 +2475,7 @@ def main() -> int:
     has_geometry_identity = GEOMETRY_ROM_MARKER in rom_identity_bytes
     has_cpu_pipeline_identity = CPU_PIPELINE_ROM_MARKER in rom_identity_bytes
     has_rsp_pairing_identity = RSP_PAIRING_ROM_MARKER in rom_identity_bytes
+    has_q6_identity = Q6_ROM_MARKER in rom_identity_bytes
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
     receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
@@ -2138,12 +2488,15 @@ def main() -> int:
                                        build_receipt.get("schema") == CPU_PIPELINE_BUILD_SCHEMA)
     receipt_identifies_rsp_pairing = (isinstance(build_receipt, dict) and
                                       build_receipt.get("schema") == RSP_PAIRING_BUILD_SCHEMA)
+    receipt_identifies_q6 = (isinstance(build_receipt, dict) and
+                             build_receipt.get("schema") == Q6_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
     ras_write_prefix = args.done_prefix == RAS_WRITE_DONE_PREFIX
     geometry_prefix = args.done_prefix == GEOMETRY_DONE_PREFIX
     rowpair_prefix = args.done_prefix == ROWPAIR_DONE_PREFIX
     cpu_pipeline_prefix = args.done_prefix == CPU_PIPELINE_DONE_PREFIX
     rsp_pairing_prefix = args.done_prefix == RSP_PAIRING_DONE_PREFIX
+    q6_prefix = args.done_prefix == Q6_DONE_PREFIX
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
     is_ras_write_probe = has_ras_write_identity or receipt_identifies_ras_write or ras_write_prefix
     is_geometry_probe = has_geometry_identity or receipt_identifies_geometry or geometry_prefix
@@ -2152,9 +2505,10 @@ def main() -> int:
                              cpu_pipeline_prefix)
     is_rsp_pairing_probe = (has_rsp_pairing_identity or receipt_identifies_rsp_pairing or
                             rsp_pairing_prefix)
+    is_q6_probe = has_q6_identity or receipt_identifies_q6 or q6_prefix
     is_rowpair_probe = has_rowpair_identity or receipt_identifies_rowpair or rowpair_prefix
     if sum((is_stock_probe, is_ras_write_probe, is_geometry_probe, is_rowpair_probe,
-            is_cpu_pipeline_probe, is_rsp_pairing_probe)) > 1:
+            is_cpu_pipeline_probe, is_rsp_pairing_probe, is_q6_probe)) > 1:
         raise SystemExit("ROM identity and receipt select conflicting RDRAM probe types")
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
@@ -2190,8 +2544,18 @@ def main() -> int:
         raise SystemExit("RSP pairing ROM identity marker is missing")
     if is_rsp_pairing_probe and not receipt_identifies_rsp_pairing:
         raise SystemExit("RSP pairing physical acquisition requires its build receipt")
+    if is_q6_probe and args.done_prefix != Q6_DONE_PREFIX:
+        raise SystemExit(f"Q6 integrated ROM requires the canonical {Q6_DONE_PREFIX} prefix")
+    if is_q6_probe and not has_q6_identity:
+        raise SystemExit("Q6 integrated ROM identity marker is missing")
+    if is_q6_probe and not receipt_identifies_q6:
+        raise SystemExit("Q6 physical acquisition requires its build receipt")
+    if is_q6_probe and args.save_type != "sram":
+        raise SystemExit("Q6 upload requires the recipe's --save-type sram")
+    if is_q6_probe and args.session_limit < Q6_CAPTURE_TIMEOUT_SECONDS + 300:
+        raise SystemExit("Q6 requires at least 1200 seconds of lock hold time around its 900-second capture window")
     if (is_stock_probe or is_ras_write_probe or is_geometry_probe or is_rowpair_probe or
-            is_cpu_pipeline_probe or is_rsp_pairing_probe):
+            is_cpu_pipeline_probe or is_rsp_pairing_probe or is_q6_probe):
         if build_receipt_path is None or build_receipt is None:
             raise SystemExit("--build-receipt is required for the identified physical probe")
         build_receipt_sha = zhash(build_receipt_path)
@@ -2236,6 +2600,13 @@ def main() -> int:
                                  "source_commit_full": probe_identity["source_commit_full"],
                                  "case_list_path": probe_identity["case_list_path"]}
                 build_receipt_sha = probe_identity["receipt_sha256"]
+            elif is_q6_probe:
+                probe_identity = validate_q6_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    output_path=args.output, runner_sha256=runner_sha or zhash(Path(__file__).resolve()),
+                )
+                build_receipt = {**build_receipt,
+                                 "source_commit_full": probe_identity["source_commit_full"]}
             else:
                 validate_stock_build_receipt(
                     build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
@@ -2249,12 +2620,13 @@ def main() -> int:
         )
     is_tick_probe = is_cpu_pipeline_probe or is_rsp_pairing_probe
     is_supported_probe = (is_stock_probe or is_ras_write_probe or is_geometry_probe or
-                          is_rowpair_probe or is_tick_probe)
+                          is_rowpair_probe or is_tick_probe or is_q6_probe)
     purpose = args.purpose or (
         "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else
         "RDRAM matched row-pair locality probe" if is_rowpair_probe else
         "VR4300 CPU pipeline identification probe" if is_cpu_pipeline_probe else
         "RSP vector-unit dual-issue and hazard identification probe" if is_rsp_pairing_probe else
+        "Q6 PI/RSP overlap pilot" if is_q6_probe else
         "RDRAM geometry/CPU-cache/SP/PI contention comparison" if is_geometry_probe else
         "read-only RDRAM timing"
     )
@@ -2279,7 +2651,8 @@ def main() -> int:
     receipt_runner_sha = build_receipt.get("physical_runner_sha256")
     run_meta_runner_sha = (runner_sha if is_tick_probe else
                            receipt_runner_sha if (is_stock_probe or is_ras_write_probe) else runner_sha)
-    meta: dict = {"schema": CPU_PIPELINE_RUN_SCHEMA if is_cpu_pipeline_probe else
+    meta: dict = {"schema": Q6_RUN_SCHEMA if is_q6_probe else
+                  CPU_PIPELINE_RUN_SCHEMA if is_cpu_pipeline_probe else
                   RSP_PAIRING_RUN_SCHEMA if is_rsp_pairing_probe else
                   RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else
                   ROWPAIR_RUN_SCHEMA if is_rowpair_probe else
@@ -2299,6 +2672,24 @@ def main() -> int:
                   "host": platform.node(), "deployer_version": deployer_version(),
                   "session_limit_seconds": args.session_limit, "status": "starting"}
     meta.update(repo_commit=repo_commit(), uploaded=False, physical_run_performed=False)
+    if is_q6_probe:
+        meta.update({
+            "started_utc": None,
+            "finished_utc": None,
+            "capture_window_seconds": Q6_CAPTURE_TIMEOUT_SECONDS,
+            "passive_listener": False,
+            "console_identity": args.console_identity,
+            "console_region": args.console_region,
+            "expansion_pak_identity": args.expansion_pak_identity,
+            "cart_firmware_sha256": args.cart_firmware_sha256,
+            "cart_gateware_sha256": args.cart_gateware_sha256,
+            "nominal_count_hz": 46_875_000,
+            "external_clock_calibration": args.external_clock_calibration,
+            "state_comparator_sha256": probe_identity["state_comparator_sha256"],
+            "helpers_sha256": probe_identity["host_helpers_sha256"],
+            "external_helpers": probe_identity["external_helpers"],
+            "verifier_path": "benchmarks/n64/q6_integrated_probe/verify_capture.py",
+        })
     if is_tick_probe:
         verifier_rel = ("benchmarks/n64/cpu_pipeline_ident_probe/verify_capture.py"
                         if is_cpu_pipeline_probe else
@@ -2372,10 +2763,11 @@ def main() -> int:
     terminal_observed_monotonic = None
     teardown_started_monotonic = None
     session_action = f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {purpose}"
-    if is_rowpair_probe or is_tick_probe:
+    if is_rowpair_probe or is_tick_probe or is_q6_probe:
         session_context = _recorded_rowpair_session(
             session_action, wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
             output_path=out, meta=meta,
+            park_readback_path=out / "park_rom_readback.z64" if is_q6_probe else None,
         )
     else:
         session_context = sc64_session(session_action, wait_timeout=args.wait_lock,
@@ -2385,6 +2777,8 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=False)
         session_started = time.monotonic()
         meta["start"] = stamps()
+        if is_q6_probe:
+            meta["started_utc"] = utc_iso()
         if is_tick_probe:
             meta["started_utc"] = utc_iso()
 
@@ -2396,7 +2790,7 @@ def main() -> int:
         save()
         try:
             session_identity = session.identify()
-            if is_tick_probe:
+            if is_q6_probe or is_tick_probe:
                 meta["cart_identity"] = session_identity or "unknown"
                 meta["cart_identity_handshake"] = session_identity
             else:
@@ -2424,7 +2818,7 @@ def main() -> int:
 
             raw_path = out / "usb_raw.bin"
             session_id = str(uuid.uuid4())
-            if is_tick_probe:
+            if is_tick_probe or is_q6_probe:
                 meta["runner_session_marker_created_at"] = utc_iso()
             raw_capture = RawCapture(raw_path, session_id)
             meta.update(raw_capture.receipt_fields(), capture_path=raw_path.name,
@@ -2446,16 +2840,23 @@ def main() -> int:
             # Byte mode plus the exclusive, fsynced UUID header binds the listener
             # output to this invocation before any child bytes can arrive.
             meta["capture_stream_started_at"] = stamps()
-            if is_tick_probe:
+            if is_tick_probe or is_q6_probe:
                 meta["listener_started_at"] = utc_iso()
                 meta["passive_listener"] = True
+            if is_q6_probe:
+                q6_capture_deadline = time.monotonic() + Q6_CAPTURE_TIMEOUT_SECONDS
+                meta["capture_window_deadline_seconds"] = Q6_CAPTURE_TIMEOUT_SECONDS
+            else:
+                q6_capture_deadline = None
             proc = live.debug_process_bytes(port)
             q: "queue.Queue[bytes | None]" = queue.Queue()
             threading.Thread(target=reader, args=(proc, q), daemon=True).start()
-            deadline = session_started + args.session_limit - 30
+            deadline = q6_capture_deadline if is_q6_probe else session_started + args.session_limit - 30
             error_token = args.done_prefix.split(",")[0] + ",ERROR"
             pending = bytearray()
             aux_idle_seen = False
+            q6_start_lines: list[str] = []
+            q6_done_lines: list[str] = []
 
             def set_terminal(value: str) -> None:
                 nonlocal terminal, terminal_observed_monotonic
@@ -2471,6 +2872,35 @@ def main() -> int:
                     for line in lines:
                         if "first_guest_line_received_at" not in meta:
                             meta["first_guest_line_received_at"] = stamps()
+                        if is_q6_probe:
+                            value = line.strip()
+                            if value.startswith("T64QI,START,"):
+                                q6_start_lines.append(value)
+                                match = Q6_START_LINE_RE.fullmatch(value)
+                                if (match is None or len(q6_start_lines) != 1 or
+                                        match.group(1) != build_receipt.get("build_id")):
+                                    meta.setdefault("q6_invalid_start_lines", []).append(value)
+                            elif value.startswith("T64QI,DONE,"):
+                                q6_done_lines.append(value)
+                                done_match = Q6_DONE_LINE_RE.fullmatch(value)
+                                start_match = (Q6_START_LINE_RE.fullmatch(q6_start_lines[0])
+                                               if len(q6_start_lines) == 1 else None)
+                                if (done_match is None or start_match is None or
+                                        done_match.group(1) != build_receipt.get("build_id") or
+                                        done_match.group(2) != start_match.group(2)):
+                                    meta.setdefault("q6_rejected_done_lines", []).append(value)
+                                    set_terminal("GUEST_DONE_REJECTED")
+                                else:
+                                    set_terminal("DONE")
+                            elif error_token in line:
+                                meta.setdefault("error_lines", []).append(line.strip())
+                                meta.setdefault("guest_error_observed_at", stamps())
+                                set_terminal("GUEST_ERROR")
+                            elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
+                                meta["guest_crash_marker"] = line.strip()
+                                meta["guest_crash_observed_at"] = stamps()
+                                set_terminal("CRASH")
+                            continue
                         if args.done_prefix in line:
                             set_terminal("DONE")
                         elif is_tick_probe and (
@@ -2515,7 +2945,7 @@ def main() -> int:
                 meta["terminal_suffix_wait_started_at"] = stamps()
                 aux_idle_seen = drain_terminal_suffix(
                     q, record_chunk, aux_idle_seen=aux_idle_seen,
-                    wait_for_aux_idle=(terminal == "DONE" and not is_tick_probe),
+                    wait_for_aux_idle=(terminal == "DONE" and not is_tick_probe and not is_q6_probe),
                 )
                 meta["terminal_suffix_wait_ms"] = round((time.monotonic() - suffix_started) * 1000, 3)
                 record_lines(timestamp_usb_bytes(log, pending, flush_tail=True))
@@ -2523,6 +2953,12 @@ def main() -> int:
                 meta["capture_drain_completed_at"] = stamps()
             if is_rowpair_probe:
                 meta["rowpair_aux_idle_ready_seen"] = rowpair_aux_idle_ready_seen
+            if is_q6_probe:
+                meta["q6_start_lines"] = q6_start_lines
+                meta["q6_done_lines"] = q6_done_lines
+                if terminal == "DONE" and (len(q6_start_lines) != 1 or len(q6_done_lines) != 1):
+                    terminal = "GUEST_DONE_REJECTED"
+                    meta["q6_terminal_error"] = "expected exactly one matching START and DONE line"
             meta["terminal"] = terminal
             capture_log = out / "usb_log.txt"
             if is_supported_probe:
@@ -2538,53 +2974,65 @@ def main() -> int:
                         (time.monotonic() - terminal_observed_monotonic) * 1000, 3
                     )
                 save()
-
-                # Read back after capture so the transfer proof does not overlap
-                # or perturb the measured ROM run.
-                meta["rom_readback_started_at"] = stamps()
-                readback_path = out / "uploaded_rom_readback.z64"
-                readback_log = out / "readback.log"
-                readback_cp = live.deployer_cmd(
-                    port,
-                    ["dump", "0x00000000", hex(rom.stat().st_size), str(readback_path)],
-                    timeout=120,
-                )
-                readback_log.write_text(readback_cp.stdout + readback_cp.stderr, encoding="utf-8")
-                readback_exists = readback_path.is_file()
-                readback_bytes = readback_path.stat().st_size if readback_exists else 0
-                readback_sha = zhash(readback_path) if readback_exists else ""
-                readback_ok = (readback_cp.returncode == 0 and readback_exists and
-                               readback_bytes == rom.stat().st_size and readback_sha == digest)
-                meta["upload_readback"] = {
-                    "returncode": readback_cp.returncode,
-                    "status": "passed" if readback_ok else "failed",
-                    "address": ROM_SDRAM_ADDRESS,
-                    "path": readback_path.name,
-                    "sha256": readback_sha,
-                    "bytes": readback_bytes,
-                    "log_path": readback_log.name,
-                    "log_sha256": zhash(readback_log),
-                    "log_bytes": readback_log.stat().st_size,
-                }
-                if is_tick_probe:
-                    meta.update(readback_sha256=readback_sha,
-                                byte_for_byte_match=readback_ok,
-                                readback_size_bytes=readback_bytes)
-                meta["rom_readback_completed_at"] = stamps()
-                if terminal_observed_monotonic is not None:
-                    meta["terminal_to_readback_complete_ms"] = round(
-                        (time.monotonic() - terminal_observed_monotonic) * 1000, 3
-                    )
-                save()
-                if not readback_ok and not is_tick_probe:
-                    raise RuntimeError("SC64 ROM readback differs from the final local image; see readback.log")
-
-                meta["physical_run_performed"] = terminal == "DONE"
-                if is_tick_probe:
-                    meta["status"] = "complete" if terminal == "DONE" and readback_ok else "failed"
+                if is_q6_probe:
+                    meta["physical_run_performed"] = terminal == "DONE"
                     meta["finished_utc"] = utc_iso()
+                    if terminal == "DONE":
+                        meta["q6_readback_started_at"] = stamps()
+                        meta["q6_readbacks"] = _q6_readbacks(port, rom, out)
+                        meta["q6_readback_completed_at"] = stamps()
+                        meta["status"] = "captured" if meta["q6_readbacks"]["status"] == "passed" else "failed"
+                    else:
+                        meta["q6_readbacks"] = {"status": "skipped", "reason": "no exact successful DONE line"}
+                        meta["status"] = "failed"
+                    save()
                 else:
-                    meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
+                    # Read back after capture so the transfer proof does not overlap
+                    # or perturb the measured ROM run.
+                    meta["rom_readback_started_at"] = stamps()
+                    readback_path = out / "uploaded_rom_readback.z64"
+                    readback_log = out / "readback.log"
+                    readback_cp = live.deployer_cmd(
+                        port,
+                        ["dump", "0x00000000", hex(rom.stat().st_size), str(readback_path)],
+                        timeout=120,
+                    )
+                    readback_log.write_text(readback_cp.stdout + readback_cp.stderr, encoding="utf-8")
+                    readback_exists = readback_path.is_file()
+                    readback_bytes = readback_path.stat().st_size if readback_exists else 0
+                    readback_sha = zhash(readback_path) if readback_exists else ""
+                    readback_ok = (readback_cp.returncode == 0 and readback_exists and
+                                   readback_bytes == rom.stat().st_size and readback_sha == digest)
+                    meta["upload_readback"] = {
+                        "returncode": readback_cp.returncode,
+                        "status": "passed" if readback_ok else "failed",
+                        "address": ROM_SDRAM_ADDRESS,
+                        "path": readback_path.name,
+                        "sha256": readback_sha,
+                        "bytes": readback_bytes,
+                        "log_path": readback_log.name,
+                        "log_sha256": zhash(readback_log),
+                        "log_bytes": readback_log.stat().st_size,
+                    }
+                    if is_tick_probe:
+                        meta.update(readback_sha256=readback_sha,
+                                    byte_for_byte_match=readback_ok,
+                                    readback_size_bytes=readback_bytes)
+                    meta["rom_readback_completed_at"] = stamps()
+                    if terminal_observed_monotonic is not None:
+                        meta["terminal_to_readback_complete_ms"] = round(
+                            (time.monotonic() - terminal_observed_monotonic) * 1000, 3
+                        )
+                    save()
+                    if not readback_ok and not is_tick_probe:
+                        raise RuntimeError("SC64 ROM readback differs from the final local image; see readback.log")
+
+                    meta["physical_run_performed"] = terminal == "DONE"
+                    if is_tick_probe:
+                        meta["status"] = "complete" if terminal == "DONE" and readback_ok else "failed"
+                        meta["finished_utc"] = utc_iso()
+                    else:
+                        meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             else:
                 meta["status"] = "captured" if terminal in ("DONE", "AUX_IDLE") else "failed"
             if args.done_prefix == "T64RAS,DONE":
@@ -2841,6 +3289,45 @@ def main() -> int:
     if session_started is not None:
         meta["locked_session_seconds"] = time.monotonic() - session_started
     meta["end"] = meta["teardown_completed_at"]
+    if is_q6_probe:
+        meta["teardown_completed_utc"] = utc_iso()
+        teardown = meta.get("teardown")
+        park_ok = (isinstance(teardown, dict) and
+                   teardown.get("mode") == "park_rom_readback_verified" and
+                   (out / "park_rom_readback.z64").is_file())
+        if terminal == "DONE":
+            run_receipt = _q6_run_receipt(out, meta, build_receipt, build_receipt_path,
+                                          probe_identity, args)
+            strict_path = out / "strict.json"
+            meta["strict_verification_started_at"] = stamps()
+            save()
+            verifier = ROOT / "benchmarks/n64/q6_integrated_probe/verify_capture.py"
+            verify_cp = subprocess.run(
+                [sys.executable, str(verifier), str(out / "capture.bin"),
+                 "--run", str(out / "run.json"), "--build", str(build_receipt_path),
+                 "--output", str(out / "verified-host.json")],
+                cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            )
+            strict = {"schema": "tensor64.q6-integrated-runner-verification.v1",
+                      "passed": verify_cp.returncode == 0 and park_ok,
+                      "verifier_returncode": verify_cp.returncode,
+                      "verifier_output": verify_cp.stdout.strip(),
+                      "park_rom_readback_verified": park_ok,
+                      "terminal": terminal,
+                      "q6_readbacks": meta.get("q6_readbacks", {})}
+            if not park_ok:
+                strict.setdefault("errors", []).append("park ROM readback did not match the pinned digest")
+            if verify_cp.returncode != 0 and not verify_cp.stdout.strip():
+                strict.setdefault("errors", []).append("Q6 verifier returned nonzero without diagnostics")
+            strict_path.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            meta["strict_verification_completed_at"] = stamps()
+            meta["strict_report"] = strict_path.name
+            meta["strict_passed"] = strict["passed"]
+            meta["status"] = "complete" if strict["passed"] else "failed"
+        else:
+            meta["strict_passed"] = False
+            meta["status"] = "failed"
+            meta["q6_terminal_error"] = meta.get("q6_terminal_error", "no exact successful DONE line")
     if is_tick_probe:
         meta["teardown_completed_utc"] = utc_iso()
         teardown = meta.get("teardown")
@@ -2858,6 +3345,8 @@ def main() -> int:
     if meta["status"] == "captured":
         return 0
     if is_tick_probe and meta["status"] == "complete" and meta.get("strict_passed") is True:
+        return 0
+    if is_q6_probe and meta["status"] == "complete" and meta.get("strict_passed") is True:
         return 0
     return 1
 

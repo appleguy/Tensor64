@@ -160,7 +160,8 @@ def _park_backend(port: str) -> str:
 
 
 def park_console(port: str | None = None, *,
-                 fallback_timeout: float = AUX_REBOOT_TIMEOUT) -> bool:
+                 fallback_timeout: float = AUX_REBOOT_TIMEOUT,
+                 readback_path: Path | None = None) -> bool:
     """Upload the pinned idle ROM; on any failure preserve legacy AUX reboot."""
     digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
     if digest and port:
@@ -172,9 +173,31 @@ def park_console(port: str | None = None, *,
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
             if res.returncode == 0:
-                print(f"[sc64_session] Teardown: parked console on {digest[:8]}", file=sys.stderr, flush=True)
-                return True
-            detail = f"rc={res.returncode}: {(res.stderr.strip() or res.stdout.strip())[-200:]}"
+                if readback_path is not None:
+                    if readback_path.exists():
+                        detail = f"park readback path already exists: {readback_path}"
+                    else:
+                        dump_cmd = [str(deployer), "-p", backend, "dump", "0x00000000",
+                                    hex(PARK_ROM.stat().st_size), str(readback_path)]
+                        try:
+                            readback = subprocess.run(dump_cmd, capture_output=True, text=True,
+                                                      timeout=120.0, check=False)
+                            actual = hashlib.sha256(readback_path.read_bytes()).hexdigest() \
+                                if readback_path.is_file() else ""
+                            if (readback.returncode == 0 and actual == digest and
+                                    readback_path.stat().st_size == PARK_ROM.stat().st_size):
+                                print(f"[sc64_session] Teardown: park readback matched {digest[:8]}",
+                                      file=sys.stderr, flush=True)
+                                return True
+                            detail = (f"park readback failed rc={readback.returncode}, "
+                                      f"sha256={actual or 'missing'}")
+                        except Exception as exc:  # noqa: BLE001
+                            detail = f"{type(exc).__name__}: {exc}"
+                else:
+                    print(f"[sc64_session] Teardown: parked console on {digest[:8]}", file=sys.stderr, flush=True)
+                    return True
+            if res.returncode != 0:
+                detail = f"rc={res.returncode}: {(res.stderr.strip() or res.stdout.strip())[-200:]}"
         except subprocess.TimeoutExpired:
             detail = f"timed out after {PARK_UPLOAD_TIMEOUT:.0f} s"
         except Exception as exc:
@@ -186,9 +209,10 @@ def park_console(port: str | None = None, *,
     return False
 
 
-def teardown_console(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT) -> None:
+def teardown_console(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT,
+                     *, readback_path: Path | None = None) -> None:
     """Park the staged console, falling back to the legacy AUX reboot."""
-    park_console(port, fallback_timeout=timeout)
+    park_console(port, fallback_timeout=timeout, readback_path=readback_path)
 
 
 class SC64Session:
@@ -396,6 +420,7 @@ def sc64_session(
     hold_timeout: float = 1200.0,
     preflight_ping: bool = True,
     teardown_reboot: bool = True,
+    park_readback_path: Path | None = None,
 ) -> Generator[SC64Session, None, None]:
     """Robust, reentrant-safe context manager for SummerCart64 hardware sessions."""
     global _active_session_depth, _active_session_obj
@@ -474,7 +499,10 @@ def sc64_session(
 
         try:
             if teardown_reboot:
-                teardown_console(port=port)
+                if park_readback_path is None:
+                    teardown_console(port=port)
+                else:
+                    teardown_console(port=port, readback_path=park_readback_path)
         finally:
             with _session_state_lock:
                 _active_session_depth = 0

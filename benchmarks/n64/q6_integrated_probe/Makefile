@@ -18,7 +18,7 @@ obj/input-generator: generate_inputs.c contract.h q6_contract.h
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror generate_inputs.c -o $@
 oracle_generated.h: obj/input-generator
 	obj/input-generator obj/weights.bin oracle.json oracle_generated.h
-build_id.h: main.c contract.h q6_contract.h rsp_multipos_q6.S oracle_generated.h Makefile build.py preregistration.json verify_capture.py test_probe.py dry_run.py CONSOLE_RECIPE.md run_receipt.template.json DESIGN.md
+build_id.h: main.c contract.h q6_contract.h rsp_multipos_q6.S oracle_generated.h Makefile build.py preregistration.json verify_capture.py state_comparator.py test_probe.py test_physical_runner.py dry_run.py CONSOLE_RECIPE.md run_receipt.template.json DESIGN.md
 	python3 build.py identity
 obj/main.o: main.c contract.h oracle_generated.h build_id.h
 	@mkdir -p obj
@@ -41,7 +41,8 @@ q6_integrated_base.z64: obj/q6_integrated_base.elf
 obj/q6_integrated_base.elf: $(OBJS)
 
 host-check: oracle_generated.h
-	python3 -m unittest -v test_probe.py
+	python3 -m unittest -v test_probe
+	python3 -m unittest -v test_physical_runner
 manifest: all
 	python3 build.py receipt
 -include $(wildcard obj/*.d)

@@ -40,6 +40,34 @@ class SharedSC64LockTests(unittest.TestCase):
             self.assertEqual(args[0][4:7], ["--reboot", "--no-shadow", str(rom)])
             self.assertEqual(kwargs["timeout"], sc64_lock.PARK_UPLOAD_TIMEOUT)
 
+    def test_teardown_can_require_and_verify_park_rom_readback(self) -> None:
+        import hashlib, importlib, sc64_lock
+        importlib.reload(sc64_lock)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            rom, pin = self._park_fixture(root)
+            readback = root / "park-readback.z64"
+            calls = []
+
+            def deployer(args, **kwargs):
+                calls.append(args)
+                if args[3] == "dump":
+                    Path(args[-1]).write_bytes(rom.read_bytes())
+                return subprocess.CompletedProcess(args, 0, "", "")
+
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "PARK_SHA256", pin), \
+                 mock.patch.object(sc64_lock.subprocess, "run", side_effect=deployer):
+                self.assertTrue(sc64_lock.park_console(
+                    "/dev/cu.usbserial-SC64TEST", readback_path=readback))
+
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[0][3], "upload")
+            self.assertEqual(calls[1][3], "dump")
+            self.assertEqual(calls[1][-1], str(readback))
+            self.assertEqual(hashlib.sha256(readback.read_bytes()).hexdigest(),
+                             hashlib.sha256(rom.read_bytes()).hexdigest())
+
     def test_park_backend_falls_back_to_serial_uri_for_unknown_port_names(self) -> None:
         import importlib, sc64_lock
         importlib.reload(sc64_lock)

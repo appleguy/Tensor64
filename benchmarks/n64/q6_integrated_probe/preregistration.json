@@ -1,10 +1,10 @@
 {
   "schema": "tensor64.q6-integrated-preregistration.v1",
-  "domain": "ANALYTIC",
+  "domain": "HOST",
   "data_status": "UNCLEAN",
-  "registered_at_utc": "2026-10-29T09:40:32.293236+00:00",
-  "issue": "SCO-168",
-  "status": "PREREGISTERED_BEFORE_ANY_CAPTURE",
+  "registered_at_utc": "2026-10-29T16:24:01.475023+00:00",
+  "issue": "SCO-212",
+  "status": "PREREGISTERED_BEFORE_ANY_PHYSICAL_RUN",
   "independent_review": false,
   "scope": "Production panels I0-I3 only. Eight-block pilot; no confirmation in this build.",
   "known_physical_input": "Task packet and rsp_multipos_i4_probe/RESULT.md, PHYS diagnostic two boots 2026-10-29 09:04Z/09:06Z. Raw not inspected in this task.",
@@ -244,7 +244,7 @@
     "transport": "No USB/AUX calls from admission through final timing; RDRAM records exported to ROM reserved capture range only after all cases.",
     "boundary": "Prepare before total start; initial PI fill through final SP output drain inside total; validation outside. Intermediate SP/RSP subphase clocks unavailable; CPU observes combined consumer endpoints.",
     "null_subtraction": "Retain raw elapsed. Subtract paired rep/M/q/command N in derived output only; negative adjusted values rejected. N does not estimate pure PI/SP/RSP cycles or all ownership costs.",
-    "state": "All45 raw words must match boot/end with no mask; dynamic MODE/REF_ROW/RI_CURRENT_LOAD/RI_REFRESH can reject. No post-hoc masking; new comparator requires preregistration before another capture."
+    "state": "Compare all 45 raw words. Mask exactly chip 0 MODE bits 6 and 14 (0x00004040), chip 2 MODE bit 6 (0x00000040), and RI_REFRESH bit 16 (0x00010000), as separately reported in SCO-164; retain and report any changes inside those four bits. Every other bit must equal boot. No other mask and no post-capture mask changes."
   },
   "stopping_rule": [
     "First mismatch, timeout, overflow or guard failure aborts the matrix; preserve incomplete record.",
@@ -262,12 +262,55 @@
     "unresolved": "Pilot, noisy endpoints, failed state, no proven simultaneous in-flight interval, or eta>1: no architecture conclusion."
   },
   "residuals": [
-    "No PHYS or EMU run; no hardware speed/quality/clean-data claim.",
+    "No physical console run or timing/speed/quality/clean-data claim; the emulator functional attempt is reported separately.",
     "Resident scales and preknown next-bank dependencies; not arbitrary expert routing.",
     "No CPU-stress, separate PI/SP train or DMEM-port panel; cannot fit their interference coefficients.",
     "No within-consumer separation of SP input, compute, SP output.",
     "Four original fixtures plus deterministic distinct banks are finite correctness coverage; no trained data or lockbox used.",
-    "Strict unmasked state may make physical acceptance impossible until a separately grounded comparator is preregistered.",
+    "One pilot only; it does not support a confirmatory confidence or equivalence claim.",
     "No independent review."
-  ]
+  ],
+  "state_comparator": {
+    "policy_id": "q6-known-dynamic-bits-v1",
+    "masks": {
+      "chip0.mode": "0x00004040",
+      "chip2.mode": "0x00000040",
+      "ri.refresh": "0x00010000"
+    },
+    "evidence_commits": [
+      "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
+      "f0687449147cbffbb5e98e2122261f94ef443394",
+      "db814282266b233d2be553df93524e6dc88dc3b4",
+      "2ab63b0d199057a7fd2460113c510ced23453e23",
+      "163a06cfa0b689b1ea89b580f5d303f9862d48f3",
+      "f9e821673660c246e6c1bc4b04c5e8a4bb8430c6"
+    ],
+    "comparator_path": "state_comparator.py",
+    "comparator_sha256": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652"
+  },
+  "host_helpers_sha256": {
+    "scripts/run_rdram_probe_physical.py": "be0d271f0fc95157d4ef1abdbdee84a2490dbf9e44df4f846bb550353ab5bcb4",
+    "scripts/sc64_live.py": "41bbc7439a2e0229e3c715041ddee2be82c99fe1cdcb48e1839a793271c2028a",
+    "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
+    "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
+    "scripts/check_upstream_main_only.sh": "6e45d94ce0ecd762cac14413b9d97b62ea8410090dfd9ae95d65dda7fb980f64",
+    "benchmarks/n64/q6_integrated_probe/build.py": "6099280d9d292d41e6c091b84f5b8168e1d7f3d70a91da2bf6145f8c03ace11a",
+    "benchmarks/n64/q6_integrated_probe/dry_run.py": "9a635e09aea6e08b9568f17847361067a8b23f6d46d769ad441d114a3676deae",
+    "benchmarks/n64/q6_integrated_probe/verify_capture.py": "2a66d0ec2271289dc5f4aef8b1b86e224d98ec0b5b74021f785323a61f40a338",
+    "benchmarks/n64/q6_integrated_probe/state_comparator.py": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652"
+  },
+  "external_helpers": {
+    "sc64_deployer": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer",
+      "sha256": "8afdb0a9b08f25b383cfa3a110577a98b25c4df0539a52b8ffb22457703c2908"
+    },
+    "park_rom": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64",
+      "sha256": "019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97"
+    },
+    "park_rom_pin": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256",
+      "sha256": "efb263a52202dbcd80f37c1e2b7f4d2fd22d4870733cb4957a98a5e94e1b4e4c"
+    }
+  }
 }
