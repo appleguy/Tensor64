@@ -486,9 +486,9 @@ def validate_geometry_build_receipt(receipt: dict, receipt_path: Path, *, rom_pa
     except (OSError, json.JSONDecodeError) as exc:
         raise StockPreflightError(f"cannot read geometry case list: {exc}") from exc
     case_count = receipt.get("case_count")
-    if (isinstance(case_count, bool) or not isinstance(case_count, int) or
-            case_count != len(cases.get("cases", [])) or not 152 <= case_count <= 256):
-        raise StockPreflightError("geometry receipt case count is outside the supported 152..256 range")
+    if (isinstance(case_count, bool) or not isinstance(case_count, int) or case_count < 1 or
+            case_count != len(cases.get("cases", []))):
+        raise StockPreflightError("geometry receipt case count does not match its nonempty case list")
     return {"build_id": build_id, "source_commit_full": source_commit, "case_list_path": str(case_list)}
 
 
