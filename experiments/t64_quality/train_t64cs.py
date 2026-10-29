@@ -821,7 +821,7 @@ def main() -> None:
     ap.add_argument("--kd-lambda", type=float, default=0.5,
                     help="constant lambda, or peak lambda when --kd-lambda-schedule is enabled")
     ap.add_argument("--kd-lambda-schedule", choices=("constant", "ramp-10-90-v1"), default="constant",
-                    help="constant preserves legacy behavior; ramp-10-90-v1 ramps peak 0→10%, holds to 90%, then decays to 0 using global optimizer-step index")
+                    help="constant preserves legacy behavior; ramp-10-90-v1 ramps peak 0→10%%, holds to 90%%, then decays to 0 using global optimizer-step index")
     ap.add_argument("--kd-exclude-target-id", type=int, default=None,
                     help="Experimental: keep this labelled student target CE-only; requires --kd-cache "
                          "and --kd-semantics per-position. Example: 0 for the frozen 8K EOS.")
