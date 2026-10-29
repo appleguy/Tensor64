@@ -1,0 +1,64 @@
+# Tick instruction timing libraries
+
+**SIM / UNCLEAN**, opt-in and uncalibrated. These libraries do not change Tick's
+fitted event/stage predictor. `CPUInstruction` describes an executed CPU trace;
+`RSPInstruction` attaches PCs, resolved DMEM addresses and taken-branch flags to
+the existing strict RSP instruction parser. Neither computes vector values or
+reproduces the Q6 wrong-value failure. No GPU, console, ROM build or Ares run is
+needed to use or test them.
+
+```python
+from codesign.pipeline.cpu import CPUInstruction, simulate_cpu
+result = simulate_cpu([
+    CPUInstruction(0x80001000, "load", writes=("t0",), address=0x80002000),
+    CPUInstruction(0x80001004, reads=("t0",), writes=("t1",)),
+])
+print(result.cycles, result.counters, result.occupancy)
+```
+
+CPU stage order is IC/RF/EX/DC/WB. ALU EX forwarding, load DC forwarding,
+multi-cycle global holds, blocking direct-mapped I/D caches, dirty replacement,
+cache writeback/invalidation and uncached accesses are explicit. A single FIFO
+memory service port serializes fills/writebacks, with DC priority on simultaneous
+requests. This is a **planning arbitration policy**, not measured PI/SP/RI
+arbitration. I-cache misses are detected/held in RF. No exceptions, speculative
+wrong-path fills, virtual-to-physical translation, aliases or FPU opcode decoder
+are implemented. COP1 EX occupancy must be supplied explicitly. Branch traces
+must contain executed delay slots and omit annulled likely slots; the model
+validates this, but does not charge speculative/annul recovery bubbles.
+
+The RSP model issues adjacent hazard-free SU/VU pairs in order. Vector memory
+operations and COP2 moves use SU; GPR/vector results use documented interlocks.
+Taken branches add one bubble, delay slots single issue, and an unaligned target
+entry single issues. `hazard_check()` reports **uncertain ACC/flag distances** at
+the point and high prior settings. It does not label documented register stalls
+as no-interlock corruption. Whole-vector/whole-ACC tracking is conservative;
+partial lanes and accumulator slices need a final-ELF decoder before scheduling
+production kernels. Unsupported reciprocal opcodes fail closed.
+
+DMEM addresses and transfer widths are explicit. Optional single-port IMEM/DMEM
+busy windows model externally supplied DMA occupancy. Two-bank and unaligned
+access penalties default to zero and are clearly marked **hypotheses**. There is
+no calibrated DMEM bank map, per-opcode lane transfer model, DMA completion/data
+visibility model or PI/SP/RDRAM arbitration. IMEM is limited to 4096 bytes; every
+DMEM input address must already be wrapped to 12 bits. Native alignment-dependent
+LQV/LRV and transpose semantics are not emulated.
+
+Every parameter in `parameters.py` has a source, point and prior range. Exact
+vendor relationships have singleton ranges; unmeasured system timings have
+explicit sensitivity ranges, **not confidence intervals**. Fixed stage geometry,
+cache geometry, issue width and architectural memory sizes are documented rules,
+not timing fit parameters. `probe_trace.py` expands only the existing INT4 probe's
+restricted scalar control flow and one-word pseudos; its hashes must be bound to
+the actual capture before any PHYS score is accepted.
+
+HOST tests use the existing predictor environment (Python with SimPy/pytest):
+
+```
+PYTHONDONTWRITEBYTECODE=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-predictor-fitter-20261026/bin/python -m pytest -q codesign/pipeline/test_pipeline.py
+```
+
+Residuals: uncalibrated timings and initial state; conservative dependency
+granularity; no numerical oracle; no cache coherence oracle; no functional DMA,
+TLB, exceptions, refresh or VI/AI/DP contention; no whole-token prediction.
+No model-training data is used and no clean-data claim is made.

@@ -1,0 +1,219 @@
+{
+  "cases": [
+    {
+      "case": "M1_reuse0_R64_fixture0",
+      "count_ticks": 70999.5,
+      "dual_issues": 4609,
+      "fixture": 0,
+      "instructions": 92618,
+      "launch_wait_count_ticks_prior": {
+        "high": 4096,
+        "low": 0,
+        "point": 0,
+        "source": "ANALYTIC unmeasured CPU launch/wait envelope; not inferred from scored captures"
+      },
+      "point_uncertain_hazard_count": 0,
+      "positions": 1,
+      "repeats": 64,
+      "reuse": 0,
+      "rsp_clocks": 94666,
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 258,
+        "register_interlock": 3904,
+        "taken_branch": 2495
+      }
+    },
+    {
+      "case": "M1_reuse1_R64_fixture0",
+      "count_ticks": 72535.5,
+      "dual_issues": 4609,
+      "fixture": 0,
+      "instructions": 94666,
+      "launch_wait_count_ticks_prior": {
+        "high": 4096,
+        "low": 0,
+        "point": 0,
+        "source": "ANALYTIC unmeasured CPU launch/wait envelope; not inferred from scored captures"
+      },
+      "point_uncertain_hazard_count": 0,
+      "positions": 1,
+      "repeats": 64,
+      "reuse": 1,
+      "rsp_clocks": 96714,
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 258,
+        "register_interlock": 3904,
+        "taken_branch": 2495
+      }
+    },
+    {
+      "case": "M2_reuse1_R64_fixture0",
+      "count_ticks": 114199.5,
+      "dual_issues": 8193,
+      "fixture": 0,
+      "instructions": 147914,
+      "launch_wait_count_ticks_prior": {
+        "high": 4096,
+        "low": 0,
+        "point": 0,
+        "source": "ANALYTIC unmeasured CPU launch/wait envelope; not inferred from scored captures"
+      },
+      "point_uncertain_hazard_count": 0,
+      "positions": 2,
+      "repeats": 64,
+      "reuse": 1,
+      "rsp_clocks": 152266,
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 514,
+        "register_interlock": 7744,
+        "taken_branch": 4287
+      }
+    },
+    {
+      "case": "M4_reuse1_R64_fixture0",
+      "count_ticks": 197527.5,
+      "dual_issues": 15361,
+      "fixture": 0,
+      "instructions": 254410,
+      "launch_wait_count_ticks_prior": {
+        "high": 4096,
+        "low": 0,
+        "point": 0,
+        "source": "ANALYTIC unmeasured CPU launch/wait envelope; not inferred from scored captures"
+      },
+      "point_uncertain_hazard_count": 0,
+      "positions": 4,
+      "repeats": 64,
+      "reuse": 1,
+      "rsp_clocks": 263370,
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 1026,
+        "register_interlock": 15424,
+        "taken_branch": 7871
+      }
+    },
+    {
+      "case": "M8_reuse1_R64_fixture0",
+      "count_ticks": 364183.5,
+      "dual_issues": 29697,
+      "fixture": 0,
+      "instructions": 467402,
+      "launch_wait_count_ticks_prior": {
+        "high": 4096,
+        "low": 0,
+        "point": 0,
+        "source": "ANALYTIC unmeasured CPU launch/wait envelope; not inferred from scored captures"
+      },
+      "point_uncertain_hazard_count": 0,
+      "positions": 8,
+      "repeats": 64,
+      "reuse": 1,
+      "rsp_clocks": 485578,
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 2050,
+        "register_interlock": 30784,
+        "taken_branch": 15039
+      }
+    }
+  ],
+  "code_parent_commit": "74b0fd3a2c7eff8850b2e24a41878819e7dc3e60",
+  "count_ticks_per_rsp_clock": "3/4 nominal N64 clock ratio",
+  "created_utc": "2026-10-29T09:03:03.963355+00:00",
+  "evidence": "SIM / UNCLEAN",
+  "exposure": "94,929-tick GEMV and historical throughput anchors were disclosed before selection; excluded from blind validation. New worker has not read selected per-case timing results before this freeze. This is chronological within this run, not globally unseen data.",
+  "parameters": {
+    "acc_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) accumulator semantics pp35-37; forwarding unmeasured"
+    },
+    "branch_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule5"
+    },
+    "dmem_bank_bytes": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 16,
+      "low": 1,
+      "point": 8,
+      "source": "ANALYTIC bank sensitivity hypothesis; not an established RSP bank map"
+    },
+    "dmem_bank_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "ANALYTIC optional consecutive-access bank hypothesis; no PHYS fit"
+    },
+    "dmem_unaligned_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) vector memory pp47-55; opcode/address dependent, not calibrated"
+    },
+    "flags_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) VCC select p85; other flag paths unmeasured"
+    },
+    "load_store_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule3"
+    },
+    "scalar_alu_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p44 bypass"
+    },
+    "scalar_load_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 3,
+      "low": 3,
+      "point": 3,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule2"
+    },
+    "vector_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 4,
+      "low": 4,
+      "point": 4,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule1"
+    }
+  },
+  "residuals": [
+    "UNCLEAN: priors uncalibrated; ranges are sensitivity envelopes, not confidence intervals",
+    "No fitted PI/SP/RI arbitration, refresh, VI/AI/DP contention, or DMA coherency oracle",
+    "Timing only: no vector arithmetic, saturation, partial-lane or wrong-value reproduction",
+    "Dynamic traces require exact branch outcomes/addresses; no exceptions or TLB translation",
+    "CPU launch/wait point=0; not a measured wall-time overhead",
+    "Source expansion, not an ELF trace; ROM/source binding must be checked at scoring"
+  ],
+  "scored_metric": "median CPU Count launch-to-HALT wall at fixture0, R64; no DMA in body",
+  "scoring_convention": {
+    "max_case_abs_pct": 2.0,
+    "signed_error_pct": "100 * (prediction - physical_median) / physical_median",
+    "source": "codesign/ares_rsp_profiler/score_rsp_prediction_v1.py",
+    "sum_error_abs_pct": 1.5
+  },
+  "selection": "five fixed M/reuse cases; no timing data read to generate these predictions",
+  "source": "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos.S",
+  "source_sha256": "a6b0b789b40870ea66539dbfab96345fa62a6dfa4d11ca8db98dc235712bf43c"
+}
