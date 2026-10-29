@@ -33,7 +33,7 @@ static inline int16_t t64mp_q6trace_activation(const uint8_t *state,
                                                unsigned column)
 {
     return t64mp_q6trace_read_be_i16(state + T64MP_Q6_TRACE_ACT +
-                                     position * T64MP_ACT_BYTES + column * 2u);
+                                     position * T64MP_GROUP * 2u + column * 2u);
 }
 
 static inline int t64mp_q6trace_weight(const uint8_t *state,

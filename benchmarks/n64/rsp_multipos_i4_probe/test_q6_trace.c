@@ -13,7 +13,7 @@ int main(void)
     memset(state, 0, sizeof(state));
 
     t64mp_be16(state + T64MP_Q6_TRACE_ACT + 3u * 2u, (uint16_t)-1234);
-    t64mp_be16(state + T64MP_Q6_TRACE_ACT + T64MP_ACT_BYTES + 63u * 2u, 8191u);
+    t64mp_be16(state + T64MP_Q6_TRACE_ACT + T64MP_GROUP * 2u + 63u * 2u, 8191u);
     t64mp_be16(state + T64MP_Q6_TRACE_WEIGHT + 256u + 3u * 16u + 1u * 2u,
                (uint16_t)(15u << 4));
     t64mp_be16(state + T64MP_Q6_TRACE_META + ((3u * 4u + 2u) * 2u), 32767u);
