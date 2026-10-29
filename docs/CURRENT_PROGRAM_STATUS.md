@@ -1,7 +1,7 @@
 # Tensor64 current program status
 
 **Status date:** 2026-10-10  
-**Authority:** current project priority. Read this together with repository-root `AGENTS.md` and [`USER_REQUIREMENTS.md`](USER_REQUIREMENTS.md).
+**Authority: HISTORICAL as of 2026-10-29.** This status predates the Lightning teacher direction (2026-10-27) and the owner-directed RDRAM priority (2026-10-29). The live objective, missions and priorities are in the repository-root [`SPEC.md`](../SPEC.md); read it first. The hardware/co-design priority list below remains useful background only.
 **Active execution queue:** [`ACTIVE_CODESIGN_EXECUTION_PLAN.md`](ACTIVE_CODESIGN_EXECUTION_PLAN.md). Use that document for named remaining work units, dependencies, and console serialization order.
 **Agent portfolio routing:** [`PORTFOLIO_LANES.md`](PORTFOLIO_LANES.md). Agents should pick one coarse H/C/M/X lane while continuing to obey the Uxx dependency graph.
 
