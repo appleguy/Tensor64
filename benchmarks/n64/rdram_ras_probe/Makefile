@@ -30,6 +30,11 @@ CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS
 	-DT64_LADDER_KIND=$(T64_LADDER_KIND) -DT64_RI_REFRESH_FIELD=$(T64_RI_REFRESH_FIELD) \
 	-DT64_RI_REFRESH_VALUE=$(T64_RI_REFRESH_VALUE)
 
+# The ladder includes the established v6 helper translation unit and intentionally uses only a subset.
+ifneq ($(T64_LADDER_KIND),0)
+CFLAGS += -Wno-unused-function
+endif
+
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
 LDFLAGS += --wrap=debug_assert_func_f -e,t64_stack_entry

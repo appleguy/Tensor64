@@ -359,6 +359,7 @@ static bool pak_slow_check(uint32_t *wrong_out, uint32_t *first_out)
     return true;
 }
 
+#if T64_LADDER_KIND == LADDER_PAK_SLOW
 static int run_pak_slow_control(void)
 {
     bool usb = false;
@@ -468,6 +469,7 @@ static int run_pak_slow_control(void)
     ladder_done("passed");
     ladder_wait_for_host();
 }
+#endif
 
 static bool refresh_fields_match(uint32_t raw, unsigned field, unsigned value, uint32_t boot)
 {
@@ -478,6 +480,7 @@ static bool refresh_fields_match(uint32_t raw, unsigned field, unsigned value, u
            (raw & ~(mask | LADDER_REFRESH_MASK)) == (boot & ~(mask | LADDER_REFRESH_MASK));
 }
 
+#if T64_LADDER_KIND == LADDER_RI_REFRESH
 static int run_ri_refresh_probe(void)
 {
     bool usb = false;
@@ -621,6 +624,7 @@ static int run_ri_refresh_probe(void)
     ladder_done("passed");
     ladder_wait_for_host();
 }
+#endif
 
 int main(void)
 {
