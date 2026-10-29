@@ -1,0 +1,20 @@
+W1029 02:14:49.609000 30100 Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+Loading weights:   0%|          | 0/234 [00:00<?, ?it/s]Loading weights:   9%|8         | 20/234 [00:00<00:05, 41.13it/s]Loading weights:  15%|#4        | 35/234 [00:00<00:04, 40.69it/s]Loading weights:  19%|#8        | 44/234 [00:01<00:05, 33.40it/s]Loading weights:  23%|##2       | 53/234 [00:01<00:06, 29.42it/s]Loading weights:  25%|##5       | 59/234 [00:01<00:06, 25.43it/s]Loading weights:  32%|###1      | 74/234 [00:02<00:04, 32.16it/s]Loading weights:  35%|###5      | 83/234 [00:02<00:05, 28.39it/s]Loading weights:  39%|###9      | 92/234 [00:03<00:04, 28.41it/s]Loading weights:  42%|####1     | 98/234 [00:03<00:05, 24.38it/s]Loading weights:  48%|####8     | 113/234 [00:03<00:04, 28.94it/s]Loading weights:  52%|#####2    | 122/234 [00:04<00:03, 28.57it/s]Loading weights:  56%|#####5    | 131/234 [00:04<00:03, 27.07it/s]Loading weights:  59%|#####8    | 137/234 [00:04<00:03, 25.21it/s]Loading weights:  65%|######4   | 152/234 [00:05<00:02, 31.43it/s]Loading weights:  69%|######8   | 161/234 [00:05<00:02, 27.55it/s]Loading weights:  73%|#######2  | 170/234 [00:05<00:02, 26.01it/s]Loading weights:  75%|#######5  | 176/234 [00:06<00:02, 24.28it/s]Loading weights:  82%|########1 | 191/234 [00:06<00:01, 28.81it/s]Loading weights:  85%|########5 | 200/234 [00:06<00:01, 28.29it/s]Loading weights:  88%|########8 | 206/234 [00:07<00:01, 25.53it/s]Loading weights:  94%|#########4| 221/234 [00:07<00:00, 29.11it/s]Loading weights:  98%|#########8| 230/234 [00:07<00:00, 30.29it/s]Loading weights: 100%|##########| 234/234 [00:07<00:00, 29.34it/s]
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+Traceback (most recent call last):
+  File "E:\Tensor64\sco139\source_bundle\lfm25_distillation_cache_v1.py", line 206, in <module>
+    if __name__=='__main__':main()
+                            ^^^^^^
+  File "E:\Tensor64\sco139\source_bundle\lfm25_distillation_cache_v1.py", line 190, in main
+    meta=score_chunk(model,head,pj,a.packet,spec,c,pins,a.out,a.pause_file)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\z-build\venv-teacher-bakeoff\Lib\site-packages\torch\utils\_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Tensor64\sco139\source_bundle\lfm25_distillation_cache_v1.py", line 115, in score_chunk
+    col.add(s['sample_id'],r,positions[r],ids[j],vals[j],float(mass[j]),check)
+  File "E:\Tensor64\sco139\source_bundle\t64_cache_hf.py", line 109, in add
+    self._verify_last(logits_row_f32)
+  File "E:\Tensor64\sco139\source_bundle\t64_cache_hf.py", line 124, in _verify_last
+    raise ValueError(f"cache verification failed (value diff {diff:.3g}, mass rel {mrel:.3g}, top1 ok {top1_ok}, "
+ValueError: cache verification failed (value diff 5.08e-07, mass rel 1.38e-07, top1 ok True, id-set mismatch False); nothing written

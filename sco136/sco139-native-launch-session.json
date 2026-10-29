@@ -1,0 +1,18 @@
+{
+  "startedAtUtc": "2026-10-29T09:14:44.707144+00:00",
+  "macSshOwnerPid": 61007,
+  "sessionLog": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco136/sco139-native-ssh-session-20261029T0914.log",
+  "route": "detached Mac process maintains foreground SSH to native Windows supervisor",
+  "admissionSha256": "c2cee630140b93e6f929ddce90b95b62113c6a9c803f5964092d4e8454af7c78",
+  "remoteSupervisor": "E:\\Tensor64\\sco139\\ceo_teacher_supervisor.py",
+  "status": "EXITED_FAILURE_NO_PRODUCTION_CHUNK",
+  "remoteSupervisorPid": 27620,
+  "remoteChildLauncherPid": 28268,
+  "nativeModelPid": 30100,
+  "launchReceiptSha256": "e9d74efb7c02ddf6c75a366149ba8b4daa9f589f1c977af1498e8cbe7bef5641",
+  "finishedAtUtc": "2026-10-29T09:15:05.119626+00:00",
+  "exitCode": 1,
+  "leaseReleased": true,
+  "supervisorExitSha256": "c3cf2fdc7f8b1be1af0df479639bd2bf5d7dfa81352b48cdd471ac3d8dcd6ef7",
+  "technicalFailure": "cache verification value difference5.08e-7 > pinned tolerance; no qualified targets"
+}
