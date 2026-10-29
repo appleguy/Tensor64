@@ -1,0 +1,191 @@
+{
+  "capture_candidate": "/Volumes/NVM/Tensor64-Private/working/rsp_stopwatch_probe/run_20261024_1901/capture.log",
+  "cases": [
+    {
+      "case": "baseline_tiles64_fixture0",
+      "count_ticks": 41808.75,
+      "dual_issues": 5696,
+      "fixture": 0,
+      "instructions": 58370,
+      "rsp_clocks": 55745,
+      "source": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_baseline.S",
+      "source_sha256": "1698ac5f63f2ac6413094815a7b89af16f6b1158085d6e84b78abe1e6653914b",
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 512,
+        "register_interlock": 2304,
+        "taken_branch": 255
+      },
+      "tiles": 64,
+      "variant": 0
+    },
+    {
+      "case": "early_tiles64_fixture0",
+      "count_ticks": 41616.75,
+      "dual_issues": 5952,
+      "fixture": 0,
+      "instructions": 58370,
+      "rsp_clocks": 55489,
+      "source": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_early.S",
+      "source_sha256": "a7f1f4e40f1b8bf9e41c44ea4914f12d7846a5d9010eb0ed4fc469b888164a17",
+      "stalls": {
+        "bank_hypothesis": 0,
+        "register_interlock": 2816,
+        "taken_branch": 255
+      },
+      "tiles": 64,
+      "variant": 1
+    },
+    {
+      "case": "hoist_tiles64_fixture0",
+      "count_ticks": 42000.75,
+      "dual_issues": 5696,
+      "fixture": 0,
+      "instructions": 58370,
+      "rsp_clocks": 56001,
+      "source": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_hoist.S",
+      "source_sha256": "e1919ca2fa2151e98e553935857eefc5b76ea45d40a85a281d6d7b52e809e6b5",
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 512,
+        "register_interlock": 2560,
+        "taken_branch": 255
+      },
+      "tiles": 64,
+      "variant": 2
+    },
+    {
+      "case": "empty_tiles64_fixture0",
+      "count_ticks": 2832.75,
+      "dual_issues": 64,
+      "fixture": 0,
+      "instructions": 3330,
+      "rsp_clocks": 3777,
+      "source": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_empty.S",
+      "source_sha256": "5f8a2a599ce6648d5ef698fa36dd50ffc78dab62af15a1116c460a7b9122d575",
+      "stalls": {
+        "bank_hypothesis": 0,
+        "register_interlock": 256,
+        "taken_branch": 255
+      },
+      "tiles": 64,
+      "variant": 3
+    },
+    {
+      "case": "baseline_tiles256_fixture0",
+      "count_ticks": 167232.75,
+      "dual_issues": 22784,
+      "fixture": 0,
+      "instructions": 233474,
+      "rsp_clocks": 222977,
+      "source": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_baseline.S",
+      "source_sha256": "1698ac5f63f2ac6413094815a7b89af16f6b1158085d6e84b78abe1e6653914b",
+      "stalls": {
+        "bank_hypothesis": 0,
+        "load_store_2": 2048,
+        "register_interlock": 9216,
+        "taken_branch": 1023
+      },
+      "tiles": 256,
+      "variant": 0
+    }
+  ],
+  "count_ticks_per_rsp_clock": "3/4 nominal clock ratio",
+  "created_utc": "2026-10-29T09:05:46.757519+00:00",
+  "evidence": "SIM / UNCLEAN",
+  "exposure": "Historical throughput anchors, 94,929-tick GEMV, and DMA-hide post-hoc nodma=867.96 clocks/tile were already read. Stopwatch raw case timings not read before this freeze. This is not globally unseen data or independent validation of all parameters. No parameter tuned on scored cases.",
+  "launch_wait_prior_count_ticks": {
+    "high": 4096,
+    "low": 0,
+    "point": 0,
+    "source": "ANALYTIC unmeasured envelope retained from initial freeze"
+  },
+  "parameters": {
+    "acc_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) accumulator semantics pp35-37; forwarding unmeasured"
+    },
+    "branch_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule5"
+    },
+    "dmem_bank_bytes": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 16,
+      "low": 1,
+      "point": 8,
+      "source": "ANALYTIC bank sensitivity hypothesis; not an established RSP bank map"
+    },
+    "dmem_bank_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "ANALYTIC optional consecutive-access bank hypothesis; no PHYS fit"
+    },
+    "dmem_unaligned_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) vector memory pp47-55; opcode/address dependent, not calibrated"
+    },
+    "flags_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) VCC select p85; other flag paths unmeasured"
+    },
+    "load_store_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule3"
+    },
+    "scalar_alu_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p44 bypass"
+    },
+    "scalar_load_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 3,
+      "low": 3,
+      "point": 3,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule2"
+    },
+    "vector_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 4,
+      "low": 4,
+      "point": 4,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule1"
+    }
+  },
+  "reason": "Initial M cases have no accepted PHYS samples. Retain initial freeze as unscored; replace with five stopwatch cells before reading this capture's timings.",
+  "residuals": [
+    "UNCLEAN: priors uncalibrated; ranges are sensitivity envelopes, not confidence intervals",
+    "No fitted PI/SP/RI arbitration, refresh, VI/AI/DP contention, or DMA coherency oracle",
+    "Timing only: no vector arithmetic, saturation, partial-lane or wrong-value reproduction",
+    "Dynamic traces require exact branch outcomes/addresses; no exceptions or TLB translation",
+    "CPU launch/wait point=0; no calibrated constant subtraction",
+    "Source trace must match capture's linked IMEM; source digest alone is insufficient"
+  ],
+  "scoring": {
+    "max_case_abs_pct": 2.0,
+    "metric": "median Count launch-to-HALT wall per fixture0/variant/tiles across capture samples",
+    "signed_error_pct": "100*(prediction-observation)/observation",
+    "source": "codesign/ares_rsp_profiler/score_rsp_prediction_v1.py",
+    "sum_error_abs_pct": 1.5
+  }
+}

@@ -138,3 +138,13 @@ def test_source_trace_changes_with_reuse_and_resolves_nested_branches():
 def test_unknown_mnemonic_and_opaque_reciprocal_fail_closed():
     with pytest.raises(ValueError, match="unsupported"):
         decode("vrcp $v00, $v01")
+
+
+def test_stopwatch_alignment_and_control_trace():
+    from .probe_trace import expand_probe, stopwatch_trace
+    program, labels = expand_probe(".text\n_start:\nnop\n.align 3\nloop:\nbreak\n.data")
+    assert labels["loop"] == 2 and program[1].op == "nop"
+    text = (Path(__file__).resolve().parents[2] / "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_empty.S").read_text()
+    trace = stopwatch_trace(text, tiles=2)
+    assert sum(op.instruction.op == "sqv" for op in trace) == 16
+    assert sum(op.taken for op in trace) == 7  # 3 inner backedges per tile, 1 outer

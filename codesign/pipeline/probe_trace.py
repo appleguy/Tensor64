@@ -44,7 +44,13 @@ def expand_probe(text):
         if line.endswith(":"):
             labels[line[:-1]] = len(program)
         elif line.startswith("."):
-            if not line.startswith((".set ", ".text", ".globl ")):
+            if line.startswith(".align "):
+                alignment = 1 << int(line.split()[1])
+                if alignment not in {4, 8, 16}:
+                    raise ValueError("unsupported text alignment")
+                while len(program)*4 % alignment:
+                    program.append(parse_listing("nop")[0])
+            elif not line.startswith((".set ", ".text", ".globl ")):
                 raise ValueError("unsupported source directive: " + line)
         else:
             program.append(parse_listing(line)[0])
@@ -54,8 +60,18 @@ def expand_probe(text):
 def probe_trace(text, *, positions, repeats, reuse, max_instructions=1_000_000):
     if positions not in {1, 2, 4, 8} or type(repeats) is not int or repeats < 1 or reuse not in {0, 1}:
         raise ValueError("invalid probe shape")
-    program, labels = expand_probe(text)
     params = {0xf00: positions, 0xf04: repeats, 0xf08: reuse}
+    return scalar_trace(text, params=params, max_instructions=max_instructions)
+
+
+def stopwatch_trace(text, *, tiles, max_instructions=1_000_000):
+    if type(tiles) is not int or tiles < 1:
+        raise ValueError("tiles must be positive")
+    return scalar_trace(text, params={0x180: tiles}, max_instructions=max_instructions)
+
+
+def scalar_trace(text, *, params, max_instructions):
+    program, labels = expand_probe(text)
     regs = {"zero": 0}
     pc = labels["_start"]
     pending = None
