@@ -248,6 +248,17 @@ class CapturedPakV9Tests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "benchmarks/n64/rdram_ras_probe/timing_ladder.c").read_text()
         self.assertNotIn("ladder_out_crc = UINT32_C(0xFFFFFFFF)", source)
 
+    def test_ri_refresh_guest_sets_the_pi_reference_crc_before_the_first_timing_panel(self) -> None:
+        # The first ri_refresh boot (2026-10-29 22:21Z, ROM f53d8163) stopped at boot_control_timeout_or_dma_error
+        # with no SAMPLE record: pi_dma_timed() compares against g_pi_ref_crc, which the ladder never set (0).
+        source = (Path(__file__).resolve().parents[1] / "benchmarks/n64/rdram_ras_probe/timing_ladder.c").read_text()
+        assign = source.find("g_pi_ref_crc = ")
+        panel = source.find('ladder_timing_panel("boot"')
+        self.assertNotEqual(assign, -1, "timing_ladder.c never assigns g_pi_ref_crc")
+        self.assertNotEqual(panel, -1)
+        self.assertLess(assign, panel)
+        self.assertIn("pi_reference_mismatch", source)
+
 
 if __name__ == "__main__":
     unittest.main()

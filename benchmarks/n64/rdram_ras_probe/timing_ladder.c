@@ -552,6 +552,13 @@ static int run_ri_refresh_probe(void)
     if (!asset)
         ladder_fail("pi_asset_missing");
     g_pi_src = asset + ((0x10000u - (asset & 0xFFFFu)) & 0xFFFFu);
+    /* pi_dma_timed()/pi_sp_timed() compare against g_pi_ref_crc; without this it stays 0 and the
+     * first boot control panel fails. Same reference as main.c: both chips must agree, at boot timing. */
+    uint32_t pi_ref_c2 = 0, pi_ref_c4 = 0;
+    if (!pi_dma_crc(2u * MIB + 0x0E0000u, &pi_ref_c2) || !pi_dma_crc(4u * MIB + 0x0E0000u, &pi_ref_c4) ||
+        pi_ref_c2 != pi_ref_c4)
+        ladder_fail("pi_reference_mismatch");
+    g_pi_ref_crc = pi_ref_c2;
 
     const uint32_t seed = UINT32_C(0xCC521054);
     ladder_fill_all(seed);
