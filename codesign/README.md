@@ -3,6 +3,17 @@
 This directory implements the standards-based co-design architecture in
 docs/ML_CODESIGN_ARCHITECTURE_SYNTHESIS_AND_IMPLEMENTATION_PLAN_2026-10-05.md.
 
+## Start here for the current lane
+
+Use the [project planning loop](../docs/PLANNING_ITERATIONS.md) for the current
+queue, and the root [`SPEC.md`](../SPEC.md) for owner-directed priorities.
+The current co-design direction includes extending Tick, Tensor64’s event-based
+timing simulator, toward processor-pipeline and Reality Signal Processor (RSP)
+dual-issue hazard modeling.
+The [`event_sim` guide](event_sim/README.md) explains the simulator’s evidence
+labels and limits. Its predictions are simulations, not physical-console
+measurements.
+
 The ownership boundary is intentionally narrow:
 
 - ONNX owns persisted semantic model meaning.
