@@ -1,0 +1,270 @@
+{
+  "issue": "SCO-143",
+  "evidence_label": "ANALYTIC",
+  "data_status": "UNCLEAN",
+  "residuals": [
+    "No Tensor64 weights or traces",
+    "No quality or acceptance measurement",
+    "PI rung is assignment-supplied, not calibrated here",
+    "MoE union, cache finalization, loop reload and allocation unresolved",
+    "No training corpus audited or consumed; inherited contamination unknown"
+  ],
+  "inputs": {
+    "V": 16384,
+    "d": 512,
+    "logical_depth": 10,
+    "total_context": 256,
+    "rank": 128,
+    "PI_bytes_per_s": 5000000,
+    "illustrative_stream_bytes": 5000000
+  },
+  "head_MAC_per_position": 2162688,
+  "projection_MAC_per_position_full_MHA": 10485760,
+  "attention_MAC_per_position": 2621440,
+  "structural_MAC_per_position_no_FFN_router": 15269888,
+  "cost_rows": [
+    {
+      "mode": "AR",
+      "B": 1,
+      "K": 1,
+      "J": 0,
+      "commits_per_forward_phi1": 1.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 5.0,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 1.0,
+      "linear_MAC_multiplier": 1,
+      "structural_MMAC_per_token_no_FFN_router": 15.269888
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 4,
+      "K": 4,
+      "J": 0,
+      "commits_per_forward_phi1": 1.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 5.0,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 1.0,
+      "linear_MAC_multiplier": 4,
+      "structural_MMAC_per_token_no_FFN_router": 61.079552
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 4,
+      "K": 4,
+      "J": 1,
+      "commits_per_forward_phi1": 0.8,
+      "stream_MB_per_token_S5MB_r1_phi1": 6.25,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 0.8,
+      "linear_MAC_multiplier": 5,
+      "structural_MMAC_per_token_no_FFN_router": 76.34944
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 4,
+      "K": 8,
+      "J": 0,
+      "commits_per_forward_phi1": 0.5,
+      "stream_MB_per_token_S5MB_r1_phi1": 10.0,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 0.5,
+      "linear_MAC_multiplier": 8,
+      "structural_MMAC_per_token_no_FFN_router": 122.159104
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 4,
+      "K": 8,
+      "J": 1,
+      "commits_per_forward_phi1": 0.4444444444444444,
+      "stream_MB_per_token_S5MB_r1_phi1": 11.25,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 0.4444444444444444,
+      "linear_MAC_multiplier": 9,
+      "structural_MMAC_per_token_no_FFN_router": 137.428992
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 8,
+      "K": 4,
+      "J": 0,
+      "commits_per_forward_phi1": 2.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 2.5,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 2.0,
+      "linear_MAC_multiplier": 4,
+      "structural_MMAC_per_token_no_FFN_router": 61.079552
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 8,
+      "K": 4,
+      "J": 1,
+      "commits_per_forward_phi1": 1.6,
+      "stream_MB_per_token_S5MB_r1_phi1": 3.125,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 1.6,
+      "linear_MAC_multiplier": 5,
+      "structural_MMAC_per_token_no_FFN_router": 76.34944
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 8,
+      "K": 8,
+      "J": 0,
+      "commits_per_forward_phi1": 1.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 5.0,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 1.0,
+      "linear_MAC_multiplier": 8,
+      "structural_MMAC_per_token_no_FFN_router": 122.159104
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 8,
+      "K": 8,
+      "J": 1,
+      "commits_per_forward_phi1": 0.8888888888888888,
+      "stream_MB_per_token_S5MB_r1_phi1": 5.625,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 0.8888888888888888,
+      "linear_MAC_multiplier": 9,
+      "structural_MMAC_per_token_no_FFN_router": 137.428992
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 16,
+      "K": 4,
+      "J": 0,
+      "commits_per_forward_phi1": 4.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 1.25,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 4.0,
+      "linear_MAC_multiplier": 4,
+      "structural_MMAC_per_token_no_FFN_router": 61.079552
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 16,
+      "K": 4,
+      "J": 1,
+      "commits_per_forward_phi1": 3.2,
+      "stream_MB_per_token_S5MB_r1_phi1": 1.5625,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 3.2,
+      "linear_MAC_multiplier": 5,
+      "structural_MMAC_per_token_no_FFN_router": 76.34944
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 16,
+      "K": 8,
+      "J": 0,
+      "commits_per_forward_phi1": 2.0,
+      "stream_MB_per_token_S5MB_r1_phi1": 2.5,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 2.0,
+      "linear_MAC_multiplier": 8,
+      "structural_MMAC_per_token_no_FFN_router": 122.159104
+    },
+    {
+      "mode": "block_diffusion",
+      "B": 16,
+      "K": 8,
+      "J": 1,
+      "commits_per_forward_phi1": 1.7777777777777777,
+      "stream_MB_per_token_S5MB_r1_phi1": 2.8125,
+      "PI_only_tps_ceiling_S5MB_r1_phi1": 1.7777777777777777,
+      "linear_MAC_multiplier": 9,
+      "structural_MMAC_per_token_no_FFN_router": 137.428992
+    }
+  ],
+  "speculative_IID_sensitivity": [
+    {
+      "M": 4,
+      "p": 0.5,
+      "expected_commits": 1.875
+    },
+    {
+      "M": 4,
+      "p": 0.8,
+      "expected_commits": 2.9520000000000004
+    },
+    {
+      "M": 4,
+      "p": 0.9,
+      "expected_commits": 3.439
+    },
+    {
+      "M": 8,
+      "p": 0.5,
+      "expected_commits": 1.9921875
+    },
+    {
+      "M": 8,
+      "p": 0.8,
+      "expected_commits": 4.161139200000001
+    },
+    {
+      "M": 8,
+      "p": 0.9,
+      "expected_commits": 5.6953279000000006
+    },
+    {
+      "M": 16,
+      "p": 0.5,
+      "expected_commits": 1.999969482421875
+    },
+    {
+      "M": 16,
+      "p": 0.8,
+      "expected_commits": 4.859262511644673
+    },
+    {
+      "M": 16,
+      "p": 0.9,
+      "expected_commits": 8.14697981114816
+    }
+  ],
+  "memory_rows": [
+    {
+      "B": 4,
+      "int8_current_block_KV_all_10_depths_bytes": 40960,
+      "int16_score_matrix_8_heads_to_total256_bytes": 16384,
+      "int16_intrablock_scores_8_heads_bytes": 256,
+      "int16_logits_bytes": 131072,
+      "int16_layer_QKV_bytes": 12288
+    },
+    {
+      "B": 8,
+      "int8_current_block_KV_all_10_depths_bytes": 81920,
+      "int16_score_matrix_8_heads_to_total256_bytes": 32768,
+      "int16_intrablock_scores_8_heads_bytes": 1024,
+      "int16_logits_bytes": 262144,
+      "int16_layer_QKV_bytes": 24576
+    },
+    {
+      "B": 16,
+      "int8_current_block_KV_all_10_depths_bytes": 163840,
+      "int16_score_matrix_8_heads_to_total256_bytes": 65536,
+      "int16_intrablock_scores_8_heads_bytes": 4096,
+      "int16_logits_bytes": 524288,
+      "int16_layer_QKV_bytes": 49152
+    }
+  ],
+  "KV_int8_bytes_full_context": 2621440,
+  "KV_int16_bytes_full_context": 5242880,
+  "tile_time_ratio": {
+    "1": 1.0,
+    "2": 1.572538860103627,
+    "4": 2.7176165803108807,
+    "8": 5.007772020725389
+  },
+  "tile_cost_per_committed_B8_K4_J0_relative_AR": 2.5038860103626943,
+  "full_90M_raw_weight_bytes": {
+    "INT4": 45000000.0,
+    "Q6": 67500000.0
+  },
+  "checks": {
+    "B8_K4_J0_g2": true,
+    "B8_K4_J1_g1_6": true,
+    "B16_K4_J1_g3_2": true,
+    "spec_M4_p0_8": true,
+    "spec_p0_guarantees_one": true,
+    "spec_p1_commits_M": true,
+    "int8_cache_2_5MiB": true,
+    "rank_head_MAC": true,
+    "structural_MAC": true,
+    "B16_scores_fill_DMEM_alone": true,
+    "monotonic_spec": true,
+    "MoE_uniform_E8_top1_B8_union": true
+  }
+}

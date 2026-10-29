@@ -1,0 +1,32 @@
+{
+  "issue": "SCO-143",
+  "classification": "ANALYTIC / UNCLEAN",
+  "result": "passed",
+  "report_check_count": 9,
+  "arithmetic_check_count": 12,
+  "checks": {
+    "all_22_primary_arxiv_lineages_linked": true,
+    "labels_and_unclean": true,
+    "explicit_non_results_and_lockbox": true,
+    "admission_cutoff_and_cap": true,
+    "cache_pass_and_MoE_union": true,
+    "cost_rows_match": true,
+    "numeric_rows_match": true,
+    "arithmetic_assertions_passed": true,
+    "no_internal_web_ref_tokens": true
+  },
+  "commands": [
+    "/opt/homebrew/bin/python3 research/sco143/cost_model.py",
+    "/opt/homebrew/bin/python3 research/sco143/verify_report.py",
+    "/opt/homebrew/bin/git diff --cached --check -- research/sco143"
+  ],
+  "not_run": [
+    "GPU/model inference",
+    "teacher scoring",
+    "training/distillation",
+    "EMU",
+    "PHYS",
+    "N64 end-to-end timing"
+  ],
+  "scope": "Artifact and arithmetic verification, not empirical validation of model assumptions"
+}
