@@ -183,6 +183,30 @@ def validate_projection(projection: np.ndarray, meta: dict, *,
             "unmapped_rows": unmapped_rows, "projection_sha256": content_sha}
 
 
+def rebuild_expected_p1_mapping(teacher_path: Path, target_path: Path, *,
+                                teacher_eos_id: int, target_eos_id: int
+                                ) -> tuple[np.ndarray, dict]:
+    """Rebuild the pinned P1 policy from tokenizer bytes with the production builder."""
+    try:
+        from .teacher_p1_map import build_p1
+    except ImportError:  # Direct script execution puts this directory on sys.path.
+        from teacher_p1_map import build_p1
+    return build_p1(target_path, teacher_path, EXPECTED_TEACHER_LOGITS_DIM,
+                    {int(teacher_eos_id): int(target_eos_id)},
+                    policy="shared-specials-v1")
+
+
+def validate_rebuilt_p1_mapping(projection: np.ndarray, meta: dict, *,
+                                expected_projection: np.ndarray,
+                                expected_meta: dict) -> None:
+    """Bind every projection row and builder-defined policy field to a fresh rebuild."""
+    if not np.array_equal(projection, expected_projection):
+        raise ValueError("projection mapping differs from the full P1 map rebuilt from pinned tokenizer bytes")
+    for key, expected_value in expected_meta.items():
+        if key not in meta or meta[key] != expected_value:
+            raise ValueError(f"projection P1 policy metadata field {key!r} differs from rebuilt tokenizer mapping")
+
+
 def _read_fixture(path: Path) -> list[str]:
     texts: list[str] = []
     for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -239,6 +263,12 @@ def prove(source_path: Path, teacher_path: Path, target_path: Path,
             teacher_eos = teacher.token_to_id("<|endoftext|>")
         if source_eos is None or target_eos is None or teacher_eos is None:
             raise ValueError("source, teacher and target tokenizers must define their pinned document EOS")
+        expected_projection, expected_meta = rebuild_expected_p1_mapping(
+            teacher_path, target_path, teacher_eos_id=int(teacher_eos),
+            target_eos_id=int(target_eos))
+        validate_rebuilt_p1_mapping(projection, map_meta,
+                                    expected_projection=expected_projection,
+                                    expected_meta=expected_meta)
         validate_eos_binding(int(teacher_eos), int(target_eos), map_meta)
         added_check = validate_added_token_exclusions(
             projection, map_meta, teacher_tokenizer=teacher,
@@ -262,7 +292,9 @@ def prove(source_path: Path, teacher_path: Path, target_path: Path,
             "source_target_vocab_size": 16384,
             "teacher_logits_rows_validated": len(projection),
             "teacher_tokenizer_vocab_size": teacher.get_vocab_size(with_added_tokens=True),
-            "projection": {**map_check, "metadata_path": projection_meta_path.name,
+            "projection": {**map_check, "mapping_rebuilt_from_pinned_tokenizers": True,
+                           "policy": expected_meta["policy"],
+                           "metadata_path": projection_meta_path.name,
                            "array_path": projection_path.name,
                            "metadata_sha256": sha256_file(projection_meta_path),
                            "array_file_sha256": sha256_file(projection_path)},

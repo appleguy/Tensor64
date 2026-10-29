@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
+import json
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -131,8 +134,9 @@ def test_added_token_metadata_tampering_fails_closed(field, value, match):
 
 
 def test_p1_map_imports_without_torch_installed_or_shimmed():
-    root = __import__("pathlib").Path(__file__).resolve().parents[3]
+    root = Path(__file__).resolve().parents[3]
     script = ("import builtins, sys\n"
+              "import importlib\n"
               "original = builtins.__import__\n"
               "def guarded(name, *args, **kwargs):\n"
               "    if name == 'torch' or name.startswith('torch.'):\n"
@@ -140,8 +144,82 @@ def test_p1_map_imports_without_torch_installed_or_shimmed():
               "    return original(name, *args, **kwargs)\n"
               "builtins.__import__ = guarded\n"
               "sys.path.insert(0, %r)\n"
-              "import teacher_p1_map\n") % str(root / "experiments/teacher_transfer_v1")
+              "import teacher_p1_map\n"
+              "importlib.import_module('experiments.teacher_transfer_v1.lightning_target_compat_proof_v1')\n"
+              "assert not any(name == 'torch' or name.startswith('torch.') for name in sys.modules)\n") % str(root / "experiments/teacher_transfer_v1")
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)
+
+
+def _production_pair_paths():
+    private = Path("/Volumes/NVM/Tensor64-Private/working/training_panel")
+    review = Path("/Volumes/NVM/AI_Agent_Runtime/tmp/sco65-review-2u0b2x_v")
+    paths = {
+        "source": private / "distillation_tokenizer_20261022/teacher_landscape_20261023/tokenizer_design_v1/t64_qwen_mix_16384.tokenizer.json",
+        "teacher": private / "distillation_tokenizer_20261022/teacher_landscape_20261023/downloads/nemotron-3.5-lightning-30B-A3B-Base/tokenizer.json",
+        "target": private / "lightning16k_tokenizer_stage1_v1/train_only_clean_04/global_mass.tokenizer.json",
+        "projection": Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-sco59-globalmass-proof-20261029/p1-map/lightning_to_globalmass_clean04.P1_projection.npy"),
+        "meta": Path("/Volumes/NVM/AI_Agent_Runtime/tmp/t64-sco59-globalmass-proof-20261029/p1-map/lightning_to_globalmass_clean04.P1_meta.json"),
+        "fixture": review / "synthetic.jsonl",
+    }
+    missing = [str(path) for path in paths.values() if not path.is_file()]
+    if missing:
+        pytest.skip("pinned production tokenizer/P1 evidence is unavailable: " + ", ".join(missing))
+    return paths
+
+
+def _write_rehashed_pair(root: Path, name: str, projection: np.ndarray, meta: dict):
+    array_path = root / f"{name}.P1_projection.npy"
+    meta_path = root / f"{name}.P1_meta.json"
+    buffer = io.BytesIO()
+    np.save(buffer, projection, allow_pickle=False)
+    forged_meta = dict(meta)
+    forged_meta["projection_sha256"] = hashlib.sha256(buffer.getvalue()).hexdigest()
+    array_path.write_bytes(buffer.getvalue())
+    meta_path.write_text(json.dumps(forged_meta, sort_keys=True), encoding="utf-8")
+    return array_path, meta_path
+
+
+def test_proof_accepts_original_production_pair_and_rejects_rehashed_forgery_and_swap(tmp_path):
+    tokenizers = pytest.importorskip("tokenizers", reason="actual HF tokenizers dependency unavailable")
+    paths = _production_pair_paths()
+    projection = np.load(paths["projection"], allow_pickle=False)
+    meta = json.loads(paths["meta"].read_text(encoding="utf-8"))
+    assert hashlib.sha256(paths["projection"].read_bytes()).hexdigest() == (
+        "b9df9a9f9af13db3e1a1f2092fc90286b0976bad05aae0fe7c29d3747bf7342e")
+
+    valid = proof.prove(paths["source"], paths["teacher"], paths["target"],
+                        paths["projection"], paths["meta"], paths["fixture"],
+                        "synthetic", tmp_path / "proof-valid")
+    assert valid["projection"]["mapping_rebuilt_from_pinned_tokenizers"] is True
+    assert valid["projection"]["projection_sha256"] == meta["projection_sha256"]
+    assert valid["eos_binding"]["added_token_policy_verified"]["eos_teacher_id"] == 2
+    assert valid["eos_binding"]["added_token_policy_verified"]["eos_target_id"] == 0
+    assert valid["eos_binding"]["added_token_policy_verified"]["teacher_added_excluded"] == 999
+
+    forged = projection.copy()
+    assert int(forged[1000]) == 2  # Ordinary row from the reviewed production array.
+    forged[1000] = 3
+    assert np.count_nonzero(forged >= 0) == np.count_nonzero(projection >= 0)
+    forged_array, forged_meta = _write_rehashed_pair(tmp_path, "forged", forged, meta)
+    with pytest.raises(ValueError, match="full P1 map rebuilt from pinned tokenizer bytes"):
+        proof.prove(paths["source"], paths["teacher"], paths["target"],
+                    forged_array, forged_meta, paths["fixture"], "synthetic",
+                    tmp_path / "proof-forged")
+
+    teacher = tokenizers.Tokenizer.from_file(str(paths["teacher"]))
+    added_ids = {int(token_id) for token_id in teacher.get_added_tokens_decoder()}
+    ordinary = [int(row) for row in np.flatnonzero((projection >= 0))
+                if int(row) not in added_ids]
+    left = ordinary[0]
+    right = next(row for row in ordinary[1:] if projection[row] != projection[left])
+    swapped = projection.copy()
+    swapped[left], swapped[right] = projection[right], projection[left]
+    assert np.array_equal(np.sort(swapped), np.sort(projection))
+    swapped_array, swapped_meta = _write_rehashed_pair(tmp_path, "swapped", swapped, meta)
+    with pytest.raises(ValueError, match="full P1 map rebuilt from pinned tokenizer bytes"):
+        proof.prove(paths["source"], paths["teacher"], paths["target"],
+                    swapped_array, swapped_meta, paths["fixture"], "synthetic",
+                    tmp_path / "proof-swapped")
 
 
 @pytest.mark.parametrize("mutation,match", [
