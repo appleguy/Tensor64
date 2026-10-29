@@ -23,6 +23,7 @@ python3 -m unittest -v test_replay.py
 ./packet_verify generated/packed15.packet generated/packed15.sectors
 python3 service_replay.py
 python3 -m unittest -v test_playback.py
+python3 make_artifact_manifest.py
 ```
 
 The last test compiles the playback ROM C source against file-backed HOST stubs
@@ -75,8 +76,10 @@ backpressure to the trace producer; future descriptors are not stored in RDRAM.
   intervals, including the original leading unmatched SD completion.
 - `generated/tail_domain_metadata.json`: tail-probe summaries only. Histograms
   and top samples cannot be converted into an ordered request trace.
-- `generated/rom_manifest.json`, `rom_build/*/*.z64`: four native HOST builds;
-  ELF/source/toolchain/fixture pins, no PHYS/EMU execution or admission.
+- `generated/source_manifest.json`, `generated/artifact_manifest.json`,
+  `generated/rom_manifest.json`, `rom_build/*/*.z64`: source and output hashes,
+  plus four native HOST builds with ELF/toolchain/fixture pins; no PHYS/EMU
+  execution or admission.
 - `verify_capture.py`: strict future playback parser; checks framing, exact read
   order, row CRCs, deadlines and exposed service. PHYS provenance is separate.
 
