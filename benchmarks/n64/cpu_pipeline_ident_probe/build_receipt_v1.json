@@ -1,0 +1,859 @@
+{
+  "audit": {
+    "data_address": 2148261888,
+    "elf_sha256": "65abc4c78f51bd616281f914e1dd7a22029c1aeb40cb11b1a8c24ac24d8cfbdc",
+    "kernels": {
+      "k_alu_chain_16_case": {
+        "address": 2147570688,
+        "bytes": 292,
+        "independent_encoding_match": true,
+        "sha256": "dc15a2d8bfe8f4ae6fb842c877de707b21ee3ce7634559eec19be734a4affb78"
+      },
+      "k_alu_chain_16_null": {
+        "address": 2147566592,
+        "bytes": 292,
+        "independent_encoding_match": true,
+        "sha256": "1c0392fcf1a2221e80a72e76b575b826edcd35dcfea7e75730c0ff706bda67ee"
+      },
+      "k_alu_chain_64_case": {
+        "address": 2147578880,
+        "bytes": 1060,
+        "independent_encoding_match": true,
+        "sha256": "a8ee299162384a60c13f49d4fdb3fe8e9d8c3219ba19b2d1c96f54ffb1329112"
+      },
+      "k_alu_chain_64_null": {
+        "address": 2147574784,
+        "bytes": 1060,
+        "independent_encoding_match": true,
+        "sha256": "219850cd99ad3f6dfae22d24513025498e79054c00ef61d22b0d431a61aabcf0"
+      },
+      "k_alu_independent_16_case": {
+        "address": 2147587072,
+        "bytes": 292,
+        "independent_encoding_match": true,
+        "sha256": "23be1ec78e5c58de30c6c85a3ee1cec8f07292c205bcad81c61f9f472c6b23a5"
+      },
+      "k_alu_independent_16_null": {
+        "address": 2147582976,
+        "bytes": 292,
+        "independent_encoding_match": true,
+        "sha256": "1c0392fcf1a2221e80a72e76b575b826edcd35dcfea7e75730c0ff706bda67ee"
+      },
+      "k_alu_independent_64_case": {
+        "address": 2147595264,
+        "bytes": 1060,
+        "independent_encoding_match": true,
+        "sha256": "f418b5041308f73d11f9a0c5e74bf68da4e1e74c94b1387f21839dec5160e4c9"
+      },
+      "k_alu_independent_64_null": {
+        "address": 2147591168,
+        "bytes": 1060,
+        "independent_encoding_match": true,
+        "sha256": "219850cd99ad3f6dfae22d24513025498e79054c00ef61d22b0d431a61aabcf0"
+      },
+      "k_branch_not_taken_empty_16_case": {
+        "address": 2147914752,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "a4a2a7fc539527c447f27259701178cfbe57623da776863dd5ed9de4a74898de"
+      },
+      "k_branch_not_taken_empty_16_null": {
+        "address": 2147910656,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_branch_not_taken_empty_64_case": {
+        "address": 2147922944,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "34b67bf3fa6ed9f223df14b9835a60ee54821dea83c9dd714dfca38404c71518"
+      },
+      "k_branch_not_taken_empty_64_null": {
+        "address": 2147918848,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_branch_not_taken_filled_16_case": {
+        "address": 2147898368,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "4ae5c9e45a2a21af08f46bedf79df7ebace1520ba55a48d496a650da27df5cb8"
+      },
+      "k_branch_not_taken_filled_16_null": {
+        "address": 2147894272,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "80c7a607d8fa0cc883269318ab2663cced6e50d9fbbcf968768535da7e736aa6"
+      },
+      "k_branch_not_taken_filled_64_case": {
+        "address": 2147906560,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "60f0e04552832831cdf092e09c3fc1afd9ff1bee145cf1a454ebaa2d5fe20245"
+      },
+      "k_branch_not_taken_filled_64_null": {
+        "address": 2147902464,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "13a57e2f39fff9e791f1517446144b1e48af0389e96b5428d1c510e32fcd39e5"
+      },
+      "k_branch_taken_empty_16_case": {
+        "address": 2147881984,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "b4adcde98dd166703798d04267f2c2343a69d9e9443235d868dfcfb9774b513c"
+      },
+      "k_branch_taken_empty_16_null": {
+        "address": 2147877888,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "b99056e2da01e3ade965ec826f4918bb8299353575caf983f5e4c2779ceced77"
+      },
+      "k_branch_taken_empty_64_case": {
+        "address": 2147890176,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "fc12bd632b6a6b17913626094c0807e5d3114f95cd80dbe9d2c69f49f3bf07d9"
+      },
+      "k_branch_taken_empty_64_null": {
+        "address": 2147886080,
+        "bytes": 800,
+        "independent_encoding_match": true,
+        "sha256": "aa794c6287352549e445778282b2ba016db26da97fc873d10b054474fe15b0b6"
+      },
+      "k_branch_taken_filled_16_case": {
+        "address": 2147865600,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "c31977e6750d75faea7beea8659b4ff148894665ff0de7aca37344fbd4d0e79b"
+      },
+      "k_branch_taken_filled_16_null": {
+        "address": 2147861504,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "edfa42829312d94e5e4efab567b816d3ba9d8490ce9535b53a43ee6c64bebf75"
+      },
+      "k_branch_taken_filled_64_case": {
+        "address": 2147873792,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "d401ca976988ffd616a92815bf274231258a4642d42628270ee1a133a625b79a"
+      },
+      "k_branch_taken_filled_64_null": {
+        "address": 2147869696,
+        "bytes": 800,
+        "independent_encoding_match": true,
+        "sha256": "66bcb6c69314f14cddc216c2c0adbc7c67710ca852887c703721744f7726b061"
+      },
+      "k_dcache_hit_16_case": {
+        "address": 2147963904,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "ce5f05df4f14a96d3708e359e753ab31cc16b182a6181f8d14dd2b15f8496035"
+      },
+      "k_dcache_hit_16_null": {
+        "address": 2147959808,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_dcache_hit_64_case": {
+        "address": 2147972096,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "5846241a394bdf123b784514e28144458f77297e2fb0c0ed4389478247212209"
+      },
+      "k_dcache_hit_64_null": {
+        "address": 2147968000,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_dcache_miss_16_case": {
+        "address": 2147980288,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "ce5f05df4f14a96d3708e359e753ab31cc16b182a6181f8d14dd2b15f8496035"
+      },
+      "k_dcache_miss_16_null": {
+        "address": 2147976192,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_dcache_miss_64_case": {
+        "address": 2147988480,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "5846241a394bdf123b784514e28144458f77297e2fb0c0ed4389478247212209"
+      },
+      "k_dcache_miss_64_null": {
+        "address": 2147984384,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_ddiv_hi_early_1_case": {
+        "address": 2147832832,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "90d5fb1241e5ebc0feff1b999286b6db5a3753c9546553dfe956835cbe1aaed1"
+      },
+      "k_ddiv_hi_early_1_null": {
+        "address": 2147828736,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_ddiv_hi_early_8_case": {
+        "address": 2147841024,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "f71fde34d568f51a853fa849a24cf68585af55a05ae26bc4fe0ff4dfe27a5edc"
+      },
+      "k_ddiv_hi_early_8_null": {
+        "address": 2147836928,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_ddiv_hi_late_1_case": {
+        "address": 2147849216,
+        "bytes": 312,
+        "independent_encoding_match": true,
+        "sha256": "841bf5d1c1dd0e7d1e33f2bc741769af82229b57664e670cc6462da9a483eefe"
+      },
+      "k_ddiv_hi_late_1_null": {
+        "address": 2147845120,
+        "bytes": 312,
+        "independent_encoding_match": true,
+        "sha256": "1ed9000e96db6cf792bb3f72a906c6f7450f133cb2230073d5c7f7fe17e73c22"
+      },
+      "k_ddiv_hi_late_8_case": {
+        "address": 2147857408,
+        "bytes": 2272,
+        "independent_encoding_match": true,
+        "sha256": "5a603e22a9d5de926c38574550dba814430934f101fab7cfc27828285a3bd25c"
+      },
+      "k_ddiv_hi_late_8_null": {
+        "address": 2147853312,
+        "bytes": 2272,
+        "independent_encoding_match": true,
+        "sha256": "98d3f7f2c22c0bb43629fdf92ba5f770336be02b309eaee1de8c0c33af01d7f2"
+      },
+      "k_ddiv_lo_early_1_case": {
+        "address": 2147800064,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "5e5b7079ae71d98474349232b45c3a55e327a9012262d7270daaa03edac0677b"
+      },
+      "k_ddiv_lo_early_1_null": {
+        "address": 2147795968,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_ddiv_lo_early_8_case": {
+        "address": 2147808256,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "33777f5f434302316b52ef8eb8caaec5dbaf0cbd41dcc9b7630f1a40af7c81a1"
+      },
+      "k_ddiv_lo_early_8_null": {
+        "address": 2147804160,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_ddiv_lo_late_1_case": {
+        "address": 2147816448,
+        "bytes": 312,
+        "independent_encoding_match": true,
+        "sha256": "607c49cf2033e894a9aeb3f06fea91acb0e60cc4763b4efbe632ded21059168b"
+      },
+      "k_ddiv_lo_late_1_null": {
+        "address": 2147812352,
+        "bytes": 312,
+        "independent_encoding_match": true,
+        "sha256": "1ed9000e96db6cf792bb3f72a906c6f7450f133cb2230073d5c7f7fe17e73c22"
+      },
+      "k_ddiv_lo_late_8_case": {
+        "address": 2147824640,
+        "bytes": 2272,
+        "independent_encoding_match": true,
+        "sha256": "e8cda86dabd96a8aae738166df0f301231414aee27c696a2a90ee83c6be71290"
+      },
+      "k_ddiv_lo_late_8_null": {
+        "address": 2147820544,
+        "bytes": 2272,
+        "independent_encoding_match": true,
+        "sha256": "98d3f7f2c22c0bb43629fdf92ba5f770336be02b309eaee1de8c0c33af01d7f2"
+      },
+      "k_div_hi_early_1_case": {
+        "address": 2147767296,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "1ca6da313cf4075f23f3b83d7087c71959d6f330608859f2e07c6a34a69c6865"
+      },
+      "k_div_hi_early_1_null": {
+        "address": 2147763200,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_div_hi_early_8_case": {
+        "address": 2147775488,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "073ed2a1abad2ba5dad429b56ba671472798c547af335d5778e74c6b91c3009a"
+      },
+      "k_div_hi_early_8_null": {
+        "address": 2147771392,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_div_hi_late_1_case": {
+        "address": 2147783680,
+        "bytes": 184,
+        "independent_encoding_match": true,
+        "sha256": "9fe310408af2be495006e3ba5a057722b2e3be25820039c7441c27c2652fac43"
+      },
+      "k_div_hi_late_1_null": {
+        "address": 2147779584,
+        "bytes": 184,
+        "independent_encoding_match": true,
+        "sha256": "c89a9f5889e245f87bb8d7d3cb67d5bf345ed32ff9f469702c6c8a5f81a68615"
+      },
+      "k_div_hi_late_8_case": {
+        "address": 2147791872,
+        "bytes": 1248,
+        "independent_encoding_match": true,
+        "sha256": "60cb3aaaaaaf1f4a088e8ac17a019224739195af67237c0c666bcbb1ef522651"
+      },
+      "k_div_hi_late_8_null": {
+        "address": 2147787776,
+        "bytes": 1248,
+        "independent_encoding_match": true,
+        "sha256": "59d124454762de108b3448d7b9ef0b8e393c013a3266ce051000b4968b5d2c74"
+      },
+      "k_div_lo_early_1_case": {
+        "address": 2147734528,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "74cc3e8dd8373bab085a40b38c674f78c2a029d8ca2a5e787bd093e4acac234b"
+      },
+      "k_div_lo_early_1_null": {
+        "address": 2147730432,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_div_lo_early_8_case": {
+        "address": 2147742720,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "114b69bbd6eeea3197acc58ab96f141d6e889a7d0455105de14fc612bed48a6d"
+      },
+      "k_div_lo_early_8_null": {
+        "address": 2147738624,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_div_lo_late_1_case": {
+        "address": 2147750912,
+        "bytes": 184,
+        "independent_encoding_match": true,
+        "sha256": "63c17084efe9f717696b4e2db8db893119e68cf406ab147d5d6cc60d7a3e9a63"
+      },
+      "k_div_lo_late_1_null": {
+        "address": 2147746816,
+        "bytes": 184,
+        "independent_encoding_match": true,
+        "sha256": "c89a9f5889e245f87bb8d7d3cb67d5bf345ed32ff9f469702c6c8a5f81a68615"
+      },
+      "k_div_lo_late_8_case": {
+        "address": 2147759104,
+        "bytes": 1248,
+        "independent_encoding_match": true,
+        "sha256": "616ec51e70d15b0c980b1b49100c139e836bcf4d35102d2c62515f535d77e6e3"
+      },
+      "k_div_lo_late_8_null": {
+        "address": 2147755008,
+        "bytes": 1248,
+        "independent_encoding_match": true,
+        "sha256": "59d124454762de108b3448d7b9ef0b8e393c013a3266ce051000b4968b5d2c74"
+      },
+      "k_dmult_hi_early_1_case": {
+        "address": 2147701760,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "163dac1332e27bc3e945cd941709ceaddcec7bc282e1c28d23f98ef4677f0521"
+      },
+      "k_dmult_hi_early_1_null": {
+        "address": 2147697664,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_dmult_hi_early_8_case": {
+        "address": 2147709952,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "4e1f7aefd1f34e7a7002ec71efc334e1a6647c19faacb91e07fb53e4a3c232dd"
+      },
+      "k_dmult_hi_early_8_null": {
+        "address": 2147705856,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_dmult_hi_late_1_case": {
+        "address": 2147718144,
+        "bytes": 68,
+        "independent_encoding_match": true,
+        "sha256": "d2ccefe902e10f6d6e32b5334d012a9355435197157f0b99dd369a8f1b43025b"
+      },
+      "k_dmult_hi_late_1_null": {
+        "address": 2147714048,
+        "bytes": 68,
+        "independent_encoding_match": true,
+        "sha256": "c858efe6eb1876849f41adf267f9e4de52d8a6889652c6d5800ed560331f0f7f"
+      },
+      "k_dmult_hi_late_8_case": {
+        "address": 2147726336,
+        "bytes": 320,
+        "independent_encoding_match": true,
+        "sha256": "dd5bb89272ed27f5959b1b72cd778e09ecc3d7157919cf57431bc30f3000a916"
+      },
+      "k_dmult_hi_late_8_null": {
+        "address": 2147722240,
+        "bytes": 320,
+        "independent_encoding_match": true,
+        "sha256": "641d0201fec5c91d1d7b85232727b5c5be490e7b09497ffc3e05c58f3445c814"
+      },
+      "k_dmult_lo_early_1_case": {
+        "address": 2147668992,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "0f2cb804adb07ae3f6fe6465066ef223a99cd74374d00e11db80709958fdb24c"
+      },
+      "k_dmult_lo_early_1_null": {
+        "address": 2147664896,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_dmult_lo_early_8_case": {
+        "address": 2147677184,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "d8cd1e1e863d248b9c3bda382eb1563a143ab7a1ebdfbb7f94ad99a20dff4948"
+      },
+      "k_dmult_lo_early_8_null": {
+        "address": 2147673088,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_dmult_lo_late_1_case": {
+        "address": 2147685376,
+        "bytes": 68,
+        "independent_encoding_match": true,
+        "sha256": "087096086878969f8accbdd237956cd5be3c0d88841ead2b2dd3da639663e8f4"
+      },
+      "k_dmult_lo_late_1_null": {
+        "address": 2147681280,
+        "bytes": 68,
+        "independent_encoding_match": true,
+        "sha256": "c858efe6eb1876849f41adf267f9e4de52d8a6889652c6d5800ed560331f0f7f"
+      },
+      "k_dmult_lo_late_8_case": {
+        "address": 2147693568,
+        "bytes": 320,
+        "independent_encoding_match": true,
+        "sha256": "4fb66eb4fe2cd073112da3037185081f8a5899e30b8fafa4b8b15dcdc0a41c6b"
+      },
+      "k_dmult_lo_late_8_null": {
+        "address": 2147689472,
+        "bytes": 320,
+        "independent_encoding_match": true,
+        "sha256": "641d0201fec5c91d1d7b85232727b5c5be490e7b09497ffc3e05c58f3445c814"
+      },
+      "k_icache_cold_16_case": {
+        "address": 2147947520,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_icache_cold_16_null": {
+        "address": 2147943424,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_icache_cold_64_case": {
+        "address": 2147955712,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_icache_cold_64_null": {
+        "address": 2147951616,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_icache_hit_16_case": {
+        "address": 2147931136,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_icache_hit_16_null": {
+        "address": 2147927040,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_icache_hit_64_case": {
+        "address": 2147939328,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_icache_hit_64_null": {
+        "address": 2147935232,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_load_use_d0_16_case": {
+        "address": 2147521536,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "b16b8cf0c1e83122380a3cce7162278119d23772a90eb68a6432cef47e385d5d"
+      },
+      "k_load_use_d0_16_null": {
+        "address": 2147517440,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "a22a70093b3faeabe71ae874f90f51d34a98e7e55c69b6a06e875217c66d24f7"
+      },
+      "k_load_use_d0_64_case": {
+        "address": 2147529728,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "f3996d51fc63360280b009d31a7099900aa8e296b661fd91c87dda16f60533d7"
+      },
+      "k_load_use_d0_64_null": {
+        "address": 2147525632,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "1413db3620e1b74d1b1faf7cb1659bdd70e7e16413c19ecf456f4c5d6ea7c2cc"
+      },
+      "k_load_use_d1_16_case": {
+        "address": 2147537920,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "ca9d0dfaaa404b2b14335b6a5fbfb68db189c103b7b2661df448c2bfbd10ae67"
+      },
+      "k_load_use_d1_16_null": {
+        "address": 2147533824,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "a4fc545668454f7958b66ea57b4e81f2c73857a42db1147d8021ce93e7ada7df"
+      },
+      "k_load_use_d1_64_case": {
+        "address": 2147546112,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "a4fc910003cc3665bb60182ee10113f5bde873a8707c6c6270247f52c4f95244"
+      },
+      "k_load_use_d1_64_null": {
+        "address": 2147542016,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "3ab841ba41fbe785c48f9b1da65ee13bc336c0a5ac073f9badc0b335eca29082"
+      },
+      "k_load_use_d2_16_case": {
+        "address": 2147554304,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "11b7cb13441d831ec7a27006557913959fbc5824adafaae55e798910f96d269b"
+      },
+      "k_load_use_d2_16_null": {
+        "address": 2147550208,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "0e074210c53ec2efbf4a4a407625da9a18d80eab3c553289f66bdd9cbe864fb6"
+      },
+      "k_load_use_d2_64_case": {
+        "address": 2147562496,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "b886a09ab574e1a3aac75af6e967be448dd8a3285f43b0324694ec19717db106"
+      },
+      "k_load_use_d2_64_null": {
+        "address": 2147558400,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "3e03897f72cabca76a06a8c0fad9814ce3425f92cc8855f7003cf7112421d449"
+      },
+      "k_mult_hi_early_1_case": {
+        "address": 2147636224,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "fb76ff9ebd69d640d546fda0b6e20e1710a15cce0009a8bb5ba04a66802cddbc"
+      },
+      "k_mult_hi_early_1_null": {
+        "address": 2147632128,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_mult_hi_early_8_case": {
+        "address": 2147644416,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "90e4301169061bee8d6ecdfed19f1f84e6b6e1b6562b573230bc6c528ded39eb"
+      },
+      "k_mult_hi_early_8_null": {
+        "address": 2147640320,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_mult_hi_late_1_case": {
+        "address": 2147652608,
+        "bytes": 56,
+        "independent_encoding_match": true,
+        "sha256": "fb9dedd6c969a9f9030338e1a95df137a587805ce5f5f3b6de3816af53e36661"
+      },
+      "k_mult_hi_late_1_null": {
+        "address": 2147648512,
+        "bytes": 56,
+        "independent_encoding_match": true,
+        "sha256": "995e02e770cee228f2a2f0442f5179c5b85ea530866957f822cf42b1fe3ceaf4"
+      },
+      "k_mult_hi_late_8_case": {
+        "address": 2147660800,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "a21b030452e591d9045653f716d4b6087cf338b9d565dace54f061613daf90e1"
+      },
+      "k_mult_hi_late_8_null": {
+        "address": 2147656704,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "5d19e70a84129af4f743d9d2362b467b06228e73ad55230538499e52808d1964"
+      },
+      "k_mult_lo_early_1_case": {
+        "address": 2147603456,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "bb77ec212fd091ec62e0b722009fdc4901ffa0bd1a1a526a030bfb0164f7fa65"
+      },
+      "k_mult_lo_early_1_null": {
+        "address": 2147599360,
+        "bytes": 40,
+        "independent_encoding_match": true,
+        "sha256": "41b8375b1ae11c6112e63f34869e42d0b567821a45f601768dd8cd8e694d6672"
+      },
+      "k_mult_lo_early_8_case": {
+        "address": 2147611648,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "00575992cbcb1f1190b44c4bad9acf8e2f9b3dff6628b128a71204dea46a23f2"
+      },
+      "k_mult_lo_early_8_null": {
+        "address": 2147607552,
+        "bytes": 96,
+        "independent_encoding_match": true,
+        "sha256": "22f1b7f99808ac035fc1e88956822a39ccd0625f97445e77bca7af67a27f05c7"
+      },
+      "k_mult_lo_late_1_case": {
+        "address": 2147619840,
+        "bytes": 56,
+        "independent_encoding_match": true,
+        "sha256": "3860402cb0cc926cdd441ec3e6c3cc62f1b3ebf04bc67eb1cf75d480b48a3d18"
+      },
+      "k_mult_lo_late_1_null": {
+        "address": 2147615744,
+        "bytes": 56,
+        "independent_encoding_match": true,
+        "sha256": "995e02e770cee228f2a2f0442f5179c5b85ea530866957f822cf42b1fe3ceaf4"
+      },
+      "k_mult_lo_late_8_case": {
+        "address": 2147628032,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "6860393631021c2f06954b2e6fc332043603b1ab6eefbd37008a79c822c5446b"
+      },
+      "k_mult_lo_late_8_null": {
+        "address": 2147623936,
+        "bytes": 224,
+        "independent_encoding_match": true,
+        "sha256": "5d19e70a84129af4f743d9d2362b467b06228e73ad55230538499e52808d1964"
+      },
+      "k_storeload_other_cached_16_case": {
+        "address": 2148029440,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "1c5741128da99b2e44dfb8116a01e55c08a7b9da9913ec6463815ac9eca04e42"
+      },
+      "k_storeload_other_cached_16_null": {
+        "address": 2148025344,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_storeload_other_cached_64_case": {
+        "address": 2148037632,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "c6aff16555544643255c80722f35f63d7e902c93625ffbb8fcdc2895ef6c8bce"
+      },
+      "k_storeload_other_cached_64_null": {
+        "address": 2148033536,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_storeload_other_uncached_16_case": {
+        "address": 2148045824,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "1c5741128da99b2e44dfb8116a01e55c08a7b9da9913ec6463815ac9eca04e42"
+      },
+      "k_storeload_other_uncached_16_null": {
+        "address": 2148041728,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_storeload_other_uncached_64_case": {
+        "address": 2148054016,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "c6aff16555544643255c80722f35f63d7e902c93625ffbb8fcdc2895ef6c8bce"
+      },
+      "k_storeload_other_uncached_64_null": {
+        "address": 2148049920,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_storeload_same_cached_16_case": {
+        "address": 2147996672,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "d0ed3296d7575e5a7b4fab7456daf2fceb413154b806af6fb530a8ad9a9d0dc7"
+      },
+      "k_storeload_same_cached_16_null": {
+        "address": 2147992576,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_storeload_same_cached_64_case": {
+        "address": 2148004864,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "8436892569c4d6b0aa1d1596ff1f5920bf105ab8d3fadf121335124bda974775"
+      },
+      "k_storeload_same_cached_64_null": {
+        "address": 2148000768,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      },
+      "k_storeload_same_uncached_16_case": {
+        "address": 2148013056,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "d0ed3296d7575e5a7b4fab7456daf2fceb413154b806af6fb530a8ad9a9d0dc7"
+      },
+      "k_storeload_same_uncached_16_null": {
+        "address": 2148008960,
+        "bytes": 288,
+        "independent_encoding_match": true,
+        "sha256": "34412e78eb496f230db6ff19039636d98b30ae62c5816c2b10026c06102a3396"
+      },
+      "k_storeload_same_uncached_64_case": {
+        "address": 2148021248,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "8436892569c4d6b0aa1d1596ff1f5920bf105ab8d3fadf121335124bda974775"
+      },
+      "k_storeload_same_uncached_64_null": {
+        "address": 2148017152,
+        "bytes": 1056,
+        "independent_encoding_match": true,
+        "sha256": "45f333152e224bbc532f90adb7fec128f7a7e211da90d120d030f2736c10476f"
+      }
+    },
+    "rom_sha256": "5b68b12f51c3bfb1a66a5168c3c50a6dad697107af1c977eef4bcae7e396f006",
+    "text_sha256": "d60969fad4e7214699e230c3824d5d46f073d3b2e9db070da54c82b3371776cc",
+    "text_unique_rom_offset": 7936,
+    "wrapper_end": 2147500268,
+    "wrapper_start": 2147500256
+  },
+  "build_flags": "installed n64.mk: -march=vr4300 -mtune=vr4300 -mabi=o64 -O2; -Werror; .set noreorder/noat/nomacro; ELF compression=0",
+  "build_id": "870efdd7",
+  "build_log_sha256": "68d0bae2c1058853ef6b67ee6ba2d24e30647c4e4a519da787cdd96007c8912a",
+  "case_sha256": "230fed30fddc9d36a8903f8126a59cf7eb97de712e2ff5b941995391741ef5ce",
+  "compiler_version": "mips64-elf-gcc (GCC) 16.2.0",
+  "emulator_run_performed": false,
+  "evidence": "HOST build / UNCLEAN",
+  "independent_review": false,
+  "libdragon_preview": "not set; installed n64.mk bytes pinned",
+  "physical_measurement_performed": false,
+  "physical_upload_performed": false,
+  "prereg_commit": "457275c580f3591c356b9cd2a4b7887a08110148",
+  "prereg_commit_time_unix": 1793279207,
+  "prereg_path": "benchmarks/n64/cpu_pipeline_ident_probe/preregistration_v1.json",
+  "prereg_sha256": "38c234bd95be1ec45f81c7356ed9d7ae9240e8635127b258d9a2f4e37fae122f",
+  "residuals": [
+    "No console/emulator/GPU run; host build does not prove guest completion.",
+    "Count MFC0/read placement and call/return overhead cancel only approximately in paired controls.",
+    "n+4 model fill/drain convention is not an absolute Count-bracket prediction.",
+    "Cache service point40/uncached data80 are uncalibrated priors, not measured constants.",
+    "No CPU prediction is calibrated, no timing acceptance band; unsupported mechanisms stay visible.",
+    "No training, lockbox, clean-data, model-quality, speed or fit claim."
+  ],
+  "rom_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/cpu_pipeline_ident_probe/cpu_pipeline_ident_probe.z64",
+  "rom_sha256": "5b68b12f51c3bfb1a66a5168c3c50a6dad697107af1c977eef4bcae7e396f006",
+  "rom_size": 770048,
+  "schema": "t64_cpu_pipeline_ident_build_v1",
+  "source_commit": "870efdd74a62f46f6c5142f8190e0b568429bfb1",
+  "source_sha256": {
+    "benchmarks/n64/cpu_pipeline_ident_probe/Makefile": "c4161ed148117c54793e5c7fdfbcc12791807c025e6293a6d04cfaf1b3ec5ab9",
+    "benchmarks/n64/cpu_pipeline_ident_probe/README.md": "d76008b534117e2643d4cb0fa7f1a9b96049c5d914f975be820865b42a532360",
+    "benchmarks/n64/cpu_pipeline_ident_probe/freeze_predictions.py": "48bbd3883e1d647e71ccdda0fdbd88311be85d339a07dd2376300a04e85c7a4d",
+    "benchmarks/n64/cpu_pipeline_ident_probe/gen_probe.py": "d0ae75eb4616743495d346a77b000590f96229d3023ae1b2eef7b0db2d87c78b",
+    "benchmarks/n64/cpu_pipeline_ident_probe/main.c": "b4105d594499ec891bbe4faec3496d10a42a0e72d66361b7376b9ec1a71f0f69",
+    "benchmarks/n64/cpu_pipeline_ident_probe/measure.S": "ad3c9286828d40299146650e93fc9e94d360ca371cdf95e250a562cdd0e3ca75",
+    "benchmarks/n64/cpu_pipeline_ident_probe/test_probe.py": "04c56a31358635ae0acfd345f9069ebdb999dedeb0c1878863bedeca6507dde0",
+    "benchmarks/n64/cpu_pipeline_ident_probe/verify_capture.py": "32f1a7346f438041fd29e4adb590a19238e4cd6dc78759d969ea6c07c4b53f51",
+    "benchmarks/n64/cpu_pipeline_ident_probe/write_build_receipt.py": "572800f4e34e0c60b1ec614881939bba4d57ba79685096383a9b4e799a717ed5",
+    "benchmarks/n64/crash_recovery.c": "b3775f00eb1f74e8a14a0920b48d4b295529056f091f4a24ccaa5a69d2157a1f",
+    "benchmarks/n64/crash_recovery.h": "20ad8b757094d39bfca580dd1facfb5b3119fd84a462858499cd3d774e31d3b0",
+    "benchmarks/n64/sc64aux.c": "2de2bffc97f5e667b4061ea8ecb1eeb33cd59dc80924a32d6180f3b0a8b78315",
+    "benchmarks/n64/sc64aux.h": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016"
+  },
+  "toolchain_path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain",
+  "toolchain_sha256": {
+    "bin/mips64-elf-as": "fcc1b1d8082957445b000f2e7debd3b08c36e5094e7aa8e727ce6c8f4cab6434",
+    "bin/mips64-elf-gcc": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c",
+    "bin/mips64-elf-ld": "a2362c75e273888509ac625b849065753feee59a38ec1a3c47a618dfa418f69b",
+    "bin/n64elfcompress": "6e8363731b4a01e2e68d6dcfd5f7f21eb294427b5d0968ee687acecf945294c1",
+    "bin/n64tool": "1c8c53f31a38f18a7d41f8762b865965770bd8c23298a2f27d344733fa0c71e0",
+    "include/n64.mk": "7a3aa19e4d2f4aa145b503bf757d59eadb908c6b984c99a4d729f909cf8b7a43",
+    "mips64-elf/lib/libdragon.a": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b",
+    "mips64-elf/lib/n64.ld": "b37d78f7b752b681d3c6076fba9b508b6c837adea5c8143ca7860869aaaba0aa"
+  }
+}
