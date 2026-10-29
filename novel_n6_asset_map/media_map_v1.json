@@ -1,0 +1,177 @@
+{
+  "schema": "tensor64.sc64_asset_map.v1",
+  "evidence_label": "HOST_SOURCE_ANALYSIS_AND_ANALYTIC_SCENARIOS",
+  "map_status": "CANDIDATE_EXPORT_ABSENT_FAIL_CLOSED",
+  "synthetic_validation_status": "AGGREGATE_EXTENTS_VALIDATED; SAME_TENSOR_LAYOUT_CANNOT_BE_ESTABLISHED_WITHOUT_EXPORT_SECTION_MAP",
+  "units": "bytes; all intervals are half-open [start, end)",
+  "sources": {
+    "sc64_upstream_revision": "a1e7996d2cbece686820a5c785029c68514f17b0",
+    "sc64_corpus_checkout_revision": "8af6dbc02de9ab3c68e36ccf861eee05152daba6",
+    "sc64_memory_map_path": "/Volumes/NVM/n64-research/n64-reference/flashcarts/sc64/source/docs/01_memory_map.md",
+    "sc64_memory_map_sha256": "f1520373c05a7becaf571aff059f0e668a75f9a3e4b8c8c58bac2d0fb8c12e9b",
+    "sc64_pi_rtl_path": "/Volumes/NVM/n64-research/n64-reference/flashcarts/sc64/source/fw/rtl/n64/n64_pi.sv",
+    "sc64_pi_rtl_sha256": "2a6dc471072392c20a53fa34039cad437ba233828320c75aeb9b821a208d615a",
+    "plan_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+    "plan_sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+    "physical_results_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md",
+    "physical_results_sha256": "d938a8f3eaea9116ee7e00d655f66ca1604e7b15f3997dcdd50c7058f8c9ca97",
+    "existing_interval_check_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/x5v6_moe.py",
+    "existing_interval_check_sha256": "1a4d813dccb8df3385d3ec84461625fb00813ffd81bfcc32564df8b566678cd4",
+    "candidate_config_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+    "candidate_config_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "generic_exporter_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_tile_bits_v1.py",
+    "generic_exporter_sha256": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347",
+    "generic_exporter_is_candidate_pinned": false,
+    "sd_calibration_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-17_sd_measured_v1.md",
+    "sd_calibration_sha256": "4ab8611e1cbcbb6767077413aaa78244f8f12f736f6f9fcff38f71b23af5f9d3",
+    "candidate_config_disposition": "DRAFT_ONLY; source semantics show use_engram=false is required when engram_v2 is non-null, so the prior SCO-133 flag-mismatch inference is unsupported; no export map follows from the config",
+    "candidate_model_impl_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+    "candidate_model_impl_sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+    "candidate_model_impl_semantics": "T64CSHybrid constructs EngramV2 for non-null engram_v2 and asserts use_engram is false (lines 408-411); false is the required legacy-engram flag, not evidence that EngramV2 is inactive",
+    "candidate_export_manifest": null,
+    "candidate_elf_or_linker_map": null,
+    "source_note": "SCO-133 captured a generic exporter path and scenario ledger but no exact Lightning candidate export manifest or ELF/linker map. The exporter source exists in the canonical checkout; a candidate-pinned output does not."
+  },
+  "media": {
+    "cart_sdram": {
+      "capacity_bytes": 67108864,
+      "pi_base_address": 268435456,
+      "pi_end_address_exclusive": 335544320,
+      "direct_pi_offset_bits": 26,
+      "direct_read_limit_bytes": 67108864,
+      "bank_switching_supported": false,
+      "bank_registers": [],
+      "write_enable_condition": "ROM_WRITE_ENABLE config; not assumed for candidate assets",
+      "byte_order": "N64 z64 images conventionally store big-endian bytes; tensor payload order remains export-specific and unresolved"
+    },
+    "sc64_flash": {
+      "internal_capacity_bytes": 16777216,
+      "extended_pi_base_address": 335544320,
+      "extended_pi_length_bytes": 14680064,
+      "extended_pi_read_only": true,
+      "candidate_asset_bytes": 0,
+      "candidate_asset_status": "NOT_PROPOSED"
+    },
+    "sc64_blockram": {
+      "capacity_bytes": 8192,
+      "pi_base_address": 536739840,
+      "candidate_use": "proposed_sector_page_cache_fixture_only"
+    },
+    "sd_card": {
+      "backing_capacity_bytes": 536870912,
+      "capacity_label": "512 MiB, not directly PI-addressable",
+      "sector_bytes": 512,
+      "direct_pi_addressable": false,
+      "sd_dma_requires_explicit_fill_and_destination": true,
+      "proposed_candidate_backing_bytes": 433698816,
+      "proposed_backing_status": "ANALYTIC_PLAN_6C_NOT_EXPORTED"
+    }
+  },
+  "mapped_regions": [
+    {
+      "id": "usb_debug_write_window",
+      "medium": "cart_sdram",
+      "start": 58720256,
+      "length": 8388608,
+      "access": "write",
+      "when": {"usb_debug_enabled": true},
+      "n64_pi_address": 327155712,
+      "address_note": "SC64 source makes the 8 MiB USB I/O area start at ROM offset 0x03800000; actual write is a variable-length sequence from this offset.",
+      "max_payload_bytes": 8388608,
+      "max_payload_basis": "libdragon DEBUG_ADDRESS_SIZE configured maximum; usb_sc64_write does not itself clamp size, so app payload must be checked <= this limit",
+      "max_pi_dma_chunk_bytes": 512,
+      "chunk_alignment_bytes": 2,
+      "byte_order": "opaque byte payload preserved as supplied by writer",
+      "max_length_enforced_by_function": false,
+      "lifetime": "active while USB logging/output is enabled; repeated writes can replace prior contents"
+    },
+    {
+      "id": "save_emulation_window",
+      "medium": "cart_sdram",
+      "start": 66977792,
+      "length": 131072,
+      "access": "read_write",
+      "when": {"save_emulation_enabled": true},
+      "n64_pi_address": 134217728,
+      "max_region_write_bytes": 131072,
+      "write_alignment_bytes": 1,
+      "byte_order": "application-defined save/telemetry byte sequence; exact encoding unresolved",
+      "roles": ["save emulation", "SRAM telemetry"],
+      "lifetime": "persistent save state while the selected SRAM/FlashRAM save mode is active"
+    },
+    {
+      "id": "dd_ipl_window",
+      "medium": "cart_sdram",
+      "start": 62652416,
+      "length": 4194304,
+      "access": "read_redirect",
+      "when": {"dd_mode_enabled": true},
+      "n64_pi_address": 100663296,
+      "write_enabled": false,
+      "max_region_read_bytes": 4194304,
+      "byte_order": "raw image bytes as stored in cartridge SDRAM",
+      "read_alignment_bytes": 1,
+      "lifetime": "mapped read-only DD IPL/FULL mode; disables normal-ROM interpretation for this SDRAM range"
+    },
+    {
+      "id": "page_cache_blockram_reservation",
+      "medium": "sc64_blockram",
+      "start": 0,
+      "length": 8192,
+      "access": "read_write",
+      "when": {"paging_enabled": true},
+      "n64_pi_address": 536739840,
+      "page_bytes": 512,
+      "page_count": 16,
+      "max_fill_write_bytes": 512,
+      "write_alignment_bytes": 512,
+      "byte_order": "byte-preserving SD sector payload; tensor interpretation unresolved",
+      "lifetime": "explicit paging mode only; cache page is overwritten on LRU eviction"
+    }
+  ],
+  "runtime_read_assets": [
+    {"id": "runtime_code", "class": "code", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "resident for process", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "tokenizer_and_lookup_tables", "class": "runtime_lookup", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "resident or demand-read; export choice unresolved", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "input_embedding", "class": "tensor", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "runtime lookup", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "transformer_trunk_and_experts", "class": "tensor", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "runtime PI reads or explicit SD page fills; placement unresolved", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "output_head", "class": "tensor", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "resident or streamed; rank-128 backing copy noted in plan, exact layout unresolved", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "engram_tables_and_projections", "class": "tensor", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "runtime SD-page reads proposed; exact request offsets unresolved", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"},
+    {"id": "asset_metadata_and_checksums", "class": "metadata", "medium": null, "start": null, "length": null, "byte_order": null, "alignment_bytes": null, "max_read_bytes": null, "lifetime": "process lifetime", "status": "UNRESOLVED_NO_EXPORT_SECTION_MAP"}
+  ],
+  "analytic_scenarios": {
+    "plan_6c_cartridge_scenario_table_bytes": 64246272,
+    "plan_6c_16k_row_packed_replacement_image_bytes": 67948672,
+    "plan_6c_sd_table_bytes": 427824992,
+    "plan_6c_sd_sector_bounded_bytes": 429504512,
+    "plan_6c_sd_with_prefix_bytes": 433698816,
+    "plan_6c_streamed_pi_bytes_per_output": 14795024,
+    "plan_6c_resident_pi_bytes_per_output": 13705232,
+    "provenance": "2026-10-27 plan §6c/§6d; ANALYTIC, competing totals are retained without reconciling by assumption"
+  },
+  "proposed_page_cache_policy": {
+    "status": "SIMULATABLE_BUT_NOT_CANDIDATE_QUALIFIED",
+    "destination_medium": "sc64_blockram",
+    "destination_reservation_bytes": 8192,
+    "page_bytes": 512,
+    "cache_pages": 16,
+    "replacement": "LRU",
+    "concurrent_service_assumed": false,
+    "service_model": {
+      "class": "PHYSICAL_REFERENCE_CALIBRATION_FROM_EXISTING_CAPTURE",
+      "random_512_byte_page_p99_us": 839,
+      "source": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-17_sd_measured_v1.md",
+      "requirement": {
+        "max_output_ms": 1000.0,
+        "measured_base_ms": 936.794,
+        "max_sd_service_ms": 63.206,
+        "basis": "1 tok/s output deadline less A2 P3p measured p5_steady reference; comparator only, not candidate timing"
+      }
+    },
+    "limitations": [
+      "The 8 KiB cache is a proposed BRAM policy; no candidate firmware/page-fill protocol is present.",
+      "The access sequence and cache hit rate must come from a candidate trace before qualification.",
+      "The service model serializes every page miss at measured random-read p99 and assumes zero overlap.",
+      "Candidate Engram data order, SD offsets, CRCs, and trained bytes are absent."
+    ]
+  }
+}

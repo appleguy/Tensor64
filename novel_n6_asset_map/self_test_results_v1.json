@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "evidence": null,
+      "name": "safe-low-rom-read",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "LIVE_WRITE_READ_COLLISION"
+      ],
+      "name": "usb-debug-write-collision",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "LIVE_WRITE_READ_COLLISION"
+      ],
+      "name": "save-emulation-collision",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "LIVE_WRITE_WRITE_COLLISION"
+      ],
+      "name": "usb-debug-and-save-writer-collision",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "LIVE_WRITE_READ_COLLISION"
+      ],
+      "name": "usb-debug-and-dd-read-mapping-collision",
+      "pass": true
+    },
+    {
+      "evidence": null,
+      "name": "dd-disabled-range-is-rom",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "MAPPED_READ_COLLISION"
+      ],
+      "name": "dd-enabled-mapping-excludes-rom-assets",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "UNBACKED_DIRECT_READ"
+      ],
+      "name": "direct-read-crosses-64m-boundary",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "UNBACKED_DIRECT_READ",
+        "UNSUPPORTED_BANK_ASSUMPTION"
+      ],
+      "name": "unsupported-sdram-bank-rejected",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "ASSET_READ_OVERLAP"
+      ],
+      "name": "overlapping-runtime-assets-rejected",
+      "pass": true
+    },
+    {
+      "evidence": [
+        "SD_NOT_PI_ADDRESSABLE"
+      ],
+      "name": "sd-not-pi-addressable",
+      "pass": true
+    },
+    {
+      "evidence": {
+        "duplicate_bytes": 4096,
+        "evictions": 16,
+        "fills": 32
+      },
+      "name": "page-cache-fills-evicts-and-counts-duplicates",
+      "pass": true
+    },
+    {
+      "evidence": {
+        "budget_ms": 63.206,
+        "p99_ms": 63.764,
+        "status": "REJECT_SERVICE_DEADLINE"
+      },
+      "name": "page-cache-service-deadline-fails-closed",
+      "pass": true
+    },
+    {
+      "evidence": {
+        "count": 16
+      },
+      "name": "all-production-diagnostic-mode-combinations-enumerated",
+      "pass": true
+    }
+  ],
+  "evidence_label": "HOST_SYNTHETIC_FIXTURES",
+  "failed": 0,
+  "passed": 14,
+  "schema": "tensor64.n6_validator_self_test.v1",
+  "status": "PASS"
+}

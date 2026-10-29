@@ -1,0 +1,586 @@
+{
+  "cart_sdram_scenarios": [
+    {
+      "capacity_margin_bytes": 2862592,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 0,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "CAPACITY_ONLY_FIT_NEEDS_SECTION_MAP",
+      "usable_capacity_bytes": 67108864
+    },
+    {
+      "capacity_margin_bytes": -839808,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 0,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 67108864
+    },
+    {
+      "capacity_margin_bytes": 2862592,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 0,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "CAPACITY_ONLY_FIT_NEEDS_SECTION_MAP",
+      "usable_capacity_bytes": 67108864
+    },
+    {
+      "capacity_margin_bytes": -839808,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 0,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 67108864
+    },
+    {
+      "capacity_margin_bytes": -1331712,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4194304,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62914560
+    },
+    {
+      "capacity_margin_bytes": -5034112,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4194304,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62914560
+    },
+    {
+      "capacity_margin_bytes": -1331712,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4194304,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62914560
+    },
+    {
+      "capacity_margin_bytes": -5034112,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4194304,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62914560
+    },
+    {
+      "capacity_margin_bytes": 2731520,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 131072,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "CAPACITY_ONLY_FIT_NEEDS_SECTION_MAP",
+      "usable_capacity_bytes": 66977792
+    },
+    {
+      "capacity_margin_bytes": -970880,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 131072,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 66977792
+    },
+    {
+      "capacity_margin_bytes": 2731520,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 131072,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "CAPACITY_ONLY_FIT_NEEDS_SECTION_MAP",
+      "usable_capacity_bytes": 66977792
+    },
+    {
+      "capacity_margin_bytes": -970880,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 131072,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 66977792
+    },
+    {
+      "capacity_margin_bytes": -1462784,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4325376,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62783488
+    },
+    {
+      "capacity_margin_bytes": -5165184,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4325376,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62783488
+    },
+    {
+      "capacity_margin_bytes": -1462784,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4325376,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62783488
+    },
+    {
+      "capacity_margin_bytes": -5165184,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 4325376,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": false
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 62783488
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": false,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": false,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": false,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -5526016,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 64246272,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_table_cart_payload",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    },
+    {
+      "capacity_margin_bytes": -9228416,
+      "capacity_only": true,
+      "excluded_overlay_bytes_union": 8388608,
+      "mode": {
+        "dd_mode_enabled": true,
+        "paging_enabled": true,
+        "save_emulation_enabled": true,
+        "usb_debug_enabled": true
+      },
+      "payload_bytes": 67948672,
+      "physical_sdram_bytes": 67108864,
+      "scenario": "plan_16k_row_packed_replacement_image",
+      "status": "REJECT_CAPACITY_OVERFLOW",
+      "usable_capacity_bytes": 58720256
+    }
+  ],
+  "crossing_34_byte_rows_per_512_byte_sector": {
+    "basis": "ANALYTIC modulo arithmetic; confirms plan \u00a76c 6.25% statement for naive packed 34-byte rows",
+    "fraction": 0.0625,
+    "period_rows": 256,
+    "straddling_rows_per_period": 16
+  },
+  "evidence_label": "HOST_ANALYTIC_FROM_PLAN_AND_SOURCE_MAP",
+  "schema": "tensor64.media_capacity_comparison.v1",
+  "sd": {
+    "direct_pi_addressable": false,
+    "margin_bytes": 103172096,
+    "payload_bytes": 433698816,
+    "sd_backing_capacity_bytes": 536870912,
+    "status": "BACKING_CAPACITY_ONLY_REQUIRES_EXPLICIT_PAGE_POLICY_AND_SERVICE_TRACE"
+  },
+  "synthetic_files": {
+    "synthetic_16k_replacement_overflow_extent.bin": {
+      "bytes": 67948672,
+      "status": "SPARSE_AGGREGATE_EXTENT_ONLY_NOT_TENSOR_LAYOUT_OR_TRAINED_EXPORT"
+    },
+    "synthetic_plan_table_extent.bin": {
+      "bytes": 64246272,
+      "status": "SPARSE_AGGREGATE_EXTENT_ONLY_NOT_TENSOR_LAYOUT_OR_TRAINED_EXPORT"
+    }
+  },
+  "synthetic_fixture_validation": {
+    "evidence_label": "HOST_SYNTHETIC_ZERO_FILL",
+    "files": [
+      {
+        "absent_candidate_bytes": 64246272,
+        "addressability_expected": true,
+        "addressability_result": "DIRECT_SDRAM_EXTENT_OK",
+        "bytes": 64246272,
+        "expected_bytes": 64246272,
+        "logical_content": "all zeros from sparse extension; no trained/exported tensor bytes",
+        "name": "synthetic_plan_table_extent.bin",
+        "pass": true,
+        "same_tensor_layout_established": false,
+        "sha256_logical_zero_fill": "92404ddcf505b36ce16f4219fdb7670832b8a6083dc0a80840f0787b6a685a2e",
+        "status": "SYNTHETIC_AGGREGATE_EXTENT_ONLY_NOT_TENSOR_LAYOUT_OR_TRAINED_EXPORT",
+        "trained_candidate_bytes": 0,
+        "validator_errors": []
+      },
+      {
+        "absent_candidate_bytes": 67948672,
+        "addressability_expected": false,
+        "addressability_result": "REJECT_OVER_64_MIB_DIRECT_WINDOW",
+        "bytes": 67948672,
+        "expected_bytes": 67948672,
+        "logical_content": "all zeros from sparse extension; no trained/exported tensor bytes",
+        "name": "synthetic_16k_replacement_overflow_extent.bin",
+        "pass": true,
+        "same_tensor_layout_established": false,
+        "sha256_logical_zero_fill": "054b4b3b2dc97298af3ead39fa6d7c688c187f30b50f714ac7ccea04cab93d7d",
+        "status": "SYNTHETIC_AGGREGATE_EXTENT_ONLY_NOT_TENSOR_LAYOUT_OR_TRAINED_EXPORT",
+        "trained_candidate_bytes": 0,
+        "validator_errors": [
+          {
+            "asset": "synthetic_16k_replacement_overflow_extent.bin-whole-extent",
+            "code": "UNBACKED_DIRECT_READ",
+            "message": "synthetic_16k_replacement_overflow_extent.bin-whole-extent [0x0,0x40cd080) exceeds fixed 0x4000000-byte SDRAM"
+          }
+        ]
+      }
+    ],
+    "pass": true,
+    "schema": "tensor64.n6_sparse_extent_fixtures.v1",
+    "status": "PASS_SYNTHETIC_EXTENT_CHECK"
+  },
+  "warning": "Aggregate capacity arithmetic is necessary but not sufficient; exact offsets, alignments, assets and lifetimes remain unresolved."
+}
