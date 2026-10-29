@@ -35,7 +35,9 @@ static const char *const ladder_metric_name[LM_COUNT] = {
 static volatile bool ladder_write_started;
 static volatile bool ladder_refresh_known;
 static volatile bool ladder_check_timeout;
+#if T64_LADDER_KIND == LADDER_RI_REFRESH
 static uint32_t ladder_refresh_boot;
+#endif
 static uint32_t ladder_code_crc;
 static unsigned ladder_out_lines;
 static uint32_t ladder_out_crc;
