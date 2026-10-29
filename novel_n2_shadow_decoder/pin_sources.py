@@ -31,6 +31,8 @@ workspace=[
  'novel_n1_packed_abi/contract.json',
  'novel_n1_packed_abi/input_manifest.json',
  'novel_n1_packed_abi/primitive_results.json',
+ 'novel_n1_packed_abi/synthetic/run.json',
+ 'novel_n1_packed_abi/trained/run.json',
  'novel_n6_asset_map/media_map_v1.json',
  'novel_n6_asset_map/candidate_validation_v1.json',
  'novel_n6_asset_map/page_cache_comparison_v1.json',
@@ -61,11 +63,19 @@ save('candidate_geometry.json',dict(label='HOST source geometry / UNCLEAN',archi
                   'single expert staging, two resident core layers/group, head streamed in 256-row blocks']))
 n1=json.loads((WORK/'novel_n1_packed_abi/primitive_results.json').read_text())
 n6=json.loads((WORK/'novel_n6_asset_map/candidate_validation_v1.json').read_text())
+numerical={}
+for lane in ['synthetic','trained']:
+ p=WORK/'novel_n1_packed_abi'/lane/'run.json'
+ if p.exists():
+  data=json.loads(p.read_text())
+  numerical[lane]=dict(summary=data.get('summary'),source_hashes_unchanged=data.get('source_hashes_unchanged'),
+                        interpretation='HOST diagnostic differences; no quality or packed-runtime promotion claim')
 save('consumed_lanes.json',dict(label='HOST / UNCLEAN; snapshot, not lane acceptance',
      n1=dict(contract=json.loads((WORK/'novel_n1_packed_abi/contract.json').read_text()),
              primitive_exact_passes=n1['exact_passes'],primitive_cases=n1['cases_count'],
              diagnostic_failures=[{k:c[k] for k in ['case','reason','correct_adapter','expected_error','returned_token'] if k in c}
                                   for c in n1['cases'] if not c['exact_pass']],
+             graph_run_summaries=numerical,
              implication='candidate numerical ABI is not ready; canary trace must remain a fixture'),
      n6=dict(candidate_status=n6['candidate_status'],status=n6['status'],errors=n6['errors'],
              paging_policy_qualification=n6['page_cache_comparison']['policy_qualification'],

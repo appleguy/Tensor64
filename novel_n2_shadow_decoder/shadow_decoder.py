@@ -70,6 +70,10 @@ def evaluate(ev, input_patterns, buffers):
     if ev["kind"] == "pi.complete":
         # Reloading an expert must not silently change its logical bytes.
         asset = re.sub(r" loop[0-9]+$", "", ev["attrs"]["asset"])
+        if asset.startswith("input row p"):
+            asset = "input_embedding"
+        elif asset.startswith("head B vocabulary block "):
+            asset = "head_B"
         return [pattern("synthetic.immutable.asset", {"asset":asset,"offset":ev["attrs"]["offset"]}, [])]
     if ev["kind"] == "view.weight":
         offset = ev["attrs"].get("offset",0)
@@ -354,6 +358,9 @@ def build(m=1, context=256, mode="causal", rejection="all"):
                     x = g.cpu(prefix+" step embedding", "step.embed", [xs[p],constants], attrs={"step": group*4+loop*2+local})
                     norm = g.cpu(prefix+" attention norm", "norm.attention", [x,constants])
                     q = submatrix(g,prefix+" Q",core[local],0,512,512,[norm],[p])
+                    q = g.cpu(prefix+" query RoPE / quantization", "rope.query", [q,snapshot],
+                              attrs={"absolute_position":256+p,"query_elements":512,
+                                     "includes":"accumulator dequantize, query RoPE, consumer quantization"})
                     if loop == 0:
                         kvo = submatrix(g,prefix+" KV",core[local],packed(512*512),256,512,[norm],[p])
                         rope = g.cpu(prefix+" RoPE / quant KV", "rope.kv", [kvo,snapshot], n=272,
@@ -415,6 +422,9 @@ def build(m=1, context=256, mode="causal", rejection="all"):
     finals = [g.cpu(f"final norm p{p}", "norm.final", [x,constants]) for p,x in enumerate(xs)]
     ha = g.pi("rank128 head A",packed(128*512),slot="head")
     ranks = g.matrix("head A",ha,finals,128,512,list(range(m)))
+    ranks = [g.cpu(f"head rank activation p{p}","head.rank_quant",[ranks[p]],n=128*2,
+                   attrs={"elements":128,"includes":"head-A accumulator epilogue and head-B input quantization",
+                          "numerical_ABI":"UNBOUND_N1"}) for p in range(m)]
     best = [g.source(f"argmax initial incumbent p{p}",8,attrs={"score": "negative infinity", "tie": "lowest token id"}) for p in range(m)]
     for block in range(64):
         wb = g.pi(f"head B vocabulary block {block}",packed(256*128),slot="head",offset=block*packed(256*128))
@@ -707,6 +717,10 @@ def self_tests(base):
             key=re.sub(r" loop[0-9]+$","",ev["attrs"]["asset"])
             assets[key].add(next(b["expected_crc32"] for b in base["buffers"] if b["id"]==ev["writes"][0]))
     assert all(len(v)==1 for v in assets.values())
+    rowgraph=Graph(2,128,"causal","all")
+    row0=rowgraph.pi("input row p0",272,offset=73*272)
+    row1=rowgraph.pi("input row p1",272,offset=73*272)
+    assert rowgraph.buffers[row0]["expected_crc32"]==rowgraph.buffers[row1]["expected_crc32"]
     outcomes.append({"test":"immutable expert values across loop reloads","status":"PASS"})
     for ev in base["events"]:
         if ev.get("microtrace"):

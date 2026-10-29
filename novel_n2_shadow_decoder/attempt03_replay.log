@@ -1,0 +1,7 @@
+{"m": 1, "context": 128, "mode": "fixed", "events": 2024, "fixture_arena_peak_bytes": 3667296, "replay": "PASS"}
+{"m": 1, "context": 128, "mode": "causal", "events": 2024, "fixture_arena_peak_bytes": 3667296, "replay": "PASS"}
+{"m": 2, "context": 128, "mode": "fixed", "events": 3321, "fixture_arena_peak_bytes": 3667296, "replay": "PASS"}
+{"m": 2, "context": 128, "mode": "causal", "events": 3321, "fixture_arena_peak_bytes": 3667296, "replay": "PASS"}
+{"m": 4, "context": 128, "mode": "fixed", "events": 5915, "fixture_arena_peak_bytes": 3673440, "replay": "PASS"}
+{"m": 4, "context": 128, "mode": "causal", "events": 5915, "fixture_arena_peak_bytes": 3673440, "replay": "PASS"}
+{"m": 8, "context": 128, "mode": "fixed", "events": 11103, "fixture_arena_peak_bytes": 3679600, "replay": "PASS"}

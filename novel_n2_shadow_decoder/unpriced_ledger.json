@@ -1,0 +1,634 @@
+{
+  "coverage": {
+    "all_event_kinds_covered": true,
+    "event_kinds": 44,
+    "events": 87472,
+    "expanded_micro_nodes_checked": 5018096,
+    "exported_graphs": 16
+  },
+  "events": [
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "11.7 MB/s T64-Q1 is a historical double-buffered-pipeline rate, not a candidate service maximum.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 2280,
+      "event_kind": "pi.issue",
+      "needed_evidence": "Actual address/size/alignment classes, issue overhead, cache state and PI/SP/CPU/SD contention; single staging reloads each distinct bank on both loops.",
+      "rank_by_decision_impact": 1,
+      "title": "PI service and reload policy"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "pi_cart_to_rdram": 662741952,
+        "rdram_write": 662741952
+      },
+      "domain_boundary": "11.7 MB/s T64-Q1 is a historical double-buffered-pipeline rate, not a candidate service maximum.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 2280,
+      "event_kind": "pi.complete",
+      "needed_evidence": "Actual address/size/alignment classes, issue overhead, cache state and PI/SP/CPU/SD contention; single staging reloads each distinct bank on both loops.",
+      "rank_by_decision_impact": 1,
+      "title": "PI service and reload policy"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "macs": 3346268160,
+        "rdram_read": 1765085696,
+        "rdram_write": 27555840,
+        "sp_dmem_to_rdram": 27555840,
+        "sp_rdram_to_dmem": 1765085696
+      },
+      "domain_boundary": "Q6 32x512 diagnostic captures and GEMV rates do not price this complete candidate/ABI; all remain UNPRICED.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "matrix.tiled",
+      "needed_evidence": "Production-Q6 numerical ABI, shapes, lane gathers, tails, metadata, output accumulation and full memory copies.",
+      "rank_by_decision_impact": 2,
+      "title": "Exact matrix, tiling and materialized-view work"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 0,
+        "rdram_write": 920064
+      },
+      "domain_boundary": "Q6 32x512 diagnostic captures and GEMV rates do not price this complete candidate/ABI; all remain UNPRICED.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "matrix.metadata",
+      "needed_evidence": "Production-Q6 numerical ABI, shapes, lane gathers, tails, metadata, output accumulation and full memory copies.",
+      "rank_by_decision_impact": 2,
+      "title": "Exact matrix, tiling and materialized-view work"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 5744788480,
+        "rdram_write": 1520028672
+      },
+      "domain_boundary": "Q6 32x512 diagnostic captures and GEMV rates do not price this complete candidate/ABI; all remain UNPRICED.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 7456,
+      "event_kind": "view.weight",
+      "needed_evidence": "Production-Q6 numerical ABI, shapes, lane gathers, tails, metadata, output accumulation and full memory copies.",
+      "rank_by_decision_impact": 2,
+      "title": "Exact matrix, tiling and materialized-view work"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 34799616,
+        "sp_rdram_to_imem": 34799616
+      },
+      "domain_boundary": "q6_multiposition_event_plan_v1.json remains NOT_REGISTERABLE; fixture overlay bytes are not compiled code.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "rsp.overlay_swap",
+      "needed_evidence": "Exact overlay sizes/layout, submission/dispatch/full/flush/wait and every SP direction/size/address class.",
+      "rank_by_decision_impact": 3,
+      "title": "Overlay/command/SP service and drains"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "q6_multiposition_event_plan_v1.json remains NOT_REGISTERABLE; fixture overlay bytes are not compiled code.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "rspq.submit_flush",
+      "needed_evidence": "Exact overlay sizes/layout, submission/dispatch/full/flush/wait and every SP direction/size/address class.",
+      "rank_by_decision_impact": 3,
+      "title": "Overlay/command/SP service and drains"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "q6_multiposition_event_plan_v1.json remains NOT_REGISTERABLE; fixture overlay bytes are not compiled code.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "rspq.wait_visibility",
+      "needed_evidence": "Exact overlay sizes/layout, submission/dispatch/full/flush/wait and every SP direction/size/address class.",
+      "rank_by_decision_impact": 3,
+      "title": "Overlay/command/SP service and drains"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 640204800,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "norm.attention",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 640204800,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "norm.ffn",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 32010240,
+        "rdram_write": 61440
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "norm.final",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 1243200,
+        "rdram_write": 163200
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 600,
+      "event_kind": "rope.kv",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 3715200,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "rope.query",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 63756800,
+        "rdram_write": 62668800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "kv.read",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 163200,
+        "rdram_write": 163200
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 600,
+      "event_kind": "kv.append_provisional",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 63897600,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "attention.softmax_context",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 640204800,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "step.embed",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 6758400,
+        "rdram_write": 1689600
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "swiglu.shared",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 6144000,
+        "rdram_write": 1536000
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "swiglu.expert",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 3686400,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "shared.early",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 3686400,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "residual.attention",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 3696000,
+        "rdram_write": 1228800
+      },
+      "domain_boundary": "A2 has a different timer/layout/graph; Tick instruction libraries are SIM uncalibrated, not value/DMA/coherence oracles.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 1200,
+      "event_kind": "residual.moe",
+      "needed_evidence": "Exact INT8-KV/scales, shared-loop state, context-dependent reads, softmax, quantization, nonlinearities and residuals.",
+      "rank_by_decision_impact": 4,
+      "title": "Attention/KV/RoPE/norm/FFN CPU path"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 64240,
+        "rdram_write": 7680
+      },
+      "domain_boundary": "SOL11 6.674 ms is matched compute evidence, not SD service or additive candidate wall. Short BRAM and full-layer domains differ.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "engram.hash",
+      "needed_evidence": "Exact hash/prime/layout binding, cold/warm requests, transport copies, row scales, contention and consumer deadlines.",
+      "rank_by_decision_impact": 5,
+      "title": "Real Engram request/transport/compute"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "SOL11 6.674 ms is matched compute evidence, not SD service or additive candidate wall. Short BRAM and full-layer domains differ.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "sd.issue",
+      "needed_evidence": "Exact hash/prime/layout binding, cold/warm requests, transport copies, row scales, contention and consumer deadlines.",
+      "rank_by_decision_impact": 5,
+      "title": "Real Engram request/transport/compute"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_write": 245760,
+        "sd_to_rdram": 245760
+      },
+      "domain_boundary": "SOL11 6.674 ms is matched compute evidence, not SD service or additive candidate wall. Short BRAM and full-layer domains differ.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "sd.complete",
+      "needed_evidence": "Exact hash/prime/layout binding, cold/warm requests, transport copies, row scales, contention and consumer deadlines.",
+      "rank_by_decision_impact": 5,
+      "title": "Real Engram request/transport/compute"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 245760,
+        "rdram_write": 61440
+      },
+      "domain_boundary": "SOL11 6.674 ms is matched compute evidence, not SD service or additive candidate wall. Short BRAM and full-layer domains differ.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "engram.extract",
+      "needed_evidence": "Exact hash/prime/layout binding, cold/warm requests, transport copies, row scales, contention and consumer deadlines.",
+      "rank_by_decision_impact": 5,
+      "title": "Real Engram request/transport/compute"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 307200,
+        "rdram_write": 61440
+      },
+      "domain_boundary": "SOL11 6.674 ms is matched compute evidence, not SD service or additive candidate wall. Short BRAM and full-layer domains differ.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "engram.gate_residual",
+      "needed_evidence": "Exact hash/prime/layout binding, cold/warm requests, transport copies, row scales, contention and consumer deadlines.",
+      "rank_by_decision_impact": 5,
+      "title": "Real Engram request/transport/compute"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 32010240,
+        "rdram_write": 61440
+      },
+      "domain_boundary": "A2 P3p router delta +0.108 ms is a paired layout/fence-wait result, not transferable standalone router time.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "route.early_norm",
+      "needed_evidence": "N1 router/gate/tie ABI and N5 actual route trace; previous-token early source must exist before expert request.",
+      "rank_by_decision_impact": 6,
+      "title": "Causal router readiness and gates"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 319803920,
+        "rdram_write": 4800
+      },
+      "domain_boundary": "A2 P3p router delta +0.108 ms is a paired layout/fence-wait result, not transferable standalone router time.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 600,
+      "event_kind": "route.top1",
+      "needed_evidence": "N1 router/gate/tie ABI and N5 actual route trace; previous-token early source must exist before expert request.",
+      "rank_by_decision_impact": 6,
+      "title": "Causal router readiness and gates"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 16320,
+        "rdram_write": 61440
+      },
+      "domain_boundary": "Dense vocabulary what-if is a different graph; no certified-skipping or resident-head credit is applied.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "input.decode",
+      "needed_evidence": "272-byte input-row exporter ABI; streamed A and all 64 B blocks; exact logits/argmax and tie/overflow behavior.",
+      "rank_by_decision_impact": 7,
+      "title": "Input rows and complete untied factorized head"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 3962880,
+        "rdram_write": 30720
+      },
+      "domain_boundary": "Dense vocabulary what-if is a different graph; no certified-skipping or resident-head credit is applied.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 3840,
+      "event_kind": "head.argmax",
+      "needed_evidence": "272-byte input-row exporter ABI; streamed A and all 64 B blocks; exact logits/argmax and tie/overflow behavior.",
+      "rank_by_decision_impact": 7,
+      "title": "Input rows and complete untied factorized head"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 30720,
+        "rdram_write": 15360
+      },
+      "domain_boundary": "Dense vocabulary what-if is a different graph; no certified-skipping or resident-head credit is applied.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 60,
+      "event_kind": "head.rank_quant",
+      "needed_evidence": "272-byte input-row exporter ABI; streamed A and all 64 B blocks; exact logits/argmax and tie/overflow behavior.",
+      "rank_by_decision_impact": 7,
+      "title": "Input rows and complete untied factorized head"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "The A2 4 KiB code-placement change affected wall time; no exact-candidate cache timing/traffic calibration exists.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 2280,
+      "event_kind": "cache.prepare_pi_destination",
+      "needed_evidence": "Actual dirty-line state, line range/alias ownership, writeback traffic, sync and layout effects.",
+      "rank_by_decision_impact": 8,
+      "title": "Cache maintenance and visibility"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "The A2 4 KiB code-placement change affected wall time; no exact-candidate cache timing/traffic calibration exists.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 2280,
+      "event_kind": "cache.pi_visibility",
+      "needed_evidence": "Actual dirty-line state, line range/alias ownership, writeback traffic, sync and layout effects.",
+      "rank_by_decision_impact": 8,
+      "title": "Cache maintenance and visibility"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "The A2 4 KiB code-placement change affected wall time; no exact-candidate cache timing/traffic calibration exists.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 8496,
+      "event_kind": "cache.prepare_sp",
+      "needed_evidence": "Actual dirty-line state, line range/alias ownership, writeback traffic, sync and layout effects.",
+      "rank_by_decision_impact": 8,
+      "title": "Cache maintenance and visibility"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 16768,
+        "rdram_write": 16768
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "transaction.begin",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 16768,
+        "rdram_write": 240
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "draft",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 720,
+        "rdram_write": 240
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "verify.prefix",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 180208,
+        "rdram_write": 16768
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "repair.suffix",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 8686720,
+        "rdram_write": 8355840
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 160,
+      "event_kind": "commit.kv",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 8405760,
+        "rdram_write": 16768
+      },
+      "domain_boundary": "Fixture recurrence agreement is not student acceptance. N1 and N6 do not provide complete candidate bindings.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "commit.state",
+      "needed_evidence": "Real drafter, actual accepted prefix, state copying/eviction and correction convention from N4/N5; ELF/system live terms.",
+      "rank_by_decision_impact": 9,
+      "title": "Draft/transaction/repair and committed denominator"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 17008,
+        "rdram_write": 240
+      },
+      "domain_boundary": "Fixture writes synthetic IDs to memory only. No PHYS/EMU execution or actual text denominator.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "render",
+      "needed_evidence": "Tokenizer/text/display/VI, every engine drain and wrap-safe Count calibration; sustained real committed outputs.",
+      "rank_by_decision_impact": 10,
+      "title": "Visible output and whole-step receipt"
+    },
+    {
+      "byte_demand_across_exported_graphs": {},
+      "domain_boundary": "Fixture writes synthetic IDs to memory only. No PHYS/EMU execution or actual text denominator.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 16,
+      "event_kind": "step.end",
+      "needed_evidence": "Tokenizer/text/display/VI, every engine drain and wrap-safe Count calibration; sustained real committed outputs.",
+      "rank_by_decision_impact": 10,
+      "title": "Visible output and whole-step receipt"
+    },
+    {
+      "byte_demand_across_exported_graphs": {
+        "rdram_read": 0,
+        "rdram_write": 16958304
+      },
+      "domain_boundary": "Fixture roots are synthetic and initialization is outside steady-step timing; no full candidate memory fit.",
+      "duration_status": "UNPRICED",
+      "duration_ticks": null,
+      "event_instances_across_16_exported_graphs": 268,
+      "event_kind": "fixture.source",
+      "needed_evidence": "Pinned resident contents, cold setup and linked sections, tokenizer/framebuffer/stack/heap/telemetry high-water.",
+      "rank_by_decision_impact": 11,
+      "title": "Initialization/resident provenance and excluded system storage"
+    }
+  ],
+  "labels": [
+    "HOST",
+    "ANALYTIC",
+    "UNCLEAN"
+  ],
+  "non_event_dependencies": [
+    {
+      "name": "strict live-memory feasibility",
+      "rank": 1,
+      "required_savings_before_unknown_bytes": 369136,
+      "source": "strict_rdram_candidates.json",
+      "status": "UNCHANGED_ADDITIVE_SCENARIO_FAILS"
+    },
+    {
+      "name": "asset map and numerical bindings",
+      "rank": 1,
+      "source": "consumed_lanes.json",
+      "status": "UNRESOLVED_N1_N6"
+    },
+    {
+      "denominator": null,
+      "name": "actual committed text outputs and quality",
+      "rank": 1,
+      "status": "ABSENT"
+    }
+  ],
+  "ranking": "JUDGMENT, not a measured latency ranking",
+  "schema": "tensor64.n2.unpriced-ledger.v1"
+}

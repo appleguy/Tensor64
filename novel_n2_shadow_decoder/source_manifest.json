@@ -1,5 +1,5 @@
 {
-  "canonical_head": "f1f2f069575ff25f207df68a13b159cd5229c3e6",
+  "canonical_head": "7bfa1156b78688c43ca0c91d6fbbd3868f7afd84",
   "corpus_reads": [
     {
       "access": "Desktop Commander read_file on Mac Pro",
@@ -26,7 +26,7 @@
       "rights": "local evidence only; not redistributed"
     }
   ],
-  "created_at": "2026-10-29T09:36:32.696083+00:00",
+  "created_at": "2026-10-29T09:44:44.595118+00:00",
   "schema": "tensor64.n2.source-manifest.v1",
   "sources": [
     {
@@ -182,6 +182,22 @@
       "status": "PRESENT"
     },
     {
+      "bytes": 3598,
+      "mtime_utc": "2026-10-29T09:34:57.369797+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/synthetic/run.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "1177f0f460da274b0455c60fb5fd0f12c490264307aa4acdcb618ec15ac66bc1",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 3850,
+      "mtime_utc": "2026-10-29T09:34:58.145620+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/trained/run.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "98e4a6d80f2bbddab8e94b47cac5effef4fa24bd8e49d341e3187e81b2cc24ab",
+      "status": "PRESENT"
+    },
+    {
       "bytes": 10979,
       "mtime_utc": "2026-10-29T09:33:22.708776+00:00",
       "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/media_map_v1.json",
@@ -207,6 +223,6 @@
     }
   ],
   "timing_policy": "Historical PHYS notes retain their own domains; no candidate duration imported",
-  "workspace_head_at_snapshot": "d51a491cdf5f0c8d045b6315a7728e2c731a63ba",
+  "workspace_head_at_snapshot": "ed2cf8cda4b2f468aec0b7acc4eb79aaa8a14fd8",
   "writes_scope": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n2_shadow_decoder"
 }

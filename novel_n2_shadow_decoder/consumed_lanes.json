@@ -78,6 +78,68 @@
         "reason": "No graph-specific deployment router tie ABI declared."
       }
     ],
+    "graph_run_summaries": {
+      "synthetic": {
+        "interpretation": "HOST diagnostic differences; no quality or packed-runtime promotion claim",
+        "source_hashes_unchanged": true,
+        "summary": {
+          "fp16": {
+            "changed": 3,
+            "fixed_max_logit_abs": 0.0038393139839172363,
+            "max_logit_abs": 0.24262303858995438,
+            "nonmatching_stages": 6539,
+            "stage_count": 6930,
+            "total": 1200
+          },
+          "fp32": {
+            "changed": 0,
+            "fixed_max_logit_abs": 1.430511474609375e-06,
+            "max_logit_abs": 1.430511474609375e-06,
+            "nonmatching_stages": 660,
+            "stage_count": 6930,
+            "total": 1200
+          },
+          "q15": {
+            "changed": 3,
+            "fixed_max_logit_abs": 0.01018071174621582,
+            "max_logit_abs": 0.4947226047515869,
+            "nonmatching_stages": 6539,
+            "stage_count": 6930,
+            "total": 1200
+          }
+        }
+      },
+      "trained": {
+        "interpretation": "HOST diagnostic differences; no quality or packed-runtime promotion claim",
+        "source_hashes_unchanged": true,
+        "summary": {
+          "fp16": {
+            "changed": 0,
+            "fixed_max_logit_abs": 0.0004038810729980469,
+            "max_logit_abs": 0.00040405988693237305,
+            "nonmatching_stages": 6530,
+            "stage_count": 6930,
+            "total": 1200
+          },
+          "fp32": {
+            "changed": 0,
+            "fixed_max_logit_abs": 5.364418029785156e-07,
+            "max_logit_abs": 5.364418029785156e-07,
+            "nonmatching_stages": 660,
+            "stage_count": 6930,
+            "total": 1200
+          },
+          "q15": {
+            "changed": 6,
+            "fixed_max_logit_abs": 0.0019744038581848145,
+            "max_logit_abs": 0.009512901306152344,
+            "nonmatching_stages": 6548,
+            "stage_count": 6930,
+            "total": 1200
+          }
+        }
+      }
+    },
     "implication": "candidate numerical ABI is not ready; canary trace must remain a fixture",
     "primitive_cases": 42,
     "primitive_exact_passes": 34
