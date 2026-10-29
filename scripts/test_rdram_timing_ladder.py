@@ -14,7 +14,7 @@ def capture(records: list[str], status: str = "passed") -> bytes:
 
 def pak_records() -> list[str]:
     rows = [
-        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=pak_slow_control,usb_log=1",
+        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=pak_slow_control,usb_log=1,artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|no_throughput_claim|no_independent_review",
         "T64LADDER,META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,candidate=1/8/10/4,selector=4,coupled=4/6,check_words=131072,count_hz=46875000,dwell_ms=0,positive_control=pak_region_errors_expected",
     ]
     for chip in (0, 2, 4, 6):
@@ -35,7 +35,7 @@ def pak_records() -> list[str]:
 
 def ri_records() -> list[str]:
     rows = [
-        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=ri_refresh,usb_log=1",
+        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=ri_refresh,usb_log=1,artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|no_throughput_claim|no_independent_review",
         "T64LADDER,META,schema=t64_rdram_timing_ladder_v1,field=clean,value=51,boot_clean=52,boot_dirty=54,boot_raw=00003634,mask=00010000,global=1,chips=0/2/4/6,dwell_ms=1000/10000/60000,reps=7,count_hz=46875000,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent",
         "T64LADDER,REGISTER,phase=boot,raw=00003634,clean=52,dirty=54,bank16=0",
         "T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00060000,stack=001ffff0,text_end=00020000,data_end=00030000,bss_end=00040000",

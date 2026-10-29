@@ -95,6 +95,11 @@ def verify_bytes(data: bytes, profile: str) -> dict:
     start = start_rows[0] if start_rows else {}
     require(start, "rom", ROM_MARKER, "ROM identity")
     require(start, "profile", profile, "START profile")
+    require(start, "artifact_evidence", "HOST", "build artifact evidence label")
+    require(start, "artifact_cleanliness", "UNCLEAN", "build artifact cleanliness")
+    require(start, "residuals", "no_physical_execution|no_new_PHYS_integrity_or_timing_observation|"
+            "no_EMU_or_SIM_execution|no_throughput_claim|no_independent_review",
+            "build artifact residual list")
     if any(records.get(tag) for tag in ("ERROR", "TIMEOUT", "EXCEPTION_RESTORE")):
         errors.append("capture contains an error, timeout, or exception-restore record")
     for row in records.get("INTEGRITY", []):

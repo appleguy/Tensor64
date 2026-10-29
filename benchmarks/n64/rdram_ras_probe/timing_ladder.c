@@ -372,7 +372,10 @@ static int run_pak_slow_control(void)
     ladder_out_crc = UINT32_C(0xFFFFFFFF);
     ladder_out_lines = 0;
     uint32_t mem = (uint32_t)get_memory_size();
-    if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=pak_slow_control,usb_log=%u\n",
+    if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=pak_slow_control,usb_log=%u,"
+                     "artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|"
+                     "no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|"
+                     "no_throughput_claim|no_independent_review\n",
                      LADDER_MARKER, T64_RAS_BUILD_ID, usb ? 1u : 0u))
         ladder_fail("start_record_framing");
     if (!ladder_emit(LADDER_PREFIX ",META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,"
@@ -489,7 +492,10 @@ static int run_ri_refresh_probe(void)
     ladder_out_crc = UINT32_C(0xFFFFFFFF);
     ladder_out_lines = 0;
     uint32_t mem = (uint32_t)get_memory_size();
-    if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=ri_refresh,usb_log=%u\n",
+    if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=ri_refresh,usb_log=%u,"
+                     "artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|"
+                     "no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|"
+                     "no_throughput_claim|no_independent_review\n",
                      LADDER_MARKER, T64_RAS_BUILD_ID, usb ? 1u : 0u))
         ladder_fail("start_record_framing");
     if (mem != 8u * MIB)

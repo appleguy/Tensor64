@@ -197,7 +197,8 @@ func run() error {
 		"T64_RI_REFRESH_VALUE=" + strconv.Itoa(value), "T64_RAS_BUILD_ID=" + buildID,
 	}
 	buildOutput, buildErr := commandOutput(ctx, output, "make", makeArgs...)
-	if err := os.WriteFile(makeLog, []byte(buildOutput), 0o644); err != nil {
+	buildEvidence := "Evidence: HOST build; cleanliness: UNCLEAN. Residuals: no physical execution; no new PHYS integrity or timing observation; no EMU or SIM execution; no throughput claim; no independent reviewer.\n\n"
+	if err := os.WriteFile(makeLog, []byte(buildEvidence+buildOutput), 0o644); err != nil {
 		return fmt.Errorf("save build log: %w", err)
 	}
 	if buildErr != nil {
@@ -311,14 +312,24 @@ func run() error {
 		purpose = "RDRAM global RI_REFRESH " + field + " delay " + strconv.Itoa(value) + " one-step probe"
 	}
 	runCommand := fmt.Sprintf(
-		"python3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix %s --output %s --build-receipt %s --purpose %q --session-limit 600 --wait-lock 300\n",
+		"# HOST build artifact; UNCLEAN. Residuals: no physical execution, no integrity/timing observation, no throughput claim, no independent review.\npython3 scripts/run_rdram_probe_physical.py --rom %s --expect-sha %s --done-prefix %s --output %s --build-receipt %s --purpose %q --session-limit 600 --wait-lock 300\n",
 		rom, romHash, donePrefix, capture, filepath.Join(output, "build_receipt.json"), purpose,
 	)
-	if err := os.WriteFile(filepath.Join(output, "run_command.txt"), []byte(runCommand), 0o644); err != nil {
+	runCommandPath := filepath.Join(output, "run_command.txt")
+	if err := os.WriteFile(runCommandPath, []byte(runCommand), 0o644); err != nil {
 		return fmt.Errorf("save exact runner command: %w", err)
+	}
+	runCommandHash, _, err := fileHash(runCommandPath)
+	if err != nil {
+		return err
 	}
 	result := map[string]any{
 		"schema": "t64_rdram_timing_ladder_build_receipt_v1", "build_id": buildID,
+		"evidence_class": "HOST", "cleanliness": "UNCLEAN",
+		"residuals": []string{
+			"no physical execution", "no new PHYS integrity or timing observation", "no EMU or SIM execution",
+			"no throughput claim", "no independent reviewer",
+		},
 		"source_commit_full": commit, "source_paths": sourcePaths, "source_sha256": sourceHash,
 		"dirty_sources": false, "configuration": cfg,
 		"specification_path": specPath, "specification_sha256": specHash,
@@ -330,6 +341,7 @@ func run() error {
 		"build_script_path": "scripts/build_rdram_timing_ladder.go", "build_script_sha256": buildScriptHash,
 		"verifier_path": "scripts/verify_rdram_timing_ladder.py", "verifier_sha256": verifierHash,
 		"toolchain": *n64InstFlag, "make_log": makeLog, "make_log_sha256": makeHash,
+		"run_command_path": runCommandPath, "run_command_sha256": runCommandHash,
 		"capture_output": capture, "done_prefix": donePrefix,
 		"console_command": strings.TrimSpace(runCommand), "physical_run_performed": false,
 	}

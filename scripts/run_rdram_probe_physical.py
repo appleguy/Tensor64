@@ -649,8 +649,28 @@ def validate_timing_ladder_build_receipt(receipt: dict, receipt_path: Path, *, r
         raise StockPreflightError("timing-ladder ROM identity marker or build ID is missing")
     if receipt.get("physical_runner_sha256") != runner_sha256:
         raise StockPreflightError("timing-ladder receipt was not generated for this runner revision")
+    if receipt.get("physical_runner_path") != "scripts/run_rdram_probe_physical.py":
+        raise StockPreflightError("timing-ladder receipt names an unexpected physical runner")
+    if receipt.get("evidence_class") != "HOST" or receipt.get("cleanliness") != "UNCLEAN":
+        raise StockPreflightError("timing-ladder receipt must be labelled HOST and UNCLEAN")
+    expected_residuals = [
+        "no physical execution", "no new PHYS integrity or timing observation", "no EMU or SIM execution",
+        "no throughput claim", "no independent reviewer",
+    ]
+    if receipt.get("residuals") != expected_residuals:
+        raise StockPreflightError("timing-ladder receipt is missing its UNCLEAN residual list")
     if not _is_sha256(receipt.get("specification_sha256")):
         raise StockPreflightError("timing-ladder receipt lacks its preregistered specification digest")
+    run_command_path = ladder_private(receipt.get("run_command_path"), "timing-ladder run command")
+    if (not run_command_path.is_file() or not _is_sha256(receipt.get("run_command_sha256")) or
+            file_sha256(run_command_path) != receipt.get("run_command_sha256")):
+        raise StockPreflightError("timing-ladder exact run_command.txt is missing or differs from its receipt")
+    try:
+        run_command_text = run_command_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise StockPreflightError(f"cannot read timing-ladder run command: {exc}") from exc
+    if run_command_text.removesuffix("\n") != receipt.get("console_command"):
+        raise StockPreflightError("timing-ladder run_command.txt differs from the command in its receipt")
 
     config = receipt.get("configuration")
     if not isinstance(config, dict):
@@ -2825,6 +2845,8 @@ def main() -> int:
     if args.offline_preflight:
         print(f"OFFLINE PREFLIGHT PASS: {rom} sha256={digest}")
         print(f"profile={build_receipt.get('configuration', {}).get('profile')} build_id={build_receipt.get('build_id')}")
+        if is_timing_ladder_probe:
+            print("evidence=HOST cleanliness=UNCLEAN; residuals are recorded in the build receipt and run_command.txt")
         print("validated receipt, committed sources, symbols, ROM identity, and private capture path")
         print("stopped before live.guard(); no SC64 lock, console, upload, or physical run was attempted")
         return 0
