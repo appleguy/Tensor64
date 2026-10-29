@@ -1,0 +1,4 @@
+build/
+build_*/
+*.z64
+__pycache__/
