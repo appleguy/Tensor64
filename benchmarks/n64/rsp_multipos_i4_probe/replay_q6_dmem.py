@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -139,7 +140,102 @@ def check_snapshot(state: bytes, row: dict[str, Any], prior: list[list[int]]) ->
             "values": expected_prefix}
 
 
-def replay(manifest_path: Path) -> dict[str, Any]:
+def _load_json(path: Path, label: str) -> tuple[dict, bytes]:
+    raw = path.read_bytes()
+    try:
+        value = json.loads(raw)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ReplayError(f"invalid {label} JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ReplayError(f"{label} must be a JSON object")
+    return value, raw
+
+
+def _expected_matrix(input_manifest: dict) -> list[tuple[int, str, int, int, int]]:
+    runs = input_manifest.get("expected_runs")
+    if not isinstance(runs, list) or not runs:
+        raise ReplayError("input manifest must declare non-empty expected_runs")
+    expected: list[tuple[int, str, int, int, int]] = []
+    seen: set[tuple[int, str, int, int]] = set()
+    for run in runs:
+        try:
+            m, schedule, trial, fixture = (run["m"], run["schedule"], run["trial"], run["fixture"])
+            groups = run["groups"]
+            if (type(m) is not int or m not in (1, 2, 4, 8) or
+                    schedule not in SCHEDULES or type(trial) is not int or trial < 0 or
+                    type(fixture) is not int or fixture < 0 or
+                    groups != list(range(GROUPS))):
+                raise ValueError
+            identity = (m, schedule, trial, fixture)
+            if identity in seen:
+                raise ReplayError(f"duplicate expected run {identity}")
+            seen.add(identity)
+            expected.extend((*identity, group) for group in groups)
+        except ReplayError:
+            raise
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ReplayError(f"malformed expected run {run!r}; each run must declare groups 0..7") from exc
+    if not expected:
+        raise ReplayError("input manifest declares no expected snapshots")
+    return expected
+
+
+def _decode_capture(capture: bytes, expected_keys: list[tuple[int, str, int, int, int]],
+                    input_sha: str) -> dict[tuple[int, str, int, int, int], bytes]:
+    try:
+        lines = capture.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        raise ReplayError("raw acquisition capture is not ASCII") from exc
+    start_hashes = []
+    for line in lines:
+        if line.startswith("T64MPQTRACE,START,"):
+            match = re.search(r"(?:^|,)input_manifest_sha256=([0-9a-f]{64})(?:,|$)", line)
+            if match:
+                start_hashes.append(match.group(1))
+    if start_hashes != [input_sha]:
+        raise ReplayError("raw capture START marker does not bind the supplied input manifest")
+
+    pattern = re.compile(r"^T64MPQTRACE,DMEM,fixture=(\d+),m=(\d+),schedule=([ASN]),"
+                         r"repeat=(\d+),g=(\d+),offset=(\d+),hex=([0-9a-f]+)$")
+    decoded: dict[tuple[int, str, int, int, int], bytearray] = {}
+    coverage: dict[tuple[int, str, int, int, int], bytearray] = {}
+    chunk_sequence = []
+    expected_set = set(expected_keys)
+    for line in lines:
+        if not line.startswith("T64MPQTRACE,DMEM,"):
+            continue
+        match = pattern.fullmatch(line)
+        if match is None:
+            raise ReplayError(f"malformed raw DMEM record: {line[:100]}")
+        fixture, m, schedule, trial, group, offset = match.groups()[:6]
+        key = (int(m), schedule, int(trial), int(fixture), int(group))
+        offset_value = int(offset)
+        data = bytes.fromhex(match.group(7))
+        if key not in expected_set:
+            raise ReplayError(f"unexpected raw DMEM run/group key {key}")
+        if (not data or len(data) > 64 or offset_value < 0 or offset_value % 64 or
+                offset_value + len(data) > STATE_BYTES or
+                len(data) != min(64, STATE_BYTES - offset_value)):
+            raise ReplayError(f"invalid DMEM chunk for {key} at offset {offset_value}")
+        target = decoded.setdefault(key, bytearray(STATE_BYTES))
+        seen = coverage.setdefault(key, bytearray(STATE_BYTES))
+        if any(seen[offset_value:offset_value + len(data)]):
+            raise ReplayError(f"duplicate/overlapping DMEM chunk for {key} at {offset_value}")
+        target[offset_value:offset_value + len(data)] = data
+        seen[offset_value:offset_value + len(data)] = b"\1" * len(data)
+        chunk_sequence.append((key, offset_value))
+
+    expected_chunks = [(key, offset) for key in expected_keys for offset in range(0, STATE_BYTES, 64)]
+    if chunk_sequence != expected_chunks:
+        raise ReplayError("raw capture DMEM records are missing, extra, duplicate, or reordered")
+    for key in expected_keys:
+        if key not in coverage or any(byte == 0 for byte in coverage[key]):
+            raise ReplayError(f"raw capture is missing a complete DMEM snapshot for {key}")
+    return {key: bytes(decoded[key]) for key in expected_keys}
+
+
+def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
+           capture_path: Path) -> dict[str, Any]:
     raw_manifest = manifest_path.read_bytes()
     try:
         manifest = json.loads(raw_manifest)
@@ -148,6 +244,39 @@ def replay(manifest_path: Path) -> dict[str, Any]:
     evidence = manifest.get("evidence_class")
     if evidence not in EVIDENCE:
         raise ReplayError("evidence_class must explicitly be HOST, EMU, SIM, or PHYS")
+    input_manifest, raw_inputs = _load_json(input_manifest_path, "input manifest")
+    if input_manifest.get("schema") != "tensor64.q6-dmem-inputs.v1":
+        raise ReplayError("unsupported Q6 DMEM input manifest")
+    input_sha = sha256(raw_inputs)
+    if manifest.get("input_manifest_sha256") != input_sha:
+        raise ReplayError("capture does not bind the supplied input manifest SHA-256")
+    rom_sha = sha256(rom_path.read_bytes())
+    if manifest.get("rom_sha256") != rom_sha:
+        raise ReplayError("capture does not bind the supplied ROM SHA-256")
+    if manifest.get("schema") != "tensor64.q6-dmem-capture.v1":
+        raise ReplayError("unsupported Q6 DMEM capture schema")
+    acquisition = manifest.get("acquisition")
+    capture_bytes = capture_path.read_bytes()
+    if (not isinstance(acquisition, dict) or
+            acquisition.get("capture_sha256") != sha256(capture_bytes) or
+            acquisition.get("capture_size_bytes") != len(capture_bytes)):
+        raise ReplayError("raw acquisition capture does not match its recorded SHA-256/size")
+    if evidence == "PHYS":
+        # A user-editable manifest label is never physical provenance. The physical
+        # acquisition verifier must issue a receipt before a PHYS replay is admitted.
+        if (not isinstance(acquisition, dict) or
+                acquisition.get("verified_by") != "verify_q6_capture.py" or
+                acquisition.get("verification_report_sha256") is None):
+            raise ReplayError("PHYS requires a separately verified physical-acquisition receipt")
+        raise ReplayError("Q6 DMEM trace captures are not covered by the current PHYS verifier contract")
+    if evidence in {"EMU", "SIM"} and (not isinstance(acquisition, dict) or
+                                        acquisition.get("kind") not in {"emulator", "simulator"}):
+        raise ReplayError(f"{evidence} requires an explicit matching acquisition record")
+    if evidence == "HOST" and (not isinstance(acquisition, dict) or
+                                acquisition.get("kind") not in {"generated_fixture", "host_capture"}):
+        raise ReplayError("HOST requires an explicit host acquisition record")
+    expected_keys = _expected_matrix(input_manifest)
+    captured_states = _decode_capture(capture_bytes, expected_keys, input_sha)
     rows = manifest.get("snapshots")
     if not isinstance(rows, list) or not rows:
         raise ReplayError("manifest must contain a non-empty snapshots list")
@@ -170,6 +299,9 @@ def replay(manifest_path: Path) -> dict[str, Any]:
                 raise ReplayError(f"snapshot row must record SHA-256: {row.get('file')}")
             if sha256(state) != recorded_hash.lower():
                 raise ReplayError(f"snapshot SHA-256 mismatch: {row.get('file')}")
+            key = (m, schedule, trial, fixture, group)
+            if state != captured_states.get(key):
+                raise ReplayError(f"snapshot bytes differ from raw acquisition capture: {row.get('file')}")
         except ReplayError:
             raise
         except (KeyError, TypeError, ValueError, OSError) as exc:
@@ -179,6 +311,16 @@ def replay(manifest_path: Path) -> dict[str, Any]:
             raise ReplayError(f"duplicate snapshot key {key}")
         keyed[key] = (row, state)
         state_hashes.append({"file": row["file"], "sha256": sha256(state)})
+
+    actual_keys = [(row["m"], row["schedule"], row["trial"], row["fixture"], row["group"])
+                   for row in rows]
+    if actual_keys != expected_keys:
+        missing = sorted(set(expected_keys) - set(actual_keys))
+        extra = sorted(set(actual_keys) - set(expected_keys))
+        if missing or extra:
+            raise ReplayError(f"snapshot matrix differs from caller-declared complete matrix: "
+                              f"missing={missing[:3]} extra={extra[:3]}")
+        raise ReplayError("snapshot matrix is reordered; capture order must match the input manifest")
 
     replayed: list[dict[str, Any]] = []
     by_run: dict[tuple[int, str, int, int], list[dict[str, Any]]] = {}
@@ -223,8 +365,10 @@ def replay(manifest_path: Path) -> dict[str, Any]:
                                    "trial": trial, "matches_zero_control": digest == zero_hash})
                     if digest != zero_hash:
                         raise ReplayError(f"N control output invariant failed: M={m}, fixture={fixture}, trial={trial}")
-    return {"schema": "t64-q6-dmem-replay.v1", "evidence_class": evidence,
+    return {"schema": "t64-q6-dmem-replay.v2", "evidence_class": evidence,
             "manifest_sha256": sha256(raw_manifest), "snapshot_count": len(rows),
+            "input_manifest_sha256": input_sha, "rom_sha256": rom_sha,
+            "acquisition_capture_sha256": sha256(capture_bytes),
             "snapshot_sha256": state_hashes, "replayed": replayed,
             "complete_run_invariants": checks,
             "claim_scope": "DMEM scalar correctness diagnostic; no timing or physical-performance claim"}
@@ -233,9 +377,12 @@ def replay(manifest_path: Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--input-manifest", type=Path, required=True)
+    parser.add_argument("--rom", type=Path, required=True)
+    parser.add_argument("--capture", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        report = replay(args.manifest)
+        report = replay(args.manifest, args.input_manifest, args.rom, args.capture)
     except (OSError, ReplayError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

@@ -1,0 +1,14 @@
+{
+  "schema": "tensor64.q6-dmem-inputs.v1",
+  "fixture_definition": "t64mp_build_fixture(0), with the trace ROM's compiled input-manifest SHA-256 marker",
+  "expected_runs": [
+    {"m": 1, "schedule": "A", "trial": 0, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 1, "schedule": "A", "trial": 1, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 1, "schedule": "S", "trial": 0, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 1, "schedule": "S", "trial": 1, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 2, "schedule": "A", "trial": 0, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 2, "schedule": "A", "trial": 1, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 2, "schedule": "S", "trial": 0, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]},
+    {"m": 2, "schedule": "S", "trial": 1, "fixture": 0, "groups": [0, 1, 2, 3, 4, 5, 6, 7]}
+  ]
+}

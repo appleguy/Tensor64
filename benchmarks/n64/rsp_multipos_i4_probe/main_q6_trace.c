@@ -13,6 +13,9 @@
 
 DEFINE_RSP_UCODE(rsp_multipos_q6_trace);
 
+#define T64_Q6_TRACE_INPUT_MANIFEST_SHA256 \
+    "f787c541b16af3ad99f1391f694a901cfced14ac86941eb869c2f74663894adf"
+
 enum {
     COMMAND_MULTIPOS_GROUP_TRACE = 0,
     SCHEDULE_A = 0,
@@ -260,6 +263,26 @@ static void inspect_group(const uint8_t *state, unsigned m, unsigned schedule,
             prior[p][row] = t64mp_q6trace_output(state, p, row);
 }
 
+static void emit_dmem_snapshot(const uint8_t *state, unsigned m,
+                               unsigned schedule, unsigned repeat,
+                               unsigned group)
+{
+    static const char hex[] = "0123456789abcdef";
+    char encoded[129];
+    for (unsigned offset = 0; offset < T64MP_Q6_TRACE_STATE_BYTES; offset += 64u) {
+        const unsigned count = T64MP_Q6_TRACE_STATE_BYTES - offset < 64u
+            ? T64MP_Q6_TRACE_STATE_BYTES - offset : 64u;
+        for (unsigned i = 0; i < count; ++i) {
+            encoded[i * 2u] = hex[state[offset + i] >> 4];
+            encoded[i * 2u + 1u] = hex[state[offset + i] & 15u];
+        }
+        encoded[count * 2u] = '\0';
+        debugf("T64MPQTRACE,DMEM,fixture=0,m=%u,schedule=%c,repeat=%u,g=%u,"
+               "offset=%u,hex=%s\n", m,
+               schedule == SCHEDULE_A ? 'A' : 'S', repeat, group, offset, encoded);
+    }
+}
+
 static void prepare_run(unsigned m)
 {
     build_metadata(m);
@@ -300,8 +323,10 @@ static void run_sequence(unsigned m, unsigned schedule, unsigned repeat)
     rspq_flush();
     rspq_wait();
     data_cache_hit_invalidate(trace_states, sizeof(trace_states));
-    for (unsigned group = 0; group < TRACE_GROUPS; ++group)
+    for (unsigned group = 0; group < TRACE_GROUPS; ++group) {
         inspect_group(trace_states[group], m, schedule, repeat, "sequence", group, prior);
+        emit_dmem_snapshot(trace_states[group], m, schedule, repeat, group);
+    }
 }
 
 int main(void)
@@ -317,8 +342,9 @@ int main(void)
     debugf("T64MPQTRACE,BOOT,stage=post_rspq_overlay\n");
     debugf("T64MPQTRACE,START,scope=diagnostic_only,fixture=0,m_values=1:2,"
            "single_command=group0,sequence=groups0_to7,repeats=2,"
-           "dmem_snapshot_bytes=%u,timing_claim=false\n",
-           (unsigned)T64MP_Q6_TRACE_STATE_BYTES);
+           "dmem_snapshot_bytes=%u,input_manifest_sha256=%s,timing_claim=false\n",
+           (unsigned)T64MP_Q6_TRACE_STATE_BYTES,
+           T64_Q6_TRACE_INPUT_MANIFEST_SHA256);
 
     t64mp_build_fixture(0u, codes, scales, act_positions, sums);
     build_group_activations();

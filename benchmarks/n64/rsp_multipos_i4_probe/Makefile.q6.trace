@@ -28,7 +28,7 @@ $(BUILD_DIR)/rsp_multipos_q6_value_trace.elf: $(OBJS)
 $(BUILD_DIR)/t64_stack_entry.o: $(SOURCE_DIR)/../rdram_ras_probe/t64_stack_entry.S
 	@mkdir -p $(dir $@)
 	$(CC) -c $(ASFLAGS) -o $@ $<
-$(BUILD_DIR)/main_q6_trace.o: $(SOURCE_DIR)/main_q6_trace.c $(SOURCE_DIR)/q6_contract.h $(SOURCE_DIR)/q6_mailbox_wire.h $(SOURCE_DIR)/q6_trace_support.h
+$(BUILD_DIR)/main_q6_trace.o: $(SOURCE_DIR)/main_q6_trace.c $(SOURCE_DIR)/q6_contract.h $(SOURCE_DIR)/q6_mailbox_wire.h $(SOURCE_DIR)/q6_trace_support.h $(SOURCE_DIR)/q6_dmem_input_manifest.json
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h

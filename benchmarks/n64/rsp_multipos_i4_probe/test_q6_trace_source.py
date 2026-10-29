@@ -5,6 +5,8 @@ import re
 
 
 SOURCE = Path(__file__).with_name("rsp_multipos_q6.S").read_text(encoding="utf-8")
+HOST = Path(__file__).with_name("main_q6_trace.c").read_text(encoding="utf-8")
+INPUTS = Path(__file__).with_name("q6_dmem_input_manifest.json").read_bytes()
 
 
 def test_trace_command_uses_32_byte_offsets_without_changing_normal_abi() -> None:
@@ -25,7 +27,18 @@ def test_trace_command_dumps_full_saved_state_synchronously() -> None:
     assert "jal DMAOut" in trace
 
 
+def test_trace_guest_exports_raw_snapshots_bound_to_declared_inputs() -> None:
+    import hashlib
+    digest = hashlib.sha256(INPUTS).hexdigest()
+    assert digest in HOST
+    assert "input_manifest_sha256=%s" in HOST
+    assert "T64MPQTRACE,DMEM,fixture=0,m=%u,schedule=%c,repeat=%u,g=%u," in HOST
+    assert "offset=%u,hex=%s" in HOST
+    assert "emit_dmem_snapshot(trace_states[group], m, schedule, repeat, group)" in HOST
+
+
 if __name__ == "__main__":
     test_trace_command_uses_32_byte_offsets_without_changing_normal_abi()
     test_trace_command_dumps_full_saved_state_synchronously()
-    print("PASS Q6 trace command ABI and saved-DMEM snapshot guard")
+    test_trace_guest_exports_raw_snapshots_bound_to_declared_inputs()
+    print("PASS Q6 trace command ABI, saved-DMEM snapshot and input-manifest binding guards")

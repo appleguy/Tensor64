@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from replay_q6_dmem import (ACT, DOT, META, OUT_HI, OUT_LO, ROWS, STATE_BYTES,
                             WEIGHT, replay, ReplayError)
+from export_q6_dmem_capture import export
 
 
 def put16(buf: bytearray, off: int, value: int) -> None:
@@ -95,17 +96,60 @@ def write_bundle(root: Path) -> Path:
                         rows.append({"m": m, "schedule": schedule, "trial": trial,
                                      "fixture": fixture, "group": group, "file": name,
                                      "sha256": hashlib.sha256(state).hexdigest()})
-    manifest = {"evidence_class": "HOST", "origin": "generated expected DMEM; no N64 execution",
-                "snapshots": rows}
+    expected_runs = [{"m": m, "schedule": schedule, "trial": trial,
+                      "fixture": fixture, "groups": list(range(8))}
+                     for m in (1, 2, 4, 8) for fixture in (0, 3)
+                     for schedule in ("A", "S", "N") for trial in (0, 1)]
+    input_path = root / "input_manifest.json"
+    input_path.write_text(json.dumps({"schema": "tensor64.q6-dmem-inputs.v1",
+                                     "fixture_definition": "test-only generated scalar fixtures",
+                                     "expected_runs": expected_runs}, indent=2, sort_keys=True) + "\n")
+    capture_lines = ["T64MPQTRACE,START,input_manifest_sha256=" +
+                     hashlib.sha256(input_path.read_bytes()).hexdigest()]
+    for row in rows:
+        state = (root / row["file"]).read_bytes()
+        for offset in range(0, STATE_BYTES, 64):
+            capture_lines.append(f"T64MPQTRACE,DMEM,fixture={row['fixture']},m={row['m']},"
+                                 f"schedule={row['schedule']},repeat={row['trial']},g={row['group']},"
+                                 f"offset={offset},hex={state[offset:offset + 64].hex()}")
+    capture_bytes = ("\n".join(capture_lines) + "\n").encode("ascii")
+    rom_path = root / "fixture.z64"
+    rom_path.write_bytes(b"test-only ROM identity fixture")
+    capture_path = root / "capture.bin"
+    capture_path.write_bytes(capture_bytes)
+    manifest = {"schema": "tensor64.q6-dmem-capture.v1", "evidence_class": "HOST",
+                "acquisition": {"kind": "generated_fixture",
+                                "capture_sha256": hashlib.sha256(capture_bytes).hexdigest(),
+                                "capture_size_bytes": len(capture_bytes)},
+                "input_manifest_sha256": hashlib.sha256(input_path.read_bytes()).hexdigest(),
+                "rom_sha256": hashlib.sha256(rom_path.read_bytes()).hexdigest(),
+                "origin": "generated expected DMEM; no N64 execution", "snapshots": rows}
     manifest_path = root / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest_path
 
 
+def refresh_capture(root: Path, manifest: dict) -> None:
+    input_path = root / "input_manifest.json"
+    lines = ["T64MPQTRACE,START,input_manifest_sha256=" +
+             hashlib.sha256(input_path.read_bytes()).hexdigest()]
+    for row in manifest["snapshots"]:
+        state = (root / row["file"]).read_bytes()
+        for offset in range(0, STATE_BYTES, 64):
+            lines.append(f"T64MPQTRACE,DMEM,fixture={row['fixture']},m={row['m']},"
+                         f"schedule={row['schedule']},repeat={row['trial']},g={row['group']},"
+                         f"offset={offset},hex={state[offset:offset + 64].hex()}")
+    raw = ("\n".join(lines) + "\n").encode("ascii")
+    (root / "capture.bin").write_bytes(raw)
+    manifest["acquisition"]["capture_sha256"] = hashlib.sha256(raw).hexdigest()
+    manifest["acquisition"]["capture_size_bytes"] = len(raw)
+
+
 def test_generated_host_expected_round_trip_and_layout_edges() -> None:
     with tempfile.TemporaryDirectory(prefix="t64-q6-replay-test-") as tmp:
         manifest = write_bundle(Path(tmp) / "generated")
-        report = replay(manifest)
+        report = replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                        manifest.parent / "capture.bin")
         assert report["evidence_class"] == "HOST"
         assert report["snapshot_count"] == 384
         assert len(report["complete_run_invariants"]) == 48
@@ -124,9 +168,11 @@ def test_rejects_bad_intermediate_and_bad_prefix() -> None:
         state[OUT_LO + 11] ^= 1
         state_path.write_bytes(state)
         row["sha256"] = hashlib.sha256(state).hexdigest()
+        refresh_capture(manifest.parent, data)
         manifest.write_text(json.dumps(data))
         try:
-            replay(manifest)
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
         except ReplayError as exc:
             assert "output_prefix" in str(exc)
         else:
@@ -137,9 +183,11 @@ def test_rejects_bad_intermediate_and_bad_prefix() -> None:
         state[DOT] ^= 1
         state_path.write_bytes(state)
         row["sha256"] = hashlib.sha256(state).hexdigest()
+        refresh_capture(manifest.parent, data)
         manifest.write_text(json.dumps(data))
         try:
-            replay(manifest)
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
         except ReplayError as exc:
             assert "dmem_dot_last_row_group" in str(exc)
         else:
@@ -153,7 +201,8 @@ def test_rejects_missing_evidence_class() -> None:
         data.pop("evidence_class")
         manifest.write_text(json.dumps(data))
         try:
-            replay(manifest)
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
         except ReplayError as exc:
             assert "evidence_class" in str(exc)
         else:
@@ -168,11 +217,107 @@ def test_rejects_snapshot_hash_mismatch() -> None:
         state_path = manifest.parent / row["file"]
         state_path.write_bytes(state_path.read_bytes() + b"\0")
         try:
-            replay(manifest)
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
         except ReplayError as exc:
             assert "SHA-256 mismatch" in str(exc)
         else:
             raise AssertionError("modified raw snapshot unexpectedly passed integrity check")
+
+
+def test_requires_complete_declared_matrix_and_rejects_physical_label_elevation() -> None:
+    with tempfile.TemporaryDirectory(prefix="t64-q6-replay-matrix-") as tmp:
+        manifest = write_bundle(Path(tmp) / "generated")
+        data = json.loads(manifest.read_text())
+        data["snapshots"] = [row for row in data["snapshots"] if not (
+            row["m"] == 8 and row["fixture"] == 3 and row["schedule"] == "A" and
+            row["trial"] == 1 and row["group"] == 7)]
+        manifest.write_text(json.dumps(data))
+        try:
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
+        except ReplayError as exc:
+            assert "matrix differs" in str(exc)
+        else:
+            raise AssertionError("missing terminal group unexpectedly passed")
+
+        data = json.loads(manifest.read_text())
+        data["snapshots"] = json.loads(write_bundle(Path(tmp) / "regenerated").read_text())["snapshots"]
+        data["evidence_class"] = "PHYS"
+        manifest.write_text(json.dumps(data))
+        try:
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
+        except ReplayError as exc:
+            assert "PHYS requires" in str(exc)
+        else:
+            raise AssertionError("metadata-only PHYS elevation unexpectedly passed")
+
+
+def test_rejects_duplicate_and_reordered_snapshot_rows() -> None:
+    with tempfile.TemporaryDirectory(prefix="t64-q6-replay-order-") as tmp:
+        manifest = write_bundle(Path(tmp) / "generated")
+        data = json.loads(manifest.read_text())
+        data["snapshots"].append(dict(data["snapshots"][0]))
+        manifest.write_text(json.dumps(data))
+        try:
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
+        except ReplayError as exc:
+            assert "duplicate snapshot key" in str(exc)
+        else:
+            raise AssertionError("duplicate snapshot row unexpectedly passed")
+
+        data["snapshots"].pop()
+        data["snapshots"][0], data["snapshots"][1] = data["snapshots"][1], data["snapshots"][0]
+        manifest.write_text(json.dumps(data))
+        try:
+            replay(manifest, manifest.parent / "input_manifest.json", manifest.parent / "fixture.z64",
+                   manifest.parent / "capture.bin")
+        except ReplayError as exc:
+            assert "reordered" in str(exc)
+        else:
+            raise AssertionError("reordered snapshot rows unexpectedly passed")
+
+
+def test_raw_capture_export_binds_inputs_rom_and_preserves_bytes() -> None:
+    with tempfile.TemporaryDirectory(prefix="t64-q6-export-") as tmp:
+        root = Path(tmp)
+        input_path = root / "inputs.json"
+        input_path.write_text(json.dumps({"schema": "tensor64.q6-dmem-inputs.v1",
+                                         "expected_runs": [{"m": 1, "schedule": "A", "trial": 0,
+                                                            "fixture": 0, "groups": list(range(8))}]},
+                                        sort_keys=True) + "\n")
+        rom = root / "trace.z64"
+        rom.write_bytes(b"trace ROM fixture")
+        capture_lines = ["T64MPQTRACE,START,input_manifest_sha256=" +
+                         hashlib.sha256(input_path.read_bytes()).hexdigest()]
+        prior = [[0] * ROWS]
+        states = {}
+        for group in range(8):
+            state, prior = make_state(1, group, 0, "A", prior)
+            states[group] = state
+            for offset in range(0, STATE_BYTES, 64):
+                block = state[offset:offset + 64]
+                capture_lines.append(f"T64MPQTRACE,DMEM,fixture=0,m=1,schedule=A,repeat=0,"
+                                     f"g={group},offset={offset},hex={block.hex()}")
+        capture = root / "capture.log"
+        capture.write_text("\n".join(capture_lines) + "\n")
+        out = root / "exported"
+        result = export(capture, input_path, rom, out, "EMU")
+        assert result["snapshot_bytes"] == STATE_BYTES
+        for group, state in states.items():
+            assert (out / "snapshots" / f"f0_m1_A_t0_g{group}.dmem").read_bytes() == state
+        replay(out / "manifest.json", input_path, rom, capture)
+
+        broken = root / "broken.log"
+        broken.write_text("\n".join(line for line in capture_lines if "g=7," not in line) + "\n")
+        try:
+            export(broken, input_path, rom, root / "broken-export", "EMU")
+        except ReplayError as exc:
+            assert "missing a complete raw DMEM snapshot" in str(exc)
+        else:
+            raise AssertionError("capture missing terminal group unexpectedly exported")
 
 
 def main() -> int:
@@ -181,14 +326,18 @@ def main() -> int:
     args = parser.parse_args()
     if args.write_fixture:
         manifest = write_bundle(args.write_fixture)
-        report = replay(manifest)
+        report = replay(manifest, manifest.parent / "input_manifest.json",
+                        manifest.parent / "fixture.z64", manifest.parent / "capture.bin")
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0
     test_generated_host_expected_round_trip_and_layout_edges()
     test_rejects_bad_intermediate_and_bad_prefix()
     test_rejects_missing_evidence_class()
     test_rejects_snapshot_hash_mismatch()
-    print("PASS Q6 DMEM scalar replay: M=1/2/4/8, signed/extreme fixtures, prefix, dot, repeat and evidence-label guards")
+    test_requires_complete_declared_matrix_and_rejects_physical_label_elevation()
+    test_rejects_duplicate_and_reordered_snapshot_rows()
+    test_raw_capture_export_binds_inputs_rom_and_preserves_bytes()
+    print("PASS Q6 DMEM replay/export: complete matrix, acquisition/input/ROM binding, raw-byte preservation and PHYS elevation guard")
     return 0
 
 
