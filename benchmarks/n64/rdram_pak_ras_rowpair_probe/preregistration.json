@@ -1,0 +1,119 @@
+{
+  "schema": "t64_rdram_pak_ras_rowpair_preregistration_v1",
+  "status": "FROZEN_BEFORE_BUILD",
+  "label": "HOST preregistration; all future capture data UNCLEAN",
+  "issue": "SCO-225",
+  "question": "In one boot on the Expansion Pak address range, does changing the Pak RAS_INTERVAL tuple from the measured boot value 1/7/10/4 to 1/2/2/2 change the same-bank, different-row load penalty measured by the matched row-hit versus row-conflict kernel, and does the penalty return after restoring the boot tuple?",
+  "source_basis": {
+    "rowpair_kernel": {
+      "path": "benchmarks/n64/rdram_rowpair_probe/",
+      "source_commit": "163a06cfa0b689b1ea89b580f5d303f9862d48f3",
+      "capture_reference": "2026-10-29_rdram_rowpair_result_sco154_v3.md",
+      "evidence": "PHYS diagnostic, strict verifier passed, UNCLEAN, one console and Pak, no independent review",
+      "reported_load_ticks_per_access": {
+        "same_row_64_byte": 15.954,
+        "same_row_xor_8": 15.951,
+        "row_conflict_2_kib_stock": 19.783,
+        "row_conflict_2_kib_geometry": 19.783
+      }
+    },
+    "ras_write_restore_path": {
+      "path": "benchmarks/n64/rdram_ras_probe/main.c and timing_ladder.c",
+      "timing_ladder_source_commit": "106537e505d9cdc2d60ec4ae95d20b7cee1b60a5",
+      "repaired_rung_rom_sha256": "68c806071e34d6df6042a338b7a69735d04cf825aa5469e34fb613d531915efc",
+      "tuple_order": ["precharge", "sense", "implicit_restore", "explicit_restore"],
+      "boot_tuple": [1, 7, 10, 4],
+      "candidate_tuple": [1, 2, 2, 2],
+      "register": "RDRAM register 6 (RAS_INTERVAL), written through existing ras_write()/ras_restore() helpers",
+      "pak_selectors": [4, 6],
+      "restore_rule": "warm/AUX reboot can retain RAS state; keep the established boot-value restoration hook and require selector 4 and 6 readback"
+    },
+    "state_comparison": {
+      "policy": "v2 from commits b73d7d3e and 4c4321ca, applied with the current RDRAM snapshot exceptions from row-pair v3",
+      "ignore_only": "dynamic RI_CURRENT_LOAD and write-only RI_WERROR are diagnostic-only; RDRAM REF_ROW register 5 is a moving cursor; MODE bits 0x00C0C0C0 are the current-control field",
+      "required": "all other readable static RI/PI/RDRAM fields must match their phase-appropriate expected values"
+    }
+  },
+  "design": {
+    "boot_count": 1,
+    "phases": [
+      {"id": "stock", "tuple": [1, 7, 10, 4], "write": false},
+      {"id": "candidate", "tuple": [1, 2, 2, 2], "write_after_readback": true},
+      {"id": "restored", "tuple": [1, 7, 10, 4], "restore_after_readback": true}
+    ],
+    "case_families": [
+      {"pair": "stock_same_row_64", "a": "0x00480000", "b": "0x00480040", "meaning": "same selector, 64-byte same-row pair"},
+      {"pair": "stock_row_conflict_2k", "a": "0x00480000", "b": "0x00480800", "meaning": "same selector, 2 KiB row-conflict pair"},
+      {"pair": "geometry_same_row_8", "a": "0x00500000", "b": "0x00500008", "meaning": "same selector, 8-byte same-row pair"},
+      {"pair": "geometry_row_conflict_2k", "a": "0x00500000", "b": "0x00500800", "meaning": "same selector, 2 KiB row-conflict pair"},
+      {"pair": "geometry_bank_cross_1m", "a": "0x00700000", "b": "0x00600000", "meaning": "1 MiB bank crossing within the same 2 MiB selector"},
+      {"pair": "geometry_selector_cross_2m", "a": "0x00500000", "b": "0x00700000", "meaning": "2 MiB selector crossing between the coupled Pak selectors 4 and 6"}
+    ],
+    "case_modes": ["load", "store"],
+    "operations_per_sample": 2048,
+    "repetitions_per_phase": 7,
+    "seed": "0x20261029",
+    "ordering": "Reuse the row-pair v3 xorshift32/Fisher-Yates case order and null-first decision for each repetition; replay the same generated order and null/target order in all three phases.",
+    "kernel": "one uncached 32-bit KSEG1 access per loop iteration, alternating A and B; compare each target sample with the same cached-hot null pair; VI off; interrupts disabled only around Count-bracketed kernel; retain raw Count start/end/ticks and data digest/status.",
+    "phase_boundary_readback": "At each phase start and end, record selectors 0/2/4/6 RAS_INTERVAL plus the row-pair v3 readable RI/PI/RDRAM snapshot. At candidate boundaries require only selectors 4/6 to equal encoded candidate raw 0x08080810; at stock/restored boundaries require all four to equal boot raw 0x040a1c10. Any other static state change aborts.",
+    "raw_clock": "CP0 Count ticks only; do not convert to seconds or SI units."
+  },
+  "primary_metric": {
+    "per_repetition_penalty_ticks_per_load": "For each of the two matched 2 KiB conflict definitions, subtract its cached-null ticks from target ticks, subtract the corresponding same-row target-minus-null ticks, divide by 2048; average the stock-address and geometry-address penalties.",
+    "phase_penalty": "Arithmetic mean of the seven per-repetition penalties, retaining every raw sample and per-repetition result.",
+    "candidate_change": "D2 = phase_penalty(candidate) - phase_penalty(stock).",
+    "restore_change": "D3 = phase_penalty(restored) - phase_penalty(stock).",
+    "sign": "Classify magnitude with abs(D2); report sign and both geometry-specific changes without interpretation beyond the tested tuple and workload."
+  },
+  "hypotheses_and_decision_bands": [
+    {
+      "id": "H-effect",
+      "claim": "The same-bank penalty changes materially under the candidate tuple.",
+      "candidate_pass": "abs(D2) >= 1.00 Count tick per uncached load.",
+      "candidate_fail": "abs(D2) < 1.00 Count tick per uncached load.",
+      "restore_pass": "abs(D3) <= 0.50 Count tick per uncached load.",
+      "restore_fail": "abs(D3) > 0.50 Count tick per uncached load.",
+      "next_step": "If both pass, the aggregate tuple has a reversible effect on this Pak CPU row-pair kernel. Recommend a separately preregistered, one-field isolation or workload-relevance test for Lead review; do not infer end-to-end speed."
+    },
+    {
+      "id": "H-null",
+      "claim": "The candidate tuple leaves the penalty unchanged and the restored phase reproduces stock.",
+      "candidate_pass": "abs(D2) <= 0.50 Count tick per uncached load.",
+      "candidate_fail": "abs(D2) > 0.50 Count tick per uncached load.",
+      "restore_pass": "abs(D3) <= 0.50 Count tick per uncached load.",
+      "restore_fail": "abs(D3) > 0.50 Count tick per uncached load.",
+      "next_step": "If both pass, report no detectable change within the preregistered band for this workload on this Pak; recommend closing this narrow question unless a physical reviewer identifies a reason to test another setup."
+    },
+    {
+      "id": "H-coupling",
+      "claim": "The candidate tuple produces an intermediate-sized response, consistent with only part of the aggregate tuple affecting this kernel.",
+      "candidate_pass": "0.50 < abs(D2) < 1.00 Count tick per uncached load.",
+      "candidate_fail": "abs(D2) <= 0.50 or abs(D2) >= 1.00 Count tick per uncached load.",
+      "restore_pass": "abs(D3) <= 0.50 Count tick per uncached load.",
+      "restore_fail": "abs(D3) > 0.50 Count tick per uncached load.",
+      "next_step": "If candidate and restore pass, call the outcome intermediate; the combined-tuple experiment cannot identify which field contributes. Recommend separately preregistered one-field comparisons for Lead review."
+    }
+  ],
+  "band_boundary_precedence": "abs(D2) == 0.50 is H-null; abs(D2) == 1.00 is H-effect. Values strictly between belong to H-coupling. If the two geometry-specific effects have opposite signs, classify the aggregate outcome as mixed/indeterminate regardless of the pooled band.",
+  "stopping_rule": "One boot and exactly one stock, candidate, and restored phase. If all phase readbacks, integrity checks, and the fixed sample count pass, stop after phase 3 and DONE. No in-ROM retries or second boot under this preregistration. On any data corruption, timeout, unexplained register change, failed candidate readback, or failed restore, attempt the existing bounded Pak boot-RAS restore/readback path immediately, emit the failure and whether restore was proven, then stop and idle for the Lead. A failed restore invalidates the timing interpretation and follows the existing Lead-owned console recovery procedure.",
+  "integrity_and_timeout": {
+    "data": "Verify the expected value or final store pattern and digest after every sample; any mismatch is corruption and aborts.",
+    "runtime_timeout_seconds_nominal": 60,
+    "timeout_clock": "unsigned CP0 Count delta at 46.875 MHz nominal; timeout is a bound only and is not an SI time result",
+    "register_change": "At phase boundaries compare readable stable RI/PI state and RDRAM fields under policy v2; ignore only the explicitly dynamic/write-only fields listed above and MODE mask 0x00C0C0C0, with REF_ROW excluded. Enforce expected per-selector RAS values separately."
+  },
+  "claims_out_of_scope": [
+    "streaming or sequential workloads",
+    "PI DMA, SP DMA, vector-unit copies, cached traffic, or contention",
+    "other consoles, other Expansion Paks, board revisions, or temperatures",
+    "tokens per second, model speed, or end-to-end application impact",
+    "which individual RAS tuple field caused any aggregate effect",
+    "an isolated DRAM row-buffer mechanism or SI-traceable absolute timing"
+  ],
+  "evidence_and_review": {
+    "host_artifacts_label": "HOST",
+    "future_capture_label": "UNCLEAN",
+    "independent_review": "none",
+    "raw_capture": "private only under /Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/<unique-UTC-run>/"
+  }
+}
