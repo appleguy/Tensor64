@@ -13,14 +13,13 @@ token get valid=0.  Teacher gradients never exist (no_grad); nothing is trained.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
-import torch
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from subset_exact_scorer import SubsetMap, build_map  # noqa: E402
 from tt_common import load_tokenizer, sha256_file  # noqa: E402
@@ -28,6 +27,16 @@ from tt_common import load_tokenizer, sha256_file  # noqa: E402
 
 # Policy choice to freeze with the cache manifest; placeholder until the floor is calibrated.
 DEFAULT_MASS_FLOOR = 1e-3
+
+
+def _no_grad(fn):
+    """Load Torch only when a model operation is actually requested."""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        import torch
+        with torch.no_grad():
+            return fn(*args, **kwargs)
+    return wrapped
 
 
 class Tables:
@@ -92,12 +101,13 @@ def build_projection(m: SubsetMap, teacher_json, student_json, logits_dim: int) 
     return proj
 
 
-@torch.no_grad()
+@_no_grad
 def teacher_topk(model, tab: Tables, windows: list[np.ndarray], bos_id: int, k: int, proj: np.ndarray, student_vocab: int,
                  device="cpu", stats: dict | None = None, *, mass_floor: float = DEFAULT_MASS_FLOOR):
     """windows: list of student-id arrays. Returns list of (topi uint16 [n,k], topl float16 [n,k], tail float16 [n], valid bool [n]).
     topl are log-probs of the projected, renormalised target (so exp(topl).sum() + tail == 1) for usable positions.
     Positions with projectable mass below mass_floor are invalidated instead of treated as confident labels."""
+    import torch
     exp = [tab.expand(w.astype(np.int64)) for w in windows]
     tmax = max(len(t) for t, _ in exp)
     ids = torch.full((len(windows), 1 + tmax), bos_id, dtype=torch.long)

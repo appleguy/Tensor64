@@ -25,20 +25,27 @@ is measured, not assumed zero. Also reported per chunk of <=128 student tokens (
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import torch
-import torch.nn.functional as F
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tt_common import load_tokenizer, read_jsonl_texts, sha256_file, special_strings, token_bytes, vocab_strings  # noqa: E402
-import teacher_bpb  # noqa: E402
 
 LN2 = math.log(2.0)
+
+
+def _no_grad(fn):
+    """Keep tokenizer/map imports usable without installing Torch."""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        import torch
+        with torch.no_grad():
+            return fn(*args, **kwargs)
+    return wrapped
 
 
 @dataclass
@@ -103,8 +110,9 @@ def expand_ids(m: SubsetMap, ids: list[int]) -> tuple[list[int], list[bool], int
     return out, flag, ne, nx, nd
 
 
-@torch.no_grad()
+@_no_grad
 def score_chunk(model, m: SubsetMap, student_ids: list[int], bos_id: int, device="cpu", top_k: int = 32) -> dict:
+    import torch
     tids, is_exact, ne, nx, nd = expand_ids(m, student_ids)
     ids = torch.tensor([[bos_id] + tids], device=device)
     logits = model(input_ids=ids).logits[0, :-1].float()          # predicts tids
@@ -141,6 +149,7 @@ def student_chunks(text: str, student_tok, n: int = 128) -> list[list[int]]:
 
 def run_docs(model, m: SubsetMap, student_tok, teacher_tok, docs: list[str], bos_id: int, device="cpu",
              chunk_tokens: int = 128) -> dict:
+    import teacher_bpb
     agg = {k: 0.0 for k in ("nll_nats", "bytes", "teacher_tokens", "student_tokens", "n_exact", "n_expanded",
                             "n_dropped", "exact_pos", "nll_full_exact_pos", "nll_res_exact_pos", "mass_sum",
                             "top_mass_sum")}
