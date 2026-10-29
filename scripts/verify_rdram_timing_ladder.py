@@ -11,8 +11,21 @@ from pathlib import Path
 
 PREFIX = "T64LADDER,"
 ROM_MARKER = "t64_rdram_timing_ladder_probe_v1"
-RAS_BOOT = "040a1c10"
-RAS_CANDIDATE = "040a2010"
+
+
+def _bitswap5(value: int) -> int:
+    return sum(((value >> bit) & 1) << (4 - bit) for bit in range(5))
+
+
+def _ras_word(precharge: int, sense: int, imp_restore: int, exp_restore: int) -> str:
+    """RAS word as the ROM's ras_make builds it: each 5-bit field bit-reversed, one field per byte."""
+    fields = (precharge, sense, imp_restore, exp_restore)
+    return f"{sum(_bitswap5(value) << (8 * index) for index, value in enumerate(fields)):08x}"
+
+
+RAS_BOOT = _ras_word(1, 7, 10, 4)
+RAS_CANDIDATE = _ras_word(1, 8, 10, 4)
+assert RAS_BOOT == "040a1c10"
 REFRESH_MASK = 0x00010000
 CHIPS = (0, 2, 4, 6)
 METRICS = ("row_hit", "row_miss", "sequential_fill", "pi64k", "sp64k", "pi_sp_concurrent")

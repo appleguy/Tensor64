@@ -3,7 +3,9 @@ from __future__ import annotations
 import unittest
 import zlib
 
-from scripts.verify_rdram_timing_ladder import verify_bytes
+from pathlib import Path
+
+from scripts.verify_rdram_timing_ladder import RAS_BOOT, RAS_CANDIDATE, verify_bytes
 
 
 def capture(records: list[str], status: str = "passed") -> bytes:
@@ -22,8 +24,8 @@ def pak_records() -> list[str]:
     rows.extend([
         "T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00060000,stack=001ffff0,text_end=00020000,data_end=00030000,bss_end=00040000",
         "T64LADDER,CANARY,stage=before,code_crc=12345678,island_pass=1",
-        "T64LADDER,TRY,profile=pak_slow_control,selector=4,ras=040a2010",
-        "T64LADDER,CANDIDATE_READBACK,pass=1,readbacks=040a1c10:040a1c10:040a2010:040a2010",
+        "T64LADDER,TRY,profile=pak_slow_control,selector=4,ras=040a0210",
+        "T64LADDER,CANDIDATE_READBACK,pass=1,readbacks=040a1c10:040a1c10:040a0210:040a0210",
         "T64LADDER,RESTORE,profile=pak_slow_control,attempted=1,pass=1,readbacks=040a1c10:040a1c10:040a1c10:040a1c10",
         "T64LADDER,CANARY,stage=after_restore,island_pass=1",
         "T64LADDER,POSITIVE_CONTROL,region=pak,words=131072,wrong=131070,first=00400000,expected_nonzero=1",
@@ -79,7 +81,7 @@ class PakStrictStopTests(unittest.TestCase):
     def test_wrong_candidate_selector_readback_fails(self) -> None:
         rows = pak_records()
         at = next(i for i, row in enumerate(rows) if ",CANDIDATE_READBACK," in row)
-        rows[at] = rows[at].replace("040a2010", "040a1c10")
+        rows[at] = rows[at].replace("040a0210", "040a1c10")
         self.assert_rejected(rows, "candidate selector")
 
     def test_canary_change_fails(self) -> None:
@@ -183,6 +185,68 @@ class RIRefreshStrictStopTests(unittest.TestCase):
         at = next(i for i, row in enumerate(rows) if "phase=final" in row)
         rows[at] = rows[at].replace("raw=00013634", "raw=00023634")
         self.assert_rejected(rows, "")
+
+
+# The 17 records the Pak slow-control ROM (v9, SHA-256 57cb5372...) emitted on the console at
+# 2026-10-29T21:53Z, as captured. The guest's own DONE CRC for them was nonstandard (see below).
+CAPTURED_PAK_V9_RECORDS = [
+    'T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=rdram-ladder-pak-sense-7-to-8-0aeffc4266,profile=pak_slow_control,usb_log=1,artifact_evidence=HOST,artifact_cleanliness=UNCLEAN,residuals=no_physical_execution|no_new_PHYS_integrity_or_timing_observation|no_EMU_or_SIM_execution|no_throughput_claim|no_independent_review',
+    'T64LADDER,META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,candidate=1/8/10/4,selector=4,coupled=4/6,check_words=131072,count_hz=46875000,dwell_ms=0,positive_control=pak_region_errors_expected',
+    'T64LADDER,BOOT,chip=0,raw=040a1c10,expected=040a1c10,match=1',
+    'T64LADDER,BOOT,chip=2,raw=040a1c10,expected=040a1c10,match=1',
+    'T64LADDER,BOOT,chip=4,raw=040a1c10,expected=040a1c10,match=1',
+    'T64LADDER,BOOT,chip=6,raw=040a1c10,expected=040a1c10,match=1',
+    'T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00080000,stack=001eff48,text_end=0001b8f0,data_end=00022048,bss_end=00024140',
+    'T64LADDER,CANARY,stage=before,code_crc=cfab7c70,island_pass=1',
+    'T64LADDER,TRY,profile=pak_slow_control,selector=4,ras=040a0210',
+    'T64LADDER,CANDIDATE_READBACK,pass=1,readbacks=040a1c10:040a1c10:040a0210:040a0210',
+    'T64LADDER,RESTORE,profile=pak_slow_control,attempted=1,pass=1,readbacks=040a1c10:040a1c10:040a1c10:040a1c10',
+    'T64LADDER,CANARY,stage=after_restore,island_pass=1',
+    'T64LADDER,POSITIVE_CONTROL,region=pak,words=131072,wrong=131072,first=00400000,expected_nonzero=1',
+    'T64LADDER,FINAL,chip=0,raw=040a1c10,boot=040a1c10,match=1',
+    'T64LADDER,FINAL,chip=2,raw=040a1c10,boot=040a1c10,match=1',
+    'T64LADDER,FINAL,chip=4,raw=040a1c10,boot=040a1c10,match=1',
+    'T64LADDER,FINAL,chip=6,raw=040a1c10,boot=040a1c10,match=1',
+]
+
+
+class CapturedPakV9Tests(unittest.TestCase):
+    def test_captured_records_pass_once_the_done_crc_is_standard(self) -> None:
+        result = verify_bytes(capture(CAPTURED_PAK_V9_RECORDS), "pak_slow_control")
+        self.assertTrue(result["passed"], result["errors"])
+
+    def test_candidate_word_is_the_bit_reversed_field_encoding(self) -> None:
+        # ras_make bit-reverses each 5-bit field: sense 8 is 0b01000 -> 0b00010, not 8 << 2.
+        self.assertEqual(RAS_BOOT, "040a1c10")
+        self.assertEqual(RAS_CANDIDATE, "040a0210")
+        self.assertTrue(any("ras=040a0210" in line for line in CAPTURED_PAK_V9_RECORDS))
+
+    def test_guest_crc_start_value_must_be_zero(self) -> None:
+        table = []
+        for i in range(256):
+            c = i
+            for _ in range(8):
+                c = (c >> 1) ^ (0xEDB88320 & -(c & 1))
+            table.append(c)
+
+        def crc_update(crc: int, data: bytes) -> int:  # benchmarks/n64/rdram_ras_probe/main.c
+            crc = ~crc & 0xFFFFFFFF
+            for byte in data:
+                crc = (crc >> 8) ^ table[(crc ^ byte) & 0xFF]
+            return ~crc & 0xFFFFFFFF
+
+        def guest_crc(start: int) -> int:
+            crc = start
+            for line in CAPTURED_PAK_V9_RECORDS:
+                crc = crc_update(crc, (line + "\n").encode())
+            return crc
+
+        standard = zlib.crc32("".join(line + "\n" for line in CAPTURED_PAK_V9_RECORDS).encode()) & 0xFFFFFFFF
+        self.assertEqual(guest_crc(0xFFFFFFFF), 0xA86F8D75)  # what the v9 ROM printed
+        self.assertNotEqual(guest_crc(0xFFFFFFFF), standard)
+        self.assertEqual(guest_crc(0), standard)
+        source = (Path(__file__).resolve().parents[1] / "benchmarks/n64/rdram_ras_probe/timing_ladder.c").read_text()
+        self.assertNotIn("ladder_out_crc = UINT32_C(0xFFFFFFFF)", source)
 
 
 if __name__ == "__main__":

@@ -372,7 +372,7 @@ static int run_pak_slow_control(void)
     VI_CONTROL_REG = 0;
     wait_ms(3000);
     crc_init();
-    ladder_out_crc = UINT32_C(0xFFFFFFFF);
+    ladder_out_crc = UINT32_C(0); /* crc_update complements on entry and exit: start at 0 for a standard CRC-32 */
     ladder_out_lines = 0;
     uint32_t mem = (uint32_t)get_memory_size();
     if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=pak_slow_control,usb_log=%u,"
@@ -494,7 +494,7 @@ static int run_ri_refresh_probe(void)
     VI_CONTROL_REG = 0;
     wait_ms(3000);
     crc_init();
-    ladder_out_crc = UINT32_C(0xFFFFFFFF);
+    ladder_out_crc = UINT32_C(0); /* crc_update complements on entry and exit: start at 0 for a standard CRC-32 */
     ladder_out_lines = 0;
     uint32_t mem = (uint32_t)get_memory_size();
     if (!ladder_emit(LADDER_PREFIX ",START,rom=%s,build_id=%s,profile=ri_refresh,usb_log=%u,"

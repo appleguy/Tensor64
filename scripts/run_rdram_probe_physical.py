@@ -3563,7 +3563,7 @@ def main() -> int:
                         "log_sha256": zhash(readback_log),
                         "log_bytes": readback_log.stat().st_size,
                     }
-                    if is_tick_probe:
+                    if is_tick_probe or is_timing_ladder_probe:
                         meta.update(readback_sha256=readback_sha,
                                     byte_for_byte_match=readback_ok,
                                     readback_size_bytes=readback_bytes)
