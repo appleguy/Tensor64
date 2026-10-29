@@ -1232,6 +1232,13 @@ def build_package(output_root: Path = DEFAULT_OUTPUT_ROOT, benchmark_repeat: int
 def render_report(result: dict[str, Any]) -> str:
     details = result["build_details"]
     hashes = result["target_hashes"]
+    added_token_rows = details["reserved_added_token_row_count"]
+    extra_added_tokens = (
+        details["native_added_tokens"]
+        - details["candidate_native_added_tokens_already_present"]
+    )
+    if extra_added_tokens != added_token_rows:
+        raise ValueError("AddedToken count does not match the ordinary rows reserved")
     runtime = result["runtime_measurement"]
     timing_rows = []
     for case in ("normal", "digits", "utf8", "specials"):
@@ -1268,6 +1275,7 @@ def render_report(result: dict[str, Any]) -> str:
 
 - Selected one common teacher-independent candidate: LFM Global-mass 16K. Its raw train-role structural valid-target rate was 91.4883%, against 88.1991% for merge-closed; this was the selection basis. The final special-preserving variant has not been re-scored, so those figures do not describe its final text segmentation.
 - The output tokenizer has exactly 16,384 effective IDs and carries all 124 original LFM AddedTokens. It preserves the original ByteLevel pre-tokenizer, normalizer, decoder, post-processor and ordered merge behavior. All 256 one-byte ByteLevel alphabet rows remain present; the model's separate byte_fallback option remains false. Unknown-token mapping is disabled and rejected.
+- The raw 16K candidate already contains {details['candidate_native_added_tokens_already_present']} original AddedTokens. Restoring all {details['native_added_tokens']} therefore uses {extra_added_tokens} additional rows, displacing exactly {added_token_rows} ordinary candidate pieces while keeping the total at 16,384.
 - PAD maps to `<|pad|>`, BOS to `<|startoftext|>`, configured EOS and chat-turn end/EOT to `<|im_end|>`, and turn start to `<|im_start|>`. `<|endoftext|>` stays a separate token. Each model manifest records all 124 remapped AddedToken IDs.
 - All 16,384 output rows map exactly by token string to a source tokenizer row. The general missing-piece fallback is uniform averaging across source BPE pieces and is exercised by the synthetic test fixture.
 - 8B and 24B manifests point to the same tokenizer and row map. Both retain hidden size 2,048 and tied embedding/output weights. Only vocabulary size and PAD/BOS/EOS numeric IDs change in their configs.

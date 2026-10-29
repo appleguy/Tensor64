@@ -6,6 +6,8 @@
 
 The builder derives one common 16,384-entry tokenizer from the train-ranked Global-mass candidate, keeps all 124 original LFM AddedTokens, retains the pinned ByteLevel pipeline, and emits one row map plus compatible 8B and 24B model/tokenizer configs. The raw candidate was selected using its predeclared train-role structural valid-target rate (91.4883% versus 88.1991% for merge-closed). The final special-preserving variant has not been re-scored; those candidate metrics must not be attributed to its final segmentation.
 
+The raw candidate already includes two original added tokens (`<|endoftext|>` and `<|pad|>`). Keeping all 124 Base AddedTokens therefore requires **122 additional IDs**, which the builder reserves by evicting 122 ordinary candidate pieces. The total remains exactly 16,384 effective IDs.
+
 PAD maps to `<|pad|>`, BOS to `<|startoftext|>`, configured EOS and chat-turn end/EOT to `<|im_end|>`, and turn start to `<|im_start|>`. `<|endoftext|>` remains separate. The target retains all 256 one-byte ByteLevel alphabet entries, keeps the model's `byte_fallback=false`, has no unknown token, and preserves `ignore_merges=true` semantics: exact vocabulary match first, ordered merges otherwise.
 
 All 16,384 target rows copy a byte-identical source tokenizer row. The general fallback for a new target piece is a uniform mean of its source BPE-piece rows; the synthetic fixture proves this path, tied input/output weights, and logit width. The actual model matrix still needs to be transplanted and healed on the training lane. Updating only `vocab_size` would mislabel rows: source tokenizer ID 2 spells `ĊĊĊĊĊĊĊĊ`, while target ID 2 is `Ā`; PAD/BOS/EOS IDs also move.
@@ -26,6 +28,27 @@ At hidden size 2,048, the unique tied table is 262,144,000 parameters at 128,000
 
 The pinned Base revisions are [LFM2.5-8B-A1B-Base at `52cbf00bba21d7b934ac033e34befb44ad558d89`](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-Base/commit/52cbf00bba21d7b934ac033e34befb44ad558d89) and [LFM2.5-24B-A2B-Base at `9156f24f4a227a259b09011f4e0295aa8f57db01`](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-Base/commit/9156f24f4a227a259b09011f4e0295aa8f57db01). Their tokenizer artifact is byte-identical at the hash above. Pinned source config hashes: 8B `95073c73f8c3e2ff746a562cf5953059859db53620ebfe6f575430f6567e5aa3`; 24B `01a93bd87e980b004824ac89aaf0af60768299ce382a3cf25de81dd9cc8289d5`. Both configs specify hidden size 2,048, model vocab 128,000, and tied word embeddings.
 
+## Review follow-up: source IDs and the 16K mapping
+
+The source IDs below come from the pinned Base tokenizer SHA-256 `c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689`. The target IDs are from the verified 16K tokenizer; configs use these remapped values, never the source IDs.
+
+| Token | Base source ID | 16K target ID | Use |
+|---|---:|---:|---|
+| `<|pad|>` | 124893 | 1 | PAD |
+| `<|startoftext|>` | 124894 | 16373 | BOS |
+| `<|endoftext|>` | 124895 | 0 | Separate retained token |
+| `<|fim_pre|>` | 124896 | 16374 | Added token |
+| `<|fim_mid|>` | 124897 | 16375 | Added token |
+| `<|fim_suf|>` | 124898 | 16376 | Added token |
+| `<|im_start|>` | 124899 | 16377 | Turn start |
+| `<|im_end|>` | 124900 | 16378 | EOS and turn-end/EOT alias |
+| `<think>` | 124901 | 16379 | Added token |
+| `</think>` | 124902 | 16380 | Added token |
+
+Both 8B and 24B configs set `vocab_size=16384`, `pad_token_id=1`, `bos_token_id=16373`, and `eos_token_id=16378`; `<|startoftext|>` and `<|im_end|>` remain distinct. ID 124900 is source lineage only and is not used after resizing.
+
+The review re-ran the package verifier: **PASS**. It confirmed 16,384 contiguous effective IDs, 124 added tokens, 16,384 exact tied-row mappings, and both manifest hashes. The token ID collision check and merge-closure check also pass.
+
 ## Private output artifacts
 
 All generated outputs are under `/Volumes/NVM/Tensor64-Private/working/training_panel/lfm25_vocab16k_20261029/`.
@@ -40,7 +63,7 @@ All generated outputs are under `/Volumes/NVM/Tensor64-Private/working/training_
 | 24B target config / manifest | `1259be12e6635201e3119225911b1ee31d2e11715895eb459a7c1635d0ebd242` / `be6e60db6b6d779fe911c63510f276802aa4f6707f2096b43d2ca008f21c07a4` |
 | Runtime measurements | `6db72ff7016fb32bf85e3c91e4d67e214b5124217e7c25f6d62df60c162fa6b9` |
 | Synthetic transplant fixture | `e297620152148b576a7fbe77917f7a9e24f1a53cacab6b99bb5deeaeb2492b06` |
-| Build receipt / private report | `b6e94415af9b46a2e661d7eb169188b41a926bf6beeb44fc97df9af1fa5cdd25` / `bc863601cf0d29112e35da95b5a2fc71e73232f3129687b02485dc0e0623329d` |
+| Build receipt / private report | `b6e94415af9b46a2e661d7eb169188b41a926bf6beeb44fc97df9af1fa5cdd25` / `c535fdfe484741b0341f4b333300859e62cf5512d6044bbfc5956383c27e8cd1` |
 
 ## CPU verification
 
@@ -75,3 +98,5 @@ Tensor64 Training owns any model transplant/healing and GPU work on [SCO-266](/S
 Manually loaded skills: `n64-corpus-navigation`, `n64-platform-overview`, `n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`, `tensor64-codesign`, `t64-ml-research`, `t64-training-knowledge`, `tensor64-branch-workflow`, and `paperclip`. Physical-console and hardware-measurement skills were not needed for this CPU-only task.
 
 **LLM Wiki filing summary:** In the Tensor64 section, record that a verified CPU tokenizer/row map now exists for a common LFM2.5 Base 16K vocabulary, with one tokenizer and separate compatible 8B/24B configs. Link this report and the private output path. State that no model was trained, all evidence remains UNCLEAN, and SCO-266 must re-score the final tokenizer and obtain fresh resource admission before GPU work.
+
+**Manual skills loaded for this review:** `tensor64-codesign`, `t64-ml-research`, `t64-training-knowledge`, `tensor64-branch-workflow`, and `paperclip`. N64 hardware, console, capture, and measurement skills were skipped because this review covered CPU tokenizer artifacts only.
