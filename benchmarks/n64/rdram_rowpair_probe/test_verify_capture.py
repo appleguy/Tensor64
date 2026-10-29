@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import re
 import unittest
 import zlib
 from pathlib import Path
@@ -173,6 +174,25 @@ class VerifyCaptureTests(unittest.TestCase):
         changed = _checksum("\n".join(lines) + "\n")
         with self.assertRaisesRegex(verifier.VerifyError, "Pak RDRAM timing readback changed"):
             verifier.verify(changed, case_list, receipt)
+
+    def test_allows_mode_current_control_field_to_move_but_rejects_other_mode_bits(self) -> None:
+        capture, case_list, receipt = synthetic_capture()
+        lines = capture.splitlines()
+        end_index = next(i for i, row in enumerate(lines) if "RDRAM,snapshot=end,slice=1" in row)
+        boot_index = next(i for i, row in enumerate(lines) if "RDRAM,snapshot=boot,slice=1" in row)
+        boot_mode = re.search(r"mode=([0-9a-f]{8})", lines[boot_index]).group(1)
+        moved = f"{int(boot_mode, 16) ^ 0x00C0C0C0:08x}"
+        original = lines[end_index]
+        done_index = next(i for i, row in enumerate(lines) if ",DONE," in row)
+        lines[done_index] = re.sub(r"crc32=[0-9a-f]{8}", "crc32=00000000", lines[done_index])
+        lines[end_index] = re.sub(r"mode=[0-9a-f]{8}", f"mode={moved}", original)
+        accepted = _checksum("\n".join(lines) + "\n")
+        verifier.verify(accepted, case_list, receipt)
+        timing_bit = f"{int(boot_mode, 16) ^ 0x00000001:08x}"
+        lines[end_index] = re.sub(r"mode=[0-9a-f]{8}", f"mode={timing_bit}", original)
+        rejected = _checksum("\n".join(lines) + "\n")
+        with self.assertRaisesRegex(verifier.VerifyError, "Pak RDRAM timing readback changed"):
+            verifier.verify(rejected, case_list, receipt)
 
     def test_allows_dynamic_ri_load_and_write_only_werror_to_change(self) -> None:
         capture, case_list, receipt = synthetic_capture()

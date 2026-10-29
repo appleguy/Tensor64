@@ -24,6 +24,7 @@ STATIC_READBACKS = (
 RDRAM_FIELDS = (
     "delay", "mode", "ref_interval", "ref_row", "ras_interval", "addr_select", "manuf",
 )
+CC_FIELD_MASK = 0x00C0C0C0
 RDRAM_CHIPS = (0, 2, 4, 6)
 RDRAM_SELECTORS = (0, 2, 4, 6)
 RDRAM_IDS = (0, 2, 4, 4)
@@ -301,7 +302,12 @@ def verify(text: str, case_list: dict, build_receipt: dict) -> dict:
     changed_pak: list[str] = []
     for slice_index, (boot_row, end_row) in enumerate(zip(boot_rdram, end_rdram, strict=True)):
         for field in RDRAM_FIELDS:
-            if field != "ref_row" and boot_row[field] != end_row[field]:
+            if field == "ref_row":
+                continue
+            diff = int(boot_row[field], 16) ^ int(end_row[field], 16)
+            if field == "mode":
+                diff &= ~CC_FIELD_MASK & 0xFFFFFFFF  # current-control field moves without stores (SCO-164)
+            if diff:
                 changed_pak.append(f"slice{slice_index}.{field}")
     if changed_pak:
         raise VerifyError("boot-to-end Pak RDRAM timing readback changed: " + ", ".join(changed_pak))

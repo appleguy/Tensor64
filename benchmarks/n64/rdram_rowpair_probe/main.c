@@ -142,7 +142,9 @@ static bool rdram_static_same(void)
         if (g_device_ids[slice] != g_expected_ids[slice]) return false;
         for (unsigned reg = 0; reg < RDRAM_REG_COUNT; ++reg) {
             if (g_rdram_regs[reg] == 5u) continue; /* REF_ROW is a moving cursor. */
-            if (g_rdram_boot[slice][reg] != g_rdram_end[slice][reg]) return false;
+            /* MODE current-control field (bits 6,7,14,15,22,23) moves with no stores (SCO-164). */
+            uint32_t ignore = g_rdram_regs[reg] == 3u ? 0x00C0C0C0u : 0u;
+            if (((g_rdram_boot[slice][reg] ^ g_rdram_end[slice][reg]) & ~ignore) != 0u) return false;
         }
     }
     return true;
