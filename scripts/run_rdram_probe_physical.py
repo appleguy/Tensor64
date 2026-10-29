@@ -72,7 +72,6 @@ CPU_PIPELINE_SOURCE_FILES = (
     "benchmarks/n64/cpu_pipeline_ident_probe/write_build_receipt.py",
     "benchmarks/n64/crash_recovery.c",
     "benchmarks/n64/crash_recovery.h",
-    "benchmarks/n64/hardware_telemetry.h",
     "benchmarks/n64/sc64aux.c",
     "benchmarks/n64/sc64aux.h",
 )
@@ -101,6 +100,7 @@ TIMING_LADDER_SOURCE_PATHS = (
     "benchmarks/n64/gen_pi_payload.py",
     "benchmarks/n64/crash_recovery.c",
     "benchmarks/n64/crash_recovery.h",
+    "benchmarks/n64/hardware_telemetry.h",
     "benchmarks/n64/sc64aux.c",
     "benchmarks/n64/sc64aux.h",
     "scripts/build_rdram_timing_ladder.go",
