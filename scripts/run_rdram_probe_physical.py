@@ -708,7 +708,8 @@ def validate_timing_ladder_build_receipt(receipt: dict, receipt_path: Path, *, r
                 raise StockPreflightError("timing-ladder stack is outside chip 0")
             for name, size in (("g_ovh_buf", 4096), ("g_win", 256), ("g_island_canary", 256)):
                 row = entries.get(name)
-                if (not isinstance(row, dict) or int(row.get("address", "-1"), 16) + size > 0x00080000 or
+                if (not isinstance(row, dict) or
+                        (int(row.get("address", "-1"), 16) & 0x1FFFFFFF) + size > 0x00080000 or
                         row.get("size") != size):
                     raise StockPreflightError(f"timing-ladder live buffer {name} is outside the chip-0 island")
     return {"build_id": build_id, "source_commit_full": source_commit, "profile": profile,
