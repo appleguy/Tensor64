@@ -1,0 +1,6 @@
+obj/
+*.z64
+*.elf
+*.bin
+__pycache__/
+*.zip

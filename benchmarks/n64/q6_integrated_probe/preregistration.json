@@ -1,0 +1,273 @@
+{
+  "schema": "tensor64.q6-integrated-preregistration.v1",
+  "domain": "ANALYTIC",
+  "data_status": "UNCLEAN",
+  "registered_at_utc": "2026-10-29T09:40:32.293236+00:00",
+  "issue": "SCO-168",
+  "status": "PREREGISTERED_BEFORE_ANY_CAPTURE",
+  "independent_review": false,
+  "scope": "Production panels I0-I3 only. Eight-block pilot; no confirmation in this build.",
+  "known_physical_input": "Task packet and rsp_multipos_i4_probe/RESULT.md, PHYS diagnostic two boots 2026-10-29 09:04Z/09:06Z. Raw not inspected in this task.",
+  "model": {
+    "PI_8KiB_ticks": 72875,
+    "PI_extrapolation": "583000 ticks / 8 from one 64KiB rung. Unvalidated linear size extrapolation; no startup constant known.",
+    "R_ticks": "Use observed full Q6 first write through output-DMA drain ticks as complete consumer prior. Source already contains SP weight/activation/metadata/output DMA: do not add SP bytes again.",
+    "SP_prior_ticks_per_KiB": 156.9,
+    "SP_prior_scope": "isolated 1KiB input service, not a correction added to R. Output DMA and concurrency unmeasured.",
+    "null": "N here is a syncpoint-only control, unlike upstream N which also DMAs output. Prior N values are rough upper planning anchors, not boundary matched predictions.",
+    "formula_serial": "q*(P+R)",
+    "formula_concurrent_ideal": "P+R+(q-1)*max(P,R)",
+    "uncertainty": "No physical noise distribution, PI startup, or new observer cost is known. Points are falsifiable planning values, not confidence intervals.",
+    "count_hz_nominal": 46875000,
+    "count_calibration": "uncalibrated"
+  },
+  "predictions": [
+    {
+      "M": 1,
+      "q": 1,
+      "command": "A",
+      "N_ticks_prior": 1931,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 12474,
+      "serial_ticks": 85349.0,
+      "ideal_concurrent_ticks": 85349.0,
+      "none_concurrent_ticks": 85349.0,
+      "harmful_example_ticks": 102418.8
+    },
+    {
+      "M": 1,
+      "q": 16,
+      "command": "A",
+      "N_ticks_prior": 30896,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 199584,
+      "serial_ticks": 1365584.0,
+      "ideal_concurrent_ticks": 1178474.0,
+      "none_concurrent_ticks": 1365584.0,
+      "harmful_example_ticks": 1638700.8
+    },
+    {
+      "M": 1,
+      "q": 1,
+      "command": "S",
+      "N_ticks_prior": 1931,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 12226,
+      "serial_ticks": 85101.0,
+      "ideal_concurrent_ticks": 85101.0,
+      "none_concurrent_ticks": 85101.0,
+      "harmful_example_ticks": 102121.2
+    },
+    {
+      "M": 1,
+      "q": 16,
+      "command": "S",
+      "N_ticks_prior": 30896,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 195616,
+      "serial_ticks": 1361616.0,
+      "ideal_concurrent_ticks": 1178226.0,
+      "none_concurrent_ticks": 1361616.0,
+      "harmful_example_ticks": 1633939.2
+    },
+    {
+      "M": 2,
+      "q": 1,
+      "command": "A",
+      "N_ticks_prior": 2004,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 20860,
+      "serial_ticks": 93735.0,
+      "ideal_concurrent_ticks": 93735.0,
+      "none_concurrent_ticks": 93735.0,
+      "harmful_example_ticks": 112482.0
+    },
+    {
+      "M": 2,
+      "q": 16,
+      "command": "A",
+      "N_ticks_prior": 32064,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 333760,
+      "serial_ticks": 1499760.0,
+      "ideal_concurrent_ticks": 1186860.0,
+      "none_concurrent_ticks": 1499760.0,
+      "harmful_example_ticks": 1799712.0
+    },
+    {
+      "M": 2,
+      "q": 1,
+      "command": "S",
+      "N_ticks_prior": 2004,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 22422,
+      "serial_ticks": 95297.0,
+      "ideal_concurrent_ticks": 95297.0,
+      "none_concurrent_ticks": 95297.0,
+      "harmful_example_ticks": 114356.4
+    },
+    {
+      "M": 2,
+      "q": 16,
+      "command": "S",
+      "N_ticks_prior": 32064,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 358752,
+      "serial_ticks": 1524752.0,
+      "ideal_concurrent_ticks": 1188422.0,
+      "none_concurrent_ticks": 1524752.0,
+      "harmful_example_ticks": 1829702.4
+    },
+    {
+      "M": 4,
+      "q": 1,
+      "command": "A",
+      "N_ticks_prior": 2088,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 38008,
+      "serial_ticks": 110883.0,
+      "ideal_concurrent_ticks": 110883.0,
+      "none_concurrent_ticks": 110883.0,
+      "harmful_example_ticks": 133059.6
+    },
+    {
+      "M": 4,
+      "q": 16,
+      "command": "A",
+      "N_ticks_prior": 33408,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 608128,
+      "serial_ticks": 1774128.0,
+      "ideal_concurrent_ticks": 1204008.0,
+      "none_concurrent_ticks": 1774128.0,
+      "harmful_example_ticks": 2128953.6
+    },
+    {
+      "M": 4,
+      "q": 1,
+      "command": "S",
+      "N_ticks_prior": 2088,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 42740,
+      "serial_ticks": 115615.0,
+      "ideal_concurrent_ticks": 115615.0,
+      "none_concurrent_ticks": 115615.0,
+      "harmful_example_ticks": 138738.0
+    },
+    {
+      "M": 4,
+      "q": 16,
+      "command": "S",
+      "N_ticks_prior": 33408,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 683840,
+      "serial_ticks": 1849840.0,
+      "ideal_concurrent_ticks": 1208740.0,
+      "none_concurrent_ticks": 1849840.0,
+      "harmful_example_ticks": 2219808.0
+    },
+    {
+      "M": 8,
+      "q": 1,
+      "command": "A",
+      "N_ticks_prior": 2332,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 72560,
+      "serial_ticks": 145435.0,
+      "ideal_concurrent_ticks": 145435.0,
+      "none_concurrent_ticks": 145435.0,
+      "harmful_example_ticks": 174522.0
+    },
+    {
+      "M": 8,
+      "q": 16,
+      "command": "A",
+      "N_ticks_prior": 37312,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 1160960,
+      "serial_ticks": 2326960.0,
+      "ideal_concurrent_ticks": 1238560.0,
+      "none_concurrent_ticks": 2326960.0,
+      "harmful_example_ticks": 2792352.0
+    },
+    {
+      "M": 8,
+      "q": 1,
+      "command": "S",
+      "N_ticks_prior": 2332,
+      "PI_only_ticks": 72875.0,
+      "SP_RSP_ticks_prior": 83520,
+      "serial_ticks": 156395.0,
+      "ideal_concurrent_ticks": 156395.0,
+      "none_concurrent_ticks": 156395.0,
+      "harmful_example_ticks": 187674.0
+    },
+    {
+      "M": 8,
+      "q": 16,
+      "command": "S",
+      "N_ticks_prior": 37312,
+      "PI_only_ticks": 1166000.0,
+      "SP_RSP_ticks_prior": 1336320,
+      "serial_ticks": 2502320.0,
+      "ideal_concurrent_ticks": 1409195.0,
+      "none_concurrent_ticks": 2502320.0,
+      "harmful_example_ticks": 3002784.0
+    }
+  ],
+  "design": {
+    "conditions": [
+      "N",
+      "serial",
+      "PI-only",
+      "SP/RSP-only",
+      "concurrent"
+    ],
+    "m": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "q": [
+      1,
+      16
+    ],
+    "commands": [
+      "A",
+      "S"
+    ],
+    "repetitions": 8,
+    "schedule_seed": 1365783065,
+    "schedule": "Fisher-Yates xorshift32 per outer repetition across all 80 cells; buffer roles and PI/consumer-first launch rotate over four repetitions.",
+    "fixtures": "Four original fixtures at q1 resident admission, then fixture0 across16 unique banks for every timing cell. Original bank0 hashes must equal pinned oracle table.",
+    "transport": "No USB/AUX calls from admission through final timing; RDRAM records exported to ROM reserved capture range only after all cases.",
+    "boundary": "Prepare before total start; initial PI fill through final SP output drain inside total; validation outside. Intermediate SP/RSP subphase clocks unavailable; CPU observes combined consumer endpoints.",
+    "null_subtraction": "Retain raw elapsed. Subtract paired rep/M/q/command N in derived output only; negative adjusted values rejected. N does not estimate pure PI/SP/RSP cycles or all ownership costs.",
+    "state": "All45 raw words must match boot/end with no mask; dynamic MODE/REF_ROW/RI_CURRENT_LOAD/RI_REFRESH can reject. No post-hoc masking; new comparator requires preregistration before another capture."
+  },
+  "stopping_rule": [
+    "First mismatch, timeout, overflow or guard failure aborts the matrix; preserve incomplete record.",
+    "Admission32 resident cases must pass before pilot starts.",
+    "Exactly8 whole outer repetitions; no peeking/rerun-until-fast.",
+    "No acceptance of incomplete or changed state/readback, absent ROM readback, stale marker/token, hash or work/order mismatch.",
+    "No new operation at/after2026-10-29T18:00:00Z.",
+    "Fresh confirmatory design requires pilot variance, >=20 new outer blocks rounded to4 and declared multiplicity; this build cannot make a5% equivalence claim."
+  ],
+  "interpretation": {
+    "full": "Correct matched data near P+R+(q-1)max(P,R) with stage observations consistent: support this two-RDRAM-buffer prefetch schedule only.",
+    "partial": "Between ideal and serial with paired uncertainty: retain prefetch where gain covers control/residency cost.",
+    "none": "Concurrent equivalent to matched serial: prefer serial or phase scheduling. q1 cannot prove overlap.",
+    "harmful": "Concurrent slower than serial: disable this schedule and inspect observer/ownership effects.",
+    "unresolved": "Pilot, noisy endpoints, failed state, no proven simultaneous in-flight interval, or eta>1: no architecture conclusion."
+  },
+  "residuals": [
+    "No PHYS or EMU run; no hardware speed/quality/clean-data claim.",
+    "Resident scales and preknown next-bank dependencies; not arbitrary expert routing.",
+    "No CPU-stress, separate PI/SP train or DMEM-port panel; cannot fit their interference coefficients.",
+    "No within-consumer separation of SP input, compute, SP output.",
+    "Four original fixtures plus deterministic distinct banks are finite correctness coverage; no trained data or lockbox used.",
+    "Strict unmasked state may make physical acceptance impossible until a separately grounded comparator is preregistered.",
+    "No independent review."
+  ]
+}

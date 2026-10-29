@@ -1,0 +1,28 @@
+HOST / UNCLEAN. Synthetic adversarial tests and scalar oracle only.
+No PHYS, EMU, speed, quality or clean-data result. No independent review.
+
+Command: make host-check
+test_all_readbacks_are_strict (test_probe.CaptureTests) ... ok
+test_duplicate_reorder_and_missing_case (test_probe.CaptureTests) ... ok
+test_fast_wrong_output (test_probe.CaptureTests) ... ok
+test_guard_failure (test_probe.CaptureTests) ... ok
+test_incomplete (test_probe.CaptureTests) ... ok
+test_integrity_failure (test_probe.CaptureTests) ... ok
+test_json_duplicates_and_nonfinite (test_probe.CaptureTests) ... ok
+test_no_posthoc_mask (test_probe.CaptureTests) ... ok
+test_stale_pi_target (test_probe.CaptureTests) ... ok
+test_start_before_producer_completion (test_probe.CaptureTests) ... ok
+test_truncation_and_trailing (test_probe.CaptureTests) ... ok
+test_valid_synthetic_capture_and_null_subtraction (test_probe.CaptureTests) ... ok
+test_work_ledger (test_probe.CaptureTests) ... ok
+test_all_extended_goldens_independent_python (test_probe.NumericTests) ... ok
+test_source_pins_and_bank_distinctness (test_probe.NumericTests) ... ok
+test_complete_receipt_and_capture_stays_uncalibrated (test_probe.ReceiptTests) ... ok
+test_receipt_bindings_refuse_mutation (test_probe.ReceiptTests) ... ok
+test_rom_corruption_outside_written_log (test_probe.ReceiptTests) ... ok
+test_stale_mailbox (test_probe.ReceiptTests) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 12.561s
+
+OK
