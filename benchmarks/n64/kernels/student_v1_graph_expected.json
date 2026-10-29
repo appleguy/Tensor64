@@ -1,0 +1,12 @@
+{
+  "schema": "student-v1-resident-3a-expected-v1",
+  "fixture": "synthetic-resident-3a",
+  "oracle": "student_v1_graph_oracle.py",
+  "outputs_sha256": {
+    "embedding": "7d8f30d5884bc91eb1e94d5693a87c7c22ed95fbb51e5ee5f1134444dec082d2",
+    "rmsnorm": "67bc30a602a19dbce55329081a8cfbd2d5f090e8aa15b38b9c8462bd7457dc1a",
+    "q_proj": "0b69097f9fd066c02676b1e18f9f4bf36ef78203f73e0deb0eae8245d5676b11",
+    "k_proj": "800a189e86a828ae973ecea5e66b6781010497783549f0b5d0ddcbdfd8d22fa7",
+    "v_proj": "b18f805cf67b0d8ba71b7b26ddedc10c27fc3e38c0c2e4517ea2a1720bc5c642"
+  }
+}
