@@ -23,14 +23,14 @@ Step time >= max(PI blocks x P, compute blocks x R(M)) + min(PI blocks, compute 
 | M=4, nothing accepted | 29.66 | 1.555 s | 2.782 s | vector unit | 2.884 s | 1 | 0.35 |
 | M=8, nothing accepted | 49.47 | 2.593 s | 5.286 s | vector unit | 5.388 s | 1 | 0.19 |
 
-(The "all accepted" rows use the fixture's best case, in which every draft position is committed. A trained student's acceptance is unmeasured. The fixed-route fixture, which assumes a distinct expert per position, is worse at M >= 4: 1.00 and 0.93 outputs per second even if everything is accepted.)
+(The "all accepted" rows use the fixture's best case, in which every draft position is committed. A trained student's acceptance is unmeasured. At M = 4 and 8 the vector unit sets the pace in both the causal-route and the fixed-route fixtures, so the bound is the same for both even though the fixed-route fixture streams more bytes.)
 
 ## What it says
 
 1. **At M = 1 the bar of 1 token per second is on the edge even before anything is left out of the model.** With the second-loop reload the cartridge sets the pace and the ceiling is about 0.9 per second. Removing the 4.95 MB reload moves the limit to the vector unit: 42 million ticks of Q6 compute per token (about 62 million MACs per second at the measured kernel rate) gives 0.95 s, a ceiling of about 1.05 per second.
 2. **So the kernel, not the cartridge, is the next wall at the fast setting.** The cartridge needs only 0.78 s per token without the reload; the Q6 kernel needs 0.90 s. A faster M=1 kernel (the block costs 12,394 ticks, of which the 8 KiB SP transfer is roughly 1,000 to 1,300 and the rest is command and vector time) or fewer MACs per token would help as much as more cartridge bandwidth.
 3. **Speculative steps (M >= 2) only help if acceptance is high.** At M = 2 the two terms are balanced (1.56 s against 1.53 s), and the ceiling is 1.2 outputs per second only if both positions are committed; with one accepted it is 0.6. At M >= 4 the vector unit dominates.
-4. **The reload is worth about 0.15 s per token** (0.95 s against 1.11 s) and costs one extra expert staging bank of 495,360 bytes of RDRAM, against a strict-tier fit that is already over by 20,976 bytes at best (369,136 with a 256-token hot KV). The byte lever and the speed lever pull in opposite directions.
+4. **The reload is worth about 0.15 s per token** (0.95 s against 1.11 s) and avoiding it would need roughly a second expert staging bank (the fixture reserves one of 495,360 bytes) in RDRAM, against a strict-tier fit that is already over by 20,976 bytes at best (369,136 with a 256-token hot KV). The byte lever and the speed lever pull in opposite directions.
 
 ## What is not in the bound (so the true time is longer)
 
