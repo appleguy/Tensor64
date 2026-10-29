@@ -30,18 +30,19 @@ Primary values below are raw CP0 Count ticks, median across seven repetitions. N
 | Cached fill, 64 KiB (`cached_fill_64k_0`) | 79,380 | nominal 38.70 MB/s | Cache-fill benchmark result, nominal conversion only. |
 | SP DMA, 1 KiB block (`spdma_1k_d0`) | 2,522 | nominal 304.5 MB/s | Seven-rep median; one of the measured SP DMA directions. |
 | SP-only contention reference (`contend_sp1_pix`) | 80,416 | Paired comparison anchor. |
+| PI-only, selector 1 (`contend_spx_pi1`) | PI 830,852 | nominal 14.790 MB/s; zero SP iterations | PI-only control; all seven DMA CRC checks passed. |
 | SP+PI, same selector (`contend_sp1_pi1`) | 85,094 | +5.8% SP ticks vs reference | PI remained busy at SP completion in the recorded reps. |
 | SP+PI, opposite selector (`contend_sp1_pi2`) | 83,653 | +4.0% SP ticks vs reference | About 1.8 percentage points less slowdown than same-selector placement. |
 
 Across the explicit row-pair cases, the 2 KiB conflict cost was approximately 80 ns/access above the open-row cases, while the tested 1 MiB bank-crossing pair remained near the open-row value. This matches the intended row/bank mechanism for these addresses. The 1 MiB placement result should not be generalized beyond this probe's selector mapping and access pattern.
 
-For the SP/PI overlap comparison, same-selector PI increased SP completion ticks by about 5.8%; opposite-selector placement increased them by about 4.0%. PI was still active at SP completion in all repetitions, so this is overlap under continued contention rather than a fully drained PI transfer. It reaffirms a placement benefit; it does not establish a universal 1.8-point gain.
+For the SP/PI overlap comparison, same-selector PI increased SP completion ticks by about 5.8%; opposite-selector placement increased them by about 4.0%. PI was still active at SP completion in all repetitions, so this is overlap under continued contention rather than a fully drained PI transfer. PI-only controls (`contend_spx_pi1/pi2/pi3`) have `n=0` for the SP stream but still issue a 256 KiB PI DMA; all 21 PI CRC checks passed. Their selector-1 median was 830,852 PI ticks (nominal 14.790 MB/s), versus 832,759 ticks (14.756 MB/s) during same-selector overlap, a small change in this setup. The comparison reaffirms a placement benefit for SP completion; it does not establish a universal 1.8-point gain.
 
 The 64 KiB cached-fill cases `cached_fill_64k_0` and `cached_fill_64k_0_viblank` measured 79,380 and 79,396 median ticks respectively (16 ticks, about 0.02%). The run metadata reports VI off, so these case labels do not establish a VI-on/off comparison. Earlier accepted measurements showed VI scanout costs on other workloads and placements.
 
 ## Limits and next frontier
 
-This run used one fixed boot PI tuple (`64/18/7/3`), one console and Pak, VI off, one probe build, and seven repetitions. It did not sweep RDRAM timing registers. It did not independently estimate Count frequency. The geometry pair results include probe-loop effects; compare only like-for-like kernels. The `contend_spx_*` cases contain zero operations and are not measurements; exclude them from interpretation.
+This run used one fixed boot PI tuple (`64/18/7/3`), one console and Pak, VI off, one probe build, and seven repetitions. It did not sweep RDRAM timing registers. It did not independently estimate Count frequency. The geometry pair results include probe-loop effects; compare only like-for-like kernels. The `contend_spx_*` cases are PI-only controls with zero SP iterations, not empty cases; their PI timing and CRC checks are valid and are included above.
 
 Next, use the full 152-case data to select follow-up measurements rather than repeating this matrix unchanged:
 
