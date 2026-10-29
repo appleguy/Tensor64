@@ -15,9 +15,9 @@ ids = ["2310.16834", "2406.07524", "2503.09573", "2410.17891",
        "2410.21035", "2506.10892", "2602.21185", "2506.17298",
        "2608.00146", "2606.29215", "2401.10774", "2401.15077",
        "2404.19737", "2602.06036", "2609.32448", "2609.34253",
-       "2211.17192", "2504.11295"]
+       "2211.17192", "2504.11295", "2602.08676"]
 checks = {
-    "all_22_primary_arxiv_lineages_linked": all(f"arxiv.org/" in report and i in report for i in ids),
+    "all_23_primary_arxiv_lineages_linked": all(f"arxiv.org/" in report and i in report for i in ids),
     "labels_and_unclean": all(x in report for x in ("REPORTED", "ANALYTIC", "HYPOTHESIS", "UNCLEAN")),
     "explicit_non_results_and_lockbox": all(x in report for x in (
         "No Tensor64 quality", "no lockbox training or scoring", "No new training corpus")),

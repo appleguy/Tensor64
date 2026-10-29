@@ -5,7 +5,7 @@
   "report_check_count": 9,
   "arithmetic_check_count": 12,
   "checks": {
-    "all_22_primary_arxiv_lineages_linked": true,
+    "all_23_primary_arxiv_lineages_linked": true,
     "labels_and_unclean": true,
     "explicit_non_results_and_lockbox": true,
     "admission_cutoff_and_cap": true,
