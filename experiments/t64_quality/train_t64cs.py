@@ -813,6 +813,8 @@ def main() -> None:
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
     ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache directory or immutable t64-kd-shards-v1 JSON; draw index counts from the record start step, including after pause/resume")
+    ap.add_argument("--kd-head-chunk-size", type=int, default=0,
+                    help="Opt-in: compute the per-position KD output head/loss in this many-position chunks; 0 keeps the existing full-head path")
     ap.add_argument("--kd-semantics", choices=("global", "per-position"), default="global",
                     help="global (default, frozen 0.8B baseline): (1-lam)*CE + lam*mean(valid KD). per-position: loss_i = (1-lam*m_i)*CE_i + lam*m_i*KD_i averaged "
                          "over all labelled positions, m = valid mask of the cache (unaligned positions are pure CE; KD strength independent of coverage); logs kd_mask_cov")
@@ -913,6 +915,19 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.kd_head_chunk_size < 0:
+        ap.error("--kd-head-chunk-size must be 0 (off) or a positive number of positions")
+    if args.kd_head_chunk_size and (args.kd_cache is None or args.kd_semantics != "per-position"):
+        ap.error("--kd-head-chunk-size requires --kd-cache and --kd-semantics per-position")
+    if args.kd_head_chunk_size and args.compile != "off":
+        ap.error("--kd-head-chunk-size currently requires --compile off")
+    if args.kd_head_chunk_size and args.fused_ce != "off":
+        ap.error("--kd-head-chunk-size owns the KD loss path and cannot be combined with --fused-ce")
+    requested_opt_flags = {flag.strip() for flag in args.opt_flags.split(",") if flag.strip()}
+    if args.kd_head_chunk_size and requested_opt_flags & {
+        "fused_ce_chunked", "fused_ce_bf16", "fused_ce_triton", "liger_flce", "cut_ce",
+    }:
+        ap.error("--kd-head-chunk-size cannot be combined with a loss flag in --opt-flags")
     if args.kd_lambda_schedule != "constant" and args.kd_cache is None:
         ap.error("a non-constant --kd-lambda-schedule requires --kd-cache")
     if args.kd_exclude_target_id is not None and (
@@ -968,6 +983,8 @@ def main() -> None:
                      f"--global-batch-tokens {args.global_batch_tokens:,}; adjust local batch/sequence/accumulation")
     dist_ctx = init_distributed(args)
     is_distributed = dist_ctx["enabled"]
+    if args.kd_head_chunk_size and is_distributed:
+        raise SystemExit("--kd-head-chunk-size currently requires a single-process run")
     if is_distributed and (args.pause_file is not None or args.ckpt_every_minutes > 0 or args.latest_generations > 1):
         raise SystemExit("--pause-file/--ckpt-every-minutes/--latest-generations are single-process only")
     rank, world_size = dist_ctx["rank"], dist_ctx["world_size"]
@@ -1271,6 +1288,8 @@ def main() -> None:
     ):
         if meta_args.get(k_opt) == d_opt:
             meta_args.pop(k_opt, None)
+    if args.kd_head_chunk_size == 0:
+        meta_args.pop("kd_head_chunk_size", None)
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
@@ -1594,36 +1613,55 @@ def main() -> None:
                 model.collect_stats = engram_stats_on = bool(micro == eff_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on
+            chunked_kd = args.kd_head_chunk_size > 0
+            if chunked_kd:
+                kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - kd_origin) * eff_accum + micro, x)
+                if args.kd_exclude_target_id is not None:
+                    kd_valid = kd_valid & (y != args.kd_exclude_target_id)
             with sync_context:
                 with opt_ctx.get("sdpa_ctx_fn", contextlib.nullcontext)():
-                    with bf16_autocast(device):
-                        logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
-                        loss_fn_opt = opt_ctx.get("loss_fn")
-                        if loss_fn_opt is not None:
-                            nll = loss_fn_opt(logits, y)
-                        else:
-                            nll = None
-                if nll is None:
-                    nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
-                if kd_cache is not None:
-                    kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - kd_origin) * eff_accum + micro, x)
-                    if args.kd_exclude_target_id is not None:
-                        kd_valid = kd_valid & (y != args.kd_exclude_target_id)
-                    if args.kd_semantics == "per-position":
-                        from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
-                        mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda)
+                    if chunked_kd:
+                        with bf16_autocast(device):
+                            hidden, aux, head_weights = model(x, left_ctx=left, return_head_features=True)
+                        from experiments.t64_quality.kd_chunked_head_v1 import kd_position_chunked_head_loss
+                        with bf16_autocast(device):
+                            mixed, nll, kd, kd_cov = kd_position_chunked_head_loss(
+                                hidden, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda,
+                                head_weights, args.kd_head_chunk_size)
+                        loss = (mixed + args.aux_coef * aux) / eff_accum
+                        labelled = (y != -100).sum()
+                        usable = (kd_valid & (y != -100)).sum()
+                        kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
+                                                      usable, labelled, mixed.detach() * labelled))
                     else:
-                        kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
-                        mixed = (1.0 - step_kd_lambda) * nll + step_kd_lambda * kd
-                    if step_kd_lambda == 0.0:
-                        mixed = nll  # preserve the CE gradient/reduction exactly at schedule endpoints
-                    loss = (mixed + args.aux_coef * aux) / eff_accum
-                    labelled = (y != -100).sum()
-                    usable = (kd_valid & (y != -100)).sum()
-                    kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
-                                                  usable, labelled, mixed.detach() * labelled))
-                else:
-                    loss = (nll + args.aux_coef * aux) / eff_accum
+                        with bf16_autocast(device):
+                            logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
+                            loss_fn_opt = opt_ctx.get("loss_fn")
+                            if loss_fn_opt is not None:
+                                nll = loss_fn_opt(logits, y)
+                            else:
+                                nll = None
+                        if nll is None:
+                            nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                        if kd_cache is not None:
+                            kd_topi, kd_q, kd_tail, kd_valid = kd_cache.get((step - kd_origin) * eff_accum + micro, x)
+                            if args.kd_exclude_target_id is not None:
+                                kd_valid = kd_valid & (y != args.kd_exclude_target_id)
+                            if args.kd_semantics == "per-position":
+                                from experiments.t64_quality.kd_loss_v1 import kd_mixed_loss
+                                mixed, kd, kd_cov = kd_mixed_loss(logits, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda)
+                            else:
+                                kd = kd_term(logits, y, kd_topi, kd_q, kd_tail, kd_valid)
+                                mixed = (1.0 - step_kd_lambda) * nll + step_kd_lambda * kd
+                            if step_kd_lambda == 0.0:
+                                mixed = nll  # preserve the CE gradient/reduction exactly at schedule endpoints
+                            loss = (mixed + args.aux_coef * aux) / eff_accum
+                            labelled = (y != -100).sum()
+                            usable = (kd_valid & (y != -100)).sum()
+                            kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
+                                                          usable, labelled, mixed.detach() * labelled))
+                        else:
+                            loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
                 loss.backward()
