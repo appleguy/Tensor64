@@ -63,7 +63,12 @@ CASE_LIST = {"seed": gen_cases.SEED, "reps": 7, "cases": gen_cases.build(),
 def fixture_case_list(fixture: Path) -> dict:
     lines = fixture.read_text(encoding="utf-8").splitlines()
     order = []
+    seed = None
     for line in lines:
+        if "T64RDGEO,META," in line:
+            for part in line.split(","):
+                if part.startswith("seed="):
+                    seed = int(part.partition("=")[2], 0)
         pos = line.find("T64RDGEO,ORDER,")
         if pos < 0:
             continue
@@ -73,7 +78,7 @@ def fixture_case_list(fixture: Path) -> dict:
     by_name = {c["name"]: c for c in CASE_LIST["cases"]}
     ordered = [by_name[name] for name in order]
     ordered.extend(c for c in CASE_LIST["cases"] if c.get("phase") == "viblank")
-    return {"seed": gen_cases.SEED, "reps": 7, "cases": ordered, "shuffled_count": len(order)}
+    return {"seed": seed, "reps": 7, "cases": ordered, "shuffled_count": len(order)}
 
 
 class VerifyTest(unittest.TestCase):
@@ -98,7 +103,19 @@ class VerifyTest(unittest.TestCase):
         for d in range(4):
             for offset in (1008, 1040, 2016, 2040, 2044, 2052, 2064, 2112):
                 self.assertIn(f"unc_pair_edge_s{offset}_d{d}", names)
-        self.assertEqual(len(cases), 232)
+        self.assertEqual(len(cases), 323)
+
+    def test_exploratory_size_curves_stay_within_buffers(self):
+        by_name = {c["name"]: c for c in CASE_LIST["cases"]}
+        for size in (1024, 4096, 16384, 65536, 262144):
+            for d in range(4):
+                for path, width in (("lw", 4), ("ld", 8), ("sw", 4)):
+                    c = by_name[f"unc_curve_{path}_{size // 1024}K_d{d}"]
+                    self.assertEqual((c["bytes"], c["n"]), (size, size // width))
+                    self.assertLessEqual(c["a"] + size, (d + 1) * 2 * 1024 * 1024)
+                    self.assertEqual(by_name[c["ovh"]]["c"], 0xFFF)
+        for d in range(4):
+            self.assertEqual(by_name[f"spdma_4k_rep256_d{d}"]["bytes"], 256 * 4096)
 
     def test_strict_v1_regression_still_fails_on_missing_start(self):
         with self.assertRaisesRegex(v.VerifyError, "does not begin with"):

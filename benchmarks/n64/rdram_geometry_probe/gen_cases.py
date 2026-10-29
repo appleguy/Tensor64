@@ -16,7 +16,7 @@ import argparse
 import json
 from pathlib import Path
 
-SEED = 0x20261020
+SEED = 0x20261029
 DEV = 2 * 1024 * 1024
 REPS = 7
 N_WALK = 2048
@@ -54,6 +54,27 @@ def build() -> list[dict]:
         add(f"unc_seq_w{d}", "WALK_LW", "A", dev=d, a=R(d), b=4, c=0x7FF, n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_walk_lw")
         add(f"unc_seq_d{d}", "WALK_LD", "A", dev=d, a=R(d), b=8, c=0x7FF, n=N_WALK, nbytes=8 * N_WALK, ovh="ovh_walk_ld")
         add(f"unc_sw_{d}", "SW", "A", dev=d, a=W(d), b=4, c=0x7FF, n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_sw")
+    # Exploratory transfer-size curves: span unique sequential bytes at each
+    # size rather than repeatedly wrapping a fixed 2 KiB window. Pair each
+    # uncached case with a same-iteration-count loop control that wraps inside
+    # the 4 KiB cache-hot overhead buffer.
+    curve_sizes = (1024, 4096, 16384, 65536, 262144)
+    for size in curve_sizes:
+        n_lw = size // 4
+        n_ld = size // 8
+        lw_ovh = f"ovh_lw_{label(size)}"
+        ld_ovh = f"ovh_ld_{label(size)}"
+        sw_ovh = f"ovh_sw_{label(size)}"
+        add(lw_ovh, "OVH_WALK", "OVH", n=n_lw, nbytes=size, b=4, c=0xFFF)
+        add(ld_ovh, "OVH_LD", "OVH", n=n_ld, nbytes=size, b=8, c=0xFFF)
+        add(sw_ovh, "OVH_SW", "OVH", n=n_lw, nbytes=size, b=4, c=0xFFF)
+        for d in range(4):
+            add(f"unc_curve_lw_{label(size)}_d{d}", "WALK_LW", "H", dev=d, a=R(d), b=4, c=size - 1,
+                n=n_lw, nbytes=size, ovh=lw_ovh)
+            add(f"unc_curve_ld_{label(size)}_d{d}", "WALK_LD", "H", dev=d, a=R(d), b=8, c=size - 1,
+                n=n_ld, nbytes=size, ovh=ld_ovh)
+            add(f"unc_curve_sw_{label(size)}_d{d}", "SW", "H", dev=d, a=W(d), b=4, c=size - 1,
+                n=n_lw, nbytes=size, ovh=sw_ovh)
     add("unc_seq_w0_b1", "WALK_LW", "A", dev=0, a=0x180000, b=4, c=0x7FF, n=N_WALK,
         nbytes=4 * N_WALK, ovh="ovh_walk_lw")
     sizes = [1 << k for k in range(3, 21)]  # 8 B .. 1 MiB
@@ -86,6 +107,13 @@ def build() -> list[dict]:
     for d in range(4):
         for L in (1024, 4096):
             add(f"spdma_{L // 1024}k_d{d}", "SPDMA", "F", dev=d, a=R(d), b=L, n=16, nbytes=16 * L)
+    # Sustained SP service curves vary the number of maximum-size DMA blocks;
+    # n is repetitions, while b remains the per-DMA transfer length.
+    for d in range(4):
+        for L in (1024, 4096):
+            for reps in (64, 256):
+                add(f"spdma_{L // 1024}k_rep{reps}_d{d}", "SPDMA", "H", dev=d, a=R(d), b=L,
+                    n=reps, nbytes=reps * L)
     for s, p in [(1, 1), (1, 2), (2, 2), (2, 1), (3, 3), (3, 1)]:
         add(f"contend_sp{s}_pi{p}", "CONTEND", "G", dev=s, dev2=p, a=R(s), b=PIB(p), n=512, nbytes=512 * 1024,
             pi_bytes=256 * 1024)
