@@ -64,7 +64,7 @@ def receipt():
          'residuals':['No console run or physical timing acceptance.',
                       'Emulator functional result is reported in the SCO-212 task report; this receipt makes no timing claim.',
                       'Nominal Count clock is uncalibrated.','Pilot only; no confirmatory confidence claim.',
-                      'Four preregistered dynamic state bits are masked; every other raw state bit requires equality.',
+                      'Policy v2 masks the MODE current-control field of every chip and RI_REFRESH bit 16, and records but does not compare REF_ROW; every other raw state bit requires equality. The first capture was rejected under policy v1 and stays rejected.',
                       'No independent review.','No trained model, useful-token rate or clean-data claim.']}
     (HERE/'build_receipt.json').write_text(json.dumps(doc,indent=2)+'\n')
     print(json.dumps({'domain':'HOST','rom_sha256':doc['artifacts']['q6_integrated.z64']['sha256'],'build_id':doc['build_id']}))

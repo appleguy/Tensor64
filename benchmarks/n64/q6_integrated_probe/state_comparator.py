@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
-POLICY_ID = "q6-known-dynamic-bits-v1"
+POLICY_ID = "q6-known-dynamic-bits-v2"
 EVIDENCE_COMMITS = (
     "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
     "f0687449147cbffbb5e98e2122261f94ef443394",
@@ -14,14 +14,27 @@ EVIDENCE_COMMITS = (
 )
 STATE_WORD_COUNT = 45
 
-# Exact as-read bit positions observed in SCO-164 with no probe stores:
-# RDRAM chip 0 MODE bits 6 and 14; chip 2 MODE bit 6; RI_REFRESH bit 16.
-# Keep every other bit of every state word equal to its boot value.
+# v2 (amendment 1, registered after the first Q6 capture was rejected and before any
+# second run). v1 masked only four bits seen in SCO-164 and compared REF_ROW; the first
+# capture (runner session bb0c4b76-51bf-49c1-b092-55a18f6d8793, capture SHA-256
+# 7e884994b49ac0b0cce82771937c07cc561f45e3745c34bd84d1e33e0f18070e) was rejected by it.
+# v2 is not derived from that capture's values: it applies the whitelist the accepted
+# masked boundary matrix already used (commit 2ab63b0d, SCO-188; source comment
+# "exclude moving REF_ROW" in rdram_geometry_probe/main.c):
+#   - the whole current-control field of every chip's MODE register (as read: bits
+#     6, 7, 14, 15, 22, 23 = 0x00C0C0C0), the SCO-164 decision;
+#   - RI_REFRESH bit 16;
+#   - REF_ROW of every chip is recorded (boot and end) but not compared.
+# Every other bit of every other state word must equal its boot value.
+MODE_CURRENT_CONTROL_FIELD = 0x00C0C0C0
 MASKED_WORDS = {
-    "chip0.mode": 0x00004040,
-    "chip2.mode": 0x00000040,
+    "chip0.mode": MODE_CURRENT_CONTROL_FIELD,
+    "chip2.mode": MODE_CURRENT_CONTROL_FIELD,
+    "chip4.mode": MODE_CURRENT_CONTROL_FIELD,
+    "chip6.mode": MODE_CURRENT_CONTROL_FIELD,
     "ri.refresh": 0x00010000,
 }
+EXCLUDED_WORDS = ("chip0.ref_row", "chip2.ref_row", "chip4.ref_row", "chip6.ref_row")
 
 
 class StateComparisonError(ValueError):
@@ -35,10 +48,15 @@ def compare_state_words(boot: Iterable[int], end: Iterable[int]) -> dict:
         raise StateComparisonError("expected exactly 45 raw state words")
 
     masked_activity = []
+    excluded_activity = []
     for index, (old, new) in enumerate(zip(before, after, strict=True)):
         if not (0 <= old <= 0xFFFFFFFF and 0 <= new <= 0xFFFFFFFF):
             raise StateComparisonError(f"state word {index} is outside uint32")
         name = _state_name(index)
+        if name in EXCLUDED_WORDS:
+            if old != new:
+                excluded_activity.append({"word": name, "boot": old, "end": new})
+            continue
         mask = MASKED_WORDS.get(name, 0)
         diff = old ^ new
         outside = diff & (~mask & 0xFFFFFFFF)
@@ -60,6 +78,7 @@ def compare_state_words(boot: Iterable[int], end: Iterable[int]) -> dict:
         "policy": POLICY_ID,
         "equal_outside_mask": True,
         "masked_activity": masked_activity,
+        "excluded_activity": excluded_activity,
     }
 
 

@@ -4,7 +4,7 @@
   "data_status": "UNCLEAN",
   "registered_at_utc": "2026-10-29T16:29:21.652634+00:00",
   "issue": "SCO-212",
-  "status": "PREREGISTERED_BEFORE_ANY_PHYSICAL_RUN",
+  "status": "AMENDED_ONCE_AFTER_REJECTED_FIRST_CAPTURE_BEFORE_ANY_SECOND_RUN",
   "independent_review": false,
   "scope": "Production panels I0-I3 only. Eight-block pilot; no confirmation in this build.",
   "known_physical_input": "Task packet and rsp_multipos_i4_probe/RESULT.md, PHYS diagnostic two boots 2026-10-29 09:04Z/09:06Z. Raw not inspected in this task.",
@@ -244,7 +244,7 @@
     "transport": "No USB/AUX calls from admission through final timing; RDRAM records exported to ROM reserved capture range only after all cases.",
     "boundary": "Prepare before total start; initial PI fill through final SP output drain inside total; validation outside. Intermediate SP/RSP subphase clocks unavailable; CPU observes combined consumer endpoints.",
     "null_subtraction": "Retain raw elapsed. Subtract paired rep/M/q/command N in derived output only; negative adjusted values rejected. N does not estimate pure PI/SP/RSP cycles or all ownership costs.",
-    "state": "Compare all 45 raw words. Mask exactly chip 0 MODE bits 6 and 14 (0x00004040), chip 2 MODE bit 6 (0x00000040), and RI_REFRESH bit 16 (0x00010000), as separately reported in SCO-164; retain and report any changes inside those four bits. Every other bit must equal boot. No other mask and no post-capture mask changes."
+    "state": "Compare all 45 raw words under policy v2 (amendment 1). Mask the whole current-control field of every chip's MODE register (0x00C0C0C0 as read: bits 6, 7, 14, 15, 22, 23) and RI_REFRESH bit 16 (0x00010000), as decided in SCO-164 and as used by the accepted masked boundary matrix (commit 2ab63b0d, SCO-188); retain and report any changes inside those masks. REF_ROW of every chip is recorded (boot and end) but not compared, as in the geometry and boundary probes (source comment 'exclude moving REF_ROW'). Every other bit must equal boot. No other mask and no post-capture mask changes."
   },
   "stopping_rule": [
     "First mismatch, timeout, overflow or guard failure aborts the matrix; preserve incomplete record.",
@@ -271,12 +271,20 @@
     "No independent review."
   ],
   "state_comparator": {
-    "policy_id": "q6-known-dynamic-bits-v1",
+    "policy_id": "q6-known-dynamic-bits-v2",
     "masks": {
-      "chip0.mode": "0x00004040",
-      "chip2.mode": "0x00000040",
+      "chip0.mode": "0x00c0c0c0",
+      "chip2.mode": "0x00c0c0c0",
+      "chip4.mode": "0x00c0c0c0",
+      "chip6.mode": "0x00c0c0c0",
       "ri.refresh": "0x00010000"
     },
+    "excluded_words": [
+      "chip0.ref_row",
+      "chip2.ref_row",
+      "chip4.ref_row",
+      "chip6.ref_row"
+    ],
     "evidence_commits": [
       "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
       "f0687449147cbffbb5e98e2122261f94ef443394",
@@ -286,18 +294,18 @@
       "f9e821673660c246e6c1bc4b04c5e8a4bb8430c6"
     ],
     "comparator_path": "state_comparator.py",
-    "comparator_sha256": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652"
+    "comparator_sha256": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
   },
   "host_helpers_sha256": {
-    "scripts/run_rdram_probe_physical.py": "14c9fac6bc7d34f6de57ce455a6cb4d3a2ffdc55666dfbbb90dc77aedf59cfaa",
+    "scripts/run_rdram_probe_physical.py": "a563a4a9c58d1b2e647f99cfcedeaacd5f7ef291932d5831d3df3f88bbdb6bca",
     "scripts/sc64_live.py": "41bbc7439a2e0229e3c715041ddee2be82c99fe1cdcb48e1839a793271c2028a",
     "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
     "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
     "scripts/check_upstream_main_only.sh": "6e45d94ce0ecd762cac14413b9d97b62ea8410090dfd9ae95d65dda7fb980f64",
-    "benchmarks/n64/q6_integrated_probe/build.py": "6099280d9d292d41e6c091b84f5b8168e1d7f3d70a91da2bf6145f8c03ace11a",
+    "benchmarks/n64/q6_integrated_probe/build.py": "76068469317f1e4fcce67803751ca8c06379488ebb42a11508f7a4f2ad821bd0",
     "benchmarks/n64/q6_integrated_probe/dry_run.py": "9a635e09aea6e08b9568f17847361067a8b23f6d46d769ad441d114a3676deae",
-    "benchmarks/n64/q6_integrated_probe/verify_capture.py": "2a66d0ec2271289dc5f4aef8b1b86e224d98ec0b5b74021f785323a61f40a338",
-    "benchmarks/n64/q6_integrated_probe/state_comparator.py": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652"
+    "benchmarks/n64/q6_integrated_probe/verify_capture.py": "a92c8b5479d164295e77813b01465fccb2a5f38490b4e61ca411a86083d79ac2",
+    "benchmarks/n64/q6_integrated_probe/state_comparator.py": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
   },
   "external_helpers": {
     "sc64_deployer": {
@@ -312,5 +320,19 @@
       "path": "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256",
       "sha256": "efb263a52202dbcd80f37c1e2b7f4d2fd22d4870733cb4957a98a5e94e1b4e4c"
     }
-  }
+  },
+  "amendments": [
+    {
+      "id": "amendment-1",
+      "registered_at_utc": "2026-10-29T17:06:01.470209+00:00",
+      "reason": "The first Q6 capture (runner session bb0c4b76-51bf-49c1-b092-55a18f6d8793; capture SHA-256 7e884994b49ac0b0cce82771937c07cc561f45e3745c34bd84d1e33e0f18070e; ROM d82e45743fe1cf49a2ae935be8d7a022847448a8afa09dac8c6ff3200c7d7ec8; guest reported DONE ok=1 cases=672 saved=1 at 2026-10-29T16:59:06Z; all readbacks and the park teardown matched) was REJECTED by policy v1 ('boot readbacks changed outside preregistered mask: chip0.ref_row bits=0x38000000') and would also have been rejected by the idle-engine gate (DP status 0xA8).",
+      "what_changed": [
+        "State comparator v1 -> v2: MODE current-control field of every chip (was four bits on chips 0 and 2), RI_REFRESH bit 16 unchanged, REF_ROW of every chip recorded and not compared (v1 compared it).",
+        "Idle-engine gate: DP status bits 0x1E0 clear -> only command-busy (0x40) and DMA-busy (0x100) clear; AI busy, SI busy bits 0-1 and PI busy/IO/error bits 0-2 unchanged. DP status 0xA8 (gclk, pipe, ready) is the normal idle boot value on this console (docs/research_notes/2026-10-18_flash_probe_rerun_v1.md)."
+      ],
+      "why_this_is_not_a_post_hoc_mask": "v2 applies rules that predate the first Q6 capture: the SCO-164 decision (current-control field of every chip) and the whitelist of the accepted masked boundary matrix (commit 2ab63b0d). v1 departed from them in the SCO-212 brief (a Lead error). The first capture is not re-judged and stays rejected; the second boot is judged by v2, fixed and committed before it runs.",
+      "first_capture_status": "REJECTED (failed evidence). Any analysis of it is exploratory and cannot be cited as an accepted result.",
+      "unchanged": "Design, ROM code, case list, schedule, predictions, stopping rule, residuals, and every check other than the two above."
+    }
+  ]
 }

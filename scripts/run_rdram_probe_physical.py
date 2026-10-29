@@ -1063,12 +1063,15 @@ def validate_q6_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Pa
         raise StockPreflightError("Q6 preregistration .sha256 differs from preregistration.json")
     prereg = _read_json_object(prereg_path, "Q6 preregistration")
     expected_comparator = {
-        "policy_id": "q6-known-dynamic-bits-v1",
+        "policy_id": "q6-known-dynamic-bits-v2",
         "masks": {
-            "chip0.mode": "0x00004040",
-            "chip2.mode": "0x00000040",
+            "chip0.mode": "0x00c0c0c0",
+            "chip2.mode": "0x00c0c0c0",
+            "chip4.mode": "0x00c0c0c0",
+            "chip6.mode": "0x00c0c0c0",
             "ri.refresh": "0x00010000",
         },
+        "excluded_words": ["chip0.ref_row", "chip2.ref_row", "chip4.ref_row", "chip6.ref_row"],
         "evidence_commits": [
             "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
             "f0687449147cbffbb5e98e2122261f94ef443394",

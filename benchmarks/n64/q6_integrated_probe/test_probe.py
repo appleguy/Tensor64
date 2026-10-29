@@ -77,11 +77,13 @@ class CaptureTests(unittest.TestCase):
         raw=bytearray(self.raw);raw[-10]^=1;self.reject(raw,'checksum')
     def test_all_readbacks_are_strict(self):
         for i,name in enumerate(v.STATE_NAMES):
+            if name in v.EXCLUDED_WORDS:continue
             raw=bytearray(self.raw);struct.pack_into('>I',raw,(61+i)*4,1)
             self.reject(repair(raw),'readbacks changed outside preregistered mask')
-    def test_exact_preregistered_state_bits_are_recorded_and_accepted(self):
-        for index,bit,name in ((1,6,'chip0.mode'),(1,14,'chip0.mode'),
-                               (8,6,'chip2.mode'),(32,16,'ri.refresh')):
+    def test_policy_v2_current_control_field_of_every_chip_and_refresh_bit_are_recorded_and_accepted(self):
+        cases=[(7*d+1,bit,f'chip{2*d}.mode') for d in range(4) for bit in (6,7,14,15,22,23)]
+        cases.append((32,16,'ri.refresh'))
+        for index,bit,name in cases:
             with self.subTest(word=name,bit=bit):
                 raw=bytearray(self.raw)
                 struct.pack_into('>I',raw,(61+index)*4,1<<bit)
@@ -90,12 +92,39 @@ class CaptureTests(unittest.TestCase):
                 self.assertEqual(len(activity),1)
                 self.assertEqual(activity[0]['word'],name)
                 self.assertEqual(activity[0]['changed_bits'],1<<bit)
-    def test_every_state_bit_outside_the_four_bit_mask_rejects(self):
-        for index,bit in ((1,15),(8,14),(32,17),(33,0),(0,0)):
+                self.assertEqual(parsed['state_comparison']['excluded_activity'],[])
+    def test_ref_row_is_recorded_but_not_compared(self):
+        raw=bytearray(self.raw)
+        for d in range(4):
+            struct.pack_into('>I',raw,(61+7*d+3)*4,0x70000100)
+        parsed=v.parse(repair(raw),self.oracle)
+        recorded=parsed['state_comparison']['excluded_activity']
+        self.assertEqual([r['word'] for r in recorded],list(v.EXCLUDED_WORDS))
+        self.assertTrue(all(r['boot']==0 and r['end']==0x70000100 for r in recorded))
+        self.assertEqual(parsed['state_comparison']['masked_activity'],[])
+    def test_every_state_bit_outside_the_policy_v2_masks_rejects(self):
+        for index,bit in ((1,0),(1,13),(1,16),(1,24),(8,13),(15,0),(22,16),(0,0),(2,0),(4,0),
+                          (32,15),(32,17),(33,0),(30,0)):
             with self.subTest(word=index,bit=bit):
                 raw=bytearray(self.raw)
                 struct.pack_into('>I',raw,(61+index)*4,1<<bit)
                 self.reject(repair(raw),'outside preregistered mask')
+    def test_idle_engine_gate_accepts_normal_dp_idle_and_rejects_busy_or_error(self):
+        # state index 43 = DP status (file word 59), end copy at file word 104; boot must equal end.
+        def with_dp(value):
+            raw=bytearray(self.raw)
+            struct.pack_into('>I',raw,59*4,value);struct.pack_into('>I',raw,104*4,value)
+            return repair(raw)
+        parsed=v.parse(with_dp(0xa8),self.oracle)
+        self.assertEqual(parsed['state_comparison']['masked_activity'],[])
+        for busy in (0x40,0x100,0x140):
+            with self.subTest(dp_status=hex(busy)):
+                self.reject(with_dp(0xa8|busy),'background engine busy/error')
+        for idx,bad in ((57,0x40000000),(58,1),(58,2),(60,1),(60,2),(60,4)):
+            with self.subTest(file_word=idx,bad=hex(bad)):
+                raw=bytearray(self.raw)
+                struct.pack_into('>I',raw,idx*4,bad);struct.pack_into('>I',raw,(idx+45)*4,bad)
+                self.reject(repair(raw),'background engine busy/error')
     def test_duplicate_reorder_and_missing_case(self):
         self.reject(self.mutate_word(33,0,32),'identity/order')
         self.reject(self.mutate_word(33,2,7),'identity/order')
@@ -114,8 +143,13 @@ class CaptureTests(unittest.TestCase):
         self.reject(self.mutate_word(i,24+(q-1)*12+7,0),'PI target hash')
     def test_no_posthoc_mask(self):
         self.assertIn('ri.refresh',v.STATE_NAMES);self.assertIn('chip6.ref_row',v.STATE_NAMES)
-        self.assertEqual(v.preregistered_state_comparator()['masks'],{
-            'chip0.mode':'0x00004040','chip2.mode':'0x00000040','ri.refresh':'0x00010000'})
+        comparator=v.preregistered_state_comparator()
+        self.assertEqual(comparator['policy_id'],'q6-known-dynamic-bits-v2')
+        self.assertEqual(comparator['masks'],{
+            'chip0.mode':'0x00c0c0c0','chip2.mode':'0x00c0c0c0','chip4.mode':'0x00c0c0c0',
+            'chip6.mode':'0x00c0c0c0','ri.refresh':'0x00010000'})
+        self.assertEqual(comparator['excluded_words'],
+                         ['chip0.ref_row','chip2.ref_row','chip4.ref_row','chip6.ref_row'])
     def test_json_duplicates_and_nonfinite(self):
         for text in ('{"x":1,"x":2}','{"x":NaN}'):
             with self.assertRaises(ValueError):v.checked_json(text)

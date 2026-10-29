@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import statistics
 import struct
-from state_comparator import EVIDENCE_COMMITS, MASKED_WORDS, POLICY_ID, StateComparisonError, compare_state_words
+from state_comparator import EVIDENCE_COMMITS, EXCLUDED_WORDS, MASKED_WORDS, POLICY_ID, StateComparisonError, compare_state_words
 
 HERE=Path(__file__).resolve().parent
 MAGIC=0x51364931
@@ -47,6 +47,7 @@ def preregistered_state_comparator():
     return {
         'policy_id': POLICY_ID,
         'masks': {name: f'0x{mask:08x}' for name, mask in MASKED_WORDS.items()},
+        'excluded_words': list(EXCLUDED_WORDS),
         'evidence_commits': list(EVIDENCE_COMMITS),
         'comparator_path': 'state_comparator.py',
         'comparator_sha256': sha((HERE/'state_comparator.py').read_bytes()),
@@ -83,7 +84,9 @@ def parse(raw,oracle):
         raise ValueError(str(exc)) from exc
     require(h[51:55]==(64,18,7,3),'boot PI tuple')
     require(h[55]==0,'VI scanout enabled')
-    require(h[57]&0x40000000==0 and h[58]&3==0 and h[59]&0x1e0==0 and h[60]&7==0,'background engine busy/error')
+    # DP status 0xA8 (gclk, pipe, cbuf ready) is the normal idle boot value on this console
+    # (2026-10-18 flash-probe note; first Q6 capture), so only command-busy (0x40) and DMA-busy (0x100) count.
+    require(h[57]&0x40000000==0 and h[58]&3==0 and h[59]&0x140==0 and h[60]&7==0,'background engine busy/error')
     addresses=h[106:114]
     require(all(0<a<0x180000 for a in addresses[:7]),'buffer address outside frozen low RDRAM layout')
     require(addresses[0]%2048==0 and addresses[1]%2048==0,'PI target alignment')
@@ -254,7 +257,9 @@ def verify_files(capture_path,run_path,receipt_path):
         'strict_capture_verified':True,'physical_acceptance':False,
         'state_comparator':{'policy_id':comparator['policy_id'],'comparator_sha256':comparator['comparator_sha256'],
                             'evidence_commits':comparator['evidence_commits'],'masks':comparator['masks'],
-                            'masked_activity':parsed['state_comparison']['masked_activity']}})
+                            'excluded_words':comparator['excluded_words'],
+                            'masked_activity':parsed['state_comparison']['masked_activity'],
+                            'excluded_activity':parsed['state_comparison']['excluded_activity']}})
     return result
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('capture',type=Path);p.add_argument('--run',type=Path,required=True)

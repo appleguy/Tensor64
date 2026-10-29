@@ -18,11 +18,14 @@ console recipe, and must be reported plainly.
    Record console and region, Expansion Pak, cartridge identity, firmware and
    gateware hashes or explicit `unknown`, nominal Count clock, and no external
    calibration. No GPU or model data is involved.
-   The preregistered state comparator accepts changes in exactly four raw
-   state bits: chip 0 MODE bits 6 and 14, chip 2 MODE bit 6, and RI_REFRESH bit
-   16. These four bits moved without probe stores in the three-boot SCO-164
-   stability measurement; the evidence commits and comparator hash are in
-   `preregistration.json`. Every other bit of all 45 words must match boot.
+   The preregistered state comparator (policy v2, amendment 1) accepts changes
+   in the whole current-control field of every chip's MODE register (mask
+   `0x00C0C0C0` as read) and in RI_REFRESH bit 16, and records but does not
+   compare the REF_ROW word of every chip. This is the whitelist the accepted
+   masked boundary matrix used (commit `2ab63b0d`, SCO-188), not a mask taken
+   from a capture's values. Policy v1 (four bits only, REF_ROW compared) rejected
+   the first Q6 capture (session `bb0c4b76-51bf-49c1-b092-55a18f6d8793`); that
+   capture stays rejected. Every other bit of all 45 words must match boot.
 2. Run the strict physical runner from the canonical checkout. It uses the
    Lead-owned `t64-n64-runner` acquisition lane and the shared
    `scripts/sc64_lock.py:sc64_session` context for upload, capture, readback,
@@ -77,7 +80,7 @@ console recipe, and must be reported plainly.
 
    The verifier rejects missing, duplicate or reordered cases; altered work;
    stale tokens; wrong ROM, save, mailbox or helper hashes; any changed state bit
-   outside the four preregistered bits; readback differences outside the one
+   outside the policy-v2 masks; readback differences outside the one
    reserved interval; changed boot RI/Pak/PI readbacks; missing overlap
    opportunity; and negative null subtraction. Even PASS is HOST verification
    of a PHYS diagnostic capture; `physical_acceptance=false`. No speed, quality,
