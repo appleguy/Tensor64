@@ -34,16 +34,25 @@ WORDS: tuple[tuple[str, int], ...] = tuple(
 ) + (
     ("ri_mode", 0xA4700000),
     ("ri_config", 0xA4700004),
-    ("ri_current_load", 0xA470000C),
-    ("ri_select", 0xA4700010),
-    ("ri_refresh", 0xA4700014),
-    ("ri_latency", 0xA4700018),
+    ("ri_select", 0xA470000C),
+    ("ri_refresh", 0xA4700010),
+    ("ri_latency", 0xA4700014),
+    ("ri_error", 0xA4700018),
     ("pi_lat", 0xA4600014),
     ("pi_pwd", 0xA4600018),
     ("pi_pgs", 0xA460001C),
     ("pi_rls", 0xA4600020),
     ("vi_control", 0xA4400000),
 )
+
+# Existing SCO-164 captures emitted these four shifted labels. Accept them at
+# the same unchanged addresses, while returning the corrected canonical names.
+LEGACY_WORD_NAMES = {
+    26: "ri_current_load",
+    27: "ri_select",
+    28: "ri_refresh",
+    29: "ri_latency",
+}
 
 
 def _records(lines: list[str]) -> list[tuple[str, dict[str, str], str]]:
@@ -156,7 +165,10 @@ def verify(lines: list[str], receipt: dict, boot_id: str) -> dict:
     summary_records = records[2 + SNAPSHOTS:2 + SNAPSHOTS + len(WORDS)]
     for index, ((expected_name, expected_addr), (kind, fields, _)) in enumerate(zip(WORDS, summary_records)):
         _exact_fields(kind, fields, {"word", "addr", "distinct", "values"})
-        if fields["word"] != expected_name or fields["addr"] != f"{expected_addr:08x}":
+        accepted_names = {expected_name}
+        if index in LEGACY_WORD_NAMES:
+            accepted_names.add(LEGACY_WORD_NAMES[index])
+        if fields["word"] not in accepted_names or fields["addr"] != f"{expected_addr:08x}":
             raise VerifyError(f"SUMMARY {index}: word/address mismatch")
         distinct = _decimal(fields["distinct"], f"SUMMARY {expected_name} distinct")
         if not 1 <= distinct <= SNAPSHOTS:
@@ -186,7 +198,9 @@ def verify(lines: list[str], receipt: dict, boot_id: str) -> dict:
             seen[value]["count"] += 1
         if entries != expected_entries:
             raise VerifyError(f"SUMMARY {expected_name}: values, first ticks, or counts disagree with SNAP records")
-        word_summaries.append({"word": expected_name, "addr": expected_addr, "values": entries,
+        word_summaries.append({"word": expected_name, "captured_word": fields["word"],
+                               "legacy_label": fields["word"] != expected_name,
+                               "addr": expected_addr, "values": entries,
                                "samples": [row[index] for row in samples]})
 
     _, done, _ = records[-2]

@@ -22,8 +22,8 @@ PROBE = ROOT / "benchmarks" / "n64" / "rdram_geometry_probe"
 N64 = ROOT / "benchmarks" / "n64"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2_v2")
 SOURCES = [
-    PROBE / "main.c", PROBE / "gen_cases.py", PROBE / "Makefile",
-    PROBE / "verify_capture.py", Path(__file__).resolve(),
+    PROBE / "main.c", PROBE / "main_stability.c", PROBE / "gen_cases.py", PROBE / "Makefile",
+    PROBE / "verify_capture.py", PROBE / "verify_stability_capture.py", Path(__file__).resolve(),
     N64 / "crash_recovery.c", N64 / "crash_recovery.h", N64 / "sc64aux.c", N64 / "sc64aux.h",
     N64 / "gen_pi_payload.py", N64 / "patch_telemetry_rom_header.py",
 ]

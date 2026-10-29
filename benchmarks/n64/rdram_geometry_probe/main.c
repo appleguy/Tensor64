@@ -264,7 +264,26 @@ static void k_contend(const geo_case_t *c, uint32_t pi_len, uint32_t sp_count,
  * All kernels here are sequential; no wrapping/strided write can hide a span.
  */
 enum { BOUNDARY_STATE_WORDS = 35 };
+enum { BOUNDARY_MASKED_WORDS = 5 };
 static uint32_t g_state_boot[BOUNDARY_STATE_WORDS];
+static uint32_t g_masked_differing_cases[BOUNDARY_MASKED_WORDS];
+static bool g_boundary_state_started;
+static bool g_masked_summary_emitted;
+
+typedef struct {
+    const char *name;
+    uint32_t addr;
+    unsigned state_index;
+    uint32_t mask;
+} boundary_masked_word_t;
+
+static const boundary_masked_word_t g_boundary_masked_words[BOUNDARY_MASKED_WORDS] = {
+    {"rdram_chip0_reg3", 0xA3F0000Cu, 1u, 0x00C0C0C0u},
+    {"rdram_chip2_reg3", 0xA3F0080Cu, 7u, 0x00C0C0C0u},
+    {"rdram_chip4_reg3", 0xA3F0100Cu, 13u, 0x00C0C0C0u},
+    {"rdram_chip6_reg3", 0xA3F0180Cu, 19u, 0x00C0C0C0u},
+    {"ri_refresh", 0xA4700010u, 27u, 0x00010000u},
+};
 
 static void boundary_state(uint32_t *out)
 {
@@ -273,9 +292,12 @@ static void boundary_state(uint32_t *out)
     unsigned n = 0;
     for (unsigned d = 0; d < 4; ++d)
         for (unsigned r = 0; r < 6; ++r) out[n++] = rdram_reg_raw(2u * d, regs[r]);
-    const uint32_t ri[] = {0xA4700000u, 0xA4700004u, 0xA470000Cu,
-                           0xA4700010u, 0xA4700014u, 0xA4700018u};
-    for (unsigned r = 0; r < 6; ++r) out[n++] = V32(ri[r]); /* no RI_WERROR */
+    const struct { const char *name; uint32_t addr; } ri[] = {
+        {"ri_mode", 0xA4700000u}, {"ri_config", 0xA4700004u},
+        {"ri_select", 0xA470000Cu}, {"ri_refresh", 0xA4700010u},
+        {"ri_latency", 0xA4700014u}, {"ri_error", 0xA4700018u},
+    };
+    for (unsigned r = 0; r < 6; ++r) out[n++] = V32(ri[r].addr); /* no RI_CURRENT_LOAD or RI_WERROR */
     out[n++] = PI_LAT_REG & 0xFFu; out[n++] = PI_PWD_REG & 0xFFu;
     out[n++] = PI_PGS_REG & 0xFu; out[n++] = PI_RLS_REG & 0x3u;
     out[n++] = VI_CONTROL_REG;
@@ -289,6 +311,53 @@ static void boundary_emit_state(const char *which, const uint32_t *state)
         len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%08" PRIx32, i ? ":" : "", state[i]);
     snprintf(line + len, sizeof(line) - (size_t)len, "\n");
     emit_line(line, true);
+}
+
+static void boundary_emit_case_state(unsigned index, const geo_case_t *c, const uint32_t *state)
+{
+    char line[512];
+    int len = snprintf(line, sizeof(line), "T64RDGEO,STATE,snapshot=case,case=%s,index=%u,words=",
+                       c->name, index);
+    for (unsigned i = 0; i < BOUNDARY_STATE_WORDS; ++i)
+        len += snprintf(line + len, sizeof(line) - (size_t)len, "%s%08" PRIx32, i ? ":" : "", state[i]);
+    snprintf(line + len, sizeof(line) - (size_t)len, "\n");
+    emit_line(line, true);
+}
+
+static bool boundary_check_state(const uint32_t *state, bool count_case)
+{
+    bool matches_outside_mask = true;
+    for (unsigned word = 0; word < BOUNDARY_STATE_WORDS; ++word) {
+        uint32_t mask = 0;
+        unsigned masked_index = BOUNDARY_MASKED_WORDS;
+        for (unsigned i = 0; i < BOUNDARY_MASKED_WORDS; ++i) {
+            if (g_boundary_masked_words[i].state_index == word) {
+                mask = g_boundary_masked_words[i].mask;
+                masked_index = i;
+                break;
+            }
+        }
+        uint32_t diff = g_state_boot[word] ^ state[word];
+        if (mask && (diff & mask) && count_case)
+            ++g_masked_differing_cases[masked_index];
+        if (diff & ~mask)
+            matches_outside_mask = false;
+    }
+    return matches_outside_mask;
+}
+
+static void boundary_emit_masked_summary(void)
+{
+    if (g_masked_summary_emitted) return;
+    for (unsigned i = 0; i < BOUNDARY_MASKED_WORDS; ++i) {
+        char line[192];
+        snprintf(line, sizeof(line), "T64RDGEO,MASKED,word=%s,addr=%08" PRIx32
+                 ",mask=%08" PRIx32 ",count=%" PRIu32 "\n",
+                 g_boundary_masked_words[i].name, g_boundary_masked_words[i].addr,
+                 g_boundary_masked_words[i].mask, g_masked_differing_cases[i]);
+        emit_line(line, true);
+    }
+    g_masked_summary_emitted = true;
 }
 
 static bool boundary_layout_ok(void)
@@ -657,6 +726,9 @@ static void __attribute__((noreturn)) wait_for_host_reboot(void)
 
 static void __attribute__((noreturn)) fail_and_idle(const char *why)
 {
+#if GEO_BOUNDARY
+    if (g_boundary_state_started) boundary_emit_masked_summary();
+#endif
     debugf("T64RDGEO,ERROR,%s\n", why);
     debugf("T64RDGEO,DONE,status=failed,cases=%u,crc32=%08" PRIx32 "\n", g_out_cases, g_out_crc);
     wait_for_host_reboot();
@@ -685,12 +757,18 @@ int main(void)
     debugf("T64RDGEO,META,schema=%s,build_id=%s,rom_id=%s,seed=0x%08x,count_hz=%u"
            ",memory_size=%" PRIu32 ",expanded=%u,reps=%u,cases=%u,sp_status_boot=%08" PRIx32
            ",vi_control=%08" PRIx32 ",vi_origin=%08" PRIx32 ",vi_width=%08" PRIx32
-           ",vi_v_current=%08" PRIx32 "/%08" PRIx32 ",vi_moving=%u,mi_version=%08" PRIx32 ",dom1_boot=%u/%u/%u/%u\n",
+           ",vi_v_current=%08" PRIx32 "/%08" PRIx32 ",vi_moving=%u,mi_version=%08" PRIx32
+           ",dom1_boot=%u/%u/%u/%u,state_mask_policy=%s\n",
            GEO_SCHEMA, T64_RDGEO_BUILD_ID, ROM_ID, (unsigned)GEO_SEED, COUNT_HZ, mem, expanded ? 1u : 0u,
            (unsigned)GEO_REPS, (unsigned)GEO_CASE_COUNT, sp_status, (uint32_t)VI_CONTROL_REG,
            (uint32_t)VI_ORIGIN_REG, (uint32_t)VI_WIDTH_REG, vi_v0, vi_v1, vi_v0 != vi_v1 ? 1u : 0u,
            (uint32_t)MI_VERSION_REG, (unsigned)g_dom1_boot[0], (unsigned)g_dom1_boot[1],
-           (unsigned)g_dom1_boot[2], (unsigned)g_dom1_boot[3]);
+           (unsigned)g_dom1_boot[2], (unsigned)g_dom1_boot[3],
+#if GEO_BOUNDARY
+           "cc_ri_refresh_v1");
+#else
+           "none");
+#endif
     if (mem != 8u * 1024 * 1024 && mem != 4u * 1024 * 1024)
         fail_and_idle("unexpected_memory_size");
     if (mem < 8u * 1024 * 1024)
@@ -772,18 +850,24 @@ int main(void)
 #if GEO_BOUNDARY
     boundary_state(g_state_boot);
     boundary_emit_state("boot", g_state_boot);
+    g_boundary_state_started = true;
     uint32_t state_end[BOUNDARY_STATE_WORDS];
     for (unsigned i = 0; i < GEO_CASE_COUNT; ++i) {
         run_case(i);
         boundary_state(state_end);
-        if (memcmp(g_state_boot, state_end, sizeof(state_end))) g_failed = true;
+        boundary_emit_case_state(i, &g_cases[i], state_end);
+        if (!boundary_check_state(state_end, true)) g_failed = true;
         if (g_failed) {
             debugf("T64RDGEO,ERROR,case_failed,name=%s,index=%u\n", g_cases[i].name, i);
             boundary_emit_state("failed", state_end);
             fail_and_idle("boundary_integrity_timeout_or_state");
         }
     }
+    boundary_state(state_end);
+    if (!boundary_check_state(state_end, false)) g_failed = true;
     boundary_emit_state("end", state_end);
+    if (g_failed) fail_and_idle("boundary_integrity_timeout_or_state");
+    boundary_emit_masked_summary();
 #else
     for (unsigned i = GEO_SHUFFLED_COUNT; i < GEO_CASE_COUNT; ++i)
         run_case(i);

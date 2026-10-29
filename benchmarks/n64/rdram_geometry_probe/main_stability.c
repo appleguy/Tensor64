@@ -26,7 +26,7 @@ static const char *const g_state_stability_names[BOUNDARY_STATE_WORDS] = {
     "rdram_chip2_reg2", "rdram_chip2_reg3", "rdram_chip2_reg4", "rdram_chip2_reg6", "rdram_chip2_reg8", "rdram_chip2_reg9",
     "rdram_chip4_reg2", "rdram_chip4_reg3", "rdram_chip4_reg4", "rdram_chip4_reg6", "rdram_chip4_reg8", "rdram_chip4_reg9",
     "rdram_chip6_reg2", "rdram_chip6_reg3", "rdram_chip6_reg4", "rdram_chip6_reg6", "rdram_chip6_reg8", "rdram_chip6_reg9",
-    "ri_mode", "ri_config", "ri_current_load", "ri_select", "ri_refresh", "ri_latency",
+    "ri_mode", "ri_config", "ri_select", "ri_refresh", "ri_latency", "ri_error",
     "pi_lat", "pi_pwd", "pi_pgs", "pi_rls", "vi_control"
 };
 

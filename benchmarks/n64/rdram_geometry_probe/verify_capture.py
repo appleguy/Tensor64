@@ -27,6 +27,15 @@ COUNT_HZ = 46_875_000
 SCHEMAS = {"t64_rdram_geometry_v1", "t64_rdram_geometry_v2", "t64_rdram_geometry_v3"}
 PI_ASSET_BYTES = 327_680
 PI_BYTES = 256 * 1024
+BOUNDARY_STATE_WORDS = 35
+BOUNDARY_STATE_MASK_POLICY = "cc_ri_refresh_v1"
+MASKED_STATE_WORDS = (
+    ("rdram_chip0_reg3", 0xA3F0000C, 1, 0x00C0C0C0),
+    ("rdram_chip2_reg3", 0xA3F0080C, 7, 0x00C0C0C0),
+    ("rdram_chip4_reg3", 0xA3F0100C, 13, 0x00C0C0C0),
+    ("rdram_chip6_reg3", 0xA3F0180C, 19, 0x00C0C0C0),
+    ("ri_refresh", 0xA4700010, 27, 0x00010000),
+)
 
 
 class VerifyError(ValueError):
@@ -94,6 +103,108 @@ def parse_series(text: str, reps: int, what: str) -> list[int]:
         return [int(p) for p in parts]
     except ValueError as exc:
         raise VerifyError(f"{what}: non-integer value") from exc
+
+
+def parse_state_words(record: dict[str, str], label: str) -> list[int]:
+    try:
+        raw_words = record["words"].split(":")
+    except (KeyError, ValueError) as exc:
+        raise VerifyError(f"{label}: malformed raw readable-state words") from exc
+    if len(raw_words) != BOUNDARY_STATE_WORDS or any(
+            len(word) != 8 or any(char not in "0123456789abcdef" for char in word) for word in raw_words):
+        raise VerifyError(f"{label}: expected {BOUNDARY_STATE_WORDS} raw readable-state words")
+    return [int(word, 16) for word in raw_words]
+
+
+def strict_fields(text: str, expected: set[str], label: str) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for item in text.split(","):
+        key, sep, value = item.partition("=")
+        if not sep or not key or key in result:
+            raise VerifyError(f"{label}: malformed or duplicate field")
+        result[key] = value
+    if set(result) != expected:
+        raise VerifyError(f"{label}: field set mismatch")
+    return result
+
+
+def verify_boundary_masked_state(recs: list[tuple[str, str, str]], cases: list[dict], meta: dict[str, str]) -> dict:
+    """Recompute exact unmasked equality and each mask's per-case activity."""
+    raw_state_records = [rest for kind, rest, _ in recs if kind == "STATE"]
+    raw_masked_records = [rest for kind, rest, _ in recs if kind == "MASKED"]
+    policy = meta.get("state_mask_policy")
+    if policy != BOUNDARY_STATE_MASK_POLICY:
+        if raw_masked_records:
+            raise VerifyError("MASKED records require the recognized state mask policy")
+        if len(raw_state_records) != 2:
+            raise VerifyError("boundary state snapshots missing")
+        state_records = [strict_fields(raw_state_records[0], {"snapshot", "words"}, "STATE boot"),
+                         strict_fields(raw_state_records[1], {"snapshot", "words"}, "STATE end")]
+        if [row.get("snapshot") for row in state_records] != ["boot", "end"]:
+            raise VerifyError("boundary state snapshots missing")
+        values = [parse_state_words(row, f"STATE {row.get('snapshot')}") for row in state_records]
+        if values[0] != values[1]:
+            raise VerifyError("boundary readable state changed or malformed")
+        return {"policy": "legacy_exact", "masked_state_activity": []}
+
+    if len(meta.get("schema", "")) == 0 or not meta["schema"].endswith("_v3"):
+        raise VerifyError("masked boundary state requires the boundary v3 schema")
+    if len(raw_state_records) != len(cases) + 2:
+        raise VerifyError(f"masked boundary capture requires boot, {len(cases)} case states, and end")
+    state_records = [strict_fields(raw_state_records[0], {"snapshot", "words"}, "STATE boot")]
+    for index, raw in enumerate(raw_state_records[1:-1]):
+        state_records.append(strict_fields(raw, {"snapshot", "case", "index", "words"}, f"STATE case {index}"))
+    state_records.append(strict_fields(raw_state_records[-1], {"snapshot", "words"}, "STATE end"))
+    if state_records[0].get("snapshot") != "boot" or state_records[-1].get("snapshot") != "end":
+        raise VerifyError("masked boundary state must begin at boot and end at end")
+
+    snapshots = [parse_state_words(state_records[0], "STATE boot")]
+    case_states = state_records[1:-1]
+    for index, (row, case) in enumerate(zip(case_states, cases)):
+        if (row.get("snapshot") != "case" or row.get("index") != str(index) or
+                row.get("case") != case.get("name")):
+            raise VerifyError(f"STATE case order mismatch at index {index}")
+        snapshots.append(parse_state_words(row, f"STATE case {index}"))
+    end_state = parse_state_words(state_records[-1], "STATE end")
+    boot = snapshots[0]
+    snapshots.append(end_state)
+
+    counts = [0] * len(MASKED_STATE_WORDS)
+    mask_by_index = {state_index: mask for _, _, state_index, mask in MASKED_STATE_WORDS}
+    for index, state in enumerate(snapshots[1:-1]):
+        for word_index, (before, after) in enumerate(zip(boot, state)):
+            mask = mask_by_index.get(word_index, 0)
+            diff = before ^ after
+            if diff & (~mask & 0xFFFFFFFF):
+                raise VerifyError(f"boundary readable state changed outside mask at case index {index}, word {word_index}")
+            for masked_index, (_, _, masked_word_index, masked_bits) in enumerate(MASKED_STATE_WORDS):
+                if word_index == masked_word_index and diff & masked_bits:
+                    counts[masked_index] += 1
+    for word_index, (before, after) in enumerate(zip(boot, end_state)):
+        mask = mask_by_index.get(word_index, 0)
+        if (before ^ after) & (~mask & 0xFFFFFFFF):
+            raise VerifyError(f"boundary readable state changed outside mask at end, word {word_index}")
+
+    if len(raw_masked_records) != len(MASKED_STATE_WORDS):
+        raise VerifyError(f"expected {len(MASKED_STATE_WORDS)} MASKED summaries, got {len(raw_masked_records)}")
+    masked_records = [strict_fields(raw, {"word", "addr", "mask", "count"}, f"MASKED summary {index}")
+                      for index, raw in enumerate(raw_masked_records)]
+    activity = []
+    for index, ((expected_name, expected_addr, _, expected_mask), row, expected_count) in enumerate(
+            zip(MASKED_STATE_WORDS, masked_records, counts)):
+        expected_fields = {"word": expected_name, "addr": f"{expected_addr:08x}",
+                           "mask": f"{expected_mask:08x}"}
+        if any(row.get(key) != value for key, value in expected_fields.items()):
+            raise VerifyError(f"MASKED summary {index} has an unexpected word, address, or mask")
+        try:
+            actual_count = int(row["count"])
+        except (KeyError, ValueError) as exc:
+            raise VerifyError(f"MASKED summary {expected_name} has a malformed count") from exc
+        if str(actual_count) != row["count"] or actual_count != expected_count:
+            raise VerifyError(f"MASKED summary {expected_name} count differs from raw case snapshots")
+        activity.append({"word": expected_name, "addr": expected_addr, "mask": expected_mask,
+                         "differing_case_count": actual_count})
+    return {"policy": policy, "masked_state_activity": activity}
 
 
 def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
@@ -181,7 +292,7 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         elif kind == "ROWREG":
             rowreg_lines += 1
             crc = zlib.crc32(text.encode(), crc)
-        elif kind in ("VIBLANK", "STATE"):
+        elif kind in ("VIBLANK", "STATE", "MASKED"):
             crc = zlib.crc32(text.encode(), crc)
     expected_names = {c["name"] for c in cases}
     missing = sorted(expected_names - set(seen))
@@ -285,19 +396,14 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             entry["overhead_subtracted_ticks_per_access_median"] = sub
             entry["overhead_subtracted_ns_per_access_median"] = sub / COUNT_HZ * 1e9
 
+    state_validation = {"policy": "not_applicable", "masked_state_activity": []}
     if boundary:
+        state_validation = verify_boundary_masked_state(recs, cases, meta)
         state = [fields(r[1]) for r in recs if r[0] == "STATE"]
-        if len(state) != 2 or [x.get("snapshot") for x in state] != ["boot", "end"]:
-            raise VerifyError("boundary state snapshots missing")
-        try:
-            values = [[int(w, 16) for w in x["words"].split(":")] for x in state]
-        except (KeyError, ValueError) as exc:
-            raise VerifyError("boundary state snapshot malformed") from exc
-        if any(len(words) != 35 or any(not 0 <= w <= 0xFFFFFFFF for w in words) for words in values) or values[0] != values[1]:
-            raise VerifyError("boundary readable state changed or malformed")
-        if values[0][-1] != 0:
+        boot_words = parse_state_words(state[0], "STATE boot")
+        if boot_words[-1] != 0:
             raise VerifyError("boundary VI state is not off")
-        if values[0][-5:-1] != [int(x) for x in meta.get("dom1_boot", "").split("/")]:
+        if boot_words[-5:-1] != [int(x) for x in meta.get("dom1_boot", "").split("/")]:
             raise VerifyError("boundary state PI tuple differs from boot metadata")
         checked = sum(reps for c in cases if c["kind"] == "PIDMA")
         if int(pi[0]["checked"]) != checked:
@@ -328,6 +434,8 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
     return {
         "count_conversion": "nominal_unverified",
         "state_snapshots": [fields(r[1]) for r in recs if r[0] == "STATE"],
+        "state_mask_policy": state_validation["policy"],
+        "masked_state_activity": state_validation["masked_state_activity"],
         "schema": f"t64_rdram_geometry_summary_{schema[-2:]}",
         "build_id": receipt["build_id"],
         "meta": meta,

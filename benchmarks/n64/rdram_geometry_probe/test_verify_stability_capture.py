@@ -14,7 +14,7 @@ ROM_SHA = "b" * 64
 RECEIPT = {"build_id": BUILD_ID, "source_commit": COMMIT, "rom_sha256": ROM_SHA}
 
 
-def capture(boot_number=1, mode="flat"):
+def capture(boot_number=1, mode="flat", legacy_ri_labels=False):
     first = (0xFE000000 + boot_number * 101) & 0xFFFFFFFF
     ticks = [(first + (v.COUNT_HZ * seq // (v.SNAPSHOTS - 1))) & 0xFFFFFFFF
              for seq in range(v.SNAPSHOTS)]
@@ -24,10 +24,10 @@ def capture(boot_number=1, mode="flat"):
     # Exercise dynamic, single-boot, and between-boot-only classifier paths.
     if mode == "dynamic" and boot_number in (1, 2):
         for seq in range(20, v.SNAPSHOTS):
-            samples[seq][28] |= 1 << 16  # RI_REFRESH bit 16, test data only.
+            samples[seq][27] |= 1 << 16  # RI_REFRESH bit 16, test data only.
     if mode in ("single_boot", "combined") and boot_number == 3:
         for seq in range(12, v.SNAPSHOTS):
-            samples[seq][27] ^= 1 << 4
+            samples[seq][26] ^= 1 << 4
     if mode in ("between_boots", "combined") and boot_number == 3:
         for row in samples:
             row[0] |= 1
@@ -42,6 +42,7 @@ def capture(boot_number=1, mode="flat"):
         words = ":".join(f"{word:08x}" for word in row)
         records.append(f"T64RDGEO,SNAP,seq={seq},tick={tick:08x},words={words}")
     for index, (name, addr) in enumerate(v.WORDS):
+        capture_name = v.LEGACY_WORD_NAMES.get(index, name) if legacy_ri_labels else name
         summary = []
         by_value = {}
         for tick, row in zip(ticks, samples):
@@ -52,7 +53,7 @@ def capture(boot_number=1, mode="flat"):
             by_value[value][1] += 1
         encoded = "|".join(f"{value:08x}@{first_tick:08x}@{count}"
                             for value, (first_tick, count) in summary)
-        records.append(f"T64RDGEO,SUMMARY,word={name},addr={addr:08x},"
+        records.append(f"T64RDGEO,SUMMARY,word={capture_name},addr={addr:08x},"
                        f"distinct={len(summary)},values={encoded}")
     span = (ticks[-1] - ticks[0]) & 0xFFFFFFFF
     records.append(f"T64RDGEO,DONE,status=passed,snapshots={v.SNAPSHOTS},summary_words={len(v.WORDS)},"
@@ -72,7 +73,18 @@ class StabilityCaptureTest(unittest.TestCase):
         self.assertEqual(result["snapshot_count"], 64)
         self.assertEqual(result["count_span_ticks"], v.COUNT_HZ)
         self.assertEqual(len(result["words"]), 35)
-        self.assertEqual(result["words"][28]["word"], "ri_refresh")
+        self.assertEqual(result["words"][26]["word"], "ri_select")
+        self.assertEqual(result["words"][27]["word"], "ri_refresh")
+        self.assertEqual(result["words"][28]["word"], "ri_latency")
+        self.assertEqual(result["words"][29]["word"], "ri_error")
+
+    def test_legacy_sco164_ri_labels_still_parse_at_the_same_addresses(self):
+        result = self.verify(capture(legacy_ri_labels=True))
+        for index, canonical_name in ((26, "ri_select"), (27, "ri_refresh"),
+                                      (28, "ri_latency"), (29, "ri_error")):
+            self.assertEqual(result["words"][index]["word"], canonical_name)
+            self.assertTrue(result["words"][index]["legacy_label"])
+        self.assertEqual(result["words"][27]["addr"], 0xA4700010)
 
     def test_geometry_runner_verifier_dispatches_stability_receipt(self):
         runner_receipt = {
