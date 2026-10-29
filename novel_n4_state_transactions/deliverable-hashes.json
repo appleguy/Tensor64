@@ -1,0 +1,42 @@
+{
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "files_sha256": {
+    "ABI.md": "391b7663faf00adc920493f324b54048a22a6856b2df2a70d62c5c408e362775",
+    "README.md": "377ce7c124c92a0856c517df595efa8fbea91c2531294de23a3775f5b4ff6a58",
+    "arch-width-results.json": "24f0b226de66d42213f60830a90e77adefd2885081f004d81e446fac22eb7440",
+    "arch-width-run.log": "6fb6867c621f9320147ebd210d67c096ffdd9de317228f83b33973ee0f17c666",
+    "canonical-state-results.json": "0cd673f5e54602e9c67ac70e4b34e85ca6c90536d7512dff51b9e8046debc613",
+    "canonical-state-run.log": "8bcf71eed3c94d46a42be37f173977e8ab07c2ac985288916ec575b986dfea81",
+    "canonical_state_checks.py": "9128a1eaa36cc2ab2306d6b988879d1db332410228ff52facaf2a9e499a4c00e",
+    "decoder.py": "a47e195fc07137a7c350354ff13adc5578a2f2d6fe44770550f8f910806ad216",
+    "legacy-boundary.json": "743c6ec9810c4e891f36fdd4925b1293b59405dda9d99c3312c793e112af7b21",
+    "memory-analysis.json": "e4318995a3ca0ee6be44e9f35f2ae3c066ab63793aaa1b949054ad92b30bc083",
+    "memory-run.log": "e4318995a3ca0ee6be44e9f35f2ae3c066ab63793aaa1b949054ad92b30bc083",
+    "memory_analysis.py": "c8f352251562b3ee21161fafe8af6b2d1c2d2ab028118d4f599fc1287f1ebc39",
+    "report.md": "f85e148489c3b32368dfec109b2e46808c58f7ad55e3930bd01f7d90ed4ff000",
+    "repro-cropped_prefix_is_different_semantics.json": "b949f836457ce9ee9978e418482e9fa2b391631f12158606b61f9d0c9635d54f",
+    "repro-early_forget.json": "7dd592e70e8b3b0ea5efbfb8b281ec2dc4b3744b035fdac0731e3146bbcc001b",
+    "repro-engram_forget.json": "5442df225bc1c0f1144967664533b2b273ac0c3f24238fa67378a7179c6dcd39",
+    "repro-group_alias.json": "b5afa311bd93366a83f27453e4efbb10a310f1dd64dca391e89f8b95adac1e6a",
+    "repro-metadata_only_rollback_M2_zero_accept.json": "60de3ca76ae802f0546893b1e10e4ad79a389c6ec1449804830bbc584a374556",
+    "repro-rope_rebase.json": "190c1b3942fb07f177dcd4e4c3f9f734fade269bff6efe5bd3a6f9112624ef4a",
+    "reproduce.py": "009e7e8ed47c03972efc8d6a72714b4cfc6724e4360a9bc080aee1f69166d14d",
+    "reset-results.json": "6d3b7c49e8c014d084e3845b00ff7fe9154d4b6d46b88429d7bd845d8e0c3245",
+    "reset-run.log": "87e7aac7f2790d94d1ffc7d4e23a68856828c7990149718b1ef56115a5e25cf3",
+    "reset_checks.py": "81bf17cc04909922957e754094bdaccd80c48493c83878fc893beb77c5a5d483",
+    "results.json": "c35cd3ba81f3806288345f8284fb421e4c76d5f11386627fad7f0801e11f27c4",
+    "rollback-M2-repro.json": "60de3ca76ae802f0546893b1e10e4ad79a389c6ec1449804830bbc584a374556",
+    "run.log": "f8d53f43350a4338696afb08c70e890e27a285ad86db1eaf0fe015a3bd9afbe6",
+    "run_fixtures.py": "8ff78f3514bcf4a97dac4d3ef7a32ec14139d08a4695c8cd3267e72f622d06bb",
+    "verification.json": "dfa24943800a71e4f065e18ad264ed495482840fdf28f3cf9e5c0d1a79d5e7c8",
+    "verify_delivery.py": "3f37fd27fc992e3b58c3692a37ade55fba78d546d37ba81c31db7c24aac6990b"
+  },
+  "proof_commit": "c4731554c7dc3303622678acb1e70fa5acc0d1ea",
+  "residuals": [
+    "synthetic deterministic weights and IDs; no quality evidence",
+    "HOST FP32 reference kernels, not deployed Q6/INT8 numerical ABI",
+    "synthetic table dimensions; no trained checkpoint or corpus",
+    "logical synchronous expert tags; no DMA/cache-coherence evidence",
+    "no whole-model fit or N64 timing; no clean-data claim"
+  ]
+}
