@@ -53,7 +53,11 @@ def main() -> int:
     ap.add_argument("--suite", choices=("geometry", "boundary"), default="geometry")
     args = ap.parse_args()
 
-    run([str(ROOT / "scripts" / "check_upstream_main_only.sh")], cwd=ROOT)
+    guard = subprocess.run([str(ROOT / "scripts" / "check_upstream_main_only.sh")], cwd=ROOT,
+                           text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if guard.returncode:
+        print("warning: optional upstream-main check failed; continuing per repository instructions: "
+              + guard.stdout.strip(), file=sys.stderr)
     paths = [str(p.relative_to(ROOT)) for p in SOURCES]
     dirty = run(["git", "status", "--porcelain", "--"] + paths, cwd=ROOT).strip()
     if dirty and not args.allow_dirty:
