@@ -1,0 +1,2 @@
+{"m": 1, "context": 256, "mode": "causal", "events": 2024, "fixture_arena_peak_bytes": 4015456, "replay": "PASS"}
+{"cases_passed": 3, "adversarial_tests_passed": 11, "timing": "INDETERMINATE", "physical_operations": 0}

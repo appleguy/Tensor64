@@ -1,0 +1,212 @@
+{
+  "canonical_head": "f1f2f069575ff25f207df68a13b159cd5229c3e6",
+  "corpus_reads": [
+    {
+      "access": "Desktop Commander read_file on Mac Pro",
+      "byte_digest": null,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/INDEX.md",
+      "reason": "native read response is text, not an exact-byte digest",
+      "revision": "local curated corpus; primary source navigation only",
+      "rights": "local evidence only; not redistributed"
+    },
+    {
+      "access": "Desktop Commander read_file on Mac Pro",
+      "byte_digest": null,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/TENSOR64_RELEVANT_FINDINGS.md",
+      "reason": "native read response is text, not an exact-byte digest",
+      "revision": "local curated corpus; primary source navigation only",
+      "rights": "local evidence only; not redistributed"
+    },
+    {
+      "access": "Desktop Commander read_file on Mac Pro",
+      "byte_digest": null,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/n64-reference/UNANSWERED_QUESTIONS.md",
+      "reason": "native read response is text, not an exact-byte digest",
+      "revision": "local curated corpus; primary source navigation only",
+      "rights": "local evidence only; not redistributed"
+    }
+  ],
+  "created_at": "2026-10-29T09:36:32.696083+00:00",
+  "schema": "tensor64.n2.source-manifest.v1",
+  "sources": [
+    {
+      "bytes": 6828,
+      "mtime_utc": "2026-10-29T08:42:45.935241+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/SPEC.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "bdf2cec6a949d417b4665d7e1cfe22c1c196055194945bfb5f809a4ac2fabcc3",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 1117,
+      "mtime_utc": "2026-10-27T09:19:40.067629+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 1129,
+      "mtime_utc": "2026-10-27T12:18:58.903186+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_runtime_override_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "8a43c844d650e01d52db1fae9021c23bbf59eb8661379c1dab88aafa0629b038",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 44430,
+      "mtime_utc": "2026-10-25T00:56:51.209700+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 7835,
+      "mtime_utc": "2026-10-14T06:11:41.867656+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/moe_lookahead.py",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 11584,
+      "mtime_utc": "2026-10-20T22:23:12.850461+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/engram_v2.py",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 7128,
+      "mtime_utc": "2026-10-27T16:33:59.416559+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/multiposition_v1/RESULT.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "b4e7c4fdcb8c312ca8c388b365024bc798e5898bc4d991925e1c4735cfc04d09",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 26123,
+      "mtime_utc": "2026-10-27T13:20:55.478652+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/multi_position_v1.py",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "286cb526c6a2a33a7ba9fe7a48b80d9723388683a75c09a6b600b4304340f914",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 7653,
+      "mtime_utc": "2026-10-28T15:33:02.112429+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/q6_multiposition_event_plan_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "ab04c0262b5d44500142ab2cffb3189c7c92be682ac8b613d9d4ce1f6d303d51",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 4790,
+      "mtime_utc": "2026-10-29T09:19:52.358364+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/pipeline/README.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "0765bc26474c14b2b326eeed2005de8d623089818d090e10a0d8575afad87231",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 9836,
+      "mtime_utc": "2026-10-22T18:13:47.103362+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "d938a8f3eaea9116ee7e00d655f66ca1604e7b15f3997dcdd50c7058f8c9ca97",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 10126,
+      "mtime_utc": "2026-10-21T20:31:08.322929+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "036c359367797464c7b1dc458c6629e89cdfc67708a54aeff12ba25c88576e45",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 26549,
+      "mtime_utc": "2026-10-27T23:29:04.270064+00:00",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 7543,
+      "mtime_utc": "2026-10-29T09:24:57.860822+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/strict_rdram_candidates.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "a8f6e9448ae47a6faee26eb7fb05777b3a3c2c638fafe94d2afb8c93d2c72f30",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 31512,
+      "mtime_utc": "2026-10-29T09:18:08.038193+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco157_audit/report.md",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "043fae2e736e28c17bd40d0a0fcb3944738fed49dd9141b8da071dbb964232c9",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 1989,
+      "mtime_utc": "2026-10-29T09:16:21.122488+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco157_audit/arithmetic.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "a8fe706c65849627095fdfcbe59afbcb40728b0c10bc288cbecb9b3e02405528",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 2273,
+      "mtime_utc": "2026-10-29T09:28:26.568856+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/contract.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "f7af1731f2c4e4e0ed15d89ed2dbe2f7d95605679fb449067e32c96b62ebbdf9",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 13673,
+      "mtime_utc": "2026-10-29T09:26:48.104978+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/input_manifest.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "0e43ce0aa09dea3264702f5002ce81f900169b3ef607951f2c9d2a2241570979",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 14498,
+      "mtime_utc": "2026-10-29T09:28:42.939723+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n1_packed_abi/primitive_results.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "614c066c451a8b1b2b1dccc73c6e0d1e60d91ee94c105369dbb3a28a872b407c",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 10979,
+      "mtime_utc": "2026-10-29T09:33:22.708776+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/media_map_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "ecfba85decac34142dff505e628486937ecd04dbac63986c64aa941493a9ae9a",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 32445,
+      "mtime_utc": "2026-10-29T09:33:59.352773+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/candidate_validation_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "ede4e392287eb4256d0cca73ae68ba9155e6692151c789032e0f95c36f726482",
+      "status": "PRESENT"
+    },
+    {
+      "bytes": 11726,
+      "mtime_utc": "2026-10-29T09:33:59.352829+00:00",
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n6_asset_map/page_cache_comparison_v1.json",
+      "role": "read-only input; live concurrent source, content digest wins over HEAD",
+      "sha256": "190b914681a0988d78f85638131a98065a3faa29bdd8912ccb2824440e4685ea",
+      "status": "PRESENT"
+    }
+  ],
+  "timing_policy": "Historical PHYS notes retain their own domains; no candidate duration imported",
+  "workspace_head_at_snapshot": "d51a491cdf5f0c8d045b6315a7728e2c731a63ba",
+  "writes_scope": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n2_shadow_decoder"
+}

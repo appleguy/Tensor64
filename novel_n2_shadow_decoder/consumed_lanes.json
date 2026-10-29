@@ -1,0 +1,129 @@
+{
+  "label": "HOST / UNCLEAN; snapshot, not lane acceptance",
+  "n1": {
+    "contract": {
+      "architecture": "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "device": "cpu",
+      "exact": {
+        "c_activation": "Binary32 amax >= 1e-8; scale=amax/8191; inv=1/scale; RNE(x*inv), clamp [-8191,8191].",
+        "c_epilogue": "binary32(int32 Q6) * binary32(act_scale/64), exact float bits.",
+        "c_gemv": "Exact integer tile floor(dot * signed-nonnegative-Q15 / 512), then int64 sum and checked int32 output.",
+        "fp32_control": "Bit equality for all captured graph stages, route IDs, route probabilities, logits and generated IDs.",
+        "head_ties": "C head exact ties choose first row via strict greater-than; test both materialized-logit and fused modes.",
+        "state": "Engram hashes exact with sentinel vocab_size, prime-adjusted row counts; KV reused from loop zero within each group; per-layer routes reused on loop one.",
+        "tile_code_layout": "Every sampled scalar nibble equals decoded signed INT4; BE metadata in column-group-major order."
+      },
+      "fixtures": {
+        "free_running": "Four greedy steps from public prompt 0 and synthetic fixture 1; each path feeds back its own token IDs.",
+        "public": "The eight literal PROMPTS in pinned exporter, encoded as User: question newline Assistant: without special tokens.",
+        "synthetic": [
+          [
+            0
+          ],
+          [
+            0,
+            1,
+            16383,
+            0,
+            1,
+            42,
+            16383,
+            0
+          ]
+        ],
+        "teacher_forcing": "All positions of every fixture; additionally compare along each candidate free stream."
+      },
+      "label": "HOST CPU / UNCLEAN",
+      "missing_abi_policy": "Record missing graph/runtime bindings; do not invent router, MoE gate, Engram INT4 consumer or cache-state ABI.",
+      "nonexact": {
+        "activation_kv_ablation": "Reuse old dense arithmetic controls only as primitive ablations; no claim of a complete student deployment ABI.",
+        "fp16_vs_qat": "Diagnostic only. No tolerance or promotion acceptance defined.",
+        "q15_direct_vs_fp16_bridge": "Different operations; diagnostic, never conflated.",
+        "q15_vs_qat": "Diagnostic only. No tolerance or promotion acceptance defined."
+      },
+      "promotion": "Blocked by any unexplained route/token/state divergence or missing deployment ABI. Diagnostic differences are not a quality measurement.",
+      "schema": "sco173-pre-run-contract-v1",
+      "seed": 1996,
+      "threads": 2
+    },
+    "diagnostic_failures": [
+      {
+        "case": "legacy_act13_division_is_not_runtime"
+      },
+      {
+        "case": "short_group_padded_blob_with_logical_cols",
+        "correct_adapter": "Set storage cols=128, zero-pad activations, crop logical cols=80; or compact last code group."
+      },
+      {
+        "case": "engram_row_1e-09"
+      },
+      {
+        "case": "engram_row_1e-08",
+        "reason": "FP16 row-scale underflow is allowed only for an all-zero code row"
+      },
+      {
+        "case": "engram_row_5e-08",
+        "reason": "FP16 row-scale underflow is allowed only for an all-zero code row"
+      },
+      {
+        "case": "engram_row_0.02"
+      },
+      {
+        "case": "head_overflow_fail_closed",
+        "expected_error": -1,
+        "returned_token": 0
+      },
+      {
+        "case": "router_tie_runtime_contract",
+        "reason": "No graph-specific deployment router tie ABI declared."
+      }
+    ],
+    "implication": "candidate numerical ABI is not ready; canary trace must remain a fixture",
+    "primitive_cases": 42,
+    "primitive_exact_passes": 34
+  },
+  "n6": {
+    "candidate_status": "CANDIDATE_EXPORT_ABSENT_FAIL_CLOSED",
+    "errors": [
+      {
+        "asset": "runtime_code",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "runtime_code: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "tokenizer_and_lookup_tables",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "tokenizer_and_lookup_tables: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "input_embedding",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "input_embedding: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "transformer_trunk_and_experts",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "transformer_trunk_and_experts: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "output_head",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "output_head: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "engram_tables_and_projections",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "engram_tables_and_projections: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      },
+      {
+        "asset": "asset_metadata_and_checksums",
+        "code": "UNRESOLVED_RUNTIME_READ",
+        "message": "asset_metadata_and_checksums: UNRESOLVED_NO_EXPORT_SECTION_MAP"
+      }
+    ],
+    "implication": "no resolved tensor/section map; no usable direct PI address or paging service credit",
+    "paging_policy_qualification": "NOT_QUALIFIED_NO_CANDIDATE_REQUEST_TRACE_OR_IMPLEMENTATION",
+    "status": "REJECT_OR_INDETERMINATE"
+  },
+  "privacy": "No prompt text, checkpoint tensors, corpus or lockbox accessed by N2"
+}
