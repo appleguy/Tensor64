@@ -8,9 +8,19 @@ N64_ROM_TITLE = "T64 RDRAM Geometry"
 N64_ROM_ELFCOMPRESS = 0
 T64_RDGEO_BUILD_ID ?= unbuilt
 T64_RDGEO_SUITE ?= geometry
+T64_RDGEO_STATE_STABILITY ?= 0
 PI_ASSET_BYTES = $(if $(filter boundary,$(T64_RDGEO_SUITE)),393216,327680)
 
 CFLAGS += -I. -DT64_RDGEO_BUILD_ID='"$(T64_RDGEO_BUILD_ID)"'
+ifeq ($(T64_RDGEO_STATE_STABILITY),1)
+ifneq ($(T64_RDGEO_SUITE),boundary)
+$(error T64_RDGEO_STATE_STABILITY=1 requires T64_RDGEO_SUITE=boundary)
+endif
+ifeq ($(strip $(T64_RDGEO_SOURCE_COMMIT)),)
+$(error T64_RDGEO_SOURCE_COMMIT must identify the source revision used for a stability build)
+endif
+CFLAGS += -DT64_RDGEO_STATE_STABILITY=1 -DT64_RDGEO_SOURCE_COMMIT='"$(T64_RDGEO_SOURCE_COMMIT)"'
+endif
 
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
