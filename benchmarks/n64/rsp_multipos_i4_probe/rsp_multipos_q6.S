@@ -72,6 +72,8 @@ MP_CONST_DATA:
     sll t0, s5, 7
     sll t1, s4, 5
     addu t9, t0, t1
+    /* RSPQ places MP_STATE after its own DMEM header/buffers, not at zero. */
+    addiu t9, t9, MP_ACT
     lqv $v16, 0, 0x00, t9
     lqv $v17, 0, 0x10, t9
     li t6, MP_DOT

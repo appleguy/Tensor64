@@ -17,7 +17,7 @@ OBJS = $(BUILD_DIR)/t64_stack_entry.o $(BUILD_DIR)/main_q6.o $(BUILD_DIR)/gemv_i
        $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_scaled_i4_prod.o
 
-.PHONY: all host-check candidate-check startup-check
+.PHONY: all host-check candidate-check startup-check address-check
 all: rsp_multipos_q6_candidate.z64
 	printf 'NZL' | dd of=rsp_multipos_q6_candidate.z64 bs=1 seek=59 conv=notrunc 2>/dev/null
 
@@ -61,7 +61,10 @@ host-check:
 	python3 test_run_console_guard.py
 	python3 ../../../codesign/event_sim/test_q6_event_dag_v1.py
 
-candidate-check: host-check all startup-check
+candidate-check: host-check all startup-check address-check
+
+address-check: $(BUILD_DIR)/rsp_multipos_q6.o
+	python3 test_q6_activation_address.py --rsp-elf $(BUILD_DIR)/rsp_multipos_q6.elf
 
 startup-check: $(BUILD_DIR)/rsp_multipos_q6_candidate.elf
 	@$(N64_GCCPREFIX_TRIPLET)readelf -h $< | grep -Eq 'Entry point address:[[:space:]]+0x80000400'

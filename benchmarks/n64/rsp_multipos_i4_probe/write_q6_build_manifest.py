@@ -19,6 +19,7 @@ SOURCES = (
     "benchmarks/n64/rsp_multipos_i4_probe/test_q6_boot_stages.py",
     "benchmarks/n64/rsp_multipos_i4_probe/test_q6_contract.c",
     "benchmarks/n64/rsp_multipos_i4_probe/test_q6_rsp_vu_hazards.py",
+    "benchmarks/n64/rsp_multipos_i4_probe/test_q6_activation_address.py",
     "benchmarks/n64/rsp_multipos_i4_probe/runner_capture_binding.py",
     "benchmarks/n64/rsp_multipos_i4_probe/test_runner_capture_binding.py",
     "benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S",
