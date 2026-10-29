@@ -4,9 +4,9 @@
   "data_status": "UNCLEAN",
   "independent_review": false,
   "calibration_eligible": false,
-  "built_at_utc": "2026-10-29T09:58:11.552782+00:00",
-  "source_commit": "abd3dceac415b666714c315c3faef9b7e7a72a01",
-  "build_id": "cf9b6ac6b9e771dd93c0c2801c41a41740fbf529d6a5f8853a3cbd1332b8060b",
+  "built_at_utc": "2026-10-29T16:28:21.802778+00:00",
+  "source_commit": "eb8eb403f8cb6724f8f15ca87c6adda3a8ce3466",
+  "build_id": "c9475f3cbff00877a02c54ca332b29cfe8195635436fcfae5b13a221f9de71a6",
   "source_sha256": {
     "main.c": "8912cacce19113063d3110aebc5634364c86b0f641788e9c50d697dc6c4b4238",
     "contract.h": "caa8d494cae1aa18df1ad6b792bb834e2fb8ca48ec2f64f06bb48e3af9938afc",
@@ -15,17 +15,19 @@
     "oracle_generated.h": "d44dc37b323e76fbc3731bc7b5f42729d1876797e48576b1635deb72cb810b75",
     "oracle.json": "5af3893ac6d2fa93874a1c7c0b46e1e03b54c9a8f304b31282d2d1c483174eb1",
     "generate_inputs.c": "b3cc18902e78226dcc82b69017bfd1d64142c1db86325a7ca58e05ccf5117e76",
-    "Makefile": "c6ae12810830beb41348dfe251fb487536f7450e548ce3d0331c80c5cb923ccc",
-    "build.py": "d886f0dd2a7e3f0a128e52176a95ebd6f07520fab8e41242f6ab2b9e5835daf4",
-    "preregistration.json": "3b68a40827aafd0e4d40b70b2695700c8065234b656a76ad88b18aeb70466bc2",
-    "preregistration.sha256": "9b6c724b420c9ad7141062778b24c9980684dcf1d0765f271964fb1fb27c6566",
+    "Makefile": "1a3d9d62053ccfabb8c534a139d8ccb7a7f26b36e82fff473eea1a2cf7f57f87",
+    "build.py": "6099280d9d292d41e6c091b84f5b8168e1d7f3d70a91da2bf6145f8c03ace11a",
+    "preregistration.json": "0683755c9d6a43932b25fbf2750f9f4ba985f8afaec04f6e7dde836633cdce22",
+    "preregistration.sha256": "53b6ee188e72a8875498bff02e289dcd1272a32dd978cfe980ce5760dcb2417c",
     "upstream_pins.json": "82c62d1c359f710b77bcd049f337e7d3c13055ac59bf9f2e362dcff9b8b52fbd",
     "q6_expected_output_hashes.json": "4e8eadbfc94d1840d0b9afc93e125070367fbd017c91562edf7dc8eb3da9bd0d",
-    "verify_capture.py": "c7d4bf9c9ccfdaf9a9ca225f0dc7edcffc96442e9a0167f888e2af548c3f5bca",
-    "test_probe.py": "4588d926feb55459d6e32bb9a060c29498d484ee5445d35834e49dc440bed607",
+    "verify_capture.py": "2a66d0ec2271289dc5f4aef8b1b86e224d98ec0b5b74021f785323a61f40a338",
+    "state_comparator.py": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652",
+    "test_probe.py": "e1b7b38b557852ce21e7fda355e0dc60112b04df417813d6348edfd0eadf4599",
+    "test_physical_runner.py": "93f4481fec0dadee9469e4c9ca194589ee700089741559357758e315038d14b5",
     "dry_run.py": "9a635e09aea6e08b9568f17847361067a8b23f6d46d769ad441d114a3676deae",
-    "CONSOLE_RECIPE.md": "3bde5380072d366d8db1cdc27aafa9d418e153c0b7fa9281e4f5280055902784",
-    "run_receipt.template.json": "c19551fd8a26b143c8240657c50c3389cccad44acecf791ee90487443c92a875",
+    "CONSOLE_RECIPE.md": "3e106e8b7c4bce9900166378259492e57b3e254cff185e612e78e376822edb5d",
+    "run_receipt.template.json": "df32094a0b8bcf990cf0517118677ec34fe3e5010b141fc13a6d8f1771a17337",
     "DESIGN.md": "1734f63fb478adec27c8c0bb71afab93616d4cb77a425c2fa0e4a3b2b32eb198",
     "../rdram_ras_probe/t64_stack_entry.S": "e6dc92ca1b2355027d0c2116c8817c3d6858d6ae78a3471d765d296900d25a94",
     "../crash_recovery.c": "b3775f00eb1f74e8a14a0920b48d4b295529056f091f4a24ccaa5a69d2157a1f",
@@ -42,11 +44,11 @@
   "compiler": "mips64-elf-gcc (GCC) 16.2.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "artifacts": {
     "q6_integrated.z64": {
-      "sha256": "d1b9e06794cd0171505838e1d41e9f7b1088dee1cb728632166647effd6d79ad",
+      "sha256": "7c007c7bfa725aee389fa93678191e57c5a29fbbfedb5683330ed207fdd5f37b",
       "bytes": 4194304
     },
     "obj/q6_integrated_base.elf": {
-      "sha256": "562c1d7132866a4cca0116d6a4e0706bdb77c202bfced4e5e72996d8b017ea78",
+      "sha256": "ce81a8aa8f0384b9617ba46810931f65e789e6384b240671e93c52d161985ff9",
       "bytes": 694408
     },
     "obj/q6_integrated_base.map": {
@@ -92,15 +94,15 @@
     "capture_offset": 2097152,
     "capture_capacity": 1048576
   },
-  "preregistration_sha256": "3b68a40827aafd0e4d40b70b2695700c8065234b656a76ad88b18aeb70466bc2",
+  "preregistration_sha256": "0683755c9d6a43932b25fbf2750f9f4ba985f8afaec04f6e7dde836633cdce22",
   "flags": "-march=vr4300 -mtune=vr4300 -mabi=o64 -O2 -fno-fast-math -ffp-contract=off; RSP: -march=mips1 -mabi=32",
   "shared_tree_dirty": true,
   "residuals": [
     "No console run or physical timing acceptance.",
-    "No emulator completion; installed Ares Metal path is not authorized by this no-GPU task.",
+    "Emulator functional result is reported in the SCO-212 task report; this receipt makes no timing claim.",
     "Nominal Count clock is uncalibrated.",
     "Pilot only; no confirmatory confidence claim.",
-    "Full raw state equality is required; dynamic fields can reject captures.",
+    "Four preregistered dynamic state bits are masked; every other raw state bit requires equality.",
     "No independent review.",
     "No trained model, useful-token rate or clean-data claim."
   ]
