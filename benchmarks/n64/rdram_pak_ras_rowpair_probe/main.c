@@ -230,6 +230,15 @@ static uint32_t pak_rp_store_word(uint32_t operation)
     return 0xA5000000u ^ (operation * 0x9E3779B9u);
 }
 
+static uint32_t pak_rp_crc_word_be(uint32_t crc, uint32_t value)
+{
+    const uint8_t bytes[4] = {
+        (uint8_t)(value >> 24), (uint8_t)(value >> 16),
+        (uint8_t)(value >> 8), (uint8_t)value,
+    };
+    return crc_update(crc, bytes, sizeof(bytes));
+}
+
 static void pak_rp_initialize_hot(void)
 {
     volatile uint32_t *hot = (volatile uint32_t *)PAK_RP_KSEG0((uintptr_t)g_pak_rp_hot);
@@ -271,15 +280,15 @@ static uint32_t pak_rp_digest(const pak_rp_case_t *c, bool is_null, bool *ok)
                 : pak_rp_init_word((i & 1u) ? c->aux : c->address);
             uint32_t actual = V32((i & 1u) ? p1 : p0);
             if (actual != expected) *ok = false;
-            crc = crc_word_be(crc, actual);
+            crc = pak_rp_crc_word_be(crc, actual);
         }
     } else {
         uint32_t a = V32(p0), b = V32(p1);
         uint32_t expect_a = pak_rp_store_word(PAK_RP_OPERATIONS - 2u);
         uint32_t expect_b = pak_rp_store_word(PAK_RP_OPERATIONS - 1u);
         if (a != expect_a || b != expect_b) *ok = false;
-        crc = crc_word_be(crc, a);
-        crc = crc_word_be(crc, b);
+        crc = pak_rp_crc_word_be(crc, a);
+        crc = pak_rp_crc_word_be(crc, b);
     }
     return crc;
 }
@@ -370,7 +379,7 @@ static void __attribute__((noreturn)) pak_rp_finish(bool passed, const char *rea
     if (!passed) emit("T64RAS,ERROR,reason=%s,restore_attempted=%u,restore_pass=%u\n",
                       reason, g_pak_rp_restore_attempted ? 1u : 0u,
                       g_pak_rp_restore_proven ? 1u : 0u);
-    debugf("T64RAS,DONE,status=%s,phases=%u,samples=%u,lines=%u,crc32=%08" PRIx32
+    debugf("T64RAS,DONE,status=%s,phases=%u,samples=%" PRIu32 ",lines=%u,crc32=%08" PRIx32
            ",restore_pass=%u\n", passed ? "passed" : "failed", passed ? 3u : 0u,
            g_pak_rp_samples, g_out_lines, g_out_crc,
            g_pak_rp_restore_proven ? 1u : 0u);
