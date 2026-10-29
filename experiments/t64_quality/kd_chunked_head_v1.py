@@ -83,7 +83,8 @@ class _PositionChunkedKDHead(torch.autograd.Function):
         flat_q = q.reshape(flat_y.numel(), -1)
         flat_tail = tail.reshape(-1)
         flat_valid = valid.reshape(-1)
-        labelled = (flat_y != -100).sum().clamp_min(1).to(torch.float32)
+        labelled_count = (flat_y != -100).sum()
+        labelled = labelled_count.clamp_min(1).to(torch.float32)
 
         mixed_parts = []
         ce_parts = []
@@ -117,6 +118,9 @@ class _PositionChunkedKDHead(torch.autograd.Function):
         valid_count = mask_all.sum()
         loss = (mixed_all * label_all.to(torch.float32)).sum() / labelled
         nll = (ce_all * label_all.to(torch.float32)).sum() / labelled
+        nll = torch.where(labelled_count > 0, nll, torch.full_like(nll, float("nan")))
+        if lam == 0.0:
+            loss = torch.where(labelled_count > 0, loss, torch.full_like(loss, float("nan")))
         kd_mean = (kd_all * mask_all).sum() / valid_count.clamp_min(1.0)
         coverage = valid_count / labelled
 
@@ -133,7 +137,6 @@ class _PositionChunkedKDHead(torch.autograd.Function):
     @staticmethod
     def backward(ctx, grad_loss, _grad_nll, _grad_kd_mean, _grad_coverage):
         hidden, y, topi, q, tail, valid, weight_a, weight_b, labelled = ctx.saved_tensors
-        flat_hidden = hidden.reshape(-1, hidden.shape[-1])
         vocab = weight_a.shape[0] if ctx.head_mode == _TIED else weight_b.shape[1]
         grad_logits = None
 
@@ -145,14 +148,15 @@ class _PositionChunkedKDHead(torch.autograd.Function):
             weight_a_req = weight_a.detach().requires_grad_(ctx.needs_input_grad[6])
             weight_b_req = weight_b.detach().requires_grad_(ctx.needs_input_grad[7] and ctx.head_mode == _FACTORIZED)
             with _autocast(ctx.device_type, ctx.autocast_enabled, ctx.autocast_dtype):
-                full_logits = _head(hidden_req.reshape(-1, hidden.shape[-1]),
-                                    weight_a_req, weight_b_req, ctx.head_mode)
-            if full_logits.shape[1] != vocab:
+                full_logits = _head(hidden_req, weight_a_req, weight_b_req, ctx.head_mode)
+            if full_logits.shape[-1] != vocab:
                 raise RuntimeError("recomputed output head vocabulary changed")
             grad_logits = torch.empty_like(full_logits)
+            flat_logits = full_logits.reshape(-1, vocab)
+            flat_grad_logits = grad_logits.reshape(-1, vocab)
             for start in range(0, y.numel(), ctx.chunk_tokens):
                 end = min(start + ctx.chunk_tokens, y.numel())
-                local_logits = full_logits[start:end].detach().requires_grad_(True)
+                local_logits = flat_logits[start:end].detach().requires_grad_(True)
                 with _autocast_disabled(ctx.device_type):
                     ce, kd, m, mixed, lab = _loss_terms(
                         local_logits, y[start:end], topi[start:end], q[start:end],
@@ -164,7 +168,7 @@ class _PositionChunkedKDHead(torch.autograd.Function):
                         local_sum = (mixed * lab.to(torch.float32)).sum()
                     local_loss = local_sum / labelled
                 local_grad = torch.autograd.grad(local_loss, local_logits, grad_outputs=grad_loss)[0]
-                grad_logits[start:end].copy_(local_grad)
+                flat_grad_logits[start:end].copy_(local_grad)
 
             requested = []
             requested_indices = []
