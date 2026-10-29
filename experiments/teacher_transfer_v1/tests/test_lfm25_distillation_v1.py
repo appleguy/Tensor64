@@ -66,3 +66,18 @@ def test_gpu_projector_matches_independent_fp64():
         col.add('0:0',i,i,ids[i],cond[i],float(mass[i]),logits[i].numpy())
     assert col.checked==9 and col.top1_mismatch==0 and col.id_set_mismatch==0
     np.testing.assert_allclose(np.asarray(col.vals).sum(-1)+col.tail,1,atol=1e-6)
+
+
+def test_large_many_to_one_projection_keeps_frozen_tolerance():
+    torch=pytest.importorskip('torch')
+    from lfm25_distillation_cache_v1 import FastProjector
+    from t64_cache_hf import ChunkCollector
+    rng=np.random.default_rng(1996)
+    projection=np.zeros(128000,dtype=np.int64)
+    projection[-2048:]=np.arange(2048)%64
+    logits=torch.tensor(rng.normal(size=(2,128000)).astype(np.float32))
+    pj=FastProjector(projection,64,'cpu');ids,vals,mass=pj.rows(logits)
+    col=ChunkCollector({'verify_stride':1},pj)
+    for i in range(len(logits)):
+        col.add('0:0',i,i,ids[i],vals[i],float(mass[i]),logits[i].numpy())
+    assert col.checked==2 and col.max_value_diff<=4.2e-7

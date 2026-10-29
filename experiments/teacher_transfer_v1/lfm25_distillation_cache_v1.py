@@ -44,14 +44,14 @@ def boundary(pause, *, new_chunk=False):
 
 
 class FastProjector(Projector):
-    """FP32 CUDA projection, independently checked against NumPy FP64 per stride."""
+    """FP64 CUDA projection, top-k without full sort; NumPy FP64 stride check."""
     @torch.no_grad()
     def rows(self, logits, sub=48):
         if logits.shape[-1]!=self.width:raise ValueError('projection width mismatch')
         ids_o=[];vals_o=[];mass_o=[]
         for i in range(0,len(logits),sub):
-            p=torch.softmax(logits[i:i+sub].float(),dim=-1)
-            tgt=torch.zeros((len(p),self.vs),dtype=torch.float32,device=p.device)
+            p=torch.softmax(logits[i:i+sub].double(),dim=-1)
+            tgt=torch.zeros((len(p),self.vs),dtype=torch.float64,device=p.device)
             tgt.index_add_(1,self.dest,p[:,self.keep]);mass=tgt.sum(-1)
             vals,ids=torch.topk(tgt,32,dim=-1,sorted=True)
             ids_o.append(ids.cpu());vals_o.append((vals/mass[:,None]).cpu());mass_o.append(mass.cpu())
@@ -174,7 +174,7 @@ def main():
               projection_sha256=sha256_file(projection),projection_policy=spec['projection_policy'],
               weights_receipt_sha256=sha256_file(a.weights_receipt),source_bundle_sha256=sha256_file(a.source_bundle),
               admission_sha256=a.admission_sha256,engine=dict(torch=torch.__version__,transformers=transformers.__version__,
-              model=weights['model'],revision=weights['revision'],dtype='BF16 body + FP32 head',projection='FP32 CUDA with NumPy FP64 stride check',gpu_uuid=visible))
+              model=weights['model'],revision=weights['revision'],dtype='BF16 body + FP32 head',projection='FP64 CUDA softmax/scatter with NumPy FP64 stride check',gpu_uuid=visible))
     atomic_json(a.out/'TEACHER.json',dict(weights_sha256=weights['files'][0]['sha256'],
         tokenizer_sha256=plan['teacher_tokenizer_sha256'],student_tokenizer_sha256=plan['student_tokenizer_sha256'],
         projection_sha256=pins['projection_sha256'],projection_policy=pins['projection_policy'],engine=pins['engine']))
