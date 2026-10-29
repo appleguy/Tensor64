@@ -1,0 +1,92 @@
+{
+  "label": "HOST arithmetic verification only",
+  "rows": 21,
+  "original_ledger_reproduced": true,
+  "reserve_limit": 7340032,
+  "ctx256_rows": [
+    {
+      "arm": "Arch A",
+      "context": 256,
+      "temporal_state_bytes": 696320,
+      "partial_resident_bytes": 5666432,
+      "optimistic_proxy_peak_bytes": 7966616,
+      "planned_proxy_peak_bytes": 7966616,
+      "reserve_gate_margin_bytes": -626584,
+      "streamed_weight_bytes_per_token": 14795024,
+      "q6_matrix_proxy_seconds": 0.905845248,
+      "fast_pi_only_margin_seconds": 0.03972127440904427
+    },
+    {
+      "arm": "e1: replace 1/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 850048,
+      "partial_resident_bytes": 6138448,
+      "optimistic_proxy_peak_bytes": 8120344,
+      "planned_proxy_peak_bytes": 8438632,
+      "reserve_gate_margin_bytes": -1098600,
+      "streamed_weight_bytes_per_token": 15007216,
+      "q6_matrix_proxy_seconds": 0.923142528,
+      "fast_pi_only_margin_seconds": 0.028817266187050383
+    },
+    {
+      "arm": "e1: replace 2/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 1003776,
+      "partial_resident_bytes": 6292176,
+      "optimistic_proxy_peak_bytes": 8274072,
+      "planned_proxy_peak_bytes": 8592360,
+      "reserve_gate_margin_bytes": -1252328,
+      "streamed_weight_bytes_per_token": 15219408,
+      "q6_matrix_proxy_seconds": 0.9404398079999999,
+      "fast_pi_only_margin_seconds": 0.017913257965056606
+    },
+    {
+      "arm": "e1: replace 4/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 1311232,
+      "partial_resident_bytes": 6599632,
+      "optimistic_proxy_peak_bytes": 8581528,
+      "planned_proxy_peak_bytes": 8899816,
+      "reserve_gate_margin_bytes": -1559784,
+      "streamed_weight_bytes_per_token": 15643792,
+      "q6_matrix_proxy_seconds": 0.975034368,
+      "fast_pi_only_margin_seconds": -0.0038947584789310596
+    },
+    {
+      "arm": "e2: replace 1/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 1136896,
+      "partial_resident_bytes": 7632928,
+      "optimistic_proxy_peak_bytes": 8407192,
+      "planned_proxy_peak_bytes": 9933112,
+      "reserve_gate_margin_bytes": -2593080,
+      "streamed_weight_bytes_per_token": 15812304,
+      "q6_matrix_proxy_seconds": 0.974502144,
+      "fast_pi_only_margin_seconds": -0.01255416238437812
+    },
+    {
+      "arm": "e2: replace 2/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 1577472,
+      "partial_resident_bytes": 8073504,
+      "optimistic_proxy_peak_bytes": 8847768,
+      "planned_proxy_peak_bytes": 10373688,
+      "reserve_gate_margin_bytes": -3033656,
+      "streamed_weight_bytes_per_token": 16829584,
+      "q6_matrix_proxy_seconds": 1.04315904,
+      "fast_pi_only_margin_seconds": -0.06482959917780062
+    },
+    {
+      "arm": "e2: replace 4/5 two-block groups",
+      "context": 256,
+      "temporal_state_bytes": 2458624,
+      "partial_resident_bytes": 8954656,
+      "optimistic_proxy_peak_bytes": 9728920,
+      "planned_proxy_peak_bytes": 11254840,
+      "reserve_gate_margin_bytes": -3914808,
+      "streamed_weight_bytes_per_token": 18864144,
+      "q6_matrix_proxy_seconds": 1.180472832,
+      "fast_pi_only_margin_seconds": -0.1693804727646454
+    }
+  ]
+}
