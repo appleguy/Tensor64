@@ -69,9 +69,9 @@ def worker(a):
         raise RuntimeError("CUDA comparison requires one explicitly admitted Tensor64 4090 UUID")
     import torch
     torch.set_num_threads(a.threads)
-    if a.device.startswith("cuda"):
-        # Added after the preserved v3 smoke exceeded the multi-step envelope.
-        # Bound future diagnostic allocations before constructing the model.
+    if a.device.startswith("cuda") and a.max_gpu_memory_mib is not None:
+        # Optional caller-selected diagnostic limit; there is no recipe VRAM cap.
+        # Lead memory direction supersedes the former 21504 MiB default.
         total = torch.cuda.get_device_properties(0).total_memory
         torch.cuda.set_per_process_memory_fraction(min(1.0, a.max_gpu_memory_mib * (1 << 20) / total), 0)
     spec = importlib.util.spec_from_file_location("sco140_exported_" + a.worker, a.out / (a.worker + "_trainer.py"))
@@ -185,7 +185,8 @@ def main():
     p.add_argument("--device", default="cpu")
     p.add_argument("--updates", type=int, default=3)
     p.add_argument("--threads", type=int, default=4)
-    p.add_argument("--max-gpu-memory-mib", type=int, default=21504)
+    p.add_argument("--max-gpu-memory-mib", type=int, default=None,
+                   help="Optional caller-selected allocator limit; unset by default")
     p.add_argument("--compile-override", choices=["off"], help="Explicit common eager diagnostic; does not validate the frozen compiled runtime")
     p.add_argument("--worker", choices=list(PINS))
     p.add_argument("--prepared", action="store_true", help="Use previously git-exported, hash-verified trainer files")
@@ -193,8 +194,8 @@ def main():
     a = p.parse_args()
     if not 1 <= a.updates < 305:
         p.error("prefix must end before the frozen QAT onset")
-    if not 1 <= a.max_gpu_memory_mib <= 21504:
-        p.error("GPU diagnostic memory cap must be in 1..21504 MiB")
+    if a.max_gpu_memory_mib is not None and a.max_gpu_memory_mib <= 0:
+        p.error("GPU diagnostic memory cap must be positive when explicitly supplied")
     if dt.datetime.now(dt.timezone.utc) >= dt.datetime(2026, 10, 29, 18, tzinfo=dt.timezone.utc):
         raise RuntimeError("Owner initiation cutoff reached")
     if a.worker:
@@ -223,8 +224,9 @@ def main():
     for name in PINS:
         cmd = [sys.executable, str(Path(__file__).resolve()), "--worker", name,
                "--repo", str(a.repo), "--data", str(a.data), "--out", str(a.out),
-               "--mode", a.mode, "--device", a.device, "--updates", str(a.updates), "--threads", str(a.threads),
-               "--max-gpu-memory-mib", str(a.max_gpu_memory_mib)]
+               "--mode", a.mode, "--device", a.device, "--updates", str(a.updates), "--threads", str(a.threads)]
+        if a.max_gpu_memory_mib is not None:
+            cmd.extend(["--max-gpu-memory-mib", str(a.max_gpu_memory_mib)])
         if a.compile_override is not None:
             cmd.extend(["--compile-override", a.compile_override])
         with (a.out / (name + ".log")).open("w") as log:

@@ -179,3 +179,33 @@ All prior UNCLEAN residuals remain, including 178 train/4 validation crosswalk g
 incomplete semantic/source-family/MinHash/SFT scans and historical Stage B flags.
 No lockbox was trained on or scored. These are training-loss checks, not model
 quality, independent review, packed arithmetic, EMU/SIM/PHYS or N64-fit evidence.
+
+
+## 2026-10-29 memory-direction and runtime handoff addendum
+
+HOST / ANALYTIC / UNCLEAN. The Lead decision on SCO-167, comment
+`d720c1f3-a69a-4dc7-8a45-29387ad3a254`, supersedes the historical
+21,504 MiB diagnostic envelope; it is not a frozen recipe cap. The source
+comparison runner now has no default allocator limit. An explicitly supplied
+`--max-gpu-memory-mib` remains an optional diagnostic setting. Historical
+receipts, executed-run hashes and the failed strict CUDA comparison remain
+unchanged; this correction does not rerun or reinterpret them.
+
+SCO-167 owns the quantization-aware-training (QAT) memory smoke and common
+geometry choice. Both production arms remain eager. B32/S256/accum16 is the
+first choice under the Lead's reserved-memory rule. If that smoke selects
+B16/S256/accum32, both arms must use it with immutable replay reblocking and
+sparse-target coordinate remapping, fresh hashes and a same-window-per-update
+proof; changing flags alone fails the pinned sampler/cache shape checks.
+The fallback mapping is `new_micro=2*old_micro+old_b//16`,
+`new_b=old_b%16`, with token position unchanged. This preserves 131,072
+positions per update, but does not establish bitwise floating-point equivalence.
+
+Qualified teacher targets are available per SCO-139's qualification receipt
+SHA-256 `18f3a8d7d5fe4e3d6d6030469303a188b007d3727a43d062e2b76c9a760ec409`.
+SCO-165 owns final all-available qualified snapshot freezing, any selected
+fallback target remap, fresh resource admission, canonical free-4090 lease,
+launch and first checkpoint. CE-first ordering and no GPU0 time-sharing remain.
+No source-worker GPU job, QAT fit, student quality or physical-console result
+is established by this addendum. All prior UNCLEAN residuals and lockbox
+exclusion remain; the frozen recipe and trainer bytes are unchanged.
