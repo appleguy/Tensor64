@@ -1,0 +1,148 @@
+{
+  "buffering_policy_verdict": "REJECT_FULL_SNAPSHOT_POLICY_FOR_STRICT_TIER",
+  "candidate_proven_spare_live_memory_bytes": null,
+  "claim_class": "ANALYTIC_UNCLEAN",
+  "config_sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+  "exclusions": [
+    "last/candidate logits, early/final hidden, route/gate tensors, Engram history and IDs",
+    "cache ownership tags, allocator headers, alignment, Python overhead",
+    "model weights, scratch, code, stack, framebuffer, tokenizer",
+    "a real draft geometry and its deployment numerical ABI"
+  ],
+  "fit_verdict": "NO_PROVEN_FIT; scenario lower bound is already over budget",
+  "kv_owners": 10,
+  "ledger_sha256": "a8f6e9448ae47a6faee26eb7fb05777b3a3c2c638fafe94d2afb8c93d2c72f30",
+  "limits": [
+    "INT8 + per-head FP32 scales is borrowed only as an explicit legacy-simulator hypothesis, not an N1-certified full-student cache ABI",
+    "overlay/undo figures are KV-only arithmetic, not tested alternative transaction policies",
+    "no positive spare memory is proven; do not interpret a smaller journal as a fit",
+    "snapshot-policy extra FP32 ring payload alone exceeds the entire strict budget",
+    "no HOST seconds are N64 timing"
+  ],
+  "rows": [
+    {
+      "M": 1,
+      "both_lanes_candidate_KV_delta_bytes": 20480,
+      "both_lanes_snapshot_ring_bytes": 5242880,
+      "one_lane_append_overlay_KV_only_bytes": 10240,
+      "one_lane_inplace_undo_KV_only_bytes": 10240,
+      "one_lane_ring_256_bytes": 2621440,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 15769600,
+      "representation": "FP32_HOST"
+    },
+    {
+      "M": 1,
+      "both_lanes_candidate_KV_delta_bytes": 10240,
+      "both_lanes_snapshot_ring_bytes": 2621440,
+      "one_lane_append_overlay_KV_only_bytes": 5120,
+      "one_lane_inplace_undo_KV_only_bytes": 5120,
+      "one_lane_ring_256_bytes": 1310720,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 7884800,
+      "representation": "FP16_HYPOTHESIS"
+    },
+    {
+      "M": 1,
+      "both_lanes_candidate_KV_delta_bytes": 5440,
+      "both_lanes_snapshot_ring_bytes": 1392640,
+      "one_lane_append_overlay_KV_only_bytes": 2720,
+      "one_lane_inplace_undo_KV_only_bytes": 2720,
+      "one_lane_ring_256_bytes": 696320,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 4188800,
+      "representation": "INT8_PLUS_FP32_HEAD_SCALE_HYPOTHESIS"
+    },
+    {
+      "M": 2,
+      "both_lanes_candidate_KV_delta_bytes": 40960,
+      "both_lanes_snapshot_ring_bytes": 5242880,
+      "one_lane_append_overlay_KV_only_bytes": 20480,
+      "one_lane_inplace_undo_KV_only_bytes": 20480,
+      "one_lane_ring_256_bytes": 2621440,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 15790080,
+      "representation": "FP32_HOST"
+    },
+    {
+      "M": 2,
+      "both_lanes_candidate_KV_delta_bytes": 20480,
+      "both_lanes_snapshot_ring_bytes": 2621440,
+      "one_lane_append_overlay_KV_only_bytes": 10240,
+      "one_lane_inplace_undo_KV_only_bytes": 10240,
+      "one_lane_ring_256_bytes": 1310720,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 7895040,
+      "representation": "FP16_HYPOTHESIS"
+    },
+    {
+      "M": 2,
+      "both_lanes_candidate_KV_delta_bytes": 10880,
+      "both_lanes_snapshot_ring_bytes": 1392640,
+      "one_lane_append_overlay_KV_only_bytes": 5440,
+      "one_lane_inplace_undo_KV_only_bytes": 5440,
+      "one_lane_ring_256_bytes": 696320,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 4194240,
+      "representation": "INT8_PLUS_FP32_HEAD_SCALE_HYPOTHESIS"
+    },
+    {
+      "M": 4,
+      "both_lanes_candidate_KV_delta_bytes": 81920,
+      "both_lanes_snapshot_ring_bytes": 5242880,
+      "one_lane_append_overlay_KV_only_bytes": 40960,
+      "one_lane_inplace_undo_KV_only_bytes": 40960,
+      "one_lane_ring_256_bytes": 2621440,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 15831040,
+      "representation": "FP32_HOST"
+    },
+    {
+      "M": 4,
+      "both_lanes_candidate_KV_delta_bytes": 40960,
+      "both_lanes_snapshot_ring_bytes": 2621440,
+      "one_lane_append_overlay_KV_only_bytes": 20480,
+      "one_lane_inplace_undo_KV_only_bytes": 20480,
+      "one_lane_ring_256_bytes": 1310720,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 7915520,
+      "representation": "FP16_HYPOTHESIS"
+    },
+    {
+      "M": 4,
+      "both_lanes_candidate_KV_delta_bytes": 21760,
+      "both_lanes_snapshot_ring_bytes": 1392640,
+      "one_lane_append_overlay_KV_only_bytes": 10880,
+      "one_lane_inplace_undo_KV_only_bytes": 10880,
+      "one_lane_ring_256_bytes": 696320,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 4205120,
+      "representation": "INT8_PLUS_FP32_HEAD_SCALE_HYPOTHESIS"
+    },
+    {
+      "M": 8,
+      "both_lanes_candidate_KV_delta_bytes": 163840,
+      "both_lanes_snapshot_ring_bytes": 5242880,
+      "one_lane_append_overlay_KV_only_bytes": 81920,
+      "one_lane_inplace_undo_KV_only_bytes": 81920,
+      "one_lane_ring_256_bytes": 2621440,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 15912960,
+      "representation": "FP32_HOST"
+    },
+    {
+      "M": 8,
+      "both_lanes_candidate_KV_delta_bytes": 81920,
+      "both_lanes_snapshot_ring_bytes": 2621440,
+      "one_lane_append_overlay_KV_only_bytes": 40960,
+      "one_lane_inplace_undo_KV_only_bytes": 40960,
+      "one_lane_ring_256_bytes": 1310720,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 7956480,
+      "representation": "FP16_HYPOTHESIS"
+    },
+    {
+      "M": 8,
+      "both_lanes_candidate_KV_delta_bytes": 43520,
+      "both_lanes_snapshot_ring_bytes": 1392640,
+      "one_lane_append_overlay_KV_only_bytes": 21760,
+      "one_lane_inplace_undo_KV_only_bytes": 21760,
+      "one_lane_ring_256_bytes": 696320,
+      "repair_peak_extra_ring_and_candidate_KV_only_bytes": 4226880,
+      "representation": "INT8_PLUS_FP32_HEAD_SCALE_HYPOTHESIS"
+    }
+  ],
+  "scenario_margin_before_unresolved_bytes": -369136,
+  "strict_budget_bytes": 7597480,
+  "supplied_256_context_scenario_known_lower_bound_bytes": 7966616,
+  "values_per_position": 2560
+}

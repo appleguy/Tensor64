@@ -1,0 +1,1428 @@
+{
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "full_prefix_state_checks": [
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": true,
+          "max_abs_error": 0.0
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 1,
+      "profile": "arch_a_graph",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 3.3527612686157227e-08
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.60770320892334e-08
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.2351741790771484e-08
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 3.3527612686157227e-08
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 9.313225746154785e-10
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-09
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 7,
+      "profile": "arch_a_graph",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-07
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.009374141693115e-08
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-07
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 2.7939677238464355e-09
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 248,
+      "profile": "arch_a_graph",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-07
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.009374141693115e-08
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-07
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 255,
+      "profile": "arch_a_graph",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-07
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.009374141693115e-08
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-07
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 256,
+      "profile": "arch_a_graph",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.2351741790771484e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-08
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 3.725290298461914e-08
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.2351741790771484e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.3969838619232178e-09
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 7,
+      "profile": "unshared_per_step",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-07
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.195638656616211e-08
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 255,
+      "profile": "unshared_per_step",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-07
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 4.470348358154297e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.195638656616211e-08
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 3.5762786865234375e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 9.313225746154785e-10
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 256,
+      "profile": "unshared_per_step",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.9802322387695312e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 7,
+      "profile": "current",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 255,
+      "profile": "current",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 5.960464477539063e-08
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "g0/r1/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-07
+        },
+        {
+          "component": "g0/r1/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 8.940696716308594e-08
+        },
+        {
+          "component": "g0/r1/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 7.450580596923828e-08
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 2.384185791015625e-07
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 1.862645149230957e-09
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 256,
+      "profile": "current",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.0728836059570312e-06
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.3113021850585938e-06
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.0132789611816406e-06
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.2516975402832031e-06
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-06
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.3113021850585938e-06
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.0728836059570312e-06
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.1324882507324219e-06
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.043081283569336e-06
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.3113021850585938e-06
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-06
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.3113021850585938e-06
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.2218952178955078e-06
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.8775463104248047e-06
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.4901161193847656e-06
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.2516975402832031e-06
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 4.172325134277344e-07
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 7,
+      "profile": "arch_width",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.0265579223632812e-06
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.9669532775878906e-06
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.0265579223632812e-06
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.2649765014648438e-06
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.8775463104248047e-06
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 2.682209014892578e-07
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.1920928955078125e-06
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 255,
+      "profile": "arch_width",
+      "rtol": 2e-05
+    },
+    {
+      "atol": 2e-05,
+      "components": [
+        {
+          "component": "g0/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "g0/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.0265579223632812e-06
+        },
+        {
+          "component": "g0/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g0/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g1/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.9669532775878906e-06
+        },
+        {
+          "component": "g1/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g1/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "g1/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g2/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g2/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 2.0265579223632812e-06
+        },
+        {
+          "component": "g2/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.7285346984863281e-06
+        },
+        {
+          "component": "g2/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 2.2649765014648438e-06
+        },
+        {
+          "component": "g3/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g3/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.430511474609375e-06
+        },
+        {
+          "component": "g3/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        },
+        {
+          "component": "g3/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.9073486328125e-06
+        },
+        {
+          "component": "g4/r0/l0/K",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "g4/r0/l0/V",
+          "exact_bits": false,
+          "max_abs_error": 1.8775463104248047e-06
+        },
+        {
+          "component": "g4/r0/l1/K",
+          "exact_bits": false,
+          "max_abs_error": 1.7881393432617188e-06
+        },
+        {
+          "component": "g4/r0/l1/V",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "final_hidden",
+          "exact_bits": false,
+          "max_abs_error": 1.6689300537109375e-06
+        },
+        {
+          "component": "last_logits",
+          "exact_bits": false,
+          "max_abs_error": 2.682209014892578e-07
+        },
+        {
+          "component": "early_carry",
+          "exact_bits": false,
+          "max_abs_error": 1.5497207641601562e-06
+        }
+      ],
+      "exact_greedy": true,
+      "positions": 256,
+      "profile": "arch_width",
+      "rtol": 2e-05
+    }
+  ],
+  "note": "Nonexact canonical-shape diagnostic; transaction comparisons remain byte exact.",
+  "status": "PASS"
+}

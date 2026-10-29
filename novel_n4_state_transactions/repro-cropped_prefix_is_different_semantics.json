@@ -1,0 +1,8 @@
+{
+  "fault": "cropped_prefix_is_different_semantics",
+  "outcome": "NOT_A_REFERENCE",
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "kept_absolute_position": 257,
+  "cropped_rebased_position": 256,
+  "max_logit_abs_error": 3.6293640732765198e-06
+}

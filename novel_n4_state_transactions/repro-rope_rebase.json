@@ -1,0 +1,39 @@
+{
+  "bad_state_sha256": "86e5884a1dd0d9aea8c02ed8adda31e8d5bc72b8cebebad9b13b04decf75517d",
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "correct_state_sha256": "2a4c4141bb21b163cd73d4b99f80366f7701b578189fbe16a3e6e14cf1ce487c",
+  "differing_components": [
+    "early",
+    "final",
+    "logits",
+    "g0/r0/l0/K",
+    "g0/r0/l1/K",
+    "g0/r0/l1/V",
+    "g1/r0/l0/K",
+    "g1/r0/l0/V",
+    "g1/r0/l1/K",
+    "g1/r0/l1/V",
+    "g2/r0/l0/K",
+    "g2/r0/l0/V",
+    "g2/r0/l1/K",
+    "g2/r0/l1/V",
+    "g3/r0/l0/K",
+    "g3/r0/l0/V",
+    "g3/r0/l1/K",
+    "g3/r0/l1/V",
+    "g4/r0/l0/K",
+    "g4/r0/l0/V",
+    "g4/r0/l1/K",
+    "g4/r0/l1/V"
+  ],
+  "fault": "rope_rebase",
+  "ids": [
+    50
+  ],
+  "next_logits_match": false,
+  "next_max_logit_abs_error": 5.541369318962097e-08,
+  "outcome": "REJECT_MUTANT",
+  "prefix_formula": "(17*i*i + 29*i + 11) % (vocab_size-1)",
+  "prefix_length": 256,
+  "profile": "arch_a_graph"
+}

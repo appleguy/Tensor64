@@ -1,0 +1,7 @@
+{"event": "start", "profile": "arch_a_graph"}
+{"event": "pass", "profile": "arch_a_graph", "cases": 337, "candidate_comparisons": 2698, "peak": {"snapshot_bytes": 657892, "delta_bytes": 35840, "transaction_bytes": 2014028, "logical_tensor_copies": 1000, "logical_bytes_copied": 2040160}}
+{"event": "start", "profile": "unshared_per_step"}
+{"event": "pass", "profile": "unshared_per_step", "cases": 96, "candidate_comparisons": 1000, "peak": {"snapshot_bytes": 395048, "delta_bytes": 25088, "transaction_bytes": 1213400, "logical_tensor_copies": 680, "logical_bytes_copied": 1232480}}
+{"event": "start", "profile": "current"}
+{"event": "pass", "profile": "current", "cases": 96, "candidate_comparisons": 1000, "peak": {"snapshot_bytes": 263608, "delta_bytes": 18432, "transaction_bytes": 811592, "logical_tensor_copies": 520, "logical_bytes_copied": 826720}}
+{"status": "PASS", "output": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n4_state_transactions/results.json", "cases": 529, "sha256": "c35cd3ba81f3806288345f8284fb421e4c76d5f11386627fad7f0801e11f27c4"}
