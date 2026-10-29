@@ -6,9 +6,12 @@ SC64 lock, upload, GPU, training, teacher scoring or emulator session was run.
 There is no independent review. No speed, model quality, useful-token rate or
 clean-data claim is made.
 
-Source is solely in `benchmarks/n64/q6_integrated_probe/` in the canonical
-`/Volumes/NVM/AI_Coding_Projects/Tensor64` checkout. Other lanes' dirty source
-and sessions were preserved. Work was committed on main; nothing was pushed.
+Probe-specific source is in `benchmarks/n64/q6_integrated_probe/` in the
+canonical `/Volumes/NVM/AI_Coding_Projects/Tensor64` checkout. It references
+shared stack-entry, crash-recovery and SC64 auxiliary helpers by hash in
+`upstream_pins.json`; those inputs are included in the downloadable bundle. Other
+lanes' dirty source and sessions were preserved. Work was committed on main;
+nothing was pushed.
 
 ## Identity and commits
 
