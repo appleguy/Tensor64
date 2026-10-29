@@ -1,5 +1,7 @@
 # Lightning 16K CE-control freeze packet (historical planning draft)
 
+> **Status update (2026-10-29):** The owner accepted residual leakage risk and lifted the operational hold at 06:06Z (SCO-109 interaction `781850e2`). Leakage certification was not performed. Keep all results `UNCLEAN / owner-accepted residual risk`; the HOLD wording and certification checklist below preserve the earlier review state and do not reinstate an operational hold.
+
 Current selection and readiness state is in
 lightning16k_ce_control_owner_selection_v1.md. That packet supersedes this
 draft's stale tokenizer pin, leakage-hold wording, and before-freeze checklist.

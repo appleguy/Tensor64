@@ -11,6 +11,8 @@ self_check: Read the reviewer's RESULT.md and the receipt; counts and sidecar
   SHA agree line for line. Proof covers the rerun only, not clearance.
 ---
 
+> **Status supersession (2026-10-29):** The hold wording below records the earlier 2026-10-27 review. The owner lifted the operational leakage hold at 06:06Z (SCO-109 interaction `781850e2`) under owner-accepted residual risk. Residual overlap findings remain unresolved; keep results UNCLEAN and held-out/locked items excluded from training.
+
 # Slice 04, proof 1: disjointness receipt and independent rerun
 
 Receipt: `docs/research_notes/t64-training/lightning16k_disjointness_receipt_v1.md` (commit 950ec856), author t64-training.

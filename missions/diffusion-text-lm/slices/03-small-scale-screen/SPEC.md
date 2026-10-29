@@ -38,7 +38,7 @@ At student scale, on our data, does block diffusion hold autoregressive quality 
 
 ## Source
 
-Slice 01's findings note and slice 02's table; the Stage A panel and tokenizer from the Lightning slices (read-only); the training mix under the existing leakage and disjointness rules (the leakage hold on the teacher comparison stays open and is not touched here). Territory: new files under `docs/research_notes/diffusion/`, new experiment code under `experiments/diffusion_lm/`, this slice's `proof/`. GPU time only through a lease window agreed by t64-lead, wrx-lead and t64-training (the two 4090s are in use for the Lightning quantization frontier); no rented compute or other spend without the owner's typed go with a cap; no console.
+Slice 01's findings note and slice 02's table; the Stage A panel and tokenizer from the Lightning slices (read-only); the training mix under the existing leakage and disjointness rules (the teacher-comparison findings remain `UNCLEAN / owner-accepted residual risk`; they are not an operational hold and this slice does not change them). Territory: new files under `docs/research_notes/diffusion/`, new experiment code under `experiments/diffusion_lm/`, this slice's `proof/`. GPU time only through a lease window agreed by t64-lead, wrx-lead and t64-training (the two 4090s are in use for the Lightning quantization frontier); no rented compute or other spend without the owner's typed go with a cap; no console.
 
 ## Findings
 
