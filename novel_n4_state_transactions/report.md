@@ -196,3 +196,69 @@ packed ABI. Rerun the identical 618-case set and all five falsifiers, then charg
 the resulting peak live bytes against a complete, candidate-pinned memory ledger.
 Until both exactness and spare-memory checks pass, do not promote that buffering
 policy. Physical execution remains outside SCO-176.
+
+
+## Manual skill-loading follow-up and wiki handoff (2026-10-29)
+
+Applied the manual-loading instruction from [SCO-172](/SCO/issues/SCO-172).
+Read `/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md` and the following nine
+`SKILL.md` files in full, by their absolute paths, in this continuation. All paths
+were readable. `manual-skill-receipt.json` records their SHA-256 hashes, the map
+hash, corpus revision, verification result, skip reasons and remaining limits.
+This receipt shows manual reference access; it is not an automatic skill-discovery
+or launcher receipt. The map now has **56** packages, including the physical-console
+reference, and manual loading remains in force until the complete launch proof
+required by [SCO-162](/SCO/issues/SCO-162) is posted.
+
+| Manually loaded skill | Absolute path | Use in this follow-up |
+|---|---|---|
+| `n64-corpus-navigation` | `/Volumes/NVM/n64-research/skills/n64-corpus-navigation/SKILL.md` | Corpus entry points and evidence classes |
+| `n64-platform-overview` | `/Volumes/NVM/n64-research/skills/n64-platform-overview/SKILL.md` | Memory-domain orientation |
+| `n64-reference-research` | `/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-reference-research-009e046a73f5/SKILL.md` | Local corpus provenance |
+| `n64-reference` | `/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/n64-reference/SKILL.md` | Reference routing; current workspace instructions override legacy workflow |
+| `n64-corpus-retrieval` | `/Volumes/NVM/n64-research/skills/n64-corpus-retrieval/SKILL.md` | Manifest metadata; no retrieval service or private store used |
+| `tensor64-codesign` | `/Volumes/NVM/n64-research/skills/tensor64-codesign/SKILL.md` | Separate HOST correctness and ANALYTIC memory from physical/quality claims |
+| `t64-ml-research` | `/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-t64-ml-research-b38081c0f3cd/SKILL.md` | Read for routing only; no new paper, training or literature work |
+| `n64-rdram-floorplan-codesign` | `/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-rdram-floorplan-codesign-9bfe584f0031/SKILL.md` | Capacity versus strict-policy budget; payload does not establish whole-model fit |
+| `tensor64-branch-workflow` | `/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/tensor64-branch-workflow/SKILL.md` | Read before commit; current workspace-only ownership supersedes historical agent/qwen topology |
+
+Corpus entry points checked: `AGENTS.md`, `README.md`,
+`n64-reference/RESEARCH_MAP.md`, relevant index/coverage/open-question and
+Tensor64-findings entries, selected `SOURCES.json` metadata, the evidence contract
+and Tensor64 ramp-up. Corpus revision is pinned in the receipt; corpus files were
+not changed. Current Paperclip assignment and workspace rules govern ownership.
+Historical branch, startup, approval and queue procedures in reference skills
+do not replace them.
+
+Intentionally skipped console, hardware-in-the-loop, SummerCart64, physical
+measurement, ROM/emulator, device DMA/cache/RSP/PI/RI, training and unrelated
+graphics/audio/accessory workflows: this continuation checks a completed HOST
+report and does not plan, route, execute or review physical-console work. The
+Falcon exact-output skill is also outside this decoder task. The machine-learning
+library skill was read for routing only; no new paper or training research was
+needed. No extra authority is inferred from any skill.
+
+The read-only delivery verifier passed again: all 29 previously delivered file
+hashes matched, pinned model inputs were unchanged, and the saved evidence still
+verifies 618 case records, 5,566 candidate-prefix comparisons, 44 canonical
+output/route checks, 259 canonical state components, five detected broken-state
+variants and zero unexpected mismatches. The decoder fixtures were not rerun.
+The implementation, numerical contract, UNCLEAN residuals, snapshot-policy
+rejection and exact next step above are unchanged.
+
+Plain-language summary for the Wiki Maintainer: N4 checks whether speculative
+decoding (trying several proposed tokens at once) can discard rejected tokens
+and keep exactly the same model memory and next prediction as processing one
+token at a time. The synthetic CPU proof passes its saved cases, including
+rollover of the 256-token context window. Its 32-bit floating-point snapshot
+method needs 17,596,520 extra bytes, so that buffering method is rejected against
+the strict 7,597,480-byte policy budget. This does not establish generation
+quality, deployment arithmetic, whole-model memory fit or console speed.
+
+File under `/Volumes/NVM/Paperclip/knowledge/wiki/projects/tensor64/` through
+the Wiki Maintainer. Evidence pointers: [this task report](/SCO/issues/SCO-176#document-report),
+proof commit `c4731554c7dc3303622678acb1e70fa5acc0d1ea`,
+`ABI.md`, `results.json`, `arch-width-results.json`, `verification.json`,
+`memory-analysis.json`, the `repro-*.json` controls and `manual-skill-receipt.json`
+in `novel_n4_state_transactions/`. No direct wiki edit or corpus contribution is
+needed for this documentation-only follow-up.
