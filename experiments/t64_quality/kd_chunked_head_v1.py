@@ -117,10 +117,11 @@ class _PositionChunkedKDHead(torch.autograd.Function):
         label_all = torch.cat(label_parts)
         valid_count = mask_all.sum()
         loss = (mixed_all * label_all.to(torch.float32)).sum() / labelled
-        nll = (ce_all * label_all.to(torch.float32)).sum() / labelled
-        nll = torch.where(labelled_count > 0, nll, torch.full_like(nll, float("nan")))
         if lam == 0.0:
-            loss = torch.where(labelled_count > 0, loss, torch.full_like(loss, float("nan")))
+            loss = F.nll_loss(-ce_all.unsqueeze(-1), torch.where(label_all, torch.zeros_like(flat_y), flat_y),
+                              ignore_index=-100, reduction="mean")
+        nll = F.nll_loss(-ce_all.unsqueeze(-1), torch.where(label_all, torch.zeros_like(flat_y), flat_y),
+                         ignore_index=-100, reduction="mean")
         kd_mean = (kd_all * mask_all).sum() / valid_count.clamp_min(1.0)
         coverage = valid_count / labelled
 
