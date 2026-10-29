@@ -258,6 +258,13 @@ class CapturedPakV9Tests(unittest.TestCase):
         self.assertNotEqual(panel, -1)
         self.assertLess(assign, panel)
         self.assertIn("pi_reference_mismatch", source)
+        # Second boot (22:23Z, ROM 471e1201) hung after the ADDR record: main.c's pi_dma_crc() rewrites the PI
+        # domain-1 registers in a read-only build and restores them from g_dom1_boot, which only main.c's
+        # main() captures. The ladder has its own main(), so they were restored to zero.
+        self.assertNotIn("pi_dma_crc(", source)
+        self.assertNotIn("g_dom1_boot", source)
+        for register in ("PI_LAT_REG", "PI_PWD_REG", "PI_PGS_REG", "PI_RLS_REG"):
+            self.assertNotIn(register, source)
 
 
 if __name__ == "__main__":

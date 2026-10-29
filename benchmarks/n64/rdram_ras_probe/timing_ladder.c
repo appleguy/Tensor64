@@ -273,6 +273,26 @@ static bool ladder_check_all(const char *stage, uint32_t seed)
     return true;
 }
 
+/* One 64 KiB PI DMA at the current (boot) PI timing; never touches the PI domain registers. */
+static bool ladder_pi_ref_crc(uint32_t dest, uint32_t *crc_out)
+{
+    uintptr_t dc = KSEG0(dest);
+    memset((void *)dc, 0, PI_BYTES);
+    data_cache_hit_writeback_invalidate((void *)dc, PI_BYTES);
+    if (!pi_wait_idle(COUNT_HZ))
+        return false;
+    PI_STATUS_REG = 2u;
+    PI_DRAM_REG = dest;
+    PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
+    PI_WR_LEN_REG = PI_BYTES - 1u;
+    bool ok = pi_wait_idle(COUNT_HZ);
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    *crc_out = crc_update(0, (const uint8_t *)dc, PI_BYTES);
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    g_pi_status_last = PI_STATUS_REG;
+    return ok && !(g_pi_status_last & PI_ERROR_MASK);
+}
+
 static bool ladder_timing_panel(const char *condition, uint32_t base)
 {
     uint32_t samples[LM_COUNT][REPS_FULL] = {{0}};
@@ -553,10 +573,12 @@ static int run_ri_refresh_probe(void)
         ladder_fail("pi_asset_missing");
     g_pi_src = asset + ((0x10000u - (asset & 0xFFFFu)) & 0xFFFFu);
     /* pi_dma_timed()/pi_sp_timed() compare against g_pi_ref_crc; without this it stays 0 and the
-     * first boot control panel fails. Same reference as main.c: both chips must agree, at boot timing. */
+     * first boot control panel fails. Both chips must agree. Do NOT use the CRC helper from main.c here: in a
+     * read-only build it rewrites the PI domain-1 timing and restores it from a boot snapshot that only
+     * main.c's own entry point captures (zeros here), and the next USB record then hangs the guest. */
     uint32_t pi_ref_c2 = 0, pi_ref_c4 = 0;
-    if (!pi_dma_crc(2u * MIB + 0x0E0000u, &pi_ref_c2) || !pi_dma_crc(4u * MIB + 0x0E0000u, &pi_ref_c4) ||
-        pi_ref_c2 != pi_ref_c4)
+    if (!ladder_pi_ref_crc(2u * MIB + 0x0E0000u, &pi_ref_c2) ||
+        !ladder_pi_ref_crc(4u * MIB + 0x0E0000u, &pi_ref_c4) || pi_ref_c2 != pi_ref_c4)
         ladder_fail("pi_reference_mismatch");
     g_pi_ref_crc = pi_ref_c2;
 
