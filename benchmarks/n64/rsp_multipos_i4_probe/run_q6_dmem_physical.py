@@ -119,22 +119,30 @@ def run(output: Path, timeout: float, wait_lock: float) -> dict:
         with sc64_lock.sc64_session("Q6 DMEM physical correctness acquisition",
                                     wait_timeout=wait_lock, hold_timeout=1200,
                                     preflight_ping=True, teardown_reboot=True) as session:
-            run_record["port_uri"] = session.port
+            # sc64_session stores the raw /dev/cu.usbserial-* device, while
+            # sc64deployer requires an ftdi:// or serial:// transport URI.
+            port_uri = sc64_lock._park_backend(session.port)
+            run_record["port_uri"] = port_uri
             run_record["session_port"] = session.port
             run_record["upload"] = {"returncode": None}
             with capture_path.open("xb") as raw:
                 def start_listener():
-                    cp = sc64_live.deployer_cmd(session.port,
+                    # Use the supported supervisor command wrapper with the
+                    # backend URI; the lock stores only the raw device path.
+                    cp = sc64_live.deployer_cmd(port_uri,
                         ["upload", "--reboot", "--save-type", "sram", "--no-shadow", str(ROM)],
                         timeout=45)
                     run_record["upload"] = {"returncode": cp.returncode,
+                                             "stdout": cp.stdout[-2000:],
+                                             "stderr": cp.stderr[-2000:],
                                              "stdout_sha256": sha(cp.stdout.encode()),
                                              "stderr_sha256": sha(cp.stderr.encode())}
                     if cp.returncode:
-                        raise RuntimeError(f"SC64 upload failed (rc={cp.returncode})")
+                        raise RuntimeError(f"SC64 upload failed (rc={cp.returncode}): "
+                                           f"{(cp.stderr or cp.stdout)[-500:]}")
                     run_record["upload_completed_utc"] = utcnow()
                     persist(run_path, run_record)
-                    return sc64_live.debug_process_bytes(session.port)
+                    return sc64_live.debug_process_bytes(port_uri)
 
                 listener = start_marker_bound_capture(run_record, raw,
                     lambda value: persist(run_path, value), start_listener)
