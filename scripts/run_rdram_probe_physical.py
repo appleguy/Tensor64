@@ -2791,7 +2791,7 @@ def main() -> int:
             raise SystemExit(f"physical probe build preflight failed: {exc}") from exc
     else:
         raise SystemExit(
-            "physical acquisition requires a registered probe-specific build receipt"
+            "physical acquisition requires the stock RDRAM build receipt or a dedicated RAS write build receipt"
         )
     is_tick_probe = is_cpu_pipeline_probe or is_rsp_pairing_probe
     is_supported_probe = (is_stock_probe or is_ras_write_probe or is_geometry_probe or
