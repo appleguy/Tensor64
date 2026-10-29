@@ -65,6 +65,7 @@ def receipt():
                       'Emulator functional result is reported in the SCO-212 task report; this receipt makes no timing claim.',
                       'Nominal Count clock is uncalibrated.','Pilot only; no confirmatory confidence claim.',
                       'Policy v2 masks the MODE current-control field of every chip and RI_REFRESH bit 16, and records but does not compare REF_ROW; every other raw state bit requires equality. The first capture was rejected under policy v1 and stays rejected.',
+                      'Amendment 2: the guest runs the matrix at PI DOM1 (5,4,15,0) and restores the boot timing before the end snapshot; the default-timing boot-2 result is ROM ec43f5be at commit 4c4321ca.',
                       'No independent review.','No trained model, useful-token rate or clean-data claim.']}
     (HERE/'build_receipt.json').write_text(json.dumps(doc,indent=2)+'\n')
     print(json.dumps({'domain':'HOST','rom_sha256':doc['artifacts']['q6_integrated.z64']['sha256'],'build_id':doc['build_id']}))

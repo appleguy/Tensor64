@@ -51,6 +51,18 @@ static void state(uint32_t *out) {
         0xA4400000,0xA4500008,0xA450000C,0xA4800018,0xA410000C,0xA4600010};
     for(unsigned i=0;i<10;i++) out[n++]=V32(addresses[i]);
 }
+/* Amendment 2 (fast-PI variant): PI DOM1 (lat,pwd,pgs,rls) = (5,4,15,0), the stock-SC64
+ * optimum measured on this console (docs/research_notes/2026-10-24_fast_pi_headroom_v1.md),
+ * applied after the boot snapshot and restored to the boot values before the end snapshot,
+ * the capture write and the DONE line. No USB, AUX or capture access occurs while it is set. */
+#ifndef QI_FAST_PI
+#define QI_FAST_PI 1
+#endif
+static bool pi_dom1_set(uint32_t lat,uint32_t pwd,uint32_t pgs,uint32_t rls) {
+    V32(0xA4600014)=lat; V32(0xA4600018)=pwd; V32(0xA460001C)=pgs; V32(0xA4600020)=rls;
+    return V32(0xA4600014)==lat&&V32(0xA4600018)==pwd&&V32(0xA460001C)==pgs&&V32(0xA4600020)==rls;
+}
+static bool g_pi_fast;
 /* Existing SC64 command protocol, scoped to writes in this ROM's reserved
  * capture region. This changes ROM_WRITE_ENABLE only, never firmware/timing. */
 static bool rom_write_enable(bool enabled,uint32_t *old) {
@@ -238,12 +250,16 @@ int main(void) {
     debugf("T64QI,START,build=%s,token=%08" PRIx32 "%08" PRIx32 "\n",
         QI_BUILD_ID,capture.token_hi,capture.token_lo);
     rspq_init();overlay=rspq_overlay_register(&rsp_multipos_q6);
-    V32(0xA4400000)=0; /* VI scanout off, no Pak/RI/PI timing writes. */
+    V32(0xA4400000)=0; /* VI scanout off, no Pak or RI timing writes; PI DOM1 only per QI_FAST_PI below. */
     state(capture.boot);capture.boot_count=now();
     capture.addresses[0]=phys(buffers[0].data);capture.addresses[1]=phys(buffers[1].data);
     capture.addresses[2]=phys(resident);capture.addresses[3]=phys(groups);capture.addresses[4]=phys(metadata);
     capture.addresses[5]=phys(outputs);capture.addresses[6]=phys(&capture);capture.addresses[7]=phys(__heap_top);
     if(capture.boot[35]!=64||capture.boot[36]!=18||capture.boot[37]!=7||capture.boot[38]!=3) goto finish;
+#if QI_FAST_PI
+    if(!pi_dom1_set(5u,4u,15u,0u)) {pi_dom1_set(capture.boot[35],capture.boot[36],capture.boot[37],capture.boot[38]);goto finish;}
+    g_pi_fast=true;
+#endif
     /* Exact kernel and instrumentation admission at every original fixture/M,
      * before any integrated pilot. This also prewarms the overlay. */
     for(unsigned f=0;f<4;f++) for(unsigned m=1;m<=8;m*=2) {
@@ -262,6 +278,7 @@ int main(void) {
     }
     capture.complete=1;
 finish:
+    if(g_pi_fast) {pi_dom1_set(capture.boot[35],capture.boot[36],capture.boot[37],capture.boot[38]);g_pi_fast=false;}
     capture.failure=!capture.complete;capture.end_count=now();state(capture.end);
     capture.checksum=0;capture.checksum=qi_hash(&capture,sizeof(capture));
     bool saved=write_capture(sizeof(capture)); saved=mailbox_write()&&saved;

@@ -4,7 +4,7 @@
   "data_status": "UNCLEAN",
   "registered_at_utc": "2026-10-29T16:29:21.652634+00:00",
   "issue": "SCO-212",
-  "status": "AMENDED_ONCE_AFTER_REJECTED_FIRST_CAPTURE_BEFORE_ANY_SECOND_RUN",
+  "status": "AMENDED_TWICE_BEFORE_ANY_RUN_OF_THE_FAST_PI_VARIANT",
   "independent_review": false,
   "scope": "Production panels I0-I3 only. Eight-block pilot; no confirmation in this build.",
   "known_physical_input": "Task packet and rsp_multipos_i4_probe/RESULT.md, PHYS diagnostic two boots 2026-10-29 09:04Z/09:06Z. Raw not inspected in this task.",
@@ -252,7 +252,8 @@
     "Exactly8 whole outer repetitions; no peeking/rerun-until-fast.",
     "No acceptance of incomplete or changed state/readback, absent ROM readback, stale marker/token, hash or work/order mismatch.",
     "No new operation at/after2026-10-29T18:00:00Z.",
-    "Fresh confirmatory design requires pilot variance, >=20 new outer blocks rounded to4 and declared multiplicity; this build cannot make a5% equivalence claim."
+    "Fresh confirmatory design requires pilot variance, >=20 new outer blocks rounded to4 and declared multiplicity; this build cannot make a5% equivalence claim.",
+    "Amendment 2 replaces the 18:00Z stop with 2026-10-29T20:00:00Z for the fast-PI variant only (see amendments)."
   ],
   "interpretation": {
     "full": "Correct matched data near P+R+(q-1)max(P,R) with stage observations consistent: support this two-RDRAM-buffer prefetch schedule only.",
@@ -302,7 +303,7 @@
     "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
     "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
     "scripts/check_upstream_main_only.sh": "6e45d94ce0ecd762cac14413b9d97b62ea8410090dfd9ae95d65dda7fb980f64",
-    "benchmarks/n64/q6_integrated_probe/build.py": "76068469317f1e4fcce67803751ca8c06379488ebb42a11508f7a4f2ad821bd0",
+    "benchmarks/n64/q6_integrated_probe/build.py": "0cedd8928c5fb2ca19f16926b19e15cef8a714e2f008ca2c94b607a36ff19f58",
     "benchmarks/n64/q6_integrated_probe/dry_run.py": "9a635e09aea6e08b9568f17847361067a8b23f6d46d769ad441d114a3676deae",
     "benchmarks/n64/q6_integrated_probe/verify_capture.py": "a92c8b5479d164295e77813b01465fccb2a5f38490b4e61ca411a86083d79ac2",
     "benchmarks/n64/q6_integrated_probe/state_comparator.py": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
@@ -333,6 +334,27 @@
       "why_this_is_not_a_post_hoc_mask": "v2 applies rules that predate the first Q6 capture: the SCO-164 decision (current-control field of every chip) and the whitelist of the accepted masked boundary matrix (commit 2ab63b0d). v1 departed from them in the SCO-212 brief (a Lead error). The first capture is not re-judged and stays rejected; the second boot is judged by v2, fixed and committed before it runs.",
       "first_capture_status": "REJECTED (failed evidence). Any analysis of it is exploratory and cannot be cited as an accepted result.",
       "unchanged": "Design, ROM code, case list, schedule, predictions, stopping rule, residuals, and every check other than the two above."
+    },
+    {
+      "id": "amendment-2",
+      "registered_at_utc": "2026-10-29T17:19:13.214033+00:00",
+      "reason": "Boot 2 (ROM ec43f5beda86e201e427eefbc410ba5bb76d637b3f4e991dc9da13f704034f08, commit 4c4321ca, accepted under policy v2) measured the overlap at the default cartridge timing (PI DOM1 64/18/7/3), where one 8 KiB block takes about 73,300 ticks and PI is the larger term for M<=4. Production would use the fast setting, where PI shrinks about 3.7x and the vector-unit term dominates. The open question is whether overlap holds when PI is no longer the bottleneck and its bus duty is much higher.",
+      "what_changed": [
+        "Guest: after the boot snapshot and the boot-PI-tuple check, PI DOM1 (lat,pwd,pgs,rls) is set to (5,4,15,0) and read back; a mismatch ends the run as failed evidence. The boot values are restored (and the original ones compared at the end) before the end snapshot, the capture write and the DONE line. No USB, AUX, capture or SD access occurs while the fast timing is set.",
+        "The tuple (5,4,15,0) is the stock-SC64 optimum measured on this console (docs/research_notes/2026-10-24_fast_pi_headroom_v1.md: 19.46 MB/s, PGS and LAT are not levers, (5,3,15,0) fails with 1387 bad words per 32 MiB and is not used).",
+        "Nothing else changes: ROM schedule, cases, seeds, oracle, comparator policy v2, idle-engine gate, verifier logic, runner route."
+      ],
+      "predictions_fixed_before_the_run": {
+        "basis": "Boot 1 and boot 2 medians at the default timing, and the 2026-10-24 fast-PI soak. Count ticks at the nominal 46.875 MHz; P and R are the q=1 medians of PI-only and SP/RSP-only for the same M and command; ideal = P + R + 15 max(P, R).",
+        "P1_block_time": "q=1 PI-only median is within [18,700, 20,800] ticks (8192 bytes at 19.462 MB/s is 19,731 ticks). Outside the band: PI timing was not live or the transfer is not strobe-limited; report as such.",
+        "P2_additivity": "At q=16, serial is within 0.5% of 16 P + 16 R for every M and command (default timing: within 0.07%).",
+        "P3_overlap": "Full: concurrent <= 1.03 x ideal for every M and command. Partial: between 1.03 x ideal and 0.98 x serial. None: within 2% of serial. Harmful: above serial. Pilot, 8 repetitions; no confirmatory claim in any case.",
+        "P4_bound": "PI-bound at M=1 (R < P) and vector-unit-bound for M>=2 (R > P) on both commands, from the default-timing R and the P1 band.",
+        "not_predicted": "The excess of concurrent over max(16 P, 16 R) per block (1,200 to 5,000 ticks per block at the default timing, growing with M) is reported without a prediction; PI duty is about 3.7x denser here, so it may be larger."
+      },
+      "stopping_rule": "One boot. A rejected or incomplete capture is failed evidence and is not retried until the cause is explained in writing. The original stop at 2026-10-29T18:00Z was tied to the Codex reset window, which the owner cancelled (SCO-201) and the CEO reads as cancelled (SCO-201, 16:52Z); for this variant no new console operation starts after 2026-10-29T20:00:00Z.",
+      "first_capture_status": "Unchanged: boot 1 stays rejected; boot 2 stays the accepted default-timing result and is not re-judged.",
+      "unchanged": "Comparator policy v2, idle-engine gate, case list, seeds, residuals."
     }
   ]
 }

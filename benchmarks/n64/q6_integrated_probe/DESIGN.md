@@ -147,12 +147,22 @@ inside this unmodified kernel. Missing such counters must not be replaced with
 invented hardware stall cycles. No USB/AUX/log transport occurs in a case.
 
 Forty-five raw boot/end state words include Pak MODE/REF_ROW and RI_CURRENT_LOAD/
-RI_REFRESH. Full equality is required; no dynamic mask exists. This is stricter
-than a calibrated comparator and can reject a healthy console. Rejection is
-preserved, never repaired by masking a field after seeing its value. Boot PI
-must be 64/18/7/3, VI off and observed other engines idle. No Pak timing field,
-RI register or PI timing register is written. MI upper-mode writes are solely
-the existing odd RDRAM-register read protocol.
+RI_REFRESH. **Amendment 1 (policy v2, registered after the first capture was
+rejected and before the second boot; see `preregistration.json`):** the MODE
+current-control field of every chip (`0x00C0C0C0`) and RI_REFRESH bit 16 are
+masked, REF_ROW of every chip is recorded but not compared, and every other bit
+must equal boot. The original text here said no dynamic mask exists and that
+rejection is never repaired by masking; policy v1 followed that and rejected
+the first capture, and v2 restores the whitelist the accepted boundary matrix
+already used (commit `2ab63b0d`). The first capture stays rejected. Boot PI
+must be 64/18/7/3, VI off and observed other engines idle (DP status `0xA8` is
+the normal idle value; only command-busy and DMA-busy count). No Pak timing
+field or RI register is written. **Amendment 2 (fast-PI variant):** the guest
+sets PI DOM1 (lat,pwd,pgs,rls) to (5,4,15,0) after the boot snapshot, verifies
+the readback (otherwise the run ends as failed evidence), and restores the boot
+values before the end snapshot, so the end state equals the boot state. No
+USB, AUX or capture access occurs while the fast timing is set. MI upper-mode
+writes are solely the existing odd RDRAM-register read protocol.
 
 `verify_capture.py` binds raw bytes to the ROM, readback, preregistration, source
 hashes, linked buffer addresses, live UUID marker, generation token, mailbox,

@@ -31,6 +31,11 @@ console recipe, and must be reported plainly.
    `scripts/sc64_lock.py:sc64_session` context for upload, capture, readback,
    and park readback. The output directory is create-only. Do not invoke the
    disabled legacy `rsp_multipos_i4_probe/run_console.py --execute` runner.
+   **Amendment 2:** this build sets PI DOM1 to (5,4,15,0) inside the guest, after
+   the boot snapshot and until before the end snapshot, and restores the boot
+   values (64,18,7,3) before the end snapshot, the capture write and the DONE
+   line. A readback mismatch after setting ends the run as failed evidence.
+   Nothing about firmware, voltage, power, Pak timing or RI settings changes.
 3. In that lock session, the runner uploads with the established deployer
    argument vector: `sc64deployer -p <verified FTDI port> upload --reboot
    --save-type sram --no-shadow <absolute q6_integrated.z64 path>`. It sends no

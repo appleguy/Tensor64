@@ -2,7 +2,7 @@
 import copy
 from datetime import datetime, timedelta, timezone
 import hashlib
-import json
+import json,re
 from pathlib import Path
 import struct
 import tempfile
@@ -150,6 +150,20 @@ class CaptureTests(unittest.TestCase):
             'chip6.mode':'0x00c0c0c0','ri.refresh':'0x00010000'})
         self.assertEqual(comparator['excluded_words'],
                          ['chip0.ref_row','chip2.ref_row','chip4.ref_row','chip6.ref_row'])
+    def test_fast_pi_window_is_after_boot_snapshot_and_restored_before_end_snapshot(self):
+        src=(HERE/'main.c').read_text()
+        boot=src.index('state(capture.boot)');tuple_check=src.index('capture.boot[35]!=64')
+        fast=src.index('pi_dom1_set(5u,4u,15u,0u)')
+        restore=src.index('pi_dom1_set(capture.boot[35],capture.boot[36],capture.boot[37],capture.boot[38]);g_pi_fast=false')
+        end=src.index('state(capture.end)');first_case=src.index('run(0,0,f,m,1,cmd,QI_RESIDENT)')
+        capture_write=src.index('write_capture(sizeof(capture))');done=src.index('T64QI,DONE')
+        self.assertLess(boot,tuple_check);self.assertLess(tuple_check,fast);self.assertLess(fast,first_case)
+        self.assertLess(first_case,restore);self.assertLess(restore,end);self.assertLess(end,capture_write)
+        self.assertLess(capture_write,done)
+        self.assertEqual(src.count('0xA4600014)=lat'),1)
+        # only the four DOM1 registers are written by the helper; no other PI/RI/MI-timing store was added
+        helper=src[src.index('static bool pi_dom1_set'):src.index('static bool g_pi_fast')]
+        self.assertEqual(sorted(set(re.findall(r'0xA46000[0-9A-F]{2}',helper))),['0xA4600014','0xA4600018','0xA460001C','0xA4600020'])
     def test_json_duplicates_and_nonfinite(self):
         for text in ('{"x":1,"x":2}','{"x":NaN}'):
             with self.assertRaises(ValueError):v.checked_json(text)
