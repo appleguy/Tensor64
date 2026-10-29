@@ -25,8 +25,9 @@ Primary values below are raw CP0 Count ticks, median across seven repetitions. N
 | Uncached row-pair, 8-byte same-row spacing (`unc_pair_s8_d0`) | 35,454 | 369.31 ns/access | Open-row reference under this pair kernel. |
 | Uncached row-pair, 2 KiB conflict (`unc_pair_s2K_d0`) | 43,189 | 449.89 ns/access | About 80.6 ns/access above the same-row pair; consistent with a row transition cost. |
 | Uncached row-pair, 1 MiB bank crossing (`unc_pair_s1M_d0`) | 35,462 | 369.40 ns/access | Similar to same-row reference; supports independent open-bank behavior for this tested mapping. |
-| Uncached sequential read, 64 KiB (`unc_seq_d0`) | 40,113 | 417.84 ns/access; nominal 19.15 MB/s | Sequential path includes loop/benchmark overhead and differs from the stock probe's kernel. |
-| Uncached sequential write, 64 KiB (`unc_seq_w0`) | 38,561 | 401.71 ns/access; nominal 9.96 MB/s | Same setup and caveat. |
+| Uncached sequential doubleword load, 16 KiB (`unc_seq_d0`) | 40,113 | 417.84 ns/access; nominal 19.15 MB/s | Sequential path includes loop/benchmark overhead and differs from the stock probe's kernel. |
+| Uncached sequential word load, 8 KiB (`unc_seq_w0`) | 38,561 | 401.71 ns/access; nominal 9.96 MB/s | Same setup and caveat. |
+| Uncached sequential word store, 8 KiB (`unc_sw_0`) | 17,419 | 181.45 ns/access; nominal 22.04 MB/s | Store-kernel result with its matched overhead arm. |
 | Cached fill, 64 KiB (`cached_fill_64k_0`) | 79,380 | nominal 38.70 MB/s | Cache-fill benchmark result, nominal conversion only. |
 | SP DMA, 1 KiB block (`spdma_1k_d0`) | 2,522 | nominal 304.5 MB/s | Seven-rep median; one of the measured SP DMA directions. |
 | SP-only contention reference (`contend_sp1_pix`) | 80,416 | Paired comparison anchor. |
@@ -36,7 +37,7 @@ Primary values below are raw CP0 Count ticks, median across seven repetitions. N
 
 Across the explicit row-pair cases, the 2 KiB conflict cost was approximately 80 ns/access above the open-row cases, while the tested 1 MiB bank-crossing pair remained near the open-row value. This matches the intended row/bank mechanism for these addresses. The 1 MiB placement result should not be generalized beyond this probe's selector mapping and access pattern.
 
-For the SP/PI overlap comparison, same-selector PI increased SP completion ticks by about 5.8%; opposite-selector placement increased them by about 4.0%. PI was still active at SP completion in all repetitions, so this is overlap under continued contention rather than a fully drained PI transfer. PI-only controls (`contend_spx_pi1/pi2/pi3`) have `n=0` for the SP stream but still issue a 256 KiB PI DMA; all 21 PI CRC checks passed. Their selector-1 median was 830,852 PI ticks (nominal 14.790 MB/s), versus 832,759 ticks (14.756 MB/s) during same-selector overlap, a small change in this setup. The comparison reaffirms a placement benefit for SP completion; it does not establish a universal 1.8-point gain.
+The geometry sequential cases are 8 KiB word loads/stores and a 16 KiB doubleword load (`n=2048`); they are not 64 KiB transfers. For the SP/PI overlap comparison, same-selector PI increased SP completion ticks by about 5.8%; opposite-selector placement increased them by about 4.0%. PI was still active at SP completion in all repetitions, so this is overlap under continued contention rather than a fully drained PI transfer. PI-only controls (`contend_spx_pi1/pi2/pi3`) have `n=0` for the SP stream but still issue a 256 KiB PI DMA; all 21 PI CRC checks passed. Their selector-1 median was 830,852 PI ticks (nominal 14.790 MB/s), versus 832,759 ticks (14.756 MB/s) during same-selector overlap, a small change in this setup. The comparison reaffirms a placement benefit for SP completion; it does not establish a universal 1.8-point gain.
 
 The 64 KiB cached-fill cases `cached_fill_64k_0` and `cached_fill_64k_0_viblank` measured 79,380 and 79,396 median ticks respectively (16 ticks, about 0.02%). The run metadata reports VI off, so these case labels do not establish a VI-on/off comparison. Earlier accepted measurements showed VI scanout costs on other workloads and placements.
 
