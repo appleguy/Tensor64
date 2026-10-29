@@ -4,9 +4,9 @@
   "data_status": "UNCLEAN",
   "independent_review": false,
   "calibration_eligible": false,
-  "built_at_utc": "2026-10-29T16:28:21.802778+00:00",
-  "source_commit": "eb8eb403f8cb6724f8f15ca87c6adda3a8ce3466",
-  "build_id": "c9475f3cbff00877a02c54ca332b29cfe8195635436fcfae5b13a221f9de71a6",
+  "built_at_utc": "2026-10-29T16:29:28.162524+00:00",
+  "source_commit": "f763c7a8fdd589190337be1c8b9deefbf9e669f3",
+  "build_id": "243f2eb4eeb43b1b93b48079f63b9ba1ee88e9403afa7d4a9b4a4221c5a21c79",
   "source_sha256": {
     "main.c": "8912cacce19113063d3110aebc5634364c86b0f641788e9c50d697dc6c4b4238",
     "contract.h": "caa8d494cae1aa18df1ad6b792bb834e2fb8ca48ec2f64f06bb48e3af9938afc",
@@ -17,8 +17,8 @@
     "generate_inputs.c": "b3cc18902e78226dcc82b69017bfd1d64142c1db86325a7ca58e05ccf5117e76",
     "Makefile": "1a3d9d62053ccfabb8c534a139d8ccb7a7f26b36e82fff473eea1a2cf7f57f87",
     "build.py": "6099280d9d292d41e6c091b84f5b8168e1d7f3d70a91da2bf6145f8c03ace11a",
-    "preregistration.json": "0683755c9d6a43932b25fbf2750f9f4ba985f8afaec04f6e7dde836633cdce22",
-    "preregistration.sha256": "53b6ee188e72a8875498bff02e289dcd1272a32dd978cfe980ce5760dcb2417c",
+    "preregistration.json": "e89799f1836217ab49abeeff58f5514abd20281cd05b5882e883b3ea44e9d154",
+    "preregistration.sha256": "74b1b95b3d5a9e041e123469f0a73ae00674a4617e4bb958955374e9da553e88",
     "upstream_pins.json": "82c62d1c359f710b77bcd049f337e7d3c13055ac59bf9f2e362dcff9b8b52fbd",
     "q6_expected_output_hashes.json": "4e8eadbfc94d1840d0b9afc93e125070367fbd017c91562edf7dc8eb3da9bd0d",
     "verify_capture.py": "2a66d0ec2271289dc5f4aef8b1b86e224d98ec0b5b74021f785323a61f40a338",
@@ -44,11 +44,11 @@
   "compiler": "mips64-elf-gcc (GCC) 16.2.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "artifacts": {
     "q6_integrated.z64": {
-      "sha256": "7c007c7bfa725aee389fa93678191e57c5a29fbbfedb5683330ed207fdd5f37b",
+      "sha256": "d82e45743fe1cf49a2ae935be8d7a022847448a8afa09dac8c6ff3200c7d7ec8",
       "bytes": 4194304
     },
     "obj/q6_integrated_base.elf": {
-      "sha256": "ce81a8aa8f0384b9617ba46810931f65e789e6384b240671e93c52d161985ff9",
+      "sha256": "9e94a89fd5e19ab0c462b8d474b66053735697a6a7aa45a81bdadb96cbd37624",
       "bytes": 694408
     },
     "obj/q6_integrated_base.map": {
@@ -94,7 +94,7 @@
     "capture_offset": 2097152,
     "capture_capacity": 1048576
   },
-  "preregistration_sha256": "0683755c9d6a43932b25fbf2750f9f4ba985f8afaec04f6e7dde836633cdce22",
+  "preregistration_sha256": "e89799f1836217ab49abeeff58f5514abd20281cd05b5882e883b3ea44e9d154",
   "flags": "-march=vr4300 -mtune=vr4300 -mabi=o64 -O2 -fno-fast-math -ffp-contract=off; RSP: -march=mips1 -mabi=32",
   "shared_tree_dirty": true,
   "residuals": [
