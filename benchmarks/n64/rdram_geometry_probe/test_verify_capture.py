@@ -113,6 +113,8 @@ class VerifyTest(unittest.TestCase):
                     c = by_name[f"unc_curve_{path}_{size // 1024}K_d{d}"]
                     self.assertEqual((c["bytes"], c["n"]), (size, size // width))
                     self.assertLessEqual(c["a"] + size, (d + 1) * 2 * 1024 * 1024)
+                    self.assertGreaterEqual(c["a"], 0x80000)
+                    self.assertLessEqual(c["a"] + size, 0x7E0000)
                     self.assertEqual(by_name[c["ovh"]]["c"], 0xFFF)
         for d in range(4):
             self.assertEqual(by_name[f"spdma_4k_rep256_d{d}"]["bytes"], 256 * 4096)

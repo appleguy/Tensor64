@@ -5,7 +5,7 @@ Emits cases_gen.h (C table in execution order) and case_list.json (host side).
 Physical layout (device d = [2d, 2d+2) MiB; d2,d3 are the Expansion Pak):
   R_d  = dev_base + 0x080000   read windows (cached fill, SP DMA source, 2 KiB seq window)
   A_d  = dev_base + 0x100000   pair/ROW-probe anchor (low 20 bits zero, bit 20 set)
-  W_d  = dev_base + 0x1C0000   uncached store scratch (64 KiB reserved, 2 KiB used)
+  W_d  = isolated 256 KiB uncached store scratch (see W())
   PI_d = dev_base + 0x000000   256 KiB PI DMA destination (d1..d3 only)
 Reads may touch any RDRAM; WRITES happen only in W_d and PI_d.
 """
@@ -30,7 +30,10 @@ def dev_base(d: int) -> int:
 
 R = lambda d: dev_base(d) + 0x080000  # noqa: E731
 A = lambda d: dev_base(d) + 0x100000  # noqa: E731
-W = lambda d: dev_base(d) + 0x1C0000  # noqa: E731
+def W(d: int) -> int:
+    # Keep chip-0 stores above the low heap/stack island. On Pak selectors,
+    # place stores after the PI destination and before the read-only window.
+    return dev_base(d) + (0x140000 if d == 0 else 0x40000)
 PIB = lambda d: dev_base(d) + 0x000000  # noqa: E731
 
 

@@ -554,7 +554,17 @@ int main(void)
         uint32_t b = d * (2u * 1024 * 1024);
         debugf("T64RDGEO,ADDR,name=R_d%u,phys=%08" PRIx32 ",bytes=1048576,note=read_only\n", d, b + 0x80000u);
         debugf("T64RDGEO,ADDR,name=A_d%u,phys=%08" PRIx32 ",bytes=1048576,note=pair_anchor_read_only\n", d, b + 0x100000u);
-        debugf("T64RDGEO,ADDR,name=W_d%u,phys=%08" PRIx32 ",bytes=2048,note=uncached_store_scratch\n", d, b + 0x1C0000u);
+        uint32_t w_base = 0, w_n = 0;
+        for (unsigned j = 0; j < GEO_CASE_COUNT; ++j) {
+            if (g_cases[j].kind == GK_SW && g_cases[j].dev == d && g_cases[j].n > w_n) {
+                w_base = g_cases[j].a;
+                w_n = g_cases[j].n;
+            }
+        }
+        if (!w_n || w_base < 0x80000u || w_base + w_n * 4u > 0x7E0000u)
+            fail_and_idle("store_window_overlaps_heap_or_stack_guard");
+        debugf("T64RDGEO,ADDR,name=W_d%u,phys=%08" PRIx32 ",bytes=%" PRIu32 ",note=uncached_store_scratch\n",
+               d, w_base, w_n * 4u);
         if (d) debugf("T64RDGEO,ADDR,name=PI_d%u,phys=%08" PRIx32 ",bytes=%u,note=pi_dma_dest\n", d, b, PI_BYTES);
     }
 
