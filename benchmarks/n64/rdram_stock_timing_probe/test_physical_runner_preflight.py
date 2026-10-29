@@ -68,6 +68,30 @@ def frozen_prediction(manifest: dict) -> dict:
 
 
 class StockRunnerPreflightTests(unittest.TestCase):
+    def test_geometry_build_receipt_accepts_current_clean_build(self):
+        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion")
+        receipt_path = build / "build_receipt.json"
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        result = runner.validate_geometry_build_receipt(
+            receipt, receipt_path, rom_path=build / "t64_rdram_geometry.z64",
+            rom_sha256=sha256(build / "t64_rdram_geometry.z64"),
+            output_path=Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/test-geometry"),
+        )
+        self.assertEqual(result["build_id"], receipt["build_id"])
+        self.assertEqual(result["source_commit_full"], receipt["git_commit"])
+
+    def test_geometry_build_receipt_rejects_modified_case_list(self):
+        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion")
+        receipt_path = build / "build_receipt.json"
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        receipt["case_list_sha256"] = "0" * 64
+        with self.assertRaisesRegex(runner.StockPreflightError, "case list"):
+            runner.validate_geometry_build_receipt(
+                receipt, receipt_path, rom_path=build / "t64_rdram_geometry.z64",
+                rom_sha256=sha256(build / "t64_rdram_geometry.z64"),
+                output_path=Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/test-geometry-bad"),
+            )
+
     def context(self, directory: Path, prediction: dict, *, track_prediction: bool = True):
         repo = directory / "repo"
         repo.mkdir()

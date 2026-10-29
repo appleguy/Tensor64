@@ -44,6 +44,10 @@ RAS_WRITE_RUN_SCHEMA = "t64_rdram_ras_write_run_meta_v2"
 RAS_WRITE_ROM_MARKER = b"t64_rdram_ras_probe_v6"
 RAS_WRITE_ROM_MARKERS = (b"t64_rdram_ras_probe_v4", b"t64_rdram_ras_probe_v5", RAS_WRITE_ROM_MARKER)
 RAS_WRITE_DONE_PREFIX = "T64RAS,DONE"
+GEOMETRY_BUILD_SCHEMA = "t64_rdram_geometry_build_v1"
+GEOMETRY_RUN_SCHEMA = "t64_rdram_geometry_run_meta_v1"
+GEOMETRY_ROM_MARKER = b"t64_rdram_geometry_probe_v1"
+GEOMETRY_DONE_PREFIX = "T64RDGEO,DONE"
 RAS_TERMINAL_SUFFIX_TIMEOUT_SECONDS = 3.0
 RUNNER_SESSION_HEADER_PREFIX = b"T64RUNNER,SESSION,id="
 RUNNER_SESSION_ID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -432,6 +436,58 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
         "configuration": config,
         "link_isolation_passed": True,
     }
+
+
+def validate_geometry_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                    rom_sha256: str, output_path: Path) -> dict:
+    """Bind a geometry probe capture to its committed sources and case matrix."""
+    if receipt.get("schema") != GEOMETRY_BUILD_SCHEMA or receipt.get("dirty") is not False:
+        raise StockPreflightError("geometry acquisition requires a clean geometry build receipt")
+    source_commit = receipt.get("git_commit")
+    if not _is_git_commit(source_commit) or not _is_ancestor(source_commit, git_output(["rev-parse", "HEAD"])[0]):
+        raise StockPreflightError("geometry build commit is not an ancestor of the current repository")
+    receipt_path = _require_private_path(receipt_path, "geometry build receipt")
+    rom_path = _require_private_path(rom_path, "geometry ROM")
+    _require_private_path(output_path, "capture output")
+    if not receipt_path.is_file():
+        raise StockPreflightError("geometry build receipt is missing")
+    rom_record = receipt.get("rom")
+    if not isinstance(rom_record, dict):
+        raise StockPreflightError("geometry receipt has no ROM identity")
+    recorded_rom = Path(str(rom_record.get("path", ""))).expanduser().resolve()
+    if (recorded_rom != rom_path or rom_record.get("sha256") != rom_sha256 or
+            not _is_sha256(rom_sha256) or not rom_path.is_file() or file_sha256(rom_path) != rom_sha256 or
+            rom_record.get("bytes") != rom_path.stat().st_size or
+            GEOMETRY_ROM_MARKER not in rom_path.read_bytes()):
+        raise StockPreflightError("geometry receipt does not match the ROM path, hash, size and marker")
+    build_id = receipt.get("build_id")
+    if not isinstance(build_id, str) or not build_id or build_id.encode() not in rom_path.read_bytes():
+        raise StockPreflightError("geometry build ID is absent from the ROM")
+    sources = receipt.get("sources")
+    if not isinstance(sources, dict) or not sources:
+        raise StockPreflightError("geometry receipt has no source inventory")
+    digest = hashlib.sha256()
+    for name in sorted(sources):
+        path, rel = _repo_relpath(name, "geometry source")
+        if rel != name or not path.is_file() or not _is_sha256(sources[name]) or file_sha256(path) != sources[name]:
+            raise StockPreflightError(f"geometry source differs from its receipt: {name}")
+        _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", rel], check=False)
+        dirty, dirty_rc = git_output(["status", "--porcelain", "--untracked-files=all", "--", rel], check=False)
+        if tracked_rc or dirty_rc or dirty:
+            raise StockPreflightError(f"geometry source is untracked or modified: {rel}")
+        digest.update(rel.encode() + b"\0" + path.read_bytes() + b"\0")
+    if digest.hexdigest() != receipt.get("source_hash_sha256"):
+        raise StockPreflightError("geometry source inventory digest differs")
+    case_list = receipt_path.with_name("case_list.json")
+    if not case_list.is_file() or not _is_sha256(receipt.get("case_list_sha256")) or file_sha256(case_list) != receipt["case_list_sha256"]:
+        raise StockPreflightError("geometry case list is missing or differs from its receipt")
+    try:
+        cases = json.loads(case_list.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise StockPreflightError(f"cannot read geometry case list: {exc}") from exc
+    if receipt.get("case_count") != len(cases.get("cases", [])) or receipt.get("case_count") != 152:
+        raise StockPreflightError("geometry receipt case count is not the expected 152")
+    return {"build_id": build_id, "source_commit_full": source_commit, "case_list_path": str(case_list)}
 
 
 def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
@@ -1500,15 +1556,20 @@ def main() -> int:
         raise SystemExit(f"cannot read ROM identity metadata: {exc}") from exc
     has_stock_identity = any(signature in rom_identity_bytes for signature in STOCK_ROM_SIGNATURES)
     has_ras_write_identity = any(marker in rom_identity_bytes for marker in RAS_WRITE_ROM_MARKERS)
+    has_geometry_identity = GEOMETRY_ROM_MARKER in rom_identity_bytes
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
     receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
                                     build_receipt.get("schema") == RAS_WRITE_BUILD_SCHEMA)
+    receipt_identifies_geometry = (isinstance(build_receipt, dict) and
+                                   build_receipt.get("schema") == GEOMETRY_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
     ras_write_prefix = args.done_prefix == RAS_WRITE_DONE_PREFIX
+    geometry_prefix = args.done_prefix == GEOMETRY_DONE_PREFIX
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
     is_ras_write_probe = has_ras_write_identity or receipt_identifies_ras_write or ras_write_prefix
-    if is_stock_probe and is_ras_write_probe:
+    is_geometry_probe = has_geometry_identity or receipt_identifies_geometry or geometry_prefix
+    if sum((is_stock_probe, is_ras_write_probe, is_geometry_probe)) > 1:
         raise SystemExit("ROM identity and receipt select conflicting RDRAM probe types")
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
@@ -1520,7 +1581,13 @@ def main() -> int:
         raise SystemExit("RAS write ROM identity marker is missing")
     if is_ras_write_probe and not receipt_identifies_ras_write:
         raise SystemExit("RAS write physical acquisition requires its committed build receipt")
-    if is_stock_probe or is_ras_write_probe:
+    if is_geometry_probe and args.done_prefix != GEOMETRY_DONE_PREFIX:
+        raise SystemExit(f"geometry ROM requires the canonical {GEOMETRY_DONE_PREFIX} prefix")
+    if is_geometry_probe and not has_geometry_identity:
+        raise SystemExit("geometry ROM identity marker is missing")
+    if is_geometry_probe and not receipt_identifies_geometry:
+        raise SystemExit("geometry physical acquisition requires its build receipt")
+    if is_stock_probe or is_ras_write_probe or is_geometry_probe:
         if build_receipt_path is None or build_receipt is None:
             raise SystemExit("--build-receipt is required for the identified RDRAM probe")
         build_receipt_sha = zhash(build_receipt_path)
@@ -1531,6 +1598,12 @@ def main() -> int:
                     build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
                     runner_sha256=runner_sha, output_path=args.output,
                 )
+            elif is_geometry_probe:
+                geometry_identity = validate_geometry_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    output_path=args.output,
+                )
+                build_receipt = {**build_receipt, "source_commit_full": geometry_identity["source_commit_full"]}
             else:
                 validate_stock_build_receipt(
                     build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
@@ -1542,9 +1615,11 @@ def main() -> int:
         raise SystemExit(
             "physical acquisition requires the stock RDRAM build receipt or a dedicated RAS write build receipt"
         )
-    is_supported_rdram_probe = is_stock_probe or is_ras_write_probe
+    is_supported_rdram_probe = is_stock_probe or is_ras_write_probe or is_geometry_probe
     purpose = args.purpose or (
-        "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else "read-only RDRAM timing"
+        "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else
+        "RDRAM geometry/CPU-cache/SP/PI contention comparison" if is_geometry_probe else
+        "read-only RDRAM timing"
     )
     out = args.output.resolve()
     if out.exists():
@@ -1553,7 +1628,8 @@ def main() -> int:
     # ROM, build, case list, and private capture path are verified before the guard.
     live.guard()
 
-    meta: dict = {"schema": RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else STOCK_SCHEMA,
+    meta: dict = {"schema": RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else
+                  GEOMETRY_RUN_SCHEMA if is_geometry_probe else STOCK_SCHEMA,
                   "rom": str(rom), "rom_sha256": digest, "rom_bytes": rom.stat().st_size,
                   "done_prefix": args.done_prefix,
                   "candidate_source_commit": build_receipt["source_commit_full"],
@@ -1750,6 +1826,40 @@ def main() -> int:
                         (time.monotonic() - terminal_observed_monotonic) * 1000, 3
                     )
                 meta["strict_report"] = "strict.json"
+                meta["strict_passed"] = strict["passed"]
+                if not strict["passed"]:
+                    meta["status"] = "failed"
+            elif is_geometry_probe and terminal == "DONE":
+                meta["strict_verification_started_at"] = stamps()
+                save()
+                strict_path = out / "strict.json"
+                binding = validate_runner_capture_binding(raw_path, meta)
+                raw_payload_path = out / "usb_guest_raw.txt"
+                raw_bytes = raw_path.read_bytes()
+                _, separator, guest_bytes = raw_bytes.partition(b"\n")
+                if separator:
+                    raw_payload_path.write_bytes(guest_bytes)
+                verifier = ROOT / "benchmarks/n64/rdram_geometry_probe/verify_capture.py"
+                verify_cp = subprocess.run(
+                    [sys.executable, str(verifier), "--log", str(raw_payload_path),
+                     "--receipt", str(build_receipt_path), "--output", str(strict_path)],
+                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                )
+                if verify_cp.returncode and not strict_path.exists():
+                    strict_path.write_text(json.dumps({"passed": False, "error": verify_cp.stdout},
+                                                      indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                strict = _read_json_object(strict_path, "geometry strict report")
+                strict["capture_binding"] = binding
+                strict["passed"] = verify_cp.returncode == 0 and binding["passed"] and separator
+                if verify_cp.returncode and "error" not in strict:
+                    strict["error"] = verify_cp.stdout
+                if not binding["passed"]:
+                    strict.setdefault("errors", []).extend(binding["errors"])
+                if not separator:
+                    strict.setdefault("errors", []).append("raw capture is missing its runner header separator")
+                strict_path.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                meta["strict_verification_completed_at"] = stamps()
+                meta["strict_report"] = strict_path.name
                 meta["strict_passed"] = strict["passed"]
                 if not strict["passed"]:
                     meta["status"] = "failed"
