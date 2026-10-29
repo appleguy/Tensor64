@@ -53,7 +53,7 @@ python3 benchmarks/n64/rdram_pak_ras_rowpair_probe/verify_capture.py \
   --output "$RUN_OUT/offline_summary.json"
 ```
 
-Expected private evidence files include `capture.bin` (UUID-bound raw bytes), `usb_guest_raw.txt` (extracted guest transcript), `usb_log.txt` (timestamped view), `run_meta.json`, `strict.json`, `uploaded_rom_readback.z64`, `readback.log`, and `session_stderr.log` recording lock and park-ROM teardown. The offline summary may be kept beside these private files. The runner also records whether its strict checks passed.
+Expected private evidence files include `usb_raw.bin` (UUID-bound raw bytes), `usb_guest_raw.txt` (extracted guest transcript), `usb_log.txt` (timestamped view), `run_meta.json`, `strict.json`, `uploaded_rom_readback.z64`, `readback.log`, and `session_stderr.log` recording lock and park-ROM teardown. The offline summary may be kept beside these private files. The runner also records whether its strict checks passed.
 
 ## Offline summary
 
