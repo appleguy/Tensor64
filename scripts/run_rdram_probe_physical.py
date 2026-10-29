@@ -1097,8 +1097,8 @@ def validate_q6_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Pa
     external = prereg.get("external_helpers")
     expected_external_paths = {
         "sc64_deployer": Path(live.DEPLOYER).expanduser().resolve(),
-        "park_rom": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64"),
-        "park_rom_pin": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256"),
+        "park_rom": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64").resolve(),
+        "park_rom_pin": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256").resolve(),
     }
     if not isinstance(external, dict) or set(external) != set(expected_external_paths):
         raise StockPreflightError("Q6 preregistration has an incomplete external-helper inventory")

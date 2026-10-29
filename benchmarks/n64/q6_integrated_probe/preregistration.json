@@ -2,7 +2,7 @@
   "schema": "tensor64.q6-integrated-preregistration.v1",
   "domain": "HOST",
   "data_status": "UNCLEAN",
-  "registered_at_utc": "2026-10-29T16:24:01.475023+00:00",
+  "registered_at_utc": "2026-10-29T16:29:21.652634+00:00",
   "issue": "SCO-212",
   "status": "PREREGISTERED_BEFORE_ANY_PHYSICAL_RUN",
   "independent_review": false,
@@ -289,7 +289,7 @@
     "comparator_sha256": "ea215ff881c4c84c4de115b91c2693bbdb7238d8fd187f0ecb48d5d2a33c8652"
   },
   "host_helpers_sha256": {
-    "scripts/run_rdram_probe_physical.py": "be0d271f0fc95157d4ef1abdbdee84a2490dbf9e44df4f846bb550353ab5bcb4",
+    "scripts/run_rdram_probe_physical.py": "14c9fac6bc7d34f6de57ce455a6cb4d3a2ffdc55666dfbbb90dc77aedf59cfaa",
     "scripts/sc64_live.py": "41bbc7439a2e0229e3c715041ddee2be82c99fe1cdcb48e1839a793271c2028a",
     "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
     "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
