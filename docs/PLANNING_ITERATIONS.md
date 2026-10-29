@@ -59,6 +59,14 @@ Inputs (all as of 2026-10-29 08:50Z):
 - Training: CE-only control (seed 1996, Lightning-16K tokenizer) prepared, not launched; no distillation result exists.
 - Tick predicts shared-weight RSP work but not PI/SP/CPU overlap or hazard-dependent behavior.
 
+Updates during the iteration (each dated; the inputs above are the 08:50Z snapshot):
+
+- 09:04Z and 09:06Z: the Q6 activation-base fix `f901620c` passed 128/128 samples in two boots (PHYS diagnostic). The earlier "wrong at M=1/2/4/8" input is resolved; no schedule with PI, SP DMA and RSP together has run.
+- 09:34Z: the read-only state-stability ROM `c1cc2d04` ran three boots (PHYS diagnostic). 4 of 1,120 compared bits move with no stores (the on-board chips' MODE current-control field and the RI_REFRESH bank bit); everything else is stable (`1baeb9ce`). The matrix stops were therefore not caused by the matrix's own stores.
+- 09:25Z: the 8B teacher cache passed qualification (1,164,962 valid positions); production continues on one 4090 at about 2,450 teacher tokens per second, which is CPU-bound (GPU about 53% busy).
+- 09:28Z: the CE control and the new trainer agree on 48 microbatch losses (HOST); both peak at 23.86 GB allocated on a 24,564 MiB card from the second update. The "21,504 MiB envelope" quoted in one report has no source in the recipe or repository.
+- Platform limits that cost time tonight: runner sandbox (fixed by restoring native execution at 09:06Z), 12-17 skill limit, 20 cross-issue writes per run, ChatGPT Web `error` flag (board-only clear), a monitor that stored a `[redacted]` external reference and never fired.
+
 Queue (Paperclip tasks in parentheses are the executors):
 
 1. Q6 root cause from existing PHYS captures, then one confirmation run (SCO-131).
