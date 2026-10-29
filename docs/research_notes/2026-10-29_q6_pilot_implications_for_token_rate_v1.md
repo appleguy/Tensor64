@@ -9,6 +9,10 @@
 - N2 fixture, context 256, M = 1: 19,748,624 PI bytes per step (14,795,024 without the second-loop expert reload) and 55,771,136 MACs. For M = 2 / 4 / 8 the PI bytes and MACs are in the N2 summary; the fixture's expert union grows with M (up to a distinct expert per position in its fixed-route mode).
 - Block counts: PI blocks = PI bytes / 8,192; compute blocks = MACs / (16,384 x M).
 
+## A cost model that fits the pilot to within 26 ticks
+
+The four one-block vector-unit medians (A path) fit R(M) = a + b x M with a = 3,794 and b = 8,626 ticks (residuals -26, +22, +12, -8; least squares on M = 1, 2, 4, 8). The default-timing boot gives a = 3,807 and b = 8,630, so the fit repeats. The S path (single-position schedule repeated M times) fits a = 2,264 and b = 10,182. Read it as: about 3.8 thousand ticks per block that do not depend on M (the 8 KiB weight transfer into the vector unit's memory, which is roughly 1.0 to 1.3 thousand at the measured 306 to 376 MB/s, plus command and drain overhead), and 8.6 thousand ticks of vector work per position per block. That is 16,384 MACs in 8,626 ticks, 1.9 MACs per Count tick or about 89 million MACs per second, against a naive ceiling of 8 lane-MACs per RSP cycle (at 62.5 MHz that would be about 1,500 ticks per position-block). The distance between those two is the unpacking and scheduling cost of the INT4 path, and it is the largest single term at M = 1 (8.6 of 12.4 thousand ticks). This is arithmetic on measured medians; the breakdown inside the 8.6 thousand is not measured.
+
 ## Bound
 
 Step time >= max(PI blocks x P, compute blocks x R(M)) + min(PI blocks, compute blocks) x 1,400 ticks. This assumes perfect packing of the resident-weight compute into the vector unit's idle gaps. A simpler schedule that does not pack resident work is slower (1.37 s per step at M = 1 with the reload).
