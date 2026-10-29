@@ -6,7 +6,7 @@
 
 ## Delivered and pinned
 
-All writes are under `/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/`. Canonical Tensor64 was read only. The implementation/proof/results commit in the separate Paperclip workspace is **`88fc86735a8056edcaac4a9704c318707d8b3bfc`**. Canonical source snapshot: **`e06dc0dbdccdfb2c32d368357a7179e915cb976c`**; individual file hashes in `source_manifest.json` are authoritative in the concurrent checkout. No legacy sessions or source changes were reset, cleaned, stashed, or adopted as instructions. Only this task's paths were committed; nothing was pushed.
+All writes are under `/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/`. Canonical Tensor64 was read only. The implementation/proof/results commit in the separate Paperclip workspace is **`768b7babc2a54b1a5b2d9cff07e2dc6a818b5f74`**. Canonical source snapshot: **`e06dc0dbdccdfb2c32d368357a7179e915cb976c`**; individual file hashes in `source_manifest.json` are authoritative in the concurrent checkout. No legacy sessions or source changes were reset, cleaned, stashed, or adopted as instructions. Only this task's paths were committed; nothing was pushed. The report commit is `ed2cf8c` plus the subsequent provenance correction recorded in the issue delivery footer; unrelated writers advanced shared HEAD between our commits.
 
 - `harness.py`, `skip.c`, `build.py`: runnable full-scan, certified-skip and validation paths. The baseline is the unchanged vendored canonical `head_argmax.c`; original code/scales readers and quantization helpers are linked into the native build.
 - `ABI_AND_BOUNDS.md`: exact representation, two bound derivations, integer overflow limits, tie proof, metadata binding, and float-ABI counterexample.
