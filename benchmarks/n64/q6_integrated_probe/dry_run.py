@@ -14,7 +14,7 @@ def main():
         if hashlib.sha256(raw).hexdigest()!=entry['sha256'] or len(raw)!=entry['bytes']:
             raise SystemExit('REJECTED artifact: '+name)
     for name,digest in receipt['source_sha256'].items():
-        if hashlib.sha256((HERE/name).read_bytes()).hexdigest()!=digest:raise SystemExit('REJECTED source: '+name)
+        if hashlib.sha256((HERE/'source'/name).read_bytes()).hexdigest()!=digest:raise SystemExit('REJECTED source: '+name)
     print('HOST / UNCLEAN — DRY_RUN_ONLY=1; NO_SC64_ACCESS')
     print('ROM_SHA256='+receipt['artifacts']['q6_integrated.z64']['sha256'])
     print('BUILD_ID='+receipt['build_id'])

@@ -84,6 +84,8 @@ RSP_PAIRING_TERMINAL_MARKER = (
 )
 Q6_BUILD_SCHEMA = "tensor64.q6-integrated-build.v1"
 Q6_RUN_SCHEMA = "tensor64.q6-integrated-run.v1"
+Q6_DECODED_REUSE_BUILD_SCHEMA = "tensor64.q6-decoded-reuse-build.v1"
+Q6_DECODED_REUSE_RUN_SCHEMA = "tensor64.q6-decoded-reuse-run.v1"
 Q6_ROM_MARKER = b"T64QI,START"
 Q6_DONE_PREFIX = "T64QI,DONE"
 TIMING_LADDER_BUILD_SCHEMA = "t64_rdram_timing_ladder_build_receipt_v1"
@@ -128,6 +130,8 @@ Q6_CAPTURE_OFFSET = 0x00200000
 Q6_CAPTURE_BYTES = 581128
 Q6_MAILBOX_BYTES = 32
 Q6_PRIVATE_SUBDIR = Path("working/physical-sc64/q6-integrated-SCO-168")
+Q6_DECODED_REUSE_BUILD_DIR = Path("/Volumes/Vault/Agentic/Tensor64/working/q6_decoded_reuse")
+Q6_DECODED_REUSE_PRIVATE_SUBDIR = Path("working/physical-sc64/q6-decoded-reuse")
 Q6_HELPER_FILES = (
     "scripts/run_rdram_probe_physical.py",
     "scripts/sc64_live.py",
@@ -1328,6 +1332,160 @@ def validate_q6_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Pa
     }
 
 
+def validate_q6_decoded_reuse_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                            rom_sha256: str, output_path: Path,
+                                            runner_sha256: str) -> dict:
+    """Validate the opt-in decoded-reuse Q6 build kept in its private build directory."""
+    label = "Q6 decoded reuse"
+    if (receipt.get("schema") != Q6_DECODED_REUSE_BUILD_SCHEMA or
+            receipt.get("domain") != "HOST" or receipt.get("data_status") != "UNCLEAN" or
+            receipt.get("independent_review") is not False or
+            receipt.get("calibration_eligible") is not False):
+        raise StockPreflightError("Q6 decoded-reuse receipt must identify an unreviewed HOST / UNCLEAN build")
+
+    build_dir = Q6_DECODED_REUSE_BUILD_DIR.resolve()
+    receipt_resolved = receipt_path.expanduser().resolve()
+    if receipt_resolved != (build_dir / "build_receipt.json"):
+        raise StockPreflightError("Q6 decoded-reuse receipt must be in the registered private build directory")
+    if not receipt_resolved.is_file():
+        raise StockPreflightError("Q6 decoded-reuse build receipt is missing")
+
+    source_commit = _require_probe_commit(receipt.get("source_commit"), f"{label} source commit")
+    if receipt.get("source_commit_full") != source_commit or receipt.get("source_paths_clean") is not True:
+        raise StockPreflightError("Q6 decoded-reuse source commit or cleanliness receipt is invalid")
+    if not _is_sha256(receipt.get("build_id")):
+        raise StockPreflightError("Q6 decoded-reuse build ID is invalid")
+
+    build_spec = importlib.util.spec_from_file_location(
+        "t64_q6_decoded_reuse_build_inventory", ROOT / "benchmarks/n64/q6_integrated_probe/build_decoded_reuse.py")
+    if build_spec is None or build_spec.loader is None:
+        raise StockPreflightError("cannot load Q6 decoded-reuse build inventory")
+    build_module = importlib.util.module_from_spec(build_spec)
+    try:
+        build_spec.loader.exec_module(build_module)
+    except Exception as exc:  # noqa: BLE001
+        raise StockPreflightError(f"cannot load Q6 decoded-reuse build inventory: {exc}") from exc
+    expected_sources = tuple(build_module.SOURCES + build_module.DEPENDENCIES)
+    source_inventory = receipt.get("source_sha256")
+    if not isinstance(source_inventory, dict) or set(source_inventory) != set(expected_sources):
+        raise StockPreflightError("Q6 decoded-reuse receipt has an invalid source-file inventory")
+    for name in expected_sources:
+        _committed_artifact(name, source_inventory.get(name), f"{label} source {name}", source_commit)
+    expected_build_id = hashlib.sha256(_canonical_json_bytes(source_inventory)).hexdigest()
+    if receipt.get("build_id") != expected_build_id:
+        raise StockPreflightError("Q6 decoded-reuse build ID does not bind the committed source inventory")
+
+    prereg_path = build_dir / "decoded_reuse_preregistration.json"
+    prereg_sha = file_sha256(prereg_path) if prereg_path.is_file() else ""
+    prereg_pin_path = build_dir / "decoded_reuse_preregistration.sha256"
+    if (receipt.get("preregistration_path") != str(prereg_path) or
+            not _is_sha256(prereg_sha) or prereg_sha != receipt.get("preregistration_sha256") or
+            not prereg_pin_path.is_file() or
+            prereg_pin_path.read_text(encoding="ascii").split()[0] != prereg_sha):
+        raise StockPreflightError("Q6 decoded-reuse preregistration binding is invalid")
+    prereg = _read_json_object(prereg_path, "Q6 decoded-reuse preregistration")
+    if prereg.get("schema") != "tensor64.q6-decoded-reuse-prereg.v1":
+        raise StockPreflightError("Q6 decoded-reuse preregistration schema is invalid")
+    if (prereg.get("candidate_kernel", {}).get("path") !=
+            "benchmarks/n64/q6_integrated_probe/rsp_multipos_q6_reuse.S" or
+            prereg.get("candidate_kernel", {}).get("active_M") != [2, 4] or
+            prereg.get("candidate_kernel", {}).get("fallback_M") != [1, 8]):
+        raise StockPreflightError("Q6 decoded-reuse preregistration candidate scope is invalid")
+    comparator = prereg.get("state_comparator")
+    comparator_path = ROOT / "benchmarks/n64/q6_integrated_probe/state_comparator.py"
+    if (not isinstance(comparator, dict) or
+            comparator.get("comparator_path") != "state_comparator.py" or
+            comparator.get("comparator_sha256") != file_sha256(comparator_path)):
+        raise StockPreflightError("Q6 decoded-reuse state comparator preregistration/hash differs")
+
+    helper_inventory = prereg.get("host_helpers_sha256")
+    if not isinstance(helper_inventory, dict) or not helper_inventory:
+        raise StockPreflightError("Q6 decoded-reuse preregistration has no host-helper hashes")
+    for rel, expected in helper_inventory.items():
+        if source_inventory.get(rel) != expected:
+            raise StockPreflightError(f"Q6 decoded-reuse helper is absent from its source inventory: {rel}")
+        _committed_artifact(rel, expected, f"Q6 decoded-reuse host helper {rel}", source_commit)
+    if (helper_inventory.get("scripts/run_rdram_probe_physical.py") != runner_sha256 or
+            file_sha256(Path(__file__).resolve()) != runner_sha256):
+        raise StockPreflightError("Q6 decoded-reuse preregistration does not match the executed physical runner")
+
+    external = prereg.get("external_helpers")
+    expected_external_paths = {
+        "sc64_deployer": Path(live.DEPLOYER).expanduser().resolve(),
+        "park_rom": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64").resolve(),
+        "park_rom_pin": Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256").resolve(),
+    }
+    if not isinstance(external, dict) or set(external) != set(expected_external_paths):
+        raise StockPreflightError("Q6 decoded-reuse preregistration has an incomplete external-helper inventory")
+    for name, expected_path in expected_external_paths.items():
+        row = external.get(name)
+        if (not isinstance(row, dict) or
+                Path(str(row.get("path", ""))).expanduser().resolve() != expected_path or
+                not _is_sha256(row.get("sha256")) or not expected_path.is_file() or
+                file_sha256(expected_path) != row["sha256"]):
+            raise StockPreflightError(f"Q6 decoded-reuse external helper hash differs: {name}")
+    if external["park_rom_pin"]["sha256"] != file_sha256(expected_external_paths["park_rom_pin"]):
+        raise StockPreflightError("Q6 decoded-reuse park-ROM digest pin file differs")
+    if expected_external_paths["park_rom_pin"].read_text(encoding="ascii").split()[0] != external["park_rom"]["sha256"]:
+        raise StockPreflightError("Q6 decoded-reuse park-ROM pin does not name the preregistered park ROM")
+
+    output_resolved = _require_private_path(output_path, f"{label} capture output")
+    capture_root = (PRIVATE_ROOT / Q6_DECODED_REUSE_PRIVATE_SUBDIR).resolve()
+    if not _is_relative_to(output_resolved, capture_root) or output_resolved == capture_root:
+        raise StockPreflightError("Q6 decoded-reuse capture output must be a new child of its private directory")
+    rom_resolved = rom_path.expanduser().resolve()
+    canonical_rom = build_dir / "q6_integrated.z64"
+    if (rom_resolved != canonical_rom or not _is_sha256(rom_sha256) or
+            not rom_resolved.is_file() or file_sha256(rom_resolved) != rom_sha256):
+        raise StockPreflightError("Q6 decoded-reuse receipt does not match its private ROM path and SHA-256")
+
+    artifact_names = set(build_module.ARTIFACTS)
+    artifacts = receipt.get("artifacts")
+    if not isinstance(artifacts, dict) or set(artifacts) != artifact_names:
+        raise StockPreflightError("Q6 decoded-reuse receipt has an incomplete artifact inventory")
+    for name, row in artifacts.items():
+        path = build_dir / name
+        if (not path.is_file() or not isinstance(row, dict) or
+                not _is_sha256(row.get("sha256")) or file_sha256(path) != row["sha256"] or
+                row.get("bytes") != path.stat().st_size):
+            raise StockPreflightError(f"Q6 decoded-reuse build artifact differs from its receipt: {name}")
+    if artifacts["q6_integrated.z64"]["sha256"] != rom_sha256 or artifacts["q6_integrated.z64"]["bytes"] != 4_194_304:
+        raise StockPreflightError("Q6 decoded-reuse receipt does not pin a complete 4 MiB ROM")
+    rom_bytes = rom_resolved.read_bytes()
+    if Q6_ROM_MARKER not in rom_bytes or expected_build_id.encode("ascii") not in rom_bytes:
+        raise StockPreflightError("Q6 decoded-reuse ROM marker or build ID is absent")
+    text_sizes = receipt.get("rsp_text_bytes")
+    layout = prereg.get("imem_and_dmem", {})
+    dmem = receipt.get("dmem", {})
+    candidate = receipt.get("candidate", {})
+    if (not isinstance(text_sizes, dict) or text_sizes.get("baseline") != 2184 or
+            not isinstance(text_sizes.get("candidate"), int) or
+            not 0 < text_sizes["candidate"] <= 4096 or
+            candidate.get("candidate_rsp_text_bytes") != text_sizes["candidate"] or
+            candidate.get("baseline_rsp_text_bytes") != text_sizes["baseline"] or
+            layout.get("baseline_rsp_text_bytes") != text_sizes["baseline"] or
+            layout.get("candidate_rsp_text_bytes") != text_sizes["candidate"] or
+            layout.get("rsp_imem_capacity_bytes") != 4096 or
+            dmem.get("reservation_bytes") != 4096 or
+            layout.get("candidate_extra_scratch_bytes") !=
+            {"M2": 32, "M4": 96, "M8_required_but_not_used": 224} or
+            dmem.get("candidate_extra_scratch_bytes") !=
+            {"M2": 32, "M4": 96, "M8": 224} or
+            layout.get("M8_available_gap_bytes") != 64):
+        raise StockPreflightError("Q6 decoded-reuse RSP IMEM/DMEM limits are invalid")
+
+    return {
+        "build_id": expected_build_id,
+        "source_commit_full": source_commit,
+        "preregistration_sha256": prereg_sha,
+        "state_comparator_sha256": prereg.get("state_comparator", {}).get("comparator_sha256"),
+        "host_helpers_sha256": helper_inventory,
+        "external_helpers": external,
+        "rom_sha256": rom_sha256,
+        "receipt_sha256": file_sha256(receipt_resolved),
+    }
+
+
 def _validate_tick_case_predictions(cases: list, predictions: dict) -> None:
     names = [case.get("name") for case in cases if isinstance(case, dict)]
     if (len(names) != len(cases) or any(not isinstance(name, str) or not name for name in names) or
@@ -2524,7 +2682,7 @@ def _q6_readbacks(port: str, rom: Path, output: Path) -> dict:
 
 def _q6_run_receipt(output: Path, meta: dict, build_receipt: dict,
                     build_receipt_path: Path, probe_identity: dict,
-                    args: argparse.Namespace) -> dict:
+                    args: argparse.Namespace, *, decoded_reuse: bool = False) -> dict:
     template = _read_json_object(ROOT / "benchmarks/n64/q6_integrated_probe/run_receipt.template.json",
                                  "Q6 run receipt template")
     readbacks = meta.get("q6_readbacks", {})
@@ -2538,10 +2696,12 @@ def _q6_run_receipt(output: Path, meta: dict, build_receipt: dict,
     save_bytes = save_path.read_bytes() if save_path.is_file() else b""
     park_path = output / "park_rom_readback.z64"
     park_bytes = park_path.read_bytes() if park_path.is_file() else b""
-    prereg_path = ROOT / "benchmarks/n64/q6_integrated_probe/preregistration.json"
+    prereg_path = ((build_receipt_path.parent / "decoded_reuse_preregistration.json") if decoded_reuse else
+                   ROOT / "benchmarks/n64/q6_integrated_probe/preregistration.json")
     prereg = _read_json_object(prereg_path, "Q6 preregistration")
     run = dict(template)
     run.update({
+        "schema": Q6_DECODED_REUSE_RUN_SCHEMA if decoded_reuse else Q6_RUN_SCHEMA,
         "domain": "PHYS",
         "data_status": "UNCLEAN",
         "started_at_utc": meta.get("started_utc", ""),
@@ -2665,6 +2825,8 @@ def main() -> int:
                                       build_receipt.get("schema") == RSP_PAIRING_BUILD_SCHEMA)
     receipt_identifies_q6 = (isinstance(build_receipt, dict) and
                              build_receipt.get("schema") == Q6_BUILD_SCHEMA)
+    receipt_identifies_q6_reuse = (isinstance(build_receipt, dict) and
+                                   build_receipt.get("schema") == Q6_DECODED_REUSE_BUILD_SCHEMA)
     receipt_identifies_timing_ladder = (isinstance(build_receipt, dict) and
                                         build_receipt.get("schema") == TIMING_LADDER_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
@@ -2683,7 +2845,7 @@ def main() -> int:
                              cpu_pipeline_prefix)
     is_rsp_pairing_probe = (has_rsp_pairing_identity or receipt_identifies_rsp_pairing or
                             rsp_pairing_prefix)
-    is_q6_probe = has_q6_identity or receipt_identifies_q6 or q6_prefix
+    is_q6_probe = has_q6_identity or receipt_identifies_q6 or receipt_identifies_q6_reuse or q6_prefix
     is_timing_ladder_probe = (has_timing_ladder_identity or receipt_identifies_timing_ladder or
                               timing_ladder_prefix)
     is_rowpair_probe = has_rowpair_identity or receipt_identifies_rowpair or rowpair_prefix
@@ -2728,7 +2890,7 @@ def main() -> int:
         raise SystemExit(f"Q6 integrated ROM requires the canonical {Q6_DONE_PREFIX} prefix")
     if is_q6_probe and not has_q6_identity:
         raise SystemExit("Q6 integrated ROM identity marker is missing")
-    if is_q6_probe and not receipt_identifies_q6:
+    if is_q6_probe and not (receipt_identifies_q6 or receipt_identifies_q6_reuse):
         raise SystemExit("Q6 physical acquisition requires its build receipt")
     if is_timing_ladder_probe and args.done_prefix != TIMING_LADDER_DONE_PREFIX:
         raise SystemExit(f"timing-ladder ROM requires the canonical {TIMING_LADDER_DONE_PREFIX} prefix")
@@ -2796,10 +2958,16 @@ def main() -> int:
                                  "case_list_path": probe_identity["case_list_path"]}
                 build_receipt_sha = probe_identity["receipt_sha256"]
             elif is_q6_probe:
-                probe_identity = validate_q6_build_receipt(
-                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
-                    output_path=args.output, runner_sha256=runner_sha or zhash(Path(__file__).resolve()),
-                )
+                if receipt_identifies_q6_reuse:
+                    probe_identity = validate_q6_decoded_reuse_build_receipt(
+                        build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                        output_path=args.output, runner_sha256=runner_sha or zhash(Path(__file__).resolve()),
+                    )
+                else:
+                    probe_identity = validate_q6_build_receipt(
+                        build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                        output_path=args.output, runner_sha256=runner_sha or zhash(Path(__file__).resolve()),
+                    )
                 build_receipt = {**build_receipt,
                                  "source_commit_full": probe_identity["source_commit_full"]}
             else:
@@ -3553,11 +3721,13 @@ def main() -> int:
                    (out / "park_rom_readback.z64").is_file())
         if terminal == "DONE":
             run_receipt = _q6_run_receipt(out, meta, build_receipt, build_receipt_path,
-                                          probe_identity, args)
+                                          probe_identity, args, decoded_reuse=receipt_identifies_q6_reuse)
             strict_path = out / "strict.json"
             meta["strict_verification_started_at"] = stamps()
             save()
-            verifier = ROOT / "benchmarks/n64/q6_integrated_probe/verify_capture.py"
+            verifier = (ROOT / "benchmarks/n64/q6_integrated_probe/verify_decoded_reuse_capture.py"
+                        if receipt_identifies_q6_reuse else
+                        ROOT / "benchmarks/n64/q6_integrated_probe/verify_capture.py")
             verify_cp = subprocess.run(
                 [sys.executable, str(verifier), str(out / "capture.bin"),
                  "--run", str(out / "run.json"), "--build", str(build_receipt_path),

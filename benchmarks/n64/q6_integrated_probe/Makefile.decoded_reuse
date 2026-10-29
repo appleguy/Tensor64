@@ -1,0 +1,49 @@
+N64_INST ?= /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain
+export N64_INST
+SOURCE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+BUILD_DIR ?= /Volumes/Vault/Agentic/Tensor64/working/q6_decoded_reuse/obj
+HOST_CC ?= cc
+CFLAGS += -I$(BUILD_DIR) -I$(SOURCE_DIR) -I$(SOURCE_DIR)/.. -O2 -fno-fast-math -ffp-contract=off
+include $(N64_INST)/include/n64.mk
+N64_ROM_ELFCOMPRESS = 0
+N64_ROM_SAVETYPE =
+N64_ROM_TITLE = "T64 Q6 decoded reuse"
+LDFLAGS += --wrap=debug_assert_func_f -e,t64_stack_entry
+N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
+OBJS = $(BUILD_DIR)/main_decoded_reuse.o $(BUILD_DIR)/t64_stack_entry.o \
+       $(BUILD_DIR)/rsp_multipos_q6.o $(BUILD_DIR)/rsp_multipos_q6_reuse.o \
+       $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o
+
+.PHONY: all receipt candidate_rom FORCE
+FORCE:
+all: candidate_rom
+
+$(BUILD_DIR)/input-generator: $(SOURCE_DIR)/generate_inputs.c $(SOURCE_DIR)/contract.h $(SOURCE_DIR)/q6_contract.h
+	@mkdir -p $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror $(SOURCE_DIR)/generate_inputs.c -o $@
+
+$(BUILD_DIR)/oracle_generated.h: $(BUILD_DIR)/input-generator
+	$< $(BUILD_DIR)/weights.bin $(SOURCE_DIR)/oracle.json $@
+
+$(BUILD_DIR)/reuse_build_id.h: FORCE $(SOURCE_DIR)/build_decoded_reuse.py $(SOURCE_DIR)/decoded_reuse_preregistration.json $(SOURCE_DIR)/decoded_reuse_preregistration.sha256
+	python3 $(SOURCE_DIR)/build_decoded_reuse.py identity --output $@
+
+$(BUILD_DIR)/main_decoded_reuse.o: $(SOURCE_DIR)/main_decoded_reuse.c $(SOURCE_DIR)/contract.h $(SOURCE_DIR)/q6_contract.h $(BUILD_DIR)/oracle_generated.h $(BUILD_DIR)/reuse_build_id.h
+$(BUILD_DIR)/t64_stack_entry.o: $(SOURCE_DIR)/../rdram_ras_probe/t64_stack_entry.S
+$(BUILD_DIR)/t64_stack_entry.o: ; @mkdir -p $(dir $@); $(CC) $(ASFLAGS) -c $< -o $@
+$(BUILD_DIR)/crash_recovery.o: $(SOURCE_DIR)/../crash_recovery.c $(SOURCE_DIR)/../crash_recovery.h
+$(BUILD_DIR)/crash_recovery.o: ; @mkdir -p $(dir $@); $(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/sc64aux.o: $(SOURCE_DIR)/../sc64aux.c $(SOURCE_DIR)/../sc64aux.h
+$(BUILD_DIR)/sc64aux.o: ; @mkdir -p $(dir $@); $(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/rsp_multipos_q6.o: $(SOURCE_DIR)/rsp_multipos_q6.S
+$(BUILD_DIR)/rsp_multipos_q6_reuse.o: $(SOURCE_DIR)/rsp_multipos_q6_reuse.S
+$(BUILD_DIR)/q6_integrated_base.elf: $(OBJS)
+q6_integrated_base.z64: $(BUILD_DIR)/q6_integrated_base.elf
+
+candidate_rom: q6_integrated_base.z64 $(BUILD_DIR)/weights.bin
+	python3 $(SOURCE_DIR)/build_decoded_reuse.py package --base $< --weights $(BUILD_DIR)/weights.bin --output q6_integrated.z64
+
+receipt: all
+	python3 $(SOURCE_DIR)/build_decoded_reuse.py receipt --output build_receipt.json
+
+-include $(wildcard $(BUILD_DIR)/*.d)

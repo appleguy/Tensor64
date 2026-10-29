@@ -1,0 +1,156 @@
+{
+  "schema": "tensor64.q6-decoded-reuse-prereg.v1",
+  "domain": "HOST",
+  "data_status": "UNCLEAN",
+  "registered_at_utc": "2026-10-29T19:56:46.776200+00:00",
+  "issue": "SCO-223",
+  "status": "registered before any Lead measurement; this worker performs HOST work only",
+  "independent_review": false,
+  "scope": "Opt-in schedule R in one ROM alongside unchanged schedule A. Reuse decoded weight slices for M=2 and M=4. M=1 and M=8 dispatch to A.",
+  "baseline_kernel": {
+    "path": "benchmarks/n64/q6_integrated_probe/rsp_multipos_q6.S",
+    "sha256": "da5d1078da80c339e2b7e3604e3680e09e0b207d71bdba40de2a74438742f913",
+    "schedule": "A"
+  },
+  "candidate_kernel": {
+    "path": "benchmarks/n64/q6_integrated_probe/rsp_multipos_q6_reuse.S",
+    "schedule": "R",
+    "active_M": [
+      2,
+      4
+    ],
+    "fallback_M": [
+      1,
+      8
+    ],
+    "M8_reason": "224 B extra scratch is required while the existing 4 KiB layout has only a 64 B named gap, which is not contiguous with ACT."
+  },
+  "predicted_count_ticks_saved_per_output_position_block": {
+    "basis": "SCO-220 rank-1 decode-only ceiling is 2,304*(1-1/M). Expected values are the midpoint of the conservative_v1 and ares_registers_v1 issue projections, rounded to integer Count ticks per output position-block.",
+    "M2": {
+      "rank1_upper_bound": 1152,
+      "conservative_v1": 633,
+      "ares_registers_v1": 681,
+      "expected": 657,
+      "expected_fraction_of_upper_bound": 0.5703
+    },
+    "M4": {
+      "rank1_upper_bound": 1728,
+      "conservative_v1": 1361,
+      "ares_registers_v1": 1433,
+      "expected": 1397,
+      "expected_fraction_of_upper_bound": 0.8084
+    },
+    "M8": {
+      "rank1_upper_bound": 2016,
+      "conservative_v1": 0,
+      "ares_registers_v1": 0,
+      "expected": 0,
+      "expected_fraction_of_upper_bound": 0.0
+    }
+  },
+  "prediction_basis": "The projections retain all dot, correction and per-position output work. They add the reuse-path scratch-address, initialization, loop and taken-branch costs; only repeated packed-weight decode is removed. Thus the expected fraction of the 2,304*(1-1/M) decode-only ceiling is below 1. M=8 dispatches to A and predicts zero saving. Eight K-group commands use nominal 0.75 Count/RSP. These are ANALYTIC estimates only; DMA service, host dispatch, Count calibration and retail RSP timing are not modeled.",
+  "imem_and_dmem": {
+    "candidate_rsp_text_bytes": 3008,
+    "baseline_rsp_text_bytes": 2184,
+    "rsp_imem_capacity_bytes": 4096,
+    "candidate_dmem_reservation_bytes": 4096,
+    "candidate_extra_scratch_bytes": {
+      "M2": 32,
+      "M4": 96,
+      "M8_required_but_not_used": 224
+    },
+    "activation_region_high_water_bytes": {
+      "M2": 288,
+      "M4": 608,
+      "M8_required_but_not_used": 1248
+    },
+    "M8_available_gap_bytes": 64,
+    "scratch_mapping": "MP_DOT holds position 0; positions 1..M-1 use the ACT reservation after M*128 activation bytes."
+  },
+  "host_equivalence": {
+    "fixtures": "all four existing fixtures and all 16 fixture banks",
+    "positions": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "comparison": "elementwise against direct int64 signed-floor oracle plus each fixture-bank canonical output digest",
+    "candidate_overlay_guest_check": "same ROM includes baseline A and opt-in R overlays; integrated guest checks each output against int64 oracle"
+  },
+  "state_comparator": {
+    "policy_id": "q6-known-dynamic-bits-v2",
+    "masks": {
+      "chip0.mode": "0x00c0c0c0",
+      "chip2.mode": "0x00c0c0c0",
+      "chip4.mode": "0x00c0c0c0",
+      "chip6.mode": "0x00c0c0c0",
+      "ri.refresh": "0x00010000"
+    },
+    "excluded_words": [
+      "chip0.ref_row",
+      "chip2.ref_row",
+      "chip4.ref_row",
+      "chip6.ref_row"
+    ],
+    "evidence_commits": [
+      "1baeb9ce23b28e901c8d3248f3e0eacc1d183170",
+      "f0687449147cbffbb5e98e2122261f94ef443394",
+      "db814282266b233d2be553df93524e6dc88dc3b4",
+      "2ab63b0d199057a7fd2460113c510ced23453e23",
+      "163a06cfa0b689b1ea89b580f5d303f9862d48f3",
+      "f9e821673660c246e6c1bc4b04c5e8a4bb8430c6"
+    ],
+    "comparator_path": "state_comparator.py",
+    "comparator_sha256": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
+  },
+  "host_helpers_sha256": {
+    "scripts/run_rdram_probe_physical.py": "549dc15a39a81d2a516d7eba86e137d206dba2915e4f68964e6ebebd2abbf11d",
+    "scripts/sc64_live.py": "41bbc7439a2e0229e3c715041ddee2be82c99fe1cdcb48e1839a793271c2028a",
+    "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
+    "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
+    "scripts/check_upstream_main_only.sh": "6e45d94ce0ecd762cac14413b9d97b62ea8410090dfd9ae95d65dda7fb980f64",
+    "benchmarks/n64/q6_integrated_probe/build_decoded_reuse.py": "081492e80b1305670514ade272955b23371b1cbae34a91375fca2ba7bc46504b",
+    "benchmarks/n64/q6_integrated_probe/dry_run.py": "201ec50245aa95fdf6700d0a78dd6b09e05ce3c2249a4a5d341869113c8eda7a",
+    "benchmarks/n64/q6_integrated_probe/verify_capture.py": "a92c8b5479d164295e77813b01465fccb2a5f38490b4e61ca411a86083d79ac2",
+    "benchmarks/n64/q6_integrated_probe/verify_decoded_reuse_capture.py": "6cd1e57ae6757c1b047835ed826b0af38a187303493b2efd7a29101ffb13845a",
+    "benchmarks/n64/q6_integrated_probe/state_comparator.py": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
+  },
+  "external_helpers": {
+    "sc64_deployer": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer",
+      "sha256": "8afdb0a9b08f25b383cfa3a110577a98b25c4df0539a52b8ffb22457703c2908"
+    },
+    "park_rom": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64",
+      "sha256": "019da4e581576f015b20bd5c41310fc56139408de3c1bc24b2798972126efd97"
+    },
+    "park_rom_pin": {
+      "path": "/Volumes/NVM/Tensor64-Private/working/sc64_park/current.sha256",
+      "sha256": "efb263a52202dbcd80f37c1e2b7f4d2fd22d4870733cb4957a98a5e94e1b4e4c"
+    }
+  },
+  "matched_console_measurement": {
+    "owner": "Lead only; this worker performs no physical action",
+    "booting": "one ROM with A and R overlays; matched A/R pairs in the same boot",
+    "fixture": 0,
+    "matrix": "M=1,2,4,8; q=1,16; N, serial, PI-only, SP/RSP-only, concurrent; eight repetitions; same null subtraction and median procedure as the integrated pilot",
+    "pair_order": "Within each of eight repetitions, 40 randomized (M,q,condition) cells run as adjacent A/R pairs; A then R on even repetitions, R then A on odd repetitions.",
+    "primary": "M=2, q=1, SP/RSP-only; M=4 is secondary. M=1 and M=8 R requests use schedule A.",
+    "pass_rule": "Every output element matches the guest int64 oracle for both A and R. For M=2 (and reported secondarily M=4), median null-adjusted A-minus-R Count ticks must be positive and greater than max(MAD_A,MAD_R) across eight repetitions.",
+    "stop_rule": "Stop on any output mismatch, guard, timeout, completion, readback or preflight failure. Stop after the first M=2 comparison if its pass rule fails. No retry or second run under this preregistration."
+  },
+  "evidence_limits": [
+    "No hardware bit-exact claim is made by host or emulator output.",
+    "No PHYS speed result exists until the Lead completes the preregistered matched console procedure.",
+    "The fixture set cannot prove equivalence for all possible inputs.",
+    "There is no independent Tensor64 reviewer; no clean-data claim is made."
+  ],
+  "residuals": [
+    "Count predictions are ANALYTIC, use uncalibrated pairing rules and nominal clocks, and exclude DMA/dispatch costs.",
+    "The host schedule mirror does not execute assembled RSP instructions.",
+    "The M8 reuse path is not built; candidate R uses schedule A at M8.",
+    "No console, lock, upload, GPU or hardware action is part of this task."
+  ]
+}
