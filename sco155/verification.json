@@ -1,0 +1,63 @@
+{
+  "schema": "sco155.host_verification.v1",
+  "domain": "HOST / ANALYTIC",
+  "physical_work_performed": false,
+  "independent_review": false,
+  "report_sha256": "99084e4cb61dba3795659f8c6492ba9df86c07f2e6b9aeb36056030d0b9e85a1",
+  "report_bytes": 50941,
+  "report_words": 6618,
+  "five_questions_present": true,
+  "source_reference_ids_resolved": true,
+  "source_count": 14,
+  "statistics_are_hypothetical": true,
+  "nominal_pi_64k_ms": 12.437333333333333,
+  "nominal_pi_64k_decimal_MB_s": 5.269296740994854,
+  "sp_1k_sustained_equivalent_count_ticks": 156.86274509803923,
+  "sp_interval_percent_of_pi_64k": 0.026906131234655097,
+  "weight_bytes_32x512": 8192,
+  "scale_bytes_32x512": 64,
+  "weight_bytes_512x512": 131072,
+  "scale_bytes_512x512": 1024,
+  "sample_size_examples": [
+    {
+      "hypothetical_p10_p90_relative_spread": 0.05,
+      "paired_log_sd_rho0": 0.027587917654747995,
+      "n_5pct_normal_approx": 3,
+      "n_20pct_normal_approx": 1
+    },
+    {
+      "hypothetical_p10_p90_relative_spread": 0.1,
+      "paired_log_sd_rho0": 0.05517583530949599,
+      "n_5pct_normal_approx": 11,
+      "n_20pct_normal_approx": 1
+    },
+    {
+      "hypothetical_p10_p90_relative_spread": 0.2,
+      "paired_log_sd_rho0": 0.11035167061899198,
+      "n_5pct_normal_approx": 41,
+      "n_20pct_normal_approx": 3
+    },
+    {
+      "hypothetical_p10_p90_relative_spread": 0.4,
+      "paired_log_sd_rho0": 0.22070334123798396,
+      "n_5pct_normal_approx": 161,
+      "n_20pct_normal_approx": 12
+    }
+  ],
+  "limitations": [
+    "No hardware results newly validated",
+    "No simulator execution or source audit of the project simulator",
+    "No actual p10/p90 case spreads supplied",
+    "Source link resolution verified syntactically; retrieved source content was inspected during research"
+  ],
+  "matrix_pdf": {
+    "pages": 1,
+    "bytes": 11033,
+    "sha256": "81f3f00d5cd47c725e03008a17998f855011579616765cc0e760d77b9052991f",
+    "structure_check": "passed",
+    "visual_render_check": "not_run",
+    "visual_render_reason": "sips could not write its system temporary file under filesystem policy"
+  },
+  "issue_document_readback_match": "Exact after removal of one final newline by document storage",
+  "issue_document_revision": "2de09663-6646-448f-9a9a-658dc00506ce"
+}
