@@ -1,0 +1,2296 @@
+[
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "current",
+    "policy": {
+      "name": "no_regroup",
+      "regroup": false,
+      "row_window": null,
+      "expert_slots": 0,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 217851456,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 6601559.2727272725,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.4460778257576986,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 9861448,
+      "activations": 10384,
+      "expert_staging": 495360,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "current",
+    "policy": {
+      "name": "ideal_regroup",
+      "regroup": true,
+      "row_window": null,
+      "expert_slots": null,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 19814400,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 59336256,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 40,
+      "expert_reloads": 0,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 1798068.3636363635,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.1214983298761253,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 14815048,
+      "activations": 10384,
+      "expert_staging": 4953600,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "current",
+    "policy": {
+      "name": "finite_w2_c1",
+      "regroup": true,
+      "row_window": 2,
+      "expert_slots": 1,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 175027200,
+      "serial_pi_shared": 288794880,
+      "pi_head": 21795840,
+      "serial_pi_head": 35963136,
+      "pi_expert": 99072000,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 296052288,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 200,
+      "expert_reloads": 160,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 8971281.454545455,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.6062037103926081,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 1609296,
+      "activations": 13328,
+      "expert_staging": 495360,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "1": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "current",
+    "policy": {
+      "name": "finite_w4_c2",
+      "regroup": true,
+      "row_window": 4,
+      "expert_slots": 2,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 105016320,
+      "serial_pi_shared": 288794880,
+      "pi_head": 13077504,
+      "serial_pi_head": 35963136,
+      "pi_expert": 59443200,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 177694272,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 120,
+      "expert_reloads": 80,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 5384674.909090909,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.3638510201343667,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 2106720,
+      "activations": 15392,
+      "expert_staging": 990720,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "3": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "early_layer",
+    "policy": {
+      "name": "no_regroup",
+      "regroup": false,
+      "row_window": null,
+      "expert_slots": 0,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 217851456,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 6601559.2727272725,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.4460778257576986,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 9861448,
+      "activations": 19600,
+      "expert_staging": 495360,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "early_layer",
+    "policy": {
+      "name": "ideal_regroup",
+      "regroup": true,
+      "row_window": null,
+      "expert_slots": null,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 19814400,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 59336256,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 40,
+      "expert_reloads": 0,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 1798068.3636363635,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.1214983298761253,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 14815048,
+      "activations": 19600,
+      "expert_staging": 4953600,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "early_layer",
+    "policy": {
+      "name": "finite_w2_c1",
+      "regroup": true,
+      "row_window": 2,
+      "expert_slots": 1,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 175027200,
+      "serial_pi_shared": 288794880,
+      "pi_head": 21795840,
+      "serial_pi_head": 35963136,
+      "pi_expert": 99072000,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 296052288,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 200,
+      "expert_reloads": 160,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 8971281.454545455,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.6062037103926081,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 1610320,
+      "activations": 14352,
+      "expert_staging": 495360,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "1": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "early_layer",
+    "policy": {
+      "name": "finite_w4_c2",
+      "regroup": true,
+      "row_window": 4,
+      "expert_slots": 2,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 105016320,
+      "serial_pi_shared": 288794880,
+      "pi_head": 13077504,
+      "serial_pi_head": 35963136,
+      "pi_expert": 59443200,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 177694272,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 120,
+      "expert_reloads": 80,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 5384674.909090909,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.3638510201343667,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 2109792,
+      "activations": 18464,
+      "expert_staging": 990720,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "3": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token",
+    "policy": {
+      "name": "no_regroup",
+      "regroup": false,
+      "row_window": null,
+      "expert_slots": 0,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 217851456,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 6601559.2727272725,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.4460778257576986,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 9861448,
+      "activations": 19528,
+      "expert_staging": 495360,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "0": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token",
+    "policy": {
+      "name": "ideal_regroup",
+      "regroup": true,
+      "row_window": null,
+      "expert_slots": null,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 19814400,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 59336256,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 40,
+      "expert_reloads": 0,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 1798068.3636363635,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.1214983298761253,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 14815048,
+      "activations": 19528,
+      "expert_staging": 4953600,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "0": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token",
+    "policy": {
+      "name": "finite_w2_c1",
+      "regroup": true,
+      "row_window": 2,
+      "expert_slots": 1,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 301046784,
+      "serial_pi_shared": 288794880,
+      "pi_head": 21795840,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 501329472,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 15191802.181818182,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 1.0265341575592455,
+    "byte_policy_verdict": "REJECT",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 1609304,
+      "activations": 13336,
+      "expert_staging": 495360,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "0": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token",
+    "policy": {
+      "name": "finite_w4_c2",
+      "regroup": true,
+      "row_window": 4,
+      "expert_slots": 2,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 294045696,
+      "serial_pi_shared": 288794880,
+      "pi_head": 13077504,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 485610048,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 14715456.0,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.9943466908843228,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 2106728,
+      "activations": 15400,
+      "expert_staging": 990720,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "0": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token_early",
+    "policy": {
+      "name": "no_regroup",
+      "regroup": false,
+      "row_window": null,
+      "expert_slots": 0,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 178329600,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 217851456,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 360,
+      "expert_reloads": 320,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 6601559.2727272725,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.4460778257576986,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 9861448,
+      "activations": 18576,
+      "expert_staging": 495360,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token_early",
+    "policy": {
+      "name": "ideal_regroup",
+      "regroup": true,
+      "row_window": null,
+      "expert_slots": null,
+      "shared_slots": null,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 35005440,
+      "serial_pi_shared": 288794880,
+      "pi_head": 4359168,
+      "serial_pi_head": 35963136,
+      "pi_expert": 19814400,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 59336256,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 40,
+      "expert_reloads": 0,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 1798068.3636363635,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.1214983298761253,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 14815048,
+      "activations": 18576,
+      "expert_staging": 4953600,
+      "shared_staging": 9841152,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "8": 360
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token_early",
+    "policy": {
+      "name": "finite_w2_c1",
+      "regroup": true,
+      "row_window": 2,
+      "expert_slots": 1,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 175027200,
+      "serial_pi_shared": 288794880,
+      "pi_head": 21795840,
+      "serial_pi_head": 35963136,
+      "pi_expert": 99072000,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 296052288,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 200,
+      "expert_reloads": 160,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 8971281.454545455,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.6062037103926081,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 1611344,
+      "activations": 15376,
+      "expert_staging": 495360,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "1": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  },
+  {
+    "schema": "n5-joint-trace-v1",
+    "evidence": "HOST",
+    "accounting_evidence": "SIM",
+    "data_status": "UNCLEAN",
+    "residuals": [
+      "Public synthetic token/route fixtures; no trained student acceptance or quality measurement.",
+      "Byte geometry, residency, request sizes and all live-buffer sizes are assumptions.",
+      "Scalar causal-prefix surrogate is not the Arch A attention/loop/Engram numerical graph.",
+      "No measured PI/SD/SP service durations, overlap, RSP implementation, physical deadline or speed evidence.",
+      "Cold transaction caches; one-request Engram staging; no cross-transaction cache retention.",
+      "Drafter work, prefill, SP-DMA and internal RDRAM traffic are excluded and cannot be inferred zero.",
+      "Source student receipt: exact opaque-ID/file-hash checks only; no semantic or near-duplicate checks.",
+      "Source student receipt: rights and independent acceptance not established by its checker.",
+      "Source student receipt: legacy General-root 178 train and 4 validation hits remain unmapped.",
+      "Source student receipt: 297 train and 2 Q16 selection lexical candidates excluded but not independently dispositioned.",
+      "Source student receipt: no semantic/source-family or SFT all-turn scan; validation arrays byte-identical across named domains."
+    ],
+    "fixture": "high_accept_high_reuse",
+    "width": 8,
+    "route_mode": "prev_token_early",
+    "policy": {
+      "name": "finite_w4_c2",
+      "regroup": true,
+      "row_window": 4,
+      "expert_slots": 2,
+      "shared_slots": 1,
+      "live_limit_bytes": null
+    },
+    "counts": {
+      "pi_shared": 105016320,
+      "serial_pi_shared": 288794880,
+      "pi_head": 13077504,
+      "serial_pi_head": 35963136,
+      "pi_expert": 59443200,
+      "serial_pi_expert": 163468800,
+      "pi_input": 9792,
+      "serial_pi_input": 8976,
+      "sd_engram": 147456,
+      "serial_sd_engram": 135168,
+      "verify_steps": 4,
+      "verifier_rows": 36,
+      "proposal_slots": 32,
+      "accepted_tokens": 30,
+      "committed_outputs": 33,
+      "correction_tokens": 0,
+      "bonus_tokens": 3,
+      "target_only_tokens": 0,
+      "total_bytes": 177694272,
+      "serial_total_bytes": 488370960,
+      "expert_loads": 120,
+      "expert_reloads": 80,
+      "expert_union_count": 40,
+      "route_requests": 360,
+      "input_rows": 36,
+      "engram_requests": 288
+    },
+    "bytes_per_committed_output": 5384674.909090909,
+    "serial_bytes_per_committed_output": 14799120.0,
+    "traffic_ratio_to_serial": 0.3638510201343667,
+    "byte_policy_verdict": "BYTE_ONLY_SURVIVOR",
+    "speed_verdict": "NOT_ESTABLISHED",
+    "target_acceptance_measured": false,
+    "output_digest": "e0fd3bb93e437e2a9683111e3800461a82aef684d2945da22dcc5832ab276850",
+    "live_peak_bytes": {
+      "total": 2110816,
+      "activations": 19488,
+      "expert_staging": 990720,
+      "shared_staging": 1089792,
+      "transaction_state": 2304,
+      "metadata": 576,
+      "engram_staging": 512
+    },
+    "logical_route_lead_event_histogram": {
+      "3": 320,
+      "0": 40
+    },
+    "positions": [
+      {
+        "position": 1,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 2,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 3,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 4,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 5,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 6,
+        "proposal_slots": 4,
+        "reached": 4,
+        "accepted": 4,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 7,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      },
+      {
+        "position": 8,
+        "proposal_slots": 4,
+        "reached": 3,
+        "accepted": 3,
+        "conditional_acceptance": 1.0,
+        "sparse_tail": true
+      }
+    ]
+  }
+]

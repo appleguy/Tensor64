@@ -1,0 +1,52 @@
+ M AGENTS.md
+ M benchmarks/n64/rdram_geometry_probe/main.c
+ M benchmarks/n64/rsp_multipos_i4_probe/run_console.py
+ M docs/research_notes/t64-training/LOG.md
+ M experiments/t64_quality/export_tile_bits_v1.py
+ M experiments/t64_quality/test_export_fixed_scales_v1.py
+ M experiments/teacher_transfer_v1/lightning16k_ce_control_owner_selection_v1.md
+ M experiments/teacher_transfer_v1/lightning30b_package/build-wrx.ps1
+ M missions/lightning-teacher-match/slices/03-student-iterations/PROGRESS.md
+ M missions/lightning-teacher-match/slices/04-eval-integrity/PROGRESS.md
+ M missions/lightning-teacher-match/slices/04-eval-integrity/SPEC.md
+?? .claude/
+?? .mcp.json
+?? .openrig/
+?? CLAUDE.md
+?? benchmarks/n64/q6_integrated_probe/
+?? docs/research_notes/t64-training/seat-delay-incident.md
+?? docs/review/rdram-prereg-guard-29591ff/
+?? docs/review/rdram-prereg-guard-43b37f56/
+?? docs/review/rdram-prereg-guard-55adfd73/
+?? docs/review/rdram-prereg-guard-9592b18d/
+?? docs/review/rdram-prereg-guard-b9643a76/
+?? docs/review/rdram-stock-probe-a1a13346/
+?? docs/review/rdram-stock-probe-v2/
+?? docs/review/rdram-werror-91a397bf/
+?? docs/review/rsp-q6-32x512-faf6d159/
+?? docs/review/rsp-q6-capture-freshness-a537520d/
+?? docs/review/rsp-q6-mailbox-freshness-c0d3db99/
+?? docs/review/rsp-q6-mailbox-tick-7536807e/
+?? experiments/teacher_transfer_v1/build_lightning16k_ce_replay_v1.py
+?? experiments/teacher_transfer_v1/build_lightning16k_role_receipts_v1.py
+?? experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_run_manifest_v1.json
+?? experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_run_manifest_v1.json.sha256
+?? experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_trainer_config_v1.json
+?? experiments/teacher_transfer_v1/lightning30b_package/aggregate_stagea_score.py
+?? experiments/teacher_transfer_v1/lightning30b_package/build-lightning16k-input-swap-smoke.ps1
+?? experiments/teacher_transfer_v1/lightning30b_package/build-lightning16k-state-smoke.ps1
+?? experiments/teacher_transfer_v1/lightning30b_package/prepare_stagea_score_requests.py
+?? experiments/teacher_transfer_v1/lightning30b_package/run_stagea_score.ps1
+?? experiments/teacher_transfer_v1/lightning30b_package/src/lightning16k_input_swap_smoke.cpp
+?? experiments/teacher_transfer_v1/lightning30b_package/src/lightning16k_state_smoke.cpp
+?? experiments/teacher_transfer_v1/lightning30b_package/src/stagea_score.cpp
+?? experiments/teacher_transfer_v1/qat_packed_route_fixture_v1.py
+?? experiments/teacher_transfer_v1/reencode_q16_lightning16k_globalmass_v1.py
+?? missions/diffusion-text-lm/slices/02-cost-model/proof/bd16k-probe-contract.md
+?? missions/lightning-teacher-match/slices/.nn-01
+?? missions/lightning-teacher-match/slices/.nn-02
+?? missions/lightning-teacher-match/slices/.nn-03
+?? missions/lightning-teacher-match/slices/.nn-04
+?? missions/n64-runtime/slices/.nn-01
+?? missions/n64-runtime/slices/.nn-02
+?? missions/n64-runtime/slices/.nn-03
