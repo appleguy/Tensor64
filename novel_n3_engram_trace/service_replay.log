@@ -1,0 +1,11 @@
+{
+  "label": "HOST replay of PHYS-source samples / ANALYTIC deadlines",
+  "cases": 128,
+  "record_counts": {
+    "C0_BLOCK": 200,
+    "C1_ASYNC_ALONE": 200,
+    "C2_DMA_ALONE_64K": 200,
+    "C3_OVERLAP_BRAM_64K": 200
+  },
+  "source_raw_sha256": "7a407268c0e3c1a2d4ef5b83bd4ee62805c13030b15e013b6a0cb801bebfeaf4"
+}

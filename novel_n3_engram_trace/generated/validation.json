@@ -1,0 +1,90 @@
+{
+  "label": "HOST",
+  "packing": {
+    "naive34": {
+      "crossing_tested_rows": 991,
+      "full_table_crossings": 786440,
+      "guard_padding_byte": 165,
+      "image_with_prefix_bytes": 432021504,
+      "packet": {
+        "sectors": 5021,
+        "sparse_container_bytes": 2590852
+      },
+      "storage_bytes": 427827200,
+      "table_base_lbas": [
+        8192,
+        86529,
+        164866,
+        243203,
+        321540,
+        452103,
+        582666,
+        713229
+      ],
+      "table_payload_bytes": 427824992,
+      "table_sector_counts": [
+        78337,
+        78337,
+        78337,
+        78337,
+        130563,
+        130563,
+        130563,
+        130563
+      ],
+      "total_rows": 12583088,
+      "validated_rows": 6494,
+      "wrong_rows": 0
+    },
+    "packed15": {
+      "crossing_tested_rows": 0,
+      "full_table_crossings": 0,
+      "guard_padding_byte": 165,
+      "image_with_prefix_bytes": 433698816,
+      "packet": {
+        "sectors": 4181,
+        "sparse_container_bytes": 2157412
+      },
+      "storage_bytes": 429504512,
+      "table_base_lbas": [
+        8192,
+        86836,
+        165480,
+        244124,
+        322768,
+        453843,
+        584918,
+        715993
+      ],
+      "table_payload_bytes": 427824992,
+      "table_sector_counts": [
+        78644,
+        78644,
+        78644,
+        78644,
+        131075,
+        131075,
+        131075,
+        131075
+      ],
+      "total_rows": 12583088,
+      "validated_rows": 6494,
+      "wrong_rows": 0
+    }
+  },
+  "parity": {
+    "canonical_export_hash_comparisons": 8192,
+    "multipliers_and_prime_parity": true
+  },
+  "prime_rows": [
+    1179649,
+    1966123
+  ],
+  "residuals": [
+    "UNCLEAN candidate configuration; no clean-data claim",
+    "synthetic public token IDs and synthetic row values; no trained checkpoint",
+    "candidate consumer time and allocation lifetime are unmeasured",
+    "no new PHYS or EMU execution; no model-quality or full-RDRAM-fit result",
+    "historic service domains do not calibrate candidate LBAs or a new card"
+  ]
+}

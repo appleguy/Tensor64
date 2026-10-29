@@ -1,0 +1,5 @@
+    [LD] build/n3_packed15_short_bram.elf
+      text       data        bss      total filename
+    122328      45300     106328     273956 build/n3_packed15_short_bram.elf
+Adding 'fs/weights.bin' to filesystem image.
+    [Z64] n3_packed15_short_bram.z64

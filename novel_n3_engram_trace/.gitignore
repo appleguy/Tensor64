@@ -1,0 +1,13 @@
+__pycache__/
+packet_verify
+*.zip
+*.zip.sha256
+custom_replay/
+api_receipts/
+.paperclip-artifact/
+rom_build/**/host_control_test
+rom_build/**/host_control_test.dSYM/
+rom_build/**/build/*.o
+rom_build/**/build/*.d
+rom_build/**/build/*.stripped
+rom_build/**/build/*.sym

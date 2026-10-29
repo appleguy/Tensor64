@@ -1,0 +1,13 @@
+{
+  "checkpoint_loaded": false,
+  "device": "cpu",
+  "errors": 0,
+  "label": "HOST CPU hash parity only",
+  "prime_rows": [
+    1179649,
+    1966123
+  ],
+  "row_index_comparisons": 40960,
+  "torch_version": "2.8.0",
+  "training_or_scoring": false
+}

@@ -1,0 +1,76 @@
+{
+  "label": "HOST",
+  "packing": {
+    "naive34": {
+      "validated_rows": 6494,
+      "wrong_rows": 0,
+      "crossing_tested_rows": 991,
+      "full_table_crossings": 786440,
+      "total_rows": 12583088,
+      "table_payload_bytes": 427824992,
+      "storage_bytes": 427827200,
+      "image_with_prefix_bytes": 432021504,
+      "table_base_lbas": [
+        8192,
+        86529,
+        164866,
+        243203,
+        321540,
+        452103,
+        582666,
+        713229
+      ],
+      "table_sector_counts": [
+        78337,
+        78337,
+        78337,
+        78337,
+        130563,
+        130563,
+        130563,
+        130563
+      ],
+      "guard_padding_byte": 165,
+      "packet": {
+        "sectors": 5021,
+        "sparse_container_bytes": 2590852
+      }
+    },
+    "packed15": {
+      "validated_rows": 6494,
+      "wrong_rows": 0,
+      "crossing_tested_rows": 0,
+      "full_table_crossings": 0,
+      "total_rows": 12583088,
+      "table_payload_bytes": 427824992,
+      "storage_bytes": 429504512,
+      "image_with_prefix_bytes": 433698816,
+      "table_base_lbas": [
+        8192,
+        86836,
+        165480,
+        244124,
+        322768,
+        453843,
+        584918,
+        715993
+      ],
+      "table_sector_counts": [
+        78644,
+        78644,
+        78644,
+        78644,
+        131075,
+        131075,
+        131075,
+        131075
+      ],
+      "guard_padding_byte": 165,
+      "packet": {
+        "sectors": 4181,
+        "sparse_container_bytes": 2157412
+      }
+    }
+  },
+  "replay_cases": 480
+}

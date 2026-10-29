@@ -1,0 +1,59 @@
+{
+  "attn_headwise_gate": false,
+  "capacity_factor": 2.0,
+  "core_resident": false,
+  "d_model": 512,
+  "engram_after_step": 0,
+  "engram_dim": 256,
+  "engram_slots": 524287,
+  "engram_v2": {
+    "d_head": 64,
+    "heads": 4,
+    "orders": [
+      2,
+      3
+    ],
+    "rows": [
+      1179648,
+      1966080
+    ],
+    "seed": 0,
+    "table_bits": 4
+  },
+  "expert_ffn_hidden": 640,
+  "head_dim": 64,
+  "head_rank": 128,
+  "head_tied_input": false,
+  "kv_share_loops": true,
+  "loop_inject": false,
+  "loops": 2,
+  "loops_per_group": [
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "loops_train_dist": "uniform",
+  "loops_train_range": null,
+  "moe_prev_passes": 3,
+  "moe_route_detach": true,
+  "moe_route_source": "prev_token_early",
+  "moe_telemetry": true,
+  "moe_top1_raw_gate": true,
+  "moe_top1_st_gate": false,
+  "n_groups": 5,
+  "n_heads": 8,
+  "n_kv_heads": 2,
+  "n_physical_layers": 2,
+  "num_experts": 10,
+  "rms_norm_eps": 1e-06,
+  "rope_base": 10000.0,
+  "route_mode": "per_layer",
+  "shared_ffn_hidden": 704,
+  "top_k": 1,
+  "train_loops_mean": 0.0,
+  "train_loops_min": 0,
+  "use_engram": false,
+  "use_moe": true
+}
