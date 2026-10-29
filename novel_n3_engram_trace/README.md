@@ -24,6 +24,7 @@ python3 -m unittest -v test_replay.py
 python3 service_replay.py
 python3 -m unittest -v test_playback.py
 python3 make_artifact_manifest.py
+python3 make_review_bundle.py
 ```
 
 The last test compiles the playback ROM C source against file-backed HOST stubs
@@ -80,6 +81,10 @@ backpressure to the trace producer; future descriptors are not stored in RDRAM.
   `generated/rom_manifest.json`, `rom_build/*/*.z64`: source and output hashes,
   plus four native HOST builds with ELF/toolchain/fixture pins; no PHYS/EMU
   execution or admission.
+- `n3_review_bundle.zip`: compact Lead review attachment. It includes summary
+  traces, validators, source/ROM hash manifests, packets and four HOST ROMs; it
+  omits source snapshots and per-scenario event shards, whose hashes remain in
+  the committed manifests. No private raw capture is included.
 - `verify_capture.py`: strict future playback parser; checks framing, exact read
   order, row CRCs, deadlines and exposed service. PHYS provenance is separate.
 

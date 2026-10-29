@@ -33,6 +33,7 @@ python3 service_replay.py
 python3 -m unittest -v test_playback.py
 PYTHONDONTWRITEBYTECODE=1 ../.sco140-venv/bin/python verify_torch_indices.py
 python3 make_artifact_manifest.py
+python3 make_review_bundle.py
 ```
 
 Saved HOST results: 16 replay unit tests passed; one playback-stub test passed with AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan); both packet validators accepted; CPU-only index parity had 40,960 comparisons and zero errors. Playback stubs do not emulate N64, SC64 or SD timing.
@@ -42,8 +43,9 @@ Key files:
 - `replay.py`, `generated/{naive34,packed15}.trace.jsonl`, `generated/events/*.jsonl.gz`, and `generated/demand_results.json`: deterministic address/deadline traces and 480 bounded-buffer scenarios.
 - `generated/validation.json`, `packet_verify.c`, and `generated/*.packet` / `generated/*.sectors`: row identity, packing, guard and packet validation.
 - `generated/service_samples.json`, `generated/service_replay_results.json`, `generated/long_domain_intervals.json`, and `generated/tail_domain_metadata.json`: separated historical service domains and the limits of their reuse.
-- `generated/source_manifest.json`, `generated/artifact_manifest.json`, and `generated/rom_manifest.json`: source, output, toolchain, ELF and ROM pins. `make_artifact_manifest.py` hashes every workspace file except its own output, the temporary `packet_verify` executable, and Python bytecode caches.
+- `generated/source_manifest.json`, `generated/artifact_manifest.json`, and `generated/rom_manifest.json`: source, output, toolchain, ELF and ROM pins. `make_artifact_manifest.py` hashes every workspace file except its own output, the temporary `packet_verify` executable, Python bytecode caches, Paperclip helper receipts, and ZIP delivery archives.
 - `rom_build/*/*.z64`: four HOST-built candidate-shaped diagnostic ROMs, 360,448 bytes each; none was uploaded or executed.
+- `n3_review_bundle.zip`: compact issue attachment for the Lead. It contains the address/deadline traces, summary replays, validators, source/ROM manifests and four HOST-built ROMs, while omitting source snapshots and per-scenario event shards; those remain pinned in the assigned workspace. No private raw capture is included.
 - `LEAD_RECIPE.md`: nonexecuted follow-up procedure. Provisioning its synthetic sector data would be an SD write and needs separate owner authorization and current exclusive device ownership under the shared procedure.
 
 The source snapshot is bound to canonical HEAD `e35906d7019c9006471b4a20e1eadc91625d4c06`; referenced input bytes and outputs have separate hashes in the manifests. The implementation and generated evidence are in commit `8a36f5a06678645637969ac0b3d5201353e08b0a`; this report is a follow-up handoff.

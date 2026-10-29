@@ -21,8 +21,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 6124,
-      "sha256": "668c062388b0f25086cf0f4ee7f435ea130bc7ec4462713e47b1515dfc98b3ee"
+      "bytes": 6454,
+      "sha256": "92dced9dcd3170d8477763d99b09253e294c57e24a6b58f70276abc1cd70835e"
     },
     {
       "path": "build_playback.py",
@@ -3276,8 +3276,13 @@
     },
     {
       "path": "make_artifact_manifest.py",
-      "bytes": 1458,
-      "sha256": "ff448121de03b4aef6ddfe9f1431a43745310366e9f711202f085a3d0cb02103"
+      "bytes": 1548,
+      "sha256": "92b16c6a0b7e3f2b13ce6482cc1850079927ede41d8dd1ae55ffb1d1c48b4425"
+    },
+    {
+      "path": "make_review_bundle.py",
+      "bytes": 3372,
+      "sha256": "10761d892a7e96ec8c4eb223203fef1485c3551946db565bc0029a67f803ab7a"
     },
     {
       "path": "packet_verify.c",
@@ -3301,8 +3306,8 @@
     },
     {
       "path": "report.md",
-      "bytes": 8584,
-      "sha256": "135238af77718f2be544ae71705a78d48248eccf23eef243e83693506946d593"
+      "bytes": 8992,
+      "sha256": "1f0845d9348e68c0d15ba15dafe43938b9c6dac7f24e01b2d709afa53e7b515f"
     },
     {
       "path": "rom_build/naive34_serial/Makefile",
