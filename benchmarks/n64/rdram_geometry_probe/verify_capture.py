@@ -20,6 +20,8 @@ import sys
 import zlib
 from pathlib import Path
 
+import verify_stability_capture
+
 TOKEN = "T64RDGEO,"
 COUNT_HZ = 46_875_000
 SCHEMAS = {"t64_rdram_geometry_v1", "t64_rdram_geometry_v2", "t64_rdram_geometry_v3"}
@@ -29,6 +31,28 @@ PI_BYTES = 256 * 1024
 
 class VerifyError(ValueError):
     pass
+
+
+def verify_state_stability_capture(lines: list[str], receipt: dict) -> dict:
+    """Verify a single stability-mode log through the geometry runner interface.
+
+    The physical runner calls this module for all geometry-family ROMs. A
+    stability build carries an explicit receipt mode so it can be routed to
+    its strict schema verifier instead of being parsed as a matrix capture.
+    The result validates record structure; the runner separately binds raw
+    capture provenance and ROM readback.
+    """
+    if receipt.get("probe_mode") != "state_stability_v1":
+        raise VerifyError("receipt does not identify the state-stability mode")
+    rom = receipt.get("rom")
+    if not isinstance(rom, dict):
+        raise VerifyError("state-stability receipt has no ROM identity")
+    normalized = {
+        "build_id": receipt.get("build_id"),
+        "source_commit": receipt.get("git_commit"),
+        "rom_sha256": rom.get("sha256"),
+    }
+    return verify_stability_capture.verify(lines, normalized, "runner_capture")
 
 
 def fields(text: str) -> dict[str, str]:
@@ -328,6 +352,20 @@ def main() -> int:
     ap.add_argument("-o", "--output", type=Path)
     args = ap.parse_args()
     receipt = json.loads(args.receipt.read_text())
+    if receipt.get("probe_mode") == "state_stability_v1":
+        try:
+            result = verify_state_stability_capture(
+                args.log.read_text(encoding="utf-8", errors="strict").splitlines(), receipt)
+        except (UnicodeError, VerifyError, verify_stability_capture.VerifyError,
+                KeyError, TypeError, ValueError) as exc:
+            print(f"FAIL: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+        if args.output:
+            args.output.write_text(text, encoding="utf-8")
+        else:
+            sys.stdout.write(text)
+        return 0
     cl = args.case_list or args.receipt.with_name("case_list.json")
     if receipt.get("case_list_sha256") and hashlib.sha256(cl.read_bytes()).hexdigest() != receipt["case_list_sha256"]:
         print("FAIL: case_list.json does not match the build receipt", file=sys.stderr)

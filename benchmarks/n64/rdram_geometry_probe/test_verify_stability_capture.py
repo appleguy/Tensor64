@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_stability_capture as v  # noqa: E402
+import verify_capture as runner_verifier  # noqa: E402
 
 BUILD_ID = "sco164-rdram-stability-test"
 COMMIT = "a" * 40
@@ -72,6 +73,32 @@ class StabilityCaptureTest(unittest.TestCase):
         self.assertEqual(result["count_span_ticks"], v.COUNT_HZ)
         self.assertEqual(len(result["words"]), 35)
         self.assertEqual(result["words"][28]["word"], "ri_refresh")
+
+    def test_geometry_runner_verifier_dispatches_stability_receipt(self):
+        runner_receipt = {
+            "probe_mode": "state_stability_v1",
+            "build_id": BUILD_ID,
+            "git_commit": COMMIT,
+            "rom": {"sha256": ROM_SHA},
+        }
+        result = runner_verifier.verify_state_stability_capture(capture(), runner_receipt)
+        self.assertEqual(result["schema"], v.SCHEMA)
+        self.assertEqual(result["evidence_class"], "HOST")
+
+    def test_geometry_runner_verifier_rejects_wrong_mode_or_malformed_log(self):
+        runner_receipt = {
+            "probe_mode": "matrix",
+            "build_id": BUILD_ID,
+            "git_commit": COMMIT,
+            "rom": {"sha256": ROM_SHA},
+        }
+        with self.assertRaisesRegex(runner_verifier.VerifyError, "does not identify"):
+            runner_verifier.verify_state_stability_capture(capture(), runner_receipt)
+        runner_receipt["probe_mode"] = "state_stability_v1"
+        malformed = capture()
+        malformed[2] = malformed[2].replace("seq=0", "seq=01")
+        with self.assertRaises(v.VerifyError):
+            runner_verifier.verify_state_stability_capture(malformed, runner_receipt)
 
     def test_missing_snapshot_rejected(self):
         lines = capture()
