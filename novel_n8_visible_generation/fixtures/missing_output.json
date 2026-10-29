@@ -1,0 +1,536 @@
+{
+  "events": [
+    {
+      "count32": 4026531840,
+      "event_id": "e000",
+      "prompt_id": "public-fixture-prompt-1",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 0,
+      "type": "prompt_ingested"
+    },
+    {
+      "count32": 4026531841,
+      "event_id": "e001",
+      "guard_status": "pass",
+      "rdram_high_water_bytes": 1200000,
+      "rdram_live_bytes": 1000000,
+      "run_id": "n8-synthetic-run-001",
+      "seq": 1,
+      "type": "memory_sample"
+    },
+    {
+      "checkpoint_index": 1,
+      "count32": 0,
+      "event_id": "e002",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 2,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 2,
+      "count32": 268435456,
+      "event_id": "e003",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 3,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 3,
+      "count32": 536870912,
+      "event_id": "e004",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 4,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 4,
+      "count32": 805306368,
+      "event_id": "e005",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 5,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 5,
+      "count32": 1073741824,
+      "event_id": "e006",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 6,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 6,
+      "count32": 1342177280,
+      "event_id": "e007",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 7,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 7,
+      "count32": 1610612736,
+      "event_id": "e008",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 8,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 8,
+      "count32": 1879048192,
+      "event_id": "e009",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 9,
+      "type": "clock_checkpoint"
+    },
+    {
+      "absolute_position": 257,
+      "count32": 1879048192,
+      "event_id": "e010",
+      "evicted_through_position": 1,
+      "policy_id": "fixture-window-v1",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 10,
+      "state_digest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "type": "context_eviction",
+      "window_start_position": 2
+    },
+    {
+      "checkpoint_index": 9,
+      "count32": 2147483648,
+      "event_id": "e011",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 11,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 10,
+      "count32": 2415919104,
+      "event_id": "e012",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 12,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 11,
+      "count32": 2684354560,
+      "event_id": "e013",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 13,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 12,
+      "count32": 2952790016,
+      "event_id": "e014",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 14,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 13,
+      "count32": 3221225472,
+      "event_id": "e015",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 15,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 14,
+      "count32": 3489660928,
+      "event_id": "e016",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 16,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 15,
+      "count32": 3758096384,
+      "event_id": "e017",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 17,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 16,
+      "count32": 4026531840,
+      "event_id": "e018",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 18,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 17,
+      "count32": 0,
+      "event_id": "e019",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 19,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 18,
+      "count32": 268435456,
+      "event_id": "e020",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 20,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 19,
+      "count32": 536870912,
+      "event_id": "e021",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 21,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 20,
+      "count32": 805306368,
+      "event_id": "e022",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 22,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 21,
+      "count32": 1073741824,
+      "event_id": "e023",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 23,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 22,
+      "count32": 1342177280,
+      "event_id": "e024",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 24,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 23,
+      "count32": 1610612736,
+      "event_id": "e025",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 25,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 24,
+      "count32": 1879048192,
+      "event_id": "e026",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 26,
+      "type": "clock_checkpoint"
+    },
+    {
+      "absolute_position": 513,
+      "count32": 1879048192,
+      "event_id": "e027",
+      "evicted_through_position": 257,
+      "policy_id": "fixture-window-v1",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 27,
+      "state_digest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "type": "context_eviction",
+      "window_start_position": 258
+    },
+    {
+      "checkpoint_index": 25,
+      "count32": 2147483648,
+      "event_id": "e028",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 28,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 26,
+      "count32": 2415919104,
+      "event_id": "e029",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 29,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 27,
+      "count32": 2684354560,
+      "event_id": "e030",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 30,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 28,
+      "count32": 2952790016,
+      "event_id": "e031",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 31,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 29,
+      "count32": 3221225472,
+      "event_id": "e032",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 32,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 30,
+      "count32": 3489660928,
+      "event_id": "e033",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 33,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 31,
+      "count32": 3758096384,
+      "event_id": "e034",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 34,
+      "type": "clock_checkpoint"
+    },
+    {
+      "checkpoint_index": 32,
+      "count32": 4026531840,
+      "event_id": "e035",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 35,
+      "type": "clock_checkpoint"
+    },
+    {
+      "count32": 4026531840,
+      "event_id": "e036",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 36,
+      "type": "decode_started"
+    },
+    {
+      "count32": 4026532840,
+      "event_id": "e037",
+      "proposal_id": "draft-rejected",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 37,
+      "token_id": 500,
+      "type": "draft_proposed"
+    },
+    {
+      "count32": 4026532940,
+      "event_id": "e038",
+      "proposal_id": "draft-rejected",
+      "reject_reason": "target_mismatch",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 38,
+      "type": "proposal_rejected"
+    },
+    {
+      "count32": 4026533040,
+      "event_id": "e039",
+      "output_index": 1,
+      "run_id": "n8-synthetic-run-001",
+      "seq": 39,
+      "token_class": "bos",
+      "token_id": 1,
+      "type": "token_committed"
+    },
+    {
+      "count32": 4026533140,
+      "event_id": "e040",
+      "output_index": 2,
+      "run_id": "n8-synthetic-run-001",
+      "seq": 40,
+      "text_piece_hex": "41",
+      "token_class": "text",
+      "token_id": 42,
+      "type": "token_committed"
+    },
+    {
+      "count32": 4026533240,
+      "event_id": "e041",
+      "proposal_id": "draft-accepted",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 41,
+      "token_id": 43,
+      "type": "draft_proposed"
+    },
+    {
+      "count32": 4026533340,
+      "event_id": "e042",
+      "output_index": 4,
+      "proposal_id": "draft-accepted",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 42,
+      "text_piece_hex": "c3a9",
+      "token_class": "text",
+      "token_id": 43,
+      "type": "token_committed"
+    },
+    {
+      "count32": 4026533440,
+      "event_id": "e043",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 43,
+      "through_output_index": 4,
+      "transcript_sha256": "1162d60a95858b11b94132d44085414d90ac1f0590cad158c67df79cae0dd9fb",
+      "type": "render"
+    },
+    {
+      "count32": 4026533540,
+      "event_id": "e044",
+      "frame32": 4294967295,
+      "render_event_id": "e043",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 44,
+      "through_output_index": 2,
+      "type": "vi_present",
+      "visible_through_output_index": 2
+    },
+    {
+      "committed_output_count": 3,
+      "count32": 4026533640,
+      "event_id": "e045",
+      "frame32": 0,
+      "render_event_id": "e043",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 45,
+      "through_output_index": 3,
+      "type": "vi_present",
+      "visible_through_output_index": 4
+    },
+    {
+      "count32": 4026533740,
+      "event_id": "e046",
+      "guard_status": "pass",
+      "rdram_high_water_bytes": 1400000,
+      "rdram_live_bytes": 1100000,
+      "run_id": "n8-synthetic-run-001",
+      "seq": 46,
+      "type": "memory_sample"
+    },
+    {
+      "committed_output_count": 3,
+      "count32": 4026533840,
+      "event_id": "e047",
+      "run_id": "n8-synthetic-run-001",
+      "seq": 47,
+      "termination_reason": "completed",
+      "type": "run_finished",
+      "visible_text_count": 2
+    }
+  ],
+  "evidence": {
+    "claim_scope": "parser fixture only",
+    "cleanliness": "UNCLEAN",
+    "label": "HOST",
+    "residuals": [
+      "synthetic fixture only",
+      "no integrated ROM or console run"
+    ],
+    "synthetic": true
+  },
+  "pins": {
+    "elf": {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "hardware_profile": {
+      "profile_id": "synthetic-only",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "model": {
+      "artifact_id": "fixture-model",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    "n2_schedule": {
+      "issue": "SCO-174",
+      "schedule_id": "fixture-schedule",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    "n4_policy": {
+      "issue": "SCO-176",
+      "policy_id": "fixture-window-v1",
+      "sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    "park_rom": {
+      "artifact_id": "fixture-stock-park",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "prompt_set": {
+      "artifact_id": "public-fixture-prompts",
+      "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "quality_export": {
+      "export_id": "fixture-export",
+      "model_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "tokenizer_sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "quality_screen": {
+      "screen_id": "fixture-screen",
+      "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "status": "pass",
+      "tested_export_id": "fixture-export"
+    },
+    "rom": {
+      "build_id": "fixture-rom",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "runtime_source": {
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "tokenizer": {
+      "artifact_id": "fixture-tokenizer",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    }
+  },
+  "prompt": {
+    "prompt_id": "public-fixture-prompt-1",
+    "role": "public",
+    "sha256": "4519c414510ae1ae226ceb5d2a3cd44e1c5eca36ea8bc7fc7da8ef8d6c65dbe2",
+    "utf8_bytes": 41
+  },
+  "receipt_created_utc": "2026-10-29T10:02:00Z",
+  "run": {
+    "arm": "synthetic_fixture",
+    "clock": {
+      "calibration": {
+        "artifact_id": "fixture-clock",
+        "hardware_profile_id": "synthetic-only",
+        "lower_bound": null,
+        "sha256": null,
+        "status": "synthetic_fixture",
+        "ticks_per_second": 100000000,
+        "upper_bound": null
+      },
+      "counter": "cp0_count",
+      "max_sample_gap_ticks": 268435456,
+      "width_bits": 32
+    },
+    "configuration": {
+      "display_mode": "on",
+      "rng_seed": 7,
+      "telemetry_mode": "sparse"
+    },
+    "limits": {
+      "dense_telemetry_interval_tokens": 1,
+      "max_output_stall_seconds": 1,
+      "max_wall_seconds": 100,
+      "minimum_context_evictions": 2,
+      "minimum_text_tokens": 2,
+      "sparse_telemetry_interval_tokens": 16
+    },
+    "pair_id": "fixture-pair",
+    "run_id": "n8-synthetic-run-001",
+    "run_nonce": "0123456789abcdef0123456789abcdef",
+    "started_utc": "2026-10-29T10:00:00Z"
+  },
+  "schema": "n8-visible-generation-receipt/v1",
+  "teardown": {
+    "candidate_rom_readback_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "completed_utc": "2026-10-29T10:02:00Z",
+    "integrity_status": "pass",
+    "post_run_rom_readback_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "restore_status": "pass",
+    "restored_park_rom_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sc64_lock_released": true
+  }
+}

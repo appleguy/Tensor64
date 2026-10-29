@@ -1,0 +1,26 @@
+{
+  "arms": {
+    "dense_display_off": {
+      "expected_run_id": "n8-paired-dense_display_off",
+      "expected_run_nonce": "00000000000000000000000000000004",
+      "receipt": "paired_dense_display_off.json"
+    },
+    "dense_display_on": {
+      "expected_run_id": "n8-paired-dense_display_on",
+      "expected_run_nonce": "00000000000000000000000000000002",
+      "receipt": "paired_dense_display_on.json"
+    },
+    "sparse_display_off": {
+      "expected_run_id": "n8-paired-sparse_display_off",
+      "expected_run_nonce": "00000000000000000000000000000003",
+      "receipt": "paired_sparse_display_off.json"
+    },
+    "sparse_display_on": {
+      "expected_run_id": "n8-paired-sparse_display_on",
+      "expected_run_nonce": "00000000000000000000000000000001",
+      "receipt": "paired_sparse_display_on.json"
+    }
+  },
+  "pair_id": "n8-paired-fixture",
+  "schema": "n8-visible-generation-pair/v1"
+}
