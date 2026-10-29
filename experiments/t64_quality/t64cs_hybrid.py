@@ -516,10 +516,12 @@ class T64CSHybrid(nn.Module):
         self,
         input_ids: torch.Tensor,
         left_ctx: Optional[torch.Tensor] = None,
+        return_head_features: bool = False,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         if self.lookahead is None:
             ctx0 = mla.RouteCtx() if (self.cfg.use_moe and self.cfg.moe_telemetry) else None
-            return self._forward_impl(input_ids, left_ctx, ctx0)[:2]
+            result = self._forward_impl(input_ids, left_ctx, ctx0, return_head_features=return_head_features)
+            return result[:3] if return_head_features else result[:2]
         cfg = self.cfg
         b, s = input_ids.shape
         ctx = mla.RouteCtx()
@@ -530,12 +532,15 @@ class T64CSHybrid(nn.Module):
                 ctx.prev_h = self.lookahead.shifted(h_prev, b, s)
                 if cfg.moe_route_detach:
                     with torch.no_grad():
-                        h_prev = self._forward_impl(input_ids, left_ctx, ctx)[2]
+                        prior = self._forward_impl(input_ids, left_ctx, ctx, return_head_features=return_head_features)
+                        h_prev = prior[0] if return_head_features else prior[2]
                 else:
-                    h_prev = self._forward_impl(input_ids, left_ctx, ctx)[2]
+                    prior = self._forward_impl(input_ids, left_ctx, ctx, return_head_features=return_head_features)
+                    h_prev = prior[0] if return_head_features else prior[2]
             ctx = mla.RouteCtx()
             ctx.prev_h = self.lookahead.shifted(h_prev.detach() if cfg.moe_route_detach else h_prev, b, s)
-        return self._forward_impl(input_ids, left_ctx, ctx)[:2]
+        result = self._forward_impl(input_ids, left_ctx, ctx, return_head_features=return_head_features)
+        return result[:3] if return_head_features else result[:2]
 
     def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
         x = x + step_w
@@ -553,6 +558,7 @@ class T64CSHybrid(nn.Module):
         input_ids: torch.Tensor,
         left_ctx: Optional[torch.Tensor],
         rctx: Optional["mla.RouteCtx"],
+        return_head_features: bool = False,
     ):
         cfg = self.cfg
         la = self.lookahead
@@ -661,7 +667,19 @@ class T64CSHybrid(nn.Module):
 
         x = self.final_norm(x)
         h_final = x
-        if cfg.head_rank is None:
+        if return_head_features:
+            if self.eval_head_fp16:
+                raise RuntimeError("head features are available only for the training output head")
+            if cfg.head_rank is None:
+                head_weights = (emb_w,)
+            else:
+                ha, hb = tied_head_weights or (self.head_a, self.head_b)
+                if qat and tied_head_weights is None:
+                    ha = fake_quantize_tile_int4(ha.t()).t()
+                    hb = fake_quantize_tile_int4(hb.t()).t()
+                head_weights = (ha, hb)
+            logits = h_final
+        elif cfg.head_rank is None:
             if self.eval_head_fp16:
                 if self.training or self._eval_head_fp16_weights is None:
                     raise RuntimeError("FP16 output-head override was not configured for eval")
@@ -707,7 +725,7 @@ class T64CSHybrid(nn.Module):
         if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
                 and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             self._record_moe_telemetry(rctx, b, s)
-        return logits, aux, h_final
+        return (h_final, aux, head_weights) if return_head_features else (logits, aux, h_final)
 
     def _record_moe_telemetry(self, rctx, b: int, s: int) -> None:
         cfg = self.cfg
