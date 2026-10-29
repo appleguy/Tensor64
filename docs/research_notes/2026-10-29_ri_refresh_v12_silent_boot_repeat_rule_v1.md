@@ -29,3 +29,18 @@ Cause of the silence: not established. It may be the ROM, the boot, or the launc
    RESET request, not a retry loop.
 
 No firmware, voltage, power-cycle or Pak setting is changed by this plan.
+
+## Addendum, written 22:56Z before the repeat boot has ended and before any control boot
+
+The repeat (ROM `de247a84...`, capture `captures/ri_refresh_v13`, started 22:48:20Z) printed no `START` after 7 minutes.
+Prediction 1 above failed, so the silence is reproducible and tied to this ROM (or to the console state it finds), not a
+one-off. The island/stack layout of v12 is the same as v11 in kind (text end 0x8001d690, bss end 0x80026030, stack top
+0x801f0000, all inside the island limits), so a layout-limit exit before START is not the explanation.
+
+Control (prediction 3): the old Pak ROM `e505cc54...` cannot be re-run under its own receipt because the committed ladder
+sources have changed since it was built. A rebuild of the same profile at HEAD, `pak_slow_control_v11`, ROM
+`093ccfe3b3e83a8e952e0067ce6f821de3504fe3fbb7d2d266677689dfb4fe74`, has the same section sizes as v10 (text 112,248; data
+26,452; bss 8,392) and so is the closest available control. Prediction for it: `START` within 10 s. If it prints START the
+console and launch path are healthy and the fault is in the RI_REFRESH ROM; I then bisect the ROM host-side before any
+further RI boot. If it is silent too, the console needs a RESET (owner card), no retry loop. The control writes a Pak MODE
+field exactly as the accepted 21:58Z run did (restored four times, strict PASS), so it adds no new risk class.
