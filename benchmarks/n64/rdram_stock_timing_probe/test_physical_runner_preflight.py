@@ -69,7 +69,7 @@ def frozen_prediction(manifest: dict) -> dict:
 
 class StockRunnerPreflightTests(unittest.TestCase):
     def test_geometry_build_receipt_accepts_current_clean_build(self):
-        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion")
+        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion_edge_v1")
         receipt_path = build / "build_receipt.json"
         receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         result = runner.validate_geometry_build_receipt(
@@ -81,7 +81,7 @@ class StockRunnerPreflightTests(unittest.TestCase):
         self.assertEqual(result["source_commit_full"], receipt["git_commit"])
 
     def test_geometry_build_receipt_rejects_modified_case_list(self):
-        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion")
+        build = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_20261029_owner_expansion_edge_v1")
         receipt_path = build / "build_receipt.json"
         receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         receipt["case_list_sha256"] = "0" * 64

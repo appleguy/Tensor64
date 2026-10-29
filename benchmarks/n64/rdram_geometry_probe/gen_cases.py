@@ -60,6 +60,15 @@ def build() -> list[dict]:
     for d in range(4):
         for s in sizes:
             add(f"unc_pair_s{label(s)}_d{d}", "PAIR", "B", dev=d, a=A(d), b=A(d) ^ s, n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_pair")
+    # B-P3 follow-up: the first PHYS matrix showed a timing step between 1 KiB
+    # and 2 KiB separation. Sample both sides densely on every 2 MiB selector;
+    # the 1 KiB and 2 KiB controls above remain interleaved in the same shuffle.
+    edge_offsets = (768, 896, 960, 992, 1008, 1040, 1088, 1280, 1536, 1792, 1984,
+                    2016, 2040, 2044, 2052, 2064, 2112, 2304, 2560, 3072)
+    for d in range(4):
+        for s in edge_offsets:
+            add(f"unc_pair_edge_s{s}_d{d}", "PAIR", "B", dev=d, a=A(d), b=A(d) ^ s,
+                n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_pair")
     add("unc_pair_x_d1d2", "PAIR", "B", dev=1, dev2=2, a=A(1), b=A(1) + DEV, n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_pair")
     add("unc_pair_x_d0d3", "PAIR", "B", dev=0, dev2=3, a=A(0), b=A(0) + 6 * 1024 * 1024, n=N_WALK, nbytes=4 * N_WALK, ovh="ovh_pair")
     for suffix, a, b in ((0, 0x480000, 0x680000), (1, 0x500000, 0x700000)):

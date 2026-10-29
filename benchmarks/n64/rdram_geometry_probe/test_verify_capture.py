@@ -60,11 +60,28 @@ CASE_LIST = {"seed": gen_cases.SEED, "reps": 7, "cases": gen_cases.build(),
              "shuffled_count": len(gen_cases.build()) - 11}
 
 
+def fixture_case_list(fixture: Path) -> dict:
+    lines = fixture.read_text(encoding="utf-8").splitlines()
+    order = []
+    for line in lines:
+        pos = line.find("T64RDGEO,ORDER,")
+        if pos < 0:
+            continue
+        for part in line[pos:].split(","):
+            if part.startswith("names="):
+                order.extend(part.removeprefix("names=").split(":"))
+    by_name = {c["name"]: c for c in CASE_LIST["cases"]}
+    ordered = [by_name[name] for name in order]
+    ordered.extend(c for c in CASE_LIST["cases"] if c.get("phase") == "viblank")
+    return {"seed": gen_cases.SEED, "reps": 7, "cases": ordered, "shuffled_count": len(order)}
+
+
 class VerifyTest(unittest.TestCase):
     def test_ok(self):
         fixture = Path(__file__).resolve().parent / "fixtures" / "synthetic_bp2_v2_log.txt"
-        s = v.verify(fixture.read_text().splitlines(), RECEIPT, CASE_LIST)
-        self.assertEqual(s["case_count"], len(CASE_LIST["cases"]))
+        fixture_cases = fixture_case_list(fixture)
+        s = v.verify(fixture.read_text().splitlines(), RECEIPT, fixture_cases)
+        self.assertEqual(s["case_count"], len(fixture_cases["cases"]))
         c = s["cases"]["unc_seq_w0"]
         self.assertIn("overhead_subtracted_ticks_per_access_median", c)
         self.assertGreater(c["MBps"]["median"], 0)
@@ -74,6 +91,14 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(len(s["alias_lines"]), 8)
         self.assertEqual(s["vi"]["viblank"][0]["before"], "3")
         self.assertEqual(s["cases"]["unc_seq_w0_viblank"]["phase"], "viblank")
+
+    def test_b_p3_offsets_bracket_one_and_two_kib(self):
+        cases = CASE_LIST["cases"]
+        names = {c["name"] for c in cases}
+        for d in range(4):
+            for offset in (1008, 1040, 2016, 2040, 2044, 2052, 2064, 2112):
+                self.assertIn(f"unc_pair_edge_s{offset}_d{d}", names)
+        self.assertEqual(len(cases), 232)
 
     def test_strict_v1_regression_still_fails_on_missing_start(self):
         with self.assertRaisesRegex(v.VerifyError, "does not begin with"):
