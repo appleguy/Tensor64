@@ -79,10 +79,13 @@ No external Count calibration is newly claimed.
 - Cached line invalidation rounds to full 16-byte lines. Store/PI ownership
   transitions write back/invalidate CPU caches before uncached access. Guards,
   checks, state reads, and output are outside the measured regions.
-- A 35-word readable/static state vector is compared after every case and emitted
-  at boot/end: six RDRAM registers (2/3/4/6/8/9) × four selectors; RI
+- A 35-word readable/static state vector is compared after every case: six
+  RDRAM registers (2/3/4/6/8/9) × four selectors; RI
   mode/config/select/refresh/latency/RERROR; four PI DOM1 fields; VI control.
-  Moving REF_ROW, RI_CURRENT_LOAD, and write-only RI_WERROR are excluded.
+  The later [SCO-188 masked-state addendum](2026-10-29_rdram_boundary_preregistration_sco188_addendum_v1.md)
+  supersedes the earlier exact-compare description for the six documented
+  MODE current-control bits and RI_REFRESH bit 16 only; every other bit remains
+  exact. Moving REF_ROW, RI_CURRENT_LOAD, and write-only RI_WERROR are excluded.
 - Each PI wait has a Count deadline; interrupt masking is released on timeout,
   PI is reset, and the guest emits a failed terminal record with case identity.
   A store/guard/state mismatch stops before the next case. All failures stay
