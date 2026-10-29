@@ -2300,6 +2300,9 @@ def main() -> int:
                   "session_limit_seconds": args.session_limit, "status": "starting"}
     meta.update(repo_commit=repo_commit(), uploaded=False, physical_run_performed=False)
     if is_tick_probe:
+        verifier_rel = ("benchmarks/n64/cpu_pipeline_ident_probe/verify_capture.py"
+                        if is_cpu_pipeline_probe else
+                        "benchmarks/n64/rsp_pairing_ident_probe/verify_capture.py")
         meta.update({
             "build_id": build_receipt["build_id"],
             "source_commit": build_receipt["source_commit_full"],
@@ -2325,6 +2328,18 @@ def main() -> int:
                 "stop_condition": args.done_prefix,
                 "recovery_behavior": "record guest crash/error and preserve capture; no worker recovery action",
             },
+            "clock_assumption": (
+                "CP0 Count is preserved as raw guest ticks; no frequency conversion or calibration is claimed."
+                if is_cpu_pipeline_probe else
+                "The nominal 3/4 RSP-clock-to-CPU-Count conversion is for later analysis only; "
+                "no external calibration is claimed."
+            ),
+            "logging_conditions": (
+                "Passive USB debug byte listener; the guest reports Count rows after timed sections; "
+                "raw transport bytes are retained unedited."
+            ),
+            "verifier_path": verifier_rel,
+            "verifier_sha256": helper_hashes[verifier_rel],
         })
         if is_cpu_pipeline_probe:
             meta.update({
@@ -2688,6 +2703,16 @@ def main() -> int:
                     guest_file.flush()
                     os.fsync(guest_file.fileno())
                 verifier = ROOT / "benchmarks/n64/cpu_pipeline_ident_probe/verify_capture.py"
+                # Validate the extracted guest transcript, then use the verifier's separate
+                # UUID-prefixed raw-capture mode to bind it to this runner receipt.
+                payload_strict_path = out / "strict_payload.json"
+                payload_verify_cp = subprocess.run(
+                    [sys.executable, str(verifier), "--capture", str(payload_path),
+                     "--case-list", str(cpu_case_list_path),
+                     "--build-receipt", str(build_receipt_path), "--rom", str(rom),
+                     "--output", str(payload_strict_path)],
+                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                )
                 verify_cp = subprocess.run(
                     [sys.executable, str(verifier), "--capture", str(raw_path),
                      "--case-list", str(cpu_case_list_path),
@@ -2712,10 +2737,20 @@ def main() -> int:
                     strict_errors.append("uploaded ROM readback did not match the exact local image")
                 strict["capture_binding"] = binding
                 strict["uuid_marker_matches"] = marker_matches
+                strict["payload_verification"] = {
+                    "path": payload_strict_path.name,
+                    "returncode": payload_verify_cp.returncode,
+                    "output": payload_verify_cp.stdout.strip(),
+                    "passed": payload_verify_cp.returncode == 0 and payload_strict_path.is_file(),
+                }
                 strict["verifier_returncode"] = verify_cp.returncode
                 strict["verifier_output"] = verify_cp.stdout.strip()
+                if payload_verify_cp.returncode:
+                    strict_errors.append("strict verifier rejected the extracted guest payload")
                 strict["passed"] = bool(
-                    verify_cp.returncode == 0 and binding["passed"] and marker_matches and
+                    payload_verify_cp.returncode == 0 and payload_strict_path.is_file() and
+                    verify_cp.returncode == 0 and
+                    binding["passed"] and marker_matches and
                     terminal == "DONE" and meta.get("byte_for_byte_match") is True
                 )
                 strict_path.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")

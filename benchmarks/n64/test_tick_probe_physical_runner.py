@@ -231,6 +231,9 @@ class TickPhysicalRunnerTests(unittest.TestCase):
                   prefix: str | None = None, with_receipt: bool = True):
         events: list[str] = []
         output = context["private"] / "working/physical-sc64" / context["kind"] / "fixture-session"
+        verifier_rel = ("benchmarks/n64/cpu_pipeline_ident_probe/verify_capture.py"
+                        if context["kind"] == "cpu_pipeline" else
+                        "benchmarks/n64/rsp_pairing_ident_probe/verify_capture.py")
 
         class FakeSession:
             def identify(self) -> str:
@@ -285,7 +288,10 @@ class TickPhysicalRunnerTests(unittest.TestCase):
             stack.enter_context(patch.object(runner.live, "debug_process_bytes", side_effect=fake_listener))
             stack.enter_context(patch.object(runner.live, "terminate_child"))
             stack.enter_context(patch.object(runner, "deployer_version", return_value="host-only fake"))
-            stack.enter_context(patch.object(runner, "probe_helper_hashes", return_value={"fake-helper": "a" * 64}))
+            stack.enter_context(patch.object(
+                runner, "probe_helper_hashes",
+                return_value={verifier_rel: sha256(PROJECT_ROOT / verifier_rel), "fake-helper": "a" * 64},
+            ))
             stack.enter_context(patch.object(sys, "stdout", io.StringIO()))
             stack.enter_context(patch.object(sys, "argv", argv))
             yield events, output
@@ -345,6 +351,9 @@ class TickPhysicalRunnerTests(unittest.TestCase):
                 self.assertEqual(meta["shared_lock_path"], "/tmp/tensor64-sc64-supervisor.lock")
                 self.assertEqual(meta["cart_identity"], "fake-cart-identity")
                 self.assertTrue(meta["started_utc"] and meta["finished_utc"])
+                self.assertIn("calibration", meta["clock_assumption"])
+                self.assertIn("USB", meta["logging_conditions"])
+                self.assertEqual(meta["verifier_sha256"], meta["helpers_sha256"][meta["verifier_path"]])
                 self.assertLess(events.index("session-enter"), events.index("deployer:upload"))
                 self.assertLess(events.index("deployer:upload"), events.index("listener"))
                 self.assertEqual(raw.split(b"\n", 1)[1], guest)
@@ -359,6 +368,9 @@ class TickPhysicalRunnerTests(unittest.TestCase):
                     self.assertNotIn(b"T64BENCH", guest)
                 else:
                     self.assertEqual(strict["samples"], 1848)
+                    self.assertTrue(strict["payload_verification"]["passed"])
+                    payload_strict = json.loads((output / "strict_payload.json").read_text(encoding="utf-8"))
+                    self.assertEqual(payload_strict["evidence"], "HOST parsed capture / UNBOUND / UNCLEAN")
 
     def test_truncated_synthetic_capture_is_rejected_and_preserved(self):
         for kind in ("cpu_pipeline", "rsp_pairing"):
@@ -379,6 +391,8 @@ class TickPhysicalRunnerTests(unittest.TestCase):
                 self.assertFalse(strict["passed"])
                 self.assertTrue((output / "usb_raw.bin").is_file())
                 self.assertEqual((output / "usb_guest_raw.txt").read_bytes(), truncated)
+                if kind == "cpu_pipeline":
+                    self.assertFalse(strict["payload_verification"]["passed"])
                 self.assertEqual((output / "uploaded_rom_readback.z64").read_bytes(), context["rom"].read_bytes())
                 self.assertEqual(meta["teardown"]["mode"], "park_rom_uploaded")
 
