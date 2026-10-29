@@ -1,0 +1,342 @@
+{
+  "authority": "Owner 2026-10-29: training, scoring and distillation authorized; fresh current resource admission is the only GPU approval gate. Historical receipt/Lead-decision holds in CE artifacts are superseded.",
+  "checkpoint_policy": {
+    "cursor": "manifest SHA + next global micro-draw + shard SHA + draw within shard + excluded target id; unchanged snapshot required",
+    "every_minutes": 15,
+    "latest_generations": 2,
+    "pause_file": "E:\\Tensor64\\runs\\PAUSE_ALL",
+    "resume": true
+  },
+  "code_sha256": {
+    "experiments/t64_quality/engram_v2.py": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced",
+    "experiments/t64_quality/eval_persona_quality.py": "23bd8b17ab64014d9b5cf67b41c1257dfb55c5280f4a297ab145731c16fa819a",
+    "experiments/t64_quality/kd_loss_v1.py": "a1b478721d1a45ee0a376b3ffd720630b1ed9ab33efe7c665d1e94ef81b4cd5c",
+    "experiments/t64_quality/kd_shards_v1.py": "3002d215aead9e9cf7e5e458442a0aa8bbda60240f8e3ade28ae941fc550cf55",
+    "experiments/t64_quality/kernel_optimizations.py": "3f1708479aaf59d76edb70ef0a4c8333358ef5b622e263644df48e9799bee3c3",
+    "experiments/t64_quality/locked_eval_exclusion_sampler_v1.py": "cff99a17b2b5b4908a6fa908291d903cd153904a58f99c1fcd133f26246c1a3d",
+    "experiments/t64_quality/lr_schedule.py": "8e4defaa1f9f0584f0ea37086a6aef0c7a8d768ed3530f0649ed11a567a1a3da",
+    "experiments/t64_quality/qat_bits_v1.py": "12cb47290cc2e02a5156c57df7bebf3b9404013199b57e2afa92cdd4c7ee49ef",
+    "experiments/t64_quality/t64cs_hybrid.py": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+    "experiments/t64_quality/train_t64cs.py": "e6fed3148177ea294207731709c812e08c5a56a662f5084928587fab1768b4fe",
+    "experiments/t64_quality/training_mix.py": "2bac7752ea80a200af59303fd0003e823a070bc2d02eab3f29624d3c436f2a37",
+    "experiments/t64_quality/v2_training_adapter.py": "2ac660920209be4a7c4b7d2a212040fdf79ff8c9517930715e0bf7f240c58c66",
+    "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_runtime_override_v1.json": "8a43c844d650e01d52db1fae9021c23bbf59eb8661379c1dab88aafa0629b038",
+    "experiments/teacher_transfer_v1/shared_byte_bpb.py": "71942e4ae474ad18e71faa33ccd701b1bad3cd30987de6dca3737d3fb77da8f6",
+    "experiments/teacher_transfer_v1/split_integrity_v1.py": "5e972f03a0748257527e611a74afcf06b40ff4c5d2ba8468a8b9f18c40d8bcd2"
+  },
+  "cost_estimate": {
+    "assumed_seconds_per_update": [
+      6,
+      12,
+      24
+    ],
+    "evidence": "ANALYTIC",
+    "not_measured": "No KD GPU run or ETA exists. Eager CE 4.4517 s/update was historically reported in owner-selection packet; compile/model and tail reduction costs unknown.",
+    "student_gpu_hours": [
+      2.5433,
+      5.0867,
+      10.1733
+    ],
+    "teacher_cache_cost": "paid once per teacher/replay; 50M positions / measured attempted-position throughput / 3600; not included in student estimates"
+  },
+  "data": {
+    "excluded_candidates": {
+      "included_in_train": false,
+      "q16_selection": 2,
+      "q16_train": 297
+    },
+    "replay_arrays_sha256": {
+      "left.npy": {
+        "bytes": 3125376,
+        "sha256": "d2d99d6b47a3d254cf05bb130d49dcfcca081764724c2158fba8be29cdc87173"
+      },
+      "sha.npy": {
+        "bytes": 195456,
+        "sha256": "cecc60f45e7e1ff1a2ff2a5f0f932790b5e2cda087ddbdab2f95c5e9f62ec789"
+      },
+      "val.npz": {
+        "bytes": 1581328,
+        "sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+      },
+      "x.npy": {
+        "bytes": 400031872,
+        "sha256": "ce4d5c81b6aa329936eb5940c9717186bb44621ee449fd502ce117c3b1ff7dc0"
+      },
+      "y.npy": {
+        "bytes": 400031872,
+        "sha256": "27272cfac658637a055632d521292a15ba12acaaafe3d5d55a964c68feb9e5a6"
+      },
+      "y_len.npy": {
+        "bytes": 1562752,
+        "sha256": "f7b9ed8c95859b4754b6acbfcddf47e01decb34b75a629f619a14ea63b35a04a"
+      }
+    },
+    "replay_order_seed_1996": "x.npy/y.npy/left.npy sequential rows; 24416 micro-batches; 16 successive micro-batches per optimizer update; no reshuffling",
+    "replay_record_meta_sha256": "7f78eee88c108b91619db8f098d8bc64f9c88e6a92636d63a2f369bb9d635bcd",
+    "replay_set_sha256": "f16f41338d6f818960b91a8a1b6abf332edd6cdeb3b2f320a0acab49ba279cff",
+    "staging_manifest_sha256": "2d8b6b588ad0064504218b91e93e1c6e5accdd8c3acd6e9eff96c1e3cdb72f51",
+    "trainer_data_export_manifest_sha256": "b8d7dd626243b90ba1c148cf0de45a2739438cd0e2a4648f8afc9d7e95f839a4",
+    "trainer_staging_metadata_sha256": "1ee3c42b629d41a476187561564b535c291139ba01ad00fe993df0aee8cba9a3",
+    "validation_arrays": {
+      "finding": "FineWeb, TinyStories and instruct validation arrays in val.npz are byte-identical; no distinct-domain generalization claim is supported.",
+      "status": "UNCLEAN",
+      "val_npz_sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+    }
+  },
+  "evaluation": {
+    "contrast": "KD BPB minus matched CE BPB; negative favors KD",
+    "current_train_scan_status": "absent; retain residual and report historical unflagged headline explicitly",
+    "documents": 2499,
+    "flag_rule": "matched >= 80 distinct 13-word shingles; historical sidecar fixed before student scores",
+    "flagged_historical_documents": 79,
+    "full_panel": "report pooled BPB beside headline; per-domain and seed uncertainty descriptive",
+    "headline": "pooled bits / pooled original UTF-8 bytes on unflagged frozen Stage B",
+    "lockbox_scored": false,
+    "panel_role": "confirmation",
+    "primary_contrasts": 1,
+    "receipt_sha256": "ffa41bb9977d9719b8159999774c351b957a998361623bd0e8680839e2ba160d",
+    "reset_behavior": "fresh state plus same BOS policy per original-byte span, full-vocabulary causal token NLL; deterministic planning before logits",
+    "shared_byte_policy": {
+      "boundary": "grapheme",
+      "max_bytes": 256,
+      "max_target_tokens": 256,
+      "oversize": "error",
+      "reset": "shared_bytes",
+      "retokenization": "score_reset"
+    },
+    "sidecar": "docs/research_notes/2026-10-25_stage_b_containment_flags_v1.csv",
+    "sidecar_sha256": "f98545b19a9f18cd6a34826908337cbe8bb2003f6bbac6ff5c284761f9eaa933",
+    "single_seed_inference": "pilot/descriptive only; no seed-population significance or adoption verdict",
+    "unflagged_historical_documents": 2420
+  },
+  "evidence": "ANALYTIC",
+  "immutable": true,
+  "initializer": {
+    "external_initializer": null,
+    "mechanism": "trainer calls torch.manual_seed(1996) and random.seed(1996) before T64CSHybrid construction",
+    "mode": "fresh deterministic pseudorandom model initialization",
+    "reproducibility_limit": "Inputs, seed, source and config are pinned; bitwise CUDA trajectory reproducibility is not established and depends on the admitted runtime/kernel behavior.",
+    "seed": 1996,
+    "stage2_vocab_swap_initializer": {
+      "consumed": false,
+      "manifest_sha256": "507268eb34cfa9e6a833d87b3c98e335dd4e6d93eb82737117125770d7c38f41",
+      "payload_sha256": "4ff728d9afb7844247b720cbc756981dc25d6fd3cfe0904a8473f09fe80fdee9",
+      "reason": "Full-width Stage 2 initializer is shape-incompatible with Arch A d_model=512 and factorized rank-128 head."
+    }
+  },
+  "issue": "SCO-140",
+  "kd": {
+    "cache_format": "t64-kd-shards-v1 wrapping t64-cache-chunk-v1 sparse NPZ from t64_cache_hf",
+    "cache_manifest_sha256": null,
+    "mass_floor": 0.001,
+    "minimum_nonzero_dose": "At least one valid labelled target with lambda>0; reject a nominal KD arm with zero realized dose",
+    "objective": "mean over labelled positions of (1-lambda*m)*CE + lambda*m*top-k-plus-tail teacher cross entropy; m=valid & labelled; aux 0.01 unchanged",
+    "partial_coverage": "freeze all production shards available before launch; use every existing valid labelled position; all others CE-only; do not add shards during resume",
+    "projection_sha256": null,
+    "required_target_receipt": "SCO-139 must bind teacher weights/runtime/tokenizer/projection, student tokenizer, replay, native requests/shared boundaries, parity diagnostics, production chunk hashes, and counts/drop reasons before consumption; builder checks serialization, not teacher conditioning",
+    "schedule": "zero-based step/(1526-1); ramp 0 to 0.5 at 10%; hold to 90%; ramp to zero",
+    "tail": "logsumexp of student logits outside teacher top-k minus full logsumexp; teacher top-k not renormalized without tail",
+    "teacher": "LiquidAI/LFM2.5-8B-A1B-Base",
+    "teacher_revision_sha256": null,
+    "teacher_tokenizer_sha256": null,
+    "teacher_weights_sha256": null,
+    "temperature": 1.0,
+    "top_k": 32
+  },
+  "label": "UNCLEAN",
+  "launch_requirements": {
+    "admission_checks": [
+      "Tensor64 4090 lease free; no queue/trainer/scorer conflict",
+      "GPU policy unchanged; GPU2/3090 and GLM untouched",
+      "No fatal/uncorrected WHEA or driver reset",
+      "E: reserve >=20 GiB after estimated checkpoints/cache; pause file honored"
+    ],
+    "binding_record": "append a separate immutable launch receipt with recipe SHA, cache SHA, admission SHA, exact argv, environment and measured first/steady step times; never edit this recipe",
+    "latest_start_exclusive_utc": "2026-10-29T18:00:00Z",
+    "only_approval_gate": "fresh read-only WRX admission, timestamp and SHA posted on task; no extra privacy/receipt approval",
+    "technical_inputs_pending": [
+      "SCO-139 validated production shards and matching teacher/replay pins",
+      "Allowed WRX command route",
+      "Exact admitted 4090 UUID/device/runtime; same envelope as CE"
+    ]
+  },
+  "matched_ce": {
+    "launch_overlay": "Use the same updated trainer source hashes below for both arms; preserve original CE manifest bytes. If the historical CE trainer is used, report version difference and verify CE-path equivalence before interpreting the pair.",
+    "manifest": "experiments/teacher_transfer_v1/lightning16k_ce_control_seed1996_run_manifest_v1.json",
+    "sha256": "55baf3f75051f130d84a152a23254fa219fbe759117e9aed25300a85734228e3",
+    "trainer_config_sha256": "5fb9d9b0b5db3b98c8a53f6047216fccb18fa305b27601e96b54fd8d3e4f029d"
+  },
+  "optimization": {
+    "batch_sequence_grad_accum": [
+      32,
+      256,
+      16
+    ],
+    "compile": "model",
+    "finite_guard": "abort",
+    "kd_cache": "pending immutable target snapshot",
+    "kd_lambda": 0.5,
+    "learning_rate_schedule": {
+      "cooldown_fraction": 0.1,
+      "minimum_lr_fraction": 0.1,
+      "name": "WSD",
+      "warmup_steps": 100
+    },
+    "log_every_steps": 100,
+    "moe_dispatch": "static",
+    "objective": "mean over labelled positions of (1-lambda*m)*CE + lambda*m*top-k-plus-tail teacher cross entropy; m=valid & labelled; aux 0.01 unchanged",
+    "optimizer": {
+      "base_learning_rate": 0.002,
+      "betas": [
+        0.9,
+        0.95
+      ],
+      "engram_learning_rate_multiplier": 5.0,
+      "epsilon": 1e-08,
+      "fused_cuda": true,
+      "name": "AdamW",
+      "weight_decay": {
+        "decay_group": 0.1,
+        "engram_group": 0.0,
+        "no_decay_group": 0.0
+      }
+    },
+    "persona_evaluation": false,
+    "qat": {
+      "bits": 4,
+      "enabled": true,
+      "policy": "training fake quant only; packed storage/export is not part of this training run",
+      "quantized_optimizer_updates": 1221,
+      "start_fraction": 0.2,
+      "start_optimizer_step_zero_based": 305
+    },
+    "validation_every_steps": 1000,
+    "validation_sequences": 128
+  },
+  "residuals": [
+    "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+    "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+    "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+    "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+    "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+    "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+    "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+    "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+  ],
+  "roles": {
+    "confirmation": {
+      "count": 2499,
+      "membership": "owner-promoted Stage B",
+      "receipt_sha256": "ffa41bb9977d9719b8159999774c351b957a998361623bd0e8680839e2ba160d"
+    },
+    "lockbox": {
+      "count": 748,
+      "membership": "separate locked fixtures",
+      "receipt_sha256": "4d8a5a775c0c89ace5c371011ccf7738333c2554853e696d327a133a88211ca9"
+    },
+    "selection": {
+      "count": 499,
+      "membership": "owner-promoted Stage A",
+      "receipt_sha256": "df599803330f550124a63375861830755ec31603d443a48626036caf837a3ddd"
+    },
+    "train": {
+      "count": 218963,
+      "membership": "Global-mass clean04 train",
+      "receipt_sha256": "a0927c91cc72c7d3a636edcf10b8a6ee381cfd591d98db8e25ea42f2a80ddd8a"
+    }
+  },
+  "run": {
+    "batch_size": 32,
+    "grad_accum": 16,
+    "positions_total": 200015872,
+    "replay_order": "unchanged seed-1996 sequential microbatches; no reshuffle or oversampling",
+    "save_dir": "E:\\Tensor64\\runs\\lfm8b_lightning16k_kd_seed1996_20261029_v1",
+    "seed": 1996,
+    "seq_len": 256,
+    "steps": 1526
+  },
+  "schema": "t64-sco140-kd-arm-v1",
+  "status": "recipe-frozen-awaiting-target-snapshot-and-admission",
+  "tokenizer": {
+    "dtype": "uint16",
+    "eos_token_id": 0,
+    "name": "lightning-derived-global-mass-16k",
+    "path": "N:\\AI_Agent_Runtime\\tmp\\t64-training\\lightning16k_ce_control_seed1996_v1\\tokenizer.json",
+    "sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+    "vocab_size": 16384
+  },
+  "trainer_argv_template": [
+    "--data-dir",
+    "N:\\AI_Agent_Runtime\\tmp\\t64-training\\lightning16k_ce_control_seed1996_v1",
+    "--save-dir",
+    "E:\\Tensor64\\runs\\lfm8b_lightning16k_kd_seed1996_20261029_v1",
+    "--tokenizer",
+    "N:\\AI_Agent_Runtime\\tmp\\t64-training\\lightning16k_ce_control_seed1996_v1\\tokenizer.json",
+    "--steps",
+    "1526",
+    "--batch-size",
+    "32",
+    "--seq-len",
+    "256",
+    "--grad-accum",
+    "16",
+    "--lr",
+    "0.002",
+    "--lr-schedule",
+    "wsd",
+    "--wsd-cooldown-frac",
+    "0.1",
+    "--min-lr-frac",
+    "0.1",
+    "--warmup",
+    "100",
+    "--weight-decay",
+    "0.1",
+    "--optimizer",
+    "adamw",
+    "--engram-lr-mult",
+    "5.0",
+    "--aux-coef",
+    "0.01",
+    "--qat-start-frac",
+    "0.20",
+    "--qat-bits",
+    "4",
+    "--compile",
+    "model",
+    "--moe-dispatch",
+    "static",
+    "--finite-guard",
+    "abort",
+    "--no-persona-eval",
+    "--window-replay",
+    "N:\\AI_Agent_Runtime\\tmp\\t64-training\\lightning16k_ce_control_seed1996_v1\\replays\\seed_1996",
+    "--arch-file",
+    "E:\\Tensor64\\experiments\\teacher_transfer_v1\\lightning16k_moe_engram_rank128_arch_draft_v1.json",
+    "--seed",
+    "1996",
+    "--kd-lambda",
+    "0.5",
+    "--kd-lambda-schedule",
+    "ramp-10-90-v1",
+    "--log-every",
+    "100",
+    "--val-every",
+    "1000",
+    "--val-seqs",
+    "128",
+    "--ckpt-every-minutes",
+    "15",
+    "--latest-generations",
+    "2",
+    "--pause-file",
+    "E:\\Tensor64\\runs\\PAUSE_ALL",
+    "--kd-semantics",
+    "per-position",
+    "--kd-cache",
+    "E:\\Tensor64\\cache\\sco139\\lightning16k_seed1996_snapshot_v1.json",
+    "--step-timing"
+  ],
+  "training_started": false
+}

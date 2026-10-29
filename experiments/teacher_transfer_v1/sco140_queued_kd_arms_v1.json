@@ -1,0 +1,366 @@
+{
+  "arms": [
+    {
+      "change": "Repeat primary recipe with seed-1997 replay and initialization; requires matched CE seed1997.",
+      "confirmation": "descriptive only; no extra primary contrast; no launch under this manifest",
+      "evidence": "ANALYTIC",
+      "immutable": true,
+      "label": "UNCLEAN",
+      "name": "second-kd-seed",
+      "positions": 200015872,
+      "primary_recipe": {
+        "path": "experiments/teacher_transfer_v1/sco140_kd_seed1996_recipe_v1.json",
+        "sha256": "f4e4a8d1050f9b257e0af52cdc5e235b2717ae0aa41a9690b8db63758e4304e0"
+      },
+      "replay_pins": {
+        "files": {
+          "left.npy": {
+            "bytes": 3125376,
+            "sha256": "73b4611b65fd9700b22dc515c3b4f78a941a9621570b6dff9bbd4bd5edae3b3b"
+          },
+          "sha.npy": {
+            "bytes": 195456,
+            "sha256": "1df3b551f0bd696df49e792449322149d8c7478f142aec96fd585dd72831cb90"
+          },
+          "val.npz": {
+            "bytes": 1581328,
+            "sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+          },
+          "x.npy": {
+            "bytes": 400031872,
+            "sha256": "a38e0def47ab4a3e0a6827fec6d1fbff0fa47e881e645c7195749d574963c6ac"
+          },
+          "y.npy": {
+            "bytes": 400031872,
+            "sha256": "86ed3f591e8865f2e5f2d681c3f89c358f85071aeacaabbfb9cc22303afdc0ed"
+          },
+          "y_len.npy": {
+            "bytes": 1562752,
+            "sha256": "f7b9ed8c95859b4754b6acbfcddf47e01decb34b75a629f619a14ea63b35a04a"
+          }
+        },
+        "record_meta_sha256": "f53f3b5211347104e2747379df8d8f0c92ac3e2dfdd3a414e9c0436e365f6c77"
+      },
+      "residuals": [
+        "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+        "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+        "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+        "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+        "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+        "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+        "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+        "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+      ],
+      "schema": "t64-sco140-queued-arm-v1",
+      "seed": 1997,
+      "status": "MANIFEST_ONLY_NOT_LAUNCHED",
+      "steps": 1526,
+      "student_gpu_hour_estimate": {
+        "assumed_seconds_per_update": [
+          6,
+          12,
+          24
+        ],
+        "evidence": "ANALYTIC",
+        "not_measured": "No KD GPU run or ETA exists. Eager CE 4.4517 s/update was historically reported in owner-selection packet; compile/model and tail reduction costs unknown.",
+        "student_gpu_hours": [
+          2.5433,
+          5.0867,
+          10.1733
+        ],
+        "teacher_cache_cost": "paid once per teacher/replay; 50M positions / measured attempted-position throughput / 3600; not included in student estimates"
+      },
+      "teacher": "LiquidAI/LFM2.5-8B-A1B-Base",
+      "teacher_cache_gpu_hour_estimate": {
+        "N_attempted_sensitivity": 50000000,
+        "assumed_positions_per_second": [
+          500,
+          1000,
+          2000
+        ],
+        "formula": "N_attempted / measured_attempted_positions_per_second / 3600",
+        "hours": [
+          27.78,
+          13.89,
+          6.94
+        ],
+        "reuse": "8B seed1996 target snapshot reused by constant and Engram arms; seed1997 needs separate aligned targets; 24B needs new targets"
+      }
+    },
+    {
+      "change": "Replace teacher only; same available target positions/intersection as 8B for descriptive teacher-size contrast; report discarded unmatched rows. Highest admitted precision that fits, qualified by SCO-139.",
+      "confirmation": "descriptive only; no extra primary contrast; no launch under this manifest",
+      "evidence": "ANALYTIC",
+      "immutable": true,
+      "label": "UNCLEAN",
+      "name": "larger-teacher",
+      "positions": 200015872,
+      "primary_recipe": {
+        "path": "experiments/teacher_transfer_v1/sco140_kd_seed1996_recipe_v1.json",
+        "sha256": "f4e4a8d1050f9b257e0af52cdc5e235b2717ae0aa41a9690b8db63758e4304e0"
+      },
+      "replay_pins": {
+        "files": {
+          "left.npy": {
+            "bytes": 3125376,
+            "sha256": "d2d99d6b47a3d254cf05bb130d49dcfcca081764724c2158fba8be29cdc87173"
+          },
+          "sha.npy": {
+            "bytes": 195456,
+            "sha256": "cecc60f45e7e1ff1a2ff2a5f0f932790b5e2cda087ddbdab2f95c5e9f62ec789"
+          },
+          "val.npz": {
+            "bytes": 1581328,
+            "sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+          },
+          "x.npy": {
+            "bytes": 400031872,
+            "sha256": "ce4d5c81b6aa329936eb5940c9717186bb44621ee449fd502ce117c3b1ff7dc0"
+          },
+          "y.npy": {
+            "bytes": 400031872,
+            "sha256": "27272cfac658637a055632d521292a15ba12acaaafe3d5d55a964c68feb9e5a6"
+          },
+          "y_len.npy": {
+            "bytes": 1562752,
+            "sha256": "f7b9ed8c95859b4754b6acbfcddf47e01decb34b75a629f619a14ea63b35a04a"
+          }
+        },
+        "record_meta_sha256": "7f78eee88c108b91619db8f098d8bc64f9c88e6a92636d63a2f369bb9d635bcd"
+      },
+      "residuals": [
+        "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+        "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+        "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+        "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+        "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+        "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+        "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+        "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+      ],
+      "schema": "t64-sco140-queued-arm-v1",
+      "seed": 1996,
+      "status": "MANIFEST_ONLY_NOT_LAUNCHED",
+      "steps": 1526,
+      "student_gpu_hour_estimate": {
+        "assumed_seconds_per_update": [
+          6,
+          12,
+          24
+        ],
+        "evidence": "ANALYTIC",
+        "not_measured": "No KD GPU run or ETA exists. Eager CE 4.4517 s/update was historically reported in owner-selection packet; compile/model and tail reduction costs unknown.",
+        "student_gpu_hours": [
+          2.5433,
+          5.0867,
+          10.1733
+        ],
+        "teacher_cache_cost": "paid once per teacher/replay; 50M positions / measured attempted-position throughput / 3600; not included in student estimates"
+      },
+      "teacher": "LiquidAI/LFM2.5-24B-A2B-Base",
+      "teacher_cache_gpu_hour_estimate": {
+        "N_attempted_sensitivity": 50000000,
+        "assumed_positions_per_second": [
+          125,
+          250,
+          500
+        ],
+        "formula": "N_attempted / measured_attempted_positions_per_second / 3600",
+        "hours": [
+          111.11,
+          55.56,
+          27.78
+        ],
+        "reuse": "8B seed1996 target snapshot reused by constant and Engram arms; seed1997 needs separate aligned targets; 24B needs new targets"
+      }
+    },
+    {
+      "change": "Keep CE and aux gradients on all parameters, route only the lambda*m*(KD-CE) correction gradient to Engram tables. Keep architecture, init, replay and target mask identical. Requires explicit autograd partition implementation and gradient-isolation tests; not supported by current trainer flags.",
+      "confirmation": "descriptive only; no extra primary contrast; no launch under this manifest",
+      "evidence": "ANALYTIC",
+      "immutable": true,
+      "label": "UNCLEAN",
+      "name": "engram-table-kd",
+      "positions": 200015872,
+      "primary_recipe": {
+        "path": "experiments/teacher_transfer_v1/sco140_kd_seed1996_recipe_v1.json",
+        "sha256": "f4e4a8d1050f9b257e0af52cdc5e235b2717ae0aa41a9690b8db63758e4304e0"
+      },
+      "replay_pins": {
+        "files": {
+          "left.npy": {
+            "bytes": 3125376,
+            "sha256": "d2d99d6b47a3d254cf05bb130d49dcfcca081764724c2158fba8be29cdc87173"
+          },
+          "sha.npy": {
+            "bytes": 195456,
+            "sha256": "cecc60f45e7e1ff1a2ff2a5f0f932790b5e2cda087ddbdab2f95c5e9f62ec789"
+          },
+          "val.npz": {
+            "bytes": 1581328,
+            "sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+          },
+          "x.npy": {
+            "bytes": 400031872,
+            "sha256": "ce4d5c81b6aa329936eb5940c9717186bb44621ee449fd502ce117c3b1ff7dc0"
+          },
+          "y.npy": {
+            "bytes": 400031872,
+            "sha256": "27272cfac658637a055632d521292a15ba12acaaafe3d5d55a964c68feb9e5a6"
+          },
+          "y_len.npy": {
+            "bytes": 1562752,
+            "sha256": "f7b9ed8c95859b4754b6acbfcddf47e01decb34b75a629f619a14ea63b35a04a"
+          }
+        },
+        "record_meta_sha256": "7f78eee88c108b91619db8f098d8bc64f9c88e6a92636d63a2f369bb9d635bcd"
+      },
+      "residuals": [
+        "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+        "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+        "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+        "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+        "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+        "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+        "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+        "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+      ],
+      "schema": "t64-sco140-queued-arm-v1",
+      "seed": 1996,
+      "status": "MANIFEST_ONLY_NOT_LAUNCHED",
+      "steps": 1526,
+      "student_gpu_hour_estimate": {
+        "assumed_seconds_per_update": [
+          6,
+          12,
+          24
+        ],
+        "evidence": "ANALYTIC",
+        "not_measured": "No KD GPU run or ETA exists. Eager CE 4.4517 s/update was historically reported in owner-selection packet; compile/model and tail reduction costs unknown.",
+        "student_gpu_hours": [
+          2.5433,
+          5.0867,
+          10.1733
+        ],
+        "teacher_cache_cost": "paid once per teacher/replay; 50M positions / measured attempted-position throughput / 3600; not included in student estimates"
+      },
+      "teacher": "LiquidAI/LFM2.5-8B-A1B-Base",
+      "teacher_cache_gpu_hour_estimate": {
+        "N_attempted_sensitivity": 50000000,
+        "assumed_positions_per_second": [
+          500,
+          1000,
+          2000
+        ],
+        "formula": "N_attempted / measured_attempted_positions_per_second / 3600",
+        "hours": [
+          27.78,
+          13.89,
+          6.94
+        ],
+        "reuse": "8B seed1996 target snapshot reused by constant and Engram arms; seed1997 needs separate aligned targets; 24B needs new targets"
+      }
+    },
+    {
+      "change": "Replace ramp by constant lambda 0.45; descriptive equal-continuous-dose schedule comparison. Discrete ramp dose differs slightly; report both sums.",
+      "confirmation": "descriptive only; no extra primary contrast; no launch under this manifest",
+      "evidence": "ANALYTIC",
+      "immutable": true,
+      "label": "UNCLEAN",
+      "name": "constant-lambda",
+      "positions": 200015872,
+      "primary_recipe": {
+        "path": "experiments/teacher_transfer_v1/sco140_kd_seed1996_recipe_v1.json",
+        "sha256": "f4e4a8d1050f9b257e0af52cdc5e235b2717ae0aa41a9690b8db63758e4304e0"
+      },
+      "replay_pins": {
+        "files": {
+          "left.npy": {
+            "bytes": 3125376,
+            "sha256": "d2d99d6b47a3d254cf05bb130d49dcfcca081764724c2158fba8be29cdc87173"
+          },
+          "sha.npy": {
+            "bytes": 195456,
+            "sha256": "cecc60f45e7e1ff1a2ff2a5f0f932790b5e2cda087ddbdab2f95c5e9f62ec789"
+          },
+          "val.npz": {
+            "bytes": 1581328,
+            "sha256": "1bf5e5f2fb66038474c07bc24bf8a5ce3da78f432f805142ffb670cc3683de3c"
+          },
+          "x.npy": {
+            "bytes": 400031872,
+            "sha256": "ce4d5c81b6aa329936eb5940c9717186bb44621ee449fd502ce117c3b1ff7dc0"
+          },
+          "y.npy": {
+            "bytes": 400031872,
+            "sha256": "27272cfac658637a055632d521292a15ba12acaaafe3d5d55a964c68feb9e5a6"
+          },
+          "y_len.npy": {
+            "bytes": 1562752,
+            "sha256": "f7b9ed8c95859b4754b6acbfcddf47e01decb34b75a629f619a14ea63b35a04a"
+          }
+        },
+        "record_meta_sha256": "7f78eee88c108b91619db8f098d8bc64f9c88e6a92636d63a2f369bb9d635bcd"
+      },
+      "residuals": [
+        "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+        "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+        "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+        "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+        "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+        "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+        "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+        "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+      ],
+      "schema": "t64-sco140-queued-arm-v1",
+      "seed": 1996,
+      "status": "MANIFEST_ONLY_NOT_LAUNCHED",
+      "steps": 1526,
+      "student_gpu_hour_estimate": {
+        "assumed_seconds_per_update": [
+          6,
+          12,
+          24
+        ],
+        "evidence": "ANALYTIC",
+        "not_measured": "No KD GPU run or ETA exists. Eager CE 4.4517 s/update was historically reported in owner-selection packet; compile/model and tail reduction costs unknown.",
+        "student_gpu_hours": [
+          2.5433,
+          5.0867,
+          10.1733
+        ],
+        "teacher_cache_cost": "paid once per teacher/replay; 50M positions / measured attempted-position throughput / 3600; not included in student estimates"
+      },
+      "teacher": "LiquidAI/LFM2.5-8B-A1B-Base",
+      "teacher_cache_gpu_hour_estimate": {
+        "N_attempted_sensitivity": 50000000,
+        "assumed_positions_per_second": [
+          500,
+          1000,
+          2000
+        ],
+        "formula": "N_attempted / measured_attempted_positions_per_second / 3600",
+        "hours": [
+          27.78,
+          13.89,
+          6.94
+        ],
+        "reuse": "8B seed1996 target snapshot reused by constant and Engram arms; seed1997 needs separate aligned targets; 24B needs new targets"
+      }
+    }
+  ],
+  "evidence": "ANALYTIC",
+  "immutable": true,
+  "label": "UNCLEAN",
+  "residuals": [
+    "Legacy General-root 178 train + 4 validation hits have no current-Q16 crosswalk.",
+    "297 train and 2 Q16 selection lexical candidates were excluded; independent disposition is incomplete.",
+    "No complete semantic/source-family, pretraining-window MinHash or SFT all-turn overlap scan.",
+    "Frozen Stage B historical sidecar is against g4a_final; an exact-current-train containment scan remains absent.",
+    "FineWeb, TinyStories and instruct validation arrays are byte-identical; no distinct-domain claim.",
+    "No clean-data, held-out independence, deployed packed-arithmetic parity or physical N64 fit claim.",
+    "LFM runtime/logit parity, shared-boundary conditioning, projected mass and top-k diagnostics await SCO-139.",
+    "CPU synthetic verification does not establish 4090 memory fit, CUDA resume parity, throughput or student quality."
+  ],
+  "schema": "t64-sco140-queue-v1"
+}
