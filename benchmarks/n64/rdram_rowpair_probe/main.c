@@ -397,7 +397,7 @@ static bool calibrate_count_vs_vi(uint32_t *start_out, uint32_t *end_out,
                                   uint32_t *wraps_out, uint32_t *tv_type_out,
                                   uint32_t *field_rate_millihz_out)
 {
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2u, GAMMA_NONE, FILTERS_DISABLED);
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 2u, GAMMA_NONE, FILTERS_RESAMPLE);
     uint32_t control = VI_CONTROL_REG;
     uint32_t vsync = VI_V_SYNC_REG;
     uint32_t tv_type = (uint32_t)get_tv_type();
