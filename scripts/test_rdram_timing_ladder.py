@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import unittest
+import zlib
+
+from scripts.verify_rdram_timing_ladder import verify_bytes
+
+
+def capture(records: list[str], status: str = "passed") -> bytes:
+    payload = "".join(line + "\n" for line in records)
+    crc = zlib.crc32(payload.encode()) & 0xFFFFFFFF
+    return (payload + f"T64LADDER,DONE,status={status},lines={len(records)},crc32={crc:08x}\n").encode()
+
+
+def pak_records() -> list[str]:
+    rows = [
+        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=pak_slow_control,usb_log=1",
+        "T64LADDER,META,schema=t64_rdram_timing_ladder_v1,boot=1/7/10/4,candidate=1/8/10/4,selector=4,coupled=4/6,check_words=131072,count_hz=46875000,dwell_ms=0,positive_control=pak_region_errors_expected",
+    ]
+    for chip in (0, 2, 4, 6):
+        rows.append(f"T64LADDER,BOOT,chip={chip},raw=040a1c10,expected=040a1c10,match=1")
+    rows.extend([
+        "T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00060000,stack=001ffff0,text_end=00020000,data_end=00030000,bss_end=00040000",
+        "T64LADDER,CANARY,stage=before,code_crc=12345678,island_pass=1",
+        "T64LADDER,TRY,profile=pak_slow_control,selector=4,ras=040a2010",
+        "T64LADDER,CANDIDATE_READBACK,pass=1,readbacks=040a1c10:040a1c10:040a2010:040a2010",
+        "T64LADDER,RESTORE,profile=pak_slow_control,attempted=1,pass=1,readbacks=040a1c10:040a1c10:040a1c10:040a1c10",
+        "T64LADDER,CANARY,stage=after_restore,island_pass=1",
+        "T64LADDER,POSITIVE_CONTROL,region=pak,words=131072,wrong=131070,first=00400000,expected_nonzero=1",
+    ])
+    for chip in (0, 2, 4, 6):
+        rows.append(f"T64LADDER,FINAL,chip={chip},raw=040a1c10,boot=040a1c10,match=1")
+    return rows
+
+
+def ri_records() -> list[str]:
+    rows = [
+        "T64LADDER,START,rom=t64_rdram_timing_ladder_probe_v1,build_id=test,profile=ri_refresh,usb_log=1",
+        "T64LADDER,META,schema=t64_rdram_timing_ladder_v1,field=clean,value=51,boot_clean=52,boot_dirty=54,boot_raw=00003634,mask=00010000,global=1,chips=0/2/4/6,dwell_ms=1000/10000/60000,reps=7,count_hz=46875000,metrics=row_hit/row_miss/sequential_fill/pi64k/sp64k/pi_sp_concurrent",
+        "T64LADDER,REGISTER,phase=boot,raw=00003634,clean=52,dirty=54,bank16=0",
+        "T64LADDER,ADDR,layout=chip0_preflight,pass=1,heap_top=00060000,stack=001ffff0,text_end=00020000,data_end=00030000,bss_end=00040000",
+    ]
+    for stage in ("boot", "pre_candidate", "1s", "10s", "60s", "restored"):
+        for chip in (0, 2, 4, 6):
+            rows.append(f"T64LADDER,INTEGRITY,stage={stage},chip={chip},pass=1,wrong=0")
+        rows.append(f"T64LADDER,CANARY,stage={stage},code_crc=12345678,code_match=1,stack_pass=1,island_pass=1")
+    rows.extend([
+        "T64LADDER,TRY,field=clean,value=51,boot_raw=00003634,before_raw=00003634,candidate_raw=00003633",
+        "T64LADDER,REGISTER,phase=candidate,raw=00013633,expected_raw=00003633,masked_match=1,bank16=1",
+    ])
+    for point, elapsed in (("1s", 1000), ("10s", 10000), ("60s", 60000)):
+        rows.append(f"T64LADDER,DWELL,at={point},elapsed_ms={elapsed},raw=00013633,bank16=1,other_bits_match=1,pass=1")
+    for condition in ("boot", "candidate"):
+        for metric in ("row_hit", "row_miss", "sequential_fill", "pi64k", "sp64k", "pi_sp_concurrent"):
+            for rep in range(1, 8):
+                rows.append(f"T64LADDER,SAMPLE,condition={condition},chip=2,metric={metric},rep={rep},ticks=10000")
+    rows.extend([
+        "T64LADDER,RESTORE,profile=ri_refresh,attempted=1,pass=1,boot_raw=00003634,readback_raw=00013634,bank16=1",
+        "T64LADDER,REGISTER,phase=final,raw=00013634,boot_raw=00003634,masked_match=1,bank16=1",
+    ])
+    return rows
+
+
+class PakStrictStopTests(unittest.TestCase):
+    def assert_rejected(self, rows: list[str], reason: str = "") -> None:
+        result = verify_bytes(capture(rows), "pak_slow_control")
+        self.assertFalse(result["passed"], result)
+        if reason:
+            self.assertTrue(any(reason in error for error in result["errors"]), result["errors"])
+
+    def test_positive_control_fixture_passes(self) -> None:
+        self.assertTrue(verify_bytes(capture(pak_records()), "pak_slow_control")["passed"])
+
+    def test_missing_four_selector_boot_readback_fails(self) -> None:
+        rows = pak_records()
+        rows.remove(next(row for row in rows if ",BOOT,chip=6," in row))
+        self.assert_rejected(rows, "all four selectors")
+
+    def test_wrong_candidate_selector_readback_fails(self) -> None:
+        rows = pak_records()
+        at = next(i for i, row in enumerate(rows) if ",CANDIDATE_READBACK," in row)
+        rows[at] = rows[at].replace("040a2010", "040a1c10")
+        self.assert_rejected(rows, "candidate selector")
+
+    def test_canary_change_fails(self) -> None:
+        rows = pak_records()
+        at = next(i for i, row in enumerate(rows) if "stage=after_restore" in row)
+        rows[at] = rows[at].replace("island_pass=1", "island_pass=0")
+        self.assert_rejected(rows, "canary/island")
+
+    def test_zero_positive_control_errors_fails(self) -> None:
+        rows = pak_records()
+        at = next(i for i, row in enumerate(rows) if ",POSITIVE_CONTROL," in row)
+        rows[at] = rows[at].replace("wrong=131070", "wrong=0")
+        self.assert_rejected(rows, "mismatch count")
+
+    def test_out_of_region_positive_control_address_fails(self) -> None:
+        rows = pak_records()
+        at = next(i for i, row in enumerate(rows) if ",POSITIVE_CONTROL," in row)
+        rows[at] = rows[at].replace("first=00400000", "first=00200000")
+        self.assert_rejected(rows, "outside the Pak region")
+
+    def test_missing_restore_fails(self) -> None:
+        rows = [row for row in pak_records() if ",RESTORE," not in row]
+        self.assert_rejected(rows, "RESTORE")
+
+    def test_wrong_restore_readback_fails(self) -> None:
+        rows = pak_records()
+        at = next(i for i, row in enumerate(rows) if ",RESTORE," in row)
+        rows[at] = rows[at].replace("pass=1", "pass=0")
+        self.assert_rejected(rows, "Pak restore")
+
+    def test_missing_final_selector_readback_fails(self) -> None:
+        rows = [row for row in pak_records() if ",FINAL,chip=6," not in row]
+        self.assert_rejected(rows, "final readback")
+
+    def test_framing_error_fails(self) -> None:
+        result = verify_bytes(capture(pak_records()).replace(b"\n", b"\r\n", 1), "pak_slow_control")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("framing" in error for error in result["errors"]))
+
+    def test_missing_done_fails(self) -> None:
+        data = capture(pak_records()).rsplit(b"T64LADDER,DONE", 1)[0]
+        result = verify_bytes(data, "pak_slow_control")
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("DONE" in error for error in result["errors"]))
+
+
+class RIRefreshStrictStopTests(unittest.TestCase):
+    def assert_rejected(self, rows: list[str], reason: str = "") -> None:
+        result = verify_bytes(capture(rows), "ri_refresh")
+        self.assertFalse(result["passed"], result)
+        if reason:
+            self.assertTrue(any(reason in error for error in result["errors"]), result["errors"])
+
+    def test_clean_rung_fixture_passes(self) -> None:
+        self.assertTrue(verify_bytes(capture(ri_records()), "ri_refresh")["passed"])
+
+    def test_boot_field_mismatch_fails(self) -> None:
+        rows = ri_records()
+        at = next(i for i, row in enumerate(rows) if "phase=boot" in row)
+        rows[at] = rows[at].replace("clean=52", "clean=51")
+        self.assert_rejected(rows, "boot register")
+
+    def test_missing_dwell_fails(self) -> None:
+        rows = [row for row in ri_records() if "at=10s" not in row]
+        self.assert_rejected(rows, "10s")
+
+    def test_integrity_mismatch_fails(self) -> None:
+        rows = ri_records()
+        at = next(i for i, row in enumerate(rows) if "stage=1s,chip=0" in row)
+        rows[at] = rows[at].replace("pass=1,wrong=0", "pass=0,wrong=1")
+        self.assert_rejected(rows, "integrity mismatch")
+
+    def test_timeout_fails(self) -> None:
+        rows = ri_records()
+        rows.insert(5, "T64LADDER,TIMEOUT,stage=1s,chip=0,phase=integrity")
+        self.assert_rejected(rows, "timeout")
+
+    def test_exception_restore_fails(self) -> None:
+        rows = ri_records()
+        rows.insert(5, "T64LADDER,EXCEPTION_RESTORE,profile=ri_refresh,pass=0")
+        self.assert_rejected(rows, "exception-restore")
+
+    def test_non_target_register_change_fails(self) -> None:
+        rows = ri_records()
+        at = next(i for i, row in enumerate(rows) if "phase=candidate" in row)
+        rows[at] = rows[at].replace("masked_match=1", "masked_match=0")
+        self.assert_rejected(rows, "candidate register")
+
+    def test_missing_raw_sample_fails(self) -> None:
+        rows = [row for row in ri_records() if "metric=pi64k,rep=7" not in row]
+        self.assert_rejected(rows, "sample set incomplete")
+
+    def test_restore_failure_fails(self) -> None:
+        rows = ri_records()
+        at = next(i for i, row in enumerate(rows) if ",RESTORE," in row)
+        rows[at] = rows[at].replace("pass=1", "pass=0")
+        self.assert_rejected(rows, "RI restore")
+
+    def test_bit16_is_the_only_masked_difference(self) -> None:
+        rows = ri_records()
+        at = next(i for i, row in enumerate(rows) if "phase=final" in row)
+        rows[at] = rows[at].replace("raw=00013634", "raw=00023634")
+        self.assert_rejected(rows, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

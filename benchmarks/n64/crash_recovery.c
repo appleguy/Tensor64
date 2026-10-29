@@ -57,8 +57,21 @@ static uint32_t startup_recovery_kind;
 static uint32_t startup_recovery_held;
 static uint32_t startup_recovery_fingerprint;
 static volatile uint32_t startup_recovery_ack_pending;
+static t64_crash_cleanup_fn pre_crash_cleanup;
 
 static void (*rspq_crash_handler_original)(rsp_snapshot_t *state);
+
+void t64_crash_recovery_set_pre_crash_hook(t64_crash_cleanup_fn cleanup)
+{
+    pre_crash_cleanup = cleanup;
+}
+
+static void run_pre_crash_cleanup(void)
+{
+    t64_crash_cleanup_fn cleanup = pre_crash_cleanup;
+    if (cleanup)
+        cleanup();
+}
 
 static bool recovery_pi_wait_idle_bounded(void)
 {
@@ -387,6 +400,7 @@ static void t64_rspq_crash_handler(rsp_snapshot_t *state)
 {
     /* Preserve libdragon's queue dump. __rsp_crash calls abort() only after
      * the rest of its own diagnostics have completed. */
+    run_pre_crash_cleanup();
     rspq_crash_pending = 1u;
     if (rspq_crash_handler_original)
         rspq_crash_handler_original(state);
@@ -399,6 +413,7 @@ static void t64_assert_failure(const char *file, int line, const char *func,
      * assertion screen. Emit the useful assertion location ourselves, then
      * use the same interrupt-independent AUX polling path as CPU exceptions. */
     disable_interrupts();
+    run_pre_crash_cleanup();
     debugf("T64BENCH,CRASH,kind=assert,file=%s,line=%d,func=%s,expr=%s\n",
         file ? file : "?", line, func ? func : "?",
         failedexpr ? failedexpr : "?");
@@ -416,6 +431,7 @@ void __wrap_debug_assert_func_f(const char *file, int line, const char *func,
     const char *failedexpr, const char *msg, ...)
 {
     disable_interrupts();
+    run_pre_crash_cleanup();
     debugf("T64BENCH,CRASH,kind=assertf,file=%s,line=%d,func=%s,expr=%s\n",
         file ? file : "?", line, func ? func : "?",
         failedexpr ? failedexpr : "?");
@@ -438,6 +454,7 @@ bool t64_crash_recovery_assertf_wrapped(void)
 static void t64_abort_recovery(void) __attribute__((noreturn));
 static void t64_abort_recovery(void)
 {
+    run_pre_crash_cleanup();
     ++crash_depth;
     if (crash_depth == 1u) {
         debugf("T64BENCH,CRASH,kind=%s\n",
@@ -471,6 +488,7 @@ static void t64_reset_handler(void)
 
 static void t64_exception_handler(exception_t *ex)
 {
+    run_pre_crash_cleanup();
     ++crash_depth;
     if (crash_depth == 1u) {
         /*

@@ -13,11 +13,22 @@ T64_RAS_READ_ONLY ?= 1
 T64_RAS_SINGLE_CANDIDATE ?= 0
 T64_RAS_FIELD ?= 1
 T64_RAS_VALUE ?= 2
+T64_LADDER_KIND ?= 0
+T64_RI_REFRESH_FIELD ?= 0
+T64_RI_REFRESH_VALUE ?= 51
 PI_ASSET_BYTES = 196608
+
+ifeq ($(T64_LADDER_KIND),0)
+MAIN_SOURCE = main.c
+else
+MAIN_SOURCE = timing_ladder.c
+endif
 
 CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS_PAK) \
 	-DT64_RAS_READ_ONLY=$(T64_RAS_READ_ONLY) -DT64_RAS_SINGLE_CANDIDATE=$(T64_RAS_SINGLE_CANDIDATE) \
-	-DT64_RAS_FIELD=$(T64_RAS_FIELD) -DT64_RAS_VALUE=$(T64_RAS_VALUE)
+	-DT64_RAS_FIELD=$(T64_RAS_FIELD) -DT64_RAS_VALUE=$(T64_RAS_VALUE) \
+	-DT64_LADDER_KIND=$(T64_LADDER_KIND) -DT64_RI_REFRESH_FIELD=$(T64_RI_REFRESH_FIELD) \
+	-DT64_RI_REFRESH_VALUE=$(T64_RI_REFRESH_VALUE)
 
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
@@ -36,9 +47,10 @@ $(BUILD_DIR)/fsroot/ras_pi.bin: $(PROBE_DIR)/../gen_pi_payload.py
 	@mkdir -p $(dir $@)
 	python3 $< $@ --size $(PI_ASSET_BYTES)
 
-$(BUILD_DIR)/main.o: $(PROBE_DIR)/main.c $(PROBE_DIR)/record_format.h $(PROBE_DIR)/../crash_recovery.h $(PROBE_DIR)/../sc64aux.h
+$(BUILD_DIR)/main.o: $(PROBE_DIR)/$(MAIN_SOURCE) $(PROBE_DIR)/main.c $(PROBE_DIR)/timing_ladder.c \
+	$(PROBE_DIR)/record_format.h $(PROBE_DIR)/../crash_recovery.h $(PROBE_DIR)/../sc64aux.h
 	@mkdir -p $(dir $@)
-	$(CC) -c $(CFLAGS) -o $@ $<
+	$(CC) -c $(CFLAGS) -o $@ $(PROBE_DIR)/$(MAIN_SOURCE)
 
 $(BUILD_DIR)/t64_stack_entry.o: $(PROBE_DIR)/t64_stack_entry.S
 	@mkdir -p $(dir $@)

@@ -72,6 +72,7 @@ CPU_PIPELINE_SOURCE_FILES = (
     "benchmarks/n64/cpu_pipeline_ident_probe/write_build_receipt.py",
     "benchmarks/n64/crash_recovery.c",
     "benchmarks/n64/crash_recovery.h",
+    "benchmarks/n64/hardware_telemetry.h",
     "benchmarks/n64/sc64aux.c",
     "benchmarks/n64/sc64aux.h",
 )
@@ -86,6 +87,37 @@ Q6_BUILD_SCHEMA = "tensor64.q6-integrated-build.v1"
 Q6_RUN_SCHEMA = "tensor64.q6-integrated-run.v1"
 Q6_ROM_MARKER = b"T64QI,START"
 Q6_DONE_PREFIX = "T64QI,DONE"
+TIMING_LADDER_BUILD_SCHEMA = "t64_rdram_timing_ladder_build_receipt_v1"
+TIMING_LADDER_RUN_SCHEMA = "t64_rdram_timing_ladder_run_meta_v1"
+TIMING_LADDER_ROM_MARKER = b"t64_rdram_timing_ladder_probe_v1"
+TIMING_LADDER_DONE_PREFIX = "T64LADDER,DONE"
+TIMING_LADDER_PRIVATE_ROOT = Path("/Volumes/Vault/Agentic/Tensor64/working/rdram_timing_sprint")
+TIMING_LADDER_SOURCE_PATHS = (
+    "benchmarks/n64/rdram_ras_probe/Makefile",
+    "benchmarks/n64/rdram_ras_probe/main.c",
+    "benchmarks/n64/rdram_ras_probe/timing_ladder.c",
+    "benchmarks/n64/rdram_ras_probe/record_format.h",
+    "benchmarks/n64/rdram_ras_probe/t64_stack_entry.S",
+    "benchmarks/n64/gen_pi_payload.py",
+    "benchmarks/n64/crash_recovery.c",
+    "benchmarks/n64/crash_recovery.h",
+    "benchmarks/n64/sc64aux.c",
+    "benchmarks/n64/sc64aux.h",
+    "scripts/build_rdram_timing_ladder.go",
+    "scripts/build_rdram_timing_ladder_test.go",
+    "scripts/run_rdram_probe_physical.py",
+    "scripts/verify_rdram_timing_ladder.py",
+    "scripts/test_rdram_timing_ladder.py",
+    "scripts/sc64_live.py",
+    "scripts/sc64_lock.py",
+    "scripts/sc64_aux_control.py",
+    "benchmarks/n64/rdram_ras_probe/test_record_format.c",
+    "benchmarks/n64/rdram_ras_probe/test_ras_write_runner.py",
+    "benchmarks/n64/rdram_ras_probe/verify_capture.py",
+    "benchmarks/n64/rdram_ras_probe/test_verify_capture.py",
+    "docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md",
+    "docs/research_notes/2026-10-29_ri_refresh_clean_52_to_51_spec_v1.md",
+)
 Q6_DONE_LINE_RE = re.compile(
     r"T64QI,DONE,build=([0-9a-f]{64}),token=([0-9a-f]{16}),"
     r"ok=1,cases=672,bytes=581128,saved=1"
@@ -566,6 +598,121 @@ def validate_ras_write_build_receipt(receipt: dict, receipt_path: Path, *, rom_p
         "configuration": config,
         "link_isolation_passed": True,
     }
+
+
+def validate_timing_ladder_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
+                                        rom_sha256: str, runner_sha256: str,
+                                        output_path: Path) -> dict:
+    """Validate a committed timing-ladder build and its chip-0 symbol manifest."""
+    if receipt.get("schema") != TIMING_LADDER_BUILD_SCHEMA:
+        raise StockPreflightError("timing-ladder acquisition requires its dedicated build receipt")
+    if receipt.get("dirty_sources") is not False or not _is_git_commit(receipt.get("source_commit_full")):
+        raise StockPreflightError("timing-ladder receipt must name a clean committed source revision")
+    source_commit = receipt["source_commit_full"]
+    _, ancestor_rc = git_output(["merge-base", "--is-ancestor", source_commit, "HEAD"], check=False)
+    if ancestor_rc:
+        raise StockPreflightError("timing-ladder source commit is not an ancestor of current HEAD")
+    if (tuple(sorted(receipt.get("source_paths", []))) != tuple(sorted(TIMING_LADDER_SOURCE_PATHS)) or
+            not _is_sha256(receipt.get("source_sha256"))):
+        raise StockPreflightError("timing-ladder receipt source inventory is invalid")
+    digest = hashlib.sha256()
+    for source_name in sorted(TIMING_LADDER_SOURCE_PATHS):
+        path, rel = _repo_relpath(source_name, "timing-ladder source")
+        _, tracked_rc = git_output(["ls-files", "--error-unmatch", "--", rel], check=False)
+        dirty, dirty_rc = git_output(["status", "--porcelain", "--untracked-files=all", "--", rel], check=False)
+        if rel != source_name or tracked_rc or dirty_rc or dirty or not path.is_file():
+            raise StockPreflightError(f"timing-ladder source is untracked, missing, or modified: {source_name}")
+        digest.update(source_name.encode() + b"\0" + path.read_bytes() + b"\0")
+    if digest.hexdigest() != receipt.get("source_sha256"):
+        raise StockPreflightError("timing-ladder committed sources differ from the build receipt digest")
+
+    def ladder_private(value: object, label: str) -> Path:
+        path = Path(str(value)).expanduser().resolve()
+        try:
+            path.relative_to(TIMING_LADDER_PRIVATE_ROOT.resolve())
+        except ValueError as exc:
+            raise StockPreflightError(f"{label} must remain under {TIMING_LADDER_PRIVATE_ROOT}") from exc
+        return path
+
+    receipt_path = ladder_private(receipt_path, "timing-ladder receipt")
+    rom_path = ladder_private(rom_path, "timing-ladder ROM")
+    output_path = ladder_private(output_path, "timing-ladder capture output")
+    recorded_rom = Path(str(receipt.get("rom", ""))).expanduser().resolve()
+    if (recorded_rom != rom_path or receipt.get("rom_sha256") != rom_sha256 or
+            not _is_sha256(rom_sha256) or not rom_path.is_file() or
+            file_sha256(rom_path) != rom_sha256 or
+            receipt.get("rom_bytes") != rom_path.stat().st_size):
+        raise StockPreflightError("timing-ladder receipt does not match the ROM path, digest, and size")
+    rom_bytes = rom_path.read_bytes()
+    build_id = receipt.get("build_id")
+    if TIMING_LADDER_ROM_MARKER not in rom_bytes or not isinstance(build_id, str) or build_id.encode() not in rom_bytes:
+        raise StockPreflightError("timing-ladder ROM identity marker or build ID is missing")
+    if receipt.get("physical_runner_sha256") != runner_sha256:
+        raise StockPreflightError("timing-ladder receipt was not generated for this runner revision")
+    if not _is_sha256(receipt.get("specification_sha256")):
+        raise StockPreflightError("timing-ladder receipt lacks its preregistered specification digest")
+
+    config = receipt.get("configuration")
+    if not isinstance(config, dict):
+        raise StockPreflightError("timing-ladder receipt has no configuration")
+    profile = config.get("profile")
+    if profile == "pak_slow_control":
+        if (config.get("boot_ras_fields") != [1, 7, 10, 4] or
+                config.get("candidate_ras_fields") != [1, 8, 10, 4] or
+                config.get("write_selector") != 4 or config.get("coupled_readback_selectors") != [4, 6] or
+                config.get("final_selectors") != [0, 2, 4, 6] or
+                config.get("positive_control_words") != 131072 or config.get("candidate_dwell_ms") != []):
+            raise StockPreflightError("Pak ladder configuration is not the preregistered one-field short control")
+        expected_spec = "docs/research_notes/2026-10-29_rdram_pak_slow_control_spec_v1.md"
+    elif profile == "ri_refresh":
+        field = config.get("refresh_field")
+        value = config.get("refresh_field_build_value")
+        allowed = (field == "clean" and value in (48, 49, 50, 51)) or (field == "dirty" and value in (50, 51, 52, 53))
+        if (not allowed or config.get("refresh_boot_clean") != 52 or config.get("refresh_boot_dirty") != 54 or
+                config.get("refresh_dynamic_mask") != "0x00010000" or config.get("refresh_global") is not True or
+                config.get("refresh_integrity_chips") != [0, 2, 4, 6] or
+                config.get("refresh_dwell_ms") != [1000, 10000, 60000] or
+                config.get("refresh_timing_repetitions") != 7):
+            raise StockPreflightError("RI_REFRESH configuration differs from the one-field sprint rung")
+        expected_spec = "docs/research_notes/2026-10-29_ri_refresh_clean_52_to_51_spec_v1.md"
+    else:
+        raise StockPreflightError("unknown timing-ladder profile in build receipt")
+    if receipt.get("specification_path") != expected_spec:
+        raise StockPreflightError("timing-ladder receipt points to the wrong preregistered specification")
+    spec_path, _ = _repo_relpath(expected_spec, "timing-ladder specification")
+    if not spec_path.is_file() or file_sha256(spec_path) != receipt.get("specification_sha256"):
+        raise StockPreflightError("timing-ladder specification digest differs from the receipt")
+
+    for path_key, sha_key, size_key, label in (
+            ("elf_path", "elf_sha256", "elf_bytes", "timing-ladder ELF"),
+            ("map_path", "map_sha256", "map_bytes", "timing-ladder link map"),
+            ("symbols_path", "symbols_sha256", "symbols_bytes", "timing-ladder symbol manifest")):
+        artifact = ladder_private(receipt.get(path_key), label)
+        if not artifact.is_file() or file_sha256(artifact) != receipt.get(sha_key) or artifact.stat().st_size != receipt.get(size_key):
+            raise StockPreflightError(f"{label} is missing or differs from its receipt")
+        if path_key == "symbols_path":
+            symbols = _read_json_object(artifact, label)
+            if symbols.get("schema") != "t64_rdram_link_symbols_v1" or symbols.get("passed") is not True:
+                raise StockPreflightError("timing-ladder link-symbol isolation proof did not pass")
+            entries = symbols.get("symbols")
+            if not isinstance(entries, dict):
+                raise StockPreflightError("timing-ladder symbol manifest is malformed")
+            for name in ("main", "t64_stack_entry", "t64_crash_recovery_install", "t64_exception_handler",
+                         "t64_crash_recovery_set_pre_crash_hook", "__text_start", "__text_end",
+                         "__data_end", "__bss_end"):
+                row = entries.get(name)
+                if not isinstance(row, dict) or not isinstance(row.get("address"), str) or int(row["address"], 16) & 0x1FFFFFFF >= 0x00080000:
+                    raise StockPreflightError(f"timing-ladder code symbol {name} is outside chip 0")
+            stack = int(entries["__stack"]["address"], 16) & 0x1FFFFFFF
+            if not 0x00080000 <= stack < 0x00200000:
+                raise StockPreflightError("timing-ladder stack is outside chip 0")
+            for name, size in (("g_ovh_buf", 4096), ("g_win", 256), ("g_island_canary", 256)):
+                row = entries.get(name)
+                if (not isinstance(row, dict) or int(row.get("address", "-1"), 16) + size > 0x00080000 or
+                        row.get("size") != size):
+                    raise StockPreflightError(f"timing-ladder live buffer {name} is outside the chip-0 island")
+    return {"build_id": build_id, "source_commit_full": source_commit, "profile": profile,
+            "configuration": config}
 
 
 def validate_geometry_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
@@ -2433,6 +2580,8 @@ def main() -> int:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--build-receipt", type=Path,
                     help="registered build_receipt.json; required for every physical run")
+    ap.add_argument("--offline-preflight", action="store_true",
+                    help="validate ROM, receipt, source hashes and output paths, then stop before SC64 lock guard")
     ap.add_argument("--scope", choices=("legacy-diagnostic",), help=argparse.SUPPRESS)
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
@@ -2479,6 +2628,7 @@ def main() -> int:
     has_cpu_pipeline_identity = CPU_PIPELINE_ROM_MARKER in rom_identity_bytes
     has_rsp_pairing_identity = RSP_PAIRING_ROM_MARKER in rom_identity_bytes
     has_q6_identity = Q6_ROM_MARKER in rom_identity_bytes
+    has_timing_ladder_identity = TIMING_LADDER_ROM_MARKER in rom_identity_bytes
     receipt_identifies_stock = (isinstance(build_receipt, dict) and
                                 build_receipt.get("schema") == "t64_rdram_stock_build_receipt_v1")
     receipt_identifies_ras_write = (isinstance(build_receipt, dict) and
@@ -2493,6 +2643,8 @@ def main() -> int:
                                       build_receipt.get("schema") == RSP_PAIRING_BUILD_SCHEMA)
     receipt_identifies_q6 = (isinstance(build_receipt, dict) and
                              build_receipt.get("schema") == Q6_BUILD_SCHEMA)
+    receipt_identifies_timing_ladder = (isinstance(build_receipt, dict) and
+                                        build_receipt.get("schema") == TIMING_LADDER_BUILD_SCHEMA)
     stock_prefix = args.done_prefix == "T64RDRAMSTOCK,DONE"
     ras_write_prefix = args.done_prefix == RAS_WRITE_DONE_PREFIX
     geometry_prefix = args.done_prefix == GEOMETRY_DONE_PREFIX
@@ -2500,6 +2652,7 @@ def main() -> int:
     cpu_pipeline_prefix = args.done_prefix == CPU_PIPELINE_DONE_PREFIX
     rsp_pairing_prefix = args.done_prefix == RSP_PAIRING_DONE_PREFIX
     q6_prefix = args.done_prefix == Q6_DONE_PREFIX
+    timing_ladder_prefix = args.done_prefix == TIMING_LADDER_DONE_PREFIX
     is_stock_probe = has_stock_identity or receipt_identifies_stock or stock_prefix
     is_ras_write_probe = has_ras_write_identity or receipt_identifies_ras_write or ras_write_prefix
     is_geometry_probe = has_geometry_identity or receipt_identifies_geometry or geometry_prefix
@@ -2509,9 +2662,11 @@ def main() -> int:
     is_rsp_pairing_probe = (has_rsp_pairing_identity or receipt_identifies_rsp_pairing or
                             rsp_pairing_prefix)
     is_q6_probe = has_q6_identity or receipt_identifies_q6 or q6_prefix
+    is_timing_ladder_probe = (has_timing_ladder_identity or receipt_identifies_timing_ladder or
+                              timing_ladder_prefix)
     is_rowpair_probe = has_rowpair_identity or receipt_identifies_rowpair or rowpair_prefix
     if sum((is_stock_probe, is_ras_write_probe, is_geometry_probe, is_rowpair_probe,
-            is_cpu_pipeline_probe, is_rsp_pairing_probe, is_q6_probe)) > 1:
+            is_cpu_pipeline_probe, is_rsp_pairing_probe, is_q6_probe, is_timing_ladder_probe)) > 1:
         raise SystemExit("ROM identity and receipt select conflicting RDRAM probe types")
     if is_stock_probe and args.done_prefix != "T64RDRAMSTOCK,DONE":
         raise SystemExit("stock RDRAM ROM requires the canonical T64RDRAMSTOCK,DONE prefix")
@@ -2553,19 +2708,34 @@ def main() -> int:
         raise SystemExit("Q6 integrated ROM identity marker is missing")
     if is_q6_probe and not receipt_identifies_q6:
         raise SystemExit("Q6 physical acquisition requires its build receipt")
+    if is_timing_ladder_probe and args.done_prefix != TIMING_LADDER_DONE_PREFIX:
+        raise SystemExit(f"timing-ladder ROM requires the canonical {TIMING_LADDER_DONE_PREFIX} prefix")
+    if is_timing_ladder_probe and not has_timing_ladder_identity:
+        raise SystemExit("timing-ladder ROM identity marker is missing")
+    if is_timing_ladder_probe and not receipt_identifies_timing_ladder:
+        raise SystemExit("timing-ladder acquisition requires its committed build receipt")
     if is_q6_probe and args.save_type != "sram":
         raise SystemExit("Q6 upload requires the recipe's --save-type sram")
     if is_q6_probe and args.session_limit < Q6_CAPTURE_TIMEOUT_SECONDS + 300:
         raise SystemExit("Q6 requires at least 1200 seconds of lock hold time around its 900-second capture window")
     if (is_stock_probe or is_ras_write_probe or is_geometry_probe or is_rowpair_probe or
-            is_cpu_pipeline_probe or is_rsp_pairing_probe or is_q6_probe):
+            is_cpu_pipeline_probe or is_rsp_pairing_probe or is_q6_probe or is_timing_ladder_probe):
         if build_receipt_path is None or build_receipt is None:
             raise SystemExit("--build-receipt is required for the identified physical probe")
         build_receipt_sha = zhash(build_receipt_path)
         runner_sha = zhash(Path(__file__).resolve())
         probe_identity = None
         try:
-            if is_ras_write_probe:
+            if is_timing_ladder_probe:
+                probe_identity = validate_timing_ladder_build_receipt(
+                    build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
+                    runner_sha256=runner_sha or zhash(Path(__file__).resolve()),
+                    output_path=args.output,
+                )
+                build_receipt = {**build_receipt,
+                                 "source_commit_full": probe_identity["source_commit_full"],
+                                 "timing_ladder_profile": probe_identity["profile"]}
+            elif is_ras_write_probe:
                 validate_ras_write_build_receipt(
                     build_receipt, build_receipt_path, rom_path=rom, rom_sha256=digest,
                     runner_sha256=runner_sha, output_path=args.output,
@@ -2619,17 +2789,18 @@ def main() -> int:
             raise SystemExit(f"physical probe build preflight failed: {exc}") from exc
     else:
         raise SystemExit(
-            "physical acquisition requires the stock RDRAM build receipt or a dedicated RAS write build receipt"
+            "physical acquisition requires a registered probe-specific build receipt"
         )
     is_tick_probe = is_cpu_pipeline_probe or is_rsp_pairing_probe
     is_supported_probe = (is_stock_probe or is_ras_write_probe or is_geometry_probe or
-                          is_rowpair_probe or is_tick_probe or is_q6_probe)
+                          is_rowpair_probe or is_tick_probe or is_q6_probe or is_timing_ladder_probe)
     purpose = args.purpose or (
         "RDRAM Pak explicit-restore 4-to-2 timing write" if is_ras_write_probe else
         "RDRAM matched row-pair locality probe" if is_rowpair_probe else
         "VR4300 CPU pipeline identification probe" if is_cpu_pipeline_probe else
         "RSP vector-unit dual-issue and hazard identification probe" if is_rsp_pairing_probe else
         "Q6 PI/RSP overlap pilot" if is_q6_probe else
+        "RDRAM one-field timing ladder" if is_timing_ladder_probe else
         "RDRAM geometry/CPU-cache/SP/PI contention comparison" if is_geometry_probe else
         "read-only RDRAM timing"
     )
@@ -2649,6 +2820,12 @@ def main() -> int:
             raise SystemExit(f"Tick helper preflight failed: {exc}") from exc
 
     # ROM, build, case list, and private capture path are verified before the guard.
+    if args.offline_preflight:
+        print(f"OFFLINE PREFLIGHT PASS: {rom} sha256={digest}")
+        print(f"profile={build_receipt.get('configuration', {}).get('profile')} build_id={build_receipt.get('build_id')}")
+        print("validated receipt, committed sources, symbols, ROM identity, and private capture path")
+        print("stopped before live.guard(); no SC64 lock, console, upload, or physical run was attempted")
+        return 0
     live.guard()
 
     receipt_runner_sha = build_receipt.get("physical_runner_sha256")
@@ -2657,6 +2834,7 @@ def main() -> int:
     meta: dict = {"schema": Q6_RUN_SCHEMA if is_q6_probe else
                   CPU_PIPELINE_RUN_SCHEMA if is_cpu_pipeline_probe else
                   RSP_PAIRING_RUN_SCHEMA if is_rsp_pairing_probe else
+                  TIMING_LADDER_RUN_SCHEMA if is_timing_ladder_probe else
                   RAS_WRITE_RUN_SCHEMA if is_ras_write_probe else
                   ROWPAIR_RUN_SCHEMA if is_rowpair_probe else
                   GEOMETRY_RUN_SCHEMA if is_geometry_probe else STOCK_SCHEMA,
@@ -3054,6 +3232,57 @@ def main() -> int:
                         (time.monotonic() - terminal_observed_monotonic) * 1000, 3
                     )
                 meta["strict_report"] = "strict.json"
+                meta["strict_passed"] = strict["passed"]
+                if not strict["passed"]:
+                    meta["status"] = "failed"
+            elif is_timing_ladder_probe:
+                meta["strict_verification_started_at"] = stamps()
+                save()
+                strict_path = out / "strict.json"
+                binding = validate_runner_capture_binding(raw_path, meta)
+                raw_bytes = raw_path.read_bytes()
+                expected_header = RUNNER_SESSION_HEADER_PREFIX + str(meta.get("runner_session_id", "")).encode("ascii")
+                header, separator, guest_bytes = raw_bytes.partition(b"\n")
+                marker_matches = bool(separator and header == expected_header)
+                payload_path = out / "usb_guest_raw.txt"
+                with payload_path.open("xb") as guest_file:
+                    guest_file.write(guest_bytes if separator else b"")
+                    guest_file.flush()
+                    os.fsync(guest_file.fileno())
+                verifier = ROOT / "scripts/verify_rdram_timing_ladder.py"
+                profile = build_receipt.get("configuration", {}).get("profile", "")
+                verify_cp = subprocess.run(
+                    [sys.executable, str(verifier), "--capture", str(payload_path),
+                     "--profile", profile, "--output", str(out / "strict_payload.json")],
+                    cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                )
+                try:
+                    strict = _read_json_object(out / "strict_payload.json", "timing-ladder strict payload")
+                except StockPreflightError:
+                    strict = {"passed": False, "errors": [verify_cp.stdout.strip() or
+                                                              "timing-ladder verifier returned no report"]}
+                strict_errors = strict.setdefault("errors", [])
+                if not binding["passed"]:
+                    strict_errors.extend(binding["errors"])
+                if not marker_matches:
+                    strict_errors.append("runner UUID marker does not match the extracted guest payload")
+                if terminal != "DONE":
+                    strict_errors.append("canonical timing-ladder DONE terminal marker was not observed")
+                if not meta.get("byte_for_byte_match"):
+                    strict_errors.append("uploaded ROM readback did not match the local candidate image")
+                strict["capture_binding"] = binding
+                strict["uuid_marker_matches"] = marker_matches
+                strict["rom_readback_passed"] = meta.get("byte_for_byte_match") is True
+                strict["verifier_returncode"] = verify_cp.returncode
+                strict["verifier_output"] = verify_cp.stdout.strip()
+                strict["passed"] = bool(
+                    strict.get("passed") is True and verify_cp.returncode == 0 and binding["passed"] and
+                    marker_matches and terminal == "DONE" and meta.get("byte_for_byte_match") is True
+                )
+                strict_path.write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                meta["strict_verification_completed_at"] = stamps()
+                meta["strict_report"] = strict_path.name
+                meta["guest_payload_path"] = payload_path.name
                 meta["strict_passed"] = strict["passed"]
                 if not strict["passed"]:
                     meta["status"] = "failed"
