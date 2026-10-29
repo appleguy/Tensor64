@@ -12,15 +12,11 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 import sys
 
-from replay_q6_dmem import STATE_BYTES, ReplayError, _expected_matrix, sha256
-
-
-FIELDS = re.compile(r"^T64MPQTRACE,DMEM,fixture=(\d+),m=(\d+),schedule=([ASN]),"
-                    r"repeat=(\d+),g=(\d+),offset=(\d+),hex=([0-9a-f]+)$")
-START = re.compile(r"^T64MPQTRACE,START,.*input_manifest_sha256=([0-9a-f]{64})(?:,|$)")
+from replay_q6_dmem import (Q6_DIAGNOSTIC_ROM_SHA256, Q6_INPUT_MANIFEST_SHA256,
+                            STATE_BYTES, ReplayError, _decode_capture,
+                            _expected_matrix, sha256)
 
 
 def export(capture: Path, input_manifest_path: Path, rom_path: Path,
@@ -38,44 +34,12 @@ def export(capture: Path, input_manifest_path: Path, rom_path: Path,
         raise ReplayError("unsupported Q6 DMEM input manifest")
     expected_keys = _expected_matrix(inputs)
     input_hash = sha256(input_bytes)
-    lines = capture_bytes.decode("ascii", errors="strict").splitlines()
-    starts = [match.group(1) for line in lines if (match := START.fullmatch(line))]
-    if len(starts) != 1 or starts[0] != input_hash:
-        raise ReplayError("capture must contain one START marker matching the supplied input manifest SHA-256")
-
-    buffers: dict[tuple[int, str, int, int, int], bytearray] = {}
-    for line in lines:
-        if not line.startswith("T64MPQTRACE,DMEM,"):
-            continue
-        match = FIELDS.fullmatch(line)
-        if match is None:
-            raise ReplayError(f"malformed raw DMEM record: {line[:100]}")
-        fixture, m, schedule, trial, group, offset = match.groups()[:6]
-        key = (int(m), schedule, int(trial), int(fixture), int(group))
-        if key not in expected_keys:
-            raise ReplayError(f"unexpected raw DMEM run/group key {key}")
-        data = bytes.fromhex(match.group(7))
-        if not data or len(data) > 64 or len(match.group(7)) != len(data) * 2:
-            raise ReplayError(f"invalid DMEM chunk size for {key} at offset {offset}")
-        offset_value = int(offset)
-        if offset_value < 0 or offset_value + len(data) > STATE_BYTES or offset_value % 64:
-            raise ReplayError(f"invalid DMEM chunk offset for {key}: {offset_value}")
-        target = buffers.setdefault(key, bytearray(STATE_BYTES))
-        present = buffers.setdefault((key, "coverage"), bytearray(STATE_BYTES))
-        if any(present[offset_value:offset_value + len(data)]):
-            raise ReplayError(f"duplicate/overlapping DMEM chunk for {key} at {offset_value}")
-        target[offset_value:offset_value + len(data)] = data
-        present[offset_value:offset_value + len(data)] = b"\1" * len(data)
-
-    # Drop coverage entries, then require every expected snapshot and every byte.
-    snapshots: dict[tuple[int, str, int, int, int], bytes] = {}
-    for key in expected_keys:
-        coverage_key = (key, "coverage")
-        if key not in buffers or coverage_key not in buffers or any(b == 0 for b in buffers[coverage_key]):
-            raise ReplayError(f"capture is missing a complete raw DMEM snapshot for {key}")
-        snapshots[key] = bytes(buffers[key])
-    if len([key for key in buffers if isinstance(key[0], int)]) != len(expected_keys):
-        raise ReplayError("capture contains extra raw DMEM snapshots")
+    if input_hash != Q6_INPUT_MANIFEST_SHA256:
+        raise ReplayError("supplied input manifest is not the pinned Q6 diagnostic manifest")
+    rom_hash = sha256(rom_bytes)
+    if rom_hash != Q6_DIAGNOSTIC_ROM_SHA256:
+        raise ReplayError("supplied ROM is not the pinned Q6 diagnostic ROM")
+    snapshots = _decode_capture(capture_bytes, expected_keys, input_hash)
     if output_dir.exists():
         raise ReplayError(f"refusing to overwrite existing evidence directory: {output_dir}")
 
@@ -97,7 +61,7 @@ def export(capture: Path, input_manifest_path: Path, rom_path: Path,
         "acquisition": {"kind": kind, "capture_sha256": sha256(capture_bytes),
                         "capture_size_bytes": len(capture_bytes)},
         "input_manifest_sha256": input_hash,
-        "rom_sha256": sha256(rom_bytes),
+        "rom_sha256": rom_hash,
         "snapshot_bytes": STATE_BYTES,
         "snapshots": rows,
     }

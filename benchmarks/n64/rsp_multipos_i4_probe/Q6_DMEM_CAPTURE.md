@@ -11,13 +11,15 @@ identity from the host build for this contract is:
 
 The ROM's `T64MPQTRACE,START` line carries the compiled input-manifest hash.
 Each `T64MPQTRACE,DMEM` line identifies `(fixture,m,schedule,repeat,group)`, a
-byte offset, and up to 64 bytes as lowercase hexadecimal. The exporter requires
-every byte of every caller-declared snapshot exactly once, rejects unexpected
-or missing run/group keys, and writes the original decoded bytes as `.dmem`
-files. It records the raw capture, ROM, input manifest, and each snapshot hash.
+byte offset, and up to 64 bytes as lowercase hexadecimal. The exporter and
+replayer are pinned to the ROM and input-manifest SHA-256 values above. They
+require the declared full run/group matrix and exact chunk order, reject
+missing, extra, duplicate, reordered, malformed, or truncated records, and
+write the original decoded bytes as `.dmem` files. They record and verify the
+raw capture digest and byte count, ROM digest, input-manifest digest, and each
+snapshot hash.
 
-After an authorized acquisition has produced a raw serial capture, export it
-without editing that capture:
+For a deterministic HOST fixture, export the raw stream without editing it:
 
 ```sh
 python3 benchmarks/n64/rsp_multipos_i4_probe/export_q6_dmem_capture.py \
@@ -25,8 +27,11 @@ python3 benchmarks/n64/rsp_multipos_i4_probe/export_q6_dmem_capture.py \
   --input-manifest benchmarks/n64/rsp_multipos_i4_probe/q6_dmem_input_manifest.json \
   --rom benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6_value_trace.z64 \
   --output <new-evidence-directory> \
-  --evidence-class EMU
+  --evidence-class HOST
 ```
+
+Use `EMU` or `SIM` only when that is the actual source of the capture. This
+tool does not prove capture provenance.
 
 Replay the exported snapshots against the same identities:
 
@@ -38,8 +43,10 @@ python3 benchmarks/n64/rsp_multipos_i4_probe/replay_q6_dmem.py \
   --capture <capture.log>
 ```
 
-The current trace-capture verifier does not authenticate physical acquisition
-for this diagnostic ROM. The exporter rejects `PHYS`, and the replay tool
-rejects a PHYS label without a separate verifier receipt; a manifest label by
-itself cannot elevate HOST, EMU, or SIM evidence to PHYS. No physical capture is
+This verifier does not authenticate physical acquisition for this diagnostic
+ROM. Do not relabel a physical capture as HOST, EMU, or SIM to pass it through;
+the exporter rejects `PHYS`, and the replay tool rejects PHYS because no
+separate acquisition-verifier receipt is implemented. A manifest label alone
+cannot elevate HOST, EMU, or SIM evidence to PHYS. Generated fixture success is
+HOST-only and is not captured execution evidence. No physical capture is
 included by this implementation.

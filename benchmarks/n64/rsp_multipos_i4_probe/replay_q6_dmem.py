@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Replay saved Q6 trace DMEM snapshots against an independent scalar oracle.
+"""Verify and replay saved Q6 trace DMEM snapshots against a scalar oracle.
 
 Input is a JSON manifest with an evidence_class (HOST/EMU/SIM/PHYS) and rows
 containing m, schedule, trial, fixture, group, and a path to one raw 0xDA0-byte
 DMEM state. Snapshot files are never modified. The checker validates decoded
 inputs, the final row-group's raw-dot intermediate, each group's scaled output
 delta, cumulative output prefixes, and complete repeat/schedule invariants.
-It does not infer where a snapshot came from; evidence_class is carried through.
+The production CLI is pinned to the diagnostic ROM and input-manifest digests
+documented by this acquisition contract. HOST fixtures remain generated test
+data and never prove that the diagnostic ROM executed on hardware.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ import sys
 from typing import Any
 
 STATE_BYTES = 0xDA0
+Q6_DIAGNOSTIC_ROM_SHA256 = "19395aa324c9b92d654888f9c076b637c0cf7bb9b21f84af998ba528519bbfeb"
+Q6_INPUT_MANIFEST_SHA256 = "f787c541b16af3ad99f1391f694a901cfced14ac86941eb869c2f74663894adf"
 ACT = 0x000
 WEIGHT = 0x400
 META = 0x800
@@ -162,8 +166,11 @@ def _expected_matrix(input_manifest: dict) -> list[tuple[int, str, int, int, int
             m, schedule, trial, fixture = (run["m"], run["schedule"], run["trial"], run["fixture"])
             groups = run["groups"]
             if (type(m) is not int or m not in (1, 2, 4, 8) or
-                    schedule not in SCHEDULES or type(trial) is not int or trial < 0 or
+                    type(schedule) is not str or schedule not in SCHEDULES or
+                    type(trial) is not int or trial < 0 or
                     type(fixture) is not int or fixture < 0 or
+                    type(groups) is not list or
+                    any(type(group) is not int for group in groups) or
                     groups != list(range(GROUPS))):
                 raise ValueError
             identity = (m, schedule, trial, fixture)
@@ -186,12 +193,15 @@ def _decode_capture(capture: bytes, expected_keys: list[tuple[int, str, int, int
         lines = capture.decode("ascii").splitlines()
     except UnicodeDecodeError as exc:
         raise ReplayError("raw acquisition capture is not ASCII") from exc
-    start_hashes = []
+    start_lines = []
     for line in lines:
-        if line.startswith("T64MPQTRACE,START,"):
-            match = re.search(r"(?:^|,)input_manifest_sha256=([0-9a-f]{64})(?:,|$)", line)
-            if match:
-                start_hashes.append(match.group(1))
+        if line.startswith("T64MPQTRACE,START"):
+            if not line.startswith("T64MPQTRACE,START,"):
+                raise ReplayError("malformed raw capture START record")
+            start_lines.append(line)
+    if len(start_lines) != 1:
+        raise ReplayError("raw capture must contain exactly one START record")
+    start_hashes = re.findall(r"(?:^|,)input_manifest_sha256=([^,]*)", start_lines[0])
     if start_hashes != [input_sha]:
         raise ReplayError("raw capture START marker does not bind the supplied input manifest")
 
@@ -202,15 +212,20 @@ def _decode_capture(capture: bytes, expected_keys: list[tuple[int, str, int, int
     chunk_sequence = []
     expected_set = set(expected_keys)
     for line in lines:
-        if not line.startswith("T64MPQTRACE,DMEM,"):
+        if not line.startswith("T64MPQTRACE,DMEM"):
             continue
+        if not line.startswith("T64MPQTRACE,DMEM,"):
+            raise ReplayError("malformed raw DMEM record prefix")
         match = pattern.fullmatch(line)
         if match is None:
             raise ReplayError(f"malformed raw DMEM record: {line[:100]}")
         fixture, m, schedule, trial, group, offset = match.groups()[:6]
         key = (int(m), schedule, int(trial), int(fixture), int(group))
         offset_value = int(offset)
-        data = bytes.fromhex(match.group(7))
+        try:
+            data = bytes.fromhex(match.group(7))
+        except ValueError as exc:
+            raise ReplayError(f"invalid DMEM chunk hex for {key} at offset {offset_value}") from exc
         if key not in expected_set:
             raise ReplayError(f"unexpected raw DMEM run/group key {key}")
         if (not data or len(data) > 64 or offset_value < 0 or offset_value % 64 or
@@ -241,16 +256,22 @@ def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
         manifest = json.loads(raw_manifest)
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ReplayError(f"invalid JSON manifest: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise ReplayError("capture manifest must be a JSON object")
     evidence = manifest.get("evidence_class")
-    if evidence not in EVIDENCE:
+    if not isinstance(evidence, str) or evidence not in EVIDENCE:
         raise ReplayError("evidence_class must explicitly be HOST, EMU, SIM, or PHYS")
     input_manifest, raw_inputs = _load_json(input_manifest_path, "input manifest")
     if input_manifest.get("schema") != "tensor64.q6-dmem-inputs.v1":
         raise ReplayError("unsupported Q6 DMEM input manifest")
     input_sha = sha256(raw_inputs)
+    if input_sha != Q6_INPUT_MANIFEST_SHA256:
+        raise ReplayError("supplied input manifest is not the pinned Q6 diagnostic manifest")
     if manifest.get("input_manifest_sha256") != input_sha:
         raise ReplayError("capture does not bind the supplied input manifest SHA-256")
     rom_sha = sha256(rom_path.read_bytes())
+    if rom_sha != Q6_DIAGNOSTIC_ROM_SHA256:
+        raise ReplayError("supplied ROM is not the pinned Q6 diagnostic ROM")
     if manifest.get("rom_sha256") != rom_sha:
         raise ReplayError("capture does not bind the supplied ROM SHA-256")
     if manifest.get("schema") != "tensor64.q6-dmem-capture.v1":
@@ -287,8 +308,11 @@ def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
         try:
             m, group = row["m"], row["group"]
             fixture, trial, schedule = row["fixture"], row["trial"], row["schedule"]
-            if (m not in (1, 2, 4, 8) or group not in range(8) or fixture < 0 or trial < 0
-                    or schedule not in SCHEDULES):
+            if (type(m) is not int or m not in (1, 2, 4, 8) or
+                    type(group) is not int or group not in range(8) or
+                    type(fixture) is not int or fixture < 0 or
+                    type(trial) is not int or trial < 0 or
+                    type(schedule) is not str or schedule not in SCHEDULES):
                 raise ValueError
             state_path = (base / row["file"]).resolve()
             if not state_path.is_relative_to(base.resolve()):
@@ -369,6 +393,7 @@ def replay(manifest_path: Path, input_manifest_path: Path, rom_path: Path,
             "manifest_sha256": sha256(raw_manifest), "snapshot_count": len(rows),
             "input_manifest_sha256": input_sha, "rom_sha256": rom_sha,
             "acquisition_capture_sha256": sha256(capture_bytes),
+            "acquisition_capture_size_bytes": len(capture_bytes),
             "snapshot_sha256": state_hashes, "replayed": replayed,
             "complete_run_invariants": checks,
             "claim_scope": "DMEM scalar correctness diagnostic; no timing or physical-performance claim"}
