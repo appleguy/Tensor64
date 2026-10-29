@@ -26,8 +26,8 @@
   },
   {
     "path": "verify_and_package.py",
-    "bytes": 3328,
-    "sha256": "253c179eba49cc5b2a215d257994226adebebd66a88ac86c5d5909ba5d78a4c5"
+    "bytes": 7193,
+    "sha256": "f3ceb7e303e7f044129dfa8f44ee7130b77b97843b15f5500d9be253dfba825a"
   },
   {
     "path": "candidate_geometry.json",
@@ -56,8 +56,8 @@
   },
   {
     "path": "report.md",
-    "bytes": 21670,
-    "sha256": "868a32dc21f8741fd848f60ad33836a6a36dee32de8b62837e6008ae86dc497f"
+    "bytes": 23021,
+    "sha256": "27efe5e97576fcbd5ad082a800f083c71f97fd3bfaaa10760db49bf22495d31e"
   },
   {
     "path": "unpriced_ledger.json",
@@ -66,8 +66,8 @@
   },
   {
     "path": "verification.json",
-    "bytes": 1073,
-    "sha256": "f25436b94d6f5878ff3d5bad614402a21dc76980ad50f280452e9977dc848939"
+    "bytes": 1405,
+    "sha256": "df9f4b33cdb733a09afe48c9928073decf30388cc50eded7384e3ee0022e4684"
   },
   {
     "path": "graphs.zip",
@@ -93,6 +93,11 @@
     "path": "report_generation.log",
     "bytes": 109,
     "sha256": "1209e6631c28909e1c9b8af38877927d8e9758285cf8ffbee13640802c2191c6"
+  },
+  {
+    "path": "package.log",
+    "bytes": 1317,
+    "sha256": "80912d7d04580833d1debc96d9956328776162a0738b28f0392052b2b2eb68f3"
   },
   {
     "path": "attempt01_replay.log",

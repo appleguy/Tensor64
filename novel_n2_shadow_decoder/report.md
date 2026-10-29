@@ -53,22 +53,28 @@ in the Tensor64 section of the large language model (LLM) Wiki.
 
 ## Manually loaded references
 
-Manually read in this run: `n64-corpus-navigation`, `n64-platform-overview`,
-`n64-reference-research`, `n64-reference`, `n64-corpus-retrieval`,
-`tensor64-codesign`, `n64-pi-dma-analysis`, `n64-rdram-and-ri`,
-`n64-rsp-and-sp-dma`, `n64-cache-and-dma-coherency`,
-`n64-vr4300-cache-management`, `n64-cartridge-streaming-engram`,
-`n64-summercart64`, `n64-emulator-source-analysis`, and
-`n64-physical-measurement`. Also read `MANUAL_LOADING.md`, the shared evidence
-contract, skills router and ramp-up index, and the corpus `AGENTS.md`, `README.md`,
-research map, index, coverage and unanswered questions. All selected file paths
-were readable.
+Read the N64 skill catalog and local corpus entry points: `MANUAL_LOADING.md`,
+corpus `AGENTS.md`, `README.md`, `RESEARCH_MAP.md`, `INDEX.md`, `COVERAGE.md`,
+the `ramp-up/README.md`, the shared evidence contract, and the skills router.
+For open questions, read the PI, N64 memory-system and cache/coherency groups
+(questions 1–17) in `UNANSWERED_QUESTIONS.md`.
 
-Intentionally skipped: `z-agent-tensor64-hil` (hardware-in-the-loop) because this HOST-only task did not
-plan or perform physical-console work; `n64-benchmark-rom`, `n64-test-rom-source-analysis`,
-`n64-libdragon-development`, and `tensor64-build-ares` because no ROM, emulator or
-target build was made; `n64-rsp-ternary-simd` because the fixture has no ternary
-kernel. Other catalog modules were outside this task's scope.
+Manually loaded skills in this run: `n64-corpus-navigation`,
+`n64-platform-overview`, `n64-reference-research`, `n64-reference`,
+`n64-corpus-retrieval`, `tensor64-codesign`, `n64-pi-dma-analysis`,
+`n64-rdram-and-ri`, `n64-cache-and-dma-coherency`, `n64-vr4300-cache-management`,
+`n64-rsp-and-sp-dma`, `n64-cartridge-streaming-engram`,
+`n64-rdram-floorplan-codesign`, `tensor64-evidence`, and
+`tensor64-branch-workflow`. I also read the Paperclip task and artifact workflow
+because the report and bundle are delivered through the issue. All selected skill
+paths were readable.
+
+Intentionally skipped: `z-agent-tensor64-hil`, `tensor64-sc64-loop`,
+`n64-physical-measurement`, `n64-benchmark-rom`, `n64-test-rom-source-analysis`,
+`n64-summercart64`, and `tensor64-build-ares` because this HOST-only task made no
+console plan, ROM, emulator, upload, or measurement. `n64-rsp-ternary-simd` was
+skipped because the fixture has no ternary kernel. Other catalog modules were
+outside the task's event and evidence scope.
 
 The complete generation-step **byte/dependency fixture** is executable and passes
 its lifetime/CRC checks. It does not establish a causal numerical model trace,
@@ -196,9 +202,12 @@ bit flip, and by checking interval unions, PI boundaries, unknown-cost behavior,
 domain-qualified kill rules, immutable expert reloads, expanded microtrace byte/
 MAC conservation, independent batch lanes and CRC tails.
 
-The packaging validator additionally expands every graph's nested PI/SP matrix
-body at every width: 5,018,096 micro-
-events checked for byte/MAC conservation, with disjoint in-bounds DMEM regions.
+The packaging validator opens all 16 exported JSON graphs from `graphs.zip`,
+checks their manifest hashes and byte sizes, then re-expands every nested PI and
+matrix body: 5,018,096 nodes, including 42,416 PI segments and 8,496 matrix
+bodies. It verifies transfer and matrix byte totals, matrix MAC totals, mirrored
+RDRAM/SP accounting, PI 64 KiB boundaries, and disjoint in-bounds DMEM regions.
+This is fixture validation only; it does not price or execute N64 work.
 
 The table is the **causal-canary, all-accept fixture**. It does not report target
 acceptance or throughput. Byte totals are per verification step. Optimistic PI
@@ -320,6 +329,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 novel_n2_shadow_decoder/pin_sources.py
 PYTHONDONTWRITEBYTECODE=1 python3 novel_n2_shadow_decoder/shadow_decoder.py > novel_n2_shadow_decoder/replay.log 2>&1
 PYTHONDONTWRITEBYTECODE=1 python3 novel_n2_shadow_decoder/make_ledger.py
 PYTHONDONTWRITEBYTECODE=1 python3 novel_n2_shadow_decoder/write_report.py
+PYTHONDONTWRITEBYTECODE=1 python3 novel_n2_shadow_decoder/verify_and_package.py
 git diff --check -- novel_n2_shadow_decoder
 ```
 
@@ -344,3 +354,16 @@ packing/KV/media/operator choices unbound; complete ELF/heap/stack/VI/tokenizer
 high-water absent; exact timing unpriced; legacy 178 train/4 validation hits
 unmapped and semantic/source-family/SFT overlap coverage incomplete. No
 clean-data claim is made; the lockbox role was never accessed, trained on or scored.
+
+
+## Final handoff metadata
+
+- Existing N2 workspace checkpoint: `6196fab36dcdd5bc08d5f3c24960acd9ac284c57`.
+- Updated bundle size and SHA-256 are recorded in the Paperclip report and the
+  issue attachment receipt; the bundle contains this report, source, graph archive,
+  event ledger, replay evidence and verification records.
+- Graph archive: `novel_n2_shadow_decoder/graphs.zip`, SHA-256
+  `4fee4441638dc75a45cf572a306b8c9605ee009c829a22f884994a9278fd679f`.
+- Final replay: exit 0, 48/48 cases and 13/13 adverse checks, HOST; no physical
+  operations. The packaging audit re-expanded all 16 exported graphs and 5,018,096
+  nested nodes, passing byte/MAC, PI boundary and DMEM checks.
