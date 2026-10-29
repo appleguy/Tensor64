@@ -70,10 +70,11 @@ def write_artifact(root: str | Path) -> Path:
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     width = 512
-    embedding = [_f32(((i * 11) % 29 - 14) / 4096.0) for i in range(width)]
+    embedding = [_f32(((i * 11 + token * 17) % 29 - 14) / 4096.0)
+                 for token in range(4) for i in range(width)]
     gamma = [_f32(1.0 + ((i * 5) % 17 - 8) / 128.0) for i in range(width)]
     tensors = [
-        _write_fp32(root, "embedding_token_0", [1, width], embedding),
+        _write_fp32(root, "embedding_table", [4, width], embedding),
         _write_fp32(root, "attn_norm_gamma", [width], gamma),
         _write_q15(root, "q_proj", 512, width, 3),
         _write_q15(root, "k_proj", 128, width, 5),

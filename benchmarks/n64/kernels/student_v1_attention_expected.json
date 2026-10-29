@@ -1,0 +1,27 @@
+{
+  "schema": "student-v1-resident-3b-expected-v1",
+  "fixture": "synthetic-resident-3b-first-four-positions",
+  "oracle": "student_v1_graph_oracle.py: evaluate_attention",
+  "outputs_sha256": {
+    "pos0.rope_query": "0b69097f9fd066c02676b1e18f9f4bf36ef78203f73e0deb0eae8245d5676b11",
+    "pos0.rope_key": "800a189e86a828ae973ecea5e66b6781010497783549f0b5d0ddcbdfd8d22fa7",
+    "pos0.scores": "1eb5d3c1dde42fc3cd0ef468ced35f635b811010a2040c20067989517635a613",
+    "pos0.probabilities": "ed52db86661e128c8265e1c79720837d3e832186ac6a82770b582017b9c9b7d6",
+    "pos0.attention_output": "803cfe7eb93e3b2d623d6517621192b97f16112f3a08be9f7dcd1f03b8deb8f9",
+    "pos1.rope_query": "0dda5b4e8b8153045a620cd4617dfdc1812797936fb04cffe7d933c3c43ccea8",
+    "pos1.rope_key": "2e0cb9b6bcecb414e63a3ccd352fd86b103cd559c6737f399dbd4bcc265474b7",
+    "pos1.scores": "eecc5fe7ad6be72c933146db53be640a6defb24083357d9c9a010b2225aaa7ea",
+    "pos1.probabilities": "492be475feb38fc3132a5c68ebe7c71fb2918f66d4031804fe2564938a662fa1",
+    "pos1.attention_output": "6dd9ab6514d80ac9af2b9005d9d45de0bf23d7177c3f5e454d11f87cfa7e5cb2",
+    "pos2.rope_query": "92d2773b2ddd625293fef4bafb16e27f48aa2f76cee72c20df0b88eddfc0f935",
+    "pos2.rope_key": "70443a723d354a614faeb6bfb0ab6830aec33f44a208057960e8b7f5022cccc3",
+    "pos2.scores": "e512c471c07724852819ef29ca29e2728c2e033c7c9216dbde5c992774facfd3",
+    "pos2.probabilities": "cc012d4d23fb57623ce590ca42cf3a79cf5db8e8c9a4f57475cf36bf91094fc1",
+    "pos2.attention_output": "98b3452d47a92d83e7678c749120e6436ce2727b3ab5fb8db8c8b311b964d9d3",
+    "pos3.rope_query": "c0f58d8fec7f633fed904e07b488dd2f059756958504f97517cade90c42ed1e2",
+    "pos3.rope_key": "35abea3cdbf3cc6d154b14c14fa6501b15edff7a11f26e9721e086d04aef883a",
+    "pos3.scores": "a8c351ea167acc6a817d8a5fdfa1c8eba9a4a6680bbf5a6e559576ee025242a0",
+    "pos3.probabilities": "071127044b134d5a4c1e476a0083302b9443fcf36d1d800fdcb22a0407bd3f51",
+    "pos3.attention_output": "15b5e98e156992809c713dfdf4783271a812fab6b7744905a8e78abe523e6ad5"
+  }
+}
