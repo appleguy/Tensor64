@@ -1,0 +1,121 @@
+{
+  "label": "HOST source snapshot; UNCLEAN",
+  "residuals": [
+    "Not a deployed model ABI or quality proof",
+    "No trained 16K head has been bound",
+    "No console or VR4300 timing",
+    "Source checkout is concurrent; individual file hashes are authoritative"
+  ],
+  "utc": "2026-10-29T09:25:22.347014+00:00",
+  "canonical_head": "e06dc0dbdccdfb2c32d368357a7179e915cb976c",
+  "sources": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/t64_kernels.h",
+      "sha256": "19aa6ac7379211834204e46c772c71f79f3f430b7d9e157e9abe6e87795e63b6",
+      "bytes": 8598
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/head_argmax.c",
+      "sha256": "2cbfda55490003628de418b00a48a2272dcb757affddd02ab9cc2d72f201ac77",
+      "bytes": 1973
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/gemv_i4.c",
+      "sha256": "bc1939774666d6d46383bbccb9582bd58379edd2b7ee1dd12b0a41fb79bdc145",
+      "bytes": 2342
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/norm_quant.c",
+      "sha256": "9f04ee99054fdae9b55b825d8ea87c583b8232a13051c27a6948ee62cd208b58",
+      "bytes": 3974
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/blobfmt.py",
+      "sha256": "8efcb863d003dfe00f158f6cdfc16d6fc86cf789f376674d79276813d9c654b1",
+      "bytes": 4018
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/export_e2e_v1.py",
+      "sha256": "9de95e5604ecafd530f3ee6ca02c8b4cb92f7e85ca005411c1c8fffa84dd21d5",
+      "bytes": 7414
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/e2e_decoder_v1/sim_e2e_v1.py",
+      "sha256": "c400c7d1c85a7f87e34507993d5c1ac3e4d49a6d8345495663eb8fde55427133",
+      "bytes": 12439
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+      "bytes": 44430
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_tile_bits_v1.py",
+      "sha256": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347",
+      "bytes": 23836
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "bytes": 1117
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-14_kernel_library_and_optimization_v1.md",
+      "sha256": "a6c89ad5e4d1d9bcd664d1704f03b1ba17374e933509507ad839bcdb9490e0d6",
+      "bytes": 9166
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-20_vocab_cost_n64_v1.md",
+      "sha256": "c93779b0f1bb4afd773b1a11486e1a8a7943d6592b88014fa5efbbc44e2b9c8c",
+      "bytes": 4469
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_student_mtp_head_design_v1.md",
+      "sha256": "e57f68209714f1e8309df0327d62d41bd3756c2496ce8210d3ff20ecd36d5ff7",
+      "bytes": 16721
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "bytes": 26549
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/factorised_head_probe/main.c",
+      "sha256": "eddeaaaac429d75e537ebc1d58f9f016bb9954720a6be7c8cb786fba6b6b8651",
+      "bytes": 9281
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/n64-reference/manuals/nintendo/FUNCTIONS_REFERENCE_SOURCE_NOTES.md",
+      "sha256": "1cde94ed158c6183b52d38bb08f9b8df624345227601485e30406a4c219aa35b",
+      "bytes": 8133,
+      "read_class": "source/metadata only"
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/n64-reference/TENSOR64_RELEVANT_FINDINGS.md",
+      "sha256": "64d11bf202e9c099001b1023489f56d9c3952abf253a61405797367dc9df6a3a",
+      "bytes": 83309,
+      "read_class": "source/metadata only"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/lightning-teacher-match/slices/03-student-iterations/PROGRESS.md",
+      "sha256": "bc5210681ac01cb94616a6be433c6fce62cb120942745b69344920fdc2e639db",
+      "bytes": 5746,
+      "read_class": "source/metadata only"
+    }
+  ],
+  "trained_head_discovery": {
+    "root": "/Volumes/NVM/Tensor64-Private/working/t64q1",
+    "metadata_files_examined": 274,
+    "rank128_compatible_metadata_found": 1,
+    "compatible_vocab": 8192,
+    "trained_16k_found": false,
+    "no_private_corpus_opened": true
+  },
+  "N1_abi_availability": {
+    "issue": "SCO-173",
+    "status": "in_progress",
+    "documents_available": false,
+    "checked_utc": "2026-10-29T09:42:13.380065+00:00",
+    "counterexample_comment_id": "25d0c481-93f5-4564-ae46-798763ef3c0d"
+  }
+}

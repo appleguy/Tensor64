@@ -1,0 +1,97 @@
+{
+  "label": "HOST correctness; UNCLEAN",
+  "residuals": [
+    "UNCLEAN: no clean-data or model-quality claim",
+    "Exactness is limited to n7-q6-v1 integer argmax, not QAT/float argmax",
+    "No compatible trained 16K head has been evaluated",
+    "Synthetic hidden vectors are not a language-model workload",
+    "No console, emulator, simulator, DMA or VR4300 timing execution",
+    "Byte/live-memory figures are analytical scenarios, not a whole-model fit"
+  ],
+  "status": "PASS",
+  "sanitized": false,
+  "totals": {
+    "queries": 1862,
+    "rows_checked": 1749184,
+    "skipped_rows_checked": 1107953,
+    "skipped_blocks_checked": 17490
+  },
+  "categories": {
+    "16K_random": 10,
+    "16K_equal": 10,
+    "16K_clustered": 10,
+    "16K_winner_cluster": 10,
+    "16K_high_bound_low_value": 10,
+    "16K_extreme": 10,
+    "16K_ties": 10,
+    "16K_negative_floor": 10,
+    "16K_float_tie": 10,
+    "later_tie_first": 2,
+    "tile_edges": 104,
+    "exhaustive_rank_subspace": 1250,
+    "randomized": 400,
+    "full_scan_fallback": 8,
+    "quant_zero": 2,
+    "quant_tiny": 2,
+    "quant_large": 2,
+    "quant_clipped_limits": 2
+  },
+  "invalid_inputs_rejected": [
+    "truncated_metadata",
+    "metadata_hash",
+    "self_rehashed_unsound_metadata",
+    "wrong_head_metadata",
+    "q_out_of_range",
+    "float_rank_codes",
+    "nan_rank_input",
+    "inf_rank_input",
+    "negative_scale",
+    "too_large_scale",
+    "zero_scale_nonzero_codes"
+  ],
+  "quantization_cases": [
+    {
+      "name": "zero",
+      "scale": 1.220852195379929e-12,
+      "min": 0,
+      "max": 0,
+      "q_sha256": "5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1"
+    },
+    {
+      "name": "tiny",
+      "scale": 1.220852195379929e-12,
+      "min": 0,
+      "max": 0,
+      "q_sha256": "5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1"
+    },
+    {
+      "name": "large",
+      "scale": 1.2208521930606046e+26,
+      "min": -8191,
+      "max": 8191,
+      "q_sha256": "03b4f639847e783bdc90729aec0addb46c4eb680f1ec6dc5063443825d90164f"
+    },
+    {
+      "name": "clipped_limits",
+      "scale": 1.0,
+      "min": -8191,
+      "max": 8191,
+      "q_sha256": "8c00a4df5f75585ee5efcaf401a9dd1fe4c367e1d56befa7836e9d51d0152869"
+    }
+  ],
+  "float_abi_counterexample": {
+    "integer_argmax": 1,
+    "float_argmax": 0,
+    "q6_scores": [
+      234845184,
+      234845185
+    ],
+    "float_logits": [
+      3669456.0,
+      3669456.0
+    ],
+    "fixture": "make_fixture(float_tie, 256)",
+    "significance": "Q6 ABI only: integer ordering does not preserve float rounding ties"
+  },
+  "elapsed_s": 2.595676898956299
+}
