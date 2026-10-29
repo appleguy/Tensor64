@@ -1,0 +1,125 @@
+{
+  "schema": "tensor64-admission-v1",
+  "label": "UNCLEAN",
+  "evidence": "HOST",
+  "capturedAtUtc": "2026-10-29T09:19:34.3285908Z",
+  "sourceRunId": "9ac4c33b-ddc3-4262-b953-330eec374e77",
+  "scope": {
+    "job": "SCO-1398Bteacherqualification/traincache",
+    "gpu": 1,
+    "uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+    "GPU0": "CEpreferred; no acquisition by this snapshot",
+    "GPU2": "GLMuntouched"
+  },
+  "checks": {
+    "queues": "PASS: pending/running queues exist and are empty",
+    "trainerScorerConflict": "PASS: no teacher/student/scorer process; unrelated download/GLM preserved",
+    "gpuPolicy": "PASS: unchanged pinned policy; GPU0/1 power350W",
+    "fatalEvents": "PASS:24h query succeeds with no fatal/uncorrected WHEA or driver reset",
+    "diskReserve": "PASS: E free exceeds20GiB reserve plus20GiB job/cache allowance",
+    "pause": "PASS: PAUSE_ALL absent; pinned scorer checks every sample",
+    "lease": "PASS: canonical GPU1 free at capture; native wrapper must atomically acquire before GPU use",
+    "gpuIdentityIdle": "PASS: exact4090UUIDs,0%util,<512MiB; GPU2 untouched"
+  },
+  "nativeEvidence": {
+    "capturedAtUtc": "2026-10-29T09:19:34.3285908Z",
+    "kind": "READ_ONLY_ADMISSION",
+    "gpuScope": [
+      0,
+      1
+    ],
+    "gpus": [
+      "index, uuid, name, utilization.gpu [%], memory.used [MiB], memory.total [MiB], power.limit [W], temperature.gpu",
+      "0, GPU-2032d9d2-0a99-8395-db50-f6351549c1e2, NVIDIA GeForce RTX 4090, 0 %, 23 MiB, 24564 MiB, 350.00 W, 25",
+      "1, GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, NVIDIA GeForce RTX 4090, 0 %, 193 MiB, 24564 MiB, 350.00 W, 27"
+    ],
+    "computeProcesses": [
+      "gpu_uuid, pid, process_name, used_gpu_memory [MiB]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 3104, C:\\Windows\\System32\\dwm.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 6520, C:\\Windows\\System32\\ShellHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14188, C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.24.12741.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 5880, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\CrossDeviceResume.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 16016, C:\\Windows\\SystemApps\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\StartMenuExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 15984, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\SearchHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 14048, C:\\Windows\\explorer.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 17576, C:\\Windows\\SystemApps\\ShellExperienceHost_cw5n1h2txyewy\\ShellExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21076, C:\\Program Files\\WindowsApps\\Microsoft.YourPhone_1.26082.121.0_x64__8wekyb3d8bbwe\\PhoneExperienceHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 21924, C:\\Program Files\\WindowsApps\\Microsoft.CommandPalette_0.5.2412.0_x64__8wekyb3d8bbwe\\Microsoft.CmdPal.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 25436, C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\TextInputHost.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 11700, C:\\Users\\Tech\\AppData\\Local\\PowerToys\\WinUI3Apps\\PowerToys.Peek.UI.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 22016, C:\\Windows\\ImmersiveControlPanel\\SystemSettings.exe, [N/A]",
+      "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9, 10976, C:\\Windows\\System32\\Taskmgr.exe, [N/A]"
+    ],
+    "workloadProcesses": [
+      {
+        "ProcessId": 5676,
+        "ParentProcessId": 14328,
+        "Name": "hf.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 20104,
+        "ParentProcessId": 5676,
+        "Name": "python.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\python.exe\"  \"C:\\Users\\Tech\\AppData\\Local\\Programs\\Python\\Python312\\Scripts\\hf.exe\" download fishaudio/drama-3 --repo-type model --local-dir N:AI_Agent_Runtimemodelsfish-audio-drama-3-preview"
+      },
+      {
+        "ProcessId": 28852,
+        "ParentProcessId": 3568,
+        "Name": "llama-swap.exe",
+        "CommandLine": "\"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\llama-swap.exe\" -config \"C:\\Users\\Tech\\.local\\share\\z-agent-inference-v2\\config.json\" -listen 127.0.0.1:19000"
+      }
+    ],
+    "eDisk": {
+      "Name": "E",
+      "Used": 3552289841152,
+      "Free": 448493522944
+    },
+    "pausePresent": false,
+    "policyHash": "CD3824D7E86983CF53897B8767F70B3D3DA27C40AA796D3E0D3F57C83FB5CFD5",
+    "queues": [
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\pending",
+        "exists": true,
+        "firstEntries": []
+      },
+      {
+        "path": "T:\\z-scratch\\t64q1\\queue\\running",
+        "exists": true,
+        "firstEntries": []
+      }
+    ],
+    "events": {
+      "queryErrors": [
+        "NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand"
+      ],
+      "querySucceeded": true,
+      "records": [],
+      "windowHours": 24
+    },
+    "finishedAtUtc": "2026-10-29T09:19:35.0498222Z"
+  },
+  "leaseEvidence": {
+    "path": "/Volumes/NVM/AI_Agent_Runtime/state/wrx80/gpu-lease.tsv",
+    "readAtUtc": "2026-10-29T09:20:11.633593+00:00",
+    "sha256": "108b6e10e0496ac73a835e99efe137e2893522d15fe4ea4da920ce6fe48f5f26",
+    "content": "gpu\tholder\tpurpose\tsince_utc\tnotes\n0\tfree\t\t2026-10-29T09:19:23.770472+00:00\tbounded supervisor PID 29876\n1\tfree\t\t2026-10-29T09:15:05.110358+00:00\tSCO-139 exited; 1\n2\twrx-lead\t3090 / GLM, not covered by the t64-training grant\t\t\n"
+  },
+  "residuals": [
+    "178train/4validation legacy hits unresolved",
+    "297train/2selection lexical candidates excluded,not independently dispositioned",
+    "No semantic/near-duplicate/source-family/SFT-all-turn scan; no clean-data claim; nevertrain/scorelockbox"
+  ],
+  "limitations": [
+    "Point-in-time observation, not a lease or BF16 qualification",
+    "Scorer must reject admission age>300s and verify exact source/packet/weights receipt",
+    "Wrapper immediate GPU/pause/policy/disk recheck + exclusive canonical lease before model load"
+  ],
+  "request": {
+    "issue": "SCO-139",
+    "attempt": 2,
+    "sourceBundleSha256": "d2f8d00c96aebf8491ddb6334c4616c29b0e3bd2135ac53acc991e2a7ae1b443",
+    "scorerSha256": "b4275ca3ee2716af442c7c468dba38159e6038dee74c2ee982562b60136703fd",
+    "projection": "FP64 CUDA; frozen verification tolerances retained"
+  }
+}
