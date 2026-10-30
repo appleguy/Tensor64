@@ -45,6 +45,7 @@ class EvalPairTests(unittest.TestCase):
                 "target_tokenizer_sha256": scoring.TOKENIZER_SHA256,
                 "lockbox_access": "none; no lockbox receipt, path, or content was opened",
                 "split_check": {"left_role": "train", "right_role": "selection",
+                                "train_items": 218_963, "selection_items": 1,
                                 "item_key_overlap_count": 0, "normalized_content_overlap_count": 0},
                 "documents_manifest": [],
             }
@@ -70,6 +71,7 @@ class EvalPairTests(unittest.TestCase):
                 "target_tokenizer_sha256": scoring.TOKENIZER_SHA256,
                 "lockbox_access": "none; no lockbox receipt, path, or content was opened",
                 "split_check": {"left_role": "train", "right_role": "selection",
+                                "train_items": 218_963, "selection_items": 1,
                                 "item_key_overlap_count": 0, "normalized_content_overlap_count": 0},
                 "documents_manifest": [{"item_key_sha256": "a" * 64,
                                         "normalized_path": "items/000000.normalized",

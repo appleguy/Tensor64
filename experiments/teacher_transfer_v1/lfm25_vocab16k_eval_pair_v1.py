@@ -77,11 +77,12 @@ def build_panel_manifest(selection_root: Path, selection_receipt_path: Path,
     """Validate all Stage A text and recompute train/selection item disjointness."""
     if selection_root.is_symlink() or not selection_root.is_dir():
         raise ValueError("selection root must be an existing non-symlink directory")
-    if sha256_file(train_manifest_path) != TRAIN_MANIFEST_SHA256:
+    if (train_manifest_path.is_symlink() or not train_manifest_path.is_file() or
+            sha256_file(train_manifest_path) != TRAIN_MANIFEST_SHA256):
         raise ValueError("train data manifest differs from the 1M-byte training receipt")
     train_manifest = json.loads(train_manifest_path.read_text(encoding="utf-8"))
     if (train_manifest.get("schema") != trainer.TRAIN_MANIFEST_SCHEMA or
-            train_manifest.get("data_role") != "train" or
+            train_manifest.get("data_role") != "train" or train_manifest.get("label") != LABEL or
             train_manifest.get("train_receipt_sha256") != TRAIN_RECEIPT_SHA256):
         raise ValueError("pinned training manifest does not bind the expected train role")
 
@@ -97,6 +98,8 @@ def build_panel_manifest(selection_root: Path, selection_receipt_path: Path,
             raise ValueError("malformed train membership row")
         train_keys.add(key)
         train_contents.add(content)
+    if len(train_keys) != len(train_receipt["items"]) or len(train_contents) != len(train_receipt["items"]):
+        raise ValueError("train role contains duplicate keys or normalized content")
     panel_rows: list[dict[str, Any]] = []
     selection_keys: set[str] = set()
     selection_contents: set[str] = set()
@@ -123,6 +126,9 @@ def build_panel_manifest(selection_root: Path, selection_receipt_path: Path,
         panel_rows.append({"item_key_sha256": key, "normalized_path": relative,
                            "normalized_sha256": content, "utf8_bytes": len(raw)})
         total_bytes += len(raw)
+    if (len(selection_keys) != len(selection["items"]) or
+            len(selection_contents) != len(selection["items"])):
+        raise ValueError("selection role contains duplicate keys or normalized content")
     if train_keys & selection_keys or train_contents & selection_contents:
         raise ValueError("train and selection memberships are not pairwise disjoint")
     if total_bytes != EXPECTED_SELECTION_BYTES:
@@ -190,6 +196,7 @@ def load_panel(panel_root: Path, manifest_path: Path, manifest_sha256: str) -> t
         raise ValueError("evaluation manifest has unexpected role, source pins, or lockbox declaration")
     split = manifest.get("split_check", {})
     if (split.get("left_role") != "train" or split.get("right_role") != "selection" or
+            split.get("train_items") != 218_963 or split.get("selection_items") != EXPECTED_SELECTION_DOCUMENTS or
             split.get("item_key_overlap_count") != 0 or split.get("normalized_content_overlap_count") != 0):
         raise ValueError("evaluation manifest does not prove train/selection disjointness")
     if panel_root.is_symlink() or not panel_root.is_dir():
@@ -386,13 +393,15 @@ def score_model_pair(model: Any, tokenizer: Any, docs: list[dict[str, Any]],
 
 def score_panel(args: argparse.Namespace) -> dict[str, Any]:
     gate = heal.verify_cuda_gate(args.admitted_receipt, args.admitted_receipt_sha256, "cuda:0")
-    if sha256_file(args.panel_manifest) != args.panel_manifest_sha256:
+    if (args.panel_manifest.is_symlink() or not args.panel_manifest.is_file() or
+            sha256_file(args.panel_manifest) != args.panel_manifest_sha256):
         raise ValueError("selection panel manifest SHA-256 mismatch")
     manifest, docs = load_panel(args.panel_root, args.panel_manifest, args.panel_manifest_sha256)
     initial = trainer.validate_initial_checkpoint(args.model_dir)
     if initial["manifest_sha256"] != TRAIN_TRANSPLANT_MANIFEST_SHA256:
         raise ValueError("step-zero model is not the pinned 8B LFM transplant")
-    if sha256_file(args.healing_manifest) != HEALING_MANIFEST_SHA256:
+    if (args.healing_manifest.is_symlink() or not args.healing_manifest.is_file() or
+            sha256_file(args.healing_manifest) != HEALING_MANIFEST_SHA256):
         raise ValueError("healing manifest SHA-256 mismatch")
     healing = json.loads(args.healing_manifest.read_text(encoding="utf-8"))
     if (healing.get("base_transplant_manifest_sha256") != initial["manifest_sha256"] or
@@ -401,7 +410,9 @@ def score_panel(args: argparse.Namespace) -> dict[str, Any]:
             healing.get("train_role") != "train" or healing.get("label") != LABEL or
             healing.get("training_steps") != 100):
         raise ValueError("healing overlay is not the pinned 100-step train-role candidate")
-    if sha256_file(args.overlay) != HEALING_OVERLAY_SHA256 or sha256_file(args.overlay) != healing.get("overlay_file_sha256"):
+    if (args.overlay.is_symlink() or not args.overlay.is_file() or
+            sha256_file(args.overlay) != HEALING_OVERLAY_SHA256 or
+            sha256_file(args.overlay) != healing.get("overlay_file_sha256")):
         raise ValueError("healing overlay SHA-256 mismatch")
     gate = heal.verify_cuda_gate(args.admitted_receipt, args.admitted_receipt_sha256, "cuda:0")
     import torch
@@ -411,10 +422,14 @@ def score_panel(args: argparse.Namespace) -> dict[str, Any]:
 
     if torch.cuda.device_count() != 1:
         raise ValueError("launch must expose exactly one admitted physical GPU")
+    if args.tokenizer_json.is_symlink() or not args.tokenizer_json.is_file():
+        raise ValueError("target tokenizer must be a regular file")
     tokenizer = Tokenizer.from_file(str(args.tokenizer_json))
     if sha256_file(args.tokenizer_json) != TOKENIZER_SHA256 or tokenizer.get_vocab_size(with_added_tokens=True) != 16_384:
         raise ValueError("target tokenizer hash/effective size mismatch")
     config_path = args.model_dir / "config.json"
+    if config_path.is_symlink() or not config_path.is_file():
+        raise ValueError("resized model config must be a regular file")
     config = json.loads(config_path.read_text(encoding="utf-8"))
     if (config.get("bos_token_id"), config.get("eos_token_id"), config.get("pad_token_id")) != (16_373, 16_378, 1):
         raise ValueError("resized model special-token IDs differ from the pinned LFM mapping")
@@ -491,7 +506,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                               "utf8_bytes": manifest["unique_utf8_bytes"],
                               "manifest_sha256": manifest_sha, "bundle_sha256": bundle_sha}, sort_keys=True))
         else:
-            if args.output.exists() or args.output.is_symlink() or not args.output.parent.is_dir():
+            if (args.output.exists() or args.output.is_symlink() or
+                    not args.output.parent.is_dir() or args.output.parent.is_symlink()):
                 raise FileExistsError("score output must have an existing parent and a create-only path")
             if args.window_bytes < 1 or args.batch_size < 1:
                 raise ValueError("window size and batch size must be positive")
