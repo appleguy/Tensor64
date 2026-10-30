@@ -1471,6 +1471,17 @@ def validate_q6_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Pa
     }
 
 
+def q6_decoded_reuse_bundle_dir(receipt_path: Path) -> Path:
+    """Allow immutable versioned children without replacing the historical bundle."""
+    root = Q6_DECODED_REUSE_BUILD_DIR.resolve()
+    resolved = receipt_path.expanduser().resolve()
+    parent = resolved.parent
+    if resolved.name != "build_receipt.json" or not (
+            parent == root or (parent.parent == root and parent.name.startswith("build-"))):
+        raise StockPreflightError("Q6 decoded-reuse receipt must be in its registered root or a versioned build child")
+    return parent
+
+
 def validate_q6_decoded_reuse_build_receipt(receipt: dict, receipt_path: Path, *, rom_path: Path,
                                             rom_sha256: str, output_path: Path,
                                             runner_sha256: str) -> dict:
@@ -1482,10 +1493,8 @@ def validate_q6_decoded_reuse_build_receipt(receipt: dict, receipt_path: Path, *
             receipt.get("calibration_eligible") is not False):
         raise StockPreflightError("Q6 decoded-reuse receipt must identify an unreviewed HOST / UNCLEAN build")
 
-    build_dir = Q6_DECODED_REUSE_BUILD_DIR.resolve()
+    build_dir = q6_decoded_reuse_bundle_dir(receipt_path)
     receipt_resolved = receipt_path.expanduser().resolve()
-    if receipt_resolved != (build_dir / "build_receipt.json"):
-        raise StockPreflightError("Q6 decoded-reuse receipt must be in the registered private build directory")
     if not receipt_resolved.is_file():
         raise StockPreflightError("Q6 decoded-reuse build receipt is missing")
 

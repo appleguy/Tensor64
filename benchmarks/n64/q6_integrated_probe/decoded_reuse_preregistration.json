@@ -106,7 +106,7 @@
     "comparator_sha256": "25601e1e547d980d4f7dc9bb50ea146807d5d83a801b133c35991ec3d823999e"
   },
   "host_helpers_sha256": {
-    "scripts/run_rdram_probe_physical.py": "549dc15a39a81d2a516d7eba86e137d206dba2915e4f68964e6ebebd2abbf11d",
+    "scripts/run_rdram_probe_physical.py": "ea32d29e6887a94a55cb1b1bd581a4bcd0e4a7945002f7a8cef99ebc5276fb53",
     "scripts/sc64_live.py": "41bbc7439a2e0229e3c715041ddee2be82c99fe1cdcb48e1839a793271c2028a",
     "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
     "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
@@ -152,5 +152,15 @@
     "The host schedule mirror does not execute assembled RSP instructions.",
     "The M8 reuse path is not built; candidate R uses schedule A at M8.",
     "No console, lock, upload, GPU or hardware action is part of this task."
-  ]
+  ],
+  "owner_rebind_20261029": {
+    "reason": "Exact canonical runner acquired Pak rowpair support since the original build; preserve original private bundle, kernels, observer boundaries, repetitions, oracle, primary/secondary endpoints and all stop conditions; rebind unchanged experiment to current supported runner in a versioned child.",
+    "changed_helpers": [
+      "scripts/run_rdram_probe_physical.py"
+    ],
+    "prior_helper_hashes": {
+      "scripts/run_rdram_probe_physical.py": "549dc15a39a81d2a516d7eba86e137d206dba2915e4f68964e6ebebd2abbf11d"
+    },
+    "owner_authorization": "Current owner explicitly authorizes physical production-shaped M=1/2/4/8 work under SCO-80; obsolete 18:00Z quota cutoff does not apply."
+  }
 }
