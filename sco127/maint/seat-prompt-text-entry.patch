@@ -1,0 +1,43 @@
+--- a/go/internal/runnerweb/managed_seat.go
++++ b/go/internal/runnerweb/managed_seat.go
+@@ -397,6 +397,7 @@
+ 	}
+ 	prompt.WriteString(fmt.Sprintf("Use ChatGPT model %s at power %s. Submit only the assigned task text below. Wait until ChatGPT completes. Then return ChatGPT's complete reply verbatim between the exact marker lines %s and %s. After the ending marker, print one line with %s followed by the current chatgpt.com conversation URL. Do not put other text inside the reply markers.\n", model, power, begin, end, urlMarker))
+ 	prompt.WriteString(fmt.Sprintf("If you stop before any ChatGPT submission gesture (no send click or Enter) and can verify that you did not submit, print the single exact line %s, followed by a concise explanation of the failed browser action. This is a reported no-send, not authorization to retry. If you clicked Send/pressed Enter, or are unsure whether you submitted, NEVER print that no-send marker; instead state SEND_UNCERTAIN and preserve the conversation if known. If browser access host is unavailable during preflight, stop without a send, without touching any other tab.\n", noSendMarker))
++	prompt.WriteString("Entering the task text: it is several paragraphs, and in the ChatGPT composer a plain `Return` sends the message. Click the composer once so it is focused, then enter the whole decoded task text with a single `app.paste(text, {format: \"text\"})` call (the macOS app `paste` restores the user's previous clipboard afterwards). Never enter the task text with `typeText`, `type_text` or one key at a time: a newline may be sent as `Return` and submit a fragment. Never pass an element index to `typeText`; it fails on macOS (\"Typing into a specific element is only supported on Linux\"). After the paste, re-read the composer with `getAXState` and confirm, before any submission gesture, that it holds the same number of lines as the task text and the same first and last lines, that the page is still the new-conversation page, and that no user message has appeared. If the composer text differs, do not press `Return`: clear the composer with `super+a` then `Delete` only if nothing was submitted, and stop with the no-send line and the exact difference; if anything may have been submitted, state SEND_UNCERTAIN instead. Submit only after the check passes, with one `Return` or one click on the Send button, never both.\n")
+ 	prompt.WriteString("Decode this JSON string and submit its value as the assigned task text:\n")
+ 	prompt.Write(encodedBody)
+ 	if prompt.Len() > maxManagedPrompt {
+--- a/go/internal/runnerweb/managed_seat_test.go
++++ b/go/internal/runnerweb/managed_seat_test.go
+@@ -337,3 +337,30 @@
+ 		t.Fatalf("first failed capture was not immutable: %q, %v", got, err)
+ 	}
+ }
++
++func TestManagedSeatPromptEntersTheTaskTextByPasteAndChecksItBeforeSubmitting(t *testing.T) {
++	prompt, _, err := buildManagedSeatPrompt("Pro task", "line one\n\nline two", "GPT-6", "Pro", "", "qitem-test", 1, 1, "", "")
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, want := range []string{
++		"a plain `Return` sends the message",
++		"single `app.paste(text, {format: \"text\"})` call",
++		"restores the user's previous clipboard",
++		"Never enter the task text with `typeText`, `type_text` or one key at a time",
++		"Never pass an element index to `typeText`",
++		"re-read the composer with `getAXState`",
++		"same number of lines as the task text and the same first and last lines",
++		"clear the composer with `super+a` then `Delete` only if nothing was submitted",
++		"one `Return` or one click on the Send button, never both",
++	} {
++		if !strings.Contains(prompt, want) {
++			t.Fatalf("managed seat prompt is missing %q", want)
++		}
++	}
++	entry := strings.Index(prompt, "Entering the task text:")
++	decode := strings.Index(prompt, "Decode this JSON string")
++	if entry < 0 || decode < 0 || entry > decode {
++		t.Fatalf("text-entry rules must come before the task text: entry=%d decode=%d", entry, decode)
++	}
++}
