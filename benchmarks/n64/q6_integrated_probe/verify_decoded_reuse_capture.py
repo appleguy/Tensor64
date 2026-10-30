@@ -43,7 +43,11 @@ def verify_files(capture_path: Path, run_path: Path, receipt_path: Path) -> dict
     require(receipt.get('independent_review') is False and receipt.get('calibration_eligible') is False,
             'build receipt review/calibration flags')
     receipt_dir = receipt_path.resolve().parent
-    require(receipt_dir == PRIVATE_BUILD.resolve(), 'build receipt is outside the private candidate directory')
+    registered_root = PRIVATE_BUILD.resolve()
+    require(receipt_path.name == 'build_receipt.json' and (
+        receipt_dir == registered_root or
+        (receipt_dir.parent == registered_root and receipt_dir.name.startswith('build-'))),
+        'build receipt is outside the private candidate directory or versioned child')
 
     source_inventory = receipt.get('source_sha256')
     require(isinstance(source_inventory, dict) and source_inventory, 'missing source inventory')
@@ -125,7 +129,10 @@ def verify_files(capture_path: Path, run_path: Path, receipt_path: Path) -> dict
     require(bytes(normalized) == rom == normalized_saved and sha(normalized_saved) == run.get('rom_readback_sha256'),
             'ROM readback differs outside the capture payload')
 
-    parsed = parse(capture, json.loads((HERE / 'oracle.json').read_text()))
+    require(prereg.get('candidate_kernel', {}).get('active_M') == [2, 4] and
+            prereg.get('candidate_kernel', {}).get('fallback_M') == [1, 8],
+            'candidate reuse/fallback scope changed')
+    parsed = parse(capture, json.loads((HERE / 'oracle.json').read_text()), schedule='A_R')
     require(parsed['build_id'] == build_id and parsed['run_token'] == run.get('run_token'),
             'capture build/token binding')
     require(parsed['addresses'] == receipt.get('buffers_physical24'), 'capture linked addresses')

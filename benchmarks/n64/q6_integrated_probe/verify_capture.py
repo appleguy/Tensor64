@@ -69,7 +69,8 @@ def expected_cases():
             cond=cell%5;cell//=5;cmd=cell%2;cell//=2;q=16 if cell%2 else 1;cell//=2;m=1<<cell
             result.append((1,rep,0,m,q,cmd,cond))
     return result
-def parse(raw,oracle):
+def parse(raw,oracle,*,schedule='A_S'):
+    require(schedule in ('A_S','A_R'),'unknown Q6 schedule contract')
     require(len(raw)==CAPTURE_BYTES,'capture length/truncation/trailing bytes')
     h=struct.unpack_from('>130I',raw)
     require(h[:4]==(MAGIC,1,CAPTURE_BYTES,672),'schema/header/case count')
@@ -111,8 +112,9 @@ def parse(raw,oracle):
         points=[delta(row['prep_start'],row[k]) for k in ('prep_start','prep_end','start','end','validate_start','validate_end')]
         require(points==sorted(points),'case prepare/timer/validation ordering')
         pi=q if cond in (1,2,4) else 0;compute=cond in (1,3,4)
-        work=(pi,pi*8192,q*(16*m+1 if cmd else 17) if compute else 0,2*q if compute else 0,
-              q*(64+9376*m if cmd else 8256+1184*m) if compute else 0,8*q if compute else 0)
+        serial_reload = cmd == 1 and schedule == 'A_S'
+        work=(pi,pi*8192,q*(16*m+1 if serial_reload else 17) if compute else 0,2*q if compute else 0,
+              q*(64+9376*m if serial_reload else 8256+1184*m) if compute else 0,8*q if compute else 0)
         require(tuple(row[k] for k in ('pi_requests','pi_bytes','sp_reads','sp_writes','sp_bytes','commands'))==work,'work ledger differs')
         blocks=[]
         for b in range(16):
@@ -147,7 +149,7 @@ def parse(raw,oracle):
                         require(delta(row['start'],block['pi_submitted'])<=delta(row['start'],prev['rsp_issue']),'PI-first launch order')
                     if b>1:require(delta(row['start'],blocks[b-2]['rsp_done'])<=delta(row['start'],block['pi_issue']),'reuse of active SP source')
         row['blocks']=blocks;row['ticks']=elapsed;rows.append(row)
-    return {'build_id':build,'run_token':f'{h[5]:08x}{h[6]:08x}','checksum':h[7],
+    return {'build_id':build,'run_token':f'{h[5]:08x}{h[6]:08x}','checksum':h[7],'schedule':schedule,
             'boot':dict(zip(STATE_NAMES,h[16:61])),'end':dict(zip(STATE_NAMES,h[61:106])),
             'state_comparison':state_comparison,'addresses':list(addresses),'rows':rows}
 
@@ -160,7 +162,8 @@ def summarize(parsed):
         require(set(c)==set(range(5)),'missing paired control')
         for cond in range(1,5):
             value=c[cond]-c[0];require(value>=0,'negative null-subtracted interval')
-            adjusted.append({'rep':rep,'M':m,'q':q,'command':'S' if cmd else 'A','condition':CONDITIONS[cond],
+            command_name = ('R' if parsed.get('schedule') == 'A_R' else 'S') if cmd else 'A'
+            adjusted.append({'rep':rep,'M':m,'q':q,'command':command_name,'condition':CONDITIONS[cond],
                              'raw_ticks':c[cond],'null_ticks':c[0],'adjusted_ticks':value})
     medians=defaultdict(list)
     for r in adjusted:medians[r['M'],r['q'],r['command'],r['condition']].append(r['raw_ticks'])
