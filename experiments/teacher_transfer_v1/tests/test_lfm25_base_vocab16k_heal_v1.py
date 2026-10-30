@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from experiments.teacher_transfer_v1 import lfm25_base_vocab16k_heal_v1 as heal
 
@@ -169,6 +172,46 @@ class Lfm25BaseVocab16kHealTests(unittest.TestCase):
     self.assertEqual(out.tolist(), [[2.0, 11.0, 17.0]])
     with self.assertRaisesRegex(ValueError, "logit/ID sequence shapes"):
         heal.copied_next_token_logits(logits, [0, 1])
+
+
+  def test_cuda_gate_accepts_wrxcapture_schema_and_preserves_freshness(self):
+    temp = tempfile.TemporaryDirectory()
+    self.addCleanup(temp.cleanup)
+    root = Path(temp.name)
+    admission_path = root / "admission.json"
+    lease_path = root / "lease.json"
+    gpu_uuid = "GPU-01234567-89ab-cdef-0123-456789abcdef"
+    now = datetime(2026, 10, 30, 2, 0, tzinfo=timezone.utc)
+    admission_path.write_text(json.dumps({
+        "capturedAtUtc": (now - timedelta(seconds=300)).isoformat().replace("+00:00", "Z"),
+        "scope": {"gpuIndex": 1}, "gpuUuid": gpu_uuid, "label": "UNCLEAN",
+    }), encoding="utf-8")
+    lease_path.write_text(json.dumps({
+        "lease_id": "lease-synthetic", "gpu_id": gpu_uuid, "gpu_index": 1,
+    }), encoding="utf-8")
+    admission_sha = heal.sha256_file(admission_path)
+    lease_sha = heal.sha256_file(lease_path)
+
+    with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": gpu_uuid}):
+        gate = heal.verify_cuda_gate(admission_path, admission_sha, lease_path, lease_sha,
+                                     "cuda:0", now=now)
+        self.assertEqual(gate["gpu_index"], 1)
+        self.assertEqual(gate["gpu_uuid"], gpu_uuid)
+        self.assertEqual(gate["device"], "cuda:0")
+        with self.assertRaisesRegex(ValueError, "not fresh"):
+            heal.verify_cuda_gate(admission_path, admission_sha, lease_path, lease_sha,
+                                  "cuda:0", now=now + timedelta(seconds=1))
+        with self.assertRaisesRegex(ValueError, "indices differ"):
+            lease_path.write_text(json.dumps({
+                "lease_id": "lease-synthetic", "gpu_id": gpu_uuid, "gpu_index": 0,
+            }), encoding="utf-8")
+            heal.verify_cuda_gate(admission_path, admission_sha, lease_path,
+                                  heal.sha256_file(lease_path), "cuda:0", now=now)
+
+    with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "GPU-other"}):
+        with self.assertRaisesRegex(ValueError, "CUDA_VISIBLE_DEVICES"):
+            heal.verify_cuda_gate(admission_path, admission_sha, lease_path,
+                                  heal.sha256_file(lease_path), "cuda:0", now=now)
 
 
   def test_cuda_launch_without_admission_or_lease_is_rejected(self):

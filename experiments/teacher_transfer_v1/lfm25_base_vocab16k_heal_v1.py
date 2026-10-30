@@ -287,6 +287,8 @@ def verify_cuda_gate(admission_path: Path | None, admission_sha: str | None,
                      device: str, now: datetime | None = None) -> dict[str, Any]:
     if not device.startswith("cuda"):
         raise ValueError("the real model transplant requires an explicitly admitted CUDA device")
+    if device != "cuda:0":
+        raise ValueError("UUID-pinned launch requires the single visible device cuda:0")
     if not all((admission_path, admission_sha, lease_path, lease_sha)):
         raise ValueError("CUDA launch requires admission snapshot and atomic-lease receipt paths plus hashes")
     assert admission_path and admission_sha and lease_path and lease_sha
@@ -296,22 +298,45 @@ def verify_cuda_gate(admission_path: Path | None, admission_sha: str | None,
         raise ValueError("atomic lease receipt hash mismatch")
     admission = json_file(admission_path)
     lease = json_file(lease_path)
-    timestamp = admission.get("captured_utc") or admission.get("utc") or admission.get("timestamp_utc")
+    timestamp = admission.get("capturedAtUtc")
     if not isinstance(timestamp, str):
         raise ValueError("WRX admission snapshot has no parseable UTC timestamp")
     captured = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    if captured.tzinfo is None:
+        raise ValueError("WRX admission timestamp must include a UTC offset")
     current = now or datetime.now(timezone.utc)
     age = (current - captured.astimezone(timezone.utc)).total_seconds()
     if age < -60 or age > 300:
         raise ValueError(f"WRX admission is not fresh (age {age:.1f}s; maximum is 300s)")
-    if admission.get("label") == "UNCLEAN" and admission.get("gpu_id") is None:
-        raise ValueError("admission snapshot does not identify its admitted GPU")
-    if not lease.get("lease_id") or not lease.get("gpu_id"):
-        raise ValueError("atomic lease receipt lacks lease_id or gpu_id")
-    if str(admission.get("gpu_id")) != str(lease.get("gpu_id")):
-        raise ValueError("admission and lease GPU ids differ")
+    scope = admission.get("scope")
+    gpu_index = scope.get("gpuIndex") if isinstance(scope, dict) else None
+    gpu_uuid = admission.get("gpuUuid")
+    if type(gpu_index) is not int or gpu_index < 0:
+        raise ValueError("WRX admission snapshot has no valid scope.gpuIndex")
+    if not isinstance(gpu_uuid, str) or not gpu_uuid.strip():
+        raise ValueError("WRX admission snapshot has no gpuUuid")
+    gpu_uuid = gpu_uuid.strip()
+
+    # Pin the process to one admitted physical card by UUID. In this mode the
+    # launcher's logical cuda:0 is unambiguous and cannot silently select the
+    # other card when Windows enumeration changes.
+    visible_uuid = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if visible_uuid.casefold() != gpu_uuid.casefold():
+        raise ValueError("CUDA_VISIBLE_DEVICES must contain only the admitted gpuUuid")
+
+    if not lease.get("lease_id"):
+        raise ValueError("atomic lease receipt lacks lease_id")
+    lease_gpu_uuid = lease.get("gpuUuid") or lease.get("gpu_uuid") or lease.get("gpu_id")
+    if not isinstance(lease_gpu_uuid, str) or not lease_gpu_uuid.strip():
+        raise ValueError("atomic lease receipt lacks a GPU UUID")
+    if lease_gpu_uuid.strip().casefold() != gpu_uuid.casefold():
+        raise ValueError("admission and lease GPU UUIDs differ")
+    lease_index = lease.get("gpuIndex", lease.get("gpu_index"))
+    if lease_index is not None and (type(lease_index) is not int or lease_index != gpu_index):
+        raise ValueError("admission and lease GPU indices differ")
     return {"admission_sha256": admission_sha.lower(), "lease_sha256": lease_sha.lower(),
-            "admission_utc": timestamp, "lease_id": lease["lease_id"], "gpu_id": lease["gpu_id"]}
+            "admission_utc": timestamp, "lease_id": lease["lease_id"],
+            "gpu_index": gpu_index, "gpu_uuid": gpu_uuid, "device": device}
 
 
 def _verify_source_weights(path: Path) -> None:
@@ -364,8 +389,14 @@ def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
                             args.lease, args.lease_sha256, args.device)
 
     import torch
-    from transformers import AutoModelForCausalLM
     device = torch.device(args.device)
+    if torch.cuda.device_count() != 1:
+        raise ValueError("launch must expose exactly the admitted GPU UUID via CUDA_VISIBLE_DEVICES")
+    # Recheck freshness and lease after CUDA initialization, immediately before
+    # loading the first model weights.
+    gate = verify_cuda_gate(args.admission, args.admission_sha256,
+                            args.lease, args.lease_sha256, args.device)
+    from transformers import AutoModelForCausalLM
     model = AutoModelForCausalLM.from_pretrained(
         str(args.source_model_dir), local_files_only=True, torch_dtype=torch.bfloat16,
         low_cpu_mem_usage=True, device_map=args.device,
@@ -453,7 +484,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="verified source config snapshot for CPU package validation only")
     parser.add_argument("--validate-only", action="store_true", help="hash/config checks; does not load model weights")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--device", default="cuda:0",
+                        help="use cuda:0 with CUDA_VISIBLE_DEVICES pinned to the admitted gpuUuid")
     parser.add_argument("--admission", type=Path)
     parser.add_argument("--admission-sha256")
     parser.add_argument("--lease", type=Path)
