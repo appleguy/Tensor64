@@ -1,0 +1,65 @@
+{
+  "states": {
+    "inventory_ok": true,
+    "runtime_ready": false,
+    "control_isolation": "unproven",
+    "authenticated": "not_checked",
+    "browser_access_host": "not_checked",
+    "picker": "not_checked"
+  },
+  "ready": false,
+  "inventory_checks": {
+    "config_is_not_shared_chrome": true,
+    "app_installed": true,
+    "app_is_not_the_shared_app": true,
+    "signature_valid": true,
+    "signed_by_google": true,
+    "bundle_id_matches_config": true,
+    "profile_dir_is_not_the_shared_directory": true,
+    "profile_dir_is_not_inside_the_shared_directory": true
+  },
+  "runtime_checks": {
+    "dedicated_process_is_running": false,
+    "dedicated_pid_is_not_a_shared_pid": false,
+    "dedicated_process_names_the_configured_profile_or_none": false,
+    "dedicated_process_holds_files_in_the_configured_profile": false,
+    "dedicated_process_holds_no_file_in_the_shared_profile": false,
+    "launch_services_resolved": true,
+    "dedicated_bundle_id_resolves_only_to_the_dedicated_process": false,
+    "shared_bundle_id_does_not_resolve_to_a_dedicated_process": true
+  },
+  "remote": {
+    "clock_utc": "2026-10-30T00:26:32Z",
+    "human_idle_seconds": 748,
+    "shared_chrome": [
+      {
+        "pid": "71841",
+        "started": "Wed Oct 28 17:52:56 2026"
+      }
+    ],
+    "app_exists": true,
+    "app_realpath": "/Users/scott/openrig-m2-web/browser/Google Chrome Beta.app",
+    "shared_app_realpath": "/Applications/Google Chrome.app",
+    "codesign_ok": true,
+    "team_identifier": "EQHXZ8M8AV",
+    "bundle_id": "com.google.Chrome.beta",
+    "gatekeeper": "/Users/scott/openrig-m2-web/browser/Google Chrome Beta.app: accepted",
+    "profile_dir": "/Users/scott/Library/Application Support/Google/Chrome Beta",
+    "profile_dir_exists": false,
+    "profile_realpath": "/Users/scott/Library/Application Support/Google/Chrome Beta",
+    "shared_profile_realpath": "/Users/scott/Library/Application Support/Google/Chrome",
+    "profile_is_shared_directory": false,
+    "profile_inside_shared_directory": false,
+    "dedicated_running": [],
+    "lsappinfo_ok": true,
+    "pids_for_dedicated_bundle_id": [],
+    "pids_for_shared_bundle_id": [
+      "71841"
+    ],
+    "front_app": {
+      "name": "loginwindow",
+      "bundle_id": "com.apple.loginwindow"
+    }
+  },
+  "config_sha256": "27ac919db8b975717d8e8d13e00f4e5237bb76ed5968a1cd36ad028da5a4ba5d"
+}

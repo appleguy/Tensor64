@@ -1,0 +1,704 @@
+package runnerweb
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/appleguy/zagent/go/internal/runnerkit"
+)
+
+const (
+	managedSeatExecutor = "m2-managed-seat"
+	m2SeatHost          = "m2-mbp"
+	m2SeatSession       = "web-runner@m2-web"
+	m2SeatModel         = "gpt-6-luna"
+	m2CaptureLines      = "4000"
+	maxManagedPrompt    = 64 * 1024
+)
+
+type m2SeatView struct {
+	SessionName    string `json:"canonicalSessionName"`
+	Runtime        string `json:"runtime"`
+	Model          string `json:"model"`
+	LifecycleState string `json:"lifecycleState"`
+	Activity       struct {
+		State  string `json:"state"`
+		Reason string `json:"reason"`
+	} `json:"agentActivity"`
+	NeedsAttention  bool `json:"needsAttention"`
+	HasAssignedWork bool `json:"hasAssignedWork"`
+}
+
+type m2SeatProbe struct {
+	ready  bool
+	code   string
+	detail string
+}
+
+type m2Capture struct {
+	OK          bool   `json:"ok"`
+	SessionName string `json:"sessionName"`
+	Content     string `json:"content"`
+}
+
+type crossHostOutput struct {
+	OK             *bool  `json:"ok"`
+	Stdout         string `json:"stdout"`
+	Stderr         string `json:"stderr"`
+	RemoteExitCode int    `json:"remoteExitCode"`
+	Error          string `json:"error"`
+}
+
+type managedSendReceipt struct {
+	OK          bool   `json:"ok"`
+	SessionName string `json:"sessionName"`
+	Verified    *bool  `json:"verified"`
+	Outcome     string `json:"outcome"`
+	Error       string `json:"error"`
+}
+
+func sendNewManagedSeat(ctx context.Context, row qitem, record runnerkit.AttemptRecord, recordPath, prompt, marker string) (Result, error) {
+	verify := func() error {
+		current, err := loadQitem(ctx, row.QitemID)
+		if err == nil {
+			err = current.checkAssigned(ctx)
+		}
+		if err == nil {
+			err = current.checkWebDispatch()
+		}
+		if err == nil && (current.Body != row.Body || current.Summary != row.Summary) {
+			err = errors.New("qitem changed while the M2 seat was being prepared")
+		}
+		return err
+	}
+	return sendManagedSeat(ctx, row.QitemID, record, recordPath, prompt, marker, verify)
+}
+
+func sendPaperclipNewManagedSeat(ctx context.Context, id string, record runnerkit.AttemptRecord, recordPath, prompt, marker string, verify func(context.Context) error) (Result, error) {
+	var verifyWithoutContext func() error
+	if verify != nil {
+		verifyWithoutContext = func() error { return verify(ctx) }
+	}
+	return sendManagedSeat(ctx, id, record, recordPath, prompt, marker, verifyWithoutContext)
+}
+
+func sendManagedSeat(ctx context.Context, id string, record runnerkit.AttemptRecord, recordPath, prompt, marker string, verify func() error) (Result, error) {
+	record.ExecutorMarker = marker
+	ready, logs, reason := checkM2SeatReadiness(ctx)
+	record.ReadinessLog = append(record.ReadinessLog, logs...)
+	if !ready {
+		record.State = "failed"
+		record.Error = reason
+		record.PreSendFailure = true
+		record.ClosedAt = nowUTC()
+		updated, path, err := persistRecord(record)
+		if err != nil {
+			return Result{}, fmt.Errorf("persist M2 readiness failure: %w", err)
+		}
+		return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, path), Error: reason}, nil
+	}
+
+	record.State = "ready"
+	record.Error = ""
+	record, recordPath, err := persistRecord(record)
+	if err != nil {
+		return Result{}, fmt.Errorf("persist ready M2 seat before send: %w", err)
+	}
+	record.UserTurns = 1
+	record.State = "turn-send-pending"
+	record.ActivityAt = nowUTC()
+	record, recordPath, err = persistRecord(record)
+	if err != nil {
+		return Result{}, fmt.Errorf("persist M2 send reservation; inspect the seat before retrying: %w", err)
+	}
+
+	attempted, sendErr := submitManagedIfAuthorized(verify, func() error { return sendToM2Seat(ctx, prompt) })
+	if !attempted {
+		return failedBeforeSend(record, recordPath, fmt.Errorf("Paperclip task authority changed before Web send: %w", sendErr))
+	}
+	record.SubmittedAt = nowUTC()
+	if sendErr != nil {
+		record.State = "send-uncertain"
+		record.Error = sendErr.Error()
+	} else {
+		record.State = "sent"
+		record.Error = ""
+	}
+	record.ActivityAt = nowUTC()
+	record, recordPath, err = persistRecord(record)
+	if err != nil {
+		return Result{}, fmt.Errorf("persist M2 seat send outcome; inspect the exact marker before retrying: %w", err)
+	}
+	return Result{QitemID: id, State: record.State, Attempt: attemptViewAt(record, recordPath), Error: errorText(sendErr)}, nil
+}
+
+func checkM2SeatReadiness(ctx context.Context) (bool, []string, string) {
+	return checkM2SeatReadinessWith(func() m2SeatProbe {
+		view, err := readM2SeatView(ctx)
+		if err != nil {
+			return m2SeatProbe{code: "openrig-status-error", detail: err.Error()}
+		}
+		return assessM2Seat(view)
+	})
+}
+
+func checkM2SeatReadinessWith(probe func() m2SeatProbe) (bool, []string, string) {
+	first := probe()
+	logs := []string{formatM2Probe(1, first)}
+	if first.ready {
+		return true, logs, ""
+	}
+	second := probe()
+	logs = append(logs, formatM2Probe(2, second))
+	if second.ready {
+		return true, logs, ""
+	}
+	if first.code == second.code && first.detail == second.detail {
+		return false, logs, fmt.Sprintf("M2 managed seat readiness failed twice with the same reason (%s): %s; failed closed for this dispatch", first.code, first.detail)
+	}
+	return false, logs, fmt.Sprintf("M2 managed seat readiness failed twice with different results (%s: %s; %s: %s); failed closed for this dispatch", first.code, first.detail, second.code, second.detail)
+}
+
+func assessM2Seat(view m2SeatView) m2SeatProbe {
+	if view.SessionName != m2SeatSession {
+		return m2SeatProbe{code: "seat-not-found", detail: "registered session " + m2SeatSession + " was not returned by host " + m2SeatHost}
+	}
+	if view.LifecycleState != "running" {
+		return m2SeatProbe{code: "seat-not-running", detail: "lifecycleState=" + view.LifecycleState}
+	}
+	if view.Runtime != "codex" || view.Model != m2SeatModel {
+		return m2SeatProbe{code: "seat-runtime-mismatch", detail: fmt.Sprintf("runtime=%s model=%s", view.Runtime, view.Model)}
+	}
+	if view.NeedsAttention {
+		return m2SeatProbe{code: "seat-needs-attention", detail: "OpenRig reports attention required"}
+	}
+	if view.HasAssignedWork {
+		return m2SeatProbe{code: "seat-has-assigned-work", detail: "the managed seat already owns queue work"}
+	}
+	if view.Activity.State != "idle" {
+		detail := "activity=" + view.Activity.State
+		if view.Activity.Reason != "" {
+			detail += " reason=" + view.Activity.Reason
+		}
+		return m2SeatProbe{code: "seat-not-idle", detail: detail}
+	}
+	return m2SeatProbe{ready: true, code: "ready", detail: "managed M2 Luna seat is idle and has no assigned work"}
+}
+
+func formatM2Probe(number int, result m2SeatProbe) string {
+	observed := time.Now().UTC().Format(time.RFC3339Nano)
+	state := "failed"
+	if result.ready {
+		state = "ready"
+	}
+	return fmt.Sprintf("%s probe %d at %s: %s (%s: %s)", m2SeatSession, number, observed, state, result.code, result.detail)
+}
+
+func readM2SeatView(ctx context.Context) (m2SeatView, error) {
+	return readM2SeatViewWith(func(args ...string) ([]byte, error) {
+		return runRigJSON(ctx, args...)
+	})
+}
+
+// A stopped local OpenRig status daemon is recoverable without touching the
+// remote M2 seat or any model session. Retry only the read-only status command:
+// never retry a potentially delivered rig send.
+func readM2SeatViewWith(call func(...string) ([]byte, error)) (m2SeatView, error) {
+	fields := "canonicalSessionName,runtime,model,lifecycleState,agentActivity,needsAttention,hasAssignedWork"
+	args := []string{"ps", "--host", m2SeatHost, "--nodes", "-A", "--json", "--fields", fields}
+	raw, err := call(args...)
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "daemon not running") {
+		if _, startErr := call("daemon", "start"); startErr != nil {
+			return m2SeatView{}, fmt.Errorf("restore local OpenRig status daemon: %w (original status: %v)", startErr, err)
+		}
+		raw, err = call(args...)
+	}
+	if err != nil {
+		return m2SeatView{}, err
+	}
+	var listing struct {
+		Entries []m2SeatView `json:"entries"`
+	}
+	if err := json.Unmarshal(raw, &listing); err != nil {
+		return m2SeatView{}, fmt.Errorf("decode M2 OpenRig node list: %w", err)
+	}
+	for _, view := range listing.Entries {
+		if view.SessionName == m2SeatSession {
+			return view, nil
+		}
+	}
+	return m2SeatView{}, nil
+}
+
+func sendToM2Seat(ctx context.Context, prompt string) error {
+	if len(prompt) > maxManagedPrompt {
+		return fmt.Errorf("M2 managed-seat prompt is %d bytes; limit is %d, so nothing was sent", len(prompt), maxManagedPrompt)
+	}
+	raw, err := runRigJSON(ctx, "send", "--host", m2SeatHost, m2SeatSession, prompt, "--verify", "--json")
+	if err != nil {
+		return fmt.Errorf("rig send to %s on %s: %w", m2SeatSession, m2SeatHost, err)
+	}
+	var receipt managedSendReceipt
+	if err := json.Unmarshal(raw, &receipt); err != nil {
+		return fmt.Errorf("decode M2 rig send receipt: %w", err)
+	}
+	if !receipt.OK || receipt.SessionName != m2SeatSession {
+		return fmt.Errorf("M2 rig send was not confirmed for %s: %s", m2SeatSession, strings.TrimSpace(receipt.Error))
+	}
+	// OpenRig defines rendered-unconfirmed as text and Enter both succeeded;
+	// only the post-send capture failed to re-confirm the body. The prompt
+	// landed, so record it as sent and let exact-marker inspection confirm the
+	// ChatGPT result instead of preserving a false send-uncertain state.
+	if receipt.Outcome == "rendered-unconfirmed" {
+		return nil
+	}
+	if receipt.Verified == nil || !*receipt.Verified || receipt.Outcome != "delivered" {
+		return fmt.Errorf("M2 rig send delivery is unconfirmed (verified=%t outcome=%q); inspect the exact attempt before any retry", receipt.Verified != nil && *receipt.Verified, receipt.Outcome)
+	}
+	return nil
+}
+
+func captureM2Seat(ctx context.Context) (m2Capture, error) {
+	raw, err := runRigJSON(ctx, "capture", "--host", m2SeatHost, m2SeatSession, "--lines", m2CaptureLines, "--json")
+	if err != nil {
+		return m2Capture{}, fmt.Errorf("rig capture %s on %s: %w", m2SeatSession, m2SeatHost, err)
+	}
+	var capture m2Capture
+	if err := json.Unmarshal(raw, &capture); err != nil {
+		return m2Capture{}, fmt.Errorf("decode M2 rig capture: %w", err)
+	}
+	if !capture.OK || capture.SessionName != m2SeatSession {
+		return m2Capture{}, fmt.Errorf("M2 rig capture returned an unexpected seat (ok=%t session=%q)", capture.OK, capture.SessionName)
+	}
+	return capture, nil
+}
+
+func runRigJSON(ctx context.Context, args ...string) ([]byte, error) {
+	program, err := runnerkit.RigProgram()
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	defer cancel()
+	var stdout, stderr bytes.Buffer
+	err = runnerkit.RunProgram(callCtx, runnerkit.ProcessSpec{Program: program, Args: args}, nil, &stdout, &stderr)
+	if err != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = strings.TrimSpace(stdout.String())
+		}
+		if detail != "" {
+			return nil, fmt.Errorf("run rig %s: %w: %s", strings.Join(args, " "), err, detail)
+		}
+		return nil, fmt.Errorf("run rig %s: %w", strings.Join(args, " "), err)
+	}
+	return unwrapCrossHost(stdout.Bytes())
+}
+
+func unwrapCrossHost(raw []byte) ([]byte, error) {
+	var envelope struct {
+		Result json.RawMessage `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || len(envelope.Result) == 0 {
+		return raw, nil
+	}
+	var result crossHostOutput
+	if err := json.Unmarshal(envelope.Result, &result); err != nil {
+		return nil, fmt.Errorf("decode OpenRig cross-host result: %w", err)
+	}
+	if result.OK != nil && !*result.OK {
+		return nil, fmt.Errorf("remote OpenRig command failed: %s", strings.TrimSpace(result.Error+" "+result.Stderr))
+	}
+	if result.RemoteExitCode != 0 {
+		return nil, fmt.Errorf("remote OpenRig command exited %d: %s", result.RemoteExitCode, strings.TrimSpace(result.Stderr))
+	}
+	if result.Stdout != "" {
+		return []byte(result.Stdout), nil
+	}
+	return envelope.Result, nil
+}
+
+func buildManagedSeatPrompt(summary, body, model, power, project, qitemID string, attempt, turn int, conversationURL, conversationID string) (string, string, error) {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return "", "", errors.New("qitem body is empty")
+	}
+	if strings.TrimSpace(summary) != "" && !strings.HasPrefix(body, "#") {
+		body = "# " + strings.TrimSpace(summary) + "\n\n" + body
+	}
+	if len(body) > maxManagedPrompt/2 {
+		return "", "", fmt.Errorf("Web task body is %d bytes; managed M2 seat supports at most %d bytes per task", len(body), maxManagedPrompt/2)
+	}
+	marker := managedSeatMarker(qitemID, attempt, turn)
+	begin := "<<<OPENRIG_WEB_RESULT_BEGIN:" + marker + ">>>"
+	end := "<<<OPENRIG_WEB_RESULT_END:" + marker + ">>>"
+	urlMarker := "<<<OPENRIG_WEB_URL:" + marker + ">>>"
+	noSendMarker := "<<<OPENRIG_WEB_NOT_SENT:" + marker + ">>>"
+	encodedBody, err := json.Marshal(body)
+	if err != nil {
+		return "", "", fmt.Errorf("encode Web task text: %w", err)
+	}
+
+	browser, err := loadSeatBrowser()
+	if err != nil {
+		return "", "", err
+	}
+	browserLabel := "Chrome"
+
+	var prompt strings.Builder
+	if browser != nil {
+		browserLabel = browser.AppName
+		prompt.WriteString(fmt.Sprintf("You are the managed M2 ChatGPT Web executor. Use Computer Use only in the dedicated browser application %s (%s), which is reserved for this seat and holds its own ChatGPT login, on chatgpt.com only. Never address or switch to /Applications/Google Chrome.app, Safari or any other browser or application: they belong to a person. Address this application only by its bundle identifier %s in every Computer Use call (for example cua.getApp(%q)); never by the display name \"Google Chrome\", which would also match a person's browser. Do not answer the task yourself and do not use another website, shell, local file, or service.\n", browser.AppName, browser.AppPath, browser.BundleID, browser.BundleID))
+	} else {
+		prompt.WriteString("You are the managed M2 ChatGPT Web executor. Use Computer Use in Chrome on chatgpt.com only. Do not answer the task yourself and do not use another website, shell, local file, or service.\n")
+	}
+	prompt.WriteString("Select and verify the requested ChatGPT model and power before submitting. If the page, account, model, power, or access prompt is not usable, stop without sending the task and report the exact reason.\n")
+	prompt.WriteString("A blank page, a spinner, or a redirect to auth.openai.com/choose-an-account right after opening chatgpt.com is a transient state, not proof that the account is signed out: wait about 10 seconds, reload https://chatgpt.com/ up to three times, and if an account chooser lists the existing account, choose it. Treat the account as unusable only if it still asks for credentials, a verification code, or a CAPTCHA after that.\n")
+	prompt.WriteString("The composer often opens at a lower power (for example Medium). If the requested power is not already selected, set it yourself: open the picker, step the slider one press at a time until it reads the requested power, wait for it to commit, then re-open the picker and verify. Stop only if it cannot be set.\n")
+	prompt.WriteString("Computer Use key names in this seat are `Right` and `Left`; `ArrowRight` fails with keyNotFound. To move the power slider, first click the element labelled `Power` so that the focused element reads `Power`, then press `Right` once per step and re-read the state after each press.\n")
+	prompt.WriteString("Keyboard route for the power (effort) level, observed by the owner and not yet proven on this seat: with the chatgpt.com tab in front, press `ctrl+shift+m` (one xdotool-style combination) to open the Effort level view, then re-read the state and confirm that view is open and focused before any other key. In it, `Left` and `Right` change the level one step per press. Before every key press re-check that the front window is still the chatgpt.com tab, and after every press re-read the level; stop pressing once it reads the requested power, close the view, re-open the picker and verify the committed value. If `ctrl+shift+m` does not open the view after one try, do not repeat it: use the click-on-`Power` route above.\n")
+	if browser != nil {
+		prompt.WriteString(fmt.Sprintf("Nobody should be using %s. If it shows a page that is not chatgpt.com, or still asks for credentials, a verification code, or a CAPTCHA after the retries above, stop at once and send nothing: do not launch, sign in to, or fall back to any other browser. If the message \"The user changed '%s'\" appears, or a window or tab you did not open appears in it, a person has used this browser: re-query the state, bring the chatgpt.com tab or window back to the front, re-open the picker, and re-verify before the next action. Never click or type in a tab that is not chatgpt.com. Make at most two such recoveries in total. If the page changes to something you did not open again after a recovery, or the message \"The user changed\" repeats, treat it as a person using this browser: stop at once, send nothing, press no further keys, and report the page titles and what you did.\n", browser.AppName, browser.AppPath))
+	} else {
+		prompt.WriteString("A person also uses this Chrome, so the front window or tab can change in the middle of an action (the message \"The user changed '/Applications/Google Chrome.app'\", or the window title becomes Gmail, Paperclip or another site). That may be a one-time glitch or a person at the keyboard: re-query the state, bring the chatgpt.com tab or window back to the front, re-open the picker, and re-verify before the next action. Never click or type in a tab that is not chatgpt.com. Make at most two such recoveries in total. If the page changes to something you did not open again after a recovery, or the message \"The user changed\" repeats, treat it as a person using this browser: stop at once, send nothing, press no further keys, and report the page titles and what you did.\n")
+	}
+	recoveryURL := "https://chatgpt.com/"
+	recoveryTarget := "the new-conversation composer on the chatgpt.com home page"
+	if conversationURL != "" {
+		recoveryURL = conversationURL
+		recoveryTarget = "the saved conversation (confirm the conversation id in the address bar)"
+	} else if project != "" {
+		recoveryURL = fmt.Sprintf("https://chatgpt.com/g/%s/project", project)
+		recoveryTarget = "the new-conversation composer of that exact ChatGPT project (confirm the project)"
+	}
+	prompt.WriteString(fmt.Sprintf("Recovery route that does not use the browser-extension API: the calls `cua.getTab`, `cua.getState` browser lists and similar may fail with \"The browser access host is unavailable\"; do not depend on them and do not count that error as a recovery. When the front tab is not chatgpt.com and no person's activity is evident, with %s frontmost press `cmd+t` to open a new tab, type %s, press `Return`, wait for %s, re-query the state, and continue from the model picker. Never navigate, reload or type into the Gmail, Paperclip or any other existing tab, and do not close tabs you did not open. Before a send, the front tab must be the tab you opened, showing %s. This route counts toward the two-recovery limit above; do not use a generic home page when a saved conversation or project is named in this task. If the prompt could not be sent, say so plainly and give the number of recoveries you made.\n", browserLabel, recoveryURL, recoveryTarget, recoveryTarget))
+	if power == "Pro" {
+		prompt.WriteString("In this picker Pro is the top step of the power slider (5 of 5) on GPT-6, not a separate model. The button then reads \"Thinking effort Pro\" and the model list inside the menu still shows GPT-6 checked. Accept GPT-6 at Pro when the slider reads Pro, 5 of 5 and GPT-6 is the checked model (open the menu list if it is not visible); never switch to GPT-5.6 Sol. A \"Locked, opens access options\" line elsewhere in the menu belongs to a different step: do not click it. If the slider is below Pro, step it up to Pro (5 of 5) and verify; stop only if it cannot reach Pro or GPT-6 is not the checked model after that.\n")
+	}
+	if conversationURL == "" {
+		if project == "" {
+			prompt.WriteString("Start a new ChatGPT conversation; do not reuse a previous thread.\n")
+		} else {
+			prompt.WriteString(fmt.Sprintf("Start a new conversation in ChatGPT project https://chatgpt.com/g/%s/project; verify that exact project is open and do not reuse a previous thread.\n", project))
+		}
+	} else {
+		parsed, parseErr := url.Parse(conversationURL)
+		if parseErr != nil || parsed.Host != "chatgpt.com" || extractConversationID(conversationURL) != conversationID || conversationID == "" {
+			return "", "", errors.New("follow-up requires the exact saved ChatGPT conversation URL and id")
+		}
+		prompt.WriteString(fmt.Sprintf("Open exactly this saved ChatGPT conversation: %s. Confirm its conversation id is %s before sending; if it differs, stop without sending.\n", conversationURL, conversationID))
+	}
+	prompt.WriteString(fmt.Sprintf("Use ChatGPT model %s at power %s. Submit only the assigned task text below. Wait until ChatGPT completes. Then return ChatGPT's complete reply verbatim between the exact marker lines %s and %s. After the ending marker, print one line with %s followed by the current chatgpt.com conversation URL. Do not put other text inside the reply markers.\n", model, power, begin, end, urlMarker))
+	prompt.WriteString(fmt.Sprintf("If you stop before any ChatGPT submission gesture (no send click or Enter) and can verify that you did not submit, print the single exact line %s, followed by a concise explanation of the failed browser action. This is a reported no-send, not authorization to retry. If you clicked Send/pressed Enter, or are unsure whether you submitted, NEVER print that no-send marker; instead state SEND_UNCERTAIN and preserve the conversation if known. If browser access host is unavailable during preflight, stop without a send, without touching any other tab.\n", noSendMarker))
+	prompt.WriteString("Decode this JSON string and submit its value as the assigned task text:\n")
+	prompt.Write(encodedBody)
+	if prompt.Len() > maxManagedPrompt {
+		return "", "", fmt.Errorf("managed M2 seat prompt is %d bytes; limit is %d", prompt.Len(), maxManagedPrompt)
+	}
+	return prompt.String(), marker, nil
+}
+
+func inspectManagedSeat(ctx context.Context, id string, record runnerkit.AttemptRecord) (Result, error) {
+	if record.ClosedAt != "" {
+		if record.UserTurns < 1 || record.AssistantTurns < record.UserTurns || record.State == "abandoned" {
+			return Result{QitemID: id, State: record.State, Attempt: attemptView(record), Error: record.Error}, nil
+		}
+		return storedManagedResult(id, record)
+	}
+	view, err := readM2SeatView(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	probe := assessM2Seat(view)
+	if probe.code == "seat-not-found" || probe.code == "seat-not-running" || probe.code == "seat-runtime-mismatch" || probe.code == "openrig-status-error" {
+		return Result{}, fmt.Errorf("inspect M2 Web attempt: %s: %s", probe.code, probe.detail)
+	}
+	if view.Activity.State != "idle" || view.NeedsAttention || view.HasAssignedWork {
+		if view.NeedsAttention {
+			return managedSeatInputRequired(id, record, "OpenRig reports that the M2 seat needs attention")
+		}
+		if view.Activity.State != "idle" && view.Activity.State != "running" {
+			detail := "M2 seat activity is " + view.Activity.State
+			if view.Activity.Reason != "" {
+				detail += ": " + view.Activity.Reason
+			}
+			return managedSeatInputRequired(id, record, detail)
+		}
+		page := &PageState{Generating: true}
+		return Result{QitemID: id, State: record.State, Attempt: attemptView(record), Page: page, Error: record.Error}, nil
+	}
+	if record.UserTurns < 1 {
+		return Result{}, errors.New("M2 attempt has no expected task turn marker")
+	}
+	captured, err := captureM2Seat(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	marker := record.ExecutorMarker
+	if marker == "" {
+		marker = managedSeatMarker(record.QitemID, record.Attempt, record.UserTurns)
+	}
+	reply, chatURL, parseErr := parseManagedSeatResult(captured.Content, marker)
+	if parseErr != nil {
+		if managedSeatStartPending(record, time.Now().UTC()) {
+			return Result{QitemID: id, State: record.State, Attempt: attemptView(record), Page: &PageState{Generating: true}, Error: record.Error}, nil
+		}
+		// Even an unsuccessful browser turn is important evidence. Preserve the
+		// exact terminal capture before releasing the process, but never infer
+		// a verified no-send solely from the model's own statement.
+		if err := preserveUnparsedSeatCapture(id, &record, captured.Content); err != nil {
+			return Result{}, err
+		}
+		record.State = "input-required"
+		record.Error = "M2 seat returned idle without a complete result marker: " + parseErr.Error()
+		if strings.Contains(captured.Content, "<<<OPENRIG_WEB_NOT_SENT:"+marker+">>>") {
+			record.Error += "; seat CLAIMS no ChatGPT send, awaiting independent verification before retry"
+		}
+		updated, path, persistErr := persistRecord(record)
+		if persistErr != nil {
+			return Result{}, errors.Join(parseErr, persistErr)
+		}
+		page := &PageState{PageError: true}
+		return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, path), Page: page, Error: updated.Error}, nil
+	}
+
+	if chatURL != "" {
+		record.ConversationURL = chatURL
+		record.ConversationID = extractConversationID(chatURL)
+	}
+	// Keep the original terminal capture and a fidelity report beside the
+	// reply: the capture is the only unaltered source for a later comparison
+	// with the live conversation.
+	stem := fmt.Sprintf("%s/turn-%03d", artifactDir(id, record.Attempt), record.UserTurns)
+	preserved := []struct {
+		suffix string
+		data   []byte
+	}{
+		{".capture.txt", []byte(captured.Content)},
+		{".fidelity.json", marshalFidelity(measureReplyFidelity(captured.Content, reply, chatURL))},
+	}
+	for _, item := range preserved {
+		if err := writeArtifact(stem+item.suffix, item.data); err != nil {
+			return Result{}, err
+		}
+		if !contains(record.ArtifactPaths, stem+item.suffix) {
+			record.ArtifactPaths = append(record.ArtifactPaths, stem+item.suffix)
+		}
+	}
+	path := stem + ".reply.md"
+	if err := writeArtifact(path, []byte(reply+"\n")); err != nil {
+		return Result{}, err
+	}
+	if !contains(record.ArtifactPaths, path) {
+		record.ArtifactPaths = append(record.ArtifactPaths, path)
+	}
+	record.AssistantTurns = record.UserTurns
+	record.Error = ""
+	if record.UserTurns == 1 {
+		record.State = "sent"
+	} else {
+		record.State = "turn-sent"
+	}
+	record.ActivityAt = nowUTC()
+	updated, recordPath, err := persistRecord(record)
+	if err != nil {
+		return Result{}, err
+	}
+	page := &PageState{URL: updated.ConversationURL, Users: updated.UserTurns, Assistants: updated.AssistantTurns, LastReply: truncateText(reply, 300)}
+	return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, recordPath), Page: page}, nil
+}
+
+// Preserve the first captured failure byte-for-byte. Later retries or
+// unrelated seat activity must not overwrite the evidence of an uncertain send.
+func preserveUnparsedSeatCapture(id string, record *runnerkit.AttemptRecord, content string) error {
+	path := fmt.Sprintf("%s/turn-%03d.capture.txt", artifactDir(id, record.Attempt), record.UserTurns)
+	if contains(record.ArtifactPaths, path) {
+		return nil
+	}
+	if err := writeArtifact(path, []byte(content)); err != nil {
+		return fmt.Errorf("preserve failed M2 Web capture: %w", err)
+	}
+	record.ArtifactPaths = append(record.ArtifactPaths, path)
+	return nil
+}
+
+func managedSeatInputRequired(id string, record runnerkit.AttemptRecord, reason string) (Result, error) {
+	record.State = "input-required"
+	record.Error = reason
+	updated, path, err := persistRecord(record)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, path), Page: &PageState{PageError: true}, Error: updated.Error}, nil
+}
+
+func storedManagedResult(id string, record runnerkit.AttemptRecord) (Result, error) {
+	if record.UserTurns < 1 || record.AssistantTurns < record.UserTurns {
+		return Result{}, errors.New("closed M2 attempt has no task turn")
+	}
+	path := fmt.Sprintf("%s/turn-%03d.reply.md", artifactDir(id, record.Attempt), record.UserTurns)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Result{}, fmt.Errorf("read saved M2 Web reply %s: %w", path, err)
+	}
+	recordPath, err := attemptStore().Path(id, record.Attempt)
+	if err != nil {
+		return Result{}, err
+	}
+	page := &PageState{URL: record.ConversationURL, Users: record.UserTurns, Assistants: record.AssistantTurns, LastReply: truncateText(string(data), 300)}
+	return Result{QitemID: id, State: record.State, Attempt: attemptViewAt(record, recordPath), Page: page}, nil
+}
+
+func followupManagedSeat(ctx context.Context, id string, record runnerkit.AttemptRecord, message string) (Result, error) {
+	return followupManagedSeatWithVerify(ctx, id, record, message, nil)
+}
+
+func followupManagedSeatWithVerify(ctx context.Context, id string, record runnerkit.AttemptRecord, message string, verify func(context.Context) error) (Result, error) {
+	if record.ConversationURL == "" || record.ConversationID == "" {
+		return Result{}, errors.New("managed M2 attempt has no exact ChatGPT conversation URL for a follow-up")
+	}
+	ready, logs, reason := checkM2SeatReadiness(ctx)
+	record.ReadinessLog = append(record.ReadinessLog, logs...)
+	if !ready {
+		record.Error = reason
+		updated, path, err := persistRecord(record)
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, path), Error: reason}, nil
+	}
+	turn := record.UserTurns + 1
+	prompt, marker, err := buildManagedSeatPrompt("Follow-up", message, record.Model, record.Power, record.Project, id, record.Attempt, turn, record.ConversationURL, record.ConversationID)
+	if err != nil {
+		return Result{}, err
+	}
+	record.UserTurns = turn
+	record.ExecutorMarker = marker
+	record.State = "turn-send-pending"
+	record.Error = ""
+	record.ActivityAt = nowUTC()
+	record, recordPath, err := persistRecord(record)
+	if err != nil {
+		return Result{}, fmt.Errorf("persist M2 follow-up reservation; inspect the seat before retrying: %w", err)
+	}
+	var authorize func() error
+	if verify != nil {
+		authorize = func() error { return verify(ctx) }
+	}
+	attempted, sendErr := submitManagedIfAuthorized(authorize, func() error { return sendToM2Seat(ctx, prompt) })
+	if !attempted {
+		return failedBeforeSend(record, recordPath, fmt.Errorf("Paperclip task authority changed before follow-up send: %w", sendErr))
+	}
+	if sendErr != nil {
+		record.State = "send-uncertain"
+		record.Error = sendErr.Error()
+	} else {
+		record.State = "turn-sent"
+	}
+	record.ActivityAt = nowUTC()
+	updated, recordPath, err := persistRecord(record)
+	if err != nil {
+		return Result{}, fmt.Errorf("persist M2 follow-up outcome; inspect the exact marker before retrying: %w", err)
+	}
+	return Result{QitemID: id, State: updated.State, Attempt: attemptViewAt(updated, recordPath), Error: errorText(sendErr)}, nil
+}
+
+func submitManagedIfAuthorized(verify func() error, submit func() error) (bool, error) {
+	if verify != nil {
+		if err := verify(); err != nil {
+			return false, err
+		}
+	}
+	return true, submit()
+}
+
+func managedSeatMarker(qitemID string, attempt, turn int) string {
+	return fmt.Sprintf("%s:%06d:%03d", qitemID, attempt, turn)
+}
+
+func parseManagedSeatResult(content, marker string) (string, string, error) {
+	begin := "<<<OPENRIG_WEB_RESULT_BEGIN:" + marker + ">>>"
+	end := "<<<OPENRIG_WEB_RESULT_END:" + marker + ">>>"
+	urlMarker := "<<<OPENRIG_WEB_URL:" + marker + ">>>"
+	start := strings.LastIndex(content, begin)
+	if start < 0 {
+		return "", "", errors.New("result start marker is absent")
+	}
+	start += len(begin)
+	if strings.HasPrefix(content[start:], "\r\n") {
+		start += 2
+	} else if strings.HasPrefix(content[start:], "\n") {
+		start++
+	}
+	endAt := strings.Index(content[start:], end)
+	if endAt < 0 {
+		return "", "", errors.New("result end marker is absent")
+	}
+	reply := strings.TrimSpace(content[start : start+endAt])
+	if reply == "" {
+		return "", "", errors.New("result block is empty")
+	}
+	after := content[start+endAt+len(end):]
+	chatURL := ""
+	lines := strings.Split(after, "\n")
+	for i, line := range lines {
+		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		if !strings.HasPrefix(line, urlMarker) {
+			continue
+		}
+		candidate := strings.TrimSpace(strings.TrimPrefix(line, urlMarker))
+		// The seat's terminal hard-wraps long lines (80 columns), so the
+		// URL can arrive split across lines. Rejoin only continuation lines
+		// that are a single unbroken token, and stop at the first valid URL.
+		for next := i + 1; !validChatConversationURL(candidate) && next < len(lines) && next <= i+3; next++ {
+			part := strings.TrimSpace(strings.TrimSuffix(lines[next], "\r"))
+			if part == "" || strings.ContainsAny(part, " \t") || len(candidate)+len(part) > 256 {
+				break
+			}
+			candidate += part
+		}
+		if validChatConversationURL(candidate) {
+			chatURL = candidate
+		}
+		break
+	}
+	if chatURL == "" {
+		return "", "", errors.New("valid ChatGPT conversation URL marker is absent")
+	}
+	return reply, chatURL, nil
+}
+
+func validChatConversationURL(candidate string) bool {
+	parsed, err := url.Parse(candidate)
+	return err == nil && parsed.Scheme == "https" && parsed.Host == "chatgpt.com" && extractConversationID(candidate) != ""
+}
+
+const managedSeatStartGrace = 30 * time.Second
+
+func managedSeatStartPending(record runnerkit.AttemptRecord, now time.Time) bool {
+	if record.State != "sent" && record.State != "turn-sent" && record.State != "send-uncertain" {
+		return false
+	}
+	activityAt, err := time.Parse(time.RFC3339Nano, record.ActivityAt)
+	if err != nil {
+		return false
+	}
+	age := now.Sub(activityAt)
+	return age >= 0 && age < managedSeatStartGrace
+}
+
+func truncateText(value string, limit int) string {
+	trimmed := strings.TrimSpace(value)
+	runes := []rune(trimmed)
+	if len(runes) <= limit {
+		return trimmed
+	}
+	return string(runes[:limit])
+}
