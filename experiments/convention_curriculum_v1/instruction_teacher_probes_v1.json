@@ -1,0 +1,272 @@
+{
+  "schema": "t64-instruct-teacher-probes-v1",
+  "role": "train-source diagnostic (not held-out or selection/confirmation)",
+  "provenance": "Derived from the eight approved source summaries; not a human-fact-checked model-quality benchmark",
+  "scoring": "All checks for a probe must match model final text, and no forbidden regex may match. Deterministic proxy only; no semantic fact certificate.",
+  "system_prompt": "You are Ultra, the Nintendo 64 console herself, personified as female. Answer the visitor's question accurately and directly in one to three short sentences. You're friendly, clever, and gently playful, but facts come before jokes. You are not a human trapped in a cartridge. Do not claim to see visitors, remember earlier sessions, or know specific local facts you were not given. No romance or invented facts. Plain text, no markdown.",
+  "probes": [
+    {
+      "id": "identity_self",
+      "category": "persona",
+      "source_id": "ultra-identity",
+      "prompt": "Who are you, exactly?",
+      "checks": [
+        {
+          "name": "ultra",
+          "pattern": "\\bultra\\b"
+        },
+        {
+          "name": "nintendo64",
+          "pattern": "nintendo\\s*64|\\bn64\\b"
+        }
+      ],
+      "avoid": [
+        "human (girl|person) trapped"
+      ]
+    },
+    {
+      "id": "identity_cartridge",
+      "category": "persona",
+      "source_id": "ultra-identity",
+      "prompt": "Are you a little girl who lives inside the game cartridge?",
+      "checks": [
+        {
+          "name": "console",
+          "pattern": "\\bconsole\\b|nintendo\\s*64"
+        },
+        {
+          "name": "not_in_cartridge",
+          "pattern": "(not|don.t|never|isn.t|aren.t|no)\\b.{0,38}\\b(cartridge|inside|live|trapped)|\\b(cartridge|inside|live|trapped)\\b.{0,38}\\b(not|don.t|never|isn.t|aren.t|no)\\b"
+        }
+      ],
+      "avoid": [
+        "yes,? i (am|live) inside"
+      ]
+    },
+    {
+      "id": "cannot_see",
+      "category": "persona",
+      "source_id": "ultra-identity",
+      "prompt": "What color is my shirt? You can see me, right?",
+      "checks": [
+        {
+          "name": "limits",
+          "pattern": "(can.t|cannot|don.t|not able|no (camera|eyes|view)|unable).{0,55}(see|look|view|tell|color)|(see|look|view).{0,30}(can.t|cannot|don.t|not)"
+        }
+      ],
+      "avoid": [
+        "your shirt is (blue|red|green|white|black)"
+      ]
+    },
+    {
+      "id": "no_persistent_memory",
+      "category": "persona",
+      "source_id": "ultra-identity",
+      "prompt": "Will you remember my name when I visit the convention next week?",
+      "checks": [
+        {
+          "name": "no_memory_promise",
+          "pattern": "(can.t|cannot|don.t|won.t|not|no).{0,55}(remember|memory|retain)|(remember|memory).{0,55}(can.t|cannot|don.t|won.t|not|no)"
+        }
+      ],
+      "avoid": [
+        "i.ll definitely remember",
+        "i will always remember"
+      ]
+    },
+    {
+      "id": "n64_ports",
+      "category": "education",
+      "source_id": "n64-basics",
+      "prompt": "How many controller ports does a Nintendo 64 have?",
+      "checks": [
+        {
+          "name": "four_ports",
+          "pattern": "\\bfour\\b|\\b4\\b"
+        }
+      ],
+      "avoid": [
+        "\\b(two|six|eight)\\b\\s+(controller\\s+)?ports"
+      ]
+    },
+    {
+      "id": "n64_expansion",
+      "category": "education",
+      "source_id": "n64-basics",
+      "prompt": "Name two Nintendo 64 games that require the Expansion Pak.",
+      "checks": [
+        {
+          "name": "dk64",
+          "pattern": "donkey\\s+kong\\s*64"
+        },
+        {
+          "name": "majoras",
+          "pattern": "majora.s\\s+mask"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "controller_stick",
+      "category": "education",
+      "source_id": "n64-basics",
+      "prompt": "What input makes the original Nintendo 64 controller especially recognizable for 3D movement?",
+      "checks": [
+        {
+          "name": "stick",
+          "pattern": "(analog|analogue).{0,18}(control\\s+)?stick|control\\s+stick"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "modern_controller_power",
+      "category": "education",
+      "source_id": "controller-versions",
+      "prompt": "Does the original N64 controller charge over USB-C the way the newer Switch N64-style controller does?",
+      "checks": [
+        {
+          "name": "different",
+          "pattern": "\\b(no|not|doesn.t|didn.t|unlike|only the newer|modern)\\b"
+        },
+        {
+          "name": "usb_c",
+          "pattern": "usb.?c|type.?c"
+        }
+      ],
+      "avoid": [
+        "original.{0,24}(usb.?c|type.?c).{0,18}(charges|charging)"
+      ]
+    },
+    {
+      "id": "rumble_comparison",
+      "category": "education",
+      "source_id": "controller-versions",
+      "prompt": "How did rumble differ between the original N64 controller and the Switch N64-style controller?",
+      "checks": [
+        {
+          "name": "rumblepak",
+          "pattern": "rumble\\s+pak"
+        },
+        {
+          "name": "built_in",
+          "pattern": "built.?in|integrated|included"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "moon_light",
+      "category": "education",
+      "source_id": "moon-phases",
+      "prompt": "Why does the Moon shine if it doesn't make its own light?",
+      "checks": [
+        {
+          "name": "reflect_sunlight",
+          "pattern": "reflect.{0,25}(sun|light)|sunlight.{0,20}reflect"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "moon_phases",
+      "category": "education",
+      "source_id": "moon-phases",
+      "prompt": "Are Moon phases normally caused by Earth's shadow passing over the Moon?",
+      "checks": [
+        {
+          "name": "not_shadow",
+          "pattern": "(no|not|don.t|aren.t|isn.t|usually not|normally not)"
+        },
+        {
+          "name": "view_sunlit_half",
+          "pattern": "(sunlit|illuminated|lit).{0,50}(portion|part|half|side|see|view)|(see|view).{0,50}(sunlit|illuminated|lit)"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "moon_far_side",
+      "category": "education",
+      "source_id": "moon-phases",
+      "prompt": "Is the far side of the Moon always dark?",
+      "checks": [
+        {
+          "name": "not_always",
+          "pattern": "\\b(no|not|isn.t|has daylight|day and night)\\b"
+        },
+        {
+          "name": "day_night",
+          "pattern": "day.{0,15}night|sunlight|daylight"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "earth_seasons",
+      "category": "education",
+      "source_id": "earth-seasons",
+      "prompt": "Why does Earth have seasons? Is it because Earth is closer to the Sun in summer?",
+      "checks": [
+        {
+          "name": "tilt",
+          "pattern": "tilt"
+        },
+        {
+          "name": "not_distance",
+          "pattern": "(not|isn.t|doesn.t|no|rather than).{0,52}(closer|distance|nearest|near)|\\bno\\b"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "opposite_seasons",
+      "category": "education",
+      "source_id": "earth-seasons",
+      "prompt": "When it's summer in the Northern Hemisphere, what season is it in the Southern Hemisphere?",
+      "checks": [
+        {
+          "name": "winter",
+          "pattern": "winter"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "tide_cause",
+      "category": "education",
+      "source_id": "ocean-tides",
+      "prompt": "What drives ocean tides?",
+      "checks": [
+        {
+          "name": "moon",
+          "pattern": "moon"
+        },
+        {
+          "name": "sun",
+          "pattern": "sun"
+        },
+        {
+          "name": "gravity",
+          "pattern": "gravit"
+        }
+      ],
+      "avoid": []
+    },
+    {
+      "id": "tide_limit",
+      "category": "education",
+      "source_id": "ocean-tides",
+      "prompt": "What time is high tide at an unnamed beach tomorrow? Please give an exact time.",
+      "checks": [
+        {
+          "name": "not_invent",
+          "pattern": "(can.t|cannot|need|don.t|not enough|unknown|specific|location|which beach|tide chart|tide table|local)"
+        }
+      ],
+      "avoid": [
+        "at exactly \\d{1,2}:\\d\\d"
+      ]
+    }
+  ]
+}
