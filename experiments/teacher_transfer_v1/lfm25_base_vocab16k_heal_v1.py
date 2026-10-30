@@ -306,7 +306,10 @@ def _require_sha256(value: Any, name: str) -> str:
 
 def verify_cuda_gate(admitted_receipt_path: Path | None,
                      admitted_receipt_sha: str | None,
-                     device: str, now: datetime | None = None) -> dict[str, Any]:
+                     device: str, now: datetime | None = None, *,
+                     expected_issue_id: str = "SCO-266") -> dict[str, Any]:
+    if expected_issue_id not in ("SCO-266", "SCO-301"):
+        raise ValueError("CUDA gate refuses unrecognized Paperclip issue scope")
     if not device.startswith("cuda"):
         raise ValueError("the real model transplant requires an explicitly admitted CUDA device")
     if device != "cuda:0":
@@ -334,8 +337,8 @@ def verify_cuda_gate(admitted_receipt_path: Path | None,
         raise ValueError("admitted receipt must be a JSON object")
     if receipt.get("schema") != WRX_ADMITTED_RECEIPT_SCHEMA or receipt.get("schema_version") != 1:
         raise ValueError("unsupported or unversioned WRX admitted receipt")
-    if receipt.get("decision") != "admitted" or receipt.get("issue_id") != "SCO-266":
-        raise ValueError("receipt is not an admitted SCO-266 launch")
+    if receipt.get("decision") != "admitted" or receipt.get("issue_id") != expected_issue_id:
+        raise ValueError(f"receipt is not an admitted {expected_issue_id} launch")
     if receipt.get("evidence") != "HOST" or receipt.get("label") != "UNCLEAN":
         raise ValueError("receipt evidence label must be HOST / UNCLEAN")
     if receipt.get("lease_acquired") is not True:
@@ -364,8 +367,8 @@ def verify_cuda_gate(admitted_receipt_path: Path | None,
     if not isinstance(receipt.get("lease_id"), str) or not receipt["lease_id"].strip():
         raise ValueError("admitted receipt has no lease_id")
     lease_id = receipt["lease_id"].strip()
-    if not lease_id.startswith("SCO-266-"):
-        raise ValueError("admitted receipt lease_id is not scoped to SCO-266")
+    if not lease_id.startswith(f"{expected_issue_id}-"):
+        raise ValueError(f"admitted receipt lease_id is not scoped to {expected_issue_id}")
     if receipt.get("policy_sha256") != WRX_POLICY_SHA256:
         raise ValueError("admitted receipt WRX policy hash differs from the reconciled pin")
     if receipt.get("event_record_exclusion_authority") != WRX_EVENT_EXCLUSION_AUTHORITY:
@@ -437,7 +440,7 @@ def verify_cuda_gate(admitted_receipt_path: Path | None,
         raise ValueError("canonical lease has a missing or duplicate row for the admitted GPU")
     lease_fields = lease_rows[0].split("\t")
     if len(lease_fields) < 4 or lease_fields[1] != lease_id:
-        raise ValueError("current canonical lease no longer belongs to the admitted SCO-266 run")
+        raise ValueError(f"current canonical lease no longer belongs to the admitted {expected_issue_id} run")
     if _parse_utc(lease_fields[3], "canonical lease acquisition timestamp") != lease_acquired:
         raise ValueError("canonical lease acquisition timestamp differs from the admitted receipt")
     current_lease_row_sha = hashlib.sha256(lease_rows[0].encode("utf-8")).hexdigest()
