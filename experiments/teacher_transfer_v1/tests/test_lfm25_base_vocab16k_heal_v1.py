@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -174,51 +175,100 @@ class Lfm25BaseVocab16kHealTests(unittest.TestCase):
         heal.copied_next_token_logits(logits, [0, 1])
 
 
-  def test_cuda_gate_accepts_wrxcapture_schema_and_preserves_freshness(self):
+  def _write_admitted_receipt_fixture(self, root: Path, now: datetime, gpu_uuid: str):
+    capture_path = root / "admission-capture.json"
+    receipt_path = root / "admitted-receipt.json"
+    lease_path = root / "gpu-lease.tsv"
+    captured = (now - timedelta(seconds=300)).isoformat().replace("+00:00", "Z")
+    lease_acquired = (now - timedelta(seconds=299)).isoformat().replace("+00:00", "Z")
+    row_text = f"1\tSCO-266-run-001\tSCO-266 8B transplant\t{lease_acquired}\tsequence PID 1234"
+    lease_path.write_text(f"0\tfree\t\t{lease_acquired}\tnone\n{row_text}\n", encoding="utf-8")
+    capture = {
+        "label": "HOST / UNCLEAN", "evidence": "HOST", "capturedAtUtc": captured,
+        "scope": {"gpuIndex": 1, "gpuUuid": gpu_uuid},
+        "policySha256": heal.WRX_POLICY_SHA256,
+        "eventRecordExclusions": heal.WRX_EVENT_EXCLUSION_IDS,
+        "events": {"querySucceeded": True, "otherCount": 0},
+    }
+    capture_path.write_text(json.dumps(capture, sort_keys=True), encoding="utf-8")
+    receipt = {
+        "schema": heal.WRX_ADMITTED_RECEIPT_SCHEMA, "schema_version": 1,
+        "decision": "admitted", "issue_id": "SCO-266",
+        "evidence": "HOST", "label": "UNCLEAN", "lease_acquired": True,
+        "captured_utc": captured,
+        "lease_acquired_utc": lease_acquired,
+        "receipt_issued_utc": lease_acquired,
+        "gpu_index": 1, "gpu_id": gpu_uuid, "lease_id": "SCO-266-run-001",
+        "lease_row_sha256": hashlib.sha256(row_text.encode("utf-8")).hexdigest(),
+        "policy_sha256": heal.WRX_POLICY_SHA256,
+        "event_record_exclusions": heal.WRX_EVENT_EXCLUSION_IDS,
+        "event_record_exclusion_authority": heal.WRX_EVENT_EXCLUSION_AUTHORITY,
+        "other_fatal_event_count": 0,
+        "admission_capture_path": str(capture_path),
+        "admission_capture_sha256": heal.sha256_file(capture_path),
+        "supervisor_sha256": "a" * 64, "spec_sha256": "b" * 64,
+    }
+    receipt_path.write_text(json.dumps(receipt, sort_keys=True), encoding="utf-8")
+    return receipt_path, lease_path, heal.sha256_file(receipt_path), receipt
+
+
+  def _admitted_receipt_environment(self, receipt_path: Path, lease_path: Path,
+                                    receipt_sha: str, gpu_uuid: str):
+    return {
+        "T64_WRX_ADMITTED_RECEIPT_PATH": str(receipt_path),
+        "T64_WRX_ADMITTED_RECEIPT_SHA256": receipt_sha,
+        "T64_WRX_EXPECTED_SUPERVISOR_SHA256": "a" * 64,
+        "T64_WRX_EXPECTED_SPEC_SHA256": "b" * 64,
+        "T64_WRX_CANONICAL_LEASE_PATH": str(lease_path),
+        "T64_WRX_SUPERVISOR_PID": "1234",
+        "CUDA_VISIBLE_DEVICES": gpu_uuid,
+    }
+
+
+  def test_cuda_gate_requires_versioned_admitted_receipt_and_current_lease(self):
     temp = tempfile.TemporaryDirectory()
     self.addCleanup(temp.cleanup)
     root = Path(temp.name)
-    admission_path = root / "admission.json"
-    lease_path = root / "lease.json"
     gpu_uuid = "GPU-01234567-89ab-cdef-0123-456789abcdef"
     now = datetime(2026, 10, 30, 2, 0, tzinfo=timezone.utc)
-    admission_path.write_text(json.dumps({
-        "capturedAtUtc": (now - timedelta(seconds=300)).isoformat().replace("+00:00", "Z"),
-        "scope": {"gpuIndex": 1}, "gpuUuid": gpu_uuid, "label": "UNCLEAN",
-    }), encoding="utf-8")
-    lease_path.write_text(json.dumps({
-        "lease_id": "lease-synthetic", "gpu_id": gpu_uuid, "gpu_index": 1,
-    }), encoding="utf-8")
-    admission_sha = heal.sha256_file(admission_path)
-    lease_sha = heal.sha256_file(lease_path)
+    receipt_path, lease_path, receipt_sha, receipt = self._write_admitted_receipt_fixture(root, now, gpu_uuid)
+    env = self._admitted_receipt_environment(receipt_path, lease_path, receipt_sha, gpu_uuid)
 
-    with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": gpu_uuid}):
-        gate = heal.verify_cuda_gate(admission_path, admission_sha, lease_path, lease_sha,
-                                     "cuda:0", now=now)
+    with patch.dict("os.environ", env), patch.object(heal.os, "getppid", return_value=1234):
+        gate = heal.verify_cuda_gate(receipt_path, receipt_sha, "cuda:0", now=now)
+        self.assertEqual(gate["admitted_receipt_sha256"], receipt_sha)
         self.assertEqual(gate["gpu_index"], 1)
         self.assertEqual(gate["gpu_uuid"], gpu_uuid)
+        self.assertEqual(gate["lease_id"], "SCO-266-run-001")
         self.assertEqual(gate["device"], "cuda:0")
         with self.assertRaisesRegex(ValueError, "not fresh"):
-            heal.verify_cuda_gate(admission_path, admission_sha, lease_path, lease_sha,
-                                  "cuda:0", now=now + timedelta(seconds=1))
-        with self.assertRaisesRegex(ValueError, "indices differ"):
-            lease_path.write_text(json.dumps({
-                "lease_id": "lease-synthetic", "gpu_id": gpu_uuid, "gpu_index": 0,
-            }), encoding="utf-8")
-            heal.verify_cuda_gate(admission_path, admission_sha, lease_path,
-                                  heal.sha256_file(lease_path), "cuda:0", now=now)
+            heal.verify_cuda_gate(receipt_path, receipt_sha, "cuda:0", now=now + timedelta(seconds=1))
+        lease_path.write_text("0\tfree\t\t2026-10-30T01:55:00Z\tnone\n1\tother-run\ttraining\t2026-10-30T01:55:00Z\tchanged\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "no longer belongs"):
+            heal.verify_cuda_gate(receipt_path, receipt_sha, "cuda:0", now=now)
 
-    with patch.dict("os.environ", {"CUDA_VISIBLE_DEVICES": "GPU-other"}):
+    with patch.dict("os.environ", {**env, "CUDA_VISIBLE_DEVICES": "GPU-other"}), \
+         patch.object(heal.os, "getppid", return_value=1234):
         with self.assertRaisesRegex(ValueError, "CUDA_VISIBLE_DEVICES"):
-            heal.verify_cuda_gate(admission_path, admission_sha, lease_path,
-                                  heal.sha256_file(lease_path), "cuda:0", now=now)
+            heal.verify_cuda_gate(receipt_path, receipt_sha, "cuda:0", now=now)
+
+    # A raw read-only snapshot has the right GPU keys but is not permission to launch.
+    raw_capture = root / "raw-capture-as-receipt.json"
+    raw_capture.write_bytes((root / "admission-capture.json").read_bytes())
+    raw_sha = heal.sha256_file(raw_capture)
+    with patch.dict("os.environ", {**env,
+                                   "T64_WRX_ADMITTED_RECEIPT_PATH": str(raw_capture),
+                                   "T64_WRX_ADMITTED_RECEIPT_SHA256": raw_sha}), \
+         patch.object(heal.os, "getppid", return_value=1234):
+        with self.assertRaisesRegex(ValueError, "unsupported or unversioned"):
+            heal.verify_cuda_gate(raw_capture, raw_sha, "cuda:0", now=now)
 
 
-  def test_cuda_launch_without_admission_or_lease_is_rejected(self):
-    with self.assertRaisesRegex(ValueError, "requires admission snapshot"):
-        heal.verify_cuda_gate(None, None, None, None, "cuda:0")
+  def test_cuda_launch_without_admitted_receipt_is_rejected(self):
+    with self.assertRaisesRegex(ValueError, "versioned admitted receipt"):
+        heal.verify_cuda_gate(None, None, "cuda:0")
     with self.assertRaisesRegex(ValueError, "explicitly admitted CUDA"):
-        heal.verify_cuda_gate(None, None, None, None, "cpu")
+        heal.verify_cuda_gate(None, None, "cpu")
 
 
 if __name__ == "__main__":

@@ -5,8 +5,10 @@ This runner is intentionally separate from the SCO-267 tokenizer builder. It
 validates SCO-267's package, verifies the pinned SCO-139 source model, copies
 the source rows selected by the row map, proves the copied-token forward path,
 and writes a create-only checkpoint plus a hash manifest. It does not train.
-The optional CUDA path must be launched only with a fresh WRX admission receipt
-and a current atomic lease; the script checks both receipt hashes and ages.
+The optional CUDA path refuses raw read-only captures and requires a fresh,
+versioned WRX admitted-launch receipt issued after the current atomic lease.
+The gate checks its supervisor-pinned digest, capture and lease bindings, and
+freshness again immediately before model-weight loading.
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ import math
 import os
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
@@ -28,6 +30,10 @@ SOURCE_WEIGHTS_SHA256 = "9a57e48f4f70c56d4a2c7718de5cd89bee5c0402ee74b4e5da3ec51
 SOURCE_CONFIG_SHA256 = "95073c73f8c3e2ff746a562cf5953059859db53620ebfe6f575430f6567e5aa3"
 TARGET_VOCAB_SIZE = 16_384
 LABEL = "UNCLEAN"
+WRX_ADMITTED_RECEIPT_SCHEMA = "tensor64-wrx-admitted-launch-v1"
+WRX_POLICY_SHA256 = "8aafc5eb2ab09bf657c4f30d2a8e9d54e0740100d4e4c2e2b50a3c66133e7268"
+WRX_EVENT_EXCLUSION_IDS = [1284608, 1284691, 1284957]
+WRX_EVENT_EXCLUSION_AUTHORITY = "3b98c8d6-6f2b-41ed-aaab-4c84de4db8a6"
 RESIDUALS = [
     "178 train-role and 4 validation-role historical HMAC hits remain in the legacy residual ledger.",
     "297 train-role and 2 selection-role lexical candidates remain excluded by the current sidecar.",
@@ -282,40 +288,135 @@ def apply_tied_weight_table(model: Any, target_weight: Any, target_config: dict[
         raise ValueError(f"resized tied weight has unexpected shape {shape}")
 
 
-def verify_cuda_gate(admission_path: Path | None, admission_sha: str | None,
-                     lease_path: Path | None, lease_sha: str | None,
+def _parse_utc(value: Any, name: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError(f"admitted receipt has no {name}")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError(f"{name} must include a UTC offset")
+    return parsed.astimezone(timezone.utc)
+
+
+def _require_sha256(value: Any, name: str) -> str:
+    if (not isinstance(value, str) or len(value) != 64 or
+            any(ch not in "0123456789abcdefABCDEF" for ch in value)):
+        raise ValueError(f"admitted receipt has no valid {name}")
+    return value.lower()
+
+
+def verify_cuda_gate(admitted_receipt_path: Path | None,
+                     admitted_receipt_sha: str | None,
                      device: str, now: datetime | None = None) -> dict[str, Any]:
     if not device.startswith("cuda"):
         raise ValueError("the real model transplant requires an explicitly admitted CUDA device")
     if device != "cuda:0":
         raise ValueError("UUID-pinned launch requires the single visible device cuda:0")
-    if not all((admission_path, admission_sha, lease_path, lease_sha)):
-        raise ValueError("CUDA launch requires admission snapshot and atomic-lease receipt paths plus hashes")
-    assert admission_path and admission_sha and lease_path and lease_sha
-    if sha256_file(admission_path) != admission_sha.lower():
-        raise ValueError("WRX admission receipt hash mismatch")
-    if sha256_file(lease_path) != lease_sha.lower():
-        raise ValueError("atomic lease receipt hash mismatch")
-    admission = json_file(admission_path)
-    lease = json_file(lease_path)
-    timestamp = admission.get("capturedAtUtc")
-    if not isinstance(timestamp, str):
-        raise ValueError("WRX admission snapshot has no parseable UTC timestamp")
-    captured = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-    if captured.tzinfo is None:
-        raise ValueError("WRX admission timestamp must include a UTC offset")
+    if not admitted_receipt_path or not admitted_receipt_sha:
+        raise ValueError("CUDA launch requires a versioned admitted receipt and digest")
+    receipt_path = Path(admitted_receipt_path)
+    if receipt_path.is_symlink() or not receipt_path.is_file():
+        raise ValueError("admitted receipt must be a regular, non-symlink file")
+    expected_path = os.environ.get("T64_WRX_ADMITTED_RECEIPT_PATH", "")
+    if not expected_path or Path(expected_path).resolve() != receipt_path.resolve():
+        raise ValueError("admitted receipt path was not supplied by the launch supervisor")
+    raw_receipt = receipt_path.read_bytes()
+    actual_receipt_sha = hashlib.sha256(raw_receipt).hexdigest()
+    expected_receipt_sha = _require_sha256(admitted_receipt_sha, "receipt SHA-256")
+    supervisor_receipt_sha = _require_sha256(
+        os.environ.get("T64_WRX_ADMITTED_RECEIPT_SHA256"), "supervisor-pinned receipt SHA-256")
+    if actual_receipt_sha != expected_receipt_sha or actual_receipt_sha != supervisor_receipt_sha:
+        raise ValueError("admitted receipt digest does not match the supervisor-pinned hash")
+    try:
+        receipt = json.loads(raw_receipt.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("admitted receipt is not valid UTF-8 JSON") from exc
+    if not isinstance(receipt, dict):
+        raise ValueError("admitted receipt must be a JSON object")
+    if receipt.get("schema") != WRX_ADMITTED_RECEIPT_SCHEMA or receipt.get("schema_version") != 1:
+        raise ValueError("unsupported or unversioned WRX admitted receipt")
+    if receipt.get("decision") != "admitted" or receipt.get("issue_id") != "SCO-266":
+        raise ValueError("receipt is not an admitted SCO-266 launch")
+    if receipt.get("evidence") != "HOST" or receipt.get("label") != "UNCLEAN":
+        raise ValueError("receipt evidence label must be HOST / UNCLEAN")
+    if receipt.get("lease_acquired") is not True:
+        raise ValueError("admitted receipt does not attest an acquired atomic lease")
+
+    timestamp = receipt.get("captured_utc")
+    captured = _parse_utc(timestamp, "captured_utc")
     current = now or datetime.now(timezone.utc)
     age = (current - captured.astimezone(timezone.utc)).total_seconds()
     if age < -60 or age > 300:
         raise ValueError(f"WRX admission is not fresh (age {age:.1f}s; maximum is 300s)")
-    scope = admission.get("scope")
-    gpu_index = scope.get("gpuIndex") if isinstance(scope, dict) else None
-    gpu_uuid = admission.get("gpuUuid")
+    lease_acquired = _parse_utc(receipt.get("lease_acquired_utc"), "lease_acquired_utc")
+    receipt_issued = _parse_utc(receipt.get("receipt_issued_utc"), "receipt_issued_utc")
+    if lease_acquired < captured or receipt_issued < lease_acquired or receipt_issued > current + timedelta(seconds=60):
+        raise ValueError("admitted receipt timestamps are not ordered around the lease acquisition")
+    if (current - receipt_issued).total_seconds() > 300:
+        raise ValueError("admitted receipt was issued outside the 300-second freshness window")
+
+    gpu_index = receipt.get("gpu_index")
+    gpu_uuid = receipt.get("gpu_id")
     if type(gpu_index) is not int or gpu_index < 0:
-        raise ValueError("WRX admission snapshot has no valid scope.gpuIndex")
+        raise ValueError("admitted receipt has no valid gpu_index")
     if not isinstance(gpu_uuid, str) or not gpu_uuid.strip():
-        raise ValueError("WRX admission snapshot has no gpuUuid")
+        raise ValueError("admitted receipt has no physical gpu_id")
     gpu_uuid = gpu_uuid.strip()
+    if not isinstance(receipt.get("lease_id"), str) or not receipt["lease_id"].strip():
+        raise ValueError("admitted receipt has no lease_id")
+    lease_id = receipt["lease_id"].strip()
+    if not lease_id.startswith("SCO-266-"):
+        raise ValueError("admitted receipt lease_id is not scoped to SCO-266")
+    if receipt.get("policy_sha256") != WRX_POLICY_SHA256:
+        raise ValueError("admitted receipt WRX policy hash differs from the reconciled pin")
+    if receipt.get("event_record_exclusion_authority") != WRX_EVENT_EXCLUSION_AUTHORITY:
+        raise ValueError("admitted receipt lacks the current exact-record disposition authority")
+    if receipt.get("event_record_exclusions") != WRX_EVENT_EXCLUSION_IDS:
+        raise ValueError("admitted receipt event exclusions differ from the exact approved list")
+    if receipt.get("other_fatal_event_count") != 0:
+        raise ValueError("admitted receipt reports other fatal driver or hardware events")
+    for field in ("admission_capture_sha256", "supervisor_sha256", "spec_sha256", "lease_row_sha256"):
+        _require_sha256(receipt.get(field), field)
+
+    capture_path_value = receipt.get("admission_capture_path")
+    if not isinstance(capture_path_value, str) or not capture_path_value:
+        raise ValueError("admitted receipt has no read-only admission capture path")
+    capture_path = Path(capture_path_value)
+    if capture_path.is_symlink() or not capture_path.is_file():
+        raise ValueError("admission capture must be a regular, non-symlink file")
+    capture_bytes = capture_path.read_bytes()
+    capture_sha = hashlib.sha256(capture_bytes).hexdigest()
+    if capture_sha != receipt["admission_capture_sha256"].lower():
+        raise ValueError("read-only admission capture hash differs from the admitted receipt")
+    try:
+        capture = json.loads(capture_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("admission capture is not valid UTF-8 JSON") from exc
+    if not isinstance(capture, dict):
+        raise ValueError("admission capture must be a JSON object")
+    scope = capture.get("scope")
+    capture_gpu_index = scope.get("gpuIndex") if isinstance(scope, dict) else None
+    capture_gpu_uuid = (scope.get("gpuUuid") if isinstance(scope, dict) else None) or capture.get("gpuUuid")
+    if capture.get("capturedAtUtc") != timestamp:
+        raise ValueError("admitted receipt timestamp differs from its read-only capture")
+    if capture_gpu_index != gpu_index or str(capture_gpu_uuid).casefold() != gpu_uuid.casefold():
+        raise ValueError("admitted receipt GPU scope differs from the read-only capture")
+    if capture.get("policySha256") != WRX_POLICY_SHA256:
+        raise ValueError("read-only admission capture has a different WRX policy hash")
+    if capture.get("eventRecordExclusions") != WRX_EVENT_EXCLUSION_IDS:
+        raise ValueError("read-only admission capture does not carry the exact event exclusion list")
+    capture_events = capture.get("events")
+    if (not isinstance(capture_events, dict) or capture_events.get("querySucceeded") is not True
+            or capture_events.get("otherCount") != 0):
+        raise ValueError("read-only admission capture does not prove a successful zero-other-event query")
+
+    expected_supervisor = _require_sha256(
+        os.environ.get("T64_WRX_EXPECTED_SUPERVISOR_SHA256"), "expected supervisor SHA-256")
+    expected_spec = _require_sha256(
+        os.environ.get("T64_WRX_EXPECTED_SPEC_SHA256"), "expected sequence spec SHA-256")
+    if receipt["supervisor_sha256"].lower() != expected_supervisor:
+        raise ValueError("admitted receipt supervisor hash differs from the pinned launch supervisor")
+    if receipt["spec_sha256"].lower() != expected_spec:
+        raise ValueError("admitted receipt sequence spec hash differs from the pinned launch spec")
 
     # Pin the process to one admitted physical card by UUID. In this mode the
     # launcher's logical cuda:0 is unambiguous and cannot silently select the
@@ -324,18 +425,32 @@ def verify_cuda_gate(admission_path: Path | None, admission_sha: str | None,
     if visible_uuid.casefold() != gpu_uuid.casefold():
         raise ValueError("CUDA_VISIBLE_DEVICES must contain only the admitted gpuUuid")
 
-    if not lease.get("lease_id"):
-        raise ValueError("atomic lease receipt lacks lease_id")
-    lease_gpu_uuid = lease.get("gpuUuid") or lease.get("gpu_uuid") or lease.get("gpu_id")
-    if not isinstance(lease_gpu_uuid, str) or not lease_gpu_uuid.strip():
-        raise ValueError("atomic lease receipt lacks a GPU UUID")
-    if lease_gpu_uuid.strip().casefold() != gpu_uuid.casefold():
-        raise ValueError("admission and lease GPU UUIDs differ")
-    lease_index = lease.get("gpuIndex", lease.get("gpu_index"))
-    if lease_index is not None and (type(lease_index) is not int or lease_index != gpu_index):
-        raise ValueError("admission and lease GPU indices differ")
-    return {"admission_sha256": admission_sha.lower(), "lease_sha256": lease_sha.lower(),
-            "admission_utc": timestamp, "lease_id": lease["lease_id"],
+    canonical_lease_path = os.environ.get("T64_WRX_CANONICAL_LEASE_PATH", "")
+    if not canonical_lease_path:
+        raise ValueError("launch supervisor did not provide the canonical lease path")
+    lease_path = Path(canonical_lease_path)
+    lease_bytes = lease_path.read_bytes()
+    lease_text = lease_bytes.decode("utf-8-sig")
+    lease_rows = [line for line in lease_text.splitlines()
+                  if line.split("\t", 1)[0] == str(gpu_index)]
+    if len(lease_rows) != 1:
+        raise ValueError("canonical lease has a missing or duplicate row for the admitted GPU")
+    lease_fields = lease_rows[0].split("\t")
+    if len(lease_fields) < 4 or lease_fields[1] != lease_id:
+        raise ValueError("current canonical lease no longer belongs to the admitted SCO-266 run")
+    if _parse_utc(lease_fields[3], "canonical lease acquisition timestamp") != lease_acquired:
+        raise ValueError("canonical lease acquisition timestamp differs from the admitted receipt")
+    current_lease_row_sha = hashlib.sha256(lease_rows[0].encode("utf-8")).hexdigest()
+    if current_lease_row_sha != receipt["lease_row_sha256"].lower():
+        raise ValueError("current canonical lease row hash differs from the admitted receipt")
+
+    parent_pid = os.environ.get("T64_WRX_SUPERVISOR_PID", "")
+    if not parent_pid.isdigit() or int(parent_pid) != os.getppid():
+        raise ValueError("model process is not a direct child of the admitted launch supervisor")
+    return {"admitted_receipt_sha256": actual_receipt_sha,
+            "admission_capture_sha256": receipt["admission_capture_sha256"].lower(),
+            "supervisor_sha256": expected_supervisor, "spec_sha256": expected_spec,
+            "admission_utc": timestamp, "lease_id": lease_id,
             "gpu_index": gpu_index, "gpu_uuid": gpu_uuid, "device": device}
 
 
@@ -371,8 +486,8 @@ def copied_next_token_logits(logits: Any, ids: Sequence[int]) -> Any:
 
 
 def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
-    gate = verify_cuda_gate(args.admission, args.admission_sha256,
-                            args.lease, args.lease_sha256, args.device)
+    gate = verify_cuda_gate(args.admitted_receipt, args.admitted_receipt_sha256,
+                            args.device)
     if args.source_model_dir is None:
         raise ValueError("--source-model-dir is required for a real model transplant")
     plan = validate_package(args.package_root, args.source_model_dir)
@@ -385,8 +500,8 @@ def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
 
     # Weight hashing can take time; re-check admission and lease immediately
     # before the first CUDA model load so a once-fresh snapshot cannot go stale.
-    gate = verify_cuda_gate(args.admission, args.admission_sha256,
-                            args.lease, args.lease_sha256, args.device)
+    gate = verify_cuda_gate(args.admitted_receipt, args.admitted_receipt_sha256,
+                            args.device)
 
     import torch
     device = torch.device(args.device)
@@ -394,8 +509,8 @@ def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("launch must expose exactly the admitted GPU UUID via CUDA_VISIBLE_DEVICES")
     # Recheck freshness and lease after CUDA initialization, immediately before
     # loading the first model weights.
-    gate = verify_cuda_gate(args.admission, args.admission_sha256,
-                            args.lease, args.lease_sha256, args.device)
+    gate = verify_cuda_gate(args.admitted_receipt, args.admitted_receipt_sha256,
+                            args.device)
     from transformers import AutoModelForCausalLM
     model = AutoModelForCausalLM.from_pretrained(
         str(args.source_model_dir), local_files_only=True, torch_dtype=torch.bfloat16,
@@ -486,10 +601,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--device", default="cuda:0",
                         help="use cuda:0 with CUDA_VISIBLE_DEVICES pinned to the admitted gpuUuid")
-    parser.add_argument("--admission", type=Path)
-    parser.add_argument("--admission-sha256")
-    parser.add_argument("--lease", type=Path)
-    parser.add_argument("--lease-sha256")
+    parser.add_argument("--admitted-receipt", type=Path,
+                        help="versioned launch receipt written atomically after admission and lease acquisition")
+    parser.add_argument("--admitted-receipt-sha256",
+                        help="receipt SHA-256 pinned by the trusted launch supervisor")
     parser.add_argument("--forward-tolerance", type=float, default=2e-2)
     args = parser.parse_args(argv)
     try:
