@@ -111,8 +111,10 @@ def package(base: Path, weights: Path, output: Path) -> None:
 def build(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     log = output / 'build.log'
+    # A relative obj path avoids libdragon binary-symbol mismatches when the
+    # immutable parent version directory contains hyphens. Do not patch SDK.
     command = ['make', '-C', str(output), '-f', str(HERE / 'Makefile.decoded_reuse'),
-               f'BUILD_DIR={output / "obj"}', 'all']
+               'BUILD_DIR=obj', 'all']
     result = subprocess.run(command, cwd=output, text=True, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, check=False)
     log.write_text(result.stdout, encoding='utf-8')
