@@ -1,5 +1,5 @@
 ---
-intent: Make a genuinely useful, coherent, extremely small language model whose inference runs on a physical Nintendo 64 at 1.0 tokens per second or better of real generated text, using every available hardware resource of the machine.
+intent: Make a convention demo that impresses visitors with coherent, accurate, entertaining, borderline-intelligent text genuinely generated on a physical Nintendo 64 at 1.0 tokens per second or better, using its hardware productively and a deliberately bounded knowledge domain if helpful.
 ---
 
 # Tensor64
@@ -8,7 +8,11 @@ intent: Make a genuinely useful, coherent, extremely small language model whose 
 
 Owner, ledger item 69 (verbatim): "We are trying to create a coherent language model at 1 token per second or better that uses all of the machine resources available. There may be other goals in the future, such as Neural Composer, etc., but this is okay for now."
 
-Reading of that objective, from the repository's own statements:
+**Current owner focus, 2026-10-29 late evening:** a convention demonstration that makes people impressed by real N64-generated coherent, accurate, entertaining text with a fun, public-safe Ultra persona. A practical assistant use case is not required; a narrower knowledge span is acceptable. Personal-memory features and variable-thinking controls are deferred. This reopens persona as part of a balanced education, superseding older persona deferral, but does not make style more important than coherence or truth. Engram remains learned n-gram lookup, not user-session memory. Already-qualified pretrained checkpoints and current physical/GPU work are preserved.
+
+**Current training execution:** Tensor64 Training owns SCO-278 topic-focused teacher-logit recording under existing SCO-139, using otherwise-spare admitted 4090 capacity and the qualified published exact-Base 8B teacher. SCO-279 compares staged versus blended language/factual/dialogue/persona education on matched data and budgets. The initial sampling ratios are experiments, not owner-imposed optimality claims. The design is `/Volumes/NVM/Paperclip/ops/convention-curriculum/education_design_v1.md`; source-linked issue document is `/SCO/issues/SCO-278#document-convention-education-v1`. Reuse native queue/lease mechanisms and existing owners, do not create extra scheduling or review ceremony. No new cloud or paid inference is authorized.
+
+Reading of the standing hardware objective, from the repository's own statements:
 
 - The Nintendo 64 (Expansion Pak, SummerCart64) itself generates the text. No host or cartridge-side accelerator may do so secretly (docs/PROJECT_BRIEF.md "Mission").
 - "All of the machine resources" means CPU (VR4300), RSP vector unit, PI cartridge bus, cartridge SDRAM and SD storage, RDRAM and caches, run as one pipelined schedule with the PI bus kept saturated (docs/USER_REQUIREMENTS.md section 1, the 2026-10-10 mandate).
