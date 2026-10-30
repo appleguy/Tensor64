@@ -111,7 +111,7 @@
     "scripts/sc64_lock.py": "40415fadd5e9e429334cf9cfc4afed4af1bbc5ee58727ca9be7e910c9af442fa",
     "scripts/sc64_aux_control.py": "498613c45a8e243c1c46bcb1047a54e4ce6ca4f318bcd9a255d13362d0536026",
     "scripts/check_upstream_main_only.sh": "6e45d94ce0ecd762cac14413b9d97b62ea8410090dfd9ae95d65dda7fb980f64",
-    "benchmarks/n64/q6_integrated_probe/build_decoded_reuse.py": "081492e80b1305670514ade272955b23371b1cbae34a91375fca2ba7bc46504b",
+    "benchmarks/n64/q6_integrated_probe/build_decoded_reuse.py": "8949b4764c0461e3f1ca5599b32655e37a2f5ae259311087de5ad3911b565136",
     "benchmarks/n64/q6_integrated_probe/dry_run.py": "201ec50245aa95fdf6700d0a78dd6b09e05ce3c2249a4a5d341869113c8eda7a",
     "benchmarks/n64/q6_integrated_probe/verify_capture.py": "a92c8b5479d164295e77813b01465fccb2a5f38490b4e61ca411a86083d79ac2",
     "benchmarks/n64/q6_integrated_probe/verify_decoded_reuse_capture.py": "6cd1e57ae6757c1b047835ed826b0af38a187303493b2efd7a29101ffb13845a",
