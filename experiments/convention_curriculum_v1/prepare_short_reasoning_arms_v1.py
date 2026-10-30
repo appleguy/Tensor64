@@ -4,7 +4,7 @@
 This is a TRAIN-role *experimental fixture*, not an approved student corpus.
 Never imports model weights, starts a trainer, accesses evaluation lockboxes or
 modifies the curated source registry. Source reviewers and native serializers
-retain final promotion authority. Rationale text is hand-authored and remains
+retain final promotion authority. Rationale text is assistant-drafted and remains
 visible in scratchpad arms; no hidden teacher chain of thought is used.
 """
 from __future__ import annotations
@@ -259,7 +259,7 @@ def main():
         "existing_reviewed_candidates": digest(args.reviewed.read_bytes()),
         "source_registry": digest(args.sources.read_bytes()),
     }
-    report["rationales_type"] = "hand-authored source-summary annotations, not teacher hidden traces"
+    report["rationales_type"] = "assistant-drafted source-summary annotations, not teacher hidden traces"
     write(outputs,report,args.out)
     print(json.dumps({"output":str(args.out),"paired_complete":report["paired_complete"],
         "counts":report["per_arm_counts"],"errors":report["errors"],

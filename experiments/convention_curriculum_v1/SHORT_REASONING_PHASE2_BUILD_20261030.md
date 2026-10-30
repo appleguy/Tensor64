@@ -4,16 +4,16 @@
 
 ## Shipped in this phase
 
-- `prepare_short_reasoning_arms_v1.py`: independently authored, source-bound *visible* rationale labels for eight existing Training-lane source-summary-content-pass cases, compared with the exact same final answers in a direct arm. Four arms: `direct`, `reason_8`, `reason_16`, `reason_30`. Rationale budgets cover the actual encoded `Reason: ...\n` prefix; full output latency additionally counts `Answer:` formatting.
+- `prepare_short_reasoning_arms_v1.py`: assistant-drafted, source-bound *visible* rationale labels for eight existing Training-lane source-summary-content-pass cases, compared with the exact same final answers in a direct arm. Four arms: `direct`, `reason_8`, `reason_16`, `reason_30`. Rationale budgets cover the actual encoded `Reason: ...\n` prefix; full output latency additionally counts `Answer:` formatting.
 - Uses **the exact selected Lightning Global-mass 16K student tokenizer**, SHA-256 `b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98`. No alternate tokenizer is accepted.
 - `verify_short_reasoning_arms_v1.py`: independently recomputes file SHA-256, candidate seals, per-arm question/previous-turn equivalence, final answer bytes/hashes, each rationale token budget, total output-token cap and evidence-role isolation.
 - `test_prepare_short_reasoning_arms_v1.py`: CPU-only positive and negative fixtures for tokenizer, roles, source identity, output tampering, idempotent writes and short-rationale budget.
 
 **Actual private dataset (verified, not training-promoted):**
 
-`/Volumes/NVM/Tensor64-Private/working/training_panel/ultra_short_reasoning_20261030_v5/`
+`/Volumes/NVM/Tensor64-Private/working/training_panel/ultra_short_reasoning_20261030_v6/`
 
-Contains four JSONL arm files, `PREPARE_RECEIPT.json` and `VERIFY_RECEIPT.json`. Eight paired source-family examples yield **32 records**. No source or evaluation role was reassigned. The original model-generated answers are preserved byte-for-byte across arms. The small rationale strings are human-authored in the source code and are **not** stripped large-model hidden reasoning. They are proposed annotations pending factual/curriculum review. No student weights, service, GPU lease, scorer caches or locked evaluation data changed.
+Contains four JSONL arm files, `PREPARE_RECEIPT.json` and `VERIFY_RECEIPT.json`. Eight paired source-family examples yield **32 records**. No source or evaluation role was reassigned. The original model-generated answers are preserved byte-for-byte across arms. The small rationale strings were drafted by this assistant in source code and are **not** stripped large-model hidden reasoning. They are proposed annotations pending factual/curriculum review. No student weights, service, GPU lease, scorer caches or locked evaluation data changed.
 
 **Important acceptance distinction:** `paired_complete=true` and `verify.passed=true` certify only fixture structure, identity, token counts and answer equality. `eligible_for_training=false`. The eight source-summary-reviewed originals and new rationale annotations are not independently fact-checked, globally decontaminated or serialized through the actual student native EOS/assistant masks.
 
@@ -71,7 +71,7 @@ The additional `compile_short_reasoning_reference_v1.py` verifies the paired fix
 It uses 16,384 tokenizer IDs, EOS=0 and PAD=1 for the exact pinned tokenizer and enforces <=256 total serialized tokens per record. Prefix role labels are tokenized separately; the binary output is explicitly a **reference serializer**, not a validated current student's actual runtime ABI. The existing 8K `build_document_disjoint_corpus_v2.py` cannot be treated as 16K-ready, and its recorded legacy sampler limitation (assistant masks may be ignored) remains.
 
 Private verified compilation:
-`/Volumes/NVM/Tensor64-Private/working/training_panel/ultra_short_reasoning_20261030_reference_tokens_v3/`
+`/Volumes/NVM/Tensor64-Private/working/training_panel/ultra_short_reasoning_20261030_reference_tokens_v4/`
 
 | Arm | Records | Reference tokens | Supervised assistant/EOS tokens | Unsupervised prompt tokens |
 | --- | ---: | ---: | ---: | ---: |
