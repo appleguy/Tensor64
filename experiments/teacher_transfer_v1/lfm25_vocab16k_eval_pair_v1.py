@@ -282,7 +282,7 @@ def score_model_pair(model: Any, tokenizer: Any, docs: list[dict[str, Any]],
 
     # Keep only normalized Stage A text in memory; no item text is written to output.
     sequences: list[dict[str, Any]] = []
-    per_doc = [{"item_key_sha256": row["item_key_sha256"], "bytes": row["utf8_bytes"],
+    per_doc = [{"item_key_sha256": row["item_key_sha256"], "bytes": row["bytes"],
                 "step0_nll_nats": 0.0, "healed_nll_nats": 0.0,
                 "step0_eos_nll_nats": None, "healed_eos_nll_nats": None}
                for row in docs]

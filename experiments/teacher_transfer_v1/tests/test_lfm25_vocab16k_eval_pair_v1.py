@@ -120,7 +120,7 @@ class EvalPairTests(unittest.TestCase):
         overlay[0, 0] = 2.0
         result = scoring.score_model_pair(
             model, TinyTokenizer(),
-            [{"item_key_sha256": "a" * 64, "text": "ab", "utf8_bytes": 2, "bytes": 2}],
+            [{"item_key_sha256": "a" * 64, "text": "ab", "bytes": 2}],
             overlay, window_bytes=8, batch_size=1,
         )
         self.assertEqual(result["scored_tokens"], 2)
