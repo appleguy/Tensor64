@@ -2,6 +2,8 @@
 
 ## Start here
 
+Open **QUICKSTART.md** for the production-ready Nintendo/Moon/Ultra/conversation prompts, eight curated starter packets, and the tested questions-first → answers handoff. The original fixture prompts below remain useful tests. **PROJECT_MISSION_SLICES.md** maps the current SCO-309/SCO-302 structure. **DISTILLATION_AND_ENGRAM.md** separates teacher roles and a testable memory-focused training proposal.
+
 **Paste `READY_SYLLABUS_PROMPT.txt` into your strongest available local instruction
 model** to expand the 40 seed cards into a concrete education plan. That output
 is a plan, not accepted factual training material.
@@ -213,3 +215,5 @@ or all public-safety risks. It makes those limitations explicit. Review policies
 are dataset-quality controls, not extra GPU or owner-approval gates. There is no
 model training, inference, network access, credential access, SC64 action or paid
 service in the code.
+
+The additional `prompts/10_engram_fact_views.md` is a fact-view PLANNER sidecar. Its suggestions require the ordinary QA/critic/export checks; it cannot route storage or approve labels.

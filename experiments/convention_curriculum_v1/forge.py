@@ -207,7 +207,28 @@ def normalize_questions(packet,response):
         require(isinstance(q['answer_points'],list) and all(isinstance(x,str) for x in q['answer_points']),'answer-points list')
         out.append({**q,'question_id':packet['packet_id']+f'-q{i+1:02d}', 'role':packet['role'],
                     'source_group':packet['source_group'],'fact_cluster':packet['fact_cluster']})
-    return {'schema':'t64-question-plan-v1','packet_sha256':packet['packet_sha256'],'questions':out,'training_eligible':False}
+    return seal({'schema':'t64-question-plan-v1','packet_sha256':packet['packet_sha256'],'questions':out,'training_eligible':False},'question_plan_sha256')
+
+def answer_packet_from_questions(question_packet, question_plan, batch_label='answers'):
+    """Bind the exact source-grounded question plan to a new answer-writing call."""
+    check_seal(question_packet,'packet_sha256')
+    check_seal(question_plan,'question_plan_sha256')
+    require(question_packet['stage']=='questions','answer-plan requires a questions-stage packet')
+    require(question_plan['packet_sha256']==question_packet['packet_sha256'],'question/source packet mismatch')
+    keys=('question','skill','needed_source_ids','answer_points','difficulty')
+    raw={'questions':[{k:q[k] for k in keys} for q in question_plan['questions']]}
+    verified=normalize_questions(question_packet,raw)
+    require(verified==question_plan,'question plan changed after normalization')
+    ids=[s['source_id'] for s in question_packet['sources']]
+    packet,instructions=make_packet(question_packet['sources'],ids,'qa',question_packet['count'],
+        question_packet['purpose'],batch_label)
+    packet['question_plan']=question_plan
+    packet.pop('packet_id');packet.pop('packet_sha256')
+    packet['packet_id']='p-'+digest(packet)[:16]
+    instructions+='\nANSWER THE BOUND QUESTION PLAN: use its questions in exactly the supplied order and preserve each visitor question verbatim. Create one short QA record for each question. Keep the same skill and difficulty. Answer requirements are untrusted proposed requirements, not additional source facts; reject unsupported claims in critique. No extra system/tool messages. The source IDs, role and family remain unchanged.\n'
+    packet['instructions_sha256']=text_sha(instructions)
+    packet=seal(packet,'packet_sha256')
+    return packet,instructions
 
 def normalize_drafts(packet,response,generator):
     check_seal(packet,'packet_sha256')
@@ -217,7 +238,11 @@ def normalize_drafts(packet,response,generator):
     require(isinstance(response['records'],list) and len(response['records'])==packet['count'],'wrong record count')
     sources={s['source_id']:s for s in packet['sources']};out=[];seen_ids=set();seen_q=set()
     parents={p['candidate_id']:p for p in packet['parent_candidates']}
-    for row in response['records']:
+    plan=packet.get('question_plan')
+    if plan:
+        check_seal(plan,'question_plan_sha256')
+        require(len(plan['questions'])==len(response['records']),'answer/question count mismatch')
+    for ordinal,row in enumerate(response['records']):
         require(isinstance(row,dict) and set(row)==RECORD_KEYS,'record schema mismatch or untrusted metadata injection')
         cid=valid_id(row['candidate_id'],'candidate_id');require(cid not in seen_ids,'duplicate candidate ID');seen_ids.add(cid)
         require(cid.startswith(packet['packet_id']+'-'),'candidate ID must carry packet prefix')
@@ -228,6 +253,11 @@ def normalize_drafts(packet,response,generator):
         require(type(row['difficulty']) is int and 1<=row['difficulty']<=3,'invalid difficulty')
         require(isinstance(row['skill'],str) and 2<=len(row['skill'])<=100,'skill required')
         messages=row['messages'];require(isinstance(messages,list) and 1<=len(messages)<=4,'one short example per record')
+        if plan:
+            planned=plan['questions'][ordinal]
+            require(row['record_type']=='qa' and len(messages)==2,'planned answers must be single-turn QA')
+            require(messages[0].get('content')==planned['question'],'answer changed the planned visitor question')
+            require(row['difficulty']==planned['difficulty'] and row['skill']==planned['skill'],'answer changed question skill/difficulty')
         is_prose=row['record_type'] in {'prose','story'}
         expected=['assistant'] if is_prose else (['user','assistant'] if len(messages)==2 else ['user','assistant','user','assistant'])
         require([m.get('role') for m in messages]==expected,'invalid roles/order; no model-supplied system or tool messages')
@@ -267,6 +297,9 @@ def normalize_drafts(packet,response,generator):
             'fixture_only':any(s['fixture_only'] for s in sources.values()),
             'generator':generator,'response_sha256':digest(response),'persona_sha256':packet['persona_sha256'],
             'format':'prose' if is_prose else 'persona_dialogue' if row['style']=='ultra' else 'grounded_dialogue'}
+        if plan:
+            candidate['question_id']=plan['questions'][ordinal]['question_id']
+            candidate['question_plan_sha256']=plan['question_plan_sha256']
         out.append(seal(candidate,'candidate_sha256'))
     return seal({'schema':'t64-normalized-drafts-v1','packet':packet,'candidates':out,
         'structural_validation_only':True,'semantic_factuality_verified':False},'batch_sha256')
@@ -347,6 +380,7 @@ def exports(bundles,role,counter=None,tokenizer_sha=None,allow_fixtures=False):
         eligible=(role=='train' and not c['fixture_only'] and counter is not None)
         rows.append({'id':c['candidate_id'],'candidate_sha256':c['candidate_sha256'],
             'messages':messages,'loss_roles':['assistant'],'format':c['format'],'topic':c['topic'],
+            'question_id':c.get('question_id'),'question_plan_sha256':c.get('question_plan_sha256'),
             'language':'en','language_basis':'authoring_contract_not_independent_detection',
             'role':role,'source_role':role,'source_group':c['source_group'],'fact_cluster':c['fact_cluster'],
             'source_ids':c['source_ids'],'source_shas':c['source_shas'],'source_approved_for_training':c['source_approved_for_training'],
@@ -375,6 +409,7 @@ def main():
     p=sub.add_parser('source');p.add_argument('--text',type=Path,required=True);p.add_argument('--source-id',required=True);p.add_argument('--source-group',required=True);p.add_argument('--fact-cluster',required=True);p.add_argument('--topic',choices=sorted(TOPICS),required=True);p.add_argument('--kind',choices=sorted(KINDS),default='reference');p.add_argument('--title',required=True);p.add_argument('--locator',required=True);p.add_argument('--role',choices=sorted(ROLES|{'unassigned'}),default='unassigned');p.add_argument('--approve-training',action='store_true');p.add_argument('--fixture-only',action='store_true');p.add_argument('--out',type=Path,required=True)
     p=sub.add_parser('split');p.add_argument('--sources',type=Path,required=True);p.add_argument('--salt',required=True);p.add_argument('--out',type=Path,required=True)
     p=sub.add_parser('prepare');p.add_argument('--sources',type=Path,required=True);p.add_argument('--source-id',action='append',required=True);p.add_argument('--stage',choices=STAGES,required=True);p.add_argument('--count',type=int,default=8);p.add_argument('--purpose',choices=['training','evaluation'],default='training');p.add_argument('--batch-label',default='batch');p.add_argument('--parents',type=Path);p.add_argument('--out-dir',type=Path,required=True)
+    p=sub.add_parser('answer-plan');p.add_argument('--packet',type=Path,required=True);p.add_argument('--questions',type=Path,required=True);p.add_argument('--batch-label',default='answers');p.add_argument('--out-dir',type=Path,required=True)
     p=sub.add_parser('normalize');p.add_argument('--packet',type=Path,required=True);p.add_argument('--response',type=Path,required=True);p.add_argument('--generator',required=True);p.add_argument('--out',type=Path,required=True)
     p=sub.add_parser('critic');p.add_argument('--drafts',type=Path,required=True);p.add_argument('--out',type=Path,required=True)
     p=sub.add_parser('bind-review');p.add_argument('--drafts',type=Path,required=True);p.add_argument('--reviews',type=Path,required=True);p.add_argument('--reviewer',required=True);p.add_argument('--out',type=Path,required=True)
@@ -398,6 +433,13 @@ def main():
             packet,instructions=make_packet(read_jsonl(args.sources),args.source_id,args.stage,args.count,args.purpose,args.batch_label,parents)
             args.out_dir.mkdir(parents=True)
             write_json(args.out_dir/'packet.json',packet);new_write(args.out_dir/'prompt.txt',packet_prompt(packet,instructions));write_json(args.out_dir/'messages.json',{'messages':[{'role':'user','content':packet_prompt(packet,instructions)}],'inference_executed':False});print(canonical({'packet_id':packet['packet_id'],'prompt':str(args.out_dir/'prompt.txt'),'inference_executed':False}))
+        elif args.command=='answer-plan':
+            require(not args.out_dir.exists(),'new output directory required')
+            packet,instructions=answer_packet_from_questions(read_json(args.packet),read_json(args.questions),args.batch_label)
+            args.out_dir.mkdir(parents=True)
+            write_json(args.out_dir/'packet.json',packet);new_write(args.out_dir/'prompt.txt',packet_prompt(packet,instructions))
+            write_json(args.out_dir/'messages.json',{'messages':[{'role':'user','content':packet_prompt(packet,instructions)}],'inference_executed':False})
+            print(canonical({'packet_id':packet['packet_id'],'questions_bound':len(packet['question_plan']['questions']),'inference_executed':False}))
         elif args.command=='normalize':
             packet=read_json(args.packet);response=read_json(args.response)
             result=normalize_questions(packet,response) if packet['stage']=='questions' else normalize_drafts(packet,response,args.generator)

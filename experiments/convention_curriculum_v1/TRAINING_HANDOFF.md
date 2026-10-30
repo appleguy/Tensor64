@@ -1,7 +1,9 @@
 # Integration with existing Tensor64 Training work
 
-Owner lane: SCO-278, curriculum/teacher production under SCO-139. Training
-comparison: SCO-279 under SCO-127. No new issue, agent, daemon or scheduler.
+Current owner lane: SCO-309, curriculum/teacher production (successor of SCO-278).
+Matched comparison: SCO-302 (successor of SCO-279). Project and Mission mapping
+is PROJECT_MISSION_SLICES.md. Previous source issues and reports remain evidence,
+not a second queue. No new issue, agent, daemon or scheduler.
 
 ## Authoring model versus scoring teacher
 
@@ -81,3 +83,7 @@ source-family holdout evaluation remain useful; no blanket per-row Board gate.
 A model-authored syllabus is only a PLAN. Never automatically source-approve its
 URLs, factual assertions, answer points or split labels. `source` / `split`
 operate on the operator's actual curated source registry, not model authority.
+
+## Teacher and Engram design extension
+
+See DISTILLATION_AND_ENGRAM.md for the Base/instruction-adapted teacher distinction, exact16K alignment conditions, same-training-corpus protocol, and a bounded memory-focused challenger. prompts/10_engram_fact_views.md proposes fact views/anchor metadata; it does not choose memory rows or alter trainer freezes. A native CPU-only canary confirms that freezing the zero-initialized value projection prevents initial table learning; train the full branch for that initial focused phase. No real teacher/student optimization was launched by that canary.
