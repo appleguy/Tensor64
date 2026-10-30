@@ -1,0 +1,14 @@
+{
+  "source_id": "YOUR-unique-source-id",
+  "source_group": "YOUR-original-work-family",
+  "fact_cluster": "YOUR-shared-concept-family",
+  "role": "unassigned",
+  "topic": "retro_games_hardware",
+  "kind": "reference",
+  "title": "REPLACE with the actual source title",
+  "locator": "REPLACE with source path/URL and page/section/version, not an invented citation",
+  "text": "REPLACE with a bounded passage you are authorized to use. Keep facts and qualifications intact.",
+  "source_sha256": "COMPUTE SHA256 OF UTF8 TEXT EXACTLY",
+  "approved_for_training": false,
+  "fixture_only": false
+}
