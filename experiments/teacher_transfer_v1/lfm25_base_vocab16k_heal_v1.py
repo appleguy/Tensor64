@@ -336,6 +336,15 @@ def _hash_outputs(root: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
+def copied_next_token_logits(logits: Any, ids: Sequence[int]) -> Any:
+    """Gather next-token logit columns from a batch-one causal forward."""
+    import torch
+    if len(ids) < 2 or logits.ndim != 3 or tuple(logits.shape[:2]) != (1, len(ids)):
+        raise ValueError("logit/ID sequence shapes differ or no next-token positions")
+    indices = torch.as_tensor(ids[1:], dtype=torch.long, device=logits.device).view(1, len(ids)-1, 1)
+    return logits[:, :-1, :].gather(2, indices).squeeze(-1)
+
+
 def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
     gate = verify_cuda_gate(args.admission, args.admission_sha256,
                             args.lease, args.lease_sha256, args.device)
@@ -381,8 +390,7 @@ def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
     source_input = torch.tensor([source_ids], dtype=torch.long, device=device)
     with torch.inference_mode():
         source_logits = model(input_ids=source_input, use_cache=False).logits.float()
-        source_cols = torch.tensor(source_ids, dtype=torch.long, device=source_logits.device)
-        baseline = source_logits[:, :-1, :].gather(2, source_cols[1:].view(1, 1, -1).expand(1, len(source_ids) - 1, 1)).squeeze(-1)
+        baseline = copied_next_token_logits(source_logits, source_ids)
 
     source_weight = model.get_input_embeddings().weight
     target_weight = initialize_rows(source_weight, plan["row_map_rows"])
@@ -398,8 +406,7 @@ def run_transplant(args: argparse.Namespace) -> dict[str, Any]:
     target_input = torch.tensor([target_ids], dtype=torch.long, device=device)
     with torch.inference_mode():
         resized_logits = model(input_ids=target_input, use_cache=False).logits.float()
-    target_cols = torch.tensor(target_ids, dtype=torch.long, device=resized_logits.device)
-    copied = resized_logits[:, :-1, :].gather(2, target_cols[1:].view(1, 1, -1).expand(1, len(target_ids) - 1, 1)).squeeze(-1)
+    copied = copied_next_token_logits(resized_logits, target_ids)
     max_abs = float((baseline - copied).abs().max().item()) if copied.numel() else 0.0
     mean_abs = float((baseline - copied).abs().mean().item()) if copied.numel() else 0.0
     if max_abs > args.forward_tolerance:

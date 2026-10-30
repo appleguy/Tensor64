@@ -158,6 +158,19 @@ class Lfm25BaseVocab16kHealTests(unittest.TestCase):
                                                       "eos_token_id": 0}, fake_embedding_factory)
 
 
+  def test_copied_next_logits_real_torch_cpu(self):
+    try:
+        import torch
+    except ImportError:
+        self.skipTest("torch CPU fixture runs on WRX native Windows")
+    logits = torch.arange(32, dtype=torch.float32).reshape(1, 4, 8)
+    out = heal.copied_next_token_logits(logits, [0, 2, 3, 1])
+    self.assertEqual(tuple(out.shape), (1, 3))
+    self.assertEqual(out.tolist(), [[2.0, 11.0, 17.0]])
+    with self.assertRaisesRegex(ValueError, "logit/ID sequence shapes"):
+        heal.copied_next_token_logits(logits, [0, 1])
+
+
   def test_cuda_launch_without_admission_or_lease_is_rejected(self):
     with self.assertRaisesRegex(ValueError, "requires admission snapshot"):
         heal.verify_cuda_gate(None, None, None, None, "cuda:0")
