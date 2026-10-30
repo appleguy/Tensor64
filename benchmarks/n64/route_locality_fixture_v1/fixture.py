@@ -96,8 +96,9 @@ def validate(manifest, get_payload=payload, check_oracle=True):
     expected = Counter({key: 1 for key in seen})
     if any(Counter(map(tuple, trace)) != expected for trace in traces.values()):
         raise ValueError('wrong route or work count')
-    if traces['clustered'] == traces['divergent']:
-        raise ValueError('identical traces')
+    if (traces['clustered'] != [[r, t] for r in range(EXPERTS) for t in range(TILES_PER_EXPERT)] or
+            traces['divergent'] != [[r, t] for t in range(TILES_PER_EXPERT) for r in range(EXPERTS)]):
+        raise ValueError('trace order mismatch')
     return True
 
 

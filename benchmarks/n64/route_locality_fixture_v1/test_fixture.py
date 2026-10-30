@@ -59,6 +59,13 @@ int main(void) {
         with self.assertRaisesRegex(ValueError, 'input mismatch'):
             fixture.validate(self.manifest, corrupt, check_oracle=False)
 
+    def test_reject_permutation_with_same_work(self):
+        m = copy.deepcopy(self.manifest)
+        trace = m['traces']['divergent']
+        trace[0], trace[1] = trace[1], trace[0]
+        with self.assertRaisesRegex(ValueError, 'trace order mismatch'):
+            fixture.validate(m, check_oracle=False)
+
     def test_reject_output_mutation(self):
         m = copy.deepcopy(self.manifest)
         m['tiles'][0]['output_sha256'] = '0' * 64
