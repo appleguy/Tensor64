@@ -58,3 +58,9 @@ Expected private evidence files include `usb_raw.bin` (UUID-bound raw bytes), `u
 ## Offline summary
 
 The summary reports the pooled candidate change and restore change in Count ticks per uncached load, the two address-specific penalties, the preregistered band, and all seven repetition values. A pass means only that the registered case/control and register checks completed. Do not label the result clean or turn it into a speed claim.
+
+## Owner-reset PHYS follow-up (v3; October 29, 2026)
+
+After a successful new known-good Pak slow-control ROM, the SCO-248 row-pair ROM booted but stopped at `stock_phase_start_state_mismatch` before the first timing sample. Original raw capture and strict failure remain immutable under `/Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/runs/owner-reset-rowpair-20261029`. At the failed stock-start check, `RI_REFRESH` changed from `007e3634` to `007f3634` (bit 16 only); all four per-chip REF_ROW cursor values changed (already permitted by v2). Device IDs, all other RI/PI static fields, RAS stock readbacks, nonmoving RDRAM fields, canaries and normal park-ROM teardown passed. No candidate RAS write or timing samples happened.
+
+The prior SCO-188 strict PHYS state-mask experiment already established that **only RI_REFRESH bit 16** is dynamic. V3 therefore masks this one bit in guest and host RI_REFRESH comparisons, continuing to print the complete raw register word and rejecting changes in any other RI_REFRESH bit. The original 12 cases, seven repetitions, stock/candidate/restored phases, strict RAS equality, data CRCs, restore requirements and hypothesis bands are UNCHANGED. `preregistration.json` carries the new explicit mask rule; rebuild with a fresh identity and source-pinned receipt before another physical boot. Do not replay the failed ROM under a revised verifier or relabel its zero-sample failure as a timing result.

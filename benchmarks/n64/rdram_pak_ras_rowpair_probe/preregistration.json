@@ -22,11 +22,29 @@
       "path": "benchmarks/n64/rdram_ras_probe/main.c and timing_ladder.c",
       "timing_ladder_source_commit": "106537e505d9cdc2d60ec4ae95d20b7cee1b60a5",
       "repaired_rung_rom_sha256": "68c806071e34d6df6042a338b7a69735d04cf825aa5469e34fb613d531915efc",
-      "tuple_order": ["precharge", "sense", "implicit_restore", "explicit_restore"],
-      "boot_tuple": [1, 7, 10, 4],
-      "candidate_tuple": [1, 2, 2, 2],
+      "tuple_order": [
+        "precharge",
+        "sense",
+        "implicit_restore",
+        "explicit_restore"
+      ],
+      "boot_tuple": [
+        1,
+        7,
+        10,
+        4
+      ],
+      "candidate_tuple": [
+        1,
+        2,
+        2,
+        2
+      ],
       "register": "RDRAM register 6 (RAS_INTERVAL), written through existing ras_write()/ras_restore() helpers",
-      "pak_selectors": [4, 6],
+      "pak_selectors": [
+        4,
+        6
+      ],
       "restore_rule": "warm/AUX reboot can retain RAS state; keep the established boot-value restoration hook and require selector 4 and 6 readback"
     },
     "state_comparison": {
@@ -41,19 +59,79 @@
   "design": {
     "boot_count": 1,
     "phases": [
-      {"id": "stock", "tuple": [1, 7, 10, 4], "write": false},
-      {"id": "candidate", "tuple": [1, 2, 2, 2], "write_after_readback": true},
-      {"id": "restored", "tuple": [1, 7, 10, 4], "restore_after_readback": true}
+      {
+        "id": "stock",
+        "tuple": [
+          1,
+          7,
+          10,
+          4
+        ],
+        "write": false
+      },
+      {
+        "id": "candidate",
+        "tuple": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "write_after_readback": true
+      },
+      {
+        "id": "restored",
+        "tuple": [
+          1,
+          7,
+          10,
+          4
+        ],
+        "restore_after_readback": true
+      }
     ],
     "case_families": [
-      {"pair": "stock_same_row_64", "a": "0x00480000", "b": "0x00480040", "meaning": "same selector, 64-byte same-row pair"},
-      {"pair": "stock_row_conflict_2k", "a": "0x00480000", "b": "0x00480800", "meaning": "same selector, 2 KiB row-conflict pair"},
-      {"pair": "geometry_same_row_8", "a": "0x00500000", "b": "0x00500008", "meaning": "same selector, 8-byte same-row pair"},
-      {"pair": "geometry_row_conflict_2k", "a": "0x00500000", "b": "0x00500800", "meaning": "same selector, 2 KiB row-conflict pair"},
-      {"pair": "geometry_bank_cross_1m", "a": "0x00700000", "b": "0x00600000", "meaning": "1 MiB bank crossing within the same 2 MiB selector"},
-      {"pair": "geometry_selector_cross_2m", "a": "0x00500000", "b": "0x00700000", "meaning": "2 MiB selector crossing between the coupled Pak selectors 4 and 6"}
+      {
+        "pair": "stock_same_row_64",
+        "a": "0x00480000",
+        "b": "0x00480040",
+        "meaning": "same selector, 64-byte same-row pair"
+      },
+      {
+        "pair": "stock_row_conflict_2k",
+        "a": "0x00480000",
+        "b": "0x00480800",
+        "meaning": "same selector, 2 KiB row-conflict pair"
+      },
+      {
+        "pair": "geometry_same_row_8",
+        "a": "0x00500000",
+        "b": "0x00500008",
+        "meaning": "same selector, 8-byte same-row pair"
+      },
+      {
+        "pair": "geometry_row_conflict_2k",
+        "a": "0x00500000",
+        "b": "0x00500800",
+        "meaning": "same selector, 2 KiB row-conflict pair"
+      },
+      {
+        "pair": "geometry_bank_cross_1m",
+        "a": "0x00700000",
+        "b": "0x00600000",
+        "meaning": "1 MiB bank crossing within the same 2 MiB selector"
+      },
+      {
+        "pair": "geometry_selector_cross_2m",
+        "a": "0x00500000",
+        "b": "0x00700000",
+        "meaning": "2 MiB selector crossing between the coupled Pak selectors 4 and 6"
+      }
     ],
-    "case_modes": ["load", "store"],
+    "case_modes": [
+      "load",
+      "store"
+    ],
     "operations_per_sample": 2048,
     "repetitions_per_phase": 7,
     "seed": "0x20261029",
@@ -119,5 +197,12 @@
     "future_capture_label": "UNCLEAN",
     "independent_review": "none",
     "raw_capture": "private only under /Volumes/NVM/Tensor64-Private/working/physical-sc64/rdram-pak-ras-rowpair/<unique-UTC-run>/"
+  },
+  "ri_refresh_dynamic_policy_v3": {
+    "allowed_mask_hex": "0x00010000",
+    "rule": "Allow only RI_REFRESH bit16 to move naturally between boot and subsequent phase snapshots. Require all other RI_REFRESH bits and all other static RI/PI registers unchanged; preserve raw words and fail the run on any unmasked change.",
+    "evidence": "SCO-188 PHYS mask cc_ri_refresh_v1, and the preserved owner-reset rowpair host/PHYS diagnostic where bit16 changed between initial boot and stock start before any RAS write.",
+    "earlier_capture": "owner-reset-rowpair-20261029",
+    "prediction_and_bands_unchanged": true
   }
 }

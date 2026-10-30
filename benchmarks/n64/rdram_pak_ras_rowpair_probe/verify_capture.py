@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 
 from probe_contract import (
-    BOOT_RAW, CANDIDATE_RAW, COUNT_HZ, MODE_CURRENT_MASK, PHASES, READBACK_STABLE,
+    BOOT_RAW, CANDIDATE_RAW, COUNT_HZ, MODE_CURRENT_MASK, RI_REFRESH_DYNAMIC_MASK, PHASES, READBACK_STABLE,
     RDRAM_CHIPS, RDRAM_FIELDS, RDRAM_IDS, bswap32, expected_digest, load_json,
     mode_current_changed,
     order_for_rep, phase_penalties,
@@ -81,8 +81,12 @@ def _check_readback(row: dict[str, str], phase: str, boundary: str,
     for key in READBACK_STABLE:
         if not re.fullmatch(r"[0-9a-fA-F]{8}|[0-9]+", row.get(key, "")):
             raise VerifyError(f"missing or malformed readback {key}")
-        if boot is not None and row[key].lower() != boot[key].lower():
-            raise VerifyError(f"stable RI/PI readback changed at {phase}/{boundary}: {key}")
+        if boot is not None:
+            if key == "ri_refresh":
+                if (int(row[key], 16) ^ int(boot[key], 16)) & ~RI_REFRESH_DYNAMIC_MASK:
+                    raise VerifyError(f"unmasked RI_REFRESH changed at {phase}/{boundary}")
+            elif row[key].lower() != boot[key].lower():
+                raise VerifyError(f"stable RI/PI readback changed at {phase}/{boundary}: {key}")
     for key in ("ri_current_load", "ri_werror"):
         if key not in row or not re.fullmatch(r"[0-9a-fA-F]{8}", row[key]):
             raise VerifyError(f"missing or malformed diagnostic readback {key}")
@@ -180,6 +184,10 @@ def verify_capture(text: str, case_list: dict, build_receipt: dict,
         raise VerifyError("build receipt must remain HOST/UNCLEAN with no physical run or independent review")
     if preregistration.get("schema") != "t64_rdram_pak_ras_rowpair_preregistration_v1":
         raise VerifyError("unsupported preregistration schema")
+    mask_policy = preregistration.get("ri_refresh_dynamic_policy_v3", {})
+    if (mask_policy.get("allowed_mask_hex") != "0x00010000" or
+            mask_policy.get("prediction_and_bands_unchanged") is not True):
+        raise VerifyError("frozen RI_REFRESH bit16 mask policy missing or changed")
     case_hash = hashlib.sha256(json.dumps(case_list, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if build_receipt.get("case_list_sha256") != case_hash:
         raise VerifyError("case-list hash differs from build receipt")

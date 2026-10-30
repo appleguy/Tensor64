@@ -325,3 +325,19 @@ class ProbeHostTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_ri_refresh_moving_bit16_is_masked_only():
+    from probe_contract import READBACK_STABLE
+    from verify_capture import _check_readback
+    boot = {name: "00000005" for name in READBACK_STABLE}
+    boot.update(ri_current_load="00000000", ri_werror="00000000")
+    observed = dict(boot, phase="stock", boundary="start", ri_refresh="00010005")
+    _check_readback(observed, "stock", "start", boot)
+    observed["ri_refresh"] = "00020005"
+    with pytest.raises(VerifyError, match="unmasked RI_REFRESH"):
+        _check_readback(observed, "stock", "start", boot)
+    observed["ri_refresh"] = "00010005"
+    observed["pi_lat"] = "00000006"
+    with pytest.raises(VerifyError, match="stable RI/PI"):
+        _check_readback(observed, "stock", "start", boot)

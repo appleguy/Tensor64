@@ -19,6 +19,7 @@ RDRAM_FIELDS = ("delay", "mode", "ref_interval", "ref_row", "ras_interval", "add
 RDRAM_CHIPS = (0, 2, 4, 6)
 RDRAM_IDS = (0, 2, 4, 4)
 MODE_CURRENT_MASK = 0x00C0C0C0
+RI_REFRESH_DYNAMIC_MASK = 0x00010000  # SCO-188: moving bank bit only
 U32_MASK = 0xFFFFFFFF
 
 

@@ -82,9 +82,12 @@ static pak_rp_readback_t pak_rp_readback(void)
 
 static bool pak_rp_stable_readbacks(const pak_rp_readback_t *a, const pak_rp_readback_t *b)
 {
-    /* Match row-pair v3: RI_CURRENT_LOAD is dynamic; RI_WERROR is write-only. */
+    /* SCO-188 PHYS: RI_REFRESH bit 16 is a moving bank field; mask only
+     * that bit while requiring every other readable RI/PI bit unchanged.
+     * RI_CURRENT_LOAD is dynamic and RI_WERROR is write-only. */
     return a->ri_mode == b->ri_mode && a->ri_config == b->ri_config &&
-           a->ri_select == b->ri_select && a->ri_refresh == b->ri_refresh &&
+           a->ri_select == b->ri_select &&
+           ((a->ri_refresh ^ b->ri_refresh) & ~UINT32_C(0x00010000)) == 0u &&
            a->ri_latency == b->ri_latency && a->ri_rerror == b->ri_rerror &&
            a->pi_lat == b->pi_lat && a->pi_pwd == b->pi_pwd &&
            a->pi_pgs == b->pi_pgs && a->pi_rls == b->pi_rls;
