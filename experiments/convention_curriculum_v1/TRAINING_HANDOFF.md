@@ -1,3 +1,20 @@
+# Curriculum-to-teacher-healing bridge (SCO-301 / SCO-309, October 30, 2026)
+
+The CPU-verified four-arm 16K teacher mixture compiler, protected inner-dev
+exports, and future FP32 trainer are documented in
+[the SCO-301 healing curriculum ablation](../teacher_transfer_v1/SCO301_HEALING_CURRICULUM_ABLATION.md).
+Arms: 100/0/0, 80/20/0, 60/40/0, and 70/20/10 general/education/dialogue
+supervised target positions. No GPU training was launched, and the SCO-301
+owner pause on repeated vocabulary-only training remains in force. This study
+is separate from SCO-302 student staged-versus-blended curriculum training.
+
+For SCO-309: the authoring approved_for_training flag alone does not qualify
+sources for teacher healing. Each accepted educational/dialogue source needs
+independent source review and explicit approved_for_healing, fact/source group,
+actual train/inner-dev role and content hash. The existing eight source starter
+records are PENDING and all curriculum arms remain blocked. Persona remains
+in the later student-tuning lane, not the 8B tokenizer-healing dataset.
+
 # Integration with existing Tensor64 Training work
 
 Current owner lane: SCO-309, curriculum/teacher production (successor of SCO-278).
