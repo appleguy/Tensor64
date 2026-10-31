@@ -1,0 +1,213 @@
+{
+  "build_command": "make -B -C benchmarks/n64/rsp_tick_holdout_v1 N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain TH_BUILD_ID=T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST_V2 BUILD_DIR=build_v2 TH_ROM_NAME=rsp_tick_holdout_v1_v2",
+  "build_log": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.log",
+  "capture_parser": [
+    {
+      "bytes": 3033,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/parse_capture.py",
+      "sha256": "811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9"
+    }
+  ],
+  "command_expansion": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.commands.txt",
+  "evidence": "HOST build artifact; no emulator or physical execution",
+  "fixture": "T64-TICK-HOLDOUT-LAUNCH-HALT-V1",
+  "limitations": [
+    "Build identity does not prove ROM upload or execution.",
+    "RSP .text bytes are extracted from each linked microcode ELF.",
+    "CPU launch/poll overhead remains uncalibrated; predictions are SIM only."
+  ],
+  "rom": [
+    {
+      "bytes": 196608,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_v1_v2.z64",
+      "sha256": "dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735"
+    },
+    {
+      "bytes": 638616,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_v1_v2.elf",
+      "sha256": "01f1753bee30d4adf10f48bc056c627f8dd7fb08762ebd0aec23f27c701e4b4c"
+    }
+  ],
+  "rom_build_id": "T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST_V2",
+  "rom_source_commit": "4f905e6ff9bc16310760afc7f61456753d1bd1af",
+  "rsp_microcode_imem_bytes": [
+    {
+      "bytes": 24,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0000.imem.bin",
+      "sha256": "5e5374dff612960d51823b09a50d69e5f26c31afbd64776cafe065d151a28913"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0128.imem.bin",
+      "sha256": "39318d4e5f12500aeffae26059e635478bb42196e27c395d6b5e688d01800cfa"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0512.imem.bin",
+      "sha256": "f4a8a9577978d1223fbda8027f091d799f2836baaa17bf9d1aded1d3d0672393"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_2048.imem.bin",
+      "sha256": "a98424aa476f3237d2e0c9ae538a445f8db1475b119f24b63853592319925e85"
+    }
+  ],
+  "source_inputs": [
+    {
+      "bytes": 1278,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/Makefile",
+      "sha256": "b1a059bc3aeda1664cefd955fe0221c565fb5fe684cbb4ec9385c3b56ae26e8f"
+    },
+    {
+      "bytes": 2741,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/SPEC.md",
+      "sha256": "ed1132722d4c15eaf96ba695e277768d60d04417fccab24bbfeb9b67456505aa"
+    },
+    {
+      "bytes": 3485,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/main.c",
+      "sha256": "988725547e3cad9c9bbacce2027c903e2f6ee5547659fa4f26b5d4871676c8b1"
+    },
+    {
+      "bytes": 3033,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/parse_capture.py",
+      "sha256": "811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9"
+    },
+    {
+      "bytes": 4352,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/predict.py",
+      "sha256": "645e6e5fe2e43664db7cec6acd10f63d4690fac9fd6b8fbd232678743d6d40d7"
+    },
+    {
+      "bytes": 190,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0000.S",
+      "sha256": "e77347ae8b25bec904e223cb8db1d4d3bf92fabde9800689057eb78094b2bc9b"
+    },
+    {
+      "bytes": 350,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0128.S",
+      "sha256": "15efd793a677101d648669dc2d219c1a934633efdc52e2e6732a16cc586b1345"
+    },
+    {
+      "bytes": 351,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0512.S",
+      "sha256": "e4ca8dd2ffe5b96f3416eb7f94cad1ac3b4d6869374b43774847987483bc0e1b"
+    },
+    {
+      "bytes": 351,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_2048.S",
+      "sha256": "e39aed075b60d0f19f39d7ac4a98e5494412ad1d0f468420cce17b8bcc1dde0b"
+    },
+    {
+      "bytes": 879,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.log",
+      "sha256": "198194d4f9b65170b58bd7a19994aef06db1dc4285f2105d504a59f69891194a"
+    },
+    {
+      "bytes": 16301,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.commands.txt",
+      "sha256": "7f3defde382ecbcd87d2de1470b46dd9ba1b2136331aeefa33d2905ea40f9a4d"
+    },
+    {
+      "bytes": 17732,
+      "path": "benchmarks/n64/crash_recovery.c",
+      "sha256": "72c19fc45ad66da0f0a0fc201dd8cd4eeb8ff19d4c14dad7b8c766af17c076fd"
+    },
+    {
+      "bytes": 732,
+      "path": "benchmarks/n64/crash_recovery.h",
+      "sha256": "9ff6b199b4c4b5471145365c3ebfe4598bea0b41fb13e4616a87752aa35d6a82"
+    },
+    {
+      "bytes": 2005,
+      "path": "benchmarks/n64/hardware_telemetry.h",
+      "sha256": "289b8da03911335a3fea6e6f561ac4720b9e4465d319284170985b285aa548b1"
+    },
+    {
+      "bytes": 12056,
+      "path": "benchmarks/n64/sc64aux.c",
+      "sha256": "2de2bffc97f5e667b4061ea8ecb1eeb33cd59dc80924a32d6180f3b0a8b78315"
+    },
+    {
+      "bytes": 1263,
+      "path": "benchmarks/n64/sc64aux.h",
+      "sha256": "3befff7b47d2264e504467dd8d0b3bef7e6aa4456d50890d060d375742a9c016"
+    }
+  ],
+  "toolchain": {
+    "build_support": [
+      {
+        "bytes": 10767,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/include/n64.mk",
+        "sha256": "7a3aa19e4d2f4aa145b503bf757d59eadb908c6b984c99a4d729f909cf8b7a43"
+      },
+      {
+        "bytes": 3753476,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/libdragon.a",
+        "sha256": "a196bc9be620b6f15ca3719139908e2f077820e73929a76bf74da93ac4e4cb0b"
+      },
+      {
+        "bytes": 60544,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/libdragonsys.a",
+        "sha256": "9188a65a8f4f95f4cc3a4dfa9efde0b7ff9f46847f89c23c5369ed7f7cba1590"
+      },
+      {
+        "bytes": 4502,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/n64.ld",
+        "sha256": "b37d78f7b752b681d3c6076fba9b508b6c837adea5c8143ca7860869aaaba0aa"
+      },
+      {
+        "bytes": 1749,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib/rsp.ld",
+        "sha256": "fb330e6819dd6cfd67f5272b0715bc8be317f44a88c55c583bbf9c3a4805f411"
+      }
+    ],
+    "executables": [
+      {
+        "bytes": 2023232,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc",
+        "sha256": "4e4484a914ef10bd9ef9bddf86537a337495b71df9fee1e65ffca485b115011c"
+      },
+      {
+        "bytes": 1797632,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-as",
+        "sha256": "fcc1b1d8082957445b000f2e7debd3b08c36e5094e7aa8e727ce6c8f4cab6434"
+      },
+      {
+        "bytes": 2804320,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-ld",
+        "sha256": "a2362c75e273888509ac625b849065753feee59a38ec1a3c47a618dfa418f69b"
+      },
+      {
+        "bytes": 1055504,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy",
+        "sha256": "a45e97266e257401fef199d6715547591d39263e899a6b9e8662b91648a79e01"
+      },
+      {
+        "bytes": 937504,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size",
+        "sha256": "043353d72420e47b7c373e277845e7f2b44e6b05e167e2fc0941a91105f2279c"
+      },
+      {
+        "bytes": 51800,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64tool",
+        "sha256": "1c8c53f31a38f18a7d41f8762b865965770bd8c23298a2f27d344733fa0c71e0"
+      },
+      {
+        "bytes": 298848,
+        "path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64elfcompress",
+        "sha256": "6e8363731b4a01e2e68d6dcfd5f7f21eb294427b5d0968ee687acecf945294c1"
+      }
+    ],
+    "full_install_tree": {
+      "bytes": 333277757,
+      "files": 2241,
+      "sha256_tree": "dd7fc4b0f4a39a0216e747c3d1db46a9b4036752d880097af5eae17de38139fd"
+    },
+    "install_path": "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain",
+    "version": {
+      "assembler": "GNU assembler 2.45",
+      "gcc": "mips64-elf-gcc 16.2.0"
+    }
+  }
+}
