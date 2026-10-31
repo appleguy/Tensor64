@@ -2,6 +2,12 @@ N64_INST ?= /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain
 export N64_INST
 SOURCE_DIR := $(CURDIR)
 BUILD_DIR := obj
+ifeq ($(RLP_EMU_SMOKE),1)
+CFLAGS += -DRLP_EMU_SMOKE=1
+endif
+ifeq ($(RLP_EMU_FULL_FOOTPRINT),1)
+CFLAGS += -DRLP_EMU_FULL_FOOTPRINT=1
+endif
 CFLAGS += -I$(BUILD_DIR) -I$(SOURCE_DIR) -I$(SOURCE_DIR)/q6_integrated_probe -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 N64_ROM_ELFCOMPRESS = 0

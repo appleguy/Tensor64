@@ -31,9 +31,11 @@ class IntegratedContract(unittest.TestCase):
         for marker in ('RLP_GROUPED_SERIAL', 'RLP_GROUPED_OVERLAP',
                        'RLP_INTERLEAVED_SERIAL', 'RLP_INTERLEAVED_OVERLAP'):
             self.assertIn(marker, header)
-        self.assertIn('RLP_TILE_COUNT', guest)
+        self.assertIn('RLP_RUN_TILES', guest)
         self.assertIn('rlp_expected_fnv[index]', guest)
+        self.assertIn('rlp_expected_input_fnv[index]', guest)
         self.assertIn('bounded_pi()', guest)
+        self.assertIn('--ares-full-smoke', (HERE / 'build.py').read_text())
 
 
 if __name__ == '__main__':

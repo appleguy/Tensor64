@@ -11,7 +11,19 @@ python3 benchmarks/n64/route_locality_fixture_v1/build.py \
   --output /Volumes/NVM/Tensor64-Private/working/route-locality/<new-run-dir>
 ```
 
-The builder is create-only and stops on MIPS build failure, unexpected memory layout, payload discontinuity, or source/ROM pin errors. It produces a HOST manifest and ROM. Offline build verification:
+The builder is create-only and stops on MIPS build failure, unexpected memory layout, payload discontinuity, or source/ROM pin errors. It produces a HOST manifest and ROM. For Ares, build either the separately labelled 8-tile smoke or a full 1,200-tile functional run. Both use the same guest and RSP kernel but write their compact result to the emulated save image. The full run covers every unique tile and both route orders; neither build supplies physical timing:
+
+```sh
+python3 benchmarks/n64/route_locality_fixture_v1/build.py \
+  --ares-smoke --output /Volumes/NVM/Tensor64-Private/working/route-locality/<new-ares-run-dir>
+
+python3 benchmarks/n64/route_locality_fixture_v1/build.py \
+  --ares-full-smoke --output /Volumes/NVM/Tensor64-Private/working/route-locality/<new-full-ares-run-dir>
+```
+
+The eight-tile ROM does not validate the full footprint. The full-footprint Ares ROM remains EMU evidence and must not be used for physical timing. Verify either Ares SRAM image with `--capture <run-dir>/route_locality.ram` after Ares exits.
+
+Offline build verification:
 
 ```sh
 python3 benchmarks/n64/route_locality_fixture_v1/verify.py --build <build-dir>

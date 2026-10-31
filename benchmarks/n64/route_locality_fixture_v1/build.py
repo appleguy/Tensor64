@@ -46,7 +46,11 @@ def load_fixture():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--ares-smoke', action='store_true', help='compile an 8-tile Ares-only control flow smoke')
+    ap.add_argument('--ares-full-smoke', action='store_true', help='compile all 1200 tiles for an Ares-only functional run')
     args = ap.parse_args()
+    if args.ares_smoke and args.ares_full_smoke:
+        raise SystemExit('choose one Ares smoke mode')
     out = args.output.resolve()
     if not out.is_relative_to(PRIVATE) or out == PRIVATE or out.exists():
         raise SystemExit('build path must be new and below ' + str(PRIVATE))
@@ -55,12 +59,14 @@ def main():
     manifest = fixture.make_manifest()
     fixture.validate(manifest)
     payload = bytearray()
+    input_hashes = []
     out_hashes = []
     for rec in manifest['tiles']:
         data = fixture.payload(rec['route'], rec['tile'])
         if len(payload) != rec['offset'] - fixture.START:
             raise SystemExit('fixture payload address discontinuity')
         payload.extend(data)
+        input_hashes.append(fnv(data))
         out_hashes.append(fnv(fixture.oracle(data)))
     payload_path = out / 'tile_payload.bin'
     payload_path.write_bytes(payload)
@@ -78,7 +84,10 @@ def main():
         shutil.copy2(ROOT / 'benchmarks/n64' / name, guest / name)
     shutil.copy2(QI / 'rsp_multipos_q6.S', guest / 'rsp_multipos_q6.S')
     shutil.copytree(QI, out / 'q6_integrated_probe', ignore=shutil.ignore_patterns('obj', '*.z64', '*.elf'))
-    exp = '/* Generated from the independent Python scalar oracle. */\nstatic const uint32_t rlp_expected_fnv[1200] = {\n'
+    exp = '/* Generated from the independent Python fixture and scalar oracle. */\n'
+    exp += 'static const uint32_t rlp_expected_input_fnv[1200] = {\n'
+    exp += ',\n'.join('0x%08xu' % h for h in input_hashes) + '\n};\n'
+    exp += 'static const uint32_t rlp_expected_fnv[1200] = {\n'
     exp += ',\n'.join('0x%08xu' % h for h in out_hashes) + '\n};\n'
     (guest / 'obj').mkdir()
     (guest / 'obj/route_expected.h').write_text(exp)
@@ -89,9 +98,17 @@ def main():
         source_pins[p.relative_to(ROOT).as_posix()] = sha(p.read_bytes())
     for p in (ROOT / 'benchmarks/n64' / n for n in ('crash_recovery.c', 'crash_recovery.h', 'hardware_telemetry.h', 'sc64aux.c', 'sc64aux.h', 'rdram_ras_probe/t64_stack_entry.S')):
         source_pins[p.relative_to(ROOT).as_posix()] = sha(p.read_bytes())
-    build_id = sha(json.dumps(source_pins, sort_keys=True).encode())
+    build_mode = ('ares_smoke_8_tiles' if args.ares_smoke else
+                  'ares_full_smoke_1200_tiles' if args.ares_full_smoke else
+                  'physical_full_1200_tiles')
+    build_id = sha(json.dumps({'source_pins': source_pins, 'build_mode': build_mode}, sort_keys=True).encode())
     (guest / 'obj/route_expected.h').write_text(exp + '#define RLP_BUILD_ID "' + build_id + '"\n')
-    cp = subprocess.run(['make', '-C', str(guest), 'all'], text=True, capture_output=True)
+    make_cmd = ['make', '-C', str(guest), 'all']
+    if args.ares_smoke or args.ares_full_smoke:
+        make_cmd.append('RLP_EMU_SMOKE=1')
+    if args.ares_full_smoke:
+        make_cmd.append('RLP_EMU_FULL_FOOTPRINT=1')
+    cp = subprocess.run(make_cmd, text=True, capture_output=True)
     (out / 'build.log').write_text(cp.stdout + cp.stderr)
     if cp.returncode:
         raise SystemExit('MIPS build failed; see ' + str(out / 'build.log'))
@@ -114,20 +131,25 @@ def main():
     expected = {}
     for mode in range(4):
         trace_name = 'divergent' if mode & 2 else 'clustered'
-        trace = manifest['traces'][trace_name]
+        if args.ares_smoke:
+            trace = ([[r, t] for r in range(4) for t in range(2)] if trace_name == 'clustered'
+                     else [[r, t] for t in range(2) for r in range(4)])
+        else:
+            trace = manifest['traces'][trace_name]
         route_hash = 2166136261
         output_hash = 2166136261
         for route, tile in trace:
             route_hash = mix(mix(route_hash, route), tile)
             output_hash = ((output_hash ^ out_hashes[route * fixture.TILES_PER_EXPERT + tile]) * 16777619) & 0xffffffff
         expected[str(mode)] = {'trace_hash': '%08x' % route_hash, 'output_hash': '%08x' % output_hash,
+                               'input_hash': '%08x' % fnv(b''.join(fixture.payload(r, t) for r, t in trace)),
                                'tiles': len(trace), 'bytes': len(trace) * fixture.TILE_BYTES,
                                'trace': trace_name, 'overlap': bool(mode & 1)}
     pins = {str(TOOL / n): sha((TOOL / n).read_bytes()) for n in
             ('bin/mips64-elf-gcc', 'bin/mips64-elf-as', 'include/n64.mk', 'mips64-elf/lib/libdragon.a', 'mips64-elf/lib/n64.ld')}
     result = {'schema': 'tensor64-route-locality-build-v1', 'domain': 'HOST', 'data_status': 'UNCLEAN',
               'source_commit': run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).stdout.strip(),
-              'source_pins': source_pins, 'build_id': build_id, 'toolchain_sha256': pins,
+              'source_pins': source_pins, 'build_mode': build_mode, 'build_id': build_id, 'toolchain_sha256': pins,
               'fixture_manifest_sha256': sha((out / 'fixture_manifest.json').read_bytes()),
               'payload_sha256': sha(payload), 'rom_sha256': sha(rom), 'rom_bytes': len(rom),
               'tile_payload_offset': fixture.START, 'tile_payload_bytes': len(payload), 'capture_bytes': 520 + 4 * 864,
@@ -135,7 +157,8 @@ def main():
               'expected': expected, 'physical_run_performed': False,
               'limitations': ['Prescribed access order; it is not a learned or live router decision.',
                               'Independent tiles are a synthetic memory-order probe, not causal language-model execution.',
-                              'ROM build and emulator behavior do not establish physical timing or correctness.']}
+                              'ROM build and emulator behavior do not establish physical timing or correctness.',
+                              'The 8-tile Ares smoke does not cover the full footprint; the 1200-tile Ares run validates emulator control flow only.']}
     (out / 'manifest.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps({k: result[k] for k in ('build_id', 'rom_sha256', 'rom_bytes', 'tile_payload_bytes', 'static_end', 'expected')}, indent=2))
 

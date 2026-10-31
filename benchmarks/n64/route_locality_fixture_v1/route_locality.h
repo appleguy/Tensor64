@@ -19,11 +19,21 @@ enum {
     RLP_INTERLEAVED_SERIAL = 2,
     RLP_INTERLEAVED_OVERLAP = 3
 };
+#ifdef RLP_EMU_FULL_FOOTPRINT
+#define RLP_RUN_TILES RLP_TILE_COUNT
+#define RLP_TILES_IN_TRACE_ROUTE RLP_TILES_PER_EXPERT
+#elif defined(RLP_EMU_SMOKE)
+#define RLP_RUN_TILES 8u
+#define RLP_TILES_IN_TRACE_ROUTE 2u
+#else
+#define RLP_RUN_TILES RLP_TILE_COUNT
+#define RLP_TILES_IN_TRACE_ROUTE RLP_TILES_PER_EXPERT
+#endif
 static inline unsigned rlp_route(unsigned mode, unsigned i) {
-    return (mode & 2u) ? i % RLP_EXPERTS : i / RLP_TILES_PER_EXPERT;
+    return (mode & 2u) ? i % RLP_EXPERTS : i / RLP_TILES_IN_TRACE_ROUTE;
 }
 static inline unsigned rlp_tile(unsigned mode, unsigned i) {
-    return (mode & 2u) ? i / RLP_EXPERTS : i % RLP_TILES_PER_EXPERT;
+    return (mode & 2u) ? i / RLP_EXPERTS : i % RLP_TILES_IN_TRACE_ROUTE;
 }
 static inline unsigned rlp_index(unsigned route, unsigned tile) {
     return route * RLP_TILES_PER_EXPERT + tile;
