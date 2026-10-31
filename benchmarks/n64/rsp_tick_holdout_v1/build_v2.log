@@ -1,0 +1,16 @@
+    [RSP] rsp_tick_holdout_0000.S
+      text       data        bss      total filename
+        24          4          0         28 build_v2/rsp_tick_holdout_0000.elf
+    [RSP] rsp_tick_holdout_0128.S
+      text       data        bss      total filename
+        56          4          0         60 build_v2/rsp_tick_holdout_0128.elf
+    [RSP] rsp_tick_holdout_0512.S
+      text       data        bss      total filename
+        56          4          0         60 build_v2/rsp_tick_holdout_0512.elf
+    [RSP] rsp_tick_holdout_2048.S
+      text       data        bss      total filename
+        56          4          0         60 build_v2/rsp_tick_holdout_2048.elf
+    [LD] build_v2/rsp_tick_holdout_v1_v2.elf
+      text       data        bss      total filename
+    107960      23540       2784     134284 build_v2/rsp_tick_holdout_v1_v2.elf
+    [Z64] rsp_tick_holdout_v1_v2.z64
