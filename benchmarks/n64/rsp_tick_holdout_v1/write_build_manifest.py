@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 DEFAULT_N64_INST = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
-ROM_SOURCE_COMMIT = "UPDATE_AFTER_SOURCE_COMMIT"
+ROM_SOURCE_COMMIT = "dbe307e0f4ecbc2ab4631727a9dd30474cd3db29"
 DEST = HERE / "build_manifest_v2.json"
 
 
