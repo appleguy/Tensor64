@@ -1,0 +1,165 @@
+mkdir -p build
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -I. -DTH_BUILD_ID='"T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST"' -MMD      -march=vr4300 -mtune=vr4300 -mabi=o64 -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -falign-functions=32    -ffunction-sections -fdata-sections -g -ffile-prefix-map="/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_tick_holdout_v1"= -ffast-math -ftrapping-math -fno-associative-math -DN64 -O2 -Wall -Werror -Wno-error=deprecated-declarations -fdiagnostics-color=always -Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=unused-function -Wno-error=unused-parameter -Wno-error=unused-but-set-parameter -Wno-error=unused-label -Wno-error=unused-local-typedefs -Wno-error=unused-const-variable -ftrivial-auto-var-init=pattern -std=gnu17 -c main.c -o build/main.o
+mkdir -p build
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -I. -DTH_BUILD_ID='"T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST"' -MMD      -march=vr4300 -mtune=vr4300 -mabi=o64 -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -falign-functions=32    -ffunction-sections -fdata-sections -g -ffile-prefix-map="/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_tick_holdout_v1"= -ffast-math -ftrapping-math -fno-associative-math -DN64 -O2 -Wall -Werror -Wno-error=deprecated-declarations -fdiagnostics-color=always -Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=unused-function -Wno-error=unused-parameter -Wno-error=unused-but-set-parameter -Wno-error=unused-label -Wno-error=unused-local-typedefs -Wno-error=unused-const-variable -ftrivial-auto-var-init=pattern -std=gnu17 -c ../crash_recovery.c -o build/crash_recovery.o
+mkdir -p build
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -I. -DTH_BUILD_ID='"T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST"' -MMD      -march=vr4300 -mtune=vr4300 -mabi=o64 -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -falign-functions=32    -ffunction-sections -fdata-sections -g -ffile-prefix-map="/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_tick_holdout_v1"= -ffast-math -ftrapping-math -fno-associative-math -DN64 -O2 -Wall -Werror -Wno-error=deprecated-declarations -fdiagnostics-color=always -Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=unused-function -Wno-error=unused-parameter -Wno-error=unused-but-set-parameter -Wno-error=unused-label -Wno-error=unused-local-typedefs -Wno-error=unused-const-variable -ftrivial-auto-var-init=pattern -std=gnu17 -c ../sc64aux.c -o build/sc64aux.o
+mkdir -p build/
+set -e; \
+	FILENAME="rsp_tick_holdout_0000"; \
+	if case "$FILENAME" in "rsp"*) true;; *) false;; esac; then \
+		SYMPREFIX="build_rsp_tick_holdout_0000"; \
+		TEXTSECTION="build/rsp_tick_holdout_0000.text"; \
+		DATASECTION="build/rsp_tick_holdout_0000.data"; \
+		BINARY="build/rsp_tick_holdout_0000.elf"; \
+		echo "    [RSP] rsp_tick_holdout_0000.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -MMD -march=mips1 -mabi=32 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections  -Wl,-Map=build/rsp_tick_holdout_0000.map -o build/rsp_tick_holdout_0000.o rsp_tick_holdout_0000.S; \
+		mv "build/rsp_tick_holdout_0000.o" $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .text $BINARY $TEXTSECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .data $BINARY $DATASECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_start=${FILENAME}_text_start \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_end=${FILENAME}_text_end \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_size=${FILENAME}_text_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $TEXTSECTION.bin $TEXTSECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_start=${FILENAME}_data_start \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_end=${FILENAME}_data_end \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_size=${FILENAME}_data_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $DATASECTION.bin $DATASECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size -G $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-ld -relocatable $TEXTSECTION.o $DATASECTION.o -o build/rsp_tick_holdout_0000.o; \
+		rm $TEXTSECTION.bin $DATASECTION.bin $TEXTSECTION.o $DATASECTION.o; \
+	else \
+		echo "    [AS] rsp_tick_holdout_0000.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -c -MMD -mtune=vr4300 -march=vr4300 -mabi=o64 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -o build/rsp_tick_holdout_0000.o rsp_tick_holdout_0000.S; \
+	fi
+mkdir -p build/
+set -e; \
+	FILENAME="rsp_tick_holdout_0128"; \
+	if case "$FILENAME" in "rsp"*) true;; *) false;; esac; then \
+		SYMPREFIX="build_rsp_tick_holdout_0128"; \
+		TEXTSECTION="build/rsp_tick_holdout_0128.text"; \
+		DATASECTION="build/rsp_tick_holdout_0128.data"; \
+		BINARY="build/rsp_tick_holdout_0128.elf"; \
+		echo "    [RSP] rsp_tick_holdout_0128.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -MMD -march=mips1 -mabi=32 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections  -Wl,-Map=build/rsp_tick_holdout_0128.map -o build/rsp_tick_holdout_0128.o rsp_tick_holdout_0128.S; \
+		mv "build/rsp_tick_holdout_0128.o" $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .text $BINARY $TEXTSECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .data $BINARY $DATASECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_start=${FILENAME}_text_start \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_end=${FILENAME}_text_end \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_size=${FILENAME}_text_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $TEXTSECTION.bin $TEXTSECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_start=${FILENAME}_data_start \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_end=${FILENAME}_data_end \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_size=${FILENAME}_data_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $DATASECTION.bin $DATASECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size -G $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-ld -relocatable $TEXTSECTION.o $DATASECTION.o -o build/rsp_tick_holdout_0128.o; \
+		rm $TEXTSECTION.bin $DATASECTION.bin $TEXTSECTION.o $DATASECTION.o; \
+	else \
+		echo "    [AS] rsp_tick_holdout_0128.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -c -MMD -mtune=vr4300 -march=vr4300 -mabi=o64 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -o build/rsp_tick_holdout_0128.o rsp_tick_holdout_0128.S; \
+	fi
+mkdir -p build/
+set -e; \
+	FILENAME="rsp_tick_holdout_0512"; \
+	if case "$FILENAME" in "rsp"*) true;; *) false;; esac; then \
+		SYMPREFIX="build_rsp_tick_holdout_0512"; \
+		TEXTSECTION="build/rsp_tick_holdout_0512.text"; \
+		DATASECTION="build/rsp_tick_holdout_0512.data"; \
+		BINARY="build/rsp_tick_holdout_0512.elf"; \
+		echo "    [RSP] rsp_tick_holdout_0512.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -MMD -march=mips1 -mabi=32 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections  -Wl,-Map=build/rsp_tick_holdout_0512.map -o build/rsp_tick_holdout_0512.o rsp_tick_holdout_0512.S; \
+		mv "build/rsp_tick_holdout_0512.o" $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .text $BINARY $TEXTSECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .data $BINARY $DATASECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_start=${FILENAME}_text_start \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_end=${FILENAME}_text_end \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_size=${FILENAME}_text_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $TEXTSECTION.bin $TEXTSECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_start=${FILENAME}_data_start \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_end=${FILENAME}_data_end \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_size=${FILENAME}_data_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $DATASECTION.bin $DATASECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size -G $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-ld -relocatable $TEXTSECTION.o $DATASECTION.o -o build/rsp_tick_holdout_0512.o; \
+		rm $TEXTSECTION.bin $DATASECTION.bin $TEXTSECTION.o $DATASECTION.o; \
+	else \
+		echo "    [AS] rsp_tick_holdout_0512.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -c -MMD -mtune=vr4300 -march=vr4300 -mabi=o64 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -o build/rsp_tick_holdout_0512.o rsp_tick_holdout_0512.S; \
+	fi
+mkdir -p build/
+set -e; \
+	FILENAME="rsp_tick_holdout_2048"; \
+	if case "$FILENAME" in "rsp"*) true;; *) false;; esac; then \
+		SYMPREFIX="build_rsp_tick_holdout_2048"; \
+		TEXTSECTION="build/rsp_tick_holdout_2048.text"; \
+		DATASECTION="build/rsp_tick_holdout_2048.data"; \
+		BINARY="build/rsp_tick_holdout_2048.elf"; \
+		echo "    [RSP] rsp_tick_holdout_2048.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -MMD -march=mips1 -mabi=32 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections  -Wl,-Map=build/rsp_tick_holdout_2048.map -o build/rsp_tick_holdout_2048.o rsp_tick_holdout_2048.S; \
+		mv "build/rsp_tick_holdout_2048.o" $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .text $BINARY $TEXTSECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -O binary -j .data $BINARY $DATASECTION.bin; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_start=${FILENAME}_text_start \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_end=${FILENAME}_text_end \
+				--redefine-sym _binary_${SYMPREFIX}_text_bin_size=${FILENAME}_text_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $TEXTSECTION.bin $TEXTSECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-objcopy -I binary -O elf32-bigmips -B mips4300 \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_start=${FILENAME}_data_start \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_end=${FILENAME}_data_end \
+				--redefine-sym _binary_${SYMPREFIX}_data_bin_size=${FILENAME}_data_size \
+				--set-section-alignment .data=8 \
+				--rename-section .text=.data $DATASECTION.bin $DATASECTION.o; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size -G $BINARY; \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-ld -relocatable $TEXTSECTION.o $DATASECTION.o -o build/rsp_tick_holdout_2048.o; \
+		rm $TEXTSECTION.bin $DATASECTION.bin $TEXTSECTION.o $DATASECTION.o; \
+	else \
+		echo "    [AS] rsp_tick_holdout_2048.S"; \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-gcc -c -MMD -mtune=vr4300 -march=vr4300 -mabi=o64 -Wa,--fatal-warnings -I/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/include -o build/rsp_tick_holdout_2048.o rsp_tick_holdout_2048.S; \
+	fi
+mkdir -p build/
+echo "    [LD] build/rsp_tick_holdout_v1.elf"
+EXTERNS_FILE=""; \
+	if [ -z "$EXTERNS_FILE" ]; then \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-g++ -o build/rsp_tick_holdout_v1.elf build/main.o build/crash_recovery.o build/sc64aux.o build/rsp_tick_holdout_0000.o build/rsp_tick_holdout_0128.o build/rsp_tick_holdout_0512.o build/rsp_tick_holdout_2048.o  \
+			-lc -mabi=o64 -Wl,--wrap=debug_assert_func_f -Wl,-g -Wl,-L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -Wl,-ldragon -Wl,-lm -Wl,-ldragonsys -Wl,-Tn64.ld -Wl,--gc-sections -Wl,--wrap -Wl,__do_global_ctors -Wl,-Map=build/rsp_tick_holdout_v1.map; \
+	else \
+		 /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-g++ -o build/rsp_tick_holdout_v1.elf build/main.o build/crash_recovery.o build/sc64aux.o build/rsp_tick_holdout_0000.o build/rsp_tick_holdout_0128.o build/rsp_tick_holdout_0512.o build/rsp_tick_holdout_2048.o  \
+			-lc -mabi=o64 -Wl,--wrap=debug_assert_func_f -Wl,-g -Wl,-L/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/mips64-elf/lib -Wl,-ldragon -Wl,-lm -Wl,-ldragonsys -Wl,-Tn64.ld -Wl,--gc-sections -Wl,--wrap -Wl,__do_global_ctors -Wl,-T"$EXTERNS_FILE" -Wl,-Map=build/rsp_tick_holdout_v1.map; \
+	fi
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-size -G build/rsp_tick_holdout_v1.elf
+echo "    [Z64] rsp_tick_holdout_v1.z64"
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64sym build/rsp_tick_holdout_v1.elf build/rsp_tick_holdout_v1.elf.sym
+cp build/rsp_tick_holdout_v1.elf build/rsp_tick_holdout_v1.elf.stripped
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-strip -s build/rsp_tick_holdout_v1.elf.stripped
+/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64elfcompress -o build/ -c 0 build/rsp_tick_holdout_v1.elf.stripped
+rm -f rsp_tick_holdout_v1.z64
+DFS_FILE=""; \
+	if [ -z "$DFS_FILE" ]; then \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64tool --title "Made with libdragon"     --toc --output rsp_tick_holdout_v1.z64 --align 256 build/rsp_tick_holdout_v1.elf.stripped --align 8 build/rsp_tick_holdout_v1.elf.sym --align 8; \
+	else \
+		MSYM_FILE=""; \
+		if [ -z "$MSYM_FILE" ]; then \
+			/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64tool --title "Made with libdragon"     --toc --output rsp_tick_holdout_v1.z64 --align 256 build/rsp_tick_holdout_v1.elf.stripped --align 8 build/rsp_tick_holdout_v1.elf.sym --align 16 "$DFS_FILE"; \
+		else \
+			/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/n64tool --title "Made with libdragon"     --toc --output rsp_tick_holdout_v1.z64 --align 256 build/rsp_tick_holdout_v1.elf.stripped --align 8 build/rsp_tick_holdout_v1.elf.sym --align 8 "$MSYM_FILE" --align 16 "$DFS_FILE"; \
+		fi \
+	fi
+if [ ! -z "" ]; then \
+		/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/ed64romconfig         rsp_tick_holdout_v1.z64; \
+	fi
