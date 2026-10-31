@@ -5,12 +5,15 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 
 from codesign.pipeline.parameters import RSPParameters, manifest
 from codesign.pipeline.probe_trace import expand_probe
 from codesign.pipeline.rsp import simulate_rsp
 
-ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 DEST = HERE / "prediction_freeze.json"
 MODES = (0, 128, 512, 2048)
