@@ -1,9 +1,33 @@
-# Route-locality fixture: HOST preparation, UNCLEAN
+# Route-locality probe: HOST build, UNCLEAN
 
-This create-only manifest generator prepares 1,200 distinct 8 KiB INT4 tiles (four routes of 300 tiles: 9,830,400 unique bytes). A 16 MiB proposed ROM places them at `[0x300000, 0xc60000)`, away from the existing capture mailbox `[0x200000, 0x200200)`. The rest of the ROM layout and linker fit are not established. Every tile has a route, tile index, exact offset, input SHA-256, and scalar output SHA-256. The fixed input activation is hashed; every scale is 512. The scalar oracle decodes the existing Q6 INT4 layout and is cross-checked against the existing C oracle for three tiles.
+This probe integrates the four-route fixture into an N64 guest. It places 1,200 distinct 8 KiB signed INT4 tiles (9,830,400 unique bytes) at ROM offset `0x300000` in a 16 MiB image. The existing mailbox begins at `0x200000`; the reserved mutable capture span is `[0x200000, 0x202000)` so four compact rows fit while preserving the mailbox region. Grouped and interleaved traces visit the same route/tile pairs exactly once. Each trace runs in serial PI/RSP and two-buffer PI/RSP overlap modes, for four matched conditions.
 
-The two traces visit exactly the same 1,200 route/tile pairs once: grouped by route versus interleaved routes. Thus byte count, tile count and 32x512 multiply-accumulate count match; ordering differs. These are prescribed traces, not observed router decisions. The fixture is not yet connected to the guest, live router, PI/SP scheduling, resident allocation, serial/overlap controls, capture verifier, or a ROM. It is not an F2/F3 workload or a language-model token. The trace alone cannot measure route-dependent execution, and changing order can change a causal model's computation; any integrated experiment must state and enforce its actual causal and timing contract.
+The guest uses the existing Q6 RSP kernel, verifies every tile against per-tile hashes from the independent Python scalar oracle, and emits one compact row per mode after each timed interval. The rows include route-order hash, output hash, PI wait, RSP span and exact tile counts. Traces are prescribed memory-access orders; they are not live router decisions. This is synthetic independent tile work, not causal language-model execution or a trained model. Timing must remain labelled EMU or PHYS, never HOST.
 
-Run `python3 -m unittest discover -s benchmarks/n64/route_locality_fixture_v1 -p 'test_*.py' -v`. Generate an optional HOST manifest with `python3 benchmarks/n64/route_locality_fixture_v1/fixture.py <new-file>`; the output path must not exist. Validate before use. This generator does not make ROM bytes or touch the console.
+Build to a new private directory:
 
-Next: integrate the generated values and trace into a separately pinned guest/host oracle and verifier; establish actual route and tile traces, equivalent timing/control scope and memory bounds, then build and run the Ares functional checks. Exact owner authorization and exclusive device ownership remain necessary before upload or other physical-console action.
+```sh
+python3 benchmarks/n64/route_locality_fixture_v1/build.py \
+  --output /Volumes/NVM/Tensor64-Private/working/route-locality/<new-run-dir>
+```
+
+The builder is create-only and stops on MIPS build failure, unexpected memory layout, payload discontinuity, or source/ROM pin errors. It produces a HOST manifest and ROM. Offline build verification:
+
+```sh
+python3 benchmarks/n64/route_locality_fixture_v1/verify.py --build <build-dir>
+```
+
+After an emulator or physical run, pass the captured guest log. For a physical run, pass exact ROM readback; the verifier checks all bytes outside the reserved 8 KiB capture span and validates the four raw rows, build ID and PI state restoration:
+
+```sh
+python3 benchmarks/n64/route_locality_fixture_v1/verify.py \
+  --build <build-dir> --guest-log <captured-log> --rom-readback <rom-readback.bin>
+```
+
+The verifier does not access the console. A host build or Ares result is not physical execution evidence. Physical use requires the Lead's current routed run, the shared SC64 session lock, exact ROM and helper pins, private raw capture, and park/restore verification. Do not reset, power-cycle, reseat, or write firmware/bootloader/flash/SD as part of this probe.
+
+Run fixture and integration contract checks with:
+
+```sh
+python3 -m unittest discover -s benchmarks/n64/route_locality_fixture_v1 -p 'test_*.py' -v
+```
