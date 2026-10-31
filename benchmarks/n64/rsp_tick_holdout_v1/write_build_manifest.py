@@ -57,7 +57,7 @@ def main():
         "benchmarks/n64/hardware_telemetry.h", "benchmarks/n64/sc64aux.c",
         "benchmarks/n64/sc64aux.h",
     )]
-    binaries = [HERE / "rsp_tick_holdout_v1_v2.z64", HERE / "build_v2/rsp_tick_holdout_v1.elf"]
+    binaries = [HERE / "rsp_tick_holdout_v1_v2.z64", HERE / "build_v2/rsp_tick_holdout_v1_v2.elf"]
     imem = [HERE / f"build_v2/rsp_tick_holdout_{mode}.imem.bin"
             for mode in ("0000", "0128", "0512", "2048")]
     if any(not path.is_file() for path in local_sources + shared_sources + binaries + imem):

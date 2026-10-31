@@ -29,7 +29,7 @@ $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c ../sc64aux.c -o $@
 $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES))): $(addsuffix .S,$(UCODES))
-$(TH_ROM_NAME).z64: $(BUILD_DIR)/rsp_tick_holdout_v1.elf
+$(BUILD_DIR)/$(TH_ROM_NAME).elf: $(OBJS)
 $(BUILD_DIR)/rsp_tick_holdout_v1.elf: $(OBJS)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
