@@ -20,6 +20,9 @@ MODES = (0, 128, 512, 2048)
 
 
 def build():
+    build_manifest_path = HERE / "build_manifest.json"
+    build_manifest_bytes = build_manifest_path.read_bytes()
+    build_manifest = json.loads(build_manifest_bytes)
     controls, rows = [], []
     for mode, count in enumerate(MODES):
         path = HERE / f"rsp_tick_holdout_{count:04d}.S"
@@ -40,8 +43,14 @@ def build():
     return {"evidence": "SIM / UNCLEAN / prospective freeze; no physical timings read",
             "fixture": "T64-TICK-HOLDOUT-LAUNCH-HALT-V1",
             "created_utc": datetime.now(timezone.utc).isoformat(),
-            "source_commit": subprocess.check_output(
+            "prediction_source_commit": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+            "rom_source_commit": build_manifest["rom_source_commit"],
+            "build_manifest_sha256": hashlib.sha256(build_manifest_bytes).hexdigest(),
+            "toolchain_tree_sha256": build_manifest["toolchain"]["full_install_tree"]["sha256_tree"],
+            "simulator_python": {"executable": sys.executable,
+                                 "version": sys.version.split()[0],
+                                 "sha256": hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()},
             "parameter_manifest": manifest(RSPParameters()),
             "count_ticks_per_rsp_clock": "3/4 nominal ratio; conversion only",
             "scored_boundary": "CPU CP0 Count immediately before SP-PC programming and SP HALT clear; stop at CPU observation of SP HALT after bounded polling",
@@ -51,6 +60,7 @@ def build():
             "capture_parser": {"path": str((HERE / "parse_capture.py").relative_to(ROOT)),
                                "sha256": hashlib.sha256((HERE / "parse_capture.py").read_bytes()).hexdigest()},
             "ucode_sources": controls,
+            "compiled_ucode_imem": build_manifest["rsp_microcode_imem_bytes"],
             "exposure": "No physical results opened. Previous five-case/empty64 and Q6 evidence remain disclosed and are not scored here. This is prospective with respect to the four newly specified modes only.",
             "legacy_calibration": "FAIL remains: prior worst residual 32.4732%",
             "cases": rows}
