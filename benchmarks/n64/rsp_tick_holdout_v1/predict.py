@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 from codesign.pipeline.parameters import RSPParameters, manifest
-from codesign.pipeline.probe_trace import expand_probe
+from codesign.pipeline.probe_trace import scalar_trace
 from codesign.pipeline.rsp import simulate_rsp
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +24,7 @@ def build():
     for mode, count in enumerate(MODES):
         path = HERE / f"rsp_tick_holdout_{count:04d}.S"
         source = path.read_bytes()
-        instructions, _ = expand_probe(source.decode("ascii"))
+        instructions = scalar_trace(source.decode("ascii"), params={}, max_instructions=1_000_000)
         result = simulate_rsp(instructions, RSPParameters())
         controls.append({"path": str(path.relative_to(ROOT)),
                          "sha256": hashlib.sha256(source).hexdigest()})
