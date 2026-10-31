@@ -1,0 +1,209 @@
+{
+  "build_manifest_sha256": "9418344103761f503c2bd8a3b8ce7879b8e9e258bd3d2501f97b85cfb0080258",
+  "capture_parser": {
+    "path": "benchmarks/n64/rsp_tick_holdout_v1/parse_capture.py",
+    "sha256": "811599b9a2f0ddb80a2c8c53706fcfa1d52f712aa1b6cb65b5960037f8f8d4d9"
+  },
+  "cases": [
+    {
+      "control_ops": 0,
+      "cp0_count_point": 3.75,
+      "dual_issues": 0,
+      "launch_poll_overhead_count_ticks": {
+        "evidence": "ANALYTIC unmeasured prior, retained from prior freeze",
+        "high": 4096,
+        "low": 0,
+        "point": 0
+      },
+      "mode": 0,
+      "rsp_clock_point": 5,
+      "rsp_instruction_count": 5,
+      "stalls": {},
+      "uncertain_hazard_count": 0
+    },
+    {
+      "control_ops": 128,
+      "cp0_count_point": 195.75,
+      "dual_issues": 0,
+      "launch_poll_overhead_count_ticks": {
+        "evidence": "ANALYTIC unmeasured prior, retained from prior freeze",
+        "high": 4096,
+        "low": 0,
+        "point": 0
+      },
+      "mode": 1,
+      "rsp_clock_point": 261,
+      "rsp_instruction_count": 230,
+      "stalls": {
+        "taken_branch": 31
+      },
+      "uncertain_hazard_count": 0
+    },
+    {
+      "control_ops": 512,
+      "cp0_count_point": 771.75,
+      "dual_issues": 0,
+      "launch_poll_overhead_count_ticks": {
+        "evidence": "ANALYTIC unmeasured prior, retained from prior freeze",
+        "high": 4096,
+        "low": 0,
+        "point": 0
+      },
+      "mode": 2,
+      "rsp_clock_point": 1029,
+      "rsp_instruction_count": 902,
+      "stalls": {
+        "taken_branch": 127
+      },
+      "uncertain_hazard_count": 0
+    },
+    {
+      "control_ops": 2048,
+      "cp0_count_point": 3075.75,
+      "dual_issues": 0,
+      "launch_poll_overhead_count_ticks": {
+        "evidence": "ANALYTIC unmeasured prior, retained from prior freeze",
+        "high": 4096,
+        "low": 0,
+        "point": 0
+      },
+      "mode": 3,
+      "rsp_clock_point": 4101,
+      "rsp_instruction_count": 3590,
+      "stalls": {
+        "taken_branch": 511
+      },
+      "uncertain_hazard_count": 0
+    }
+  ],
+  "compiled_ucode_imem": [
+    {
+      "bytes": 24,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0000.imem.bin",
+      "sha256": "5e5374dff612960d51823b09a50d69e5f26c31afbd64776cafe065d151a28913"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0128.imem.bin",
+      "sha256": "39318d4e5f12500aeffae26059e635478bb42196e27c395d6b5e688d01800cfa"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_0512.imem.bin",
+      "sha256": "f4a8a9577978d1223fbda8027f091d799f2836baaa17bf9d1aded1d3d0672393"
+    },
+    {
+      "bytes": 56,
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/build_v2/rsp_tick_holdout_2048.imem.bin",
+      "sha256": "a98424aa476f3237d2e0c9ae538a445f8db1475b119f24b63853592319925e85"
+    }
+  ],
+  "count_ticks_per_rsp_clock": "3/4 nominal ratio; conversion only",
+  "count_wrap": "raw 32-bit Count; elapsed=(end-start) modulo 2^32",
+  "created_utc": "2026-10-31T17:07:05.838417+00:00",
+  "evidence": "SIM / UNCLEAN / prospective freeze; no physical timings read",
+  "exposure": "No physical results opened. Previous five-case/empty64 and Q6 evidence remain disclosed and are not scored here. This is prospective with respect to the four newly specified modes only.",
+  "fixture": "T64-TICK-HOLDOUT-LAUNCH-HALT-V1",
+  "legacy_calibration": "FAIL remains: prior worst residual 32.4732%",
+  "models": "RSP instruction issue trace only; CPU launch/poll/wait/detection point is not calibrated (point 0 retained, 0..4096 unmeasured envelope)",
+  "parameter_manifest": {
+    "acc_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) accumulator semantics pp35-37; forwarding unmeasured"
+    },
+    "branch_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule5"
+    },
+    "dmem_bank_bytes": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 16,
+      "low": 1,
+      "point": 8,
+      "source": "ANALYTIC bank sensitivity hypothesis; not an established RSP bank map"
+    },
+    "dmem_bank_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "ANALYTIC optional consecutive-access bank hypothesis; no PHYS fit"
+    },
+    "dmem_unaligned_penalty": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 0,
+      "point": 0,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) vector memory pp47-55; opcode/address dependent, not calibrated"
+    },
+    "flags_ready": {
+      "evidence": "ANALYTIC unmeasured planning prior",
+      "high": 4,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) VCC compare-to-VMRG p72; other flag paths unmeasured"
+    },
+    "load_store_bubble": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule3"
+    },
+    "scalar_alu_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 1,
+      "low": 1,
+      "point": 1,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p44 bypass"
+    },
+    "scalar_load_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 3,
+      "low": 3,
+      "point": 3,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule2"
+    },
+    "vector_ready": {
+      "evidence": "ANALYTIC vendor documented",
+      "high": 4,
+      "low": 4,
+      "point": 4,
+      "source": "SGI RSP Guide, cover v1.1 / footers rev1.0 (1996) p43 rule1"
+    }
+  },
+  "prediction_source_commit": "4841107368da444fa44476b98b5b52a11f1e527b",
+  "rom_sha256": "dcbe2cccd645020e98246d70df3a223886bb90c8805a8983468559ab167aa735",
+  "rom_source_commit": "4f905e6ff9bc16310760afc7f61456753d1bd1af",
+  "scored_boundary": "CPU CP0 Count immediately before SP-PC programming and SP HALT clear; stop at CPU observation of SP HALT after bounded polling",
+  "simulator_python": {
+    "executable": "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-predictor-fitter-20261026/bin/python",
+    "sha256": "cd353074fb2780e9ed5bdaf2ed6aeab5bd9fc0c883041ea2228da4b653d97903",
+    "version": "3.15.1"
+  },
+  "toolchain_tree_sha256": "dd7fc4b0f4a39a0216e747c3d1db46a9b4036752d880097af5eae17de38139fd",
+  "ucode_sources": [
+    {
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0000.S",
+      "sha256": "e77347ae8b25bec904e223cb8db1d4d3bf92fabde9800689057eb78094b2bc9b"
+    },
+    {
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0128.S",
+      "sha256": "15efd793a677101d648669dc2d219c1a934633efdc52e2e6732a16cc586b1345"
+    },
+    {
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_0512.S",
+      "sha256": "e4ca8dd2ffe5b96f3416eb7f94cad1ac3b4d6869374b43774847987483bc0e1b"
+    },
+    {
+      "path": "benchmarks/n64/rsp_tick_holdout_v1/rsp_tick_holdout_2048.S",
+      "sha256": "e39aed075b60d0f19f39d7ac4a98e5494412ad1d0f468420cce17b8bcc1dde0b"
+    }
+  ]
+}
