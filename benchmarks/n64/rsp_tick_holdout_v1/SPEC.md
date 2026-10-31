@@ -2,6 +2,8 @@
 
 **State:** HOST fixture and prospective SIM freeze only. No upload or PHYS result.
 The prior five-case tick calibration remains FAIL at a 32.4732% worst residual.
+The original `prediction_freeze.json` is superseded by `prediction_freeze_v2.json`;
+v2 adds the explicit `rsp_init` preflight before upload and pins its separate ROM.
 
 ## Question and modes
 
@@ -18,7 +20,7 @@ branch and delay slot are part of each exact instruction trace and prediction.
 poll -> first CPU observation of SP_STATUS HALT -> CP0 Count end`. ROM upload,
 boot, microcode upload, debug output, verification and final park are outside
 the interval. There is no PI transfer in the interval. The code is staged with
-`rsp_load` while halted. Interrupts are disabled only within the timed interval.
+`rsp_load` after `rsp_init` halts the SP. Interrupts are disabled only within the timed interval.
 Polling timeout is 10,000,000 raw Count ticks. Elapsed count is the modulo-2^32
 difference of the recorded start and end values.
 
@@ -44,7 +46,8 @@ From the Tensor64 root, using the installed native libdragon toolchain:
 ```sh
 make -C benchmarks/n64/rsp_tick_holdout_v1 \
   N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain \
-  TH_BUILD_ID=T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST
+  TH_BUILD_ID=T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST \
+  BUILD_DIR=build_v2 TH_ROM_NAME=rsp_tick_holdout_v1_v2
 ```
 
 Physical use requires a separate exact-ROM-hash run scope, exclusive SC64

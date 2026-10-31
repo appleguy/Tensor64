@@ -87,6 +87,7 @@ static bool run_one(unsigned mode)
 int main(void)
 {
     t64_crash_recovery_install(); /* Required first executable statement. */
+    rsp_init();                  /* Halt/reset the SP before staging each ucode. */
     unsigned completed = 0;
     for (; completed < 4; ++completed)
         if (!run_one(completed)) break;

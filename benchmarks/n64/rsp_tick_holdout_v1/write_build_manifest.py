@@ -9,8 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 DEFAULT_N64_INST = "/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain"
-ROM_SOURCE_COMMIT = "00e3c5e5de4fac13df55e39ec199a74ae95e593c"
-DEST = HERE / "build_manifest.json"
+ROM_SOURCE_COMMIT = "UPDATE_AFTER_SOURCE_COMMIT"
+DEST = HERE / "build_manifest_v2.json"
 
 
 def sha(path: Path):
@@ -44,21 +44,21 @@ def main():
     if DEST.exists():
         raise SystemExit("refusing to overwrite immutable build manifest")
     n64_inst = Path(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_N64_INST).resolve()
-    if not (HERE / "rsp_tick_holdout_v1.z64").is_file():
+    if not (HERE / "rsp_tick_holdout_v1_v2.z64").is_file():
         raise SystemExit("ROM has not been built")
     local_sources = [HERE / name for name in (
         "Makefile", "SPEC.md", "main.c", "parse_capture.py", "predict.py",
         "rsp_tick_holdout_0000.S", "rsp_tick_holdout_0128.S",
         "rsp_tick_holdout_0512.S", "rsp_tick_holdout_2048.S",
-        "build.log", "build.commands.txt",
+        "build_v2.log", "build_v2.commands.txt",
     )]
     shared_sources = [ROOT / name for name in (
         "benchmarks/n64/crash_recovery.c", "benchmarks/n64/crash_recovery.h",
         "benchmarks/n64/hardware_telemetry.h", "benchmarks/n64/sc64aux.c",
         "benchmarks/n64/sc64aux.h",
     )]
-    binaries = [HERE / "rsp_tick_holdout_v1.z64", HERE / "build/rsp_tick_holdout_v1.elf"]
-    imem = [HERE / f"build/rsp_tick_holdout_{mode}.imem.bin"
+    binaries = [HERE / "rsp_tick_holdout_v1_v2.z64", HERE / "build_v2/rsp_tick_holdout_v1.elf"]
+    imem = [HERE / f"build_v2/rsp_tick_holdout_{mode}.imem.bin"
             for mode in ("0000", "0128", "0512", "2048")]
     if any(not path.is_file() for path in local_sources + shared_sources + binaries + imem):
         raise SystemExit("one or more source/build/hash inputs are missing")
@@ -76,10 +76,10 @@ def main():
         "evidence": "HOST build artifact; no emulator or physical execution",
         "fixture": "T64-TICK-HOLDOUT-LAUNCH-HALT-V1",
         "rom_source_commit": ROM_SOURCE_COMMIT,
-        "rom_build_id": "T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST",
-        "build_command": "make -B -C benchmarks/n64/rsp_tick_holdout_v1 N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain TH_BUILD_ID=T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST",
-        "build_log": "benchmarks/n64/rsp_tick_holdout_v1/build.log",
-        "command_expansion": "benchmarks/n64/rsp_tick_holdout_v1/build.commands.txt",
+        "rom_build_id": "T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST_V2",
+        "build_command": "make -B -C benchmarks/n64/rsp_tick_holdout_v1 N64_INST=/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain TH_BUILD_ID=T64_TICK_HOLDOUT_LAUNCH_HALT_V1_HOST_V2 BUILD_DIR=build_v2 TH_ROM_NAME=rsp_tick_holdout_v1_v2",
+        "build_log": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.log",
+        "command_expansion": "benchmarks/n64/rsp_tick_holdout_v1/build_v2.commands.txt",
         "rom": record(ROOT, binaries),
         "rsp_microcode_imem_bytes": record(ROOT, imem),
         "capture_parser": record(ROOT, [HERE / "parse_capture.py"]),

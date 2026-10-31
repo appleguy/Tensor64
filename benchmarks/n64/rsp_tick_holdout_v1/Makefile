@@ -3,7 +3,8 @@ $(error Set N64_INST to the existing native libdragon toolchain prefix)
 endif
 
 .DEFAULT_GOAL := all
-BUILD_DIR := build
+BUILD_DIR ?= build
+TH_ROM_NAME ?= rsp_tick_holdout_v1
 N64_ROM_ELFCOMPRESS := 0
 N64_ROM_TITLE := "T64 Tick Holdout V1"
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
@@ -16,7 +17,7 @@ OBJS := $(BUILD_DIR)/main.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o
 	$(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 
 .PHONY: all generate
-all: rsp_tick_holdout_v1.z64
+all: $(TH_ROM_NAME).z64
 
 $(BUILD_DIR)/main.o: main.c
 	@mkdir -p $(BUILD_DIR)
@@ -28,7 +29,7 @@ $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c ../sc64aux.c -o $@
 $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES))): $(addsuffix .S,$(UCODES))
-rsp_tick_holdout_v1.z64: $(BUILD_DIR)/rsp_tick_holdout_v1.elf
+$(TH_ROM_NAME).z64: $(BUILD_DIR)/rsp_tick_holdout_v1.elf
 $(BUILD_DIR)/rsp_tick_holdout_v1.elf: $(OBJS)
 
 -include $(wildcard $(BUILD_DIR)/*.d)
