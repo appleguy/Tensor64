@@ -1,0 +1,18 @@
+{
+  "any_model_quantized": false,
+  "any_teacher_model_loaded": false,
+  "compiler": "CUDA 13.4 nvcc 13.4.92, VS2022 MSVC 14.44",
+  "device_index_in_cuda_visible_devices": 0,
+  "executable_sha256": "a0b566666a2b0e387094a09f3bb71cc3889165b80bbe6a8e305f154a7bf7109c",
+  "exit_code": 0,
+  "fidelity_scope": "1-element BF16-to-FP8 conversion only",
+  "physical_gpu_uuid": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+  "production_maya_changed": false,
+  "runtime_DLL": "F:\\Tensor64-TeacherEval\\CUDA1343-20261101\\cuda-13.4.3-isolated-v2\\bin\\x64\\cudart64_13.dll",
+  "schema": "tensor64-cuda1343-isolated-sm89-device-smoke-v1",
+  "source_sha256": "9e2b9a3575a9eba0d972273fafa5acdb5f4b1cabdf1da3423264fb592d63d134",
+  "stderr": "",
+  "stdout": "SM89 cuBLAS=130800 BF16->FP8: 1.500000\n",
+  "supervisor_receipt_sha256": "523d8a4330625e6ef717d8e9398e93846f2233706487f0a99fdf71a0d5de5db4",
+  "timestamp_utc": "2026-11-01T21:53:56.898797+00:00"
+}
