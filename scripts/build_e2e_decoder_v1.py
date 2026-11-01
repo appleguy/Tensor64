@@ -9,7 +9,7 @@ SRC = ROOT / "benchmarks/n64/e2e_decoder_v1"
 RSP = ROOT / "benchmarks/n64/resident_block_rsp_v2"
 KERNELS = ROOT / "benchmarks/n64/kernels"
 N64 = ROOT / "benchmarks/n64"
-INPUTS = ([SRC / n for n in ("Makefile", "main.c", "e2e_core.c", "e2e_core.h")]
+INPUTS = ([SRC / n for n in ("Makefile", "main.c", "e2e_core.c", "e2e_core.h", "attention_partials.h")]
           + [KERNELS / n for n in ("t64_kernels.h", "gemv_i4.c", "norm_quant.c", "swiglu.c", "rope.c", "attn_gqa.c", "head_argmax.c", "kv_store.c", "utils.c")]
           + [RSP / "rsp_scaled_i4.S", RSP / "rsp_attention_kv.S"]
           + [N64 / "hardware_telemetry.c", N64 / "hardware_telemetry.h", N64 / "sc64aux.c", N64 / "sc64aux.h", N64 / "crash_recovery.c", N64 / "crash_recovery.h", N64 / "rsp/gemv_i4.h"])

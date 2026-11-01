@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "e2e_core.h"
+#include "attention_partials.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
@@ -59,7 +60,13 @@ DEFINE_RSP_UCODE(rsp_attention_kv);
 /* The resident attention overlay processes exactly 128 positions.  Changing
  * the portable core's context without replacing that ABI would leave part of
  * the key/value result unwritten or use the wrong per-head strides. */
-_Static_assert(E_CTX == 128, "RSP attention overlay requires 128-position context");
+#ifndef T64_EXPERIMENTAL_SEGMENTED_ATTENTION
+#define T64_EXPERIMENTAL_SEGMENTED_ATTENTION 0
+#endif
+_Static_assert(E_CTX == 128 || (E_CTX == 256 && T64_EXPERIMENTAL_SEGMENTED_ATTENTION),
+               "RSP attention overlay requires 128-position context");
+_Static_assert(E_HD == 64, "RSP attention partial layout requires 64 dimensions");
+enum { KV_SEGMENT = 128, KV_PARTS = E_CTX / KV_SEGMENT };
 static uint32_t scaled_overlay, kv_overlay;
 enum { DOT_BYTES = 65536, GUARD_BYTES = 64 };
 static uint8_t *guard_mem;
@@ -117,8 +124,9 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
 }
 static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
     (void)ctx; const e_state *s = g_state;
-    for (unsigned h = 0; h < E_NH; h++)
-        rspq_write(kv_overlay, 0, phys24(s->kc[l][h / 4]), phys24(qc + h * E_HD), phys24(raw + h * E_CTX * 2), E_CTX);
+    for (unsigned h = 0; h < E_NH; h++) for (unsigned p = 0; p < KV_PARTS; p++)
+        rspq_write(kv_overlay, 0, phys24(s->kc[l][h / 4] + p * KV_SEGMENT * E_HD),
+                   phys24(qc + h * E_HD), phys24(raw + (h * E_CTX + p * KV_SEGMENT) * 2), KV_SEGMENT);
     rspq_flush(); rspq_wait();
     data_cache_hit_invalidate(raw, E_NH * E_CTX * 4u);
     for (unsigned h = 0; h < E_NH; h++)
@@ -127,12 +135,14 @@ static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
 }
 static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     (void)ctx; const e_state *s = g_state;
-    for (unsigned h = 0; h < E_NH; h++)
-        rspq_write(kv_overlay, 1, phys24(s->vc[l][h / 4]), phys24(wc + h * E_CTX), phys24(raw + h * E_HD * 2), E_CTX);
+    for (unsigned h = 0; h < E_NH; h++) for (unsigned p = 0; p < KV_PARTS; p++)
+        rspq_write(kv_overlay, 1, phys24(s->vc[l][h / 4] + p * KV_SEGMENT * E_HD),
+                   phys24(wc + h * E_CTX + p * KV_SEGMENT),
+                   phys24(raw + (h * KV_PARTS + p) * E_HD * 2), KV_SEGMENT);
     rspq_flush(); rspq_wait();
-    data_cache_hit_invalidate(raw, E_NH * E_HD * 4u);
+    data_cache_hit_invalidate(raw, E_NH * KV_PARTS * E_HD * 4u);
     for (unsigned h = 0; h < E_NH; h++)
-        unpack_dots(raw + h * E_HD * 2, E_HD, dots + h * E_HD);
+        if (!e_reduce_value_partials(raw + h * KV_PARTS * E_HD * 2, KV_PARTS, dots + h * E_HD)) return false;
     return true;
 }
 typedef struct {
@@ -273,8 +283,8 @@ int main(void) {
     rspq_init();
     scaled_overlay = rspq_overlay_register(&rsp_scaled_i4);
     kv_overlay = rspq_overlay_register(&rsp_attention_kv);
-    t64_hwtelemetry_logf("T64BENCH,E2E_SETUP,d=512,q_heads=8,kv_heads=2,head_dim=64,ffn=%u,ctx=128,physical_layers=3,loops=%u,steps=%u,vocab=8192,kv_share_loops=1,kv_bits=8,scale_q=15,linear_output_q=6,act_qmax=8191,query_qmax=8191,prob_qmax=32767,backend=rsp_kv_cpu_softmax,weights_bytes=%u,weights_crc32=%08x,prompts_crc32=%08x,n_prompts=%u,gen_tokens=%u,load_ticks=%u\n",
-        (unsigned)E_F, (unsigned)E_LOOPS, (unsigned)E_STEPS, (unsigned)blob_n, (unsigned)wcrc, (unsigned)pcrc, n_prompts, gen, (unsigned)t_load);
+    t64_hwtelemetry_logf("T64BENCH,E2E_SETUP,d=512,q_heads=8,kv_heads=2,head_dim=64,ffn=%u,ctx=%u,physical_layers=3,loops=%u,steps=%u,vocab=8192,kv_share_loops=1,kv_bits=8,scale_q=15,linear_output_q=6,act_qmax=8191,query_qmax=8191,prob_qmax=32767,backend=rsp_kv_cpu_softmax,weights_bytes=%u,weights_crc32=%08x,prompts_crc32=%08x,n_prompts=%u,gen_tokens=%u,load_ticks=%u\n",
+        (unsigned)E_F, (unsigned)E_CTX, (unsigned)E_LOOPS, (unsigned)E_STEPS, (unsigned)blob_n, (unsigned)wcrc, (unsigned)pcrc, n_prompts, gen, (unsigned)t_load);
 
     /* Untimed canaries: RSP vs exact CPU integer reference on real weights / synthetic K,V. */
     wait_ms(5000);
