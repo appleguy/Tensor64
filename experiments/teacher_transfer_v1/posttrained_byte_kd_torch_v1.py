@@ -116,8 +116,13 @@ def ordinary_byte_kd(
     n=int(accepted.sum().item())
     if not n:
         raise ValueError("zero actual eligible KD targets; don't claim a KD dose")
-    student_p=student_event_probs(student_logits,student_map).reshape(-1,N_EVENTS)
-    pq=student_p[accepted,:BYTE_CLASSES]
+    # Project only independently admitted KD positions. The dense CE loss is
+    # unchanged; rejected/user/EOS positions must not allocate a 16K-way
+    # student softmax merely to be discarded. Boolean indexing preserves
+    # autograd back to the original student logits and zeroes rejected rows.
+    admitted_logits=student_logits.reshape(-1,VOCAB)[accepted]
+    student_p=student_event_probs(admitted_logits,student_map)
+    pq=student_p[:,:BYTE_CLASSES]
     qq=q[accepted,:BYTE_CLASSES]
     spmass=pq.sum(-1,keepdim=True)
     tqmass=qq.sum(-1,keepdim=True)

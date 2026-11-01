@@ -1,0 +1,76 @@
+{
+  "bf16_sha256": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+  "bpm_map_sha256": "9c6db7ff93bb9801f57466705f08e3de9d460122036e568e7380607b47b8e3c7",
+  "cache_payload_analytic_only_no_implementation": true,
+  "eligible_mask_sha256": "499d4cec57f5b623265bdd87b26cb5d01528e54d1b3d50c51c921b32f242b680",
+  "evidence": "REAL_BF16_SOURCE_LOGPROBS_FIRSTHOP_SCORING_ONLY",
+  "multi_token_likelihood_not_established": true,
+  "passed_firsthop_residual_le_0_005": 604,
+  "qualified_firstbyte_rows": 606,
+  "quantization_error_not_included": true,
+  "residual_mass": {
+    "count": 604,
+    "max": 0.0007735635920580066,
+    "mean": 1.2387825001368704e-05,
+    "min": 5.7905607775840225e-12,
+    "p50": 8.662086178780105e-07,
+    "p95": 3.594202182303317e-05,
+    "p99": 0.0003013623300149503
+  },
+  "retention": {
+    "0.99": {
+      "analytic_compression_ratio": 32.832360123155325,
+      "fraction_k_le_128": 0.7019867549668874,
+      "fraction_k_le_32": 0.5364238410596026,
+      "fraction_k_le_512": 0.8493377483443708,
+      "full_16K_float16_bytes_per_row": 32768,
+      "mean_ideal_payload_bytes_per_row": 998.0397350993378,
+      "required_k": {
+        "count": 604,
+        "max": 3679.0,
+        "mean": 248.50993377483445,
+        "min": 1.0,
+        "p50": 26.5,
+        "p95": 1344.6000000000008,
+        "p99": 2668.9700000000084
+      }
+    },
+    "0.995": {
+      "analytic_compression_ratio": 19.1185916755537,
+      "fraction_k_le_128": 0.6059602649006622,
+      "fraction_k_le_32": 0.4420529801324503,
+      "fraction_k_le_512": 0.7632450331125827,
+      "full_16K_float16_bytes_per_row": 32768,
+      "mean_ideal_payload_bytes_per_row": 1713.9337748344371,
+      "required_k": {
+        "count": 604,
+        "max": 4985.0,
+        "mean": 427.4834437086093,
+        "min": 1.0,
+        "p50": 51.0,
+        "p95": 2206.85,
+        "p99": 3865.2400000000107
+      }
+    },
+    "0.999": {
+      "analytic_compression_ratio": 7.161564670157735,
+      "fraction_k_le_128": 0.3923841059602649,
+      "fraction_k_le_32": 0.26655629139072845,
+      "fraction_k_le_512": 0.5612582781456954,
+      "full_16K_float16_bytes_per_row": 32768,
+      "mean_ideal_payload_bytes_per_row": 4575.536423841059,
+      "required_k": {
+        "count": 604,
+        "max": 8048.0,
+        "mean": 1142.8841059602648,
+        "min": 1.0,
+        "p50": 291.0,
+        "p95": 4715.85,
+        "p99": 6695.800000000001
+      }
+    }
+  },
+  "schema": "tensor64-posttrained-LFM-Ultra16K-real-C1-adaptive-topk-retention-v1",
+  "student_training_allowed": false,
+  "topk_tail_group_must_be_preserved_and_validated": true
+}

@@ -1,0 +1,22 @@
+{
+  "absolute_loss_difference": 0.0,
+  "evidence": "SYNTHETIC_CPU_ONLY_NOT_REAL_TEACHER_OR_STUDENT",
+  "max_gradient_difference": 0.0,
+  "median_dense_forward_backward_seconds": 0.02216170000610873,
+  "median_sparse_forward_backward_seconds": 0.0028087999671697617,
+  "median_speedup_dense_over_sparse": 7.890095508808903,
+  "new_softmax_elements": 131072,
+  "old_softmax_elements": 4194304,
+  "qualified_fraction": 0.03125,
+  "qualified_kd_positions": 8,
+  "random_seed": 20261101,
+  "schema": "t64-sparse-byte-KD-CPU-only-equivalence-benchmark-v1",
+  "softmax_elements_ratio": 32.0,
+  "source_training_ready": false,
+  "student_logits_width": 16384,
+  "student_positions": 256,
+  "teacher_model_loaded": false,
+  "threads": 2,
+  "trials_per_variant": 9,
+  "used_GPU": false
+}

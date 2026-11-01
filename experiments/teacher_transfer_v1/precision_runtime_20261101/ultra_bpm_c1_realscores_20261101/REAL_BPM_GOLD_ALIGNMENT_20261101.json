@@ -1,0 +1,165 @@
+{
+  "BF16": {
+    "BPM_Ultra_gold_probability_below_1e-6": {
+      "count": 16,
+      "fraction": 0.026402640264026403
+    },
+    "BPM_Ultra_gold_probability_exact_zero": {
+      "count": 0,
+      "fraction": 0.0
+    },
+    "BPM_Ultra_gold_rank_le_128": {
+      "count": 558,
+      "fraction": 0.9207920792079208
+    },
+    "BPM_Ultra_gold_rank_le_32": {
+      "count": 517,
+      "fraction": 0.8531353135313532
+    },
+    "BPM_top1_is_Ultra_gold": {
+      "count": 240,
+      "fraction": 0.39603960396039606
+    },
+    "metrics": {
+      "student_BPM_gold_prob": {
+        "count": 606,
+        "max": 0.999994153867418,
+        "mean": 0.33864682055539796,
+        "min": 2.661482706760987e-08,
+        "p50": 0.12609000550118873,
+        "p95": 0.9992894073922391,
+        "p99": 0.9999631786559693
+      },
+      "student_BPM_gold_rank": {
+        "count": 606,
+        "max": 9623.0,
+        "mean": 96.73102310231023,
+        "min": 1.0,
+        "p50": 2.0,
+        "p95": 300.75,
+        "p99": 2165.1500000000024
+      },
+      "teacher_native_gold_prob": {
+        "count": 606,
+        "max": 0.9999941494238409,
+        "mean": 0.35087248450952424,
+        "min": 4.9139818597150615e-08,
+        "p50": 0.1384282293148859,
+        "p95": 0.9993944277673368,
+        "p99": 0.9999532293788354
+      },
+      "teacher_native_gold_rank": {
+        "count": 606,
+        "max": 13790.0,
+        "mean": 111.62871287128714,
+        "min": 1.0,
+        "p50": 2.0,
+        "p95": 285.25,
+        "p99": 2447.0000000000373
+      }
+    },
+    "n": 606,
+    "native_teacher_gold_rank_le_32": {
+      "count": 522,
+      "fraction": 0.8613861386138614
+    },
+    "source_gold_maps_to_exact_Ultra_gold_ID": {
+      "count": 582,
+      "fraction": 0.9603960396039604
+    },
+    "teacher_native_top1_is_native_gold": {
+      "count": 249,
+      "fraction": 0.41089108910891087
+    }
+  },
+  "GPU_used": false,
+  "Q8": {
+    "BPM_Ultra_gold_probability_below_1e-6": {
+      "count": 14,
+      "fraction": 0.0231023102310231
+    },
+    "BPM_Ultra_gold_probability_exact_zero": {
+      "count": 0,
+      "fraction": 0.0
+    },
+    "BPM_Ultra_gold_rank_le_128": {
+      "count": 557,
+      "fraction": 0.9191419141914191
+    },
+    "BPM_Ultra_gold_rank_le_32": {
+      "count": 514,
+      "fraction": 0.8481848184818482
+    },
+    "BPM_top1_is_Ultra_gold": {
+      "count": 244,
+      "fraction": 0.40264026402640263
+    },
+    "metrics": {
+      "student_BPM_gold_prob": {
+        "count": 606,
+        "max": 0.9999924306449537,
+        "mean": 0.34105303348874,
+        "min": 2.4098987356569976e-08,
+        "p50": 0.12267882079537447,
+        "p95": 0.9994136583455051,
+        "p99": 0.9999697721462301
+      },
+      "student_BPM_gold_rank": {
+        "count": 606,
+        "max": 9602.0,
+        "mean": 96.75577557755776,
+        "min": 1.0,
+        "p50": 2.0,
+        "p95": 253.25,
+        "p99": 2311.1000000000045
+      },
+      "teacher_native_gold_prob": {
+        "count": 606,
+        "max": 0.999992427186506,
+        "mean": 0.35390867365040846,
+        "min": 6.177555294873206e-08,
+        "p50": 0.15084505770624676,
+        "p95": 0.9994782814289069,
+        "p99": 0.9999561732008146
+      },
+      "teacher_native_gold_rank": {
+        "count": 606,
+        "max": 14084.0,
+        "mean": 115.20297029702971,
+        "min": 1.0,
+        "p50": 2.0,
+        "p95": 255.75,
+        "p99": 2526.500000000003
+      }
+    },
+    "n": 606,
+    "native_teacher_gold_rank_le_32": {
+      "count": 521,
+      "fraction": 0.8597359735973598
+    },
+    "source_gold_maps_to_exact_Ultra_gold_ID": {
+      "count": 582,
+      "fraction": 0.9603960396039604
+    },
+    "teacher_native_top1_is_native_gold": {
+      "count": 252,
+      "fraction": 0.4158415841584158
+    }
+  },
+  "Ultra_ordinary_IDs_with_no_source_firsthop_inbound_tokens": 49,
+  "eligible_position_count": 606,
+  "evidence": "REAL_POSTTRAINED_LFM_TEACHER_F32_LOGPROBS_C1_SCORING_ONLY",
+  "firsthop_cannot_represent_multi_teacher_token_completion_exactly": true,
+  "model_weights_loaded": false,
+  "raw_source_text_or_per_position_scores_saved": false,
+  "schema": "tensor64-real-C1-Ultra16K-firsthop-gold-probability-audit-v1",
+  "source_shas": {
+    "bf16": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+    "map": "9c6db7ff93bb9801f57466705f08e3de9d460122036e568e7380607b47b8e3c7",
+    "mask": "499d4cec57f5b623265bdd87b26cb5d01528e54d1b3d50c51c921b32f242b680",
+    "q8": "97118609f80386510f50008ad0905efad090ad752d853275a29d076e065d7562",
+    "row_index": "4489fb032cbb8b558e0b78df58f94058e62059d73ce201954a064a8745f53b4e",
+    "scorer_binary": "ce23cce2cb3ac015b9d435ccbad08d876af008466ca169880dad07e32b20dcd9"
+  },
+  "student_training_authorized": false
+}
