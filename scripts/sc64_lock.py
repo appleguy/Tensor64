@@ -464,57 +464,61 @@ def sc64_session(
         _active_session_depth = 1
         _active_session_obj = session
 
-    # Setup watchdog for hold_timeout
+    # Install cleanup before any later initialization can fail.  In particular,
+    # Timer.start and signal registration may raise after ownership is recorded.
     watchdog_timer = None
-    if hold_timeout > 0:
-        def _hold_timeout_fired():
-            print(f"\n[sc64_session] ERROR: Session exceeded hold_timeout ({hold_timeout:.1f}s); aborting!", file=sys.stderr, flush=True)
-            os.kill(os.getpid(), signal.SIGTERM)
+    installed_handlers = []
+    entered = False
+    try:
+        if hold_timeout > 0:
+            def _hold_timeout_fired():
+                print(f"\n[sc64_session] ERROR: Session exceeded hold_timeout ({hold_timeout:.1f}s); aborting!", file=sys.stderr, flush=True)
+                os.kill(os.getpid(), signal.SIGTERM)
 
-        watchdog_timer = threading.Timer(hold_timeout, _hold_timeout_fired)
-        watchdog_timer.daemon = True
-        watchdog_timer.start()
+            watchdog_timer = threading.Timer(hold_timeout, _hold_timeout_fired)
+            watchdog_timer.daemon = True
+            watchdog_timer.start()
 
-    # Install signal handlers for guaranteed teardown on SIGINT/SIGTERM
-    orig_sigint = signal.getsignal(signal.SIGINT)
-    orig_sigterm = signal.getsignal(signal.SIGTERM)
-
-    def _signal_handler(signum, frame):
-        print(f"\n[sc64_session] Signal {signum} received; initiating guaranteed console teardown...", file=sys.stderr, flush=True)
-        if signum == signal.SIGINT:
-            raise KeyboardInterrupt()
-        else:
+        def _signal_handler(signum, frame):
+            print(f"\n[sc64_session] Signal {signum} received; initiating console teardown...", file=sys.stderr, flush=True)
+            if signum == signal.SIGINT:
+                raise KeyboardInterrupt()
             raise SystemExit(128 + signum)
 
-    try:
-        signal.signal(signal.SIGINT, _signal_handler)
-        signal.signal(signal.SIGTERM, _signal_handler)
-    except (ValueError, AttributeError):
-        pass
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            try:
+                original = signal.getsignal(signum)
+                signal.signal(signum, _signal_handler)
+                installed_handlers.append((signum, original))
+            except (ValueError, AttributeError):
+                # signal handlers cannot be installed outside the main thread.
+                break
 
-    try:
+        entered = True
         yield session
     finally:
-        if watchdog_timer is not None:
-            watchdog_timer.cancel()
-
         try:
-            signal.signal(signal.SIGINT, orig_sigint)
-            signal.signal(signal.SIGTERM, orig_sigterm)
-        except (ValueError, AttributeError):
-            pass
-
-        try:
-            if teardown_reboot:
-                if park_readback_path is None:
-                    teardown_console(port=port)
-                else:
-                    teardown_console(port=port, readback_path=park_readback_path)
+            try:
+                if watchdog_timer is not None:
+                    watchdog_timer.cancel()
+            finally:
+                for signum, original in reversed(installed_handlers):
+                    try:
+                        signal.signal(signum, original)
+                    except (ValueError, AttributeError):
+                        pass
         finally:
-            with _session_state_lock:
-                _active_session_depth = 0
-                _active_session_obj = None
+            try:
+                if entered and teardown_reboot:
+                    if park_readback_path is None:
+                        teardown_console(port=port)
+                    else:
+                        teardown_console(port=port, readback_path=park_readback_path)
+            finally:
+                with _session_state_lock:
+                    _active_session_depth = 0
+                    _active_session_obj = None
 
-            os.environ.pop("T64_SC64_LOCK_HELD", None)
-            os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
-            release_sc64_lock(fp)
+                os.environ.pop("T64_SC64_LOCK_HELD", None)
+                os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
+                release_sc64_lock(fp)
