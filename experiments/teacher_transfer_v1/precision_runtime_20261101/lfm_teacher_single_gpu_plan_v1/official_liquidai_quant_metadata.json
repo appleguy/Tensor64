@@ -1,0 +1,165 @@
+{
+  "24B_exploratory_only": true,
+  "8B_remains_primary": true,
+  "C1_source_scoring_only": true,
+  "available_VRAM_snapshot_MiB": {
+    "GPU1_4090": 24078,
+    "GPU2_3090": 24326
+  },
+  "captured_utc": "2026-11-01T22:48:49.116637+00:00",
+  "model_repos": {
+    "LFM2-24B-A2B": {
+      "files": [
+        {
+          "estimated_weight_only_free_mib_3090": 10578.33,
+          "estimated_weight_only_free_mib_4090": 10330.33,
+          "file_size_GB": 14.415,
+          "file_size_GiB": 13.425,
+          "file_size_bytes": 14415473952,
+          "filename": "LFM2-24B-A2B-Q4_K_M.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "eb4d2d4d4e61b795726c2f526c4434ca6bc725ad7a783691b58681f025cf58f2",
+          "minimum_6GiB_reserve_pass_both": true,
+          "preferred_8GiB_reserve_pass_both": true
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 8190.96,
+          "estimated_weight_only_free_mib_4090": 7942.96,
+          "file_size_GB": 16.919,
+          "file_size_GiB": 15.757,
+          "file_size_bytes": 16918818080,
+          "filename": "LFM2-24B-A2B-Q5_K_M.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "7cb2ca36fa46af81af20afa7016e787c53870f0f4af2ca97aec5b21fb218ec47",
+          "minimum_6GiB_reserve_pass_both": true,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 5654.37,
+          "estimated_weight_only_free_mib_4090": 5406.37,
+          "file_size_GB": 19.579,
+          "file_size_GiB": 18.234,
+          "file_size_bytes": 19578621216,
+          "filename": "LFM2-24B-A2B-Q6_K.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "ffb1fbe7d4d5f2946a006c6c09d380e56bfbeb050d0b64c9287fcafc46ae0ef7",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 148.48,
+          "estimated_weight_only_free_mib_4090": -99.52,
+          "file_size_GB": 25.352,
+          "file_size_GiB": 23.611,
+          "file_size_bytes": 25351965984,
+          "filename": "LFM2-24B-A2B-Q8_0.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "d73bdefc2180b34eb5fec15c9ffa8cec0c2f61d5bc501e2f5de2f3b2e7664293",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": -21164.64,
+          "estimated_weight_only_free_mib_4090": -21412.64,
+          "file_size_GB": 47.7,
+          "file_size_GiB": 44.424,
+          "file_size_bytes": 47700397344,
+          "filename": "LFM2-24B-A2B-BF16.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "111d7812f479fa0ae1b57db9f46cd57acb1df0f187d704b87ea50d3d67288876",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        }
+      ],
+      "repo": "LiquidAI/LFM2-24B-A2B-GGUF",
+      "revision": "6247d03b87c27c05a258feb5acdfb4d5efbf0bd8"
+    },
+    "LFM2.5-24B-A2B": {
+      "files": [
+        {
+          "estimated_weight_only_free_mib_3090": 11376.83,
+          "estimated_weight_only_free_mib_4090": 11128.83,
+          "file_size_GB": 13.578,
+          "file_size_GiB": 12.646,
+          "file_size_bytes": 13578190880,
+          "filename": "LFM2.5-24B-A2B-QAD-Q4_0.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "d1c03f73ecaf61017d70419eec9e5dc0b05d50ae26c23d522829b934fbabf8a5",
+          "minimum_6GiB_reserve_pass_both": true,
+          "preferred_8GiB_reserve_pass_both": true
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 10472.68,
+          "estimated_weight_only_free_mib_4090": 10224.68,
+          "file_size_GB": 14.526,
+          "file_size_GiB": 13.529,
+          "file_size_bytes": 14526258464,
+          "filename": "LFM2.5-24B-A2B-Q4_K_M.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "d3334405b96228eb9908cdebb5c6194908f2da64282bda852afc3a3910c64e7d",
+          "minimum_6GiB_reserve_pass_both": true,
+          "preferred_8GiB_reserve_pass_both": true
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 8085.31,
+          "estimated_weight_only_free_mib_4090": 7837.31,
+          "file_size_GB": 17.03,
+          "file_size_GiB": 15.86,
+          "file_size_bytes": 17029602592,
+          "filename": "LFM2.5-24B-A2B-Q5_K_M.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "7f3029ea2a8e40175496e5022cf7defdcc587df9703d3ed613e64daa51427ecb",
+          "minimum_6GiB_reserve_pass_both": true,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 5548.72,
+          "estimated_weight_only_free_mib_4090": 5300.72,
+          "file_size_GB": 19.689,
+          "file_size_GiB": 18.337,
+          "file_size_bytes": 19689405728,
+          "filename": "LFM2.5-24B-A2B-Q6_K.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "4c5f34cb94d4a29f0360d04eaa274bb1361ceae163f40f6361cb75d1bee139c2",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": 13.28,
+          "estimated_weight_only_free_mib_4090": -234.72,
+          "file_size_GB": 25.494,
+          "file_size_GiB": 23.743,
+          "file_size_bytes": 25493732640,
+          "filename": "LFM2.5-24B-A2B-Q8_0.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "f09bf094a8a138c5b645598ca1abb6696a0fde26662d7af649b0713fdef330b6",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        },
+        {
+          "estimated_weight_only_free_mib_3090": -21414.22,
+          "estimated_weight_only_free_mib_4090": -21662.22,
+          "file_size_GB": 47.962,
+          "file_size_GiB": 44.668,
+          "file_size_bytes": 47962094880,
+          "filename": "LFM2.5-24B-A2B-BF16.gguf",
+          "full_GPU_fit_verified": false,
+          "lfs_sha256": "55103fda18def5210dafac2d1f1125afc93baf604dc24cf0edf9e9aee0d576ec",
+          "minimum_6GiB_reserve_pass_both": false,
+          "preferred_8GiB_reserve_pass_both": false
+        }
+      ],
+      "repo": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+      "revision": "0912d33141f77e10705345a6732bfd83f0252fdc"
+    }
+  },
+  "multi_GPU_tensor_parallel_or_layer_split_forbidden": true,
+  "no_GPU_leases_touched": true,
+  "no_model_downloads_or_inference": true,
+  "origin": "official LiquidAI Hugging Face model repository metadata",
+  "preferred_weight_only_unallocated_mib": 8192,
+  "schema": "tensor64-official-LFM24-single-GPU-quant-metadata-v1",
+  "single_GPU_per_model": true,
+  "target_minimum_weight_only_unallocated_mib": 6144,
+  "warning": "free memory after GGUF file size is an optimistic lower bound on runtime requirements, not actual available training/adapter space"
+}
