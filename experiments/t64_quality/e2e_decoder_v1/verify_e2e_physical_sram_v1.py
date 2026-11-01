@@ -63,6 +63,21 @@ def verify_timing_rows(rows: list[str], results: list[dict], gen: int):
     return by_prompt, by_stage
 
 
+def verify_decode_ticks(tokens: list[dict], prompt: dict) -> list[int]:
+    """Check guest Count deltas and their prompt aggregate, including wraparound."""
+    ticks = []
+    for token in tokens:
+        start, end, elapsed = (int(token[k]) for k in ("start", "end", "ticks"))
+        if not (0 <= start < 1 << 32 and 0 <= end < 1 << 32):
+            raise ValueError("token Count range")
+        if not 0 < elapsed < 1 << 31 or (end - start) % (1 << 32) != elapsed:
+            raise ValueError("token Count delta")
+        ticks.append(elapsed)
+    if int(prompt["decode_ticks"]) != sum(ticks):
+        raise ValueError("prompt decode tick sum")
+    return ticks
+
+
 def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Path,
            decode=None, allow_legacy_fixture: bool = False) -> dict:
     exp = json.loads(expected.read_text())
@@ -107,9 +122,8 @@ def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Pa
         ok_ids = ids == want["tokens"]; ok_crc = crcs == want["logit_crc32"]
         first = next((i for i in range(g) if ids[i] != want["tokens"][i] or crcs[i] != want["logit_crc32"][i]), None)
         mism += (not ok_ids) + (not ok_crc)
-        ticks = [int(t["ticks"]) for t in got]
-        if any(t <= 0 or t >= 1 << 31 for t in ticks): raise ValueError("token ticks")
         pr = prompt_rows[p]
+        ticks = verify_decode_ticks(got, pr)
         stages = {scope: stage_rows[(p, scope)] for scope in ("prefill", "decode")}
         entry = {"name": want["name"], "tokens_bit_exact": ok_ids, "logit_crc_bit_exact": ok_crc, "first_mismatch": first,
                  "token_ids": ids, "decode_ticks_per_token": ticks,

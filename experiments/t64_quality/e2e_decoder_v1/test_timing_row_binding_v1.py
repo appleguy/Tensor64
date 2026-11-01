@@ -1,6 +1,6 @@
 import unittest
 
-from experiments.t64_quality.e2e_decoder_v1.verify_e2e_physical_sram_v1 import verify_timing_rows
+from experiments.t64_quality.e2e_decoder_v1.verify_e2e_physical_sram_v1 import verify_decode_ticks, verify_timing_rows
 
 
 class TimingRowBindingTest(unittest.TestCase):
@@ -34,6 +34,19 @@ class TimingRowBindingTest(unittest.TestCase):
                 verify_timing_rows(rows, self.results, 2)
         with self.assertRaises(ValueError):
             verify_timing_rows(self.rows[:-1], self.results, 2)
+
+    def test_count_deltas_and_prompt_sum(self):
+        tokens = [{"start": "4294967290", "end": "5", "ticks": "11"},
+                  {"start": "10", "end": "30", "ticks": "20"}]
+        self.assertEqual(verify_decode_ticks(tokens, {"decode_ticks": "31"}), [11, 20])
+        for key, value in [("ticks", "12"), ("start", "-1"), ("end", "4294967296"),
+                           ("ticks", "0"), ("ticks", "2147483648")]:
+            changed = [dict(t) for t in tokens]
+            changed[0][key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                verify_decode_ticks(changed, {"decode_ticks": "31"})
+        with self.assertRaises(ValueError):
+            verify_decode_ticks(tokens, {"decode_ticks": "30"})
 
 
 if __name__ == "__main__":
