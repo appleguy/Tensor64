@@ -39,6 +39,30 @@ def verify_expected_prompts(exp: dict, meta: dict) -> None:
         raise ValueError("simulator expected prompts differ from ROM")
 
 
+def verify_timing_rows(rows: list[str], results: list[dict], gen: int):
+    """Bind each timing record to exactly one replay prompt and phase."""
+    prompts = [attributes(r, "T64BENCH,E2E_PROMPT,") for r in rows if r.startswith("T64BENCH,E2E_PROMPT,")]
+    stages = [attributes(r, "T64BENCH,E2E_STAGES,") for r in rows if r.startswith("T64BENCH,E2E_STAGES,")]
+    if len(prompts) != len(results) or len(stages) != 2 * len(results):
+        raise ValueError("prompt/stage row count")
+    by_prompt, by_stage = {}, {}
+    for row in prompts:
+        p = int(row["p"])
+        if p in by_prompt or not 0 <= p < len(results): raise ValueError("prompt row identity")
+        if int(row["len"]) != len(results[p]["ids"]) or int(row["gen"]) != gen:
+            raise ValueError("prompt row shape")
+        by_prompt[p] = row
+    for row in stages:
+        p, scope = int(row["p"]), row["scope"]
+        key = (p, scope)
+        if not 0 <= p < len(results) or scope not in ("prefill", "decode") or key in by_stage:
+            raise ValueError("stage row identity")
+        if int(row["tokens"]) != (len(results[p]["ids"]) - 1 if scope == "prefill" else gen):
+            raise ValueError("stage row token count")
+        by_stage[key] = row
+    return by_prompt, by_stage
+
+
 def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Path,
            decode=None, allow_legacy_fixture: bool = False) -> dict:
     exp = json.loads(expected.read_text())
@@ -73,6 +97,7 @@ def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Pa
     toks = [attributes(r, "T64BENCH,E2E_TOK,") for r in rows if r.startswith("T64BENCH,E2E_TOK,")]
     n, g = meta["n_prompts"], meta["gen_tokens"]
     if len(toks) != n * g: raise ValueError("token row count")
+    prompt_rows, stage_rows = verify_timing_rows(rows, exp["results"], g)
     per_prompt, mism = [], 0
     for p in range(n):
         want = exp["results"][p]
@@ -84,8 +109,8 @@ def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Pa
         mism += (not ok_ids) + (not ok_crc)
         ticks = [int(t["ticks"]) for t in got]
         if any(t <= 0 or t >= 1 << 31 for t in ticks): raise ValueError("token ticks")
-        pr = [attributes(r, "T64BENCH,E2E_PROMPT,") for r in rows if r.startswith("T64BENCH,E2E_PROMPT,")][p]
-        stages = {a["scope"]: a for a in (attributes(r, "T64BENCH,E2E_STAGES,") for r in rows if r.startswith("T64BENCH,E2E_STAGES,")) if a["p"] == str(p)}
+        pr = prompt_rows[p]
+        stages = {scope: stage_rows[(p, scope)] for scope in ("prefill", "decode")}
         entry = {"name": want["name"], "tokens_bit_exact": ok_ids, "logit_crc_bit_exact": ok_crc, "first_mismatch": first,
                  "token_ids": ids, "decode_ticks_per_token": ticks,
                  "prefill_ticks": int(pr["prefill_ticks"]), "decode_ticks": int(pr["decode_ticks"]),
