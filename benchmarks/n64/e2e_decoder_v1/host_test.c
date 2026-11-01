@@ -1,8 +1,10 @@
 /* Host harness: runs the portable core with the exact-integer CPU backend.
  * usage: host_test weights.bin ids.txt new_tokens   (ids.txt: space-separated token ids) */
 #include "e2e_core.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 int main(int argc, char **argv) {
     if (argc < 4) return 2;
     FILE *f = fopen(argv[1], "rb"); fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
@@ -19,8 +21,27 @@ int main(int argc, char **argv) {
         fclose(tf);
         e_model_set_engram_tables(&m, tblob, 0);
     }
-    unsigned ids[128], cnt = 0; f = fopen(argv[2], "r"); while (fscanf(f, "%u", &ids[cnt]) == 1) cnt++; fclose(f);
-    unsigned gen = (unsigned)atoi(argv[3]);
+    char *end;
+    errno = 0;
+    unsigned long requested = strtoul(argv[3], &end, 10);
+    if (errno || end == argv[3] || *end || argv[3][0] == '-' || !requested || requested > E_CTX) {
+        fputs("invalid generation count\n", stderr); return 2;
+    }
+    unsigned gen = (unsigned)requested;
+    unsigned ids[E_CTX], cnt = 0;
+    f = fopen(argv[2], "r");
+    if (!f) { fputs("prompt open failed\n", stderr); return 2; }
+    char word[128];
+    while (fscanf(f, "%127s", word) == 1) {
+        errno = 0;
+        unsigned long id = strtoul(word, &end, 10);
+        if (strlen(word) == sizeof(word) - 1 || errno || end == word || *end || word[0] == '-' || id >= E_VOCAB || cnt >= E_CTX - gen) {
+            fputs("invalid or oversized prompt\n", stderr); fclose(f); return 2;
+        }
+        ids[cnt++] = (unsigned)id;
+    }
+    if (ferror(f) || !cnt) { fputs("empty or unreadable prompt\n", stderr); fclose(f); return 2; }
+    fclose(f);
     e_state_reset(&st);
     int tok = 0;
     for (unsigned i = 0; i < cnt; i++) { tok = e_step(&m, &st, &e_cpu_backend, ids[i], i == cnt - 1); if (tok < 0) { puts("step failed"); return 1; } }
