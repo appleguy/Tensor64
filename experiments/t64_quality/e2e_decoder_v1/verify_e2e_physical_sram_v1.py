@@ -5,7 +5,7 @@ Binds ROM/ELF/manifest identity and payload CRC, then requires every generated t
 logit-vector CRC32 to equal the host bit-exact simulator output (sim_e2e_v1.py --out).
 """
 from __future__ import annotations
-import argparse, hashlib, json, re, sys
+import argparse, hashlib, json, re, struct, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,6 +20,25 @@ STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aqua
 def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def verify_expected_prompts(exp: dict, meta: dict) -> None:
+    """Bind replay inputs, in order, to the prompt bytes embedded in the ROM."""
+    n, gen = meta["n_prompts"], meta["gen_tokens"]
+    results = exp["results"]
+    if type(n) is not int or type(gen) is not int or n <= 0 or gen <= 0 or len(results) != n:
+        raise ValueError("expected prompt counts")
+    data = b"T64PRM01" + struct.pack(">II", n, gen)
+    for result in results:
+        ids = result["ids"]
+        if not isinstance(ids, list) or not ids or any(type(i) is not int or not 0 <= i < 8192 for i in ids):
+            raise ValueError("expected prompt token ids")
+        if len(result["tokens"]) != gen or len(result["logit_crc32"]) != gen:
+            raise ValueError("expected generated token count")
+        body = b"".join(struct.pack(">H", i) for i in ids)
+        data += struct.pack(">I", len(ids)) + body + b"\0" * ((-len(body)) % 4)
+    if hashlib.sha256(data).hexdigest() != meta["prompts_sha256"]:
+        raise ValueError("simulator expected prompts differ from ROM")
+
+
 def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Path,
            decode=None, allow_legacy_fixture: bool = False) -> dict:
     exp = json.loads(expected.read_text())
@@ -31,6 +50,7 @@ def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Pa
     bid = meta["rom_build_id"]
     if not re.fullmatch(r"t64rom1:e2e[0-9a-f]{20}", bid) or rom.read_bytes().count(bid.encode()) != 1: raise ValueError("build id")
     if exp["blob_sha256"] != meta["weights_sha256"]: raise ValueError("simulator expected output is for different weights")
+    verify_expected_prompts(exp, meta)
     text, env = read_crc_checked_payload(sram.read_bytes())
     rows = text.splitlines()
     if rows.count("META,rom_build_id=" + bid) != 1 or rows.count("META,schema=e2e_decoder_v1") != 1: raise ValueError("guest/ROM identity")
