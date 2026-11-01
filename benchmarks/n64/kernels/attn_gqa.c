@@ -16,8 +16,10 @@ bool t64_attention_gqa(
     unsigned kv_heads = cfg->kv_heads; /* 2 */
     unsigned head_dim = cfg->head_dim; /* 64 */
     unsigned max_ctx = cfg->max_ctx;   /* 128 */
+    /* Scratch arrays below hold at most 128 positions. Check before adding
+     * one so an out-of-range unsigned position cannot wrap to zero. */
+    if (max_ctx > 128 || pos >= max_ctx) return false;
     unsigned n = pos + 1;
-    if (n > max_ctx) return false;
 
     /* Step 1: Quantize Q heads to int16 codes */
     int16_t qcodes[8 * 64];

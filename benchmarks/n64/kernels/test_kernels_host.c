@@ -243,6 +243,12 @@ static void test_attention(void) {
     for (int i = 0; i < QH * HD; i++) {
         assert(isfinite(out_a[i]));
     }
+    assert(t64_attention_gqa(q, kc, ks, vc, vs, CTX - 1, &cfg, out_a));
+    assert(!t64_attention_gqa(q, kc, ks, vc, vs, CTX, &cfg, out_a));
+    assert(!t64_attention_gqa(q, kc, ks, vc, vs, UINT32_MAX, &cfg, out_a));
+    cfg.max_ctx = 256;
+    assert(!t64_attention_gqa(q, kc, ks, vc, vs, 0, &cfg, out_a));
+    assert(!t64_attention_gqa(q, kc, ks, vc, vs, 128, &cfg, out_a));
     printf("PASSED\n");
 }
 
