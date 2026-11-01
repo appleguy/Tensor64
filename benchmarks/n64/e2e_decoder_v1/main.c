@@ -222,10 +222,16 @@ static bool load_asset(const char *name, void **out, size_t *bytes) {
     return true;
 }
 
-static void log_stages(unsigned p, const char *scope, unsigned tokens, const uint64_t *t) {
-    char line[320]; int n = snprintf(line, sizeof line, "p=%u,scope=%s,tokens=%u", p, scope, tokens);
-    for (unsigned i = 0; i < S_NSTAGE; i++) n += snprintf(line + n, sizeof line - n, ",%s=%llu", e_stage_names[i], (unsigned long long)t[i]);
-    t64_hwtelemetry_logf("T64BENCH,E2E_STAGES,%s\n", line);
+#include "stage_format.h"
+
+static bool log_stages(unsigned p, const char *scope, unsigned tokens, const uint64_t *t) {
+    char line[512];
+    if (!e_format_stages(line, sizeof line, p, scope, tokens, t)) {
+        t64_hwtelemetry_logf("ERROR,e2e,stage_format,p=%u\n", p);
+        return false;
+    }
+    t64_hwtelemetry_logf("%s", line);
+    return true;
 }
 
 int main(void) {
@@ -341,7 +347,7 @@ int main(void) {
             sample_heap();
         }
         memcpy(snap, st->ticks, sizeof snap);
-        log_stages(p, "prefill", len - 1, snap);
+        if (!log_stages(p, "prefill", len - 1, snap)) goto failed;
         memset(st->ticks, 0, sizeof st->ticks);
         unsigned tok = ((unsigned)idp[2 * (len - 1)] << 8) | idp[2 * (len - 1) + 1];
         run_total += pre_total;
@@ -382,7 +388,7 @@ int main(void) {
             if (sc64aux_halted()) { t64_hwtelemetry_logf("ERROR,e2e,halted_by_host\n"); t64_hwtelemetry_flush(false); idle_forever(false); }
         }
         uint32_t p_end = TICKS_READ();
-        log_stages(p, "decode", gen, st->ticks);
+        if (!log_stages(p, "decode", gen, st->ticks)) goto failed;
         t64_hwtelemetry_logf("T64BENCH,E2E_PROMPT,p=%u,len=%u,gen=%u,prefill_ticks=%llu,decode_ticks=%llu,wall_start=%u,wall_end=%u\n",
             p, len, gen, (unsigned long long)pre_total, (unsigned long long)dec_total, (unsigned)p_start, (unsigned)p_end);
     }
