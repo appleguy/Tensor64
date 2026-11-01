@@ -1,0 +1,134 @@
+{
+  "DeepSeek_GPU0_preserved": true,
+  "Q8XL_native_device_peak_MiB": 9413,
+  "Q8XL_supervisor_exit_sha256": "0b80f475c51d45ddb75c176badc967ebe025dc5f14c133a865d48a9b6f27970e",
+  "Q8_K_XL_fraction_positions_lower_KL_than_Q8_0": 0.49393939393939396,
+  "aggregate": {
+    "BYTE_L1_BF16_to_Q8_0": {
+      "maximum": 0.4899732994835359,
+      "mean": 0.017225101767850363,
+      "median": 0.0005074532316126249,
+      "minimum": 1.982172580127966e-10
+    },
+    "BYTE_L1_BF16_to_Q8_K_XL": {
+      "maximum": 0.8125124694489155,
+      "mean": 0.01684915100035098,
+      "median": 0.0005405751668960877,
+      "minimum": 1.2401036074500257e-10
+    },
+    "KL_BF16_to_Q8_0": {
+      "maximum": 0.6931084379066604,
+      "mean": 0.013969738667593025,
+      "median": 0.00506606909534512,
+      "minimum": -3.110084403072846e-08
+    },
+    "KL_BF16_to_Q8_K_XL": {
+      "maximum": 0.5207661835966753,
+      "mean": 0.013666463189210812,
+      "median": 0.004749499221250041,
+      "minimum": -2.811144737305616e-08
+    },
+    "gold_NLL_abs_delta_Q8_0": {
+      "maximum": 1.9004419881451167,
+      "mean": 0.14989329310642338,
+      "median": 0.07431398022614744,
+      "minimum": 3.212959569915452e-07
+    },
+    "gold_NLL_abs_delta_Q8_K_XL": {
+      "maximum": 2.9759915179614844,
+      "mean": 0.14917619987338443,
+      "median": 0.07844887840445569,
+      "minimum": 1.4020547709447743e-06
+    }
+  },
+  "contexts": 26,
+  "family_mean": {
+    "nintendo-controller-faq": {
+      "BYTE_L1_BF16_to_Q8_0": 0.011448800537590922,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.011916621297793169,
+      "KL_BF16_to_Q8_0": 0.01206383322817978,
+      "KL_BF16_to_Q8_K_XL": 0.011732652703968508,
+      "gold_NLL_abs_delta_Q8_0": 0.14431559334175836,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.15151793872219843
+    },
+    "nintendo-n64-history": {
+      "BYTE_L1_BF16_to_Q8_0": 0.017548930580613173,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.016452746123565006,
+      "KL_BF16_to_Q8_0": 0.01572493581372548,
+      "KL_BF16_to_Q8_K_XL": 0.01572985737213919,
+      "gold_NLL_abs_delta_Q8_0": 0.15477018542078252,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.15303221533468786
+    },
+    "noaa-ocean-tides": {
+      "BYTE_L1_BF16_to_Q8_0": 0.007161450278469569,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.006203206311770289,
+      "KL_BF16_to_Q8_0": 0.0030391593913992846,
+      "KL_BF16_to_Q8_K_XL": 0.003396603535122542,
+      "gold_NLL_abs_delta_Q8_0": 0.055330593554797164,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.0600381524214268
+    },
+    "original-fiction-convention-planning": {
+      "BYTE_L1_BF16_to_Q8_0": 0.02531639334473857,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.02741289313812544,
+      "KL_BF16_to_Q8_0": 0.013242162037172302,
+      "KL_BF16_to_Q8_K_XL": 0.019082140009694253,
+      "gold_NLL_abs_delta_Q8_0": 0.13432271290252518,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.10775998306397437
+    },
+    "original-fiction-lantern-museum": {
+      "BYTE_L1_BF16_to_Q8_0": 0.029785037654513513,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.028258250227594563,
+      "KL_BF16_to_Q8_0": 0.03178489073138851,
+      "KL_BF16_to_Q8_K_XL": 0.022577410189328947,
+      "gold_NLL_abs_delta_Q8_0": 0.23503758981328354,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.2051261272502321
+    },
+    "tensor64-ultra-owner-policy": {
+      "BYTE_L1_BF16_to_Q8_0": 0.019322910435595156,
+      "BYTE_L1_BF16_to_Q8_K_XL": 0.01877947269585046,
+      "KL_BF16_to_Q8_0": 0.011248486258428378,
+      "KL_BF16_to_Q8_K_XL": 0.01265137473954453,
+      "gold_NLL_abs_delta_Q8_0": 0.16912211595470764,
+      "gold_NLL_abs_delta_Q8_K_XL": 0.18471720537483524
+    }
+  },
+  "full_vocab_classes": 128000,
+  "gpu1_canonical_lease_released": true,
+  "max_full_mass_error": {
+    "BF16": 5.777541225437943e-07,
+    "Q8_0": 1.3265743714629963e-07,
+    "Q8_K_XL": 1.1618387973921784e-07
+  },
+  "max_gold_NLL_error": {
+    "BF16": 0.0,
+    "Q8_0": 1.9065773457782598e-06,
+    "Q8_K_XL": 1.906527735684449e-06
+  },
+  "model_quantization_below_Q8": false,
+  "native_C1_request_sha256": "ce23cce2cb3ac015b9d435ccbad08d876af008466ca169880dad07e32b20dcd9",
+  "ordinary_positions": 639,
+  "positions": 660,
+  "qualified_5pct_byte_targets": {
+    "BF16": 606,
+    "Q8_0": 606,
+    "Q8_K_XL": 606
+  },
+  "schema": "t64-real-posttrained-C1-Q8XL-vs-Q8-vs-BF16-full-logprob-v1",
+  "scope": "teacher predictions ONLY; no student training/source-disjointness certification",
+  "source_full_native_logprob_SHA256": {
+    "BF16": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+    "Q8_0": "97118609f80386510f50008ad0905efad090ad752d853275a29d076e065d7562",
+    "Q8_K_XL": "82a16125b23ea0aa2ddd4c6047849ec236d033dfa2ec6ccedccdaf50a2718f3c"
+  },
+  "source_gold_NLL_SHA256": {
+    "BF16": "93b223dd8659396175bd4be3d7dc18a99bbb486527e8e0c04555e9a839888ffa",
+    "Q8_0": "6ccc71332186ca98cca2635bdaf56aa4f325f3c03cb5b1f06a7dc2ec84625375",
+    "Q8_K_XL": "ac535effa017a56184fb2004636d80a6a54e0a4ff62e22edcb125732f1b5a1ab"
+  },
+  "source_models": {
+    "BF16": "LiquidAI/LFM2.5-8B-A1B official posttrained BF16",
+    "Q8_0": "LiquidAI published posttrained Q8_0 SHA256 33ab3b8ce6a964fb8ebac89360c9b3cf72c4fa418d5e4c0a94d46883124d5c02",
+    "Q8_K_XL": "Unsloth posttrained Q8_K_XL SHA256 3e3df81ea436475a727905f01968069f0d2b4bc361b831f10d9137b004c3c395"
+  },
+  "synthetic_teacher_used": false
+}

@@ -1,0 +1,14 @@
+{
+  "changes": [
+    "exact one path pin to v11 gate",
+    "exact one SHA pin to v11 gate"
+  ],
+  "new_gate_sha256": "d357c48b3b9c536012bccb37344820a7c3430f217084bc039a84685ea7658354",
+  "new_header_sha256": "a3eb4afcec51bb7d8237f5e94c7db23ae668589a744cad13dd90f8797818531b",
+  "original_cpp_sha256": "19ee99e34faa60a48310dea5d5f8ccb717a0f1bf2ebc753def46860afc9595d8",
+  "original_header_sha256": "c4b7f6285547cd452ed823cd298cdf33d6dd544a2dc47dc720bbdda77746e303",
+  "production_cuda_maya_unmodified": true,
+  "schema": "tensor64-sco301-q8xl-native-inprocess-scorer-v11-v1",
+  "source_checkout_untouched": true,
+  "target": "SM89 GPU1 reference scoring via native llama.cpp b11716 CUDA12"
+}
