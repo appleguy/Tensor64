@@ -15,7 +15,13 @@
 #ifndef E_LOOPS_CFG
 #define E_LOOPS_CFG 4
 #endif
-enum { E_D = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = 128, E_VOCAB = 8192,
+#ifndef E_CTX_CFG
+#define E_CTX_CFG 128
+#endif
+#if E_CTX_CFG != 128 && E_CTX_CFG != 256
+#error "E_CTX_CFG must be 128 or 256"
+#endif
+enum { E_D = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = E_CTX_CFG, E_VOCAB = 8192,
        E_LAYERS = 3, E_LOOPS = E_LOOPS_CFG, E_STEPS = 3 * E_LOOPS_CFG, E_NMAT = 7,
        E_MAXCOLS = (E_F_CFG > 512 ? E_F_CFG : 512) };
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
@@ -45,9 +51,9 @@ typedef struct e_backend {
     void *ctx;
     /* act already quantized (q); out_q6[rows] receives sum over tiles of floor(dot*Q15/512). */
     bool (*gemv)(void *ctx, const e_mat *m, const e_quant *q, int32_t *out_q6);
-    /* qcodes[8][64] int16 -> dots[8][128] int32 over all 128 slots (GQA kv=h/4). */
+    /* qcodes[8][64] int16 -> dots[8][E_CTX] int32 (GQA kv=h/4). */
     bool (*key_dots)(void *ctx, unsigned layer, const int16_t *qcodes, int32_t *dots);
-    /* wcodes[8][128] int16 -> dots[8][64] int32. */
+    /* wcodes[8][E_CTX] int16 -> dots[8][64] int32. */
     bool (*value_dots)(void *ctx, unsigned layer, const int16_t *wcodes, int32_t *dots);
     /* Called after the CPU wrote RSP-visible memory (cache writeback on N64; NULL on host). */
     void (*sync_out)(void *ctx, const void *ptr, size_t bytes);
