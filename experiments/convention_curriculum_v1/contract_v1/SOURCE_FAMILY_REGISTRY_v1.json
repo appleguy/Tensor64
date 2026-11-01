@@ -16,7 +16,7 @@
    ],
    "rights_class": "RC2_publisher_fact_summary",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "Starter packet; derived LFM/Qwen candidates inherit this family and do not count as new facts.",
    "source_ids": [
     "n64-basics"
@@ -33,7 +33,7 @@
    ],
    "rights_class": "RC2_publisher_fact_summary",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "",
    "source_ids": [
     "controller-versions"
@@ -84,7 +84,7 @@
    ],
    "rights_class": "RC1_us_federal_work",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "requires water_cycle credit (CR2)",
    "source_ids": [
     "ocean-tides"
@@ -101,7 +101,7 @@
    ],
    "rights_class": "RC3_owner_original",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "",
    "source_ids": [
     "lantern-museum"
@@ -118,7 +118,7 @@
    ],
    "rights_class": "RC3_owner_original",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "",
    "source_ids": [
     "visitor-followups"
@@ -139,7 +139,7 @@
    ],
    "rights_class": "RC3_owner_original",
    "role": "train",
-   "credit_state": "candidate",
+   "credit_state": "credited",
    "notes": "ultra-identity and ultra-persona-contract-v1 describe one owner policy and stay one family in one role (OV-002).",
    "source_ids": [
     "ultra-identity",
@@ -718,7 +718,13 @@
     "B": "registry version bump moving the four unscored NASA pilot groups to TRAIN, superseding the val_ultra pilot artifact; choose dev macro families from a family with ample supply",
     "C": "keep as is, dev permanently exploratory"
    },
-   "recommended": "B: astronomy is a likely demo topic and the four curated primary-source groups are more useful as training; decision owner Tensor64 Training (SCO-309), reversible, no owner approval needed"
+   "recommended": "B: astronomy is a likely demo topic and the four curated primary-source groups are more useful as training; decision owner Tensor64 Training (SCO-309), reversible, no owner approval needed",
+   "disposition": {
+    "decision": "option C (Training owner, 2026-11-01): keep roles, quarantine the overlap; recommendation B was not adopted",
+    "ref": "contract_v1/SCO309_OV001_DISPOSITION_20261101.md (commit ef60cf20)",
+    "status_after": "open",
+    "accepted_by_c1_owner": "2026-11-01; consistent with the no-role-rewrite direction; the edge stays open and the consequences above stay in force"
+   }
   },
   {
    "id": "OV-002",
@@ -898,6 +904,15 @@
     "groundwater_hold_macro_overlap": 2
    },
    "state": "not_credited"
+  },
+  {
+   "id": "c2_inner_dev_style_probes_18",
+   "file": "experiments/convention_curriculum_v1/ULTRA_PERSONA_DATA_v1_C1.json",
+   "sha256": "e328d05ab396073bb0131b58691fcf1580c26adc8f2c93e1e34b9c42cf098efd",
+   "count": 18,
+   "role": "inner_dev",
+   "state": "dev_only_policy_shared_not_credited",
+   "note": "Style and identity probes authored from the same persona policy family that supplies TRAIN rows: question-disjoint, policy-shared. Usable for development; cannot serve as ultra_convention_persona_eval_v1."
   }
  ],
  "eval_assets": [
@@ -934,5 +949,13 @@
    "sha256": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
    "training_admission": "FORBIDDEN"
   }
- ]
+ ],
+ "revision_history": [
+  {
+   "revision": 1,
+   "sha256": "9d012d0eb4b16833d187e594596edf6014e1274a34e12fef93685ee9719e39a0",
+   "superseded_by_batch": "C2-curated-20261101"
+  }
+ ],
+ "revision": 2
 }

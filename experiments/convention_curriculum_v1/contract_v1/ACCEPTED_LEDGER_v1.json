@@ -5,22 +5,48 @@
  "label": "HOST / UNCLEAN",
  "accounting": "native 16K supervised assistant/EOS positions (CURRICULUM_SPEC_v1 accounting.definition)",
  "tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
- "native_artifact_root_private": "/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/SCOPED_NATIVE_HANDOFF_v1",
- "native_handoff_manifest_sha256": "39ab4fd03dcf4ec26edb38c27c43af8be2288be5110c0918560d700909605b37",
- "artifact_sha256": {
-  "tokenizer.json": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
-  "train_ultra.assistant_mask.bin": "7af4d98e1450d97e707cf6517f7010db5f25919335e08f80241d02f3147b0819",
-  "train_ultra.bin": "70d1c06cfac944eba23303354fa7846c4645f7d202af608dfefc1f04a3d39668",
-  "train_ultra.doc_spans.jsonl": "f1ae3c1399eca1b57d6b301159eceb75db32becc7c02e2640ba61dbd470c7937",
-  "val_ultra.assistant_mask.bin": "a7aaf6787d1db4fa87eac5d0c1b8d10190f8d8b83cd5a26c20924cc577325f28",
-  "val_ultra.bin": "dc0babd6880adb78d4d42dde0d1da0fc016b44dfaf37cdfbbd48b68c16c2063d",
-  "val_ultra.doc_spans.jsonl": "4fadcca587a003c8012958a9c9794c08de653e79593663dd0835401074d5af63"
- },
- "panel_flags_carried_as_residual": {
-  "approved_for_pilot_only": true,
-  "approved_for_production": false,
-  "reviewed_panel_manifest_sha256": "556b6aaf84f50660c33e2b726c70f05bfa7da4918fb8f2deee551a33118fc315"
- },
+ "batches": [
+  {
+   "batch_id": "C1-scoped-pilot",
+   "kind": "scoped_pilot",
+   "native_root_private": "/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/SCOPED_NATIVE_HANDOFF_v1",
+   "manifest_file": "NATIVE_HANDOFF.json",
+   "manifest_sha256": "39ab4fd03dcf4ec26edb38c27c43af8be2288be5110c0918560d700909605b37",
+   "artifact_sha256": {
+    "tokenizer.json": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+    "train_ultra.assistant_mask.bin": "7af4d98e1450d97e707cf6517f7010db5f25919335e08f80241d02f3147b0819",
+    "train_ultra.bin": "70d1c06cfac944eba23303354fa7846c4645f7d202af608dfefc1f04a3d39668",
+    "train_ultra.doc_spans.jsonl": "f1ae3c1399eca1b57d6b301159eceb75db32becc7c02e2640ba61dbd470c7937",
+    "val_ultra.assistant_mask.bin": "a7aaf6787d1db4fa87eac5d0c1b8d10190f8d8b83cd5a26c20924cc577325f28",
+    "val_ultra.bin": "dc0babd6880adb78d4d42dde0d1da0fc016b44dfaf37cdfbbd48b68c16c2063d",
+    "val_ultra.doc_spans.jsonl": "4fadcca587a003c8012958a9c9794c08de653e79593663dd0835401074d5af63"
+   },
+   "residual_flags": {
+    "approved_for_pilot_only": true,
+    "approved_for_production": false,
+    "reviewed_panel_manifest_sha256": "556b6aaf84f50660c33e2b726c70f05bfa7da4918fb8f2deee551a33118fc315"
+   }
+  },
+  {
+   "batch_id": "C2-curated-20261101",
+   "kind": "curated_export",
+   "native_root_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_v1_20261101/ULTRA16K_TRAIN_EXPORT_v1_C1_FINAL_20261101",
+   "manifest_file": "ULTRA16K_TRAIN_EXPORT_v1.json",
+   "manifest_sha256": "cff97d4a5053119befe47723db1f87966ae1aaac53777fe01a864086f6d57708",
+   "artifact_sha256": {
+    "TEACHER_SCORING_INPUTS_v1.jsonl": "60c203ae44bf077f2996a61bb97676293eb73cedb6bffa0c5afc98849488c2de",
+    "tokenizer.json": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+    "train_ultra.assistant_mask.bin": "a6b9eab5c71ddd9755a5ff3d38433e8ae05a00d12d2d5bd9f1e7ad83bf722ccb",
+    "train_ultra.bin": "f2c7a444b9021afd3038561ca48eb0536cd9c9e3eb895720c3e7fe877e1a6782",
+    "train_ultra.doc_spans.jsonl": "f4d6298cb1fe84511b9eb90c288a4624efaea925c5582271ef62955400d8f83c"
+   },
+   "residual_flags": {
+    "approved_for_production": false,
+    "production_training_ready": false,
+    "external_eval_disjointness_certified": false
+   }
+  }
+ ],
  "difficulty_note": "Pilot rows were hand-authored without a difficulty field; they credit the topic x format combination and are reported as unclassified, not assigned to a difficulty cell.",
  "entries": [
   {
@@ -36,7 +62,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 155,
-   "artifact": "train_ultra.doc_spans.jsonl"
+   "artifact": "train_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "train:noaa-salinity-primary",
@@ -51,7 +78,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 162,
-   "artifact": "train_ultra.doc_spans.jsonl"
+   "artifact": "train_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "train:usgs-quake-primary",
@@ -66,7 +94,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 150,
-   "artifact": "train_ultra.doc_spans.jsonl"
+   "artifact": "train_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "inner_dev:nasa-meteors-primary",
@@ -81,7 +110,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 160,
-   "artifact": "val_ultra.doc_spans.jsonl"
+   "artifact": "val_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "inner_dev:nasa-planets-primary",
@@ -96,7 +126,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 115,
-   "artifact": "val_ultra.doc_spans.jsonl"
+   "artifact": "val_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "inner_dev:nasa-stars-primary",
@@ -111,7 +142,8 @@
    "difficulty": null,
    "rows": 10,
    "positions": 114,
-   "artifact": "val_ultra.doc_spans.jsonl"
+   "artifact": "val_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
   },
   {
    "entry_id": "inner_dev:nasa-sun-primary",
@@ -126,7 +158,224 @@
    "difficulty": null,
    "rows": 10,
    "positions": 129,
-   "artifact": "val_ultra.doc_spans.jsonl"
+   "artifact": "val_ultra.doc_spans.jsonl",
+   "batch_id": "C1-scoped-pilot"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-fiction-lantern-museum:fiction-museum-lantern-choice:prose:d2",
+   "family_id": "fam-fiction-lantern-museum",
+   "source_id": "lantern-museum",
+   "source_group": "original-fiction-lantern-museum",
+   "fact_cluster": "fiction-museum-lantern-choice",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "english_short_stories",
+   "format": "prose",
+   "difficulty": 2,
+   "rows": 1,
+   "positions": 79,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-fiction-visitor-planning:fiction-two-visitor-display-plan:grounded_dialogue:d2",
+   "family_id": "fam-fiction-visitor-planning",
+   "source_id": "visitor-followups",
+   "source_group": "original-fiction-convention-planning",
+   "fact_cluster": "fiction-two-visitor-display-plan",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "grounded_conversation",
+   "format": "grounded_dialogue",
+   "difficulty": 2,
+   "rows": 2,
+   "positions": 61,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-controller-generations:n64-original-versus-modern-controller:grounded_dialogue:d1",
+   "family_id": "fam-n64-controller-generations",
+   "source_id": "controller-versions",
+   "source_group": "nintendo-controller-faq",
+   "fact_cluster": "n64-original-versus-modern-controller",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "grounded_dialogue",
+   "difficulty": 1,
+   "rows": 1,
+   "positions": 32,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-controller-generations:n64-original-versus-modern-controller:grounded_dialogue:d2",
+   "family_id": "fam-n64-controller-generations",
+   "source_id": "controller-versions",
+   "source_group": "nintendo-controller-faq",
+   "fact_cluster": "n64-original-versus-modern-controller",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "grounded_dialogue",
+   "difficulty": 2,
+   "rows": 2,
+   "positions": 76,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-controller-generations:n64-original-versus-modern-controller:grounded_dialogue:d3",
+   "family_id": "fam-n64-controller-generations",
+   "source_id": "controller-versions",
+   "source_group": "nintendo-controller-faq",
+   "fact_cluster": "n64-original-versus-modern-controller",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "grounded_dialogue",
+   "difficulty": 3,
+   "rows": 2,
+   "positions": 65,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-hardware-basics:n64-hardware-basics:grounded_dialogue:d1",
+   "family_id": "fam-n64-hardware-basics",
+   "source_id": "n64-basics",
+   "source_group": "nintendo-n64-history",
+   "fact_cluster": "n64-hardware-basics",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "grounded_dialogue",
+   "difficulty": 1,
+   "rows": 2,
+   "positions": 54,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-hardware-basics:n64-hardware-basics:grounded_dialogue:d2",
+   "family_id": "fam-n64-hardware-basics",
+   "source_id": "n64-basics",
+   "source_group": "nintendo-n64-history",
+   "fact_cluster": "n64-hardware-basics",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "grounded_dialogue",
+   "difficulty": 2,
+   "rows": 1,
+   "positions": 48,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-hardware-basics:n64-hardware-basics:persona_dialogue:d1",
+   "family_id": "fam-n64-hardware-basics",
+   "source_id": "n64-basics",
+   "source_group": "nintendo-n64-history",
+   "fact_cluster": "n64-hardware-basics",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "persona_dialogue",
+   "difficulty": 1,
+   "rows": 1,
+   "positions": 28,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-n64-hardware-basics:n64-hardware-basics:persona_dialogue:d2",
+   "family_id": "fam-n64-hardware-basics",
+   "source_id": "n64-basics",
+   "source_group": "nintendo-n64-history",
+   "fact_cluster": "n64-hardware-basics",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "retro_games_hardware",
+   "format": "persona_dialogue",
+   "difficulty": 2,
+   "rows": 1,
+   "positions": 52,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-tides:tides-and-tidal-range:grounded_dialogue:d1",
+   "family_id": "fam-tides",
+   "source_id": "ocean-tides",
+   "source_group": "noaa-ocean-tides",
+   "fact_cluster": "tides-and-tidal-range",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "science_nature_world",
+   "format": "grounded_dialogue",
+   "difficulty": 1,
+   "rows": 2,
+   "positions": 52,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-tides:tides-and-tidal-range:grounded_dialogue:d2",
+   "family_id": "fam-tides",
+   "source_id": "ocean-tides",
+   "source_group": "noaa-ocean-tides",
+   "fact_cluster": "tides-and-tidal-range",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "science_nature_world",
+   "format": "grounded_dialogue",
+   "difficulty": 2,
+   "rows": 1,
+   "positions": 36,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-ultra-persona-policy:ultra-identity-current-demo:persona_dialogue:d1",
+   "family_id": "fam-ultra-persona-policy",
+   "source_id": "ultra-identity",
+   "source_group": "tensor64-ultra-owner-policy",
+   "fact_cluster": "ultra-identity-current-demo",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "ultra_persona",
+   "format": "persona_dialogue",
+   "difficulty": 1,
+   "rows": 1,
+   "positions": 27,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
+  },
+  {
+   "entry_id": "C2-curated-20261101:fam-ultra-persona-policy:ultra-identity-current-demo:persona_dialogue:d2",
+   "family_id": "fam-ultra-persona-policy",
+   "source_id": "ultra-identity",
+   "source_group": "tensor64-ultra-owner-policy",
+   "fact_cluster": "ultra-identity-current-demo",
+   "role": "train",
+   "credit_state": "credited_unclean",
+   "topic": "ultra_persona",
+   "format": "persona_dialogue",
+   "difficulty": 2,
+   "rows": 4,
+   "positions": 123,
+   "batch_id": "C2-curated-20261101",
+   "artifact": "train_ultra.doc_spans.jsonl"
   }
- ]
+ ],
+ "revision_history": [
+  {
+   "revision": 1,
+   "sha256": "c256f49d34cafc9ee25d67d5dce39979989a2e56600a2578d63e0628923c6c3e",
+   "superseded_by_batch": "C2-curated-20261101"
+  }
+ ],
+ "revision": 2
 }

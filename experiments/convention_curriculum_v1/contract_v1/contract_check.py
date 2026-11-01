@@ -8,6 +8,7 @@ native artifacts. No network, model, GPU, SC64 or lockbox access. Python 3.10+, 
 """
 from __future__ import annotations
 import argparse
+import array
 import collections
 import csv
 import hashlib
@@ -292,6 +293,12 @@ def check_ledger(spec: dict, reg: dict, ledger: dict) -> list[str]:
     families = {f['family_id']: f for f in reg['families']}
     if ledger['tokenizer_sha256'] != spec['pins']['student_tokenizer_sha256']:
         errs.append('ledger tokenizer differs from the spec pin')
+    batches = {b['batch_id']: b for b in ledger['batches']}
+    if len(batches) != len(ledger['batches']):
+        errs.append('duplicate ledger batch ids')
+    for b in batches.values():
+        if b['kind'] not in ('scoped_pilot', 'curated_export') or not isinstance(b['residual_flags'].get('approved_for_production'), bool):
+            errs.append(f'ledger batch {b["batch_id"]} has an invalid kind or no recorded approved_for_production residual')
     joint = spec['weights']['joint_topic_format_bp']
     ids = set()
     for e in ledger['entries']:
@@ -299,6 +306,8 @@ def check_ledger(spec: dict, reg: dict, ledger: dict) -> list[str]:
             errs.append(f'duplicate ledger entry {e["entry_id"]}')
         ids.add(e['entry_id'])
         f = families.get(e['family_id'])
+        if e['batch_id'] not in batches:
+            errs.append(f'ledger entry {e["entry_id"]} names an unknown batch')
         if f is None or e['role'] != f['role']:
             errs.append(f'ledger entry {e["entry_id"]} family unknown or role differs')
             continue
@@ -314,8 +323,6 @@ def check_ledger(spec: dict, reg: dict, ledger: dict) -> list[str]:
             errs.append(f'ledger entry {e["entry_id"]} has an invalid difficulty')
         if not (isinstance(e['positions'], int) and e['positions'] > 0 and isinstance(e['rows'], int) and e['rows'] > 0):
             errs.append(f'ledger entry {e["entry_id"]} has non-positive counts')
-    if ledger['panel_flags_carried_as_residual']['approved_for_production'] is not False:
-        errs.append('ledger must carry the panel approved_for_production residual as recorded')
     return errs
 
 
@@ -384,11 +391,12 @@ def deficit_matrix(spec: dict, reg: dict, ledger: dict, hashes: dict) -> dict:
     for c in spec['concepts']:
         have = concept_pos[c['id']]
         met = all(concept_pos[r] >= need for r in c['requires'])
-        status = 'satisfied' if have >= need else 'ready' if met else 'blocked'
+        status = ('satisfied' if met else 'satisfied_out_of_order') if have >= need else 'ready' if met else 'blocked'
         concepts.append({'concept': c['id'], 'topic': c['topic'], 'level': c['level'], 'equal_share_target_positions': next(x['target_positions'] for x in topics if x['topic'] == c['topic']) // ctopic[c['topic']],
                          'credited_positions': have, 'status': status, 'blocked_by': [r for r in c['requires'] if concept_pos[r] < need],
                          'creditable_families': sum(1 for f in fam.values() if c['id'] in f['concept_ids'] and f['credit_state'] in ('credited', 'candidate'))})
     credited_total = sum(c['credited_positions'] for c in combos)
+    batch_flags = {b['batch_id']: b['residual_flags']['approved_for_production'] for b in ledger['batches']}
     return {
         'schema': 'tensor64-deficit-matrix-v1', 'matrix_id': 'DEFICIT_MATRIX_v1', 'spec_id': spec['spec_id'],
         'label': 'HOST / ANALYTIC / UNCLEAN. Derived from the three input files; regenerate with contract_check.py matrix --write. Not a corpus, cache or training-quality result.',
@@ -397,13 +405,15 @@ def deficit_matrix(spec: dict, reg: dict, ledger: dict, hashes: dict) -> dict:
             'credited_unclean_positions': credited_total, 'deficit_positions': total - credited_total, 'credited_share_of_initial_round': round(credited_total / total, 6),
             'shards_equivalent_credited': round(credited_total / spec['accounting']['shard_positions'], 4),
             'credited_rows': sum(e['rows'] for e in ledger['entries'] if e['credit_state'] == 'credited_unclean'),
-            'credited_all_from_panel_with_approved_for_production_false': True,
-            'strict_credit_if_panel_flag_were_a_gate': credited_total if ledger['panel_flags_carried_as_residual']['approved_for_production'] else 0,
+            'credited_by_batch': {b['batch_id']: sum(e['positions'] for e in ledger['entries'] if e['batch_id'] == b['batch_id'] and e['credit_state'] == 'credited_unclean') for b in ledger['batches']},
+            'credited_positions_with_approved_for_production_false': sum(e['positions'] for e in ledger['entries'] if e['credit_state'] == 'credited_unclean' and not batch_flags[e['batch_id']]),
+            'strict_credit_if_production_flag_were_a_gate': sum(e['positions'] for e in ledger['entries'] if e['credit_state'] == 'credited_unclean' and batch_flags[e['batch_id']]),
+            'concepts_credited_out_of_order': [c['concept'] for c in concepts if c['status'] == 'satisfied_out_of_order'],
             'dev_pilot_exploratory_positions': sum(c['dev_pilot_exploratory_positions'] for c in combos),
             'open_overlap_edges': [e['id'] for e in reg['overlap_edges'] if e['status'] == 'open'], 'families_blocked_by_open_edges': sorted(f for f in open_fams if fam[f]['role'] == 'train'),
             'unclassified_difficulty_positions': sum(unclassified.values()),
             'estimated_rows_for_full_round_at_planning_positions_per_row': -(-total * 10000 // int(pp['positions_per_row'] * 10000)),
-            'scale_note': 'Source-family supply, not GPU time, bounds the round: the pilot yielded about 156 positions per source group, and the cap sensitivity in topics[] sizes the cluster count the remaining deficit implies. SCO-309 acceptance already allows publishing a smaller valid manifest with the shortfall.'},
+            'scale_note': 'Source-family supply, not GPU time, bounds the round: topics[].min_fact_clusters_needed_at_cap sizes the cluster count the remaining deficit implies. SCO-309 acceptance already allows publishing a smaller valid manifest with the shortfall.'},
         'topics': topics, 'combos': combos, 'cells': cells, 'concepts': concepts}
 
 
@@ -471,44 +481,188 @@ def check_ops(spec: dict, ops_dir: Path) -> list[str]:
     return errs
 
 
+def read_u16(path: Path) -> list[int]:
+    data = array.array('H')
+    data.frombytes(path.read_bytes())
+    if sys.byteorder == 'big':
+        data.byteswap()
+    return list(data)
+
+
+def audit_batch(spec: dict, reg: dict, export_dir: Path, batch_id: str, directory: Path = HERE) -> tuple[list[str], list[dict], dict]:
+    """Gate a native Ultra16K export (ULTRA16K_TRAIN_EXPORT_v1) against the contract and return ledger entries."""
+    errs: list[str] = []
+    manifest = forge.read_json(export_dir / 'ULTRA16K_TRAIN_EXPORT_v1.json')
+    pin = spec['pins']['student_tokenizer_sha256']
+    for fn, meta in manifest['files'].items():
+        path = export_dir / fn
+        if not path.exists() or sha_file(path) != meta['sha256'] or path.stat().st_size != meta['bytes']:
+            errs.append(f'export file {fn} missing or differs from its manifest hash')
+    if manifest['student_tokenizer_sha256'] != pin or manifest['files']['tokenizer.json']['sha256'] != pin:
+        errs.append('export tokenizer differs from the spec pin')
+    if manifest['canonical_c1_spec_id'] != spec['spec_id'] or manifest['canonical_c1_spec_sha256'] != sha_file(directory / FILES['spec']):
+        errs.append('export is not bound to this frozen spec file')
+    known = {sha_file(directory / FILES['registry'])} | {h['sha256'] for h in reg.get('revision_history', [])}
+    if manifest['source_registry_sha256'] not in known:
+        errs.append('export registry hash is not a known registry revision')
+    if manifest.get('teacher_logits_present') or manifest.get('teacher_scored_shard_count'):
+        errs.append('a text export must not claim teacher logits or scored shards')
+    tokens = read_u16(export_dir / 'train_ultra.bin')
+    mask = (export_dir / 'train_ultra.assistant_mask.bin').read_bytes()
+    spans = forge.read_jsonl(export_dir / 'train_ultra.doc_spans.jsonl')
+    rows = forge.read_jsonl(export_dir / 'TEACHER_SCORING_INPUTS_v1.jsonl')
+    if len(tokens) != len(mask) or set(mask) - {0, 1}:
+        errs.append('token and mask files differ in length or the mask is not 0/1')
+    eos, pad, vocab = manifest['eos_token_id'], manifest['pad_token_id'], 16384
+    if any(t >= vocab or t == pad for t in tokens):
+        errs.append('tokens outside the 16K vocabulary or containing PAD')
+    cursor = 0
+    by_id = {}
+    for sp in spans:
+        if sp['start'] != cursor or sp['end'] <= sp['start']:
+            errs.append(f'span {sp["record_id"]} is not contiguous')
+        cursor = sp['end']
+        by_id[sp['record_id']] = sp
+        if tokens[sp['end'] - 1] != eos or mask[sp['end'] - 1] != 1:
+            errs.append(f'span {sp["record_id"]} does not end in a supervised EOS')
+        segments = sp['role_segments']
+        if sum(mask[sp['start']:sp['end']]) != sp['assistant_target_tokens'] or sum(g['assistant_target_tokens'] for g in segments) + 1 != sp['assistant_target_tokens'] or segments[-1]['end'] != sp['end'] - sp['start'] - 1:
+            errs.append(f'span {sp["record_id"]} mask or segment sums differ from assistant_target_tokens plus the terminal EOS')
+        for g in segments:
+            lo, hi, body = sp['start'] + g['start'], sp['start'] + g['end'], sp['start'] + g['content_start']
+            if g['role'] == 'user' and sum(mask[lo:hi]):
+                errs.append(f'span {sp["record_id"]} supervises user tokens')
+            if g['role'] == 'assistant' and (sum(mask[lo:body]) or sum(mask[body:hi]) != g['assistant_target_tokens']):
+                errs.append(f'span {sp["record_id"]} assistant segment mask differs from its target count or supervises a role label')
+            if g['role'] == 'assistant' and g['assistant_target_tokens'] > forge.LIMITS['max_answer_tokens'] + 1:
+                errs.append(f'span {sp["record_id"]} assistant segment exceeds the answer token limit')
+    if cursor != len(tokens) or sum(mask) != manifest['assistant_target_positions'] or len(spans) != manifest['records']:
+        errs.append('span coverage, mask total or record count differs from the manifest')
+    fam = {f['family_id']: f for f in reg['families']}
+    src = {s['source_id']: s for s in reg['sources']}
+    open_fams = {m for e in reg['overlap_edges'] if e['status'] == 'open' for m in e['a'] + e['b']}
+    joint = spec['weights']['joint_topic_format_bp']
+    groups: dict[tuple, list] = collections.defaultdict(lambda: [0, 0, set()])
+    seen_candidates = set()
+    if {r['record_id'] for r in rows} != set(by_id) or len(rows) != len(by_id):
+        errs.append('scoring rows and doc_spans cover different records')
+    for r in rows:
+        rid = r['record_id']
+        f = fam.get(r['c1_family_id'])
+        if f is None:
+            errs.append(f'{rid} names an unknown family')
+            continue
+        if r['role'] != 'train' or f['role'] != 'train' or f['credit_state'] not in ('candidate', 'credited') or f['family_id'] in open_fams:
+            errs.append(f'{rid} family {f["family_id"]} is not an open-edge-free creditable train family')
+        if not creditable(spec, f['rights_class']) or r['rights_status'] != f['rights_class']:
+            errs.append(f'{rid} rights class is not creditable or differs from the registry')
+        for sid, digest in r['source_sha256'].items():
+            if sid not in src or src[sid]['family_id'] != f['family_id'] or src[sid].get('source_sha256') != digest:
+                errs.append(f'{rid} source {sid} differs from the registry')
+        if r['topic_id'] != f['topic'] or r['format'] not in FORMATS or not joint[r['topic_id']][r['format']] or str(r['difficulty']) not in DIFFICULTIES:
+            errs.append(f'{rid} sits in a zero-weight, mismatched or unclassified cell')
+        if (r['persona_treatment'] == 'ultra') != (r['format'] == 'persona_dialogue'):
+            errs.append(f'{rid} persona treatment disagrees with its format')
+        if not r.get('review_receipt_sha256') or not r.get('reviewer_model_revision'):
+            errs.append(f'{rid} has no recorded content review')
+        if r['candidate_sha256'] in seen_candidates:
+            errs.append(f'{rid} duplicates a candidate hash')
+        seen_candidates.add(r['candidate_sha256'])
+        sp = by_id.get(rid)
+        if sp is None or sp['assistant_target_tokens'] != r['assistant_target_positions']:
+            errs.append(f'{rid} positions differ from the native span')
+            continue
+        for m in r['student_visible_messages']:
+            if m['role'] == 'assistant':
+                for h in persona_lint(spec, m['content']):
+                    if h['action'] == 'hard':
+                        errs.append(f'{rid} violates persona rule {h["rule"]}')
+        if str(r['difficulty']) not in DIFFICULTIES:
+            continue
+        g = groups[(f['family_id'], r['source_family'], r['fact_cluster'], r['topic_id'], r['format'], int(r['difficulty']))]
+        g[0] += 1
+        g[1] += r['assistant_target_positions']
+        g[2].update(r['source_sha256'])
+    entries = [{'entry_id': f'{batch_id}:{fid}:{cluster}:{fmt}:d{diff}', 'family_id': fid, 'source_id': '+'.join(sorted(ids)), 'source_group': group, 'fact_cluster': cluster,
+                'role': 'train', 'credit_state': 'credited_unclean', 'topic': topic, 'format': fmt, 'difficulty': diff, 'rows': n, 'positions': pos, 'batch_id': batch_id,
+                'artifact': 'train_ultra.doc_spans.jsonl'}
+               for (fid, group, cluster, topic, fmt, diff), (n, pos, ids) in sorted(groups.items())]
+    meta = {'batch_id': batch_id, 'kind': 'curated_export', 'native_root_private': str(export_dir), 'manifest_file': 'ULTRA16K_TRAIN_EXPORT_v1.json',
+            'manifest_sha256': sha_file(export_dir / 'ULTRA16K_TRAIN_EXPORT_v1.json'), 'artifact_sha256': {fn: m['sha256'] for fn, m in manifest['files'].items()},
+            'residual_flags': {'approved_for_production': all(r['accepted_for_training'] for r in rows), 'production_training_ready': bool(manifest.get('production_training_ready')),
+                               'external_eval_disjointness_certified': bool(manifest.get('external_eval_disjointness_certified'))}}
+    return errs, entries, meta
+
+
+def apply_batch(directory: Path, export_dir: Path, batch_id: str) -> tuple[list[str], dict]:
+    """Append an audited export to the ledger and mark its families credited; revisions keep the prior file hashes."""
+    spec, reg, ledger = load(directory)
+    if any(b['batch_id'] == batch_id for b in ledger['batches']):
+        return [f'batch {batch_id} is already in the ledger'], {}
+    errs, entries, meta = audit_batch(spec, reg, export_dir, batch_id, directory)
+    if errs:
+        return errs, {}
+    for name, data in (('registry', reg), ('ledger', ledger)):
+        data['revision_history'] = data.get('revision_history', []) + [{'revision': data.get('revision', 1), 'sha256': sha_file(directory / FILES[name]), 'superseded_by_batch': batch_id}]
+        data['revision'] = data.get('revision', 1) + 1
+    ledger['batches'].append(meta)
+    ledger['entries'] += entries
+    for e in entries:
+        next(f for f in reg['families'] if f['family_id'] == e['family_id'])['credit_state'] = 'credited'
+    for name, data in (('registry', reg), ('ledger', ledger)):
+        (directory / FILES[name]).write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n', encoding='utf8')
+    return [], {'batch_id': batch_id, 'entries': len(entries), 'rows': sum(e['rows'] for e in entries), 'positions': sum(e['positions'] for e in entries)}
+
+
 def verify_private(spec: dict, reg: dict, ledger: dict) -> tuple[list[str], dict]:
     errs: list[str] = []
     root = Path(reg['private_root'])
-    native = Path(ledger['native_artifact_root_private'])
-    if not native.exists():
-        return ['private native artifacts not present on this host'], {}
-    if sha_file(native / 'NATIVE_HANDOFF.json') != ledger['native_handoff_manifest_sha256']:
-        errs.append('NATIVE_HANDOFF.json hash differs from the ledger')
-    for fn, digest in ledger['artifact_sha256'].items():
-        if sha_file(native / fn) != digest:
-            errs.append(f'native artifact {fn} hash differs')
-    if sha_file(root / 'ASSISTANT_REVIEWED_PANEL_v1/REVIEWED_SOURCE_PANEL.json') != ledger['panel_flags_carried_as_residual']['reviewed_panel_manifest_sha256']:
-        errs.append('reviewed panel manifest hash differs')
     for scan in reg['scans']:
         if sha_file(root / scan['path_private']) != scan['sha256']:
             errs.append(f'scan {scan["id"]} hash differs')
-    seen = collections.defaultdict(lambda: [0, 0])
-    for prefix in ('train', 'val'):
-        spans = forge.read_jsonl(native / f'{prefix}_ultra.doc_spans.jsonl')
-        for s in spans:
-            seen[s['source_group']][0] += 1
-            seen[s['source_group']][1] += s['assistant_target_tokens']
-        mask_ones = sum((native / f'{prefix}_ultra.assistant_mask.bin').read_bytes())
-        if mask_ones != sum(s['assistant_target_tokens'] for s in spans):
-            errs.append(f'{prefix} mask sum differs from assistant_target_tokens')
-    for e in ledger['entries']:
-        if seen[e['source_group']] != [e['rows'], e['positions']]:
-            errs.append(f'ledger entry {e["entry_id"]} differs from native doc_spans {seen[e["source_group"]]}')
-    lint = collections.Counter()
-    for name in ('train', 'inner_dev'):
-        for r in forge.read_jsonl(root / f'ASSISTANT_REVIEWED_PANEL_v1/{name}.jsonl'):
-            for m in r['messages']:
-                if m['role'] == 'assistant':
-                    for h in persona_lint(spec, m['content'], r.get('assistant_tokens_raw')):
-                        lint[(name, h['rule'], h['action'])] += 1
-    if any(k[2] == 'hard' for k in lint):
-        errs.append(f'persona hard-rule hits in reviewed panel: {dict(lint)}')
-    return errs, {'panel_persona_lint_hits': {'/'.join(k): v for k, v in lint.items()}, 'native_groups': len(seen)}
+    report: dict = {}
+    for b in ledger['batches']:
+        native = Path(b['native_root_private'])
+        if not native.exists():
+            errs.append(f'private native artifacts for batch {b["batch_id"]} not present on this host')
+            continue
+        if sha_file(native / b['manifest_file']) != b['manifest_sha256']:
+            errs.append(f'batch {b["batch_id"]} manifest hash differs from the ledger')
+        mine = sorted((e for e in ledger['entries'] if e['batch_id'] == b['batch_id']), key=lambda e: e['entry_id'])
+        if b['kind'] == 'curated_export':
+            more, entries, meta = audit_batch(spec, reg, native, b['batch_id'])
+            errs += [f'batch {b["batch_id"]}: {m}' for m in more]
+            if entries != mine or meta['artifact_sha256'] != b['artifact_sha256']:
+                errs.append(f'batch {b["batch_id"]} ledger entries or artifact hashes differ from a fresh audit')
+            continue
+        for fn, digest in b['artifact_sha256'].items():
+            if sha_file(native / fn) != digest:
+                errs.append(f'native artifact {fn} hash differs')
+        if sha_file(root / 'ASSISTANT_REVIEWED_PANEL_v1/REVIEWED_SOURCE_PANEL.json') != b['residual_flags']['reviewed_panel_manifest_sha256']:
+            errs.append('reviewed panel manifest hash differs')
+        seen = collections.defaultdict(lambda: [0, 0])
+        for prefix in ('train', 'val'):
+            spans = forge.read_jsonl(native / f'{prefix}_ultra.doc_spans.jsonl')
+            for sp in spans:
+                seen[sp['source_group']][0] += 1
+                seen[sp['source_group']][1] += sp['assistant_target_tokens']
+            if sum((native / f'{prefix}_ultra.assistant_mask.bin').read_bytes()) != sum(sp['assistant_target_tokens'] for sp in spans):
+                errs.append(f'{prefix} mask sum differs from assistant_target_tokens')
+        for e in mine:
+            if seen[e['source_group']] != [e['rows'], e['positions']]:
+                errs.append(f'ledger entry {e["entry_id"]} differs from native doc_spans {seen[e["source_group"]]}')
+        lint = collections.Counter()
+        for name in ('train', 'inner_dev'):
+            for r in forge.read_jsonl(root / f'ASSISTANT_REVIEWED_PANEL_v1/{name}.jsonl'):
+                for m in r['messages']:
+                    if m['role'] == 'assistant':
+                        for h in persona_lint(spec, m['content'], r.get('assistant_tokens_raw')):
+                            lint[(name, h['rule'], h['action'])] += 1
+        if any(k[2] == 'hard' for k in lint):
+            errs.append(f'persona hard-rule hits in reviewed panel: {dict(lint)}')
+        report['panel_persona_lint_hits'] = {'/'.join(k): v for k, v in lint.items()}
+    report['batches_checked'] = [b['batch_id'] for b in ledger['batches']]
+    return errs, report
 
 
 def verify(directory: Path = HERE, ops_dir: Path | None = None, private: bool = False) -> tuple[list[str], dict]:
@@ -533,6 +687,10 @@ def main() -> int:
     p.add_argument('--ops-dir', type=Path)
     p = sub.add_parser('matrix')
     p.add_argument('--write', action='store_true')
+    p = sub.add_parser('audit-batch')
+    p.add_argument('--export-dir', type=Path, required=True)
+    p.add_argument('--batch-id', required=True)
+    p.add_argument('--apply', action='store_true')
     p = sub.add_parser('persona-lint')
     p.add_argument('--text', required=True)
     p.add_argument('--tokens', type=int)
@@ -549,6 +707,14 @@ def main() -> int:
             (HERE / MATRIX_CSV).write_text(matrix_csv(matrix), encoding='utf8')
         print(json.dumps(matrix['summary'], indent=1))
         return 0
+    if args.command == 'audit-batch':
+        if args.apply:
+            errs, report = apply_batch(HERE, args.export_dir, args.batch_id)
+        else:
+            errs, entries, meta = audit_batch(spec, reg, args.export_dir, args.batch_id)
+            report = {'entries': len(entries), 'rows': sum(e['rows'] for e in entries), 'positions': sum(e['positions'] for e in entries), 'meta': meta}
+        print(json.dumps({'errors': errs, **report}, indent=1))
+        return 1 if errs else 0
     hits = persona_lint(spec, args.text, args.tokens)
     print(json.dumps(hits))
     return 1 if any(h['action'] == 'hard' for h in hits) else 0

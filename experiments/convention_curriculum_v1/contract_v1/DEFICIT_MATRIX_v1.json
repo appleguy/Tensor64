@@ -5,19 +5,26 @@
  "label": "HOST / ANALYTIC / UNCLEAN. Derived from the three input files; regenerate with contract_check.py matrix --write. Not a corpus, cache or training-quality result.",
  "inputs_sha256": {
   "spec": "1ffcaceda0e827a939e61105cce4fdbc5233e7a83960724234ef053d3c0110db",
-  "registry": "9d012d0eb4b16833d187e594596edf6014e1274a34e12fef93685ee9719e39a0",
-  "ledger": "0a9d057a147bc7e61a319ad56ea87260fc03be933b1b74f89323368fd831cf79"
+  "registry": "59935ee17da4388ba0b4cf895fc5571ac3bb971f7e3f8079b1ab2e883fe95501",
+  "ledger": "e9bcf5a39d8b4e53df6c474f3149e284fdff9ee51e9aa96c8f073ca03d0956c8"
  },
  "unit": "native 16K supervised assistant/EOS position",
  "initial_round_total_positions": 5000000,
  "summary": {
-  "credited_unclean_positions": 467,
-  "deficit_positions": 4999533,
-  "credited_share_of_initial_round": 9.3e-05,
-  "shards_equivalent_credited": 0.0019,
-  "credited_rows": 30,
-  "credited_all_from_panel_with_approved_for_production_false": true,
-  "strict_credit_if_panel_flag_were_a_gate": 0,
+  "credited_unclean_positions": 1200,
+  "deficit_positions": 4998800,
+  "credited_share_of_initial_round": 0.00024,
+  "shards_equivalent_credited": 0.0048,
+  "credited_rows": 51,
+  "credited_by_batch": {
+   "C1-scoped-pilot": 467,
+   "C2-curated-20261101": 733
+  },
+  "credited_positions_with_approved_for_production_false": 1200,
+  "strict_credit_if_production_flag_were_a_gate": 0,
+  "concepts_credited_out_of_order": [
+   "n64_controller_generations"
+  ],
   "dev_pilot_exploratory_positions": 518,
   "open_overlap_edges": [
    "OV-001"
@@ -28,26 +35,26 @@
   ],
   "unclassified_difficulty_positions": 467,
   "estimated_rows_for_full_round_at_planning_positions_per_row": 321199,
-  "scale_note": "Source-family supply, not GPU time, bounds the round: the pilot yielded about 156 positions per source group, and the cap sensitivity in topics[] sizes the cluster count the remaining deficit implies. SCO-309 acceptance already allows publishing a smaller valid manifest with the shortfall."
+  "scale_note": "Source-family supply, not GPU time, bounds the round: topics[].min_fact_clusters_needed_at_cap sizes the cluster count the remaining deficit implies. SCO-309 acceptance already allows publishing a smaller valid manifest with the shortfall."
  },
  "topics": [
   {
    "topic": "retro_games_hardware",
    "target_positions": 1750000,
-   "credited_positions": 0,
-   "deficit_positions": 1750000,
-   "credited_share_of_target": 0.0,
-   "est_rows_needed": 112420,
+   "credited_positions": 355,
+   "deficit_positions": 1749645,
+   "credited_share_of_target": 0.000203,
+   "est_rows_needed": 112397,
    "supply_basis": "own_families",
-   "credited_fact_clusters": 0,
-   "train_families_credited": 0,
-   "train_families_candidate": 2,
+   "credited_fact_clusters": 2,
+   "train_families_credited": 2,
+   "train_families_candidate": 0,
    "families_held": 0,
    "dev_source_groups_exploratory": 0,
    "dev_source_groups_required": 3,
    "dev_source_groups_credited": 0,
    "min_fact_clusters_needed_at_cap": {
-    "750": 2334,
+    "750": 2333,
     "1500": 1167,
     "3000": 584
    }
@@ -55,35 +62,35 @@
   {
    "topic": "science_nature_world",
    "target_positions": 1250000,
-   "credited_positions": 467,
-   "deficit_positions": 1249533,
-   "credited_share_of_target": 0.000374,
-   "est_rows_needed": 80270,
+   "credited_positions": 555,
+   "deficit_positions": 1249445,
+   "credited_share_of_target": 0.000444,
+   "est_rows_needed": 80264,
    "supply_basis": "own_families",
-   "credited_fact_clusters": 3,
-   "train_families_credited": 3,
-   "train_families_candidate": 1,
+   "credited_fact_clusters": 4,
+   "train_families_credited": 4,
+   "train_families_candidate": 0,
    "families_held": 4,
    "dev_source_groups_exploratory": 4,
    "dev_source_groups_required": 3,
    "dev_source_groups_credited": 0,
    "min_fact_clusters_needed_at_cap": {
-    "750": 1667,
-    "1500": 834,
+    "750": 1666,
+    "1500": 833,
     "3000": 417
    }
   },
   {
    "topic": "english_short_stories",
    "target_positions": 1000000,
-   "credited_positions": 0,
-   "deficit_positions": 1000000,
-   "credited_share_of_target": 0.0,
-   "est_rows_needed": 64240,
+   "credited_positions": 79,
+   "deficit_positions": 999921,
+   "credited_share_of_target": 7.9e-05,
+   "est_rows_needed": 64235,
    "supply_basis": "own_families",
-   "credited_fact_clusters": 0,
-   "train_families_credited": 0,
-   "train_families_candidate": 1,
+   "credited_fact_clusters": 1,
+   "train_families_credited": 1,
+   "train_families_candidate": 0,
    "families_held": 0,
    "dev_source_groups_exploratory": 0,
    "dev_source_groups_required": 3,
@@ -97,14 +104,14 @@
   {
    "topic": "grounded_conversation",
    "target_positions": 750000,
-   "credited_positions": 0,
-   "deficit_positions": 750000,
-   "credited_share_of_target": 0.0,
-   "est_rows_needed": 48180,
+   "credited_positions": 61,
+   "deficit_positions": 749939,
+   "credited_share_of_target": 8.1e-05,
+   "est_rows_needed": 48176,
    "supply_basis": "derived_from_other_families",
-   "credited_fact_clusters": 0,
-   "train_families_credited": 0,
-   "train_families_candidate": 1,
+   "credited_fact_clusters": 1,
+   "train_families_credited": 1,
+   "train_families_candidate": 0,
    "families_held": 0,
    "dev_source_groups_exploratory": 0,
    "dev_source_groups_required": 3,
@@ -113,14 +120,14 @@
   {
    "topic": "ultra_persona",
    "target_positions": 250000,
-   "credited_positions": 0,
-   "deficit_positions": 250000,
-   "credited_share_of_target": 0.0,
-   "est_rows_needed": 16060,
+   "credited_positions": 150,
+   "deficit_positions": 249850,
+   "credited_share_of_target": 0.0006,
+   "est_rows_needed": 16051,
    "supply_basis": "derived_from_other_families",
-   "credited_fact_clusters": 0,
-   "train_families_credited": 0,
-   "train_families_candidate": 1,
+   "credited_fact_clusters": 1,
+   "train_families_credited": 1,
+   "train_families_candidate": 0,
    "families_held": 0,
    "dev_source_groups_exploratory": 0,
    "dev_source_groups_required": 3,
@@ -143,9 +150,9 @@
    "topic": "retro_games_hardware",
    "format": "grounded_dialogue",
    "target_positions": 800000,
-   "credited_positions": 0,
+   "credited_positions": 275,
    "unclassified_difficulty_credited_positions": 0,
-   "deficit_positions": 800000,
+   "deficit_positions": 799725,
    "dev_floor_positions": 40000,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 0
@@ -154,9 +161,9 @@
    "topic": "retro_games_hardware",
    "format": "persona_dialogue",
    "target_positions": 150000,
-   "credited_positions": 0,
+   "credited_positions": 80,
    "unclassified_difficulty_credited_positions": 0,
-   "deficit_positions": 150000,
+   "deficit_positions": 149920,
    "dev_floor_positions": 7500,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 0
@@ -176,9 +183,9 @@
    "topic": "science_nature_world",
    "format": "grounded_dialogue",
    "target_positions": 550000,
-   "credited_positions": 467,
+   "credited_positions": 555,
    "unclassified_difficulty_credited_positions": 467,
-   "deficit_positions": 549533,
+   "deficit_positions": 549445,
    "dev_floor_positions": 27500,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 518
@@ -198,9 +205,9 @@
    "topic": "english_short_stories",
    "format": "prose",
    "target_positions": 800000,
-   "credited_positions": 0,
+   "credited_positions": 79,
    "unclassified_difficulty_credited_positions": 0,
-   "deficit_positions": 800000,
+   "deficit_positions": 799921,
    "dev_floor_positions": 40000,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 0
@@ -231,9 +238,9 @@
    "topic": "grounded_conversation",
    "format": "grounded_dialogue",
    "target_positions": 750000,
-   "credited_positions": 0,
+   "credited_positions": 61,
    "unclassified_difficulty_credited_positions": 0,
-   "deficit_positions": 750000,
+   "deficit_positions": 749939,
    "dev_floor_positions": 37500,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 0
@@ -242,9 +249,9 @@
    "topic": "ultra_persona",
    "format": "persona_dialogue",
    "target_positions": 250000,
-   "credited_positions": 0,
+   "credited_positions": 150,
    "unclassified_difficulty_credited_positions": 0,
-   "deficit_positions": 250000,
+   "deficit_positions": 249850,
    "dev_floor_positions": 12500,
    "dev_credited_positions": 0,
    "dev_pilot_exploratory_positions": 0
@@ -280,40 +287,40 @@
    "format": "grounded_dialogue",
    "difficulty": 1,
    "target_positions": 200000,
-   "credited_positions": 0,
-   "deficit_positions": 200000
+   "credited_positions": 86,
+   "deficit_positions": 199914
   },
   {
    "topic": "retro_games_hardware",
    "format": "grounded_dialogue",
    "difficulty": 2,
    "target_positions": 320000,
-   "credited_positions": 0,
-   "deficit_positions": 320000
+   "credited_positions": 124,
+   "deficit_positions": 319876
   },
   {
    "topic": "retro_games_hardware",
    "format": "grounded_dialogue",
    "difficulty": 3,
    "target_positions": 280000,
-   "credited_positions": 0,
-   "deficit_positions": 280000
+   "credited_positions": 65,
+   "deficit_positions": 279935
   },
   {
    "topic": "retro_games_hardware",
    "format": "persona_dialogue",
    "difficulty": 1,
    "target_positions": 52500,
-   "credited_positions": 0,
-   "deficit_positions": 52500
+   "credited_positions": 28,
+   "deficit_positions": 52472
   },
   {
    "topic": "retro_games_hardware",
    "format": "persona_dialogue",
    "difficulty": 2,
    "target_positions": 67500,
-   "credited_positions": 0,
-   "deficit_positions": 67500
+   "credited_positions": 52,
+   "deficit_positions": 67448
   },
   {
    "topic": "retro_games_hardware",
@@ -352,16 +359,16 @@
    "format": "grounded_dialogue",
    "difficulty": 1,
    "target_positions": 137500,
-   "credited_positions": 0,
-   "deficit_positions": 137500
+   "credited_positions": 52,
+   "deficit_positions": 137448
   },
   {
    "topic": "science_nature_world",
    "format": "grounded_dialogue",
    "difficulty": 2,
    "target_positions": 220000,
-   "credited_positions": 0,
-   "deficit_positions": 220000
+   "credited_positions": 36,
+   "deficit_positions": 219964
   },
   {
    "topic": "science_nature_world",
@@ -408,8 +415,8 @@
    "format": "prose",
    "difficulty": 2,
    "target_positions": 360000,
-   "credited_positions": 0,
-   "deficit_positions": 360000
+   "credited_positions": 79,
+   "deficit_positions": 359921
   },
   {
    "topic": "english_short_stories",
@@ -480,8 +487,8 @@
    "format": "grounded_dialogue",
    "difficulty": 2,
    "target_positions": 300000,
-   "credited_positions": 0,
-   "deficit_positions": 300000
+   "credited_positions": 61,
+   "deficit_positions": 299939
   },
   {
    "topic": "grounded_conversation",
@@ -496,16 +503,16 @@
    "format": "persona_dialogue",
    "difficulty": 1,
    "target_positions": 87500,
-   "credited_positions": 0,
-   "deficit_positions": 87500
+   "credited_positions": 27,
+   "deficit_positions": 87473
   },
   {
    "topic": "ultra_persona",
    "format": "persona_dialogue",
    "difficulty": 2,
    "target_positions": 112500,
-   "credited_positions": 0,
-   "deficit_positions": 112500
+   "credited_positions": 123,
+   "deficit_positions": 112377
   },
   {
    "topic": "ultra_persona",
@@ -522,8 +529,8 @@
    "topic": "retro_games_hardware",
    "level": 1,
    "equal_share_target_positions": 109375,
-   "credited_positions": 0,
-   "status": "ready",
+   "credited_positions": 182,
+   "status": "satisfied",
    "blocked_by": [],
    "creditable_families": 1
   },
@@ -533,10 +540,8 @@
    "level": 1,
    "equal_share_target_positions": 109375,
    "credited_positions": 0,
-   "status": "blocked",
-   "blocked_by": [
-    "n64_hardware_basics"
-   ],
+   "status": "ready",
+   "blocked_by": [],
    "creditable_families": 0
   },
   {
@@ -545,10 +550,8 @@
    "level": 1,
    "equal_share_target_positions": 109375,
    "credited_positions": 0,
-   "status": "blocked",
-   "blocked_by": [
-    "n64_hardware_basics"
-   ],
+   "status": "ready",
+   "blocked_by": [],
    "creditable_families": 0
   },
   {
@@ -556,8 +559,8 @@
    "topic": "retro_games_hardware",
    "level": 2,
    "equal_share_target_positions": 109375,
-   "credited_positions": 0,
-   "status": "blocked",
+   "credited_positions": 173,
+   "status": "satisfied_out_of_order",
    "blocked_by": [
     "controllers_analog"
    ],
@@ -873,7 +876,7 @@
    "topic": "science_nature_world",
    "level": 3,
    "equal_share_target_positions": 65789,
-   "credited_positions": 0,
+   "credited_positions": 88,
    "status": "ready",
    "blocked_by": [],
    "creditable_families": 1
@@ -933,7 +936,7 @@
    "topic": "english_short_stories",
    "level": 1,
    "equal_share_target_positions": 111111,
-   "credited_positions": 0,
+   "credited_positions": 79,
    "status": "ready",
    "blocked_by": [],
    "creditable_families": 1
@@ -1069,7 +1072,7 @@
    "topic": "grounded_conversation",
    "level": 3,
    "equal_share_target_positions": 107142,
-   "credited_positions": 0,
+   "credited_positions": 61,
    "status": "blocked",
    "blocked_by": [
     "compare_followup"
