@@ -161,8 +161,9 @@ def _park_backend(port: str) -> str:
 
 def park_console(port: str | None = None, *,
                  fallback_timeout: float = AUX_REBOOT_TIMEOUT,
-                 readback_path: Path | None = None) -> bool:
-    """Upload the pinned idle ROM; on any failure preserve legacy AUX reboot."""
+                 readback_path: Path | None = None,
+                 allow_fallback: bool = True) -> bool:
+    """Upload the idle ROM; optionally suppress the legacy reboot on failure."""
     digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
     if digest and port:
         deployer = SCRIPTS_DIR.parent / "dist" / "summercart64_payload" / "host-tools" / "sc64deployer"
@@ -204,15 +205,26 @@ def park_console(port: str | None = None, *,
             detail = f"{type(exc).__name__}: {exc}"
         print(f"[sc64_session] Teardown: park upload via {backend} failed after "
               f"{time.monotonic() - start:.1f} s ({detail})", file=sys.stderr, flush=True)
-    _aux_reboot(port=port, timeout=fallback_timeout, log_result=False)
-    print("[sc64_session] Teardown: fallback AUX reboot", file=sys.stderr, flush=True)
+    if allow_fallback:
+        _aux_reboot(port=port, timeout=fallback_timeout, log_result=False)
+        print("[sc64_session] Teardown: fallback AUX reboot", file=sys.stderr, flush=True)
+    else:
+        print("[sc64_session] Teardown: park failed; no fallback reboot", file=sys.stderr, flush=True)
     return False
 
 
 def teardown_console(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT,
-                     *, readback_path: Path | None = None) -> None:
+                     *, readback_path: Path | None = None,
+                     fail_closed: bool = False) -> None:
     """Park the staged console, falling back to the legacy AUX reboot."""
-    park_console(port, fallback_timeout=timeout, readback_path=readback_path)
+    if fail_closed:
+        if readback_path is None:
+            raise SC64DeviceError("fail-closed teardown requires park readback")
+        if not park_console(port, fallback_timeout=timeout, readback_path=readback_path,
+                            allow_fallback=False):
+            raise SC64DeviceError("park or park readback failed; console state unknown")
+    else:
+        park_console(port, fallback_timeout=timeout, readback_path=readback_path)
 
 
 class SC64Session:
@@ -421,14 +433,20 @@ def sc64_session(
     preflight_ping: bool = True,
     teardown_reboot: bool = True,
     park_readback_path: Path | None = None,
+    fail_closed_teardown: bool = False,
 ) -> Generator[SC64Session, None, None]:
     """Robust, reentrant-safe context manager for SummerCart64 hardware sessions."""
     global _active_session_depth, _active_session_obj
+
+    if fail_closed_teardown and (not teardown_reboot or park_readback_path is None):
+        raise ValueError("fail-closed teardown requires parking and a readback path")
 
     nested = False
     session = None
     with _session_state_lock:
         if _active_session_depth > 0 and _active_session_obj is not None:
+            if fail_closed_teardown:
+                raise SC64LockError("fail-closed teardown must be configured on the outermost session")
             # Reentrant nested session within the same process
             _active_session_depth += 1
             session = _active_session_obj
@@ -510,7 +528,10 @@ def sc64_session(
         finally:
             try:
                 if entered and teardown_reboot:
-                    if park_readback_path is None:
+                    if fail_closed_teardown:
+                        teardown_console(port=port, readback_path=park_readback_path,
+                                         fail_closed=True)
+                    elif park_readback_path is None:
                         teardown_console(port=port)
                     else:
                         teardown_console(port=port, readback_path=park_readback_path)

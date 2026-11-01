@@ -1,6 +1,8 @@
 """Host-only regression checks; no real lock or device is accessed."""
 
 import os
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -8,6 +10,85 @@ from scripts import sc64_lock
 
 
 class SessionPreflightTest(unittest.TestCase):
+    def test_fail_closed_park_failure_never_calls_fallback(self):
+        for outcome in (1, TimeoutError("upload"), KeyboardInterrupt()):
+            with self.subTest(outcome=outcome), \
+                 mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.object(sc64_lock, "_park_digest", return_value="a" * 64), \
+                 mock.patch.object(sc64_lock, "_aux_reboot") as reboot, \
+                 mock.patch.object(sc64_lock.subprocess, "run") as run:
+                if isinstance(outcome, BaseException):
+                    run.side_effect = outcome
+                else:
+                    run.return_value = mock.Mock(returncode=outcome, stderr="error", stdout="")
+                if isinstance(outcome, KeyboardInterrupt):
+                    with self.assertRaises(KeyboardInterrupt):
+                        sc64_lock.park_console("mock", allow_fallback=False)
+                else:
+                    self.assertFalse(sc64_lock.park_console("mock", allow_fallback=False))
+                reboot.assert_not_called()
+
+    def test_fail_closed_session_failure_releases_on_body_error_and_interrupt(self):
+        for body_error in (None, RuntimeError("body"), KeyboardInterrupt()):
+            with self.subTest(body_error=body_error), \
+                 mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
+                 mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
+                 mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock"), \
+                 mock.patch.object(sc64_lock, "park_console", return_value=False) as park:
+                with self.assertRaises(sc64_lock.SC64DeviceError) as caught:
+                    with sc64_lock.sc64_session("mock", hold_timeout=0,
+                                                park_readback_path=Path("mock-dump"),
+                                                fail_closed_teardown=True):
+                        if body_error:
+                            raise body_error
+                self.assertIs(caught.exception.__context__, body_error)
+                self.assertFalse(park.call_args.kwargs["allow_fallback"])
+                release.assert_called_once_with(acquire.return_value)
+                self.assertNotIn("T64_SC64_LOCK_HELD", os.environ)
+                self.assertEqual(sc64_lock._active_session_depth, 0)
+
+    def test_readback_mismatch_and_interrupted_teardown(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rom = Path(directory) / "park.z64"
+            dump = Path(directory) / "dump.z64"
+            rom.write_bytes(b"pinned")
+            def run(cmd, **kwargs):
+                if "dump" in cmd:
+                    dump.write_bytes(b"corrupt")
+                return mock.Mock(returncode=0, stderr="", stdout="")
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "_park_digest", return_value="a" * 64), \
+                 mock.patch.object(sc64_lock.subprocess, "run", side_effect=run), \
+                 mock.patch.object(sc64_lock, "_aux_reboot") as reboot:
+                self.assertFalse(sc64_lock.park_console("mock", readback_path=dump,
+                                                       allow_fallback=False))
+                reboot.assert_not_called()
+        with mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch.object(sc64_lock, "acquire_sc64_lock", return_value=object()) as acquire, \
+             mock.patch.object(sc64_lock, "release_sc64_lock") as release, \
+             mock.patch.object(sc64_lock, "check_sc64_device", return_value="mock"), \
+             mock.patch.object(sc64_lock, "park_console", side_effect=KeyboardInterrupt()):
+            with self.assertRaises(KeyboardInterrupt):
+                with sc64_lock.sc64_session("mock", hold_timeout=0,
+                                            park_readback_path=Path("dump"),
+                                            fail_closed_teardown=True):
+                    pass
+            release.assert_called_once_with(acquire.return_value)
+            self.assertNotIn("T64_SC64_SESSION_ACTIVE", os.environ)
+            self.assertIsNone(sc64_lock._active_session_obj)
+
+    def test_fail_closed_requires_outer_session_and_readback(self):
+        with self.assertRaises(ValueError):
+            with sc64_lock.sc64_session("mock", fail_closed_teardown=True):
+                pass
+        with mock.patch.object(sc64_lock, "_active_session_depth", 1), \
+             mock.patch.object(sc64_lock, "_active_session_obj", object()):
+            with self.assertRaises(sc64_lock.SC64LockError):
+                with sc64_lock.sc64_session("mock", park_readback_path=Path("dump"),
+                                            fail_closed_teardown=True):
+                    pass
+
     def test_preflight_failure_releases_ownership(self):
         for failure in (sc64_lock.SC64DeviceError("preflight"), KeyboardInterrupt()):
             with self.subTest(failure=type(failure).__name__), \
