@@ -3,6 +3,50 @@
 #include <assert.h>
 #include <stdlib.h>
 
+/* Model the address partition required to invoke the fixed 128-position RSP
+ * commands twice. This is a scalar host oracle, not an RSP execution test. */
+static void check_split_128(e_state *s) {
+    for (unsigned bank = 0; bank < E_NKV; bank++)
+        for (unsigned t = 0; t < E_CTX; t++)
+            for (unsigned d = 0; d < E_HD; d++) {
+                s->kc[0][bank][((t >> 3) * E_HD + d) * 8 + (t & 7)] =
+                    (int8_t)((int)((t * 3 + d * 5 + bank) % 256) - 128);
+                s->vc[0][bank][t * E_HD + d] =
+                    (int8_t)((int)((t * 7 + d * 11 + bank) % 256) - 128);
+            }
+    for (unsigned h = 0; h < E_NH; h++) {
+        for (unsigned d = 0; d < E_HD; d++)
+            s->qcodes[h * E_HD + d] = (int16_t)((d & 1) ? -8191 : 8191);
+        for (unsigned t = 0; t < E_CTX; t++)
+            s->wcodes[h * E_CTX + t] = (int16_t)((t & 1) ? 32767 : 0);
+    }
+    assert(cpu_key(s, 0, s->qcodes, s->kdots));
+    assert(cpu_val(s, 0, s->wcodes, s->vdots));
+    for (unsigned h = 0; h < E_NH; h++) {
+        for (unsigned part = 0; part < E_CTX / 128; part++) {
+            const int8_t *k = s->kc[0][h / 4] + part * 128 * E_HD;
+            for (unsigned t = 0; t < 128; t++) {
+                int64_t sum = 0;
+                for (unsigned d = 0; d < E_HD; d++)
+                    sum += (int64_t)k[((t >> 3) * E_HD + d) * 8 + (t & 7)] * s->qcodes[h * E_HD + d];
+                assert(sum == s->kdots[h * E_CTX + part * 128 + t]);
+            }
+        }
+        for (unsigned d = 0; d < E_HD; d++) {
+            int64_t combined = 0;
+            for (unsigned part = 0; part < E_CTX / 128; part++) {
+                const int8_t *v = s->vc[0][h / 4] + part * 128 * E_HD;
+                const int16_t *w = s->wcodes + h * E_CTX + part * 128;
+                int64_t partial = 0;
+                for (unsigned t = 0; t < 128; t++) partial += (int64_t)v[t * E_HD + d] * w[t];
+                assert(partial >= INT32_MIN && partial <= INT32_MAX);
+                combined += partial;
+            }
+            assert(combined == s->vdots[h * E_HD + d]);
+        }
+    }
+}
+
 int main(void) {
     e_state *s = calloc(1, sizeof(*s));
     assert(s);
@@ -51,6 +95,7 @@ int main(void) {
     assert(attention(s, &e_cpu_backend, 0));
     assert(s->a[0] > 1.0f && s->a[0] < 1.01f);
 #endif
+    check_split_128(s);
     free(s);
     return 0;
 }
