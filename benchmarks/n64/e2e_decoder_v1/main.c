@@ -56,6 +56,10 @@ static uint8_t *g_pc_scratch = NULL;
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
+/* The resident attention overlay processes exactly 128 positions.  Changing
+ * the portable core's context without replacing that ABI would leave part of
+ * the key/value result unwritten or use the wrong per-head strides. */
+_Static_assert(E_CTX == 128, "RSP attention overlay requires 128-position context");
 static uint32_t scaled_overlay, kv_overlay;
 enum { DOT_BYTES = 65536, GUARD_BYTES = 64 };
 static uint8_t *guard_mem;
