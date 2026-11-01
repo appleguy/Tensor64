@@ -1,0 +1,938 @@
+{
+ "schema": "tensor64-source-family-registry-v1",
+ "registry_id": "SOURCE_FAMILY_REGISTRY_v1",
+ "spec_id": "CURRICULUM_SPEC_v1",
+ "issue": "SCO-365",
+ "label": "HOST / UNCLEAN. Identifiers, hashes, URLs and states only; no training text. Residuals: 178 TRAIN and 4 validation legacy locked-eval hits, 297 TRAIN and 2 selection lexical exclusions, incomplete all-turn SFT scan, no independent human fact or rights review, no global semantic decontamination.",
+ "private_root": "/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030",
+ "families": [
+  {
+   "family_id": "fam-n64-hardware-basics",
+   "kind": "reference",
+   "topic": "retro_games_hardware",
+   "macro_family": "retro_n64_platform",
+   "concept_ids": [
+    "n64_hardware_basics"
+   ],
+   "rights_class": "RC2_publisher_fact_summary",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "Starter packet; derived LFM/Qwen candidates inherit this family and do not count as new facts.",
+   "source_ids": [
+    "n64-basics"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-n64-controller-generations",
+   "kind": "reference",
+   "topic": "retro_games_hardware",
+   "macro_family": "retro_n64_platform",
+   "concept_ids": [
+    "n64_controller_generations"
+   ],
+   "rights_class": "RC2_publisher_fact_summary",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "",
+   "source_ids": [
+    "controller-versions"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-moon-phases",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "moon_reflection"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "held_overlap",
+   "notes": "OV-001",
+   "source_ids": [
+    "moon-phases"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-seasons",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "seasons"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "held_overlap",
+   "notes": "OV-001",
+   "source_ids": [
+    "earth-seasons"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-tides",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_water",
+   "concept_ids": [
+    "tides"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "requires water_cycle credit (CR2)",
+   "source_ids": [
+    "ocean-tides"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-fiction-lantern-museum",
+   "kind": "fiction",
+   "topic": "english_short_stories",
+   "macro_family": "fiction_narrative",
+   "concept_ids": [
+    "story_museum_lantern"
+   ],
+   "rights_class": "RC3_owner_original",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "",
+   "source_ids": [
+    "lantern-museum"
+   ],
+   "overlap_unit": "source_group"
+  },
+  {
+   "family_id": "fam-fiction-visitor-planning",
+   "kind": "fiction",
+   "topic": "grounded_conversation",
+   "macro_family": "conversation_skills",
+   "concept_ids": [
+    "visitor_display_planning"
+   ],
+   "rights_class": "RC3_owner_original",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "",
+   "source_ids": [
+    "visitor-followups"
+   ],
+   "overlap_unit": "source_group"
+  },
+  {
+   "family_id": "fam-ultra-persona-policy",
+   "kind": "persona_policy",
+   "topic": "ultra_persona",
+   "macro_family": "ultra_persona_policy",
+   "concept_ids": [
+    "ultra_identity",
+    "ultra_limits",
+    "ultra_humor",
+    "ultra_scope_redirect",
+    "ultra_rivalry"
+   ],
+   "rights_class": "RC3_owner_original",
+   "role": "train",
+   "credit_state": "candidate",
+   "notes": "ultra-identity and ultra-persona-contract-v1 describe one owner policy and stay one family in one role (OV-002).",
+   "source_ids": [
+    "ultra-identity",
+    "ultra-persona-contract-v1"
+   ],
+   "overlap_unit": "policy_family"
+  },
+  {
+   "family_id": "fam-earthquakes",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_geoscience",
+   "concept_ids": [
+    "earthquakes"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "credited",
+   "notes": "Staged earthquake-education/dialogue cite the identical USGS page hash and are redundant (OV-006).",
+   "source_ids": [
+    "usgs-quake-20261030",
+    "earthquake-education",
+    "earthquake-dialogue"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-water-cycle",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_water",
+   "concept_ids": [
+    "water_cycle"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "credited",
+   "notes": "USGS GIP 235 water-cycle staging held pending PDF visual check and dedup (OV-007).",
+   "source_ids": [
+    "noaa-hydro-20261030",
+    "water-education",
+    "water-dialogue"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-ocean-salinity",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_water",
+   "concept_ids": [
+    "ocean_salinity"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "credited",
+   "notes": "",
+   "source_ids": [
+    "noaa-salinity-20261030"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-meteors",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "meteors"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "dev_pilot_exploratory",
+   "notes": "OV-001",
+   "source_ids": [
+    "nasa-meteors-20261030"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-planets",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "planets"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "dev_pilot_exploratory",
+   "notes": "OV-001",
+   "source_ids": [
+    "nasa-planets-20261030"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-sun",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "sun"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "dev_pilot_exploratory",
+   "notes": "OV-001",
+   "source_ids": [
+    "nasa-sun-20261030"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-stars",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [
+    "stars"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "dev_pilot_exploratory",
+   "notes": "OV-001",
+   "source_ids": [
+    "nasa-stars-20261030"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-volcanoes",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_geoscience",
+   "concept_ids": [
+    "volcanoes"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "held_out_of_panel",
+   "notes": "OV-004: kept out of every panel and native artifact",
+   "source_ids": [
+    "volcano-education",
+    "volcano-dialogue"
+   ],
+   "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-groundwater",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_water",
+   "concept_ids": [
+    "groundwater"
+   ],
+   "rights_class": "RC1_us_federal_work",
+   "role": "inner_dev",
+   "credit_state": "held_out_of_panel",
+   "notes": "OV-005: kept out of every panel and native artifact",
+   "source_ids": [
+    "groundwater-education",
+    "groundwater-dialogue"
+   ],
+   "overlap_unit": "macro_family"
+  }
+ ],
+ "sources": [
+  {
+   "source_id": "n64-basics",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-n64-hardware-basics",
+   "source_group": "nintendo-n64-history",
+   "fact_cluster": "n64-hardware-basics",
+   "topic": "retro_games_hardware",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC2_publisher_fact_summary",
+   "state": "candidate",
+   "source_sha256": "386615e2cc5ea04ff0770f50a5fd6868a07078ffb8b6ce794c9df29bf72b7607",
+   "locator": "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-64/Nintendo-64-625959.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "controller-versions",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-n64-controller-generations",
+   "source_group": "nintendo-controller-faq",
+   "fact_cluster": "n64-original-versus-modern-controller",
+   "topic": "retro_games_hardware",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC2_publisher_fact_summary",
+   "state": "candidate",
+   "source_sha256": "3daeb91cf4fb6ba0b049233fd1fa8d7ca2037b3d8ce6fe2f4fd43180dfbf01a6",
+   "locator": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/56381/p/989",
+   "fixture_only": false
+  },
+  {
+   "source_id": "moon-phases",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-moon-phases",
+   "source_group": "nasa-moon-top-questions",
+   "fact_cluster": "moon-phases-sunlight",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_overlap",
+   "source_sha256": "c0c2544e58e5d933baca9aed32e2c8821c1e0d89c162a989b8977d4c37d7b665",
+   "locator": "https://science.nasa.gov/moon/top-moon-questions/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "earth-seasons",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-seasons",
+   "source_group": "nasa-spaceplace-seasons",
+   "fact_cluster": "seasons-axial-tilt",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_overlap",
+   "source_sha256": "acd94e635dede95609628274b7b5831968193ed033dd4142d9c3fcc9189caaab",
+   "locator": "https://spaceplace.nasa.gov/seasons/en/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "ocean-tides",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-tides",
+   "source_group": "noaa-ocean-tides",
+   "fact_cluster": "tides-and-tidal-range",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "candidate",
+   "source_sha256": "3a9a565e99fb34e6b0481ac27e1bec294bee26beb68686dc8f0161317c22735b",
+   "locator": "https://oceanservice.noaa.gov/facts/tides.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "lantern-museum",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-fiction-lantern-museum",
+   "source_group": "original-fiction-lantern-museum",
+   "fact_cluster": "fiction-museum-lantern-choice",
+   "topic": "english_short_stories",
+   "kind": "fiction",
+   "role": "train",
+   "rights_class": "RC3_owner_original",
+   "state": "candidate",
+   "source_sha256": "4a58e50cb88a120d58f28ffa355867ac8835d8e8147647d64c7e3d12a484ce29",
+   "locator": "Original authoring premise for this kit, 2026-10-30; not a real event",
+   "fixture_only": false
+  },
+  {
+   "source_id": "ultra-identity",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-ultra-persona-policy",
+   "source_group": "tensor64-ultra-owner-policy",
+   "fact_cluster": "ultra-identity-current-demo",
+   "topic": "ultra_persona",
+   "kind": "persona_policy",
+   "role": "train",
+   "rights_class": "RC3_owner_original",
+   "state": "candidate",
+   "source_sha256": "c8924c0c2df704356075d98a942054ef586d9ee18efe14615fea196e31a1f1d3",
+   "locator": "PERSONA.md and current owner convention-demo direction; fictional identity not a hardware measurement",
+   "fixture_only": false
+  },
+  {
+   "source_id": "visitor-followups",
+   "origin": "starter_sources.jsonl",
+   "family_id": "fam-fiction-visitor-planning",
+   "source_group": "original-fiction-convention-planning",
+   "fact_cluster": "fiction-two-visitor-display-plan",
+   "topic": "grounded_conversation",
+   "kind": "fiction",
+   "role": "train",
+   "rights_class": "RC3_owner_original",
+   "state": "candidate",
+   "source_sha256": "4eb0c0ab47c780007d5b7c01ed01ad4462ed4b60d5824bd6b8a2abf4b579576f",
+   "locator": "Original fictional premise, 2026-10-30; include required facts in the visitor messages",
+   "fixture_only": false
+  },
+  {
+   "source_id": "ultra-persona-contract-v1",
+   "origin": "persona-source-assigned.jsonl (private) = PERSONA.md bytes",
+   "family_id": "fam-ultra-persona-policy",
+   "source_group": "ultra-persona-contract-v1",
+   "fact_cluster": "ultra-identity-contract-v1",
+   "topic": "ultra_persona",
+   "kind": "persona_policy",
+   "role": "train",
+   "rights_class": "RC3_owner_original",
+   "state": "candidate",
+   "source_sha256": "62493e95b6294464239bcf2aa59ae92e5d4c92d03f16c4afb4110b2f181a0c8b",
+   "locator": "experiments/convention_curriculum_v1/PERSONA.md",
+   "fixture_only": false
+  },
+  {
+   "source_id": "usgs-quake-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-earthquakes",
+   "source_group": "usgs-quake-primary",
+   "fact_cluster": "quake-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "macro_family": "earth_geoscience",
+   "rights_class": "RC1_us_federal_work",
+   "state": "credited",
+   "source_snapshot_sha256": "b7b7706b5b5416f316c2fb78cca0e615b0bd8ba775cf0c7f1326900dc36a2c21",
+   "snapshot_bytes": 9708,
+   "locator": "https://pubs.usgs.gov/gip/earthq1/how.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "noaa-hydro-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-water-cycle",
+   "source_group": "noaa-hydro-primary",
+   "fact_cluster": "hydro-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "macro_family": "earth_water",
+   "rights_class": "RC1_us_federal_work",
+   "state": "credited",
+   "source_snapshot_sha256": "d103604f6b2ccb27515c42ff6736165f2dc3419743af8bcd7b0f3fb305371c5f",
+   "snapshot_bytes": 113176,
+   "locator": "https://www.noaa.gov/jetstream/atmosphere/hydro",
+   "fixture_only": false
+  },
+  {
+   "source_id": "noaa-salinity-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-ocean-salinity",
+   "source_group": "noaa-salinity-primary",
+   "fact_cluster": "salinity-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "macro_family": "earth_water",
+   "rights_class": "RC1_us_federal_work",
+   "state": "credited",
+   "source_snapshot_sha256": "d5cdbcfb72e151f5ed7109e58af54a85c0640451b3f6f0cf90735191923c9f29",
+   "snapshot_bytes": 27751,
+   "locator": "https://oceanservice.noaa.gov/facts/riversnotsalty.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "nasa-meteors-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-meteors",
+   "source_group": "nasa-meteors-primary",
+   "fact_cluster": "meteors-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "macro_family": "space_astronomy",
+   "rights_class": "RC1_us_federal_work",
+   "state": "dev_pilot_exploratory",
+   "source_snapshot_sha256": "cf4a4340c84c26ae505445982756cff7d158efcec7ac956407eac5f684e0c84f",
+   "snapshot_bytes": 295622,
+   "locator": "https://science.nasa.gov/solar-system/meteors-meteorites/facts/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "nasa-planets-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-planets",
+   "source_group": "nasa-planets-primary",
+   "fact_cluster": "planets-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "macro_family": "space_astronomy",
+   "rights_class": "RC1_us_federal_work",
+   "state": "dev_pilot_exploratory",
+   "source_snapshot_sha256": "29c36825f51f57f9c2f59b2ee64e5dca9a1017b5f3b005bc93f8f9c50bc16069",
+   "snapshot_bytes": 330871,
+   "locator": "https://science.nasa.gov/solar-system/planets/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "nasa-sun-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-sun",
+   "source_group": "nasa-sun-primary",
+   "fact_cluster": "sun-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "macro_family": "space_astronomy",
+   "rights_class": "RC1_us_federal_work",
+   "state": "dev_pilot_exploratory",
+   "source_snapshot_sha256": "0749eb88ba89b74ba48d7cbf8294a8644771749db7e80a9fbeabf340c052b84f",
+   "snapshot_bytes": 326313,
+   "locator": "https://science.nasa.gov/sun/facts/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "nasa-stars-20261030",
+   "origin": "ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl",
+   "family_id": "fam-stars",
+   "source_group": "nasa-stars-primary",
+   "fact_cluster": "stars-concept-v1",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "macro_family": "space_astronomy",
+   "rights_class": "RC1_us_federal_work",
+   "state": "dev_pilot_exploratory",
+   "source_snapshot_sha256": "67a1560019a930539f9bb4360fafd2f73357bbbd9ef2071e49043a038ddef94f",
+   "snapshot_bytes": 291858,
+   "locator": "https://science.nasa.gov/exoplanets/stars/",
+   "fixture_only": false
+  },
+  {
+   "source_id": "water-education",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-water-cycle",
+   "source_group": "usgs-water-cycle-gip235",
+   "fact_cluster": "water-cycle-condensation",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_pdf_check_and_dedup",
+   "source_sha256": "9ed42df8bb97ecc97cdaaaf44cb72ad22d6ad33e07419d426c8c780e177bd60b",
+   "source_evidence_sha256": "a4ccc7fedca86be5ea6e422889e54b5ec219c00b5a3099c6109549a56b05af63",
+   "locator": "https://pubs.usgs.gov/gip/235/gip235.pdf",
+   "fixture_only": false
+  },
+  {
+   "source_id": "water-dialogue",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-water-cycle",
+   "source_group": "usgs-water-cycle-gip235",
+   "fact_cluster": "water-cycle-condensation",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_pdf_check_and_dedup",
+   "source_sha256": "31ae823ef822378d98d9bd5e81966a791fd8603749bbd06733404a5004466115",
+   "source_evidence_sha256": "a4ccc7fedca86be5ea6e422889e54b5ec219c00b5a3099c6109549a56b05af63",
+   "locator": "https://pubs.usgs.gov/gip/235/gip235.pdf",
+   "fixture_only": false
+  },
+  {
+   "source_id": "earthquake-education",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-earthquakes",
+   "source_group": "usgs-earthquakes-gip",
+   "fact_cluster": "earthquake-energy-release",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_redundant_with_credited_family",
+   "source_sha256": "b4fe8a6e79c4db712ac784e18a9d9a221b24f7450eda4d2819d9ed81a09e223b",
+   "source_evidence_sha256": "b7b7706b5b5416f316c2fb78cca0e615b0bd8ba775cf0c7f1326900dc36a2c21",
+   "locator": "https://pubs.usgs.gov/gip/earthq1/how.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "earthquake-dialogue",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-earthquakes",
+   "source_group": "usgs-earthquakes-gip",
+   "fact_cluster": "earthquake-energy-release",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_redundant_with_credited_family",
+   "source_sha256": "0ce93cb7c4e788c939b89daf43a35004bc784bb785a697de3c69b25adf044260",
+   "source_evidence_sha256": "b7b7706b5b5416f316c2fb78cca0e615b0bd8ba775cf0c7f1326900dc36a2c21",
+   "locator": "https://pubs.usgs.gov/gip/earthq1/how.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "volcano-education",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-volcanoes",
+   "source_group": "usgs-volcanoes-nature",
+   "fact_cluster": "volcano-magma-lava",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_out_of_panel_macro_overlap",
+   "source_sha256": "69fac1e8955de3c8260842e7b55fef481abc983dda4bfb2fb6a0ef5667494be4",
+   "source_evidence_sha256": "988b6ae9f0dbf4e511e5da20f7a8190ee8a9db7e27dbe0480893c08c7b5f9466",
+   "locator": "https://pubs.usgs.gov/gip/volc/nature.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "volcano-dialogue",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-volcanoes",
+   "source_group": "usgs-volcanoes-nature",
+   "fact_cluster": "volcano-magma-lava",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_out_of_panel_macro_overlap",
+   "source_sha256": "cd82dbbf0f4326e8fafc71b796cd426ee86c5f02d62035337c5f61f7f42b7791",
+   "source_evidence_sha256": "988b6ae9f0dbf4e511e5da20f7a8190ee8a9db7e27dbe0480893c08c7b5f9466",
+   "locator": "https://pubs.usgs.gov/gip/volc/nature.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "groundwater-education",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-groundwater",
+   "source_group": "usgs-groundwater-how",
+   "fact_cluster": "groundwater-permeability",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_out_of_panel_macro_overlap",
+   "source_sha256": "76042dbbd9291ec03f191d3416930040f175157e0f9a254d6bbaf64f7067c997",
+   "source_evidence_sha256": "c6e0ac6205ffe077af5fec9e776e1ce9ac42218552b577f0c9771ace0fdede6f",
+   "locator": "https://pubs.usgs.gov/gip/gw/how_b.html",
+   "fixture_only": false
+  },
+  {
+   "source_id": "groundwater-dialogue",
+   "origin": "UNCLEAN_healing_source_staging_20261030_v1/PENDING_registry.jsonl",
+   "family_id": "fam-groundwater",
+   "source_group": "usgs-groundwater-how",
+   "fact_cluster": "groundwater-permeability",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "inner_dev",
+   "rights_class": "RC1_us_federal_work",
+   "state": "held_out_of_panel_macro_overlap",
+   "source_sha256": "b2727b744aa7e189b3b5049ff3596253943a617ef30d337e2292208fb378d5cc",
+   "source_evidence_sha256": "c6e0ac6205ffe077af5fec9e776e1ce9ac42218552b577f0c9771ace0fdede6f",
+   "locator": "https://pubs.usgs.gov/gip/gw/how_b.html",
+   "fixture_only": false
+  }
+ ],
+ "overlap_edges": [
+  {
+   "id": "OV-001",
+   "a": [
+    "fam-moon-phases",
+    "fam-seasons"
+   ],
+   "b": [
+    "fam-meteors",
+    "fam-planets",
+    "fam-sun",
+    "fam-stars"
+   ],
+   "macro_family": "space_astronomy",
+   "cross_role": true,
+   "status": "open",
+   "relation": "Same macro family across TRAIN (starter Moon and seasons) and INNER_DEV (four NASA pilot groups); global semantic novelty of the dev panel is not established.",
+   "consequence": [
+    "fam-moon-phases and fam-seasons are held and not credited",
+    "the four NASA dev groups are exploratory only and cannot gate a finalist or an SCO-302 comparison",
+    "no new TRAIN authoring in space_astronomy until a disposition is recorded"
+   ],
+   "options": {
+    "A": "retire the two TRAIN starters (no accepted native row depends on them)",
+    "B": "registry version bump moving the four unscored NASA pilot groups to TRAIN, superseding the val_ultra pilot artifact; choose dev macro families from a family with ample supply",
+    "C": "keep as is, dev permanently exploratory"
+   },
+   "recommended": "B: astronomy is a likely demo topic and the four curated primary-source groups are more useful as training; decision owner Tensor64 Training (SCO-309), reversible, no owner approval needed"
+  },
+  {
+   "id": "OV-002",
+   "a": [
+    "fam-ultra-persona-policy"
+   ],
+   "b": [
+    "fam-ultra-persona-policy"
+   ],
+   "macro_family": "ultra_persona_policy",
+   "cross_role": false,
+   "status": "resolved",
+   "relation": "ultra-identity and ultra-persona-contract-v1 are one owner policy.",
+   "disposition": "one family, one role"
+  },
+  {
+   "id": "OV-003",
+   "a": [
+    "fam-tides"
+   ],
+   "b": [
+    "fam-moon-phases"
+   ],
+   "macro_family": "earth_water/space_astronomy",
+   "cross_role": false,
+   "status": "resolved",
+   "relation": "Tides involve lunar gravity; both families are TRAIN.",
+   "disposition": "same role, no action; distinct fact clusters"
+  },
+  {
+   "id": "OV-004",
+   "a": [
+    "fam-volcanoes"
+   ],
+   "b": [
+    "fam-earthquakes"
+   ],
+   "macro_family": "earth_geoscience",
+   "cross_role": true,
+   "status": "mitigated",
+   "relation": "Volcano staging is INNER_DEV; earthquakes are TRAIN in the same macro family.",
+   "consequence": [
+    "volcano rows excluded from every panel and native artifact",
+    "fam-volcanoes cannot be credited or used as dev until its macro family is single-role"
+   ]
+  },
+  {
+   "id": "OV-005",
+   "a": [
+    "fam-groundwater"
+   ],
+   "b": [
+    "fam-water-cycle",
+    "fam-ocean-salinity",
+    "fam-tides"
+   ],
+   "macro_family": "earth_water",
+   "cross_role": true,
+   "status": "mitigated",
+   "relation": "Groundwater staging is INNER_DEV; water cycle, salinity and the tides starter are TRAIN in the same macro family.",
+   "consequence": [
+    "groundwater rows excluded from every panel and native artifact",
+    "fam-groundwater cannot be credited or used as dev until its macro family is single-role"
+   ]
+  },
+  {
+   "id": "OV-006",
+   "a": [
+    "fam-earthquakes"
+   ],
+   "b": [
+    "fam-earthquakes"
+   ],
+   "macro_family": "earth_geoscience",
+   "cross_role": false,
+   "status": "resolved",
+   "relation": "Staged earthquake-education/dialogue evidence hash equals the scoped quake snapshot (same USGS page).",
+   "disposition": "one family; staged rows redundant, not credited"
+  },
+  {
+   "id": "OV-007",
+   "a": [
+    "fam-water-cycle"
+   ],
+   "b": [
+    "fam-water-cycle"
+   ],
+   "macro_family": "earth_water",
+   "cross_role": false,
+   "status": "resolved",
+   "relation": "NOAA JetStream hydrology and USGS GIP 235 cover the same concept.",
+   "disposition": "one family; USGS PDF held pending visual rights check and dedup"
+  },
+  {
+   "id": "OV-008",
+   "a": [
+    "fam-n64-hardware-basics",
+    "fam-n64-controller-generations",
+    "fam-moon-phases",
+    "fam-tides"
+   ],
+   "b": [
+    "fam-n64-hardware-basics",
+    "fam-n64-controller-generations",
+    "fam-moon-phases",
+    "fam-tides"
+   ],
+   "macro_family": "various",
+   "cross_role": false,
+   "status": "resolved",
+   "relation": "LFM v3 and Qwen v5 candidate drafts were authored from these starter packets.",
+   "disposition": "candidates inherit the starter family and do not count as new distinct facts"
+  }
+ ],
+ "scans": [
+  {
+   "id": "starter_role_hash_comparison_v1",
+   "path_private": "UNCLEAN_starter_role_hash_comparison_v1.json",
+   "sha256": "12eaba10a613a089a1830901f629aa569f8a4d799e3846bfb4faa9ac412e4c30",
+   "scope": "exact whole-item hash only: 9 source records vs 499 selection and 2,499 confirmation items; 0 matches"
+  },
+  {
+   "id": "source_family_reconciliation_v1",
+   "path_private": "UNCLEAN_source_family_reconciliation_v1.json",
+   "sha256": "aa2b59060119461203958b48ce59e527d9c1fea701cec908caac312864f365f8",
+   "scope": "eight starter packets + persona alias; global role inventory NOT reconciled"
+  },
+  {
+   "id": "selection_confirmation_overlap_audit_v2",
+   "path_private": "SCOPED_SELECTION_CONFIRMATION_AUDIT_v2.json",
+   "sha256": "7edd3cbb0c5bba3e47f7939e94040042bed8e581d2650259571339c28b7849b5",
+   "scope": "140 new messages; exact/NFKC/4-6-gram only; 0 flags; v1 (39 false positives) retained"
+  },
+  {
+   "id": "native_panel_readback_v1",
+   "path_private": "UNCLEAN_native_panel_readback_20261030_v1.json",
+   "sha256": "fa1ee214761a95233cc01a3befb0ddd99b7f2f04bbc2c65d6132936205e71e2c",
+   "scope": "structural readback of scoped native files"
+  }
+ ],
+ "candidate_batches": [
+  {
+   "id": "lfm_v3_16_drafts",
+   "draft_sha256": "d22fc970ff5af8e7c892b3a0b6c5b248be90bdebb9845a8b1b50381fe3619bf6",
+   "export_manifest_sha256": "f212d2e8b1aac6440f4345ba1d036de7472ee9ccf3691d39e4e8cea60c4f68eb",
+   "disposition": {
+    "accepted": 8,
+    "revise": 3,
+    "reject": 3,
+    "hold_excluded": 2
+   },
+   "raw_supervised_tokens_by_format": {
+    "grounded_dialogue": 144,
+    "persona_dialogue": 42
+   },
+   "reviewer": "Tensor64 Training agent, not independent",
+   "state": "not_native_bound_not_credited",
+   "note": "Derived from starter families; no native role/EOS count exists; raw tokens are not positions."
+  },
+  {
+   "id": "qwen_v5_16_candidates",
+   "review_sha256": "a777cc3f8c743e26332f6d96a893ce9d2f81a665059d4f0717e2324fe0e2e399",
+   "disposition": {
+    "assistant_primary_source_factual_supported": 10,
+    "held_separate_nonfact_lane": 6
+   },
+   "state": "not_native_bound_not_credited",
+   "note": "Same N64, Moon and tides clusters as the starters; not new distinct facts."
+  },
+  {
+   "id": "usgs_8_staged_dispositions",
+   "review_sha256": "33a300c1a6e2ee666eef199590796081a40f425582ffe945dedbbf3c665c69d1",
+   "disposition": {
+    "earthquake_supported_pending_clearance_redundant": 2,
+    "water_hold_pdf_check_dedup": 2,
+    "volcano_hold_macro_overlap": 2,
+    "groundwater_hold_macro_overlap": 2
+   },
+   "state": "not_credited"
+  }
+ ],
+ "eval_assets": [
+  {
+   "id": "selection_receipt",
+   "role": "selection",
+   "sha256": "df599803330f550124a63375861830755ec31603d443a48626036caf837a3ddd",
+   "items": 499,
+   "training_admission": "FORBIDDEN"
+  },
+  {
+   "id": "confirmation_receipt",
+   "role": "confirmation",
+   "sha256": "ffa41bb9977d9719b8159999774c351b957a998361623bd0e8680839e2ba160d",
+   "items": 2499,
+   "training_admission": "FORBIDDEN"
+  },
+  {
+   "id": "lockbox",
+   "role": "lockbox",
+   "sha256": null,
+   "training_admission": "FORBIDDEN",
+   "rule": "never opened"
+  },
+  {
+   "id": "ultra_female_style_eval_120_v1",
+   "role": "persona_eval",
+   "sha256": "e655e9593c5ff214bbed18aa1e592f322dd6a796a7ebace0548f0a45e952c47b",
+   "training_admission": "FORBIDDEN"
+  },
+  {
+   "id": "ultra_embodied_n64_eval_40_v1",
+   "role": "persona_eval",
+   "sha256": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
+   "training_admission": "FORBIDDEN"
+  }
+ ]
+}

@@ -93,6 +93,10 @@ class ForgeTests(unittest.TestCase):
         b,_=self.review();rows,r=f.exports([b],'train',lambda x:10,'a'*64,True)
         self.assertEqual(len(rows),2);self.assertFalse(any(x['teacher_scoring_candidate'] for x in rows))
         self.assertTrue(all(x['release_state']=='FIXTURE_ONLY' for x in rows))
+    def test_export_rows_carry_difficulty_and_skill_for_curriculum_cells(self):
+        b,_=self.review();rows,r=f.exports([b],'train',lambda x:10,'a'*64,True)
+        self.assertEqual([(x['skill'],x['difficulty'],x['record_type']) for x in rows],[('identity',1,'qa'),('limits',2,'qa')])
+        self.assertEqual(r['difficulty_counts'],{'1':1,'2':1})
     def test_unmeasured_tokens_not_ready_for_teacher(self):
         self.packet['sources'][0]['fixture_only']=False;self.packet=f.seal(self.packet,'packet_sha256')
         b,_=self.review();rows,_=f.exports([b],'train')

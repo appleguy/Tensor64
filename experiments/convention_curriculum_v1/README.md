@@ -2,6 +2,8 @@
 
 ## Start here
 
+**Frozen curriculum contract (SCO-365):** `contract_v1/CONTRACT_v1.md` pins topic x format x difficulty weights by native 16K supervised positions, the concept DAG, source-family registry, rights/role/overlap rules, persona tests and the generated deficit matrix; `python3 contract_v1/contract_check.py verify` checks it.
+
 Open **QUICKSTART.md** for the production-ready Nintendo/Moon/Ultra/conversation prompts, eight curated starter packets, and the tested questions-first → answers handoff. The original fixture prompts below remain useful tests. **PROJECT_MISSION_SLICES.md** maps the current SCO-309/SCO-302 structure. **DISTILLATION_AND_ENGRAM.md** separates teacher roles and a testable memory-focused training proposal.
 
 **Paste `READY_SYLLABUS_PROMPT.txt` into your strongest available local instruction

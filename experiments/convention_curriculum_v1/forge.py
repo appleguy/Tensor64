@@ -381,6 +381,7 @@ def exports(bundles,role,counter=None,tokenizer_sha=None,allow_fixtures=False):
         rows.append({'id':c['candidate_id'],'candidate_sha256':c['candidate_sha256'],
             'messages':messages,'loss_roles':['assistant'],'format':c['format'],'topic':c['topic'],
             'question_id':c.get('question_id'),'question_plan_sha256':c.get('question_plan_sha256'),
+            'record_type':c['record_type'],'skill':c['skill'],'difficulty':c['difficulty'],
             'language':'en','language_basis':'authoring_contract_not_independent_detection',
             'role':role,'source_role':role,'source_group':c['source_group'],'fact_cluster':c['fact_cluster'],
             'source_ids':c['source_ids'],'source_shas':c['source_shas'],'source_approved_for_training':c['source_approved_for_training'],
@@ -394,6 +395,7 @@ def exports(bundles,role,counter=None,tokenizer_sha=None,allow_fixtures=False):
             'downstream_checks':['native serialization/context length','assistant token-span alignment and EOS','exact Base teacher/tokenizer/projection pins','source-overlap residuals','fresh GPU admission and matching lease']})
     return rows,{'accepted_rows':len(rows),'rejected':rejected,'role':role,'topic_counts':dict(collections.Counter(r['topic'] for r in rows)),
         'format_counts':dict(collections.Counter(r['format'] for r in rows)),
+        'difficulty_counts':{str(k):v for k,v in sorted(collections.Counter(r['difficulty'] for r in rows).items())},
         'supervised_token_counts_by_format':dict(sum_counts(rows)),
         'output_is_not_logits':True,'gpu_launch_authorized':False,
         'limits':'Exact quotes and model critiques do not prove factual truth or semantic decontamination. Counts use raw text; native role/EOS tokenization still needs the scorer adapter.'}

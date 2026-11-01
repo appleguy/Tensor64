@@ -1,0 +1,52 @@
+# Ultra curriculum contract v1 (SCO-365, frozen 2026-11-01)
+
+Label: HOST / ANALYTIC / UNCLEAN. No model scoring, inference, GPU or training produced this. Child of SCO-309; consumed by forge (authoring), SCO-295 (native scorer) and SCO-302 (student comparison).
+
+## Files (hashes in `MANIFEST.sha256`)
+
+| File | Role |
+| --- | --- |
+| `CURRICULUM_SPEC_v1.json` | Frozen contract: unit, axes, weights, concept DAG, roles, rights classes, credit rule, persona tests |
+| `SOURCE_FAMILY_REGISTRY_v1.json` | 17 families, 24 sources, 8 overlap edges, scans, candidate batches, eval assets. Ids, hashes, URLs only; no training text |
+| `ACCEPTED_LEDGER_v1.json` | Credited and dev-pilot native positions per source group, pinned to the scoped native handoff |
+| `DEFICIT_MATRIX_v1.json` / `.csv` | Generated: 33 cells, 11 topic x format combos, 5 topics, 56 concepts |
+| `contract_check.py`, `test_contract_check.py` | `verify`, `matrix --write`, `persona-lint`; 19 tests |
+
+## What is frozen
+
+- **Unit:** native 16K supervised assistant/EOS positions (student tokenizer b6f63c50, EOS 0, context 256), i.e. the loss-mask-1 count. Teacher-valid cache positions are a subset and reported as yield, never substituted.
+- **Weights (initial 5M round):** topic 35/25/20/15/5 and format 45/45/10 are inherited from `curriculum_v1`. This contract adds the topic x format joint (retro .16/.16/.03, science .13/.11/.01, stories .16/.03/.01, conversation dialogue only, persona dialogue only) and difficulty 1/2/3 (a row's level is its question family's, 9 families in the spec) mixes per format (prose 30/45/25, dialogue 25/40/35, persona 35/45/20, conversation 15/40/45). The joint and difficulty mixes are hypotheses, not measured optima.
+- **Roles:** train, inner_dev, selection (Stage A), confirmation (Stage B), lockbox (never read). A macro family never spans two roles unless a declared overlap edge says so; derived rows inherit the parent role.
+- **Credit:** a TRAIN row counts when native positions are verified, rights are creditable, content review is recorded and no open edge touches its family. Every credited row stays UNCLEAN; the panel's `approved_for_production=false` is carried as a residual, and the strict count if it were a gate is shown (0).
+- **Persona:** PERSONA_TESTS_v1 pins PERSONA.md (62493e95) with 10 lint rules plus the 96-token gate. Legacy assets are prompt-only, training-forbidden: 80 of 120 style prompts and all 40 embodiment prompts are compatible. The frozen convention persona eval is not authored yet.
+
+## Deficit snapshot
+
+Credited: 467 positions (30 rows, three federal groups: earthquakes, water cycle, ocean salinity) of 5,000,000; deficit 4,999,533. All credited rows are science x grounded dialogue with difficulty unclassified. 518 dev-pilot positions (four NASA groups) are exploratory, not credited.
+
+Scale is a source-supply problem: at the pilot's 15.57 positions per row the round needs about 321k rows. At a 1,500-position cap per fact cluster the remaining deficit implies at least 1,167 retro, 834 science and 667 story clusters (cap sensitivity in the matrix). SCO-309 acceptance already allows publishing a smaller valid manifest with the shortfall.
+
+## Using it
+
+1. Pick work from `concepts[]` with status `ready` and `creditable_families > 0`; `satisfied` concepts unlock their dependents.
+2. Author with forge. Exports now carry `difficulty`, `skill` and `record_type`, so rows land in a cell.
+3. After native binding (SCO-295), append entries to the ledger with the native positions, run `python3 contract_v1/contract_check.py matrix --write`, then `verify`.
+4. Add a source by registering its family, overlap edges and role before authoring (split before paraphrase).
+
+```sh
+python3 contract_v1/contract_check.py verify [--private] [--ops-dir /Volumes/NVM/Paperclip/ops/convention-curriculum]
+python3 contract_v1/contract_check.py matrix --write
+python3 -m unittest -v test_contract_check   # from contract_v1/
+```
+
+## Open items
+
+- **OV-001 (open):** `space_astronomy` spans TRAIN (Moon, seasons; held) and the INNER_DEV NASA pilot. Until disposed: no new TRAIN space authoring, NASA dev is exploratory only. Options A/B/C and a recommendation (B, version bump moving the unscored NASA pilot to TRAIN) are in the registry; decision owner is Tensor64 Training.
+- Volcano and groundwater stay out of every artifact (OV-004/005, mitigated).
+- Retro sources are RC2 publisher summaries; a rights-cleared N64 source base is the main retro supply gap. RC4 open-license text is held pending a rights note.
+- Persona: author `ultra_convention_persona_eval_v1` against PERSONA_TESTS_v1 before any persona-quality claim.
+- Planning parameters (positions per row, cluster cap, 5% dev floor) are unvalidated.
+
+## Not claimed
+
+No independent review, human fact or rights certification, global semantic decontamination, or teacher-cache result. Legacy residuals stay open: 178 TRAIN and 4 validation locked-eval hits, 297 TRAIN and 2 selection lexical exclusions, and the incomplete all-turn SFT scan.
