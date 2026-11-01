@@ -18,11 +18,18 @@ INPUTS = ([SRC / n for n in ("Makefile", "main.c", "e2e_core.c", "e2e_core.h")]
 def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def verify_weights(weights: bytes, manifest: dict) -> None:
+    if hashlib.sha256(weights).hexdigest() != manifest["blob_sha256"]:
+        raise ValueError("weights.bin SHA-256 does not match export manifest")
+
+
 def prompts_bin(prompts_json: Path, gen: int) -> bytes:
     P = json.loads(prompts_json.read_text())["prompts"]
     out = b"T64PRM01" + struct.pack(">II", len(P), gen)
     for p in P:
-        ids = p["ids"]; assert len(ids) + gen <= 128
+        ids = p["ids"]
+        if len(ids) + gen > 128:
+            raise ValueError("prompt and generation exceed 128-position context")
         body = b"".join(struct.pack(">H", i) for i in ids)
         out += struct.pack(">I", len(ids)) + body + b"\0" * ((-len(body)) % 4)
     return out
@@ -44,7 +51,7 @@ def main() -> None:
     subprocess.run([str(ROOT / "scripts/check_upstream_main_only.sh")], cwd=ROOT, check=True)
     weights = (a.export_dir / "weights.bin").read_bytes()
     wman = json.loads((a.export_dir / "manifest.json").read_text())
-    assert hashlib.sha256(weights).hexdigest() == wman["blob_sha256"]
+    verify_weights(weights, wman)
     pbin = prompts_bin(a.prompts, a.gen)
     hashes = {str(f.relative_to(ROOT)): sha(f) for f in INPUTS}
     hashes["weights.bin"] = hashlib.sha256(weights).hexdigest()
