@@ -23,13 +23,24 @@ def verify_weights(weights: bytes, manifest: dict) -> None:
         raise ValueError("weights.bin SHA-256 does not match export manifest")
 
 
-def prompts_bin(prompts_json: Path, gen: int) -> bytes:
+def build_context(manifest: dict, experimental: bool) -> int:
+    context = 256 if experimental else 128
+    if manifest.get("context_positions", 128) != context:
+        raise ValueError("export context does not match requested build context")
+    return context
+
+
+def prompts_bin(prompts_json: Path, gen: int, context: int = 128) -> bytes:
     P = json.loads(prompts_json.read_text())["prompts"]
+    if not P or gen < 1:
+        raise ValueError("prompts and generation count must be nonempty")
     out = b"T64PRM01" + struct.pack(">II", len(P), gen)
     for p in P:
         ids = p["ids"]
-        if len(ids) + gen > 128:
-            raise ValueError("prompt and generation exceed 128-position context")
+        if not ids or len(ids) + gen > context:
+            raise ValueError(f"prompt and generation exceed {context}-position context or prompt is empty")
+        if any(type(i) is not int or not 0 <= i < 8192 for i in ids):
+            raise ValueError("prompt token outside vocabulary")
         body = b"".join(struct.pack(">H", i) for i in ids)
         out += struct.pack(">I", len(ids)) + body + b"\0" * ((-len(body)) % 4)
     return out
@@ -43,6 +54,7 @@ def main() -> None:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--ffn", type=int, default=1024, help="FFN width (-DE_F_CFG); must match the weights blob")
     ap.add_argument("--loops", type=int, default=4, help="recurrent loops (-DE_LOOPS_CFG); must match the weights blob")
+    ap.add_argument("--experimental-context-256", action="store_true", help="enable experimental segmented 256-position attention")
     ap.add_argument("--gate", choices=["pa", "pc"], help="deployed-pipeline gate variant")
     ap.add_argument("--rsp-opt", choices=["opp1", "opp2", "opp5", "all"], help="RSP microcode optimization variant")
     ap.add_argument("--engram-tables", type=Path, help="optional path to packed Engram tables blob to stage at 8 MiB (0x800000)")
@@ -52,11 +64,15 @@ def main() -> None:
     weights = (a.export_dir / "weights.bin").read_bytes()
     wman = json.loads((a.export_dir / "manifest.json").read_text())
     verify_weights(weights, wman)
-    pbin = prompts_bin(a.prompts, a.gen)
+    context = build_context(wman, a.experimental_context_256)
+    pbin = prompts_bin(a.prompts, a.gen, context)
     hashes = {str(f.relative_to(ROOT)): sha(f) for f in INPUTS}
     hashes["weights.bin"] = hashlib.sha256(weights).hexdigest()
     hashes["prompts.bin"] = hashlib.sha256(pbin).hexdigest()
     shape_flags = f"-DE_F_CFG={a.ffn} -DE_LOOPS_CFG={a.loops}"
+    if a.experimental_context_256:
+        shape_flags += " -DE_CTX_CFG=256 -DT64_EXPERIMENTAL_SEGMENTED_ATTENTION=1"
+        hashes["context_flags"] = shape_flags
     if a.gate == "pa":
         shape_flags += " -DT64_GATE_PA=1"
         hashes["gate"] = "pa"
@@ -120,6 +136,7 @@ def main() -> None:
             "weights_sha256": hashes["weights.bin"], "weights_crc32": f"{__import__('zlib').crc32(weights) & 0xffffffff:08x}",
             "prompts_sha256": hashes["prompts.bin"], "prompts_crc32": f"{__import__('zlib').crc32(pbin) & 0xffffffff:08x}",
             "n_prompts": len(json.loads(a.prompts.read_text())["prompts"]), "gen_tokens": a.gen, "ffn": a.ffn, "loops": a.loops,
+            "context_positions": context, "experimental_segmented_attention": a.experimental_context_256,
             "checkpoint_sha256": wman["checkpoint_sha256"],
             "commit_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "gcc": subprocess.check_output([str(inst / "bin/mips64-elf-gcc"), "--version"], text=True).splitlines()[0],

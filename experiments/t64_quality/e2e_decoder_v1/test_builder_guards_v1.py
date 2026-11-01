@@ -21,8 +21,16 @@ p = Path(sys.argv[2])
 p.write_text(json.dumps({"prompts": [{"ids": [1]}]}))
 if not m.prompts_bin(p, 127):
     raise RuntimeError("valid prompt rejected")
+if m.build_context({}, False) != 128 or m.build_context({"context_positions": 256}, True) != 256:
+    raise RuntimeError("valid context rejected")
+if not m.prompts_bin(p, 255, 256):
+    raise RuntimeError("256-position boundary rejected")
 m.verify_weights(b"weights", {"blob_sha256": hashlib.sha256(b"weights").hexdigest()})
 for action in (lambda: m.prompts_bin(p, 128),
+               lambda: m.prompts_bin(p, 256, 256),
+               lambda: m.prompts_bin(p, 0, 256),
+               lambda: m.build_context({}, True),
+               lambda: m.build_context({"context_positions": 256}, False),
                lambda: m.verify_weights(b"wrong", {"blob_sha256": hashlib.sha256(b"weights").hexdigest()})):
     try:
         action()
