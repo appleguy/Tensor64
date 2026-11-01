@@ -1,0 +1,87 @@
+{
+  "C1_source_role": "TRAIN, accepted for teacher scoring only",
+  "KL_mean_reduction_fraction_from_Q4_to_Q6": 0.7392002940371504,
+  "Q4_Q6_BF16_eligibility_disagreements": 0,
+  "aligned_ordinary_candidate_positions": 639,
+  "byte_target_eligibility_counts": {
+    "BF16": 606,
+    "Q4": 606,
+    "Q6": 606
+  },
+  "dataset_quality_or_student_learning_measured": false,
+  "evidence": "REAL_POSTTRAINED_SOURCE_UNSPECULATED_NATIVE_GPU_FULL_LOGITS",
+  "input_full_logits_sha256": {
+    "BF16": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+    "Q4": "e1bd6fb1616f8a8677a76a7fd5eea82e4cb36995e116a59175a3c3880b1d8593",
+    "Q6": "6a094003cc0fafc346210d854f01f7cb238ef47d2e70c3a469693744beb59105"
+  },
+  "matched_row_receipt_sha256": "091edcb2fa0055a9fa77214210948a6779c6a6d9f79f4ed0c0e2e7cce2368796",
+  "max_full_probability_mass_error": {
+    "BF16": 5.777541225437943e-07,
+    "Q4": 1.0074134493276432e-07,
+    "Q6": 9.917666077274845e-08
+  },
+  "max_gold_nll_error": {
+    "BF16": 0.0,
+    "Q4": 9.523755863938277e-07,
+    "Q6": 1.9067597634148115e-06
+  },
+  "mean_258byte_event_L1_BF16_vs_Q4": 0.04875959307461343,
+  "mean_258byte_event_L1_BF16_vs_Q6": 0.025828219588025694,
+  "mean_KL_BF16_to_Q4_nats": 0.10488147825558725,
+  "mean_KL_BF16_to_Q6_nats": 0.02735305869000616,
+  "native_full_logits_positions": 660,
+  "native_vocab": 128000,
+  "official_model_source": "LiquidAI/LFM2.5-8B-A1B",
+  "official_posttrained_C1_prompt_token_ID_parity": "26/26 across Q4,Q6,BF16",
+  "p95_KL_BF16_to_Q4_nats": 0.33416914995370484,
+  "p95_KL_BF16_to_Q6_nats": 0.1029501916654754,
+  "per_family": {
+    "nintendo-controller-faq": {
+      "mean_KL_BF16_to_Q4": 0.08517892171309435,
+      "mean_KL_BF16_to_Q6": 0.02565616188733734,
+      "mean_byte_L1_Q4": 0.03973431146694721,
+      "mean_byte_L1_Q6": 0.018977624209702625,
+      "source_native_positions": 154
+    },
+    "nintendo-n64-history": {
+      "mean_KL_BF16_to_Q4": 0.08268262762252825,
+      "mean_KL_BF16_to_Q6": 0.022725758752164246,
+      "mean_byte_L1_Q4": 0.051290689677281766,
+      "mean_byte_L1_Q6": 0.024475091038991197,
+      "source_native_positions": 155
+    },
+    "noaa-ocean-tides": {
+      "mean_KL_BF16_to_Q4": 0.03649400835780774,
+      "mean_KL_BF16_to_Q6": 0.012460367125430978,
+      "mean_byte_L1_Q4": 0.014858991079350983,
+      "mean_byte_L1_Q6": 0.013393141488370983,
+      "source_native_positions": 85
+    },
+    "original-fiction-convention-planning": {
+      "mean_KL_BF16_to_Q4": 0.07644462987818657,
+      "mean_KL_BF16_to_Q6": 0.026001017651773272,
+      "mean_byte_L1_Q4": 0.0582013721887553,
+      "mean_byte_L1_Q6": 0.02872284335796614,
+      "source_native_positions": 57
+    },
+    "original-fiction-lantern-museum": {
+      "mean_KL_BF16_to_Q4": 0.3006676122911698,
+      "mean_KL_BF16_to_Q6": 0.053323442036447254,
+      "mean_byte_L1_Q4": 0.09027365114331444,
+      "mean_byte_L1_Q6": 0.0455026636394523,
+      "source_native_positions": 76
+    },
+    "tensor64-ultra-owner-policy": {
+      "mean_KL_BF16_to_Q4": 0.09758151335172924,
+      "mean_KL_BF16_to_Q6": 0.029967717229969597,
+      "mean_byte_L1_Q4": 0.0501571475185003,
+      "mean_byte_L1_Q6": 0.030801580107106312,
+      "source_native_positions": 133
+    }
+  },
+  "schema": "tensor64-posttrained-LFM-8B-full-native-Q4-Q6-BF16-precision-ladder-v1",
+  "source_scoring_approved": true,
+  "student_training_approved": false,
+  "terminal_diagnostics": 21
+}
