@@ -102,10 +102,15 @@ def ordinary_byte_kd(
        teacher_event_probs.min().item()<-1e-7):
         raise ValueError("teacher event probabilities invalid")
     q=teacher_event_probs.float().reshape(-1,N_EVENTS)
-    if not torch.allclose(q.sum(dim=-1),torch.ones(len(q),device=q.device),
-                          atol=1e-4,rtol=0):
-        raise ValueError("teacher full native logits were not normalized")
     eligible=is_eligible_common_prefix.reshape(-1)
+    # Unscored user/role/EOS positions are sparse: their target payload may
+    # be an all-zero placeholder. Validate normalization only where a real
+    # aligned teacher row is asserted, never promote placeholders to a dose.
+    if not bool(eligible.any()) or not torch.allclose(
+        q[eligible].sum(dim=-1),
+        torch.ones(int(eligible.sum().item()),device=q.device),
+        atol=1e-4,rtol=0):
+        raise ValueError("eligible teacher full native logits not normalized")
     other_mass=q[:,NATIVE_EOT]+q[:,UNMATCHED]
     accepted=eligible & (other_mass<=max_teacher_special_mass)
     n=int(accepted.sum().item())
