@@ -449,9 +449,16 @@ def sc64_session(
     os.environ["T64_SC64_LOCK_HELD"] = "1"
     os.environ["T64_SC64_SESSION_ACTIVE"] = str(os.getpid())
 
-    # Pre-flight check
-    port = check_sc64_device(skip_ping=not preflight_ping)
-    session = SC64Session(action=action, port=port, lock_fp=fp)
+    # Preflight can raise before the session's normal cleanup is installed.
+    # Release explicitly and remove the ownership markers even on interruption.
+    try:
+        port = check_sc64_device(skip_ping=not preflight_ping)
+        session = SC64Session(action=action, port=port, lock_fp=fp)
+    except BaseException:
+        os.environ.pop("T64_SC64_LOCK_HELD", None)
+        os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
+        release_sc64_lock(fp)
+        raise
 
     with _session_state_lock:
         _active_session_depth = 1
