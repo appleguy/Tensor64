@@ -1,0 +1,47 @@
+{
+  "CE_better_docs": 232,
+  "CE_bits_per_byte": 1.5512024046079145,
+  "KD_better_docs": 267,
+  "KD_bits_per_byte": 1.550449018270341,
+  "KD_minus_CE_bits_per_byte": -0.0007533863375733345,
+  "SCO339_criteria": {
+    "KD_minus_CE_max_bits_per_byte": -0.005,
+    "observed_gate_pass": false
+  },
+  "bytes": 2588362,
+  "checkpoints_sha256": {
+    "CE": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983",
+    "KD": "260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89"
+  },
+  "documents": 499,
+  "limits": [
+    "Historical 178 train/4 validation hits and 297 train/2 selection exclusions remain UNCLEAN.",
+    "Semantic and all-turn training/eval disjointness not proven.",
+    "Paired bootstrap measures selection-panel uncertainty, not causal effect or student text quality.",
+    "No source teacher logits or target shards consumed in this offline comparison."
+  ],
+  "not_a_teacher_quality_or_student_training_approval": true,
+  "paired_document_bootstrap": {
+    "KD_minus_CE_95pct_percentile": [
+      -0.0019204524116092194,
+      0.00041490997810761116
+    ],
+    "fraction_resamples_KD_better": 0.8994,
+    "fraction_resamples_meet_minus_0p005_gate": 0.0,
+    "method": "uniform paired document resampling with replacement; recompute total delta NLL / total UTF8 bytes / ln(2)",
+    "resamples": 10000,
+    "seed": 20261101
+  },
+  "panel_manifest_sha256": "fd57fbbaea35d61a927b71a006fa70e1cf302e16fab23455d1f461f6f24d0881",
+  "raw_scores_are_private": true,
+  "schema": "tensor64-sco339-independent-paired-selection-bpb-decision-v1",
+  "scope": "HOST_REAL_GPU_STAGE_A_SELECTION_ONLY_UNCLEAN",
+  "selection_only_not_stage_b_or_lockbox": true,
+  "source_hashes": {
+    "CE": "33183092e10d276f52a66f6c4f569e68b26333e5edc81cf3fa5318b32e778896",
+    "KD": "44cfa012cefe14509ea275698d244308dfaa64a4c185f0ff4e4f6304e5923598"
+  },
+  "tied_docs": 0,
+  "tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+  "tokens": 655762
+}
