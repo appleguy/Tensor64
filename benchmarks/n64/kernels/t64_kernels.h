@@ -219,6 +219,14 @@ t64_status t64_router_softmax(const float *logits, unsigned experts,
  * the planar strided K bank and linear V bank:
  * K: [pos/8][dim64][pos%8]
  * V: [pos][dim64] */
+/* ctx must be a nonzero multiple of eight; all banks must hold kv_heads
+ * times ctx positions. Returns false without writing for invalid geometry. */
+bool t64_kv_store_ctx(const float *k, const float *v, unsigned kv_heads,
+                      unsigned head_dim, unsigned ctx, unsigned pos,
+                      int8_t *kc_bank, float *ks_table,
+                      int8_t *vc_bank, float *vs_table);
+
+/* Legacy 128-position interface. */
 void t64_kv_store(
     const float *k,             /* [kv_heads * head_dim] */
     const float *v,             /* [kv_heads * head_dim] */

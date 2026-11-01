@@ -165,6 +165,34 @@ static void test_kv_store(void) {
     printf("PASSED\n");
 }
 
+/* Exercise the head boundary and both sides of the old 128-position limit. */
+static void test_kv_store_context(void) {
+    enum { H = 2, D = 64, C = 256 };
+    float k[H * D], v[H * D], ks[H * C], vs[H * C];
+    int8_t kc[H * C * D], vc[H * C * D];
+    memset(kc, 0, sizeof(kc)); memset(vc, 0, sizeof(vc));
+    memset(ks, 0, sizeof(ks)); memset(vs, 0, sizeof(vs));
+    for (unsigned d = 0; d < D; d++) {
+        k[d] = 1; k[D + d] = -2; v[d] = -3; v[D + d] = 4;
+    }
+    const unsigned positions[] = {0, 127, 128, 255};
+    for (unsigned i = 0; i < sizeof(positions) / sizeof(positions[0]); i++) {
+        unsigned p = positions[i];
+        assert(t64_kv_store_ctx(k, v, H, D, C, p, kc, ks, vc, vs));
+        for (unsigned h = 0; h < H; h++) {
+            assert(ks[h * C + p] == (h ? 2.0f : 1.0f) / 127.0f);
+            assert(vs[h * C + p] == (h ? 4.0f : 3.0f) / 127.0f);
+            for (unsigned d = 0; d < D; d++) {
+                assert(kc[h * C * D + ((p / 8) * D + d) * 8 + p % 8] == (h ? -127 : 127));
+                assert(vc[h * C * D + p * D + d] == (h ? 127 : -127));
+            }
+        }
+    }
+    assert(!t64_kv_store_ctx(k, v, H, D, C, C, kc, ks, vc, vs));
+    assert(!t64_kv_store_ctx(k, v, H, D, 129, 0, kc, ks, vc, vs));
+    assert(!t64_kv_store_ctx(k, v, H, D, 0, 0, kc, ks, vc, vs));
+}
+
 /* Test 5: GEMV and Head Argmax */
 static void test_gemv_and_head(void) {
     printf("Testing Kernels 1 & 6: GEMV i4 and Head Argmax... ");
@@ -258,6 +286,7 @@ int main(void) {
     test_swiglu();
     test_rope();
     test_kv_store();
+    test_kv_store_context();
     test_gemv_and_head();
     test_attention();
     printf("All host unit tests PASSED successfully!\n");

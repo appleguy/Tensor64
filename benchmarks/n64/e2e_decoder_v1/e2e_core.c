@@ -206,7 +206,9 @@ static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
 }
 
 static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
-    t64_kv_store(s->k, s->v, 2, 64, s->pos, (int8_t *)s->kc[l], (float *)s->ks[l], (int8_t *)s->vc[l], (float *)s->vs[l]);
+    if (!t64_kv_store_ctx(s->k, s->v, E_NKV, E_HD, E_CTX, s->pos,
+                          (int8_t *)s->kc[l], (float *)s->ks[l],
+                          (int8_t *)s->vc[l], (float *)s->vs[l])) return false;
     if (be->sync_out) {
         unsigned p = s->pos;
         for (unsigned h = 0; h < 2; h++) {
