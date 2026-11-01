@@ -1,0 +1,35 @@
+{
+  "arm": "CE",
+  "by_condition": {
+    "greedy": {
+      "mean_4gram_repetition_fraction": 0.6844,
+      "mean_output_tokens": 103.45,
+      "median_4gram_repetition_fraction": 0.86,
+      "median_output_tokens": 128.0,
+      "native_eos": 4,
+      "samples": 20,
+      "samples_at_or_above_half_repeated_4grams": 16
+    },
+    "temperature_0.7": {
+      "mean_4gram_repetition_fraction": 0.016824859663191666,
+      "mean_output_tokens": 86.55,
+      "median_4gram_repetition_fraction": 0.0040000000000000036,
+      "median_output_tokens": 128.0,
+      "native_eos": 9,
+      "samples": 20,
+      "samples_at_or_above_half_repeated_4grams": 0
+    }
+  },
+  "evidence": "ACTUAL_16K_STUDENT_CE_UNCLEAN_STAGE_A_GENERATION",
+  "input_sha256": "395b2b996340a3abc69a906c7cec76c6b9318d82aaf3def852bb7652b4b82733",
+  "no_raw_text_or_per_prompt_data_emitted": true,
+  "not_independent_coherence_factuality_or_persona_scoring": true,
+  "prompts": 20,
+  "repetition_definition": "1 - distinct emitted 4-token windows / total emitted 4-token windows; 0 for under 4 tokens",
+  "sample_conditions": [
+    "greedy",
+    "temperature_0.7"
+  ],
+  "schema": "tensor64-sco339-private-generation-token-repetition-audit-v1",
+  "severe_repetition_threshold": 0.5
+}
