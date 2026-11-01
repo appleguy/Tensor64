@@ -1,0 +1,39 @@
+{
+  "Q8_0": {
+    "contexts": 26,
+    "forward_seconds": 0.6373579,
+    "forward_tokens_per_s": 2149.4987,
+    "peak_VRAM_MiB": 9099,
+    "rows": 660,
+    "sequence_exit_SHA256": "28f8c6718168e7ffb99c72b8b54fc3614fc647c4904896bdabdcdfe61830c122",
+    "tokens_fed": 1370,
+    "vocab": 128000
+  },
+  "Q8_K_XL_forward_throughput_fraction_of_Q8_0": 0.8599241767394415,
+  "Q8_K_XL_forward_time_fraction_over_Q8_0": 1.1628932504013836,
+  "Unsloth_Q8_K_XL": {
+    "contexts": 26,
+    "forward_seconds": 0.7411792,
+    "forward_tokens_per_s": 1848.4059,
+    "peak_VRAM_MiB": 9413,
+    "rows": 660,
+    "sequence_exit_SHA256": "0b80f475c51d45ddb75c176badc967ebe025dc5f14c133a865d48a9b6f27970e",
+    "tokens_fed": 1370,
+    "vocab": 128000
+  },
+  "fresh_original_Q8_0_reference_replay_byte_identical": true,
+  "full_native_Q8_0_reference_SHA256": "97118609f80386510f50008ad0905efad090ad752d853275a29d076e065d7562",
+  "model_quantized_below_Q8": false,
+  "model_was_not_restarted_Maya": true,
+  "no_BF16_or_FP8_inference": true,
+  "no_paid_inference": true,
+  "production_strategy": "measure with ABBA paired trials and student CE/KD before selecting bulk teacher",
+  "same_C1_requests_sha256": "ce23cce2cb3ac015b9d435ccbad08d876af008466ca169880dad07e32b20dcd9",
+  "same_compiled_scorer_sha256": "93e1f52f334ef3699d7394cfe35cb2b31c15b66ec82d1bdd6ece6017c7292d99",
+  "same_native_runtime_env": true,
+  "same_physical_GPU1_UUID": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+  "same_policy_sha256": "ccdc3c8837a2414bb3498795bd47cb4a72b9c7429744a6e27abb4b06375c6105",
+  "same_v11_admission_event_rules": true,
+  "schema": "t64-sco301-gpu1-Q8_0-versus-Unsloth-Q8XL-one-pair-forward-speed-v1",
+  "scope": "C1 source-only; forward-phase-only; n=1 each, non-interleaved, NOT end-to-end or settled performance ranking"
+}

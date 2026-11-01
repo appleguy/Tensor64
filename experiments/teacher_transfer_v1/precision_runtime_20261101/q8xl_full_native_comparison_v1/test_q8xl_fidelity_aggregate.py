@@ -62,4 +62,23 @@ class Q8XLProvenance(unittest.TestCase):
   self.assertLess(max(r["max_full_mass_error"].values()),5e-5)
   self.assertLess(max(r["max_gold_NLL_error"].values()),1e-4)
 
+ def test_matched_gpu1_forward_pair(self):
+  p=HERE/"q8_q8xl_matched_forward_aggregate.json"
+  self.assertEqual(file_hash(p),"ceaf534fbc8dcfe50903d0ae221e28016d6f4faa4d03d46214d67fbbf1ad4d11")
+  v=json.loads(p.read_text())
+  self.assertTrue(v["same_native_runtime_env"])
+  self.assertTrue(v["same_v11_admission_event_rules"])
+  self.assertTrue(v["fresh_original_Q8_0_reference_replay_byte_identical"])
+  self.assertEqual(v["full_native_Q8_0_reference_SHA256"],
+                   "97118609f80386510f50008ad0905efad090ad752d853275a29d076e065d7562")
+  self.assertEqual(v["Q8_0"]["peak_VRAM_MiB"],9099)
+  self.assertEqual(v["Unsloth_Q8_K_XL"]["peak_VRAM_MiB"],9413)
+  self.assertEqual(v["Q8_0"]["rows"],660)
+  self.assertEqual(v["Unsloth_Q8_K_XL"]["rows"],660)
+  self.assertAlmostEqual(v["Q8_0"]["forward_tokens_per_s"],2149.4987,places=3)
+  self.assertAlmostEqual(v["Unsloth_Q8_K_XL"]["forward_tokens_per_s"],1848.4059,places=3)
+  self.assertTrue(0.85<v["Q8_K_XL_forward_throughput_fraction_of_Q8_0"]<0.87)
+  self.assertIn("n=1 each",v["scope"])
+  self.assertTrue(v["model_was_not_restarted_Maya"])
+
 if __name__=="__main__":unittest.main()

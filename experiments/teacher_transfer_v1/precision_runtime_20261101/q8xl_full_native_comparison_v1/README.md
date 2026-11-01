@@ -28,3 +28,22 @@ Unsloth Q8_K_XL uses 9.34 GB versus 9.01 GB for Q8_0 and peaked at 9,413 MiB vs 
 The model was scored via the preserved CUDA 12.x llama.cpp backend. The separate CUDA 13.4.3 isolated hardware smoke was committed in Tensor64 'c7df3566'; the two exercises must not be combined into a claim of full-model CUDA13.4 speedup. No new paid services, no model/teacher data publication, no GPU lease bypass, and no Maya/DeepSeek process restart.
 
 Keep the complete model weights, private 338MB logits, original per-row details, process logs and full receipts under their existing WRX folders through at least 2026-11-30. Public source/aggregate artifacts here contain no raw C1 examples or model weights.
+
+## Same-GPU-policy native Q8_0 control, 2026-11-01 22:20Z
+
+A further **one-pair**, non-interleaved comparison used the **same** newly compiled native v11 scorer SHA, direct SCO-301 GPU1 supervision, 450 W GPU policy SHA, source 26 contexts/660 logits and identical runtime environment and CPU threads. Both runs exited 0 and released their canonical GPU1 leases; GPU0 Maya/DeepSeek remained resident.
+
+| SM89 GPU1 forward measure | Official Q8_0 control | Unsloth Q8_K_XL |
+|---|---:|---:|
+| Input tokens | 1,370 | 1,370 |
+| Forward time | 0.6373579 sec | 0.7411792 sec |
+| Forward tokens/sec | **2,149.4987** | 1,848.4059 |
+| Peak VRAM | **9,099 MiB** | 9,413 MiB |
+
+Q8_K_XL measured **14.0076% lower forward throughput** (16.2893% longer forward time) on this pair; there was no model loading/host IO in the reported forward interval. It is a screening result, **not** a statistically settled ABBA timing result or a full target-production rate. Prefer Q8_0 for bulk inference until an interleaved repeat and downstream matched CE/KD prove value from XL's 2.17% smaller *mean* KL.
+
+The new Q8_0 control generated a full 337,920,020-byte T64LP001 output **byte-for-byte identical** to the original official Q8_0 source scored earlier, both SHA256 '97118609f80386510f50008ad0905efad090ad752d853275a29d076e065d7562'. That independently confirms the new source path, scorer and policy pin did not change the original official Q8_0 outputs.
+
+- New control supervisor EXIT SHA256 '28f8c6718168e7ffb99c72b8b54fc3614fc647c4904896bdbdf61830c122'.
+- One-pair aggregate 'q8_q8xl_matched_forward_aggregate.json' SHA256 'ceaf534fbc8dcfe50903d0ae221e28016d6f4faa4d03d46214d67fbbf1ad4d11'.
+- Full private source records remain at 'E:\Tensor64\sco301\gpu1_lfm_posttrained_c1_q8_matched_v11_20261101_06'; scripts here are the exact source-pinned generator and post-run verifier. No additional model quantization and no student training were performed.
