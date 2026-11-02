@@ -1,0 +1,642 @@
+{
+  "GPU_used": false,
+  "architecture_related_dims": {
+    "full_lengths": [
+      64,
+      128,
+      256
+    ],
+    "head_dim": 64,
+    "heads": 32,
+    "target_prefix_length": 25
+  },
+  "cases": 24,
+  "device": "cpu",
+  "library": "2.11.0+cu128",
+  "limitations": [
+    "Causal attention kernel alone, not LFM/MoE architecture, expert dispatch, attention mask creation, convolution, or HF model",
+    "CPU PyTorch SDPA, not GPU native CUDA/ggml; cannot isolate real teacher correctness",
+    "Synthetic random attention tensors, no source bytes or model weights; no real logits/training"
+  ],
+  "max_target_diff": {
+    "noncausal_suffix_positive_control_min": 0.51171875,
+    "sdpa_full_vs_prefix": 0.00390625,
+    "sdpa_suffix_changed_same_shape": 0.0,
+    "sdpa_vs_explicit_causal_mask": 0.0,
+    "sdpa_vs_fp32_eager_causal": 0.0078125
+  },
+  "results": [
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.0078125,
+        0.00028250706964172423
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0009765625,
+        1.1622905731201172e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        0.974609375,
+        0.19286322593688965
+      ],
+      "seed": 0
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.0078125,
+        0.00026120885740965605
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.00390625,
+        5.297362804412842e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        1.087890625,
+        0.18549726903438568
+      ],
+      "seed": 1
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00028798566199839115
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        0.869140625,
+        0.17325180768966675
+      ],
+      "seed": 2
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00026664056349545717
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0001220703125,
+        5.960464477539063e-08
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        1.0361328125,
+        0.18315231800079346
+      ],
+      "seed": 3
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002651289105415344
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        1.430511474609375e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        1.04296875,
+        0.18450449407100677
+      ],
+      "seed": 4
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00031406618654727936
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        0.8828125,
+        0.18606019020080566
+      ],
+      "seed": 5
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002724635414779186
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.00390625,
+        5.4836273193359375e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        1.044921875,
+        0.19541919231414795
+      ],
+      "seed": 6
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002692234702408314
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 64,
+      "noncausal_suffix_changed_max_mean": [
+        0.8974609375,
+        0.1866452842950821
+      ],
+      "seed": 7
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00027669413248077035
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.720703125,
+        0.1489904224872589
+      ],
+      "seed": 0
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00024844706058502197
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        1.4901161193847656e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.718505859375,
+        0.15324069559574127
+      ],
+      "seed": 1
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002543808950576931
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        1.1920928955078125e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.64453125,
+        0.1462605595588684
+      ],
+      "seed": 2
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002463903510943055
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        3.073364496231079e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.96435546875,
+        0.1600310355424881
+      ],
+      "seed": 3
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002925954177044332
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.6005859375,
+        0.14150205254554749
+      ],
+      "seed": 4
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002915931399911642
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0009765625,
+        4.76837158203125e-07
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.7197265625,
+        0.15009325742721558
+      ],
+      "seed": 5
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002532362996134907
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        1.009765625,
+        0.15914607048034668
+      ],
+      "seed": 6
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002792332088574767
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 128,
+      "noncausal_suffix_changed_max_mean": [
+        0.7421875,
+        0.14898766577243805
+      ],
+      "seed": 7
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002792611485347152
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        9.5367431640625e-07
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.53515625,
+        0.11563627421855927
+      ],
+      "seed": 0
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.0002652688417583704
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.5732421875,
+        0.11431623250246048
+      ],
+      "seed": 1
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.000290532479993999
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.53125,
+        0.1105409637093544
+      ],
+      "seed": 2
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00028505572117865086
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.5703125,
+        0.11623221635818481
+      ],
+      "seed": 3
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00026493219775147736
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        1.9073486328125e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.51171875,
+        0.11367623507976532
+      ],
+      "seed": 4
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.00028157513588666916
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.00390625,
+        3.337860107421875e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.5205078125,
+        0.11003880947828293
+      ],
+      "seed": 5
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.00390625,
+        0.000291991513222456
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.00390625,
+        7.295049726963043e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.58203125,
+        0.11583199352025986
+      ],
+      "seed": 6
+    },
+    {
+      "causal_eager_fp32_roundtrip_max_mean": [
+        0.0078125,
+        0.00029798445757478476
+      ],
+      "causal_explicit_mask_max_mean": [
+        0.0,
+        0.0
+      ],
+      "causal_full_vs_prefix_max_mean": [
+        0.001953125,
+        4.369765520095825e-06
+      ],
+      "causal_suffix_changed_max_mean": [
+        0.0,
+        0.0
+      ],
+      "data": "synthetic independent Gaussian BF16 queries/keys/values",
+      "full_length": 256,
+      "noncausal_suffix_changed_max_mean": [
+        0.7587890625,
+        0.12130765616893768
+      ],
+      "seed": 7
+    }
+  ],
+  "schema": "tensor64-pytorch-sdpa-cpu-synthetic-causality-v1",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "source_role": "SYNTHETIC_ONLY_NO_MODEL_WEIGHTS_NO_C1"
+}
