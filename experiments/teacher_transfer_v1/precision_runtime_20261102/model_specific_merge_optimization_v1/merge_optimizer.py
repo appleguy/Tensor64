@@ -20,16 +20,24 @@ def _prepare_source(parent,helper):
     added={x["content"] for x in parent.get("added_tokens",[])}
     parents={}
     ranked={}
+    # Some source BPEs (notably ignore_merges=true) store original merge rows
+    # whose inputs are NOT already reachable at that source rank. They cannot
+    # be safely retained by sorting on the original rank alone. Preserve
+    # only source-order-derivable ASCII merge nodes; never silently repair
+    # non-topological ancestry by changing the source's merge order.
+    seen_source_rank=set(bases)
     merges=parent["model"]["merges"]
     for rank,row in enumerate(merges):
         left,right=helper.parse_merge(row)
         piece=left+right
         if piece in parents:continue
         if (piece not in vocab or piece in added or
-            not helper.merged_ascii(piece)):
+            not helper.merged_ascii(piece) or
+            left not in seen_source_rank or right not in seen_source_rank):
             continue
         parents[piece]=(left,right)
         ranked[piece]=rank
+        seen_source_rank.add(piece)
     if len(parents)<16126:
         raise ValueError("Original source has too few ASCII merge nodes")
     return bases,parents,ranked
