@@ -1,0 +1,35 @@
+{
+  "blockers": [
+    "No new four-student private source-family/semantic-role index supplied.",
+    "Historical Q16 role receipts and token shards are for old Ultra IDs; four independent new-student re-encodes/replays absent.",
+    "Historical membership lacks source-family and semantic-disjoint certification; 178 train and 4 validation legacy hits still unmapped.",
+    "Stage A/B are previously viewed candidate panels; no fresh semantic/publisher-disjoint confirmation and sealed lockbox.",
+    "Rights/terms/provenance for actual four-student TRAIN rows and teacher-generated labels require independent review; research-only 27K and C1 scoring-only are prohibited.",
+    "Four embedding/output heads are untrained; registry training authorization=false and no GPU/teacher admission is granted."
+  ],
+  "candidate_index": null,
+  "independent_data_clearance": false,
+  "legacy_role_receipts": {
+    "historical_tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+    "metadata_sha256": "38ed880ebb1c55d3f22ed66205d0caef5a262cbe87d90ec670ec535271d8b4c8",
+    "receipt_hashes_rechecked": 4,
+    "role_counts": {
+      "confirmation": 2499,
+      "lockbox": 748,
+      "selection": 499,
+      "train": 218963
+    }
+  },
+  "model_weights_trained": false,
+  "privacy": "aggregate_only_no_raw_text_or_row_ids",
+  "result": "BLOCKED_NOT_TRAINING_CLEARED",
+  "schema": "t64-four-student-source-readiness-v1",
+  "selected_count": 4,
+  "training_or_inference_admitted": false,
+  "verified_teacher_student_tokenizers": {
+    "groot19": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+    "ling3_tiny": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+    "nemotron35_lightning": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+    "qwen36_35b_a3b": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86"
+  }
+}
