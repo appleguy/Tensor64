@@ -72,7 +72,7 @@ def new_student(piece_data,use_regex,model):
  student.decoder=decoders.ByteLevel()
  trainer=trainers.BpeTrainer(vocab_size=16384,min_frequency=2,
        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
-       special_tokens=(native.EOS,native.PAD),show_progress=False)
+       special_tokens=[native.EOS,native.PAD],show_progress=False)
  def segments():
   for pieces,repetitions in piece_data:
    for item in pieces:
