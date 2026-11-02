@@ -1,0 +1,484 @@
+{
+  "GPU_used": false,
+  "bootstrap_draws": 5000,
+  "bootstrap_seed": 20261102,
+  "cohorts": {
+    "legacy_713": {
+      "by_teacher": {
+        "LFM2.5_24B_BASE": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 145211,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.798682374189311,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9274690091125524,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.9037054093749222,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9934255534575706,
+          "teacher_tokens": 146172,
+          "teacher_tokens_per_student_token": 0.9096860919568843
+        },
+        "LFM2.5_24B_POST": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 145211,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.798682374189311,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9274690091125524,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.9037054093749222,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9934255534575706,
+          "teacher_tokens": 146172,
+          "teacher_tokens_per_student_token": 0.9096860919568843
+        },
+        "LFM2.5_8B_POST": {
+          "ASCII_bytes": 701433,
+          "aligned_offsets": 145211,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.798682374189311,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9274690091125524,
+          "student_boundary_coverage_Cs": 0.9037054093749222,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9934255534575706,
+          "teacher_tokens": 146172,
+          "teacher_tokens_per_student_token": 0.9096860919568843
+        },
+        "LFM2_24B_OLDER": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.005009832964078642,
+          "aligned_offsets": 146016,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.769317069190601,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9315369342906875,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.004483179444790839,
+            0.005554598446439958
+          ],
+          "student_boundary_coverage_Cs": 0.9087152423390008,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9928198433420365,
+          "teacher_tokens": 147072,
+          "teacher_tokens_per_student_token": 0.915287147444674
+        },
+        "Ling3tiny": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": -0.0066092454755918295,
+          "aligned_offsets": 144149,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.760965180207697,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9251340528066245,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            -0.00868179471564563,
+            -0.004377538178130551
+          ],
+          "student_boundary_coverage_Cs": 0.8970961638993303,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9784090137785922,
+          "teacher_tokens": 147330,
+          "teacher_tokens_per_student_token": 0.9168927833511737
+        },
+        "Nemotron3.5": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.014139553409175831,
+          "aligned_offsets": 147483,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.750067719478831,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9390660129479643,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.012207555998007732,
+            0.016156049721346724
+          ],
+          "student_boundary_coverage_Cs": 0.917844962784098,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.9987471896416286,
+          "teacher_tokens": 147668,
+          "teacher_tokens_per_student_token": 0.9189962908565881
+        },
+        "Qwen3.6_Groot": {
+          "ASCII_bytes": 701433,
+          "Cs_delta_vs_LFM2_5_8B_post": -0.0020101565806177613,
+          "aligned_offsets": 144888,
+          "bytes_per_student_token": 4.365294615518658,
+          "bytes_per_teacher_token": 4.727178989506884,
+          "docs": 713,
+          "exact_teacher_piece_occurrence_Ot": 0.9276871339708727,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            -0.0040967605575697825,
+            8.004331122293397e-05
+          ],
+          "student_boundary_coverage_Cs": 0.9016952527943044,
+          "student_tokens": 160684,
+          "teacher_boundary_retention_Ct": 0.97644608883767,
+          "teacher_tokens": 148383,
+          "teacher_tokens_per_student_token": 0.9234460182718877
+        }
+      },
+      "source_exclusion_metadata": {},
+      "source_matched_common_rows": 713,
+      "source_total": 713
+    },
+    "webdomain_diagnostic": {
+      "by_teacher": {
+        "LFM2.5_24B_BASE": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 358178,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.5932742224722904,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9174341932032672,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.8935841110886579,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9927575798731121,
+          "teacher_tokens": 360791,
+          "teacher_tokens_per_student_token": 0.9001030354287197
+        },
+        "LFM2.5_24B_POST": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 358178,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.5932742224722904,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9174341932032672,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.8935841110886579,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9927575798731121,
+          "teacher_tokens": 360791,
+          "teacher_tokens_per_student_token": 0.9001030354287197
+        },
+        "LFM2.5_8B_POST": {
+          "ASCII_bytes": 1657212,
+          "aligned_offsets": 358178,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.5932742224722904,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9174341932032672,
+          "student_boundary_coverage_Cs": 0.8935841110886579,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9927575798731121,
+          "teacher_tokens": 360791,
+          "teacher_tokens_per_student_token": 0.9001030354287197
+        },
+        "LFM2_24B_OLDER": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.005917676438816133,
+          "aligned_offsets": 360550,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.533996519912013,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9230276765488034,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.005545974958779528,
+            0.006316244957965023
+          ],
+          "student_boundary_coverage_Cs": 0.899501787527474,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9864353174212329,
+          "teacher_tokens": 365508,
+          "teacher_tokens_per_student_token": 0.911871028582976
+        },
+        "Ling3tiny": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": -0.0035825393617791024,
+          "aligned_offsets": 356742,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.488705186405054,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9192000996760529,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            -0.005073556197258312,
+            -0.0020848032911866083
+          ],
+          "student_boundary_coverage_Cs": 0.8900015717268788,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9662672401651156,
+          "teacher_tokens": 369196,
+          "teacher_tokens_per_student_token": 0.9210718678352331
+        },
+        "Nemotron3.5": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.017748039707309538,
+          "aligned_offsets": 365292,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.529114353023487,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9321430328339282,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.016358391375208663,
+            0.019133330405185795
+          ],
+          "student_boundary_coverage_Cs": 0.9113321507959674,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9983328869478713,
+          "teacher_tokens": 365902,
+          "teacher_tokens_per_student_token": 0.9128539815833526
+        },
+        "Qwen3.6_Groot": {
+          "ASCII_bytes": 1657212,
+          "Cs_delta_vs_LFM2_5_8B_post": -0.00043908560422922793,
+          "aligned_offsets": 358002,
+          "bytes_per_student_token": 4.1344200702038005,
+          "bytes_per_teacher_token": 4.522489479802859,
+          "docs": 1667,
+          "exact_teacher_piece_occurrence_Ot": 0.9199236978697625,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            -0.0019029261081038983,
+            0.0010060626941020522
+          ],
+          "student_boundary_coverage_Cs": 0.8931450254844286,
+          "student_tokens": 400833,
+          "teacher_boundary_retention_Ct": 0.9769783701472009,
+          "teacher_tokens": 366438,
+          "teacher_tokens_per_student_token": 0.9141911968325961
+        }
+      },
+      "source_exclusion_metadata": {
+        "LFM2_24B_OLDER": 3,
+        "excluded_from_common": 3
+      },
+      "source_matched_common_rows": 1667,
+      "source_total": 1670
+    },
+    "wikipedia_diagnostic": {
+      "by_teacher": {
+        "LFM2.5_24B_BASE": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 551078,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.490421056041231,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.8951120932592883,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.8646273136489796,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9916861316758383,
+          "teacher_tokens": 555698,
+          "teacher_tokens_per_student_token": 0.8718759757059993
+        },
+        "LFM2.5_24B_POST": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.0,
+          "aligned_offsets": 551078,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.490421056041231,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.8951120932592883,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.0,
+            0.0
+          ],
+          "student_boundary_coverage_Cs": 0.8646273136489796,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9916861316758383,
+          "teacher_tokens": 555698,
+          "teacher_tokens_per_student_token": 0.8718759757059993
+        },
+        "LFM2.5_8B_POST": {
+          "ASCII_bytes": 2495318,
+          "aligned_offsets": 551078,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.490421056041231,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.8951120932592883,
+          "student_boundary_coverage_Cs": 0.8646273136489796,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9916861316758383,
+          "teacher_tokens": 555698,
+          "teacher_tokens_per_student_token": 0.8718759757059993
+        },
+        "LFM2_24B_OLDER": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.005485134751372467,
+          "aligned_offsets": 554574,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.419448763951812,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.9011409403105086,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.005194265368581489,
+            0.0057936333778333534
+          ],
+          "student_boundary_coverage_Cs": 0.8701124484003521,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9822040232226162,
+          "teacher_tokens": 564622,
+          "teacher_tokens_per_student_token": 0.8858775038871343
+        },
+        "Ling3tiny": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.00932912220585258,
+          "aligned_offsets": 557024,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.318332142121649,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.9070404936981152,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.007875972268566614,
+            0.01078904504212324
+          ],
+          "student_boundary_coverage_Cs": 0.8739564358548322,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9639711824838234,
+          "teacher_tokens": 577843,
+          "teacher_tokens_per_student_token": 0.906620915371086
+        },
+        "Nemotron3.5": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.02492943537315706,
+          "aligned_offsets": 566967,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.393150024119634,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.9139527677719445,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.02351283143275977,
+            0.026313803716340952
+          ],
+          "student_boundary_coverage_Cs": 0.8895567490221367,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9981778233175236,
+          "teacher_tokens": 568002,
+          "teacher_tokens_per_student_token": 0.8911806375998456
+        },
+        "Qwen3.6_Groot": {
+          "ASCII_bytes": 2495318,
+          "Cs_delta_vs_LFM2_5_8B_post": 0.010250110220456632,
+          "aligned_offsets": 557611,
+          "bytes_per_student_token": 3.915090239566712,
+          "bytes_per_teacher_token": 4.37438950420554,
+          "docs": 2499,
+          "exact_teacher_piece_occurrence_Ot": 0.9046977936252494,
+          "paired_boot95_Cs_delta_vs_LFM2_5_8B_post": [
+            0.008801175118709476,
+            0.0117090237312836
+          ],
+          "student_boundary_coverage_Cs": 0.8748774238694362,
+          "student_tokens": 637359,
+          "teacher_boundary_retention_Ct": 0.9775137701205039,
+          "teacher_tokens": 570438,
+          "teacher_tokens_per_student_token": 0.8950026594117287
+        }
+      },
+      "source_exclusion_metadata": {
+        "LFM2_24B_OLDER": 1,
+        "excluded_from_common": 1
+      },
+      "source_matched_common_rows": 2499,
+      "source_total": 2500
+    }
+  },
+  "control_fixture_roundtrip_counts": {
+    "LFM2.5_24B_BASE": {
+      "pass": 15
+    },
+    "LFM2.5_24B_POST": {
+      "pass": 15
+    },
+    "LFM2.5_8B_POST": {
+      "pass": 15
+    },
+    "LFM2_24B_OLDER": {
+      "pass": 15
+    },
+    "Ling3tiny": {
+      "pass": 15
+    },
+    "Nemotron3.5": {
+      "pass": 15
+    },
+    "Qwen3.6_Groot": {
+      "pass": 15
+    },
+    "Ultra16K": {
+      "pass": 15
+    }
+  },
+  "frozen_inputs": {
+    "LFM2.5_24B_BASE": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689",
+    "LFM2.5_24B_POST": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41",
+    "LFM2.5_8B_POST": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41",
+    "LFM2_24B_OLDER": "2221c71b5dce048a8abae62843b92bd7deec13cc153f95fa6e3327a47b79a7da",
+    "Ling3tiny": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+    "Nemotron3.5": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+    "Qwen3.6_Groot": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "Ultra16K": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+  },
+  "legacy_sha256": "d2276d79e0fc6e0222181fec86966e7370c00131e5a572d2222a5f8859b93d00",
+  "limitations": [
+    "Native teacher tokenizer byte geometry, not semantic teacher quality, logit projection or KD",
+    "No guarantee source-level semantic disjointness beyond recorded source groups",
+    "LFM24 model weights never loaded, hardware fit unmeasured",
+    "Any samples with a source-native special token or non-byte-level glyph are excluded from a shared denominator",
+    "One ByteLevel byte base is necessary for Unicode; international learned pieces are forbidden only in new student designs"
+  ],
+  "official_public_model_revisions": {
+    "LFM2.5_24B_BASE": {
+      "bytes": 17905589,
+      "expected_sha256": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689",
+      "label": "PUBLIC_TOKENIZER_ONLY",
+      "no_weights_downloaded": true,
+      "repo": "LiquidAI/LFM2.5-24B-A2B-Base",
+      "resolved_commit": "9156f24f4a227a259b09011f4e0295aa8f57db01",
+      "revision_requested": "9156f24f4a227a259b09011f4e0295aa8f57db01",
+      "stored_name": "LFM2.5_24B_BASE.tokenizer.json",
+      "tokenizer_sha256": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689"
+    },
+    "LFM2.5_24B_POST": {
+      "bytes": 17905598,
+      "expected_sha256": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41",
+      "label": "PUBLIC_TOKENIZER_ONLY",
+      "no_weights_downloaded": true,
+      "repo": "LiquidAI/LFM2.5-24B-A2B",
+      "resolved_commit": "3fcfdbfa1a1b6d8166846a6323e69f1e1254440d",
+      "revision_requested": "main",
+      "stored_name": "LFM2.5_24B_POST.tokenizer.json",
+      "tokenizer_sha256": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41"
+    },
+    "LFM2_24B_OLDER": {
+      "bytes": 4733383,
+      "expected_sha256": null,
+      "label": "PUBLIC_TOKENIZER_ONLY",
+      "no_weights_downloaded": true,
+      "repo": "LiquidAI/LFM2-24B-A2B",
+      "resolved_commit": "14a1452eefd62aa7f11e479513873a30462a5fd3",
+      "revision_requested": "14a1452eefd62aa7f11e479513873a30462a5fd3",
+      "stored_name": "LFM2_24B_OLDER.tokenizer.json",
+      "tokenizer_sha256": "2221c71b5dce048a8abae62843b92bd7deec13cc153f95fa6e3327a47b79a7da"
+    }
+  },
+  "panel_manifest_sha256": "b79f04891ceff6cb2f7ba589a06ae9705bde67eaa740b8d47f03dd16b75fd831",
+  "results_only_aggregate": true,
+  "schema": "tensor64-original-lfm24-and-all4-teachers-ascii-diagnostics-v1",
+  "source": "PRIVATE_RESEARCH_ONLY_AND_TRAIN_ROLE_DIAGNOSTIC",
+  "source_family_disjoint_by_recorded_group_not_semantic": true,
+  "source_training_authorized": false,
+  "teacher_model_inference_used": false,
+  "wall_seconds": 22.72043416707311
+}
