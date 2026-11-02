@@ -1,0 +1,11 @@
+# Four native output-head adapters for four separately optimized student tokenizers
+
+**Nov 2, 2026.** Research-only and CPU-only. Owner requires four distinct new ASCII16K student tokenizers, NO frozen-Ultra-only deliverable. Selected portfolio source aggregate SHA256 `0519ae42d44dee7bbd27ce1b9058bac01428ad93d1896a1c9887e8290fccdf59`, private candidate files unchanged.
+
+**Teacher output heads:** Nemotron3.5 = 131,072 (EOS config2 / generation [2,11]); Groot19 = 248,320 (EOS [248046,248044]); Qwen3.6 = 248,320 (same BPE source as Groot but different student tokenizer and model outputs); LingTiny = 157,184 (EOS156895, PAD156892). Preserve original teacher tokenizers and special IDs. All source controls and unknown/head holes map to student **residual ID16384**, NOT EOS0 or PAD1, pending source-chat stop verification.
+
+Compute a full static mapping of **784,896** source-native output IDs across all four active teachers: decode each ordinary native ByteLevel token to raw bytes; map its output ID to the longest ordinary token-byte prefix in its own selected new student vocabulary, otherwise residual. Check every output head entry exactly once, model source SHA, candidate new vocab SHA, original 713 ASCII research source, all 256 byte bases, EOS0/PAD1, 16,126 learned ASCII merges, and three synthetic full-head softmax temperatures/mass controls. Independent byte-string-dictionary oracle must reproduce the mapping without using producer trie. Never output raw C1/source text or per-document tokens.
+
+This is **only a one-native-token first-hop approximation**, not exact arbitrary student BPE probabilities. A teacher native stop token remains explicit residual until assistant-ending source semantics are validated. No actual teacher logits or student weights, no student training/data-role promotion, and no GPU needed. Model inference later requires one fully VRAM-resident physical RTX4090/3090 (no offload), CAS/SC64/WHEA/PAUSE/thermal gate, active Paperclip authorization, original-source roles and no paid inference.
+
+Write private original maps in create-only `/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/selected_teacher_native_adapters_v1_run01`. Aggregate-only source receipt can be committed and published. Preserve artifacts through 2026-11-30.
