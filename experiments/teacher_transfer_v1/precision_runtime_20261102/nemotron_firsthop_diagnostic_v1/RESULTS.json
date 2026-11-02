@@ -1,0 +1,28 @@
+{
+  "native_teacher_model_logits_used": false,
+  "new_student_weights_trained": false,
+  "no_firsthop_and_not_prefix_of_any_single_native_token": 245,
+  "no_firsthop_but_prefix_of_some_native_token": 68,
+  "no_firsthop_exact_native_equal_byte_token_count": 0,
+  "no_firsthop_length_bands": {
+    "3-4": 75,
+    "5-8": 227,
+    "9-16": 11
+  },
+  "private_native_map_sha256": "c1b838bfba9ef3d15540af60a7f70f765eb495f9c704f95d612071cc6b2f1dbb",
+  "sample_no_firsthop_occurrence_percent": 0.201391,
+  "sample_no_firsthop_student_token_occurrences": 326,
+  "sample_no_firsthop_unique_student_tokens_emitted": 129,
+  "sample_research_documents": 713,
+  "sample_shadowed_zero_student_occurrences": 33,
+  "sample_student_ordinary_token_occurrences": 161874,
+  "schema": "t64-nemotron-selected-student-firsthop-explanation-v1",
+  "scope": "ORIGINAL_713_ASCII_RESEARCH_ONLY_CPU",
+  "source_native_output_width": 131072,
+  "student_ordinary_ids": 16382,
+  "student_ordinary_ids_with_no_firsthop": 313,
+  "student_tokenizer_sha256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+  "teacher_native_tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+  "teacher_source": "ORIGINAL_BASE_NATIVE_TOKENIZER_PIN",
+  "warning": "Only longest-match static map; absent first hop does NOT imply zero exact multi-token probability. Sample counts not a new independent holdout."
+}

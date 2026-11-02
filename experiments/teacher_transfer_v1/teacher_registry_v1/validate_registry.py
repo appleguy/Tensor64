@@ -9,9 +9,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/"TEACHER_MODELS.json"
 DOCUMENT=ROOT/"TEACHER_MODEL_REGISTRY.md"
-ACTIVE={"nemotron35_lightning","groot19","qwen36_35b_a3b","ling3_tiny"}
+COMPLETED={"nemotron35_lightning","groot19","qwen36_35b_a3b","ling3_tiny"}
+ACTIVE=COMPLETED-{"groot19"}
 PARKED={
- "older_lfm2_24b","lfm25_8b","lfm25_24b","lfm25_24b_base",
+ "groot19", "older_lfm2_24b","lfm25_8b","lfm25_24b","lfm25_24b_base",
  "qwen38_27b","qwen38_flash_next","qwen35_35b_base","gemma4_26b",
  "olmo_hybrid7b","granite41","dory1_4b"
 }
@@ -75,14 +76,22 @@ def main():
      directive.get("qwen_and_groot_must_have_distinct_student_optimization_and_artifacts") is not True or
      directive.get("explicitly_no_model_training_on_private_research_only_text") is not True):
   raise ValueError("Owner-specific new-tokenizer directive was undone")
- if set(directive.get("required_independent_models",[]))!=ACTIVE:
-  raise ValueError("Four independently optimized candidate students are mandatory")
- if not all(fragment in DOCUMENT.read_text(encoding="utf8") for fragment in
+ if set(directive.get("required_independent_models",[]))!=COMPLETED:
+  raise ValueError("Original four distinct verified student research artifacts must be preserved")
+ override=model.get("active_analysis_override",{})
+ if (set(override.get("active_teacher_ids",[]))!=ACTIVE or
+     set(override.get("parked_teacher_ids",[]))!={"groot19"} or
+     override.get("preserve_completed_four_student_research_artifacts") is not True or
+     override.get("groot_new_inference_or_reoptimization_authorized") is not False):
+  raise ValueError("Current owner THREE-active / one parked teacher pivot not enforced")
+ if not all(fragment.lower() in doc.lower() for fragment in
     ("TEACHER-SPECIFIC OPTIMIZED STUDENT TOKENIZERS ARE MANDATORY",
-     "frozen Ultra tokenizer is a historical control")):
-  raise ValueError("Readable registry reverted to a frozen-only default")
- if "four distinct, optimized ASCII16K" not in runbook.read_text(encoding="utf8"):
-  raise ValueError("Tokenizer runbook must state owner four-student requirement")
+     "ACTIVE TEACHER ANALYSIS: THREE",
+     "frozen Ultra is only a historical comparator",
+     "Groot-19B is now investigated/parked")):
+  raise ValueError("Readable registry reverted to an obsolete teacher roster or frozen-only target")
+ if not all(x in runbook.read_text(encoding="utf8") for x in ("FOUR completed new 16K student tokenizers", "CURRENT ACTIVE TEACHERS: NEMOTRON 3.5, QWEN3.6, LING TINY", "GROOT IS INVESTIGATED/PARKED")):
+  raise ValueError("Runbook must distinguish three active teachers from four completed original students")
  # A later agent must never replace four individually optimized students with
  # the historical frozen Ultra, or mislabel static source IDs as real softmax.
  portfolio=model.get("current_selected_student_portfolio",{})
@@ -106,7 +115,7 @@ def main():
   if not location.is_file() or sha(location)!=portfolio.get(key):
    raise ValueError("Selected per-teacher student native aggregate SHA drift: "+key)
  chosen=portfolio.get("models",{})
- if set(chosen)!=ACTIVE or len({v.get("tokenizer_sha256") for v in chosen.values()})!=4:
+ if set(chosen)!=COMPLETED or len({v.get("tokenizer_sha256") for v in chosen.values()})!=4:
   raise ValueError("Four genuine optimized individual candidate tokenizer hashes required")
  historical_sha="b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
  if any(v.get("tokenizer_sha256")==historical_sha or v.get("new_student_ordinary_zero_firsthop") is None
@@ -126,7 +135,7 @@ def main():
       adapter["model_maps"][name]["ordinary_student_IDs_with_no_firsthop"]!=
           v["new_student_ordinary_zero_firsthop"]):
    raise ValueError("Model-specific selected student, native map and donor recipe disagree")
- if ("FOUR selected new 16K student tokenizers" not in runbook.read_text(encoding="utf8")
+ if ("FOUR completed new 16K student tokenizers" not in runbook.read_text(encoding="utf8")
        or "CURRENT DELIVERABLE IS COMPLETE AT THE TOKENIZER" not in doc
        or not (selected_path/"RESULTS.md").is_file()):
   raise ValueError("Current next-agent entrypoint was lost")
@@ -134,9 +143,9 @@ def main():
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]
  historical_ids=[m["id"] for m in retired]
- if set(active_ids)!=ACTIVE or len(active_ids)!=4:
-  raise ValueError("Not exactly the 4 current owner-directed teacher families")
- if set(historical_ids)!=PARKED or len(retired)!=11:
+ if set(active_ids)!=ACTIVE or len(active_ids)!=3:
+  raise ValueError("Not exactly the 3 current owner-directed active teacher families")
+ if set(historical_ids)!=PARKED or len(retired)!=12:
   raise ValueError("Historical model names/status set changed")
  if set(active_ids)&set(historical_ids):
   raise ValueError("Historical candidate erroneously also active")
@@ -154,6 +163,8 @@ def main():
   if mm["tokenizer_alignment_legacy_percent"]<80:
    raise ValueError("Source tokenizer metric missing")
  for mm in retired:
+  if mm["id"]=="groot19" and (mm.get("status")!="investigated_parked" or "owner" not in mm.get("reason","").lower()):
+   raise ValueError("Groot was not reliably parked by owner directive")
   if mm["id"] in {"lfm25_8b","lfm25_24b"}:
    if mm["thinking_off"]!="NO_NATIVE_REASONING_OFF" or mm["status"]!="investigated_parked":
     raise ValueError("One LFM2.5 reasoning-only model accidentally preserved as active")

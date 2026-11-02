@@ -66,7 +66,15 @@
         "native_source_output_width": 157184,
         "new_student_ordinary_zero_firsthop": 0
       }
-    }
+    },
+    "parked_completed_models": [
+      "groot19"
+    ],
+    "current_active_analysis_models": [
+      "nemotron35_lightning",
+      "qwen36_35b_a3b",
+      "ling3_tiny"
+    ]
   },
   "latest_source_grouped_tokenizer_research": {
     "research_only": true,
@@ -79,7 +87,7 @@
     "real_teacher_logits_used": false,
     "gpu_used": false
   },
-  "decision_authority": "owner directions 2026-11-02; source-backed status",
+  "decision_authority": "owner 2026-11-02 ~15:05 PT active analysis pivot; prior 12:07 four-artifact research mandate fulfilled and archived",
   "status_semantics": {
     "active_research": "In current shortlist for fit, quality and adapter experiments; NOT permission to start model or claim resident fit",
     "investigated_parked": "Keep receipts and source files, do not schedule inference/training until owner reactivates",
@@ -87,7 +95,7 @@
     "reference_only": "Control or historical shortlist, not active model admission"
   },
   "hard_policy": {
-    "scope": "English text-only teacher comparison for Tensor64 Ultra16K",
+    "scope": "English text-only teacher comparison with three active, separately optimized ASCII16K student tokenizer prototypes",
     "whole_model_on_single_gpu": true,
     "forbid_cpu_layer_offload": true,
     "forbid_multi_gpu_split": true,
@@ -116,34 +124,34 @@
       "focus": "general English, instruction, agents/coding",
       "thinking_off": "official_enable_thinking_false",
       "fit": "NOT_VERIFIED_NO_OFFLOAD",
-      "precision": "Q8_0 staged 35004643392 bytes too large; historical IQ4_NL 18922489824 bytes candidate but prior Q8-quality minimum unresolved",
+      "precision": "Post-trained Q8_0 35.00GB exceeds one 24GiB card; earlier BASE IQ4_XS 18.72GB / sampled 17849MiB and BASE Q4_1 20.76GB / 19510MiB verified one-4090 runs. Do not conflate BASE with post-trained. Historical post-trained IQ4_NL ~18.92GB weight candidate and post-trained quant fidelity still not accepted.",
       "quant_candidate": "IQ4_NL (quality gate unresolved)",
       "weight_bytes": 18922489824,
       "staged": true,
       "tokenizer_alignment_legacy_percent": 91.7845,
       "tokenizer_alignment_web_percent": 91.1332,
       "tokenizer_alignment_wikipedia_percent": 88.9557,
-      "evidence_level": "source_tokenizer_only; no fully resident accepted task",
-      "next": "Only test a sufficiently validated single-GPU quant with all layers on GPU, never CPU experts",
-      "official_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
-    },
-    {
-      "id": "groot19",
-      "name": "Groot-19B-A3B-261023",
-      "source": "GrootTeam/Groot-19B-A3B-261023",
-      "focus": "agentic/reasoning optimized, English text to be separately assessed",
-      "thinking_off": "official_enable_thinking_false",
-      "fit": "NOT_VERIFIED_NO_OFFLOAD",
-      "precision": "staged Q8_0 20218578912 bytes; prior load included CPU expert offload (invalid under new gate); official Q4_K_M ~11.7GB is smaller unstaged option",
-      "quant_candidate": "Q4_K_M or FP8 for fully resident validation",
-      "weight_bytes": 20218578912,
-      "staged": true,
-      "tokenizer_alignment_legacy_percent": 90.1695,
-      "tokenizer_alignment_web_percent": 89.3145,
-      "tokenizer_alignment_wikipedia_percent": 87.4877,
-      "evidence_level": "tokenizer + historical mixed-residency load, no zero-offload accepted quality",
-      "next": "Find and validate zero-offload quant/short text-only test; prevent reasoning-trace dominance",
-      "official_url": "https://huggingface.co/GrootTeam/Groot-19B-A3B-261023"
+      "evidence_level": "verified source-tokenizer/one-hop geometry, successful historical Base single-GPU quants, no accepted post-trained all-head scoring",
+      "next": "Use existing one-card BASE receipts as proof of practical architecture fit; identify a genuinely source-pinned post-trained quant of acceptable quality and verify all-layer GPU residency, no-thinking and native full-head scoring with supervised admission. No paid inference or standing seat.",
+      "official_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "base_checkpoint_one_gpu_controls": {
+        "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16",
+        "scope": "HOST successful, historical GPU benchmarks of fully single-card quantized BASE, not accepted instruction-posttrained scoring",
+        "iq4_xs": {
+          "gguf_bytes": 18717998624,
+          "sampled_peak_MiB": 17849,
+          "gpu": 0,
+          "exit_code": 0
+        },
+        "q4_1": {
+          "gguf_bytes": 20763254816,
+          "sampled_peak_MiB": 19510,
+          "gpu": 1,
+          "exit_code": 0
+        },
+        "source_dir": "/Volumes/NVM/Research/teacher-quant-frontier-20261027",
+        "posttrained_fidelity_and_residency_unverified": true
+      }
     },
     {
       "id": "qwen36_35b_a3b",
@@ -284,6 +292,26 @@
       "source": "Dory1.0-4B",
       "status": "reference_only",
       "reason": "Earlier small-model behavioral comparison; not currently active"
+    },
+    {
+      "id": "groot19",
+      "name": "Groot-19B-A3B-261023",
+      "source": "GrootTeam/Groot-19B-A3B-261023",
+      "focus": "agentic/reasoning optimized, English text to be separately assessed",
+      "thinking_off": "official_enable_thinking_false",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "staged Q8_0 20218578912 bytes; prior load included CPU expert offload (invalid under new gate); official Q4_K_M ~11.7GB is smaller unstaged option",
+      "quant_candidate": "Q4_K_M or FP8 for fully resident validation",
+      "weight_bytes": 20218578912,
+      "staged": true,
+      "tokenizer_alignment_legacy_percent": 90.1695,
+      "tokenizer_alignment_web_percent": 89.3145,
+      "tokenizer_alignment_wikipedia_percent": 87.4877,
+      "evidence_level": "completed historical tokenizer+static-adapter research; posttrained no fully resident accepted score",
+      "next": "None while investigated/parked. Keep all original tokenizer/adapter/donor research artifacts and checkpoints; no new Groot analysis without owner reactivation.",
+      "official_url": "https://huggingface.co/GrootTeam/Groot-19B-A3B-261023",
+      "status": "investigated_parked",
+      "reason": "Owner 2026-11-02 ~15:05 PT: exclude Groot-19B from future teacher/tokenizer analysis because it appears agent-focused. Preserve verified previous tokenizer, native map and input-donor recipe; no new evaluation, model load, training or reservation absent explicit reactivation."
     }
   ],
   "archived_evidence": {
@@ -295,5 +323,19 @@
     "qwen38_failure": "SCO-396 document tensor64-qwen38-partial-recovery-20261102 (historical only)",
     "student_quality": "J4 CE/KD original 2 seed failed preregistered gate; one 0/160 quality assessment, not teacher ranking",
     "rights": "27K ASCII research sources labelled private_research_only_release_unreviewed; not student-training-authorized"
+  },
+  "active_analysis_override": {
+    "as_of": "2026-11-02T15:05:00-08:00",
+    "active_teacher_ids": [
+      "nemotron35_lightning",
+      "qwen36_35b_a3b",
+      "ling3_tiny"
+    ],
+    "parked_teacher_ids": [
+      "groot19"
+    ],
+    "preserve_completed_four_student_research_artifacts": true,
+    "groot_new_inference_or_reoptimization_authorized": false,
+    "reason": "Owner has removed Groot from further analysis as agent-focused. This changes future active work, not historically completed four distinct tokenizer research outputs."
   }
 }

@@ -1,20 +1,20 @@
 # Tensor64 — Active Teacher Tokenizer Customization and Distillation Adapter Runbook
 
-**Version:** 2026-11-02, current owner directive ~12:07 Pacific and verified preceding experiments. **ACTIVE OUTPUT IS ONE DEEPLY OPTIMIZED STUDENT TOKENIZER PER ACTIVE TEACHER, NOT FROZEN-ULTRA-ONLY.**
+**Version:** 2026-11-02, owner selection updated ~15:05 Pacific. **CURRENT ACTIVE TEACHERS: NEMOTRON 3.5, QWEN3.6, LING TINY. GROOT IS INVESTIGATED/PARKED AND EXCLUDED FROM FURTHER ANALYSIS.** Four originally selected, separate ASCII16K student artifacts were completed and remain preserved, including Groot as a historical record. Never substitute frozen Ultra as an active student tokenizer.
 **Home:** Tensor64 `experiments/teacher_transfer_v1/teacher_registry_v1/`.
 **Paperclip organizational root:** [SCO-396](https://Scotts-Mac-Pro.local/SCO/issues/SCO-396), native document key `tensor64-teacher-model-registry`. Historical model/teacher issues: SCO-301, SCO-413, SCO-414.
 **This runbook is the current operational index**, under the owner-directed `TEACHER_MODEL_REGISTRY.md`. Historical studies are evidence, not competing active model lists.
 
-## 0. Executed selected four students and exact next-agent entrypoint (CURRENT)
+## 0. Four completed original student research artifacts; THREE active for next experiments
 
-**Do not stop at the older three first-pass pretokenizer studies below.** The current executable, independently validated **FOUR selected new 16K student tokenizers** are indexed by:
+**Do not stop at the older three first-pass pretokenizer studies below.** The independently validated original **FOUR completed new 16K student tokenizers** are indexed by the immutable results below. **Only Nemotron, Qwen3.6 and Ling may receive further teacher-specific work.** No new Groot experiment is authorized by its historical completeness:
 
 `experiments/teacher_transfer_v1/precision_runtime_20261102/selected_per_teacher_students_v1/RESULTS.md`
 
 | Current new optimized student | Model-specific selected optimizer | Private student token SHA256 (prefix) | Native original source head → own new student |
 | --- | --- | --- | --- |
 | Nemotron | Native teacher-emitted-piece-trained BPE v2 | `e9557e6aec7aa11b…` | 131,072 original output IDs; 313 student IDs with no one-token inbound |
-| Groot | Source-weighted teacher merge dependency closure v1 | `8c24ad57ada7266a…` | 248,320 original output IDs; zero student IDs without one-token inbound |
+| Groot (**PARKED; preserve only**) | Source-weighted teacher merge dependency closure v1 | `8c24ad57ada7266a…` | 248,320 original output IDs; zero student IDs without one-token inbound |
 | Qwen3.6 | Separately broad-web-weighted teacher merge closure v1 | `52f9e8fdf685489f…` | 248,320 source IDs; zero student IDs without one-token inbound |
 | Ling | Separately compact-domain-weighted teacher merge closure v1 | `00ae7fd36781616d…` | 157,184 source IDs; zero student IDs without one-token inbound |
 
@@ -26,9 +26,11 @@
 - Each original teacher native head → its new student static first-hop adapter: `b182e7a077b495cbf8286672ca4dcebb79a6457ac6ab5775a2beac8be24b7f09`.
 - Optional input embedding donor-only map: `9e54dba49e47485988886c5a2f7c6a6dbb27d3158890db40577826644a40c703`.
 
-**Scientific honesty:** These are **UNTRAINED new student tokenizer candidates**, and original 27K private-text research corpus is NOT approved student TRAIN data; no accepted teacher real full-logit or new-student CE/KD/physical N64 quality result exists. First-hop maps are not exact arbitrary canonical token probabilities. Original Ultra is a **historical control/optional input embedding donor**, not selected target. Final cross-method outcomes are exploratory because earlier web/Wikipedia diagnostics were seen before version 2. Get fresh source-family/semantic-clean heldout data before promotion. Do not reactivate retired Qwen3.8 or parked LFM2.5, and do not use CPU/multi-GPU offload.
+**Scientific honesty:** These are **UNTRAINED new student tokenizer candidates**, and original 27K private-text research corpus is NOT approved student TRAIN data; no accepted **post-trained active-teacher** full-logit or new-student CE/KD/physical N64 quality result exists. Separate successful fully single-4090 quantized **Nemotron Base** receipts exist (IQ4_XS 17,849MiB peak; Q4_1 19,510MiB peak); they establish Base architecture fit, not accepted post-trained instruction-teacher soft targets. First-hop maps are not exact arbitrary canonical token probabilities. Original Ultra is a **historical control/optional input embedding donor**, not selected target. Final cross-method outcomes are exploratory because earlier web/Wikipedia diagnostics were seen before version 2. Get fresh source-family/semantic-clean heldout data before promotion. Do not reactivate retired Qwen3.8 or parked LFM2.5, and do not use CPU/multi-GPU offload.
 
-**Next work order:** (1) source-cleared new student embeddings/head per selected tokenizer, (2) source-specific native stop/normalization plus fully resident 24GiB teacher fit and full softmax, (3) general-case continuation and EOT/BPM comparisons, (4) matched CE/KD source-clean test and physical N64. **No one may declare the program complete by recommending frozen Ultra.**
+**Next work order for Nemotron, Qwen3.6 and Ling ONLY:** (1) source-cleared new student embeddings/head per active selected tokenizer, (2) source-specific native stop/normalization plus fully resident 24GiB **post-trained** teacher fit and full softmax, (3) general-case continuation and EOT/BPM comparisons, (4) matched CE/KD source-clean test and physical N64. **No one may declare the program complete by recommending frozen Ultra.**
+
+**Executed independent Nemotron first-hop diagnostic, 2026-11-02:** See `precision_runtime_20261102/nemotron_firsthop_diagnostic_v1/RESULTS.json`. The 313 ordinary selected student IDs without a direct static one-hop route break down as **245 whose complete bytes do not prefix any single native output piece**, plus **68 that do prefix a native piece but are shadowed by the adapter's longest-student-prefix assignment**. Across the existing 713 strict-ASCII research-only documents, these IDs appeared **326 / 161,874 ordinary student token occurrences (0.201391%)**, with 129 distinct zero-first-hop IDs actually emitted. This is **not teacher posterior probability mass, exact token likelihood, a fresh lockbox or student training**. The source native tokenizer in the map is pinned to **Nemotron Base**, so verify original post-trained source tokenizer/output-ID and EOS parity before using it for active real-teacher KD. Do not force one-hop reachability as a hard constraint without measuring its tradeoff against compression, actual teacher softmax and general-case continuation likelihood.
 
 ## 1. Find the actual existing rules
 
@@ -62,7 +64,7 @@ rg -l 'ASCII|ByteLevel|subtokenizer|adaptation' \
 
 ## 2. What the new model-specific customization experiments found
 
-Original active teacher families: **Nemotron 3.5 Lightning**, **Groot-19B and Qwen3.6-35B as one tokenizer**, and **Ling-3.0-tiny**. Qwen3.8 is retired; both LFM2.5 post-trained sizes are parked because no supported reasoning-off mode. Don't relaunch them.
+Originally studied tokenizer families: **Nemotron 3.5 Lightning**, **Groot-19B and Qwen3.6-35B sharing an original BPE geometry**, and **Ling-3.0-tiny**. **Currently active teacher analysis is limited to Nemotron, Qwen3.6 and Ling; Groot is parked.** Qwen3.8 is retired; both LFM2.5 post-trained sizes are parked because no supported reasoning-off mode. Don't relaunch them.
 
 All three **new untrained** original-pretokenizer 16K tokenizers were trained only on 22,830 original ASCII design excerpts, source/Unicode/EOS validated, then tested on both source-group diagnostic panels and 713 legacy excerpts.
 
