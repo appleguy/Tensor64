@@ -4,6 +4,8 @@
 **Owner:** Scott's Agents / Tensor64 Lead (Paperclip SCO-396)
 **Canonical editable source:** This document plus `TEACHER_MODELS.json` in the same Tensor64 directory, mirrored into Paperclip issue document key `tensor64-teacher-model-registry` on [SCO-396](https://Scotts-Mac-Pro.local/SCO/issues/SCO-396).
 **Scope:** English-language, text-only teacher and native-tokenizer qualification for the **existing frozen Ultra16K student**.
+
+**Canonical tokenizer customization and distillation rules:** [`ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md`](ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md). It indexes the exact ASCII/EOS/PAD/merge constraints in `precision_runtime_20261101/TOKENIZER_DISTILLATION_HANDOFF_20261101.md` §§3–5 and documents the latest executed 2026-11-02 active-teacher ASCII16K and full-output-head byte-prefix experiments. These were independently checked across **4,883 diagnostic/legacy ASCII texts** and **2,146,304 original native source output IDs** (3 teacher tokenizers × 4 candidate student vocabularies). All three new untrained 16K candidates failed promotion gates on the Wikipedia-family diagnostic; frozen Ultra remains preferred. No active model inference, GPU or student training was performed in those studies.
 **Authority:** Current owner changes below supersede *prior candidate lists and offload plans*. Old experiments remain evidence, not instructions to reactivate a model. **An active candidate is not an admitted running model.**
 
 ## Executive decision (owner instruction, November 2)

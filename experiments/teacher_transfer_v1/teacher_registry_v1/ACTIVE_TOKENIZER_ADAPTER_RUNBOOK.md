@@ -1,0 +1,122 @@
+# Tensor64 — Active Teacher Tokenizer Customization and Distillation Adapter Runbook
+
+**Version:** 2026-11-02, owner rules and exact executed experiments.
+**Home:** Tensor64 `experiments/teacher_transfer_v1/teacher_registry_v1/`.
+**Paperclip organizational root:** [SCO-396](https://Scotts-Mac-Pro.local/SCO/issues/SCO-396), native document key `tensor64-teacher-model-registry`. Historical model/teacher issues: SCO-301, SCO-413, SCO-414.
+**This runbook is the current operational index**, under the owner-directed `TEACHER_MODEL_REGISTRY.md`. Historical studies are evidence, not competing active model lists.
+
+## 1. Find the actual existing rules
+
+Mac Pro canonical repo: `/Volumes/NVM/AI_Coding_Projects/Tensor64/`.
+
+| Exact source path, relative to Tensor64 root | What it authorizes or requires |
+| --- | --- |
+| `AGENTS.md` and `docs/PORTFOLIO_LANES.md` | Model & Quality lane ownership, dirty-work/source-boundary preservation, no unqualified hardware model dispatch |
+| `experiments/teacher_transfer_v1/precision_runtime_20261101/TOKENIZER_DISTILLATION_HANDOFF_20261101.md` **§3** | **ASCII policy** in detail: 16,384 IDs, EOS0/PAD1, exactly 256 ByteLevel single-byte bases plus 16,126 learned *raw-ASCII* merged pieces; no original teacher reindex |
+| Same handoff **§4** | Vocabulary design choices: frozen Ultra, teacher-merge prefix/subsequence, corpus BPE, joint teacher-aware objective, Pareto/source-domain metrics |
+| Same handoff **§5** | Teacher→student CE/SFT, next-byte events, BPM first-hop with residual, general-case BPE recursion, GOLD/ULD, stop/normalizer and source rules |
+| `experiments/teacher_transfer_v1/precision_runtime_20261101/ascii16k_constrained_v1/README.md` and `run.py` | Executed original four ASCII-subsequence candidate builds; dependency closure, high-byte rejection, write-once tests |
+| `experiments/teacher_transfer_v1/precision_runtime_20261101/lineage_ascii_v2/README.md` | SHA-pinned 27,000 ASCII research excerpts, 22,830 design, 1,670 web-domain diagnostic, 2,500 Wikipedia-family diagnostic; recorded source-group blocking |
+| `experiments/teacher_transfer_v1/precision_runtime_20261101/lineage_ascii_v2/large_bpe_eval.py` and Lead's private result `large_bpe_eval_v2_run02_lead_patch1` | Generic BPE vs teacher-original-pretokenizer control, paired source-group diagnostics and bootstrap |
+| `experiments/teacher_transfer_v1/precision_runtime_20261101/qwen36_ascii_alignment_v1/README.md` | Official Qwen3.6 and Groot exact ordinary-tokenizer identity (one geometry family), distinct model predictions |
+| `experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_ascii_v3/PLAN.md`, `train_and_compare.py`, `README.md` | **New executed** 3-family native-pretokenizer trained ASCII16K candidates + Ultra + archived BPE controls on matched diagnostics |
+| `experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_adapters_v1/PLAN.md`, `build_native_bridges.py`, `README.md` | **New executed** full-output-ID mapping for Nemotron/Groot-Qwen/Ling into Ultra and three untrained alternatives, synthetic mass and independent source-ID oracle |
+| `experiments/teacher_transfer_v1/teacher_registry_v1/TEACHER_MODEL_REGISTRY.md` / `TEACHER_MODELS.json` | **Current active model roster**, retirement, fully resident single-GPU/no-offload admission and quality prerequisites |
+
+To find rule sites without flooding the session:
+
+```bash
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+rg -n 'ASCII-only|16,126|0x80|EOS|PAD|merge dependency|general-case|BPM' \
+  experiments/teacher_transfer_v1/precision_runtime_20261101/TOKENIZER_DISTILLATION_HANDOFF_20261101.md
+rg -l 'ASCII|ByteLevel|subtokenizer|adaptation' \
+  experiments/teacher_transfer_v1/precision_runtime_2026110{1,2} --glob '*.md'
+```
+
+**Never infer that printable HF ByteLevel glyphs such as `Ġ` are international text:** they represent original bytes (space, etc). Inverse-decode the official 256-byte alphabet to classify *raw bytes*. Keep all 256 bases for Unicode UTF-8 fallback; reject any learned merged piece with a decoded raw byte >=0x80. Applying this rule to existing trained Ultra's IDs in-place is prohibited; original frozen Ultra is an intentional grandfathered control.
+
+## 2. What the new model-specific customization experiments found
+
+Original active teacher families: **Nemotron 3.5 Lightning**, **Groot-19B and Qwen3.6-35B as one tokenizer**, and **Ling-3.0-tiny**. Qwen3.8 is retired; both LFM2.5 post-trained sizes are parked because no supported reasoning-off mode. Don't relaunch them.
+
+All three **new untrained** original-pretokenizer 16K tokenizers were trained only on 22,830 original ASCII design excerpts, source/Unicode/EOS validated, then tested on both source-group diagnostic panels and 713 legacy excerpts.
+
+| Teacher native source geometry | Frozen Ultra C_s on Web / Wikipedia | Best tested new teacher-pretokenizer BPE C_s | Outcome |
+| --- | --- | --- | --- |
+| **Nemotron** | 91.12% / 88.96% | 90.19% / 86.79% | New tokenizer loses; Nemotron 16K source-subsequence also lost to Ultra in prior studies |
+| **Qwen3.6/Groot** | 89.30% / 87.49% | 89.29% / 86.37% | Native pretokenizer borrowed on new 16K BPE barely changes result; Wikipedia regression |
+| **Ling Tiny** | 89.00% / 87.40% | 89.24% / 86.51% | Small web gain (+0.25 pp); Wikipedia regression (~-0.88 pp) |
+
+Original new-candidate private aggregate SHA256 `fdd27aa3aecb4a8fb0700fb0239d684a717a2d5477285b6354ba07eec2bb8727`, independently validated. New source commit pre-outcome `3730ecaf`. All three new students fail predeclared single-family and multi-teacher promotion gates. They are not a trained checkpoint.
+
+The more illuminating **full-native-head first-hop mapping** results, independently checked for every source output ID (**2,146,304 source-head ID checks**), are:
+
+| Native original teacher | Source head entries | Native output ID count assigned to explicit residual by default | Frozen Ultra ordinary IDs with no one-teacher-token first-hop route | Untrained 16K candidates' zero-inbound range |
+| --- | ---: | ---: | ---: | ---: |
+| Nemotron | 131,072 | 1,000 | **0** | 848–858 |
+| Groot/Qwen3.6 | 248,320 | 276 | **175** | 732–734 |
+| Ling | 157,184 | 293 | **122** | 508–510 |
+
+Original source aggregate SHA256 `568ca9e9f2259c3c3a52b27974bc1547133d0470cc57c6666925bf18f58af8c1`, independent `INDEPENDENT_NATIVE_BRIDGE_MAPS_OK`. These are source token ID *counts*, **NOT posterior/residual probabilities**. A zero first-hop inbound student ID can still have nonzero exact probability under a multi-native-token teacher continuation. All native added control IDs, including candidate EOS IDs, remain explicitly **residual** until source-specific answer-end semantics are qualified; Ultra PAD1 must always receive zero probability.
+
+**Conclusion:** keep the current frozen Ultra16K and customize the **probability adapter** for each teacher. It is the only tested candidate already backed by trained student embeddings/output head. A new student vocabulary requires fresh matching weights and independent evaluation, and current J4 CE/KD student quality does not justify that migration.
+
+## 3. Advanced adaptation methods: what works, what remains research
+
+| Adapter / mechanism | Which model and problem it solves | Correctness level / costs | Tensor64 status |
+| --- | --- | --- | --- |
+| **Teacher final-answer sequence CE/SFT** using frozen Ultra tokenization | **All four active teachers**; different teacher tokenizers do not matter after decoding source-qualified final text | Exact observed answer string, cheap labels, loses teacher soft uncertainty; must strip unwanted thinking and stop correctly | **Ready as a design baseline**, subject to teacher fully VRAM resident and valid training data |
+| **Next-byte events / Byte-Level Distillation (BLD)** | All, especially Qwen/Groot/Ling when token alignment diverges. Project full teacher next-byte distribution, optionally train a small auxiliary **256-way byte head** on student hidden states | Small, tokenizer-independent interface; not canonical Ultra token probability and auxiliary head must be evaluated/removed before N64 deployment | Byte-event projection and synthetic gradients exist; **BLD auxiliary-head on Ultra not trained** |
+| **Byte-Prefix Marginalization (BPM)** | **First preference for real soft-label KD**: teacher native full head → student's longest byte-prefix piece, plus explicit unknown residual; stop mapped separately | Source-head-complete and mass-preserving at first hop; source bytes matching a student piece may require further teacher tokens, so this is not automatically an exact target for arbitrary canonical student ID | **Static full-head maps and synthetic normalization PASS for all active teacher families**; **no accepted native full-logit run for these three active families under the no-offload rule** |
+| **ICLR 2026 Phan/Khisti/Ullrich exact general-case BPE scoring** | For student tokens spanning several source teacher tokens, special canonicalization and first-hop unreachable IDs | Can provide rigorous exact likelihood via conditional native teacher forwards; higher computation. The efficient ordered-BPE-prefix case requires more than vocab overlap | Existing structural gate and toy conditional-path oracle, not full active model continuation |
+| **Finite-State Transducer LM composition** (ICLR 2026) | Model probability on decoded bytes or canonical student text under arbitrary deterministic token transformations | General exact/approximate mapping framework; may be expensive due large path state; useful independent oracle | Research reference, not implemented for active full-logit sources |
+| **TRL experimental GOLD/ULD** | Cross-family observed-text span alignment with unmatched distributions; suitable independent comparison to BPM | Re-encodes observed answers, merges split-token conditional probabilities, optional hybrid matched/unmatched loss. Not guaranteed the complete counterfactual student token distribution | Available framework; Tensor64 real teacher-vs-student comparison **not run** |
+| **SeDi** (AAAI 2026) | Semantic and distribution-aware vocabulary/span alignment when byte-prefix tokenization is insufficient | Uses bipartite alignment, sliding-window re-encoding and entropy matching; implementation complexity | Research control, not implemented |
+| **E-SCOT** (ICML 2026) | Low-overlap negative transfer, especially Ling/Qwen or domains where native token boundaries differ | Span-constrained sparse optimal transport + entropy-aware loss weights; may prevent misleading KD when weak alignment | Research control, not implemented |
+| **Token Distillation / attention-aware new input embeddings** (ICLR 2026) | **Only if a new ASCII16K vocabulary eventually wins** and student needs new embedding/head initialization | Can initialize new token embeddings from old-token representations; still requires training and validation; does not preserve existing Ultra output-head identity | Deferred; current new candidate vocabulary gates failed |
+
+Important citations: [BPM byte-prefix marginalization](https://arxiv.org/abs/2607.22334), [ICLR cross-tokenizer likelihood](https://proceedings.iclr.cc/paper_files/paper/2026/hash/40d50fe20d5e6922dbb52d7da6de03f1-Abstract-Conference.html), [ICLR transducing LMs](https://proceedings.iclr.cc/paper_files/paper/2026/hash/c2586b71fd150fb56952e253a9c551cc-Abstract-Conference.html), [ACL byte-level interface](https://aclanthology.org/2026.customnlp4u-1.9/), [Hugging Face GOLD](https://huggingface.co/docs/trl/gold_trainer), [AAAI SeDi](https://ojs.aaai.org/index.php/AAAI/article/view/40637), [ICML E-SCOT](https://proceedings.mlr.press/v306/liu26bw.html), [ICLR Token Distillation](https://proceedings.iclr.cc/paper_files/paper/2026/hash/e3cd4c3748274cfde024873d4ae91600-Abstract-Conference.html). Published benchmark gains from these papers are **not** Tensor64 measurements.
+
+### Source-specific rulebook for teacher probabilities
+
+- **Nemotron 3.5:** head 131,072. Native config EOS2 and generation stop candidates [2,11] are **not automatically interchangeable**; candidate answer stop only after actual template/turn tests. The frozen Ultra vocab has **zero zero-inbound ordinary IDs** in a static one-hop map. Nemotron is best for structural match but still needs a quantized fully resident 24GiB model with reference quality.
+- **Groot/Qwen3.6:** shared BPE geometry, head 248,320. Generation stop [248046,248044]; document/pad and assistant-turn ends require context differentiation. Original tokenizer has NFC normalization. Use one static geometry map, separate model-specific full-logit distributions, EOS and no-thinking prompts. Their first-hop map leaves **175** Ultra ordinary IDs without direct source token. A general-case continuation scorer is especially useful for these.
+- **Ling Tiny:** head 157,184, native EOS156895/PAD156892. Original NFC normalization and distinct pretokenizer. First-hop static reachability leaves **122** Ultra ordinary IDs without direct source output. Consider BLD auxiliary-byte head or span-aware GOLD/E-SCOT control alongside BPM. Ling's small model is an attractive first fully resident teacher-quality test, but no current real source probability receipt exists.
+- **Do not reintroduce parked LFM2.5 or Qwen3.8** via a shortcut. Archived LFM2.5 BF16/Q8 660-row full-logit scores, 24 gold mismatches and older LFM2 65K experiments can inform algorithms but are not active teacher evidence.
+
+## 4. Execution order for a real teacher adapter
+
+1. **Check authority and hardware** against `TEACHER_MODEL_REGISTRY.md` and SCO-396. The owner requires a single fully resident WRX RTX4090/RTX3090, **all weights/layers/experts and output head in that GPU's VRAM**, no CPU or dual-GPU offload. Positive *measured* runtime headroom is required, but its exact quantity may vary. Existing WHEA/nvlddmkm, PAUSE, SC64, power/temp, host RAM and CAS lease protections cannot be bypassed. Physical GPU occupancy is authoritative when the legacy lease file is stale.
+2. **Pin original model file and output-head identity** (current official revision, GGUF/Safetensors SHA, exact quant, native tokenizer SHA, native EOS/assistant turn and pad, no-thinking chat template, teacher normalization and text-only mode). Do not equate original teacher/output IDs with student IDs.
+3. **Run source-aligned CE baseline** on *permitted*, documented teacher final-answer text and current frozen Ultra16K. Avoid source contamination; C1 is scoring-only and 27K private research panels are not approved student TRAIN material.
+4. **Collect full teacher native logits** on a source-qualified scoring subset with verified matching raw decoded-byte prefix, no thinking-trace pollution, complete native output including all special and orphan IDs, and quantization fidelity reference. Never normalize only top-K results.
+5. **Apply static BPM map**, verify native mass closure, native-source special residual and Ultra PAD1 zero. Map native assistant-turn EOS to Ultra EOS0 only with a source-specific test and explicit configuration; stop semantics are **not** safely resolved by the CPU map.
+6. **Measure mismatch and exactness:** rank residual probability and source byte-event mass, compare BPM against a small rigorous general-case conditional scorer on selected difficult split tokens; classify whitespace/start/prefix/unknown. Compare GOLD/ULD and auxiliary-byte BLD only after matched source targets exist.
+7. **On-policy/CE+KD experiment** only with legally/use-authorized, source-family-clean TRAIN/validation/lockbox and preregistered equal-budget CE baseline. Compare independent teacher model quality, student BPB, EOS/repetition/coherence and physical N64 rate; never treat a geometry score as a KD win.
+8. **Write a separate versioned receipt** with source IDs/hashes and evidence type. Change canonical registry statuses only after a complete accepted fit, real model-quality, then student-benefit test. No duplicate task owners, standing model seats, or paid inference.
+
+## 5. Reproduce new CPU experiments
+
+Mac Pro existing research venv:
+
+```bash
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64
+PY=/Volumes/NVM/Tensor64-Private/working/t64-corpus/acquisition_20261013/.venv/bin/python
+BASE=/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022
+
+# Original candidate trainer, only design split as input (22,830)
+$PY experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_ascii_v3/train_and_compare.py --out "$BASE/active_teacher_ascii_v3_runXX"
+$PY experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_ascii_v3/verify_results.py --dir "$BASE/active_teacher_ascii_v3_runXX"
+
+# Static original-native-head mapping of 3 teacher tokenizers x 4 students
+$PY experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_adapters_v1/build_native_bridges.py --out "$BASE/active_teacher_adapters_v1_runXX"
+$PY experiments/teacher_transfer_v1/precision_runtime_20261102/active_teacher_adapters_v1/verify_full_maps.py --dir "$BASE/active_teacher_adapters_v1_runXX"
+```
+
+Those `runXX` directories must be **new**, never overwrite old receipts. `verify_results.py` and `verify_full_maps.py` have version-pinned SHA expectations for the executed v3 and v1 runs; a genuinely new result needs a correspondingly versioned verifier with explicit new expected SHA, not a relaxed hash gate. Never copy private tokenizer JSON, text, source IDs, private logits or large source files into Git or Paperclip. Only safe aggregated results, source code and SHA receipts belong there. Retain original files through at least 2026-11-30.
+
+## 6. Immediate interpretation
+
+**Observed winner for the current shared trained student: frozen Ultra16K.** Three active-source pretokenizer BPE variants failed the original multi- and single-teacher structural gate on the Wikipedia-family diagnostic, and have no trained student heads. Full original source-vocab byte-prefix mapping is independently verified for Nemotron, Qwen/Groot and Ling, but real soft-target probability, full-context exactness and student learning are still untested in this *new active-teacher* cohort. The free 4090 was **not** used for CPU-native tokenizer compilation or full-head static maps because it adds no useful evidence and a real teacher load still requires an admitted, fully resident no-offload source model.
+
+The high-value next pair of teacher experiments is **Ling (likely easiest FP8 one-card qualification)** and **Groot Q4/full residency**, with Nemotron constrained by acceptable low-bit quality and Qwen3.6 by large-model memory. This is an engineering scheduling hypothesis, not an accepted model ranking.

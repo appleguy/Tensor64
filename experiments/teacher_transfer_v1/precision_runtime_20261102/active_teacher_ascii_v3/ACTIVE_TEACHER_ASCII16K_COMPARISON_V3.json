@@ -1,0 +1,1125 @@
+{
+  "GPU_used": false,
+  "archived_source_tokenizers_SHA256": {
+    "ArchivedBalancedBPE": "d236056fe2ea647f3e01c9ec878e894b310ac957c61650811302d0c09f1df2d7",
+    "ArchivedLFMPreTokBPE": "63e3b934154aedb197b9196435a9a83ddd5ec6a7e1d7e41c173047397e25da29"
+  },
+  "bootstrap_draws": 2000,
+  "bootstrap_seed": 20261102,
+  "elapsed_seconds": 41.11654008401092,
+  "gate_results": {
+    "LingPreTokBPE": {
+      "failed_multi": [
+        "wikipedia_diagnostic:Nemotron:Cs",
+        "wikipedia_diagnostic:QwenGroot:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "failed_single": [
+        "wikipedia_diagnostic:Ling:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "multi_teacher_structural_pass": false,
+      "new_untrained_embeddings_and_head_required": true,
+      "own_teacher_structural_pass": false,
+      "student_training_authorized": false
+    },
+    "NemotronPreTokBPE": {
+      "failed_multi": [
+        "wikipedia_diagnostic:Nemotron:Cs",
+        "wikipedia_diagnostic:QwenGroot:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "failed_single": [
+        "webdomain_diagnostic:Nemotron:Cs",
+        "wikipedia_diagnostic:Nemotron:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "multi_teacher_structural_pass": false,
+      "new_untrained_embeddings_and_head_required": true,
+      "own_teacher_structural_pass": false,
+      "student_training_authorized": false
+    },
+    "QwenGrootPreTokBPE": {
+      "failed_multi": [
+        "wikipedia_diagnostic:Nemotron:Cs",
+        "wikipedia_diagnostic:QwenGroot:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "failed_single": [
+        "webdomain_diagnostic:QwenGroot:Cs",
+        "wikipedia_diagnostic:QwenGroot:Cs",
+        "wikipedia_diagnostic:compression"
+      ],
+      "multi_teacher_structural_pass": false,
+      "new_untrained_embeddings_and_head_required": true,
+      "own_teacher_structural_pass": false,
+      "student_training_authorized": false
+    }
+  },
+  "host": "Scotts-Mac-Pro.local",
+  "limitations": [
+    "Native teacher source tokenization and strict byte-level structural candidate evidence ONLY",
+    "Does not compute true teacher probability mass, exact canonical student token likelihood or student quality",
+    "Teacher-specific pretokenizers on corpus-trained BPE are not teacher-ordered merge prefixes",
+    "Source web-domain and Wikipedia partitions blocked by recorded group only; not semantic lockbox",
+    "Unicode bases retained to guarantee byte losslessness while 16126 merged pieces are ASCII raw bytes",
+    "Any changed tokenizer requires new student embedding/head training with separately approved data"
+  ],
+  "new_student_tokenizers_SHA256": {
+    "LingPreTokBPE": "a781837a3737953278d2958f44a56d33fc8877eac7ff5e27e1f19f06d53f3891",
+    "NemotronPreTokBPE": "367268394f4c50f1854b12a5e24d124724909dbbd09e4e14f91ff1c7e5f37806",
+    "QwenGrootPreTokBPE": "d2bc1670110001a525efbe297c7ecde3fe11f361c65ba5e5f3b54de7ee6c4d33"
+  },
+  "no_new_student_weights_trained": true,
+  "original_native_student_teacher_SHA256": {
+    "Ling": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+    "Nemotron": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+    "QwenGroot": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "UltraControl": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+  },
+  "outcomes": {
+    "legacy_713": {
+      "ascii_bytes": 701433,
+      "by_candidate": {
+        "ArchivedBalancedBPE": {
+          "Ling": {
+            "C_s": 0.8904367281635919,
+            "C_s_delta_vs_Ultra": -0.0066594357357384615,
+            "C_t": 0.9670603407316908,
+            "O_t": 0.9022805945835879,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.383737063146842,
+            "compression_ratio_vs_Ultra": 1.004224788760562,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.008847949823975396,
+              -0.004636744173026494
+            ],
+            "shared_byte_end_positions": 142477,
+            "source_documents": 713,
+            "student_tokens": 160008,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9207664616769161
+          },
+          "Nemotron": {
+            "C_s": 0.8860994450277486,
+            "C_s_delta_vs_Ultra": -0.03174551775634937,
+            "C_t": 0.9601470867080207,
+            "O_t": 0.8961183194734134,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.383737063146842,
+            "compression_ratio_vs_Ultra": 1.004224788760562,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.03386056975057218,
+              -0.029671592823621237
+            ],
+            "shared_byte_end_positions": 141783,
+            "source_documents": 713,
+            "student_tokens": 160008,
+            "student_vocab_overlap_with_native_teacher": 0.9183249908436089,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9228788560571971
+          },
+          "QwenGroot": {
+            "C_s": 0.8925991200439978,
+            "C_s_delta_vs_Ultra": -0.00909613275030663,
+            "C_t": 0.9625294002682248,
+            "O_t": 0.9056226117547158,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.383737063146842,
+            "compression_ratio_vs_Ultra": 1.004224788760562,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.011283255163301564,
+              -0.007019670094118689
+            ],
+            "shared_byte_end_positions": 142823,
+            "source_documents": 713,
+            "student_tokens": 160008,
+            "student_vocab_overlap_with_native_teacher": 0.9327920888780369,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9273473826308685
+          }
+        },
+        "ArchivedLFMPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8925446866279508,
+            "C_s_delta_vs_Ultra": -0.0045514772713795,
+            "C_t": 0.9638973732437386,
+            "O_t": 0.9052670874906672,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.408533826080398,
+            "compression_ratio_vs_Ultra": 1.0099052216104785,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.006716079438717474,
+              -0.002551420345916464
+            ],
+            "shared_byte_end_positions": 142011,
+            "source_documents": 713,
+            "student_tokens": 159108,
+            "student_vocab_overlap_with_native_teacher": 0.9443901843486754,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9259748095633155
+          },
+          "Nemotron": {
+            "C_s": 0.9024436231993364,
+            "C_s_delta_vs_Ultra": -0.015401339584761642,
+            "C_t": 0.9723569087412304,
+            "O_t": 0.9144228946014031,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.408533826080398,
+            "compression_ratio_vs_Ultra": 1.0099052216104785,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.01758957852601443,
+              -0.013361742145471965
+            ],
+            "shared_byte_end_positions": 143586,
+            "source_documents": 713,
+            "student_tokens": 159108,
+            "student_vocab_overlap_with_native_teacher": 0.9251617629105116,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9280991527767303
+          },
+          "QwenGroot": {
+            "C_s": 0.8945873243331574,
+            "C_s_delta_vs_Ultra": -0.007107928461147051,
+            "C_t": 0.9592473531334452,
+            "O_t": 0.9085137785325812,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.408533826080398,
+            "compression_ratio_vs_Ultra": 1.0099052216104785,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.009193708556356168,
+              -0.005082475347506785
+            ],
+            "shared_byte_end_positions": 142336,
+            "source_documents": 713,
+            "student_tokens": 159108,
+            "student_vocab_overlap_with_native_teacher": 0.9318154071541936,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9325929557281847
+          }
+        },
+        "LingPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8952532962358012,
+            "C_s_delta_vs_Ultra": -0.0018428676635291463,
+            "C_t": 0.9784225887463517,
+            "O_t": 0.9063734473630625,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.004068177019390606,
+              0.00012154356011506406
+            ],
+            "shared_byte_end_positions": 144151,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9149965531589832
+          },
+          "Nemotron": {
+            "C_s": 0.9050286615698964,
+            "C_s_delta_vs_Ultra": -0.01281630121420163,
+            "C_t": 0.9868421052631579,
+            "O_t": 0.9155808976894114,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.015023712771867242,
+              -0.010768560728468112
+            ],
+            "shared_byte_end_positions": 145725,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9170957103908283
+          },
+          "QwenGroot": {
+            "C_s": 0.8972717166510369,
+            "C_s_delta_vs_Ultra": -0.004423536143267515,
+            "C_t": 0.9736694904402795,
+            "O_t": 0.9096729409703268,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.006559460765154984,
+              -0.0023972949457299027
+            ],
+            "shared_byte_end_positions": 144476,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9215362353043467
+          }
+        },
+        "NemotronPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8952637658837119,
+            "C_s_delta_vs_Ultra": -0.0018323980156184083,
+            "C_t": 0.978415801262472,
+            "O_t": 0.9063530849114233,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.356347895214081,
+            "compression_ratio_vs_Ultra": 0.9979504887773735,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.004046717426116675,
+              0.00011578626590652692
+            ],
+            "shared_byte_end_positions": 144150,
+            "source_documents": 713,
+            "student_tokens": 161014,
+            "student_vocab_overlap_with_native_teacher": 0.9572091319741179,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9150136013017501
+          },
+          "Nemotron": {
+            "C_s": 0.905095209112251,
+            "C_s_delta_vs_Ultra": -0.012749753671846942,
+            "C_t": 0.9868962808462226,
+            "O_t": 0.9156215293767099,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.356347895214081,
+            "compression_ratio_vs_Ultra": 0.9979504887773735,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.014957649487919101,
+              -0.010694662162112201
+            ],
+            "shared_byte_end_positions": 145733,
+            "source_documents": 713,
+            "student_tokens": 161014,
+            "student_vocab_overlap_with_native_teacher": 0.9371871566353315,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9171127976449253
+          },
+          "QwenGroot": {
+            "C_s": 0.8972822239059958,
+            "C_s_delta_vs_Ultra": -0.004413028888308634,
+            "C_t": 0.973662751123781,
+            "O_t": 0.9096527230208312,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.356347895214081,
+            "compression_ratio_vs_Ultra": 0.9979504887773735,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.006563265036970039,
+              -0.002400847242025692
+            ],
+            "shared_byte_end_positions": 144475,
+            "source_documents": 713,
+            "student_tokens": 161014,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9215534052939496
+          }
+        },
+        "QwenGrootPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8952532962358012,
+            "C_s_delta_vs_Ultra": -0.0018428676635291463,
+            "C_t": 0.9784225887463517,
+            "O_t": 0.9063734473630625,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.004068177019390606,
+              0.00012154356011506406
+            ],
+            "shared_byte_end_positions": 144151,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9149965531589832
+          },
+          "Nemotron": {
+            "C_s": 0.9050286615698964,
+            "C_s_delta_vs_Ultra": -0.01281630121420163,
+            "C_t": 0.9868421052631579,
+            "O_t": 0.9155808976894114,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.015023712771867242,
+              -0.010768560728468112
+            ],
+            "shared_byte_end_positions": 145725,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9170957103908283
+          },
+          "QwenGroot": {
+            "C_s": 0.8972717166510369,
+            "C_s_delta_vs_Ultra": -0.004423536143267515,
+            "C_t": 0.9736694904402795,
+            "O_t": 0.9096729409703268,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.35626672959998,
+            "compression_ratio_vs_Ultra": 0.9979318953899278,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.006559460765154984,
+              -0.0023972949457299027
+            ],
+            "shared_byte_end_positions": 144476,
+            "source_documents": 713,
+            "student_tokens": 161017,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9215362353043467
+          }
+        },
+        "UltraControl": {
+          "Ling": {
+            "C_s": 0.8970961638993303,
+            "C_t": 0.9784090137785922,
+            "O_t": 0.9251340528066245,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.365294615518658,
+            "shared_byte_end_positions": 144149,
+            "source_documents": 713,
+            "student_tokens": 160684,
+            "student_vocab_overlap_with_native_teacher": 0.9898058845073862,
+            "teacher_tokens": 147330,
+            "teacher_tokens_per_student_token": 0.9168927833511737
+          },
+          "Nemotron": {
+            "C_s": 0.917844962784098,
+            "C_t": 0.9987471896416286,
+            "O_t": 0.9390660129479643,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.365294615518658,
+            "shared_byte_end_positions": 147483,
+            "source_documents": 713,
+            "student_tokens": 160684,
+            "student_vocab_overlap_with_native_teacher": 1.0,
+            "teacher_tokens": 147668,
+            "teacher_tokens_per_student_token": 0.9189962908565881
+          },
+          "QwenGroot": {
+            "C_s": 0.9016952527943044,
+            "C_t": 0.97644608883767,
+            "O_t": 0.9276871339708727,
+            "ascii_bytes": 701433,
+            "bytes_per_student_token": 4.365294615518658,
+            "shared_byte_end_positions": 144888,
+            "source_documents": 713,
+            "student_tokens": 160684,
+            "student_vocab_overlap_with_native_teacher": 0.9873031375900378,
+            "teacher_tokens": 148383,
+            "teacher_tokens_per_student_token": 0.9234460182718877
+          }
+        }
+      },
+      "documents": 713
+    },
+    "webdomain_diagnostic": {
+      "ascii_bytes": 1660284,
+      "by_candidate": {
+        "ArchivedBalancedBPE": {
+          "Ling": {
+            "C_s": 0.8870534269159638,
+            "C_s_delta_vs_Ultra": -0.0028721459785260306,
+            "C_t": 0.9556762514463681,
+            "O_t": 0.8993408886918344,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.166260567568449,
+            "compression_ratio_vs_Ultra": 1.007763979051811,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.004265666735168011,
+              -0.0014404658074338573
+            ],
+            "shared_byte_end_positions": 353497,
+            "source_documents": 1670,
+            "student_tokens": 398507,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.9281944859186915
+          },
+          "Nemotron": {
+            "C_s": 0.8734928119204932,
+            "C_s_delta_vs_Ultra": -0.03773001869994852,
+            "C_t": 0.9496259800631823,
+            "O_t": 0.8927727672019162,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.166260567568449,
+            "compression_ratio_vs_Ultra": 1.007763979051811,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.03917720067526038,
+              -0.03620768494226516
+            ],
+            "shared_byte_end_positions": 348093,
+            "source_documents": 1670,
+            "student_tokens": 398507,
+            "student_vocab_overlap_with_native_teacher": 0.9183249908436089,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9198282589766302
+          },
+          "QwenGroot": {
+            "C_s": 0.8780598584215584,
+            "C_s_delta_vs_Ultra": -0.014985726624295537,
+            "C_t": 0.9531505371657696,
+            "O_t": 0.8998507267536883,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.166260567568449,
+            "compression_ratio_vs_Ultra": 1.007763979051811,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.016381822175445128,
+              -0.013647069343529557
+            ],
+            "shared_byte_end_positions": 349913,
+            "source_documents": 1670,
+            "student_tokens": 398507,
+            "student_vocab_overlap_with_native_teacher": 0.9327920888780369,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.9212184478566249
+          }
+        },
+        "ArchivedLFMPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8890774421023261,
+            "C_s_delta_vs_Ultra": -0.000848130792163726,
+            "C_t": 0.9475765899235452,
+            "O_t": 0.9027283639548841,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.211460315044517,
+            "compression_ratio_vs_Ultra": 1.0186972072140628,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.002226195629319577,
+              0.0005266229869851332
+            ],
+            "shared_byte_end_positions": 350501,
+            "source_documents": 1670,
+            "student_tokens": 394230,
+            "student_vocab_overlap_with_native_teacher": 0.9443901843486754,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.938264464906273
+          },
+          "Nemotron": {
+            "C_s": 0.8986581437232073,
+            "C_s_delta_vs_Ultra": -0.012564686897234445,
+            "C_t": 0.966499162479062,
+            "O_t": 0.9107617348414166,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.211460315044517,
+            "compression_ratio_vs_Ultra": 1.0186972072140628,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.013908086417251261,
+              -0.011123111248900534
+            ],
+            "shared_byte_end_positions": 354278,
+            "source_documents": 1670,
+            "student_tokens": 394230,
+            "student_vocab_overlap_with_native_teacher": 0.9251617629105116,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9298074727950689
+          },
+          "QwenGroot": {
+            "C_s": 0.8895593942622327,
+            "C_s_delta_vs_Ultra": -0.0034861907836212236,
+            "C_t": 0.9552697814291007,
+            "O_t": 0.9031521715443789,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.211460315044517,
+            "compression_ratio_vs_Ultra": 1.0186972072140628,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.0048248228324198755,
+              -0.0022057547942414477
+            ],
+            "shared_byte_end_positions": 350691,
+            "source_documents": 1670,
+            "student_tokens": 394230,
+            "student_vocab_overlap_with_native_teacher": 0.9318154071541936,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.9312127438297441
+          }
+        },
+        "LingPreTokBPE": {
+          "Ling": {
+            "C_s": 0.892447141972967,
+            "C_s_delta_vs_Ultra": 0.002521569078477226,
+            "C_t": 0.9667686784250538,
+            "O_t": 0.9040395574924572,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              0.0011566461841708287,
+              0.0038655201150517506
+            ],
+            "shared_byte_end_positions": 357600,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.9231237646495098
+          },
+          "Nemotron": {
+            "C_s": 0.9018083534649709,
+            "C_s_delta_vs_Ultra": -0.009414477155470835,
+            "C_t": 0.9857948810283775,
+            "O_t": 0.9121012227260079,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.010720446312183376,
+              -0.007985967835994819
+            ],
+            "shared_byte_end_positions": 361351,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9148032423582966
+          },
+          "QwenGroot": {
+            "C_s": 0.8928888733603529,
+            "C_s_delta_vs_Ultra": -0.00015671168550102088,
+            "C_t": 0.9745717928043758,
+            "O_t": 0.9044542265030835,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.001454672998372339,
+              0.001123228544034033
+            ],
+            "shared_byte_end_positions": 357777,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.916185836644239
+          }
+        },
+        "NemotronPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8924270972411126,
+            "C_s_delta_vs_Ultra": 0.0025015243466227632,
+            "C_t": 0.9667686784250538,
+            "O_t": 0.9040341505087972,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143407244731161,
+            "compression_ratio_vs_Ultra": 1.0022360589461075,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              0.0011570494948309278,
+              0.003836252005419268
+            ],
+            "shared_byte_end_positions": 357600,
+            "source_documents": 1670,
+            "student_tokens": 400705,
+            "student_vocab_overlap_with_native_teacher": 0.9572091319741179,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.9231030309080246
+          },
+          "Nemotron": {
+            "C_s": 0.901885426935027,
+            "C_s_delta_vs_Ultra": -0.009337403685414691,
+            "C_t": 0.9859012761964,
+            "O_t": 0.9121612405130975,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143407244731161,
+            "compression_ratio_vs_Ultra": 1.0022360589461075,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.010645701713746718,
+              -0.007908345306458942
+            ],
+            "shared_byte_end_positions": 361390,
+            "source_documents": 1670,
+            "student_tokens": 400705,
+            "student_vocab_overlap_with_native_teacher": 0.9371871566353315,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9147826954991827
+          },
+          "QwenGroot": {
+            "C_s": 0.8928638275040242,
+            "C_s_delta_vs_Ultra": -0.00018175754182980786,
+            "C_t": 0.9745663448756783,
+            "O_t": 0.904437882716991,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143407244731161,
+            "compression_ratio_vs_Ultra": 1.0022360589461075,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.0014772587489542937,
+              0.0011053929253675178
+            ],
+            "shared_byte_end_positions": 357775,
+            "source_documents": 1670,
+            "student_tokens": 400705,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.9161652587314858
+          }
+        },
+        "QwenGrootPreTokBPE": {
+          "Ling": {
+            "C_s": 0.892447141972967,
+            "C_s_delta_vs_Ultra": 0.002521569078477226,
+            "C_t": 0.9667686784250538,
+            "O_t": 0.9040395574924572,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              0.0011566461841708287,
+              0.0038655201150517506
+            ],
+            "shared_byte_end_positions": 357600,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.9231237646495098
+          },
+          "Nemotron": {
+            "C_s": 0.9018083534649709,
+            "C_s_delta_vs_Ultra": -0.009414477155470835,
+            "C_t": 0.9857948810283775,
+            "O_t": 0.9121012227260079,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.010720446312183376,
+              -0.007985967835994819
+            ],
+            "shared_byte_end_positions": 361351,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9148032423582966
+          },
+          "QwenGroot": {
+            "C_s": 0.8928888733603529,
+            "C_s_delta_vs_Ultra": -0.00015671168550102088,
+            "C_t": 0.9745717928043758,
+            "O_t": 0.9044542265030835,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.143500309461537,
+            "compression_ratio_vs_Ultra": 1.0022585700880466,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.001454672998372339,
+              0.001123228544034033
+            ],
+            "shared_byte_end_positions": 357777,
+            "source_documents": 1670,
+            "student_tokens": 400696,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.916185836644239
+          }
+        },
+        "UltraControl": {
+          "Ling": {
+            "C_s": 0.8899255728944898,
+            "C_t": 0.9662144625998941,
+            "O_t": 0.9191169314286333,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.1341630125423,
+            "shared_byte_end_positions": 357395,
+            "source_documents": 1670,
+            "student_tokens": 401601,
+            "student_vocab_overlap_with_native_teacher": 0.9898058845073862,
+            "teacher_tokens": 369892,
+            "teacher_tokens_per_student_token": 0.9210435232979998
+          },
+          "Nemotron": {
+            "C_s": 0.9112228306204417,
+            "C_t": 0.9983358704488785,
+            "O_t": 0.9320134876336078,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.1341630125423,
+            "shared_byte_end_positions": 365948,
+            "source_documents": 1670,
+            "student_tokens": 401601,
+            "student_vocab_overlap_with_native_teacher": 1.0,
+            "teacher_tokens": 366558,
+            "teacher_tokens_per_student_token": 0.9127417511410579
+          },
+          "QwenGroot": {
+            "C_s": 0.893045585045854,
+            "C_t": 0.976944365752141,
+            "O_t": 0.9198310052518033,
+            "ascii_bytes": 1660284,
+            "bytes_per_student_token": 4.1341630125423,
+            "shared_byte_end_positions": 358648,
+            "source_documents": 1670,
+            "student_tokens": 401601,
+            "student_vocab_overlap_with_native_teacher": 0.9873031375900378,
+            "teacher_tokens": 367112,
+            "teacher_tokens_per_student_token": 0.9141212297778143
+          }
+        }
+      },
+      "documents": 1670
+    },
+    "wikipedia_diagnostic": {
+      "ascii_bytes": 2496342,
+      "by_candidate": {
+        "ArchivedBalancedBPE": {
+          "Ling": {
+            "C_s": 0.8576636264692044,
+            "C_s_delta_vs_Ultra": -0.016304219734586956,
+            "C_t": 0.936468589774638,
+            "O_t": 0.8749783771441224,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9548580581075363,
+            "compression_ratio_vs_Ultra": 1.0101614520705502,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.017704805434740255,
+              -0.014908498230225137
+            ],
+            "shared_byte_end_positions": 541365,
+            "source_documents": 2500,
+            "student_tokens": 631209,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.9158487917631086
+          },
+          "Nemotron": {
+            "C_s": 0.8367228604154884,
+            "C_s_delta_vs_Ultra": -0.0528466814611378,
+            "C_t": 0.9294353667872133,
+            "O_t": 0.8663798185641757,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9548580581075363,
+            "compression_ratio_vs_Ultra": 1.0101614520705502,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.05436762729515788,
+              -0.051399515315436885
+            ],
+            "shared_byte_end_positions": 528147,
+            "source_documents": 2500,
+            "student_tokens": 631209,
+            "student_vocab_overlap_with_native_teacher": 0.9183249908436089,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.9002485706002291
+          },
+          "QwenGroot": {
+            "C_s": 0.8412443422067809,
+            "C_s_delta_vs_Ultra": -0.03363313241380206,
+            "C_t": 0.9304722970356365,
+            "O_t": 0.8729373255367728,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9548580581075363,
+            "compression_ratio_vs_Ultra": 1.0101614520705502,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.0349838428219294,
+              -0.032260157403112735
+            ],
+            "shared_byte_end_positions": 531001,
+            "source_documents": 2500,
+            "student_tokens": 631209,
+            "student_vocab_overlap_with_native_teacher": 0.9327920888780369,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.9041046626394744
+          }
+        },
+        "ArchivedLFMPreTokBPE": {
+          "Ling": {
+            "C_s": 0.859848025866852,
+            "C_s_delta_vs_Ultra": -0.01411982033693926,
+            "C_t": 0.9329086027829481,
+            "O_t": 0.8781145561606111,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.980060968221271,
+            "compression_ratio_vs_Ultra": 1.016598853338265,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.015439515396332495,
+              -0.012796751632004484
+            ],
+            "shared_byte_end_positions": 539307,
+            "source_documents": 2500,
+            "student_tokens": 627212,
+            "student_vocab_overlap_with_native_teacher": 0.9443901843486754,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.9216851718398245
+          },
+          "Nemotron": {
+            "C_s": 0.8626780099870538,
+            "C_s_delta_vs_Ultra": -0.026891531889572384,
+            "C_t": 0.9521984355339687,
+            "O_t": 0.879977826465697,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.980060968221271,
+            "compression_ratio_vs_Ultra": 1.016598853338265,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.02826515469091812,
+              -0.025562646653727317
+            ],
+            "shared_byte_end_positions": 541082,
+            "source_documents": 2500,
+            "student_tokens": 627212,
+            "student_vocab_overlap_with_native_teacher": 0.9251617629105116,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.9059855359910206
+          },
+          "QwenGroot": {
+            "C_s": 0.858438614057129,
+            "C_s_delta_vs_Ultra": -0.016438860563454005,
+            "C_t": 0.9434778570790234,
+            "O_t": 0.8765488129053286,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.980060968221271,
+            "compression_ratio_vs_Ultra": 1.016598853338265,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.01771147020180833,
+              -0.015108989415462666
+            ],
+            "shared_byte_end_positions": 538423,
+            "source_documents": 2500,
+            "student_tokens": 627212,
+            "student_vocab_overlap_with_native_teacher": 0.9318154071541936,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.9098662015395114
+          }
+        },
+        "LingPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8651472486304891,
+            "C_s_delta_vs_Ultra": -0.008820597573302225,
+            "C_t": 0.963547324647288,
+            "O_t": 0.8794897697944272,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.010090819653910532,
+              -0.007561394801146884
+            ],
+            "shared_byte_end_positions": 557019,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.8978772775350512
+          },
+          "Nemotron": {
+            "C_s": 0.8678497708292239,
+            "C_s_delta_vs_Ultra": -0.021719771047402303,
+            "C_t": 0.9833064963176095,
+            "O_t": 0.881331115979903,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.02302035954204306,
+              -0.02042650347676193
+            ],
+            "shared_byte_end_positions": 558759,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.8825831763333608
+          },
+          "QwenGroot": {
+            "C_s": 0.8637338605840243,
+            "C_s_delta_vs_Ultra": -0.011143614036558613,
+            "C_t": 0.9744690097235048,
+            "O_t": 0.8779121011987474,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.012405175592397105,
+              -0.009886521376510306
+            ],
+            "shared_byte_end_positions": 556109,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.8863636010642346
+          }
+        },
+        "NemotronPreTokBPE": {
+          "Ling": {
+            "C_s": 0.865128733200694,
+            "C_s_delta_vs_Ultra": -0.008839113003097365,
+            "C_t": 0.9635386755049369,
+            "O_t": 0.8794638223673741,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877204508496531,
+            "compression_ratio_vs_Ultra": 0.9903269545282992,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.01010901168276197,
+              -0.0075858274185201
+            ],
+            "shared_byte_end_positions": 557014,
+            "source_documents": 2500,
+            "student_tokens": 643851,
+            "student_vocab_overlap_with_native_teacher": 0.9572091319741179,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.8978661211988488
+          },
+          "Nemotron": {
+            "C_s": 0.8678762632969429,
+            "C_s_delta_vs_Ultra": -0.021693278579683284,
+            "C_t": 0.9833487316210437,
+            "O_t": 0.8813434346100714,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877204508496531,
+            "compression_ratio_vs_Ultra": 0.9903269545282992,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.02299503706233124,
+              -0.020405769703499037
+            ],
+            "shared_byte_end_positions": 558783,
+            "source_documents": 2500,
+            "student_tokens": 643851,
+            "student_vocab_overlap_with_native_teacher": 0.9371871566353315,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.8825722100299603
+          },
+          "QwenGroot": {
+            "C_s": 0.8637184690246656,
+            "C_s_delta_vs_Ultra": -0.011159005595917315,
+            "C_t": 0.9744637528277719,
+            "O_t": 0.8778893213172378,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877204508496531,
+            "compression_ratio_vs_Ultra": 0.9903269545282992,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.01241547152393908,
+              -0.009897337598921469
+            ],
+            "shared_byte_end_positions": 556106,
+            "source_documents": 2500,
+            "student_tokens": 643851,
+            "student_vocab_overlap_with_native_teacher": 0.9442070565254548,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.8863525877881684
+          }
+        },
+        "QwenGrootPreTokBPE": {
+          "Ling": {
+            "C_s": 0.8651472486304891,
+            "C_s_delta_vs_Ultra": -0.008820597573302225,
+            "C_t": 0.963547324647288,
+            "O_t": 0.8794897697944272,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.010090819653910532,
+              -0.007561394801146884
+            ],
+            "shared_byte_end_positions": 557019,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9570870467586375,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.8978772775350512
+          },
+          "Nemotron": {
+            "C_s": 0.8678497708292239,
+            "C_s_delta_vs_Ultra": -0.021719771047402303,
+            "C_t": 0.9833064963176095,
+            "O_t": 0.881331115979903,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.02302035954204306,
+              -0.02042650347676193
+            ],
+            "shared_byte_end_positions": 558759,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9366377731656697,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.8825831763333608
+          },
+          "QwenGroot": {
+            "C_s": 0.8637338605840243,
+            "C_s_delta_vs_Ultra": -0.011143614036558613,
+            "C_t": 0.9744690097235048,
+            "O_t": 0.8779121011987474,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.877252684272408,
+            "compression_ratio_vs_Ultra": 0.9903392597263618,
+            "paired_boot95_C_s_delta_vs_Ultra": [
+              -0.012405175592397105,
+              -0.009886521376510306
+            ],
+            "shared_byte_end_positions": 556109,
+            "source_documents": 2500,
+            "student_tokens": 643843,
+            "student_vocab_overlap_with_native_teacher": 0.9440849713099744,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.8863636010642346
+          }
+        },
+        "UltraControl": {
+          "Ling": {
+            "C_s": 0.8739678462037913,
+            "C_t": 0.9639676729655487,
+            "O_t": 0.9070563162956761,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9150752090184953,
+            "shared_byte_end_positions": 557262,
+            "source_documents": 2500,
+            "student_tokens": 637623,
+            "student_vocab_overlap_with_native_teacher": 0.9898058845073862,
+            "teacher_tokens": 578092,
+            "teacher_tokens_per_student_token": 0.906636052965467
+          },
+          "Nemotron": {
+            "C_s": 0.8895695418766262,
+            "C_t": 0.9981786025393976,
+            "O_t": 0.9139649271001065,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9150752090184953,
+            "shared_byte_end_positions": 567210,
+            "source_documents": 2500,
+            "student_tokens": 637623,
+            "student_vocab_overlap_with_native_teacher": 1.0,
+            "teacher_tokens": 568245,
+            "teacher_tokens_per_student_token": 0.8911927581031425
+          },
+          "QwenGroot": {
+            "C_s": 0.874877474620583,
+            "C_t": 0.9775057431585883,
+            "O_t": 0.904695984958269,
+            "ascii_bytes": 2496342,
+            "bytes_per_student_token": 3.9150752090184953,
+            "shared_byte_end_positions": 557842,
+            "source_documents": 2500,
+            "student_tokens": 637623,
+            "student_vocab_overlap_with_native_teacher": 0.9873031375900378,
+            "teacher_tokens": 570679,
+            "teacher_tokens_per_student_token": 0.8950100608039547
+          }
+        }
+      },
+      "documents": 2500
+    }
+  },
+  "output_students_have_EOS0_PAD1_256_bases_and_16126_ASCII_merges": true,
+  "panels_sha256": "b79f04891ceff6cb2f7ba589a06ae9705bde67eaa740b8d47f03dd16b75fd831",
+  "research_gates": {
+    "min_compression_ratio_vs_Ultra": 1.0,
+    "min_multi_teacher_Cs_delta": -0.01,
+    "min_own_teacher_Cs_delta": 0.0,
+    "multi_must_pass_both_diagnostics": true,
+    "single_must_pass_both_diagnostics": true
+  },
+  "retention": "Keep private tokenizers and original sources through at least 2026-11-30",
+  "schema": "tensor64-active-teacher-native-pretokenizer-ASCII16K-v3",
+  "semantic_disjointness_certified": false,
+  "source_role": "PRIVATE_RESEARCH_ONLY_NOT_STUDENT_TRAINING",
+  "source_teacher_normalizer_preserved_in_original": true,
+  "source_train_role_authorized": false,
+  "student_normalizer_removed_if_source_NFC": true,
+  "training_only_on_design_count": 22830
+}

@@ -3,6 +3,18 @@
   "as_of_date": "2026-11-02",
   "canonical_issue": "SCO-396",
   "canonical_issue_document_key": "tensor64-teacher-model-registry",
+  "current_tokenizer_adapter_runbook": "experiments/teacher_transfer_v1/teacher_registry_v1/ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md",
+  "latest_source_grouped_tokenizer_research": {
+    "research_only": true,
+    "source_panels_documented": 4883,
+    "new_student_candidates": ["NemotronPreTokBPE", "QwenGrootPreTokBPE", "LingPreTokBPE"],
+    "candidate_promotion_gate_pass_count": 0,
+    "candidate_aggregate_sha256": "fdd27aa3aecb4a8fb0700fb0239d684a717a2d5477285b6354ba07eec2bb8727",
+    "native_teacher_static_full_head_adapter_sha256": "568ca9e9f2259c3c3a52b27974bc1547133d0470cc57c6666925bf18f58af8c1",
+    "native_full_head_IDs_independently_validated": 2146304,
+    "real_teacher_logits_used": false,
+    "gpu_used": false
+  },
   "decision_authority": "owner directions 2026-11-02; source-backed status",
   "status_semantics": {
     "active_research": "In current shortlist for fit, quality and adapter experiments; NOT permission to start model or claim resident fit",

@@ -1,0 +1,699 @@
+{
+  "GPU_used": false,
+  "actual_teacher_probability_mass_established": false,
+  "all_EOS_added_controls_remain_residual_until_signed_runtime_policy": true,
+  "by_teacher": {
+    "Ling": {
+      "LingPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147330
+        },
+        "private_map_SHA256": "59f656202b4059678d978b33ee9848981051ef05391b2902588ab132e6d26379",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 156891,
+          "native_added_only_slots": 262,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 262,
+          "native_output_holes": 31,
+          "ordinary_exact": 15679,
+          "ordinary_teacher_longer": 141212,
+          "source_special_and_unknown_residual_ids": 293,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 510
+        },
+        "student_original_tokenizer_SHA": "a781837a3737953278d2958f44a56d33fc8877eac7ff5e27e1f19f06d53f3891",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 7.816344455583842e-05,
+            "source_sum": 1.0000000000000004,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.001766158865097132,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.0019721665332477142,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 157184,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          156895
+        ],
+        "teacher_source_original_tokenizer_SHA": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+      },
+      "NemotronPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147330
+        },
+        "private_map_SHA256": "26d0c3d8dcc6315eba6b700e4457c030c27f64997dbdcc4e00cef12cd8f01d1a",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 156891,
+          "native_added_only_slots": 262,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 262,
+          "native_output_holes": 31,
+          "ordinary_exact": 15681,
+          "ordinary_teacher_longer": 141210,
+          "source_special_and_unknown_residual_ids": 293,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 508
+        },
+        "student_original_tokenizer_SHA": "367268394f4c50f1854b12a5e24d124724909dbbd09e4e14f91ff1c7e5f37806",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 7.816344455583842e-05,
+            "source_sum": 1.0000000000000004,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0000000000000002,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.001766158865097132,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999996,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.0019721665332477142,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999993,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 157184,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          156895
+        ],
+        "teacher_source_original_tokenizer_SHA": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+      },
+      "QwenGrootPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147330
+        },
+        "private_map_SHA256": "8dbe7c2bffc4440807d34ed15a04084634f0ac2f82e843a16e788d0787cc285d",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 156891,
+          "native_added_only_slots": 262,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 262,
+          "native_output_holes": 31,
+          "ordinary_exact": 15679,
+          "ordinary_teacher_longer": 141212,
+          "source_special_and_unknown_residual_ids": 293,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 510
+        },
+        "student_original_tokenizer_SHA": "d2bc1670110001a525efbe297c7ecde3fe11f361c65ba5e5f3b54de7ee6c4d33",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 7.816344455583842e-05,
+            "source_sum": 1.0000000000000004,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.001766158865097132,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.0019721665332477142,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 157184,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          156895
+        ],
+        "teacher_source_original_tokenizer_SHA": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+      },
+      "UltraControl": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147330
+        },
+        "private_map_SHA256": "6fc15c2594396eb55c271c78a9cb8d83ab5a7c1a0c697b5f2496b81eed4355a4",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 156891,
+          "native_added_only_slots": 262,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 262,
+          "native_output_holes": 31,
+          "ordinary_exact": 16215,
+          "ordinary_teacher_longer": 140676,
+          "source_special_and_unknown_residual_ids": 293,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 122
+        },
+        "student_original_tokenizer_SHA": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 7.816344455583842e-05,
+            "source_sum": 1.0000000000000004,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0000000000000002,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.001766158865097132,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.0019721665332477142,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999994,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 157184,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          156895
+        ],
+        "teacher_source_original_tokenizer_SHA": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+      }
+    },
+    "Nemotron": {
+      "LingPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147668
+        },
+        "private_map_SHA256": "1ff1242849095e8aca0fffd3c0a7cd75c0d9a9fc1fd279239503c8a610f22d46",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 131072,
+          "native_added_only_slots": 0,
+          "native_added_overlap_model_slots": 1000,
+          "native_added_unique_IDS": 1000,
+          "native_output_holes": 0,
+          "native_special_model_slot": 1000,
+          "ordinary_exact": 15344,
+          "ordinary_teacher_longer": 114728,
+          "source_special_and_unknown_residual_ids": 1000,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 858
+        },
+        "student_original_tokenizer_SHA": "a781837a3737953278d2958f44a56d33fc8877eac7ff5e27e1f19f06d53f3891",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 2.684187792673277e-05,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.010428804887747684,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999987,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.008112767971119534,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.999999999999999,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 131072,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          2,
+          11
+        ],
+        "teacher_source_original_tokenizer_SHA": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      },
+      "NemotronPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147668
+        },
+        "private_map_SHA256": "80c70bb70006ede29ea6974f42cb07909997d9c41dcbebdc77a08840c8d8393b",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 131072,
+          "native_added_only_slots": 0,
+          "native_added_overlap_model_slots": 1000,
+          "native_added_unique_IDS": 1000,
+          "native_output_holes": 0,
+          "native_special_model_slot": 1000,
+          "ordinary_exact": 15353,
+          "ordinary_teacher_longer": 114719,
+          "source_special_and_unknown_residual_ids": 1000,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 848
+        },
+        "student_original_tokenizer_SHA": "367268394f4c50f1854b12a5e24d124724909dbbd09e4e14f91ff1c7e5f37806",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 2.684187792673277e-05,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.010428804887747684,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999987,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.008112767971119534,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999989,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 131072,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          2,
+          11
+        ],
+        "teacher_source_original_tokenizer_SHA": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      },
+      "QwenGrootPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147668
+        },
+        "private_map_SHA256": "d89cd5736ac021a0701672de88f35afa421ce9de46de1d8fc55344abb2174941",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 131072,
+          "native_added_only_slots": 0,
+          "native_added_overlap_model_slots": 1000,
+          "native_added_unique_IDS": 1000,
+          "native_output_holes": 0,
+          "native_special_model_slot": 1000,
+          "ordinary_exact": 15344,
+          "ordinary_teacher_longer": 114728,
+          "source_special_and_unknown_residual_ids": 1000,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 858
+        },
+        "student_original_tokenizer_SHA": "d2bc1670110001a525efbe297c7ecde3fe11f361c65ba5e5f3b54de7ee6c4d33",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 2.684187792673277e-05,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.010428804887747684,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999987,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.008112767971119534,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.999999999999999,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 131072,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          2,
+          11
+        ],
+        "teacher_source_original_tokenizer_SHA": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      },
+      "UltraControl": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 147668
+        },
+        "private_map_SHA256": "84ad6266d9570c2149e234796d2cc4599d40dec9ad6dd054a6c90c3c3b7ca372",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 131072,
+          "native_added_only_slots": 0,
+          "native_added_overlap_model_slots": 1000,
+          "native_added_unique_IDS": 1000,
+          "native_output_holes": 0,
+          "native_special_model_slot": 1000,
+          "ordinary_exact": 16382,
+          "ordinary_teacher_longer": 113690,
+          "source_special_and_unknown_residual_ids": 1000,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 0
+        },
+        "student_original_tokenizer_SHA": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 2.684187792673277e-05,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999997,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.010428804887747684,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999988,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.008112767971119534,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999991,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 131072,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          2,
+          11
+        ],
+        "teacher_source_original_tokenizer_SHA": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      }
+    },
+    "QwenGroot": {
+      "LingPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 148383
+        },
+        "private_map_SHA256": "030ab254cf86d11ef4312556a706a68161b0d0af6bea24a8038e5c183dc34427",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 248044,
+          "native_added_only_slots": 26,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 26,
+          "native_output_holes": 250,
+          "ordinary_exact": 15466,
+          "ordinary_teacher_longer": 232578,
+          "source_special_and_unknown_residual_ids": 276,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 734
+        },
+        "student_original_tokenizer_SHA": "a781837a3737953278d2958f44a56d33fc8877eac7ff5e27e1f19f06d53f3891",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 1.1403560548792924e-07,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999929,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.0009606460758352915,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.001028568785820844,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0000000000000013,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 248320,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          248046,
+          248044
+        ],
+        "teacher_source_original_tokenizer_SHA": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      },
+      "NemotronPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 148383
+        },
+        "private_map_SHA256": "cf1952a3d45d160645bbaf295343a9bb435a4a18d5179d60c5df5ab45a31f7de",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 248044,
+          "native_added_only_slots": 26,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 26,
+          "native_output_holes": 250,
+          "ordinary_exact": 15468,
+          "ordinary_teacher_longer": 232576,
+          "source_special_and_unknown_residual_ids": 276,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 732
+        },
+        "student_original_tokenizer_SHA": "367268394f4c50f1854b12a5e24d124724909dbbd09e4e14f91ff1c7e5f37806",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 1.1403560548792924e-07,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.999999999999993,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.0009606460758352915,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.001028568785820844,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.000000000000001,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 248320,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          248046,
+          248044
+        ],
+        "teacher_source_original_tokenizer_SHA": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      },
+      "QwenGrootPreTokBPE": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 148383
+        },
+        "private_map_SHA256": "f864dd93a853758815d6055da697c999928e8eca82e38223cb759667c95ee798",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 248044,
+          "native_added_only_slots": 26,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 26,
+          "native_output_holes": 250,
+          "ordinary_exact": 15466,
+          "ordinary_teacher_longer": 232578,
+          "source_special_and_unknown_residual_ids": 276,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 734
+        },
+        "student_original_tokenizer_SHA": "d2bc1670110001a525efbe297c7ecde3fe11f361c65ba5e5f3b54de7ee6c4d33",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 1.1403560548792924e-07,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999929,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.0009606460758352915,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999998,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.001028568785820844,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.0000000000000013,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 248320,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          248046,
+          248044
+        ],
+        "teacher_source_original_tokenizer_SHA": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      },
+      "UltraControl": {
+        "original_ASCII_713_legacy_emitted_source_ordinary_counts": {
+          "source_emission_mapped": 148383
+        },
+        "private_map_SHA256": "daf173b33b33fd5cf230b36c2b0950e45939ad8e34c09469c54dfdad2a54990b",
+        "real_model_logits_used": false,
+        "source_legacy_ASCII_713_emitted_pieces_qualified": true,
+        "special_policy": "SOURCE_ADDED_CONTROL_TO_RESIDUAL_BY_DEFAULT",
+        "static_mapping_summary": {
+          "model_slot_total": 248044,
+          "native_added_only_slots": 26,
+          "native_added_overlap_model_slots": 0,
+          "native_added_unique_IDS": 26,
+          "native_output_holes": 250,
+          "ordinary_exact": 16174,
+          "ordinary_teacher_longer": 231870,
+          "source_special_and_unknown_residual_ids": 276,
+          "student_EOS0_incoming_ids_without_policy": 0,
+          "student_PAD1_incoming_ids": 0,
+          "student_ordinary_zero_inbound": 175
+        },
+        "student_original_tokenizer_SHA": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+        "synthetic_full_native_mass_checks": [
+          {
+            "explicit_residual": 1.1403560548792924e-07,
+            "source_sum": 0.9999999999999999,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.999999999999993,
+            "temperature": 0.5
+          },
+          {
+            "explicit_residual": 0.0009606460758352915,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 0.9999999999999996,
+            "temperature": 1.0
+          },
+          {
+            "explicit_residual": 0.001028568785820844,
+            "source_sum": 1.0,
+            "student_EOS0_without_policy_probability": 0.0,
+            "student_PAD1_probability": 0.0,
+            "target_sum": 1.000000000000001,
+            "temperature": 2.0
+          }
+        ],
+        "teacher_output_width": 248320,
+        "teacher_possible_EOS_ids_no_automatic_route": [
+          248046,
+          248044
+        ],
+        "teacher_source_original_tokenizer_SHA": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      }
+    }
+  },
+  "elapsed_seconds": 6.646055291988887,
+  "genuine_multi_token_teacher_completion_scored": false,
+  "retain_until": "2026-11-30",
+  "schema": "tensor64-active-native-teacher-full-output-ASCII16K-static-bridge-v1",
+  "schema_notes": [
+    "Map is valid as a static single-source-token longest student-prefix routing only",
+    "Native source normalizer may change decoded bytes: compare original contextual source prefixes before KD",
+    "Full teacher model output must be normalized with all width classes, not top K",
+    "New student tokenizers are UNTRAINED and cannot be substituted for frozen Ultra checkpoint",
+    "Source EOS candidates are not equivalent to answer-end absent a verified teacher chat template"
+  ],
+  "source_corpus_sha256": "d2276d79e0fc6e0222181fec86966e7370c00131e5a572d2222a5f8859b93d00",
+  "source_research_role": "HOST_UNCLEAN_713_TRAIN_ROLE_RESEARCH_ONLY",
+  "source_training_authorized": false,
+  "student_tokenizers_sha256": {
+    "LingPreTokBPE": "a781837a3737953278d2958f44a56d33fc8877eac7ff5e27e1f19f06d53f3891",
+    "NemotronPreTokBPE": "367268394f4c50f1854b12a5e24d124724909dbbd09e4e14f91ff1c7e5f37806",
+    "QwenGrootPreTokBPE": "d2bc1670110001a525efbe297c7ecde3fe11f361c65ba5e5f3b54de7ee6c4d33",
+    "UltraControl": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+  },
+  "teacher_full_logits_scored": false,
+  "teacher_tokenizers_sha256": {
+    "Ling": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+    "Nemotron": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+    "QwenGroot": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+  }
+}

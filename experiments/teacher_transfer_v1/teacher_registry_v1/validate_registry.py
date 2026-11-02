@@ -42,6 +42,28 @@ def main():
   raise ValueError("Current owner explicitly allows flexible measured reserve")
  if policy["active_status_grants_inference_permission"] is not False:
   raise ValueError("Standing GPU capacity accidentally enabled by candidate list")
+ expected_runbook="experiments/teacher_transfer_v1/teacher_registry_v1/ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md"
+ if model.get("current_tokenizer_adapter_runbook")!=expected_runbook:
+  raise ValueError("Current ASCII tokenizer runbook pointer missing")
+ research=model.get("latest_source_grouped_tokenizer_research",{})
+ if (research.get("candidate_promotion_gate_pass_count")!=0 or
+     research.get("native_full_head_IDs_independently_validated")!=2146304 or
+     research.get("real_teacher_logits_used") is not False or
+     research.get("gpu_used") is not False):
+  raise ValueError("Structural/native mapping evidence must not be promoted to KD")
+ aggregate_root=ROOT.parent/"precision_runtime_20261102"
+ aggregate_files={
+  "candidate_aggregate_sha256":aggregate_root/"active_teacher_ascii_v3/ACTIVE_TEACHER_ASCII16K_COMPARISON_V3.json",
+  "native_teacher_static_full_head_adapter_sha256":aggregate_root/"active_teacher_adapters_v1/ACTIVE_SOURCE_TO_STUDENT_BRIDGE_AGGREGATES_V1.json",
+ }
+ for key,path in aggregate_files.items():
+  if not path.is_file() or sha(path)!=research.get(key):
+   raise ValueError("Executed source report checksum drift: "+key)
+ runbook=ROOT/"ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md"
+ if (not runbook.is_file() or
+     "ASCII16K" not in runbook.read_text(encoding="utf8") or
+     "full-native-head" not in runbook.read_text(encoding="utf8")):
+  raise ValueError("Canonical human-readable tokenizer adapter runbook missing")
  hw=model["last_observed_hardware"]
  if hw["scope"]!="ONE_INSTANT_READ_ONLY_NOT_ADMISSION" or hw["can_be_used_for_future_admission"] is not False:
   raise ValueError("Historical hardware observation accidentally made an admission authorization")
