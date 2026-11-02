@@ -1,0 +1,59 @@
+{
+  "DeepSeek_GPU0_preserved": true,
+  "GPU2_used": false,
+  "GPU_UUID": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+  "admission_receipt_sha256": "a7a7127d986a0451efb8bd7e2f49ea44746220ab78331bfe5740cacbf4c81ad6",
+  "after_all_cleanup": {
+    "free_mib": 23040.0,
+    "total_mib": 24563.5
+  },
+  "baseline": {
+    "free_mib": 23040.0,
+    "total_mib": 24563.5
+  },
+  "chunks_16GiB_success": false,
+  "chunks_1GiB": [],
+  "chunks_during": null,
+  "elapsed_s": 1.422,
+  "model_loaded": false,
+  "policy_sha256": "ccdc3c8837a2414bb3498795bd47cb4a72b9c7429744a6e27abb4b06375c6105",
+  "runtime_dll_sha256": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc",
+  "schema": "tensor64-cuda12.9-native-GPU1-single-vs-chunk-allocation-v1",
+  "scope": "only CUDA12 cudaMalloc allocation shape, no conclusion on WDDM causality or GGUF correctness",
+  "single_trials": [
+    {
+      "GiB": 16,
+      "available_before_mib": 23040.0,
+      "code": 0,
+      "cudaFree_code": 0,
+      "elapsed_s": 0.047,
+      "error": "cudaSuccess",
+      "first_page_memset_code": 0,
+      "free_during_mib": 6656.0,
+      "kind": "single_cudaMalloc"
+    },
+    {
+      "GiB": 12,
+      "available_before_mib": 23040.0,
+      "code": 0,
+      "cudaFree_code": 0,
+      "elapsed_s": 0.031,
+      "error": "cudaSuccess",
+      "first_page_memset_code": 0,
+      "free_during_mib": 10752.0,
+      "kind": "single_cudaMalloc"
+    },
+    {
+      "GiB": 8,
+      "available_before_mib": 23040.0,
+      "code": 0,
+      "cudaFree_code": 0,
+      "elapsed_s": 0.015,
+      "error": "cudaSuccess",
+      "first_page_memset_code": 0,
+      "free_during_mib": 14848.0,
+      "kind": "single_cudaMalloc"
+    }
+  ],
+  "time_utc": "2026-11-02T00:33:20.476149+00:00"
+}

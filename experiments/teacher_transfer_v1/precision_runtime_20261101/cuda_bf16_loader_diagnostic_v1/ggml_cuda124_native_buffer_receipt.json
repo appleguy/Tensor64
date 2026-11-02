@@ -1,0 +1,44 @@
+{
+  "GPU0_DeepSeek_preserved": true,
+  "GPU1_UUID": "GPU-655783b2-ecf5-9409-0ab4-78cc648dbad9",
+  "GPU2_idle_independent": true,
+  "admission_sha256": "f8b912a0aaceaebb0ac349dc3a6561943231fdabd4622dceb1a5dca505f7bbfe",
+  "after_cleanup_free_mib": 23040.0,
+  "baseline_free_mib": 23040.0,
+  "direct_cuda_malloc16_if_failed": null,
+  "elapsed_seconds": 1.219,
+  "fidelity_scope": "No teacher model or scoring; only real native ggml exported buffer allocator",
+  "full_source_SHA256": {
+    "cudart64_12.dll": "d28e42265da7462162a54da6b7a99ea4fa2caf8139d862bb500db875d0b32dfc",
+    "ggml-base.dll": "b798bd891f85419bfe9669c22dd9260ffc82f32151320ad659c90b6c7060c81d",
+    "ggml-cuda.dll": "aa1a76dccd86928dcea2a7328360ff7ca4ba4df0538f2d8c9921b5344ae2b988",
+    "gpu_policy.json": "ccdc3c8837a2414bb3498795bd47cb4a72b9c7429744a6e27abb4b06375c6105",
+    "lfm25_base_vocab16k_heal_gpu1_policy_v3_cuda1343.py": "d357c48b3b9c536012bccb37344820a7c3430f217084bc039a84685ea7658354"
+  },
+  "ggml_allocations": [
+    {
+      "GiB": 16,
+      "free_after_attempt_mib": 6656.0,
+      "ggml_alloc_success": true,
+      "released_free_mib": 23040.0,
+      "seconds": 0.015
+    },
+    {
+      "GiB": 12,
+      "free_after_attempt_mib": 10752.0,
+      "ggml_alloc_success": true,
+      "released_free_mib": 23040.0,
+      "seconds": 0.015
+    },
+    {
+      "GiB": 8,
+      "free_after_attempt_mib": 14848.0,
+      "ggml_alloc_success": true,
+      "released_free_mib": 23040.0,
+      "seconds": 0.032
+    }
+  ],
+  "no_teacher_model_loaded": true,
+  "schema": "tensor64-v11-admitted-native-ggml-cuda12-vs-direct-buffer-allocation-v1",
+  "time_utc": "2026-11-02T00:41:48.208159+00:00"
+}
