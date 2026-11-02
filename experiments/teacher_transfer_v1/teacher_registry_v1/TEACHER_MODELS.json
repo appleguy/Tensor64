@@ -1,0 +1,223 @@
+{
+  "schema": "tensor64-teacher-model-registry-v1",
+  "as_of_date": "2026-11-02",
+  "canonical_issue": "SCO-396",
+  "canonical_issue_document_key": "tensor64-teacher-model-registry",
+  "decision_authority": "owner directions 2026-11-02; source-backed status",
+  "status_semantics": {
+    "active_research": "In current shortlist for fit, quality and adapter experiments; NOT permission to start model or claim resident fit",
+    "investigated_parked": "Keep receipts and source files, do not schedule inference/training until owner reactivates",
+    "retired": "Historical receipts only; no new investigation, model loading, lease or restart",
+    "reference_only": "Control or historical shortlist, not active model admission"
+  },
+  "hard_policy": {
+    "scope": "English text-only teacher comparison for Tensor64 Ultra16K",
+    "whole_model_on_single_gpu": true,
+    "forbid_cpu_layer_offload": true,
+    "forbid_multi_gpu_split": true,
+    "require_positive_measured_runtime_headroom": true,
+    "vram_fixed_reserve_GiB": null,
+    "require_lease_and_supervisor": true,
+    "require_full_native_EOS_and_PAD_checks": true,
+    "quantization_quality_check": true,
+    "source_roles_preserved": true,
+    "active_status_grants_inference_permission": false,
+    "current_paperclip_local_inference_policy": "Standing inference limited to GLM5.3 and DeepSeekV4.1; teacher work needs independently admitted task-scoped authorization before launch"
+  },
+  "last_observed_hardware": {
+    "observed_utc": "2026-11-02T18:29:11Z",
+    "scope": "ONE_INSTANT_READ_ONLY_NOT_ADMISSION",
+    "gpu0": {"device": "RTX 4090", "used_MiB": 22550, "util_pct": 99, "observed_model": "DeepSeek V4.1", "canonical_lease_disagrees_with_physical_occupancy": true},
+    "gpu1": {"device": "RTX 4090", "used_MiB": 50, "util_pct": 0, "canonical_lease": "free"},
+    "gpu2": {"device": "RTX 3090", "used_MiB": 0, "util_pct": 0, "canonical_lease": "free"},
+    "can_be_used_for_future_admission": false
+  },
+  "active": [
+    {
+      "id": "nemotron35_lightning",
+      "name": "NVIDIA Nemotron 3.5 Lightning 30B-A3B",
+      "source": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "focus": "general English, instruction, agents/coding",
+      "thinking_off": "official_enable_thinking_false",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "Q8_0 staged 35004643392 bytes too large; historical IQ4_NL 18922489824 bytes candidate but prior Q8-quality minimum unresolved",
+      "quant_candidate": "IQ4_NL (quality gate unresolved)",
+      "weight_bytes": 18922489824,
+      "staged": true,
+      "tokenizer_alignment_legacy_percent": 91.7845,
+      "tokenizer_alignment_web_percent": 91.1332,
+      "tokenizer_alignment_wikipedia_percent": 88.9557,
+      "evidence_level": "source_tokenizer_only; no fully resident accepted task",
+      "next": "Only test a sufficiently validated single-GPU quant with all layers on GPU, never CPU experts",
+      "official_url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+    },
+    {
+      "id": "groot19",
+      "name": "Groot-19B-A3B-261023",
+      "source": "GrootTeam/Groot-19B-A3B-261023",
+      "focus": "agentic/reasoning optimized, English text to be separately assessed",
+      "thinking_off": "official_enable_thinking_false",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "staged Q8_0 20218578912 bytes; prior load included CPU expert offload (invalid under new gate); official Q4_K_M ~11.7GB is smaller unstaged option",
+      "quant_candidate": "Q4_K_M or FP8 for fully resident validation",
+      "weight_bytes": 20218578912,
+      "staged": true,
+      "tokenizer_alignment_legacy_percent": 90.1695,
+      "tokenizer_alignment_web_percent": 89.3145,
+      "tokenizer_alignment_wikipedia_percent": 87.4877,
+      "evidence_level": "tokenizer + historical mixed-residency load, no zero-offload accepted quality",
+      "next": "Find and validate zero-offload quant/short text-only test; prevent reasoning-trace dominance",
+      "official_url": "https://huggingface.co/GrootTeam/Groot-19B-A3B-261023"
+    },
+    {
+      "id": "qwen36_35b_a3b",
+      "name": "Qwen3.6-35B-A3B",
+      "source": "Qwen/Qwen3.6-35B-A3B",
+      "focus": "agentic/multimodal-capable; compare text-only no-thinking, no vision projector",
+      "thinking_off": "official_enable_thinking_false",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "third-party Q4_K_M ~20-22GB, may leave little runtime/KV; no WRX staged model checked",
+      "quant_candidate": "single Q4_K_M or smaller qualified 4bit",
+      "weight_bytes": null,
+      "staged": false,
+      "tokenizer_alignment_legacy_percent": 90.1695,
+      "tokenizer_alignment_web_percent": 89.3145,
+      "tokenizer_alignment_wikipedia_percent": 87.4877,
+      "evidence_level": "original tokenizer geometry only; no qualified resident runtime or teacher quality",
+      "next": "Pin original Q4 source and test full-resident no-offload 4090 at practical context, text-only",
+      "official_url": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B"
+    },
+    {
+      "id": "ling3_tiny",
+      "name": "Ling-3.0-tiny",
+      "source": "inclusionAI/Ling-3.0-tiny",
+      "focus": "English text, hybrid reasoning/agentic; lightweight",
+      "thinking_off": "official_enable_thinking_false",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "official BF16 ~16-18GB, FP8 ~11GB, INT4 ~8GB; weights not staged on WRX",
+      "quant_candidate": "official FP8 (or BF16 subject to full residency)",
+      "weight_bytes": null,
+      "staged": false,
+      "tokenizer_alignment_legacy_percent": 89.7096,
+      "tokenizer_alignment_web_percent": 89.0002,
+      "tokenizer_alignment_wikipedia_percent": 87.3956,
+      "evidence_level": "source tokenizer only; native runtime + actual no-thinking/quality untested",
+      "next": "Prioritize official FP8 fully resident run; compare English teacher answer and normalized logits per GPU-hour",
+      "official_url": "https://huggingface.co/inclusionAI/Ling-3.0-tiny"
+    }
+  ],
+  "conditional_history": [
+    {
+      "id": "older_lfm2_24b",
+      "name": "LFM2-24B-A2B (older, non-reasoning)",
+      "source": "LiquidAI/LFM2-24B-A2B",
+      "status": "investigated_parked",
+      "thinking_off": "native_nonreasoning",
+      "focus": "potential replacement for failed LFM2.5 thinking criterion",
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "official GGUF Q4_K_M staged SHA eb4d2d4d...; 14415473952 bytes; full embedded token/merge parity passed",
+      "weight_bytes": 14415473952,
+      "staged": true,
+      "tokenizer_alignment_legacy_percent": 90.8715,
+      "tokenizer_alignment_web_percent": 89.9502,
+      "tokenizer_alignment_wikipedia_percent": 87.0112,
+      "evidence_level": "pinned weights, exact tokenizer, static bridge and synthetic mass tests; NO real inference",
+      "reason": "not one of two requested LFM2.5 sizes; eligible only upon explicit addition to active shortlist",
+      "official_url": "https://huggingface.co/LiquidAI/LFM2-24B-A2B"
+    },
+    {
+      "id": "lfm25_8b",
+      "name": "LFM2.5-8B-A1B post-trained",
+      "source": "LiquidAI/LFM2.5-8B-A1B",
+      "status": "investigated_parked",
+      "thinking_off": "NO_NATIVE_REASONING_OFF",
+      "fit": "previous full-head numerical testing but removed on thinking-mode rule",
+      "evidence_level": "most full-head experience, now historical",
+      "reason": "Official Liquid AI describes it as reasoning-only; third-party no-think template is a behavioral workaround, not native support",
+      "official_url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B"
+    },
+    {
+      "id": "lfm25_24b",
+      "name": "LFM2.5-24B-A2B post-trained",
+      "source": "LiquidAI/LFM2.5-24B-A2B",
+      "status": "investigated_parked",
+      "thinking_off": "NO_NATIVE_REASONING_OFF",
+      "fit": "not admitted",
+      "evidence_level": "tokenizer identical to 8B post, original model no inference run",
+      "reason": "Official Liquid AI says always thinks and disabling via forced closing think tag is not recommended",
+      "official_url": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B"
+    },
+    {
+      "id": "lfm25_24b_base",
+      "name": "LFM2.5-24B-A2B-Base",
+      "source": "LiquidAI/LFM2.5-24B-A2B-Base",
+      "status": "reference_only",
+      "thinking_off": "BASE_NOT_CHAT_MODE",
+      "reason": "Base is pretraining/fine-tuning control, not an out-of-box direct-answer teacher",
+      "evidence_level": "tokenizer geometry, 4096 synthetic Base-vs-Post checks",
+      "official_url": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-Base"
+    },
+    {
+      "id": "qwen38_27b",
+      "name": "Qwen3.8-27B",
+      "source": "Qwen/Qwen3.8-27B",
+      "status": "retired",
+      "thinking_off": "official_no_thinking",
+      "reason": "Owner rejected as too slow; historical 4090 Q4 generation and failed 16-row full-logit experiment preserved; do not reactivate, reload, resume or benchmark",
+      "evidence_level": "historical 4 sample answers, 11/16 full-head rows before connection reset",
+      "official_url": "https://huggingface.co/Qwen/Qwen3.8-27B"
+    },
+    {
+      "id": "qwen38_flash_next",
+      "name": "Qwen3.8-Flash-Next",
+      "source": "Qwen3.8-Flash-Next",
+      "status": "reference_only",
+      "reason": "Previously asked for comparison; too large for one 24GiB GPU, so excluded from active no-offload models"
+    },
+    {
+      "id": "qwen35_35b_base",
+      "name": "Qwen3.5-35B-A3B-Base",
+      "source": "Qwen3.5-35B-A3B-Base",
+      "status": "reference_only",
+      "reason": "Earlier base-language-model scorer comparison; separate from current post-trained no-thinking teacher shortlist"
+    },
+    {
+      "id": "gemma4_26b",
+      "name": "Gemma 4 26B-A4B",
+      "source": "Gemma 4 26B-A4B",
+      "status": "reference_only",
+      "reason": "Earlier benchmark/survey control; no owner-directed active qualification"
+    },
+    {
+      "id": "olmo_hybrid7b",
+      "name": "OLMo-Hybrid-7B",
+      "source": "OLMo-Hybrid-7B",
+      "status": "reference_only",
+      "reason": "Earlier shortlist and open-weight teacher survey; no new task-scoped model run"
+    },
+    {
+      "id": "granite41",
+      "name": "Granite 4.1 8B",
+      "source": "Granite 4.1 8B",
+      "status": "reference_only",
+      "reason": "Earlier survey and benchmark comparison; not part of current shortlist"
+    },
+    {
+      "id": "dory1_4b",
+      "name": "Dory1.0-4B",
+      "source": "Dory1.0-4B",
+      "status": "reference_only",
+      "reason": "Earlier small-model behavioral comparison; not currently active"
+    }
+  ],
+  "archived_evidence": {
+    "tokenizer_713": "Tensor64: experiments/teacher_transfer_v1/precision_runtime_20261101/TOKENIZER_DISTILLATION_HANDOFF_20261101.md",
+    "tokenizer_4879": "Tensor64: experiments/teacher_transfer_v1/precision_runtime_20261101/lfm24_tokenizer_family_v1/ALL_TEACHER_DIAGNOSTIC_GEOMETRY_V1.json SHA648ff86c9e2aba8235b328a408b9325bdf9325daccb3168d0a961f20bf704a30",
+    "lfm_q8_native": "SCO-301/SCO-414 historical BF16/Q8 source logits, C1 scoring-only",
+    "new_lfm2_65k_map": "Tensor64: experiments/teacher_transfer_v1/precision_runtime_20261101/lfm24_tokenizer_family_v1/OLDER_LFM2_FIRSTHOP_AGGREGATE_V1.json",
+    "gguf_parity": "Tensor64: experiments/teacher_transfer_v1/precision_runtime_20261101/lfm24_tokenizer_family_v1/GGUF_TOKENIZER_ID_PARITY_V1.json",
+    "qwen38_failure": "SCO-396 document tensor64-qwen38-partial-recovery-20261102 (historical only)",
+    "student_quality": "J4 CE/KD original 2 seed failed preregistered gate; one 0/160 quality assessment, not teacher ranking",
+    "rights": "27K ASCII research sources labelled private_research_only_release_unreviewed; not student-training-authorized"
+  }
+}
