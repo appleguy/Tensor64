@@ -1,0 +1,153 @@
+{
+  "GPU_used": false,
+  "case_count": 13,
+  "cases": {
+    "EOS7_mass": {
+      "UltraEOS0_mass": 1.0,
+      "explicit_residual_mass": 2.133912699862289e-21,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "native_PAD0_masked": {
+      "UltraEOS0_mass": 1.0,
+      "explicit_residual_mass": 2.1326131184372814e-21,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "native_PAD0_residual": {
+      "UltraEOS0_mass": 1.2995814250075031e-24,
+      "explicit_residual_mass": 1.0,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "orphan_residual": {
+      "UltraEOS0_mass": 1.2995814250075031e-24,
+      "explicit_residual_mass": 1.0,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261102_T0.5": {
+      "UltraEOS0_mass": 6.54002083584524e-10,
+      "explicit_residual_mass": 0.001908434925700994,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261102_T1.0": {
+      "UltraEOS0_mass": 1.7614522136546643e-06,
+      "explicit_residual_mass": 0.01759954823849866,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999998,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261102_T2.0": {
+      "UltraEOS0_mass": 1.5083954130683288e-05,
+      "explicit_residual_mass": 0.024755190849449073,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999999,
+      "source_sum": 0.9999999999999999,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261103_T0.5": {
+      "UltraEOS0_mass": 1.8133635648953155e-15,
+      "explicit_residual_mass": 1.8372879544031133e-05,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0,
+      "source_sum": 0.9999999999999998,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261103_T1.0": {
+      "UltraEOS0_mass": 9.246320691698085e-09,
+      "explicit_residual_mass": 0.007081150646824876,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 1.0000000000000004,
+      "source_sum": 0.9999999999999999,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261103_T2.0": {
+      "UltraEOS0_mass": 1.3611254184768794e-06,
+      "explicit_residual_mass": 0.022429444064360454,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999998,
+      "source_sum": 0.9999999999999999,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261104_T0.5": {
+      "UltraEOS0_mass": 8.986406091115473e-15,
+      "explicit_residual_mass": 0.00013019289193406058,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999998,
+      "source_sum": 1.0,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261104_T1.0": {
+      "UltraEOS0_mass": 2.754960271295673e-08,
+      "explicit_residual_mass": 0.013830522933134292,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999999,
+      "source_sum": 0.9999999999999999,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    },
+    "random_20261104_T2.0": {
+      "UltraEOS0_mass": 2.393661992491222e-06,
+      "explicit_residual_mass": 0.02513742414497253,
+      "full_classes": 65536,
+      "max_independent_abs_error": 0.0,
+      "output_sum": 0.9999999999999998,
+      "source_sum": 0.9999999999999999,
+      "student_PAD1_mass": 0.0,
+      "target_classes_including_residual": 16385
+    }
+  },
+  "frozen_plan_sha256": "38f3d9df68ddd067a09f034371d125e11a7c0213d6ff6e086acd6b93e3bac244",
+  "full_source_softmax_before_any_topK": true,
+  "limitations": [
+    "Synthetic logits not a model accuracy, speed, quantization or quality test",
+    "Full 16K first-hop categories overlap canonical multi-token completion events",
+    "Source rights and actual C1/KD training roles unchanged"
+  ],
+  "model_weights_used": false,
+  "numeric_precision": "float64",
+  "schema": "tensor64-older-lfm2-24B-synthetic-65536-projector-v1",
+  "source_map_sha256": "ebcf4772daf340c6f1715fdd2fa6804625d4ab4a913b233c68ab474fe12a2ec4",
+  "source_native_EOS_id": 7,
+  "source_native_PAD_id": 0,
+  "student_PAD_id": 1,
+  "student_residual_id": 16384,
+  "student_training_authorized": false,
+  "teacher_logits_used": false
+}
