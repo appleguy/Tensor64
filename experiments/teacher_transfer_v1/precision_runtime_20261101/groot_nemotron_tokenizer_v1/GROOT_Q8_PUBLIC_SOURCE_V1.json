@@ -1,0 +1,38 @@
+{
+  "downloaded_weight_files": false,
+  "no_gpu_used": true,
+  "observed_utc": "2026-11-02T01:55:03.858254+00:00",
+  "schema": "t64-Groot-19B-A3B-261023-Q8-publisher-repo-pin-v1",
+  "single_GPU_per_model": true,
+  "sources": {
+    "bartowski/GrootTeam_Groot-19B-A3B-261023-GGUF": {
+      "files": [
+        {
+          "SHA256": "7e414a5e4dbb5aa3074a69b36104b2c8cdc188432527956a6ed9c916906a1882",
+          "bytes": 20230129536,
+          "path": "GrootTeam_Groot-19B-A3B-261023-Q8_0.gguf"
+        }
+      ],
+      "revision": "0025df0d03fb385344394f4e5afd73ce47da0680"
+    },
+    "mradermacher/Groot-19B-A3B-261023-GGUF": {
+      "files": [
+        {
+          "SHA256": "3dea699d479f2978feb7a27d90e6fe088541f4062efbab9258011cfd8bf7d0bb",
+          "bytes": 20218578912,
+          "path": "Groot-19B-A3B-261023.Q8_0.gguf"
+        },
+        {
+          "SHA256": "5f9798091430aac837e9271a6c9dcb0094164dda288b9265c9a63a272c4100e4",
+          "bytes": 614194368,
+          "path": "Groot-19B-A3B-261023.mmproj-Q8_0.gguf"
+        }
+      ],
+      "revision": "70d752c62f5cbb608f9b4fa895fa0c9d351af8f2"
+    },
+    "mradermacher/Groot-19B-A3B-261023-i1-GGUF": {
+      "files": [],
+      "revision": "fefeb706b18e7f44ad91797d92e1dcf618258ef8"
+    }
+  }
+}

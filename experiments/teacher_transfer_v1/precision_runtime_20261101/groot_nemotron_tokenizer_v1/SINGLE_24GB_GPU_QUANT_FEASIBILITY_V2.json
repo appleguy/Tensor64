@@ -1,0 +1,333 @@
+{
+  "GPU_initialized": false,
+  "gpu1_free_MiB_before_model": 24078,
+  "gpu2_free_MiB_before_model": 24326,
+  "models": {
+    "Groot": {
+      "quant_files": [
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 7228356576,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q2_K.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 17.024,
+          "optimistic_remaining_4090_gib": 16.782,
+          "size_gb": 7.228,
+          "size_gib": 6.732
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 8410427360,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q3_K_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 15.923,
+          "optimistic_remaining_4090_gib": 15.681,
+          "size_gb": 8.41,
+          "size_gib": 7.833
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 9265639392,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q3_K_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 15.127,
+          "optimistic_remaining_4090_gib": 14.884,
+          "size_gb": 9.266,
+          "size_gib": 8.629
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 9996759008,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q3_K_L.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 14.446,
+          "optimistic_remaining_4090_gib": 14.203,
+          "size_gb": 9.997,
+          "size_gib": 9.31
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 10471917536,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.IQ4_XS.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 14.003,
+          "optimistic_remaining_4090_gib": 13.761,
+          "size_gb": 10.472,
+          "size_gib": 9.753
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 10953795552,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q4_K_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 13.554,
+          "optimistic_remaining_4090_gib": 13.312,
+          "size_gb": 10.954,
+          "size_gib": 10.202
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 11657619424,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q4_K_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 12.899,
+          "optimistic_remaining_4090_gib": 12.657,
+          "size_gb": 11.658,
+          "size_gib": 10.857
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 13170976736,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q5_K_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 11.489,
+          "optimistic_remaining_4090_gib": 11.247,
+          "size_gb": 13.171,
+          "size_gib": 12.266
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 13580412896,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q5_K_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 11.108,
+          "optimistic_remaining_4090_gib": 10.866,
+          "size_gb": 13.58,
+          "size_gib": 12.648
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": true,
+          "bytes": 15623380960,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q6_K.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 9.205,
+          "optimistic_remaining_4090_gib": 8.963,
+          "size_gb": 15.623,
+          "size_gib": 14.55
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 20218578912,
+          "measured_runtime_reserve_pass": false,
+          "name": "Groot-19B-A3B-261023.Q8_0.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 4.926,
+          "optimistic_remaining_4090_gib": 4.684,
+          "size_gb": 20.219,
+          "size_gib": 18.83
+        }
+      ],
+      "repo": "mradermacher/Groot-19B-A3B-261023-GGUF",
+      "revision": "70d752c62f5cbb608f9b4fa895fa0c9d351af8f2"
+    },
+    "Nemotron": {
+      "quant_files": [
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 19429059648,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ1_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 5.661,
+          "optimistic_remaining_4090_gib": 5.419,
+          "size_gb": 19.429,
+          "size_gib": 18.095
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 19429059648,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ2_XXS.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 5.661,
+          "optimistic_remaining_4090_gib": 5.419,
+          "size_gb": 19.429,
+          "size_gib": 18.095
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 19432070208,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ2_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 5.658,
+          "optimistic_remaining_4090_gib": 5.416,
+          "size_gb": 19.432,
+          "size_gib": 18.098
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 19758307392,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ3_XXS.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 5.355,
+          "optimistic_remaining_4090_gib": 5.112,
+          "size_gb": 19.758,
+          "size_gib": 18.401
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 21155207232,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ3_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 4.054,
+          "optimistic_remaining_4090_gib": 3.811,
+          "size_gb": 21.155,
+          "size_gib": 19.702
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 21235202112,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ4_NL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 3.979,
+          "optimistic_remaining_4090_gib": 3.737,
+          "size_gb": 21.235,
+          "size_gib": 19.777
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 21235202112,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q3_K_XL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 3.979,
+          "optimistic_remaining_4090_gib": 3.737,
+          "size_gb": 21.235,
+          "size_gib": 19.777
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 23210817600,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MXFP4_MOE.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 2.139,
+          "optimistic_remaining_4090_gib": 1.897,
+          "size_gb": 23.211,
+          "size_gib": 21.617
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 24468027456,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 0.968,
+          "optimistic_remaining_4090_gib": 0.726,
+          "size_gb": 24.468,
+          "size_gib": 22.788
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 25266255936,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 0.225,
+          "optimistic_remaining_4090_gib": -0.017,
+          "size_gb": 25.266,
+          "size_gib": 23.531
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 25505724480,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_XL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": 0.002,
+          "optimistic_remaining_4090_gib": -0.24,
+          "size_gb": 25.506,
+          "size_gib": 23.754
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 26224130112,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_S.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -0.667,
+          "optimistic_remaining_4090_gib": -0.909,
+          "size_gb": 26.224,
+          "size_gib": 24.423
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 30215272512,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_M.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -4.384,
+          "optimistic_remaining_4090_gib": -4.626,
+          "size_gb": 30.215,
+          "size_gib": 28.14
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 30414829632,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_XL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -4.57,
+          "optimistic_remaining_4090_gib": -4.812,
+          "size_gb": 30.415,
+          "size_gib": 28.326
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 35004643392,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -8.845,
+          "optimistic_remaining_4090_gib": -9.087,
+          "size_gb": 35.005,
+          "size_gib": 32.601
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 35004643392,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q6_K_XL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -8.845,
+          "optimistic_remaining_4090_gib": -9.087,
+          "size_gb": 35.005,
+          "size_gib": 32.601
+        },
+        {
+          "6GiB_weight_only_reserve_eligible": false,
+          "bytes": 38615380032,
+          "measured_runtime_reserve_pass": false,
+          "name": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q8_K_XL.gguf",
+          "one_gpu_no_split": true,
+          "optimistic_remaining_3090_gib": -12.208,
+          "optimistic_remaining_4090_gib": -12.45,
+          "size_gb": 38.615,
+          "size_gib": 35.963
+        }
+      ],
+      "repo": "unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+      "revision": "f2d3fe3694501008786e81e5f20360cbf715496a"
+    }
+  },
+  "no_model_downloads": true,
+  "no_paid_provider": true,
+  "note": "weight-only ceiling is optimistic, excludes cache, allocator, workspace and process buffers",
+  "required_minimum_free_after_all_runtime_MiB": 6144,
+  "schema": "t64-GrootNemotron-24GB-singleGPU-quant-feasibility-v2",
+  "weight_only_max_GiB": 17.513671875
+}

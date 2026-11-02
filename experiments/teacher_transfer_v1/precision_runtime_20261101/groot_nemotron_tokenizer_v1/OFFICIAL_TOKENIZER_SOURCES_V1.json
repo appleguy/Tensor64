@@ -1,0 +1,68 @@
+{
+  "GPU_initialized": false,
+  "no_paid_provider": true,
+  "observed_utc": "2026-11-02T01:57:37.600857+00:00",
+  "roots": {
+    "Groot_BF16": {
+      "dir": "F:\\Tensor64-TeacherEval\\GROOT_NEMOTRON_COMPARE_20261101\\TOKENIZERS_AND_TEMPLATES_V1\\Groot_BF16",
+      "files": [
+        {
+          "bytes": 3295,
+          "name": "config.json",
+          "sha256": "04bf38276d74457118ddefd92514ca80ab08fdf0be3ee6177343a71621d39a30"
+        },
+        {
+          "bytes": 12807982,
+          "name": "tokenizer.json",
+          "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+        },
+        {
+          "bytes": 16718,
+          "name": "tokenizer_config.json",
+          "sha256": "5186f0defcd7f232382c7f0aebcd2252d073bb921ab240e407b7ae8745d2b29b"
+        },
+        {
+          "bytes": 202,
+          "name": "generation_config.json",
+          "sha256": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"
+        }
+      ],
+      "repo": "GrootTeam/Groot-19B-A3B-261023",
+      "revision": "d089dadfe280289b2f3cd2ae9ef9796c2495529a"
+    },
+    "Nemotron_3_5_BF16": {
+      "dir": "F:\\Tensor64-TeacherEval\\GROOT_NEMOTRON_COMPARE_20261101\\TOKENIZERS_AND_TEMPLATES_V1\\Nemotron_3_5_BF16",
+      "files": [
+        {
+          "bytes": 2352,
+          "name": "config.json",
+          "sha256": "a3827a0f5e311547b40943dc081e3ff2f8a277466e8c1a3df2291e8db8a7617c"
+        },
+        {
+          "bytes": 17077484,
+          "name": "tokenizer.json",
+          "sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+        },
+        {
+          "bytes": 177209,
+          "name": "tokenizer_config.json",
+          "sha256": "10f93eabcb9b1602fbb991d6308e787ce1df28ee9cd7a1c6d1e8c3f338b957bc"
+        },
+        {
+          "bytes": 210,
+          "name": "generation_config.json",
+          "sha256": "0ed94823ae737b507aef6af01e837041b7aa2fb0306793a310cd201d89a31ff4"
+        },
+        {
+          "bytes": 563,
+          "name": "special_tokens_map.json",
+          "sha256": "e9435fefd6d838fd9fcbbc44b97a8e3ff322be7f6dfb7e4fd2468586574bb52b"
+        }
+      ],
+      "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9"
+    }
+  },
+  "schema": "t64-GrootNemotron-official-tokenizers-pinned-v1",
+  "weights_downloaded": false
+}

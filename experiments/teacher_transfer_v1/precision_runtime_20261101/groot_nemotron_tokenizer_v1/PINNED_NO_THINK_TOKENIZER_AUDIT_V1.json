@@ -1,0 +1,96 @@
+{
+  "GPU_inference": false,
+  "Ultra_student_tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+  "candidate_experiments": {
+    "Groot_BF16": {
+      "checkpoint_repo": "GrootTeam/Groot-19B-A3B-261023",
+      "eos_id": 248046,
+      "eos_token": "<|im_end|>",
+      "mode_templates": {
+        "no_thinking": {
+          "formatted_chars": 210,
+          "formatted_sha256": "97a0bcd95a41720180379a5d7825bb69e15178f550b69b2daacda2dd1cb81c8d",
+          "has_assistant_header": true,
+          "has_im_end": true,
+          "has_think_close": true,
+          "has_think_open": true,
+          "last_140_visible": "n reasoning.<|im_end|>\n<|im_start|>user\nExplain why the Moon has phases in one sentence.<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+          "token_count": 39
+        },
+        "thinking": {
+          "formatted_chars": 199,
+          "formatted_sha256": "192f026f8da5e38dc9462f1fcf1d8682e397eb3b936a0d0f6534cbed91cea187",
+          "has_assistant_header": true,
+          "has_im_end": true,
+          "has_think_close": false,
+          "has_think_open": true,
+          "last_140_visible": "clude hidden reasoning.<|im_end|>\n<|im_start|>user\nExplain why the Moon has phases in one sentence.<|im_end|>\n<|im_start|>assistant\n<think>\n",
+          "token_count": 37
+        }
+      },
+      "modes_template_differ": true,
+      "no_actual_model_logits": true,
+      "no_sample_outputs_generated": true,
+      "pad_id": 248044,
+      "pad_token": "<|endoftext|>",
+      "public_12_texts": {
+        "fully_counted_char_offsets": true,
+        "samples": 12,
+        "student_endpoint_share_at_teacher_boundary": 0.8617886178861789,
+        "student_tokens": 123,
+        "teacher_tokens": 106
+      },
+      "revision": "d089dadfe280289b2f3cd2ae9ef9796c2495529a",
+      "tokenizer_file_bytes": 12807982,
+      "tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "vocab_size": 248044
+    },
+    "Nemotron_3_5_BF16": {
+      "checkpoint_repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "eos_id": 11,
+      "eos_token": "<|im_end|>",
+      "mode_templates": {
+        "no_thinking": {
+          "formatted_chars": 206,
+          "formatted_sha256": "6f63dc45f0053fc4f0ce13de35711a3f01fd7ba31444d742a278e47e583e8bf7",
+          "has_assistant_header": true,
+          "has_im_end": true,
+          "has_think_close": true,
+          "has_think_open": true,
+          "last_140_visible": "idden reasoning.<|im_end|>\n<|im_start|>user\nExplain why the Moon has phases in one sentence.<|im_end|>\n<|im_start|>assistant\n<think></think>",
+          "token_count": 38
+        },
+        "thinking": {
+          "formatted_chars": 199,
+          "formatted_sha256": "192f026f8da5e38dc9462f1fcf1d8682e397eb3b936a0d0f6534cbed91cea187",
+          "has_assistant_header": true,
+          "has_im_end": true,
+          "has_think_close": false,
+          "has_think_open": true,
+          "last_140_visible": "clude hidden reasoning.<|im_end|>\n<|im_start|>user\nExplain why the Moon has phases in one sentence.<|im_end|>\n<|im_start|>assistant\n<think>\n",
+          "token_count": 38
+        }
+      },
+      "modes_template_differ": true,
+      "no_actual_model_logits": true,
+      "no_sample_outputs_generated": true,
+      "pad_id": 11,
+      "pad_token": "<|im_end|>",
+      "public_12_texts": {
+        "fully_counted_char_offsets": true,
+        "samples": 12,
+        "student_endpoint_share_at_teacher_boundary": 0.8780487804878049,
+        "student_tokens": 123,
+        "teacher_tokens": 108
+      },
+      "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+      "tokenizer_file_bytes": 17077484,
+      "tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "vocab_size": 131072
+    }
+  },
+  "no_private_data_emitted": true,
+  "schema": "t64-GrootNemotron-two-tokenizers-chat-switch-v1",
+  "source_class": "new 12 synthetic public prompts, no C1/selection/lockbox",
+  "teacher_soft_targets_generated": false
+}

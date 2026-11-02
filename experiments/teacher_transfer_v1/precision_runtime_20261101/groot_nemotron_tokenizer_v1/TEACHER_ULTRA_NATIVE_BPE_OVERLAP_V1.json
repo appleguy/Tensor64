@@ -1,0 +1,47 @@
+{
+  "GPU_used": false,
+  "model_weights_accessed": false,
+  "schema": "t64-GrootNemotron-original-Ultra16k-BPE-topology-v1",
+  "source_class": "official original model tokenizer files only",
+  "student_training_authorized": false,
+  "teacher": {
+    "Groot": {
+      "Ultra_merge_count": 23609,
+      "Ultra_merges_in_teacher_share": 0.49714092083527467,
+      "Ultra_merges_occur_anywhere_in_teacher": 11737,
+      "Ultra_merges_strict_prefix_of_teacher": false,
+      "Ultra_ordinary_vocab_entries": 16384,
+      "can_reuse_existing_trained_Ultra_vocab_without_retraining": true,
+      "decoder_identical": false,
+      "direct_token_id_compatibility": false,
+      "matching_ordinary_piece_strings": 16174,
+      "normalizer_identical": false,
+      "ordinary_piece_string_overlap_fraction_of_Ultra": 0.9871826171875,
+      "pretokenizer_byte_encoding_identical": false,
+      "strict_common_merge_prefix_count": 1,
+      "teacher_merge_count": 247587,
+      "teacher_ordinary_vocab_entries": 248044,
+      "teacher_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "teacher_specific_16K_changes_Student_checkpoint": true
+    },
+    "Nemotron": {
+      "Ultra_merge_count": 23609,
+      "Ultra_merges_in_teacher_share": 1.0,
+      "Ultra_merges_occur_anywhere_in_teacher": 23609,
+      "Ultra_merges_strict_prefix_of_teacher": false,
+      "Ultra_ordinary_vocab_entries": 16384,
+      "can_reuse_existing_trained_Ultra_vocab_without_retraining": true,
+      "decoder_identical": true,
+      "direct_token_id_compatibility": false,
+      "matching_ordinary_piece_strings": 16382,
+      "normalizer_identical": true,
+      "ordinary_piece_string_overlap_fraction_of_Ultra": 0.9998779296875,
+      "pretokenizer_byte_encoding_identical": true,
+      "strict_common_merge_prefix_count": 28,
+      "teacher_merge_count": 269443,
+      "teacher_ordinary_vocab_entries": 131072,
+      "teacher_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "teacher_specific_16K_changes_Student_checkpoint": true
+    }
+  }
+}

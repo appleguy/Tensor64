@@ -1,0 +1,507 @@
+{
+  "GPU_lease_touched": false,
+  "GPUs_are_independent": true,
+  "downloaded_weight_files": false,
+  "existing_GPU1_KD_preserved": true,
+  "models": {
+    "Groot_BF16": {
+      "gated": false,
+      "last_modified": "2026-10-23 09:44:16+00:00",
+      "model_info_date": "2026-10-23 08:47:29+00:00",
+      "nonweights": [
+        {
+          "bytes": 3295,
+          "path": "config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 202,
+          "path": "generation_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 390,
+          "path": "preprocessor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 1191,
+          "path": "processor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 12807982,
+          "path": "tokenizer.json",
+          "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+        },
+        {
+          "bytes": 16718,
+          "path": "tokenizer_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 385,
+          "path": "video_preprocessor_config.json",
+          "sha256": null
+        }
+      ],
+      "pipeline_tag": "image-text-to-text",
+      "private": false,
+      "repo": "GrootTeam/Groot-19B-A3B-261023",
+      "revision": "d089dadfe280289b2f3cd2ae9ef9796c2495529a",
+      "tags": [
+        "transformers",
+        "license:apache-2.0"
+      ],
+      "weight_bytes_total": 38864720752,
+      "weights": [
+        {
+          "bytes": 8054400568,
+          "path": "model-00001-of-00006.safetensors",
+          "sha256": "473ef30a3e40032e16a0199bcddd7b75b08c29c5c8a3343b8ba20f113ed21b11"
+        },
+        {
+          "bytes": 8488570592,
+          "path": "model-00002-of-00006.safetensors",
+          "sha256": "a67e2a81ed5ca965b790329466e0bcd7d6b9bdcd36244ff1f52495a7e1f89328"
+        },
+        {
+          "bytes": 8158778512,
+          "path": "model-00003-of-00006.safetensors",
+          "sha256": "ca474f85318903ee67dd369479b162dca63f46cc024664a5763aba610f7d65f5"
+        },
+        {
+          "bytes": 8488570632,
+          "path": "model-00004-of-00006.safetensors",
+          "sha256": "32f2468ee2f9aa7d7336462bdc074a0374b233e02bec0cd32c07903cdd249779"
+        },
+        {
+          "bytes": 4790947448,
+          "path": "model-00005-of-00006.safetensors",
+          "sha256": "bda636b0118e73a6cc18cd314dd4a1ac5498e2613919be09b0be77f515fd3980"
+        },
+        {
+          "bytes": 883453000,
+          "path": "model-00006-of-00006.safetensors",
+          "sha256": "a8da3ffd4e5c876fd347929a4d58801d42e33a291ac6cffa0fc8877ac596b2e5"
+        }
+      ]
+    },
+    "Groot_FP8": {
+      "gated": false,
+      "last_modified": "2026-10-23 09:44:31+00:00",
+      "model_info_date": "2026-10-23 08:47:29+00:00",
+      "nonweights": [
+        {
+          "bytes": 35982,
+          "path": "config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 202,
+          "path": "generation_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 390,
+          "path": "preprocessor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 1191,
+          "path": "processor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 12807982,
+          "path": "tokenizer.json",
+          "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+        },
+        {
+          "bytes": 16718,
+          "path": "tokenizer_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 385,
+          "path": "video_preprocessor_config.json",
+          "sha256": null
+        }
+      ],
+      "pipeline_tag": "image-text-to-text",
+      "private": false,
+      "repo": "GrootTeam/Groot-19B-A3B-261023-FP8",
+      "revision": "49137722c4316ca01e80cdd3fc3a4a94a72e6a2c",
+      "tags": [
+        "transformers",
+        "license:apache-2.0"
+      ],
+      "weight_bytes_total": 20927066512,
+      "weights": [
+        {
+          "bytes": 3999641200,
+          "path": "model-00001-of-00006.safetensors",
+          "sha256": "102d23085c305bd1cc69f502e3e1c00e9c00f74679fac4573f18ef463320e563"
+        },
+        {
+          "bytes": 4000550192,
+          "path": "model-00002-of-00006.safetensors",
+          "sha256": "b6d2e3d658877eb285dc2a87f7f1c4e8055a86122d968db5747b5a92a6da6361"
+        },
+        {
+          "bytes": 4000554056,
+          "path": "model-00003-of-00006.safetensors",
+          "sha256": "eb4f92bd529d62b232d938ed524e17454b74dd05df1b201e2e21e8596d612a97"
+        },
+        {
+          "bytes": 4000036504,
+          "path": "model-00004-of-00006.safetensors",
+          "sha256": "90e41230ac0f8d62615c30730e64cf1795af338942b0509f3c34f7e1e318661f"
+        },
+        {
+          "bytes": 3458626832,
+          "path": "model-00005-of-00006.safetensors",
+          "sha256": "e7f77a20aef3606586f7a9220b0dbb4cc7111f284d44d41b50e5f1171fbc3b9e"
+        },
+        {
+          "bytes": 1017118848,
+          "path": "model-00006-of-00006.safetensors",
+          "sha256": "6a3796c72ff69582067755224b7cc23829db1f5adbb27d50352a8d2134bd9707"
+        },
+        {
+          "bytes": 450538880,
+          "path": "mtp.safetensors",
+          "sha256": "9e4ecf0495e71f23609bdd7404b9e90910e451b33b8f7501538d4417ba78bae0"
+        }
+      ]
+    },
+    "Groot_GGUF": {
+      "gated": false,
+      "last_modified": "2026-10-23 09:45:17+00:00",
+      "model_info_date": "2026-10-23 08:52:49+00:00",
+      "nonweights": [],
+      "pipeline_tag": "image-text-to-text",
+      "private": false,
+      "repo": "GrootTeam/Groot-19B-A3B-261023-GGUF",
+      "revision": "2fa1ec958e3bbf7312cf0af97802ff26bfdc5260",
+      "tags": [
+        "transformers",
+        "license:apache-2.0"
+      ],
+      "weight_bytes_total": 12560440576,
+      "weights": [
+        {
+          "bytes": 11657618560,
+          "path": "Groot-19B-A3B-261023-Q4_K_M.gguf",
+          "sha256": "0716cae1f19a39a786a463f7b8c068d50b3d7a74532fce73e5ea23ed98130796"
+        },
+        {
+          "bytes": 902822016,
+          "path": "mmproj-Groot-19B-A3B-261023-BF16.gguf",
+          "sha256": "05a5c8a279b2589306824864d76d663063ba69ff1f399e6a283fae988fdff360"
+        }
+      ]
+    },
+    "Groot_NVFP4": {
+      "gated": false,
+      "last_modified": "2026-10-23 09:45:06+00:00",
+      "model_info_date": "2026-10-23 08:52:36+00:00",
+      "nonweights": [
+        {
+          "bytes": 18172,
+          "path": "config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 202,
+          "path": "generation_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 390,
+          "path": "preprocessor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 1191,
+          "path": "processor_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 12807982,
+          "path": "tokenizer.json",
+          "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+        },
+        {
+          "bytes": 16718,
+          "path": "tokenizer_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 385,
+          "path": "video_preprocessor_config.json",
+          "sha256": null
+        }
+      ],
+      "pipeline_tag": "image-text-to-text",
+      "private": false,
+      "repo": "GrootTeam/Groot-19B-A3B-261023-NVFP4",
+      "revision": "8ff73aca9300f4e9835972f0012ef5edbb016a8b",
+      "tags": [
+        "transformers",
+        "license:apache-2.0"
+      ],
+      "weight_bytes_total": 13527577364,
+      "weights": [
+        {
+          "bytes": 3999914844,
+          "path": "model-00001-of-00004.safetensors",
+          "sha256": "79cf156085bbdb53ba2ceb4411344419f2cd070a806920ba08b43d75277f93f3"
+        },
+        {
+          "bytes": 4002473648,
+          "path": "model-00002-of-00004.safetensors",
+          "sha256": "4e52714b096a4e134ad2b36959e7608b832dc1dc02ea4d47f123be21369bcda3"
+        },
+        {
+          "bytes": 4002035468,
+          "path": "model-00003-of-00004.safetensors",
+          "sha256": "496ba67512e5581559e107758a99e077cb1197b171ec584bad048e68cc7a8285"
+        },
+        {
+          "bytes": 639700436,
+          "path": "model-00004-of-00004.safetensors",
+          "sha256": "b6886f1edfdf18f3624eeb263d963aa57bc015dd1e33aaef0e133d899e777b3b"
+        },
+        {
+          "bytes": 883452968,
+          "path": "mtp.safetensors",
+          "sha256": "9ec51c93fe71a1d513dbb4ef92e05bf8c250a7f8086524886085b41b1c2ef3ff"
+        }
+      ]
+    },
+    "Nemotron_3_5_BF16": {
+      "gated": false,
+      "last_modified": "2026-08-24 23:46:27+00:00",
+      "model_info_date": "2026-08-01 06:55:21+00:00",
+      "nonweights": [
+        {
+          "bytes": 2352,
+          "path": "config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 210,
+          "path": "generation_config.json",
+          "sha256": null
+        },
+        {
+          "bytes": 17077484,
+          "path": "tokenizer.json",
+          "sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+        },
+        {
+          "bytes": 177209,
+          "path": "tokenizer_config.json",
+          "sha256": null
+        }
+      ],
+      "pipeline_tag": "text-generation",
+      "private": false,
+      "repo": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "revision": "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+      "tags": [
+        "transformers",
+        "license:other"
+      ],
+      "weight_bytes_total": 65827374264,
+      "weights": [
+        {
+          "bytes": 4991210024,
+          "path": "model-00001-of-00014.safetensors",
+          "sha256": "7a3e74d24969eac6657cb9b6422091fd062b7d30fd4bc90ecee6c3d7f692626a"
+        },
+        {
+          "bytes": 4992601016,
+          "path": "model-00002-of-00014.safetensors",
+          "sha256": "a80c3846e959f6dda34aa031cbb668b766643691ac7e5c9f43f62e6fb1221059"
+        },
+        {
+          "bytes": 4992601368,
+          "path": "model-00003-of-00014.safetensors",
+          "sha256": "996bf3a46668e14075cb82259390267c2b1f71446caeb3a5f1f9e0bd7a079ae7"
+        },
+        {
+          "bytes": 4995692800,
+          "path": "model-00004-of-00014.safetensors",
+          "sha256": "cce1d79e7ff2e2b746b9d97166156aa1dcec796116675cc7fd1aa70a8d73ccb2"
+        },
+        {
+          "bytes": 4980553832,
+          "path": "model-00005-of-00014.safetensors",
+          "sha256": "9338f59d3fd5f074288c71a9559452d5b5c581da00e9ccb9fe7aa2ce9b04d2ad"
+        },
+        {
+          "bytes": 4989423536,
+          "path": "model-00006-of-00014.safetensors",
+          "sha256": "e947fa4097c68263ba3d097fceb32a300a22cebd9d909fb5198af7d18a4022fe"
+        },
+        {
+          "bytes": 4992601488,
+          "path": "model-00007-of-00014.safetensors",
+          "sha256": "c7362630bf4256275ca58354ed8f31506cec67ffab30573e753703fd5ae48795"
+        },
+        {
+          "bytes": 4992601520,
+          "path": "model-00008-of-00014.safetensors",
+          "sha256": "1b33a5a6b5505b25b57c90ddda19e9cd1598176468917df0c56116fa6f6072cb"
+        },
+        {
+          "bytes": 4995692800,
+          "path": "model-00009-of-00014.safetensors",
+          "sha256": "fcc9b48caff427beaf1f87b78cf4ab42bc2a3c43b3c487bccb013ba22d7468b2"
+        },
+        {
+          "bytes": 4992601520,
+          "path": "model-00010-of-00014.safetensors",
+          "sha256": "d1924fd54d1b77a15aff8df591a317e8a82a58e46d6f5742fa21e90e0be3cfa6"
+        },
+        {
+          "bytes": 4995692800,
+          "path": "model-00011-of-00014.safetensors",
+          "sha256": "e9d0b83bcf04bd4d5758b94e6495a3f1595d121d82faffaa27ce6a884e2c8757"
+        },
+        {
+          "bytes": 4995692816,
+          "path": "model-00012-of-00014.safetensors",
+          "sha256": "fce184f112cb0b97024cadc60f993f6f660e365d04e21c240fb3c75747bd3a01"
+        },
+        {
+          "bytes": 3249723504,
+          "path": "model-00013-of-00014.safetensors",
+          "sha256": "f427d037d2a3e4d44323325aa38571e3551e8ad702f469c3dacc4e59ea2e50d1"
+        },
+        {
+          "bytes": 2670685240,
+          "path": "model-00014-of-00014.safetensors",
+          "sha256": "64577b275ca4e7e5266eae0903674f7f46ec2a8cbf4f4f1a3207f80d503cd1d0"
+        }
+      ]
+    },
+    "Nemotron_3_5_Q8": {
+      "gated": false,
+      "last_modified": "2026-08-13 00:19:58+00:00",
+      "model_info_date": "2026-08-12 13:25:37+00:00",
+      "nonweights": [],
+      "pipeline_tag": "text-generation",
+      "private": false,
+      "repo": "unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF",
+      "revision": "f2d3fe3694501008786e81e5f20360cbf715496a",
+      "tags": [
+        "transformers",
+        "license:other"
+      ],
+      "weight_bytes_total": 501456017952,
+      "weights": [
+        {
+          "bytes": 49188446304,
+          "path": "BF16/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16-00001-of-00002.gguf",
+          "sha256": "580e6f5953388597301cc33535d6b122cc09cdae34c42223c36760dda3cb4c7b"
+        },
+        {
+          "bytes": 16663738752,
+          "path": "BF16/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16-00002-of-00002.gguf",
+          "sha256": "0132e191571a14d23f1af07487cf58b3a7e05fd53535b868ed6e3ad29cad3e8f"
+        },
+        {
+          "bytes": 23210817600,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MXFP4_MOE.gguf",
+          "sha256": "c5a1433ecfb206d63be963faaa81d7c1170cb13abb14c73390968fe7c79a99f6"
+        },
+        {
+          "bytes": 35004643392,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf",
+          "sha256": "dc5276dd0619c04e277504d2358a793e31ccbe39e894d767d0d14f2a221e2ca4"
+        },
+        {
+          "bytes": 19429059648,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ1_M.gguf",
+          "sha256": "5f23f98e7c63d3399b40ac9df02775776cc0210acbead77d45c9752b19bf4f5b"
+        },
+        {
+          "bytes": 19432070208,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ2_M.gguf",
+          "sha256": "55fee4ce435f6b7d40df4247d85de01b10b3cbf1f8ba3bb11174699657de80e1"
+        },
+        {
+          "bytes": 19429059648,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ2_XXS.gguf",
+          "sha256": "db3da9781da76b49e36b8f87a9356086bd1ef5279b1f3c21b7c928ee7d06472a"
+        },
+        {
+          "bytes": 21155207232,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ3_S.gguf",
+          "sha256": "ca474c4e60dfc11aa89dc4935a0eb643340bf7cf2b6b3cca1fef1ebcceed5275"
+        },
+        {
+          "bytes": 19758307392,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ3_XXS.gguf",
+          "sha256": "f3e042bb0e6c0081d37b87aa97f24b645b20cd80459dc629ea1b71b5bb46bd10"
+        },
+        {
+          "bytes": 21235202112,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-IQ4_NL.gguf",
+          "sha256": "0c105fe72b1c058e201c255cec225ca60049a753054eb4c06c404d7b2cf9b82b"
+        },
+        {
+          "bytes": 21235202112,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q3_K_XL.gguf",
+          "sha256": "b7b30d1f27e34be3757808840bb2daf9e465e99a9bbdc50d649a31ade219bc82"
+        },
+        {
+          "bytes": 25266255936,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_M.gguf",
+          "sha256": "edcb5d4650796ed2fb412498de6f83b585862312c747ddb74f0ea04b22206181"
+        },
+        {
+          "bytes": 24468027456,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_S.gguf",
+          "sha256": "98f35cfb211ee7e777f3d2625ba78931b1df870395b175ec98d775caf15705c6"
+        },
+        {
+          "bytes": 25505724480,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q4_K_XL.gguf",
+          "sha256": "112bf957489a497c18f60bf8bd44ee1dfa05e87368b8ed7f68998a4e38f275c9"
+        },
+        {
+          "bytes": 30215272512,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_M.gguf",
+          "sha256": "bed813b0482622ccd484a996000b2f289c6508dea0504ee56159445d71e46c6f"
+        },
+        {
+          "bytes": 26224130112,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_S.gguf",
+          "sha256": "98358e101393f8543f78e9da6815bd10735d1ee8d88859be1180c8553624ef8f"
+        },
+        {
+          "bytes": 30414829632,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q5_K_XL.gguf",
+          "sha256": "92dcaf682faf39fef906db7bad4000782001d089f28c4d6aecec6d6f1b4697ca"
+        },
+        {
+          "bytes": 35004643392,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q6_K_XL.gguf",
+          "sha256": "36b8b0f882ec739f895fe56ab6b9b892e702ba33b7b368614ca4078331ddfc29"
+        },
+        {
+          "bytes": 38615380032,
+          "path": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-UD-Q8_K_XL.gguf",
+          "sha256": "48140cfb8bb6a38553275d334345f2638c119d979ab8b6d4afdc4b62d26d8219"
+        }
+      ]
+    }
+  },
+  "observed_utc": "2026-11-02T01:53:16.539066+00:00",
+  "ran_inference": false,
+  "schema": "t64-public-GrootNemotron-official-checkpoint-inventory-v1"
+}

@@ -1,0 +1,110 @@
+{
+  "GPU_used": false,
+  "memory_GiB_added_for_deployed_student": 0,
+  "metric_limits": "Synthetic examples only; common character offsets are not full cross-token likelihoods or real training entropy.",
+  "models": {
+    "Groot": {
+      "Ultra_comparison": {
+        "decoded_NFC_input_count": 24,
+        "decoded_exact_input_count": 24,
+        "existing_Ultra_tokens": 355,
+        "native_student_endpoints_at_teacher_boundaries": 256,
+        "native_student_endpoints_total": 322,
+        "native_student_tokens": 355,
+        "share_student_endpoints_at_teacher_boundaries": 0.7950310559006211,
+        "tag": "Groot_Ultra_baseline",
+        "texts": 24,
+        "token_count_vs_Ultra": 1.0
+      },
+      "candidate_filename": "GROOT_TEACHER_ORDER_16K_UNTRAINED.tokenizer.json",
+      "candidate_sha256": "91df451838cce424d6f0658741865e5295a85a49f0884fe57c52857a572e4ed0",
+      "checkpoint_head_transplant_performed": false,
+      "model_topology": {
+        "byte_base_glyphs_kept": 256,
+        "candidate_is_untrained": true,
+        "candidate_merges": 16126,
+        "native_student_vocab": 16384,
+        "original_merges_scanned": 16126,
+        "parent_special_IDs_retained": false,
+        "parent_vocab_size": 248044,
+        "prefix_subset_algorithm_guaranteed_exact": false,
+        "source_merge_order_preserved": true,
+        "source_merges_not_reachable_before_cutoff": 0,
+        "source_merges_total": 247587,
+        "source_merges_with_no_model_vocab_output_before_cutoff": 0,
+        "strict_teacher_merge_list_prefix": true,
+        "student_EOS_ID": 0,
+        "student_PAD_ID": 1
+      },
+      "original_teacher_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "student_training_done": false,
+      "synthetic_panel": {
+        "decoded_NFC_input_count": 24,
+        "decoded_exact_input_count": 24,
+        "existing_Ultra_tokens": 355,
+        "native_student_endpoints_at_teacher_boundaries": 257,
+        "native_student_endpoints_total": 305,
+        "native_student_tokens": 326,
+        "share_student_endpoints_at_teacher_boundaries": 0.8426229508196721,
+        "tag": "Groot",
+        "texts": 24,
+        "token_count_vs_Ultra": 0.9183098591549296
+      }
+    },
+    "Nemotron": {
+      "Ultra_comparison": {
+        "decoded_NFC_input_count": 24,
+        "decoded_exact_input_count": 24,
+        "existing_Ultra_tokens": 355,
+        "native_student_endpoints_at_teacher_boundaries": 262,
+        "native_student_endpoints_total": 322,
+        "native_student_tokens": 355,
+        "share_student_endpoints_at_teacher_boundaries": 0.8136645962732919,
+        "tag": "Nemotron_Ultra_baseline",
+        "texts": 24,
+        "token_count_vs_Ultra": 1.0
+      },
+      "candidate_filename": "NEMOTRON_TEACHER_ORDER_16K_UNTRAINED.tokenizer.json",
+      "candidate_sha256": "0cddf3256a707375640c1947f29080f94127514af6dcb177c4ebd54c4a187f1f",
+      "checkpoint_head_transplant_performed": false,
+      "model_topology": {
+        "byte_base_glyphs_kept": 256,
+        "candidate_is_untrained": true,
+        "candidate_merges": 16126,
+        "native_student_vocab": 16384,
+        "original_merges_scanned": 37575,
+        "parent_special_IDs_retained": false,
+        "parent_vocab_size": 131072,
+        "prefix_subset_algorithm_guaranteed_exact": false,
+        "source_merge_order_preserved": true,
+        "source_merges_not_reachable_before_cutoff": 12922,
+        "source_merges_total": 269443,
+        "source_merges_with_no_model_vocab_output_before_cutoff": 0,
+        "strict_teacher_merge_list_prefix": false,
+        "student_EOS_ID": 0,
+        "student_PAD_ID": 1
+      },
+      "original_teacher_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "student_training_done": false,
+      "synthetic_panel": {
+        "decoded_NFC_input_count": 24,
+        "decoded_exact_input_count": 24,
+        "existing_Ultra_tokens": 355,
+        "native_student_endpoints_at_teacher_boundaries": 262,
+        "native_student_endpoints_total": 332,
+        "native_student_tokens": 344,
+        "share_student_endpoints_at_teacher_boundaries": 0.7891566265060241,
+        "tag": "Nemotron",
+        "texts": 24,
+        "token_count_vs_Ultra": 0.9690140845070423
+      }
+    }
+  },
+  "no_model_weights_or_training_accessed": true,
+  "no_source_or_evaluation_data": true,
+  "no_teacher_output_distribution_measured": true,
+  "schema": "t64-two-teacher-specific-16k-untrained-tokenizer-overlap-v1",
+  "source": "new public synthetic 24-string corpus",
+  "student_architecture": "Ultra16k unchanged, candidate vocab only",
+  "vocab_size": 16384
+}

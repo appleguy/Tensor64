@@ -1,0 +1,35 @@
+{
+  "GPU_used": false,
+  "results": {
+    "Groot": {
+      "actual_model_likelihoods_or_teacher_history_not_tested": true,
+      "can_use_paper_as_production_exact_teacher_scoring_now": false,
+      "merge_prefix": true,
+      "normalizer_identical": true,
+      "ordinary_vocab_subset": true,
+      "pretokenizer_identical": true,
+      "real_specials_mismatch": true,
+      "requires_model_specific_teacher_special_EOS_policy": true,
+      "specials_removed_only_for_this_structural_gate": true,
+      "strict_subset_ordinary_text_fast_path_structurally_eligible": true,
+      "student_candidate_tokenizer_sha256": "91df451838cce424d6f0658741865e5295a85a49f0884fe57c52857a572e4ed0",
+      "teacher_source_tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+    },
+    "Nemotron": {
+      "actual_model_likelihoods_or_teacher_history_not_tested": true,
+      "can_use_paper_as_production_exact_teacher_scoring_now": false,
+      "merge_prefix": false,
+      "normalizer_identical": true,
+      "ordinary_vocab_subset": true,
+      "pretokenizer_identical": true,
+      "real_specials_mismatch": true,
+      "requires_model_specific_teacher_special_EOS_policy": true,
+      "specials_removed_only_for_this_structural_gate": true,
+      "strict_subset_ordinary_text_fast_path_structurally_eligible": false,
+      "student_candidate_tokenizer_sha256": "0cddf3256a707375640c1947f29080f94127514af6dcb177c4ebd54c4a187f1f",
+      "teacher_source_tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+    }
+  },
+  "schema": "t64-GrootNemotron-ICLR26-ordinary-only-gate-v2",
+  "text_only_not_full_chat_semantics": true
+}
