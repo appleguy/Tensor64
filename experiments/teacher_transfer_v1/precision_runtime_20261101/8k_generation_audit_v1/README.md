@@ -44,3 +44,11 @@ Retain the original source/exit/model evidence through at least **2026-11-30**. 
 ## Safety notes
 
 GPU1 J4 matched CE/KD training was already running under its own 4090 lease; do not mix physical devices within a matched pair. GPU0 DeepSeek is preserved. No teacher quantization change, model splitting, paid inference, or live model-process restart is part of this CPU analysis. Keep the source in Tensor64 and the private aggregate on WRX. Never re-launch the already-running 8K job as part of this audit.
+
+## Original 16K EOS target exposure, CPU-only verified
+
+A separate read-only audit of the original, SHA-pinned SCO-165 **train-role** replay (`x.npy` SHA `ce4d5c81...`, `y.npy` SHA `27272cfa...`) found **205,855 EOS ID 0 targets among 200,015,872 targets (0.102919%)**, and zero PAD ID 1 targets. The exact J4 6,096-microbatch/381-update candidate contains **51,350 EOS targets of 49,938,432 positions (0.102827%)**, with **zero updates lacking an EOS target** and 109 to 169 EOS targets per update (median 134).
+
+This **rules out the literal claim that the 16K model never receives EOS supervision**. It does not demonstrate that the model learns *conversational stop behavior*: the training-role EOS may be corpus/document separators, and the small EOS-target fraction plus raw-prompt/no-chat-template generation could contribute to poor stop rates. The original 8K model's EOS training distribution was **not** measured by this check. Separate hypothesis tests are required before blaming the tokenizer, model architecture, or training objective.
+
+The original private audit receipt `E:\Tensor64\sco339_eval_20261101\8K_GENERATION_AUDIT_20261101\EOS_TARGET_FREQ_V1.json` is SHA256 `623956a9eb0202b1cac5c7e7c1c918a7860279afcfd36f19b51248835cf8a64e`. The CPU-only source is `audit_eos.py` with three additional small-fixture regressions. No model, GPU, source token rows, or private prompt text was read or exported by the analysis tool, beyond aggregated counts from the frozen train arrays.
