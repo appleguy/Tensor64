@@ -1,0 +1,33 @@
+{
+  "GPU_used": false,
+  "counts": {
+    "legacy_source_docs_checked": 713,
+    "legacy_source_exact_student_piece_token_occurrences": 137003,
+    "legacy_source_tokens_checked": 147072,
+    "native_EOS_to_student_EOS": 1,
+    "ordinary_exact_bytes": 16231,
+    "ordinary_nonByteLevel_id_count": 0,
+    "ordinary_teacher_longer_than_student_prefix": 47662,
+    "other_added_special_or_pad_to_residual": 508,
+    "total_residual_output_ids": 1642,
+    "unassigned_output_head_orphans": 1134,
+    "zero_inbound_student_ordinary_ids": 123
+  },
+  "firsthop_mapping_sha256": "ebcf4772daf340c6f1715fdd2fa6804625d4ab4a913b233c68ab474fe12a2ec4",
+  "full_model_logits_scored": false,
+  "limitations": [
+    "First-hop approximation does not calculate canonical multi-teacher-token completion",
+    "No original model checkpoint weights or logits read",
+    "Only 713 train-role ASCII texts are structural validation, not independent held-out quality",
+    "Explicit source PAD0/BOS1 and unknown/special residual must be retained before any KD"
+  ],
+  "schema": "tensor64-original-lfm2-24B-65536-to-ultra16384-firsthop-v1",
+  "source_EOS_id": 7,
+  "source_original_output_width": 65536,
+  "source_original_tokenizer_sha256": "2221c71b5dce048a8abae62843b92bd7deec13cc153f95fa6e3327a47b79a7da",
+  "student_EOS_id": 0,
+  "student_PAD_received_native_probability": false,
+  "student_frozen_ultra_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+  "student_output_width": 16384,
+  "training_authorized": false
+}
