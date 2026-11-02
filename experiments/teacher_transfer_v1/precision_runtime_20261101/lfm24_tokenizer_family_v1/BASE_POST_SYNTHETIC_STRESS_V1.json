@@ -1,0 +1,52 @@
+{
+  "GPU_used": false,
+  "examples": [],
+  "model_weights_loaded": false,
+  "note": "Synthetic exact original tokenizer IDs; no teacher probability, KD quality, or general corpus claim.",
+  "original_tokenizer_sha256": {
+    "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/lfm24_teacher_public_tokenizers_v1/LFM2.5_24B_BASE.tokenizer.json": "c4687c0046da6579aba6f9aa713e9bed61e5fd210b0e012028ae57751d028689",
+    "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/lfm24_teacher_public_tokenizers_v1/LFM2.5_24B_POST.tokenizer.json": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41"
+  },
+  "per_category": {
+    "code": {
+      "base_tokens": 5828,
+      "bytes": 12608,
+      "examples": 1024,
+      "max_tokens_one_example": 12,
+      "post_tokens": 5828,
+      "unique_length_0": 826,
+      "unique_length_1": 198
+    },
+    "contractions": {
+      "base_tokens": 3008,
+      "bytes": 6720,
+      "examples": 1024,
+      "max_tokens_one_example": 5,
+      "post_tokens": 3008,
+      "unique_length_0": 1024
+    },
+    "mixed": {
+      "base_tokens": 10550,
+      "bytes": 23594,
+      "examples": 1024,
+      "max_tokens_one_example": 24,
+      "post_tokens": 10550,
+      "unique_length_0": 259,
+      "unique_length_1": 563,
+      "unique_length_2": 197,
+      "unique_length_3": 5
+    },
+    "whitespace": {
+      "base_tokens": 4592,
+      "bytes": 9792,
+      "examples": 1024,
+      "max_tokens_one_example": 9,
+      "post_tokens": 4592,
+      "unique_length_0": 968,
+      "unique_length_1": 56
+    }
+  },
+  "private_or_user_source_used": false,
+  "schema": "tensor64-lfm25-base-post-tokenizer-synthetic-stress-v1",
+  "synthetic_generator_sha256": "fde6b0f44aa8e0994b5250b61b4a41652d6616e48f18af68582f3b3ad9c9b5d6"
+}
