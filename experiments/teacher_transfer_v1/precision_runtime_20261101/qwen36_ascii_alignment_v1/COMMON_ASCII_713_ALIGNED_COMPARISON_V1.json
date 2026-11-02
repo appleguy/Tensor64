@@ -1,0 +1,597 @@
+{
+  "Qwen36_v_Groot_byte_for_byte_same": true,
+  "Qwen36_vs_Nemotron_paired_differences": {
+    "all": {
+      "Nemotron_wins_on_docs": 569,
+      "Qwen36_minus_Nemotron_student_end_coverage": -0.01614970998979363,
+      "Qwen36_wins_on_docs": 87,
+      "paired_doc_boot95": [
+        -0.017607016596723105,
+        -0.014681162049311058
+      ],
+      "tied_docs": 57
+    },
+    "holdout": {
+      "Nemotron_wins_on_docs": 113,
+      "Qwen36_minus_Nemotron_student_end_coverage": -0.015603403261971311,
+      "Qwen36_wins_on_docs": 22,
+      "paired_doc_boot95": [
+        -0.018387646559350903,
+        -0.01273332635853397
+      ],
+      "tied_docs": 11
+    }
+  },
+  "Qwen38_same_decoder": true,
+  "Qwen38_same_normalizer": true,
+  "Qwen38_same_ordinary_BPE_model_as_Qwen36": true,
+  "Qwen38_same_pretokenizer": true,
+  "all_input_excerpts_ASCII": true,
+  "bootstrap_draws": 5000,
+  "bootstrap_seed": 20261101,
+  "candidate_student": "existing Ultra Lightning-derived 16,384 token model, unchanged",
+  "candidate_student_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+  "common_strictly_comparable": 713,
+  "excluded_source_reason_counts": {
+    "decode_not_exact": 0,
+    "native_special": 0,
+    "non_bytelevel_piece": 0,
+    "roundtrip_not_exact": 0
+  },
+  "excluded_source_rows_count": 0,
+  "historical_method": "extends tokenizer_compat_v3.py byte-boundary and occurrence definitions on a single source-locked English-only panel",
+  "measures": {
+    "Groot-19B-A3B": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.727178989506884,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 144888,
+          "boundary_coverage": 0.9016952527943044,
+          "boundary_coverage_boot95": [
+            0.8986483884807632,
+            0.9046311705717258
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.97644608883767,
+          "teacher_end_retention_boot95": [
+            0.9752787850741979,
+            0.9775881349326981
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.925279615320601,
+            0.9300633926139117
+          ],
+          "teacher_occurrence_exact_bytes": 0.9003582665771357,
+          "teacher_occurrence_exact_student_piece": 0.9276871339708727,
+          "teacher_tokens": 148383,
+          "teacher_tokens_per_Ultra_token": 0.9234460182718877
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.725980815104299,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 115422,
+          "boundary_coverage": 0.9008405722447259,
+          "boundary_coverage_boot95": [
+            0.8973488267812536,
+            0.9041725861835345
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9763487793736995,
+          "teacher_end_retention_boot95": [
+            0.9749450086360494,
+            0.977645225258365
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9240245507513665,
+            0.9294070054626741
+          ],
+          "teacher_occurrence_exact_bytes": 0.8992027864885376,
+          "teacher_occurrence_exact_student_piece": 0.9267201272225888,
+          "teacher_tokens": 118218,
+          "teacher_tokens_per_Ultra_token": 0.9226626706314828
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.731874689209349,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29466,
+          "boundary_coverage": 0.9050588199158399,
+          "boundary_coverage_boot95": [
+            0.8983010005465197,
+            0.9118110529405837
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9768274490303331,
+          "teacher_end_retention_boot95": [
+            0.9743821054676821,
+            0.9792349351032943
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9262109831358841,
+            0.9366998160304993
+          ],
+          "teacher_occurrence_exact_bytes": 0.904881004925142,
+          "teacher_occurrence_exact_student_piece": 0.9314768771755345,
+          "teacher_tokens": 30165,
+          "teacher_tokens_per_Ultra_token": 0.9265288570814264
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16174,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 0.9873031375900378,
+        "teacher_added_specials": 26,
+        "teacher_ordinary_piece_count": 248044,
+        "tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      }
+    },
+    "LFM2.5-8B": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.798682374189311,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 145211,
+          "boundary_coverage": 0.9037054093749222,
+          "boundary_coverage_boot95": [
+            0.9004502280809281,
+            0.9068022510302922
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.9934255534575706,
+          "teacher_end_retention_boot95": [
+            0.9927099329900179,
+            0.9941015945854685
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9248714055108329,
+            0.9299619820993075
+          ],
+          "teacher_occurrence_exact_bytes": 0.9136952495819273,
+          "teacher_occurrence_exact_student_piece": 0.9274690091125524,
+          "teacher_tokens": 146172,
+          "teacher_tokens_per_Ultra_token": 0.9096860919568843
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.796826705130847,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 115736,
+          "boundary_coverage": 0.903291265697316,
+          "boundary_coverage_boot95": [
+            0.8996360952383164,
+            0.9069709211716642
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9936808846761453,
+          "teacher_end_retention_boot95": [
+            0.9929728984777588,
+            0.9943708942236523
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9241654750076451,
+            0.9300109570559937
+          ],
+          "teacher_occurrence_exact_bytes": 0.913213983991294,
+          "teacher_occurrence_exact_student_piece": 0.9270811868947043,
+          "teacher_tokens": 116472,
+          "teacher_tokens_per_Ultra_token": 0.9090355662740874
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.805959595959596,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29475,
+          "boundary_coverage": 0.9053352581626071,
+          "boundary_coverage_boot95": [
+            0.8980943021403397,
+            0.9124576682704377
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9924242424242424,
+          "teacher_end_retention_boot95": [
+            0.990276259119495,
+            0.9942581970825829
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9230298148740693,
+            0.93466697169606
+          ],
+          "teacher_occurrence_exact_bytes": 0.915579001940632,
+          "teacher_occurrence_exact_student_piece": 0.928989898989899,
+          "teacher_tokens": 29700,
+          "teacher_tokens_per_Ultra_token": 0.9122462143317873
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16308,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 0.995482847027225,
+        "teacher_added_specials": 124,
+        "teacher_ordinary_piece_count": 124893,
+        "tokenizer_sha256": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41"
+      }
+    },
+    "Ling3.0-tiny": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.760965180207697,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 144149,
+          "boundary_coverage": 0.8970961638993303,
+          "boundary_coverage_boot95": [
+            0.8939890134808212,
+            0.9001163222976517
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.9784090137785922,
+          "teacher_end_retention_boot95": [
+            0.9773505242318513,
+            0.9794132447764226
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9226324027810718,
+            0.9275795488965098
+          ],
+          "teacher_occurrence_exact_bytes": 0.8927181926142626,
+          "teacher_occurrence_exact_student_piece": 0.9251340528066245,
+          "teacher_tokens": 147330,
+          "teacher_tokens_per_Ultra_token": 0.9168927833511737
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.757977568278787,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 114913,
+          "boundary_coverage": 0.8968679513295402,
+          "boundary_coverage_boot95": [
+            0.8933721454570134,
+            0.9002622763702554
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9786242899602292,
+          "teacher_end_retention_boot95": [
+            0.9774139783588572,
+            0.9798223866357367
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9218167166780603,
+            0.927401684222727
+          ],
+          "teacher_occurrence_exact_bytes": 0.8921739192691553,
+          "teacher_occurrence_exact_student_piece": 0.9246229443976053,
+          "teacher_tokens": 117423,
+          "teacher_tokens_per_Ultra_token": 0.9164578894378234
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.772695355602368,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29236,
+          "boundary_coverage": 0.8979942869429002,
+          "boundary_coverage_boot95": [
+            0.8909024350305066,
+            0.9049919593300186
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9775637810546026,
+          "teacher_end_retention_boot95": [
+            0.975096085852532,
+            0.9799053842091143
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9214217284054641,
+            0.9327121899189379
+          ],
+          "teacher_occurrence_exact_bytes": 0.8948485676453898,
+          "teacher_occurrence_exact_student_piece": 0.9271408031564516,
+          "teacher_tokens": 29907,
+          "teacher_tokens_per_Ultra_token": 0.9186042940074332
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16215,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 0.9898058845073862,
+        "teacher_added_specials": 262,
+        "teacher_ordinary_piece_count": 156891,
+        "tokenizer_sha256": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60"
+      }
+    },
+    "Nemotron3.5-Lightning": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.750067719478831,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 147483,
+          "boundary_coverage": 0.917844962784098,
+          "boundary_coverage_boot95": [
+            0.9150266577417008,
+            0.9206380333596551
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.9987471896416286,
+          "teacher_end_retention_boot95": [
+            0.9984886043818615,
+            0.9989818556744566
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9368410380267781,
+            0.9412948999470377
+          ],
+          "teacher_occurrence_exact_bytes": 0.9169828052002116,
+          "teacher_occurrence_exact_student_piece": 0.9390660129479643,
+          "teacher_tokens": 147668,
+          "teacher_tokens_per_Ultra_token": 0.9189962908565881
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.748191900735138,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 117509,
+          "boundary_coverage": 0.9171290984726093,
+          "boundary_coverage_boot95": [
+            0.9138814632838493,
+            0.920394058113112
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9986742021841669,
+          "teacher_end_retention_boot95": [
+            0.9983834518896801,
+            0.9989395163753746
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.935763163156299,
+            0.9409805890255671
+          ],
+          "teacher_occurrence_exact_bytes": 0.9160992740237983,
+          "teacher_occurrence_exact_student_piece": 0.9383334041558662,
+          "teacher_tokens": 117665,
+          "teacher_tokens_per_Ultra_token": 0.9183466404426858
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.757424257574242,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29974,
+          "boundary_coverage": 0.9206622231778112,
+          "boundary_coverage_boot95": [
+            0.9146923949624863,
+            0.9265282372624949
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9990334299903343,
+          "teacher_end_retention_boot95": [
+            0.9985475094982715,
+            0.9994392237897164
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9370651926749801,
+            0.946745412836991
+          ],
+          "teacher_occurrence_exact_bytes": 0.9204410909574953,
+          "teacher_occurrence_exact_student_piece": 0.9419391394193914,
+          "teacher_tokens": 30003,
+          "teacher_tokens_per_Ultra_token": 0.9215529686396167
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16382,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 1.0,
+        "teacher_added_specials": 1000,
+        "teacher_ordinary_piece_count": 130072,
+        "tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7"
+      }
+    },
+    "Qwen3.6-35B-A3B": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.727178989506884,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 144888,
+          "boundary_coverage": 0.9016952527943044,
+          "boundary_coverage_boot95": [
+            0.8986483884807632,
+            0.9046311705717258
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.97644608883767,
+          "teacher_end_retention_boot95": [
+            0.9752787850741979,
+            0.9775881349326981
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.925279615320601,
+            0.9300633926139117
+          ],
+          "teacher_occurrence_exact_bytes": 0.9003582665771357,
+          "teacher_occurrence_exact_student_piece": 0.9276871339708727,
+          "teacher_tokens": 148383,
+          "teacher_tokens_per_Ultra_token": 0.9234460182718877
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.725980815104299,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 115422,
+          "boundary_coverage": 0.9008405722447259,
+          "boundary_coverage_boot95": [
+            0.8973488267812536,
+            0.9041725861835345
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9763487793736995,
+          "teacher_end_retention_boot95": [
+            0.9749450086360494,
+            0.977645225258365
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9240245507513665,
+            0.9294070054626741
+          ],
+          "teacher_occurrence_exact_bytes": 0.8992027864885376,
+          "teacher_occurrence_exact_student_piece": 0.9267201272225888,
+          "teacher_tokens": 118218,
+          "teacher_tokens_per_Ultra_token": 0.9226626706314828
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.731874689209349,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29466,
+          "boundary_coverage": 0.9050588199158399,
+          "boundary_coverage_boot95": [
+            0.8983010005465197,
+            0.9118110529405837
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9768274490303331,
+          "teacher_end_retention_boot95": [
+            0.9743821054676821,
+            0.9792349351032943
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9262109831358841,
+            0.9366998160304993
+          ],
+          "teacher_occurrence_exact_bytes": 0.904881004925142,
+          "teacher_occurrence_exact_student_piece": 0.9314768771755345,
+          "teacher_tokens": 30165,
+          "teacher_tokens_per_Ultra_token": 0.9265288570814264
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16174,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 0.9873031375900378,
+        "teacher_added_specials": 26,
+        "teacher_ordinary_piece_count": 248044,
+        "tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      }
+    },
+    "Qwen3.8-27B": {
+      "groups": {
+        "all": {
+          "ASCII_bytes": 701433,
+          "ASCII_bytes_per_Ultra_token": 4.365294615518658,
+          "ASCII_bytes_per_teacher_token": 4.727178989506884,
+          "Ultra_student_tokens": 160684,
+          "aligned_shared_endpoints": 144888,
+          "boundary_coverage": 0.9016952527943044,
+          "boundary_coverage_boot95": [
+            0.8986483884807632,
+            0.9046311705717258
+          ],
+          "docs": 713,
+          "teacher_end_retention": 0.97644608883767,
+          "teacher_end_retention_boot95": [
+            0.9752787850741979,
+            0.9775881349326981
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.925279615320601,
+            0.9300633926139117
+          ],
+          "teacher_occurrence_exact_bytes": 0.9003582665771357,
+          "teacher_occurrence_exact_student_piece": 0.9276871339708727,
+          "teacher_tokens": 148383,
+          "teacher_tokens_per_Ultra_token": 0.9234460182718877
+        },
+        "design": {
+          "ASCII_bytes": 558696,
+          "ASCII_bytes_per_Ultra_token": 4.360486080217284,
+          "ASCII_bytes_per_teacher_token": 4.725980815104299,
+          "Ultra_student_tokens": 128127,
+          "aligned_shared_endpoints": 115422,
+          "boundary_coverage": 0.9008405722447259,
+          "boundary_coverage_boot95": [
+            0.8973488267812536,
+            0.9041725861835345
+          ],
+          "docs": 567,
+          "teacher_end_retention": 0.9763487793736995,
+          "teacher_end_retention_boot95": [
+            0.9749450086360494,
+            0.977645225258365
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9240245507513665,
+            0.9294070054626741
+          ],
+          "teacher_occurrence_exact_bytes": 0.8992027864885376,
+          "teacher_occurrence_exact_student_piece": 0.9267201272225888,
+          "teacher_tokens": 118218,
+          "teacher_tokens_per_Ultra_token": 0.9226626706314828
+        },
+        "holdout": {
+          "ASCII_bytes": 142737,
+          "ASCII_bytes_per_Ultra_token": 4.384218447645668,
+          "ASCII_bytes_per_teacher_token": 4.731874689209349,
+          "Ultra_student_tokens": 32557,
+          "aligned_shared_endpoints": 29466,
+          "boundary_coverage": 0.9050588199158399,
+          "boundary_coverage_boot95": [
+            0.8983010005465197,
+            0.9118110529405837
+          ],
+          "docs": 146,
+          "teacher_end_retention": 0.9768274490303331,
+          "teacher_end_retention_boot95": [
+            0.9743821054676821,
+            0.9792349351032943
+          ],
+          "teacher_occurrence_exact_boot95": [
+            0.9262109831358841,
+            0.9366998160304993
+          ],
+          "teacher_occurrence_exact_bytes": 0.904881004925142,
+          "teacher_occurrence_exact_student_piece": 0.9314768771755345,
+          "teacher_tokens": 30165,
+          "teacher_tokens_per_Ultra_token": 0.9265288570814264
+        }
+      },
+      "vocab": {
+        "student_ordinary_piece_bytes_in_teacher": 16174,
+        "student_ordinary_piece_bytes_total": 16382,
+        "student_vocab_piece_overlap": 0.9873031375900378,
+        "teacher_added_specials": 33,
+        "teacher_ordinary_piece_count": 248044,
+        "tokenizer_sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+      }
+    }
+  },
+  "method": "teacher/student byte-end intersection, exact emitted-byte teacher-occurrence membership, vocabulary membership; source-trained ASCII 713",
+  "new_GPU_inference": false,
+  "no_raw_text_or_token_ids_in_report": true,
+  "none_contains_CJK": true,
+  "original_source_713": 713,
+  "retention": "preserve aggregate and private source through Nov 30 2026",
+  "schema": "tensor64-all-teachers-common-ASCII-713-source-exact-alignment-v1",
+  "source_file_sha256": "d2276d79e0fc6e0222181fec86966e7370c00131e5a572d2222a5f8859b93d00",
+  "source_role": "prior original 1,920 train-only excerpts filtered to ASCII-only",
+  "source_training_approved": false,
+  "student_CE_KD_comparison_performed": false,
+  "uncertainty": "bootstrap conditional on these source-role excerpts, NOT general-model-quality evidence"
+}
