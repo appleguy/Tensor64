@@ -1,0 +1,61 @@
+{
+  "CPU_threads": 2,
+  "GPU_peak_allocated_bytes": 17407587328,
+  "GPU_uuid": "GPU-67dee5f9-d668-a5de-60c4-44fc348051f3",
+  "attention_mask_used": true,
+  "batch_2_speedup": 1.1013727421413295,
+  "batch_4_speedup": 1.1152589704277929,
+  "below_normal_priority": true,
+  "checkpoint_BF16_sha256": "c9b9e3c4b3be50b576e6da8c02de1b4223614ffe131d812abf92bb84421f6217",
+  "model_load_seconds": 19.04699999996228,
+  "native_vocab": 128000,
+  "original_BF16_full_logp_reference_sha256": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+  "original_model_params_unchanged": true,
+  "precision_model_use": "BF16 only, no newly commissioned quant below Q8",
+  "right_padding_token_id": 124900,
+  "schema": "t64-real-posttrained-LFM-BF16-RTX3090-C1-batch-geometry-v1",
+  "source_C1_requests_sha256": "ce23cce2cb3ac015b9d435ccbad08d876af008466ca169880dad07e32b20dcd9",
+  "source_contexts": 26,
+  "source_input_tokens": 1370,
+  "source_rows": 660,
+  "student_training_approved": false,
+  "tensor_dtype": "torch.bfloat16",
+  "trials_by_batch_size": {
+    "1": {
+      "forward_calls": 26,
+      "full_native_logp_bytes_to_host": 337920000,
+      "maximum_logp_error_against_original": 0.0,
+      "median_rows_per_second": 183.05871989226753,
+      "median_wall_seconds": 3.6054227499989793,
+      "wall_seconds": [
+        3.596465900016483,
+        3.6143795999814756
+      ],
+      "worst_p99_elementwise_error": 0.0
+    },
+    "2": {
+      "forward_calls": 20,
+      "full_native_logp_bytes_to_host": 337920000,
+      "maximum_logp_error_against_original": 3.728973388671875,
+      "median_rows_per_second": 201.6158871965389,
+      "median_wall_seconds": 3.2735718000330962,
+      "wall_seconds": [
+        3.2654299000278115,
+        3.281713700038381
+      ],
+      "worst_p99_elementwise_error": 2.116262435913086
+    },
+    "4": {
+      "forward_calls": 20,
+      "full_native_logp_bytes_to_host": 337920000,
+      "maximum_logp_error_against_original": 3.728973388671875,
+      "median_rows_per_second": 204.1953233439215,
+      "median_wall_seconds": 3.2328121500031557,
+      "wall_seconds": [
+        3.277319799992256,
+        3.1883045000140555
+      ],
+      "worst_p99_elementwise_error": 2.116262435913086
+    }
+  }
+}

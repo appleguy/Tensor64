@@ -1,0 +1,52 @@
+{
+  "C1_scored_native_rows": 660,
+  "C1_source_contexts": 26,
+  "CPU_threads": 2,
+  "baseline_individual_CPU_transfer_calls_per_pass": 660,
+  "comparison_pins_CPU_GPU_unchanged": true,
+  "device_uuid": "GPU-67dee5f9-d668-a5de-60c4-44fc348051f3",
+  "experimental_correctness_tolerance_nats": 0.0001,
+  "gpu_peak_allocated_bytes": 17409684480,
+  "measured": {
+    "scalar": {
+      "GPU_D2H_bytes": 337920000,
+      "max_abs_native_full_logp_deviation": 0,
+      "max_full_native_mass_error": 5.777541225437943e-07,
+      "median_scored_rows_per_sec": 133.095173636418,
+      "median_wall_seconds": 4.958857499994338,
+      "unique_output_sha256": [
+        "5c886f54fa711bb79e9ab625b10fb63b7a815e3ae1d2659c679d2031b338d991"
+      ],
+      "wall_seconds": [
+        4.958857499994338,
+        5.094641000032425,
+        4.9399637000169605
+      ]
+    },
+    "vector": {
+      "GPU_D2H_bytes": 337920000,
+      "max_abs_native_full_logp_deviation": 0,
+      "max_full_native_mass_error": 5.777541225437943e-07,
+      "median_scored_rows_per_sec": 135.2425954001979,
+      "median_wall_seconds": 4.880119300039951,
+      "unique_output_sha256": [
+        "5c886f54fa711bb79e9ab625b10fb63b7a815e3ae1d2659c679d2031b338d991"
+      ],
+      "wall_seconds": [
+        4.721961600007489,
+        4.880119300039951,
+        4.881470299966168
+      ]
+    }
+  },
+  "model_BF16_sha256": "c9b9e3c4b3be50b576e6da8c02de1b4223614ffe131d812abf92bb84421f6217",
+  "model_load_seconds": 14.03100000001723,
+  "native_full_vocab_width": 128000,
+  "optimized_vector_CPU_transfer_calls_per_pass": 26,
+  "original_full_native_oracle_sha256": "0fcbd78a8ac1757e94161fae8ba4bf5f662cefac8bec797b0931a0745bdf44aa",
+  "schema": "tensor64-official-posttrained-LFM-BF16-GPU2-profile-vectorization-v1",
+  "source_C1_requests_sha256": "ce23cce2cb3ac015b9d435ccbad08d876af008466ca169880dad07e32b20dcd9",
+  "source_student_training_approved": false,
+  "vectorized_vs_original_median_speedup": 1.0161344826045016,
+  "worker_priority": "below_normal"
+}
