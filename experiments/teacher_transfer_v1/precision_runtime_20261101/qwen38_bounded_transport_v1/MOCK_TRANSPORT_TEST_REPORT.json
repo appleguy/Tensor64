@@ -1,0 +1,28 @@
+{
+  "GPU_used": false,
+  "actual_qwen_scoring_done": false,
+  "bounded_success_receipt_sha256": "b5355c37b6ab9939217b363001956b0b9255bf48c9efd2027ff87602a1728e67",
+  "cases": {
+    "EOS_injected_mapping_rejected": 1,
+    "PAD_injected_mapping_rejected": 1,
+    "bad_prob": 1,
+    "bad_source_role_rejected": 1,
+    "bounded_success_16_rows_4_sessions": 1,
+    "duplicate": 1,
+    "duplicate_source_rejected": 1,
+    "failed_11_partial_unaccepted": 1,
+    "full_248320_class_memory_and_parser": 1,
+    "masked_output_full_renormalization": 1,
+    "original_11_then_reset_positive_control": 1,
+    "overwrite_refused": 1,
+    "positive": 1,
+    "truncate": 1,
+    "valid_native_head": 1
+  },
+  "full_real_vocab_class_count": 248320,
+  "partial_failure_receipt_sha256": "05b934c9078661d91d0ea15c1adf36a9543fc7827d9f3b5deee25d21acb066ad",
+  "passed": 15,
+  "required_next_step": "Supervisor integrate bounded sessions and run real Qwen source-pinned train-scoring qualification under task-scoped admission",
+  "schema": "tensor64-qwen-bounded-fullhead-synthetic-transport-test-v1",
+  "source_scope": "SYNTHETIC_ONLY"
+}
