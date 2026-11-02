@@ -69,6 +69,20 @@ def main():
   raise ValueError("Historical hardware observation accidentally made an admission authorization")
  if hw["gpu0"]["canonical_lease_disagrees_with_physical_occupancy"] is not True:
   raise ValueError("Physical GPU0 DeepSeek occupation cannot be inferred from stale lease")
+ directive=model.get("current_student_tokenizer_owner_directive",{})
+ if (directive.get("frozen_ultra_only_deliverable_permitted") is not False or
+     directive.get("frozen_ultra_is_only_a_historical_baseline") is not True or
+     directive.get("qwen_and_groot_must_have_distinct_student_optimization_and_artifacts") is not True or
+     directive.get("explicitly_no_model_training_on_private_research_only_text") is not True):
+  raise ValueError("Owner-specific new-tokenizer directive was undone")
+ if set(directive.get("required_independent_models",[]))!=ACTIVE:
+  raise ValueError("Four independently optimized candidate students are mandatory")
+ if not all(fragment in DOCUMENT.read_text(encoding="utf8") for fragment in
+    ("TEACHER-SPECIFIC OPTIMIZED STUDENT TOKENIZERS ARE MANDATORY",
+     "frozen Ultra tokenizer is a historical control")):
+  raise ValueError("Readable registry reverted to a frozen-only default")
+ if "four distinct, optimized ASCII16K" not in runbook.read_text(encoding="utf8"):
+  raise ValueError("Tokenizer runbook must state owner four-student requirement")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]

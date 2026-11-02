@@ -4,6 +4,23 @@
   "canonical_issue": "SCO-396",
   "canonical_issue_document_key": "tensor64-teacher-model-registry",
   "current_tokenizer_adapter_runbook": "experiments/teacher_transfer_v1/teacher_registry_v1/ACTIVE_TOKENIZER_ADAPTER_RUNBOOK.md",
+  "current_student_tokenizer_owner_directive": {
+    "as_of": "2026-11-02T12:07:00-08:00",
+    "primary_deliverable": "A separately deeply optimized 16384-ID ASCII-only student tokenizer PER ACTIVE TEACHER MODEL",
+    "required_independent_models": [
+      "nemotron35_lightning",
+      "groot19",
+      "qwen36_35b_a3b",
+      "ling3_tiny"
+    ],
+    "qwen_and_groot_may_share_original_teacher_bpe": true,
+    "qwen_and_groot_must_have_distinct_student_optimization_and_artifacts": true,
+    "frozen_ultra_is_only_a_historical_baseline": true,
+    "frozen_ultra_only_deliverable_permitted": false,
+    "retire_negative_first_pass_bpe_as_sole_solution": true,
+    "source_evaluation_training_and_inference_gates_still_required": true,
+    "explicitly_no_model_training_on_private_research_only_text": true
+  },
   "latest_source_grouped_tokenizer_research": {
     "research_only": true,
     "source_panels_documented": 4883,
