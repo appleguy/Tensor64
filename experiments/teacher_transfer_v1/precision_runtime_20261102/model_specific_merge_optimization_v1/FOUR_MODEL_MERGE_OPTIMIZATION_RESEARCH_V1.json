@@ -1,0 +1,761 @@
+{
+  "GPU_used": false,
+  "active_model_count": 4,
+  "design_profiles": [
+    "rank_asc",
+    "frequency_closure",
+    "length_closure"
+  ],
+  "design_train_docs": 20499,
+  "design_tune_docs": 2331,
+  "diagnostic_counts": {
+    "legacy_713": 713,
+    "webdomain_diagnostic": 1670,
+    "wikipedia_diagnostic": 2500
+  },
+  "elapsed_seconds": 99.34494837501552,
+  "frozen_Ultra_as_historical_control": true,
+  "limitations": [
+    "These are four new, genuinely distinct optimized tokenizer vocabularies, NOT trained student heads",
+    "Original model-specific Qwen/Groot BPE identical; different Qwen/Groot priors are hypotheses, not validated model probability preferences",
+    "No teacher logits, no model quality, no cross-tokenizer exact continuation likelihood or measured GPU runtime",
+    "Source train/tuning split by original source_group_hash; source-family diagnostics not semantic lockbox",
+    "Private research-only text not approved for model training; any new 16K student needs fresh model/head training on licensed clean data",
+    "Source original tokenizer normalization and special tokens remain untouched; student tokenizer normalizer removed to preserve UTF8 byte roundtrip"
+  ],
+  "model_source_tokenizer_pins": {
+    "Groot19": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+    "LingTiny": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+    "Nemotron35": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+    "Qwen36": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+  },
+  "model_specific_artifact_sha256": {
+    "Groot19": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+    "LingTiny": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+    "Nemotron35": "b2a2ee2f3fabfdd2c829d0e081f2b4a7e8d8fa7f570fbe443dbd7ae8f23168bd",
+    "Qwen36": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86"
+  },
+  "new_student_head_trained": false,
+  "old_Ultra_only_baseline_allowed": false,
+  "original_native_teacher_weights_loaded": false,
+  "original_panel_manifest_sha256": "b79f04891ceff6cb2f7ba589a06ae9705bde67eaa740b8d47f03dd16b75fd831",
+  "predeclared_design_score": "source_Cs + 0.25*(candidate_bytes_per_token/Ultra_historical_bytes_per_token-1)",
+  "predeclared_plan_sha256": "1ad29642217ae5bb09b8d7549be9060c6132e28c0ef59fe961a0bc6258f7191f",
+  "results": {
+    "Groot19": {
+      "chosen_candidate_sha256": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+      "chosen_profile_frozen_before_external_diagnostics": "frequency_closure",
+      "design_prior_weights_by_source_dataset": {
+        "cosmopedia": 1.4,
+        "dclm": 0.8,
+        "finemath": 2.0,
+        "fineweb": 0.7
+      },
+      "design_tune_profiles": {
+        "frequency_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 11407,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 245805,
+            "packages_skipped_budget": 0,
+            "score_formula": "frequency_closure",
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.9057576862830089,
+            "C_s_delta_vs_historical": 0.022092255287734397,
+            "C_t": 0.9991894539602074,
+            "O_t_teacher_token_occurrence": 0.9194857600472721,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 1.0033900873423232,
+            "docs": 2331,
+            "predeclared_design_score": 0.9066052081185897,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.116531609392868,
+            "student_tokens": 567537,
+            "teacher_tokens": 514468
+          }
+        },
+        "length_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 10636,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 245805,
+            "packages_skipped_budget": 0,
+            "score_formula": "length_closure",
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.9020277503799619,
+            "C_s_delta_vs_historical": 0.018362319384687353,
+            "C_t": 0.9990320097654276,
+            "O_t_teacher_token_occurrence": 0.9157168181500113,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9994155782616173,
+            "docs": 2331,
+            "predeclared_design_score": 0.9018816449453662,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.10022569560227,
+            "student_tokens": 569794,
+            "teacher_tokens": 514468
+          }
+        },
+        "rank_asc": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 0,
+            "new_student_normalizer": null,
+            "original_rank_fill": 16126,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 16447,
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.8477959230756554,
+            "C_s_delta_vs_historical": -0.03586950791961907,
+            "C_t": 1.0,
+            "O_t_teacher_token_occurrence": 0.8520102319289052,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.938419326664799,
+            "docs": 2331,
+            "predeclared_design_score": 0.8324007547418552,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.8499810490582207,
+            "student_tokens": 606830,
+            "teacher_tokens": 514468
+          }
+        }
+      },
+      "independent_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.8980768648353978,
+          "C_s_delta_vs_historical": -0.003618387958906566,
+          "C_t": 0.9992249786026701,
+          "O_t_teacher_token_occurrence": 0.9133795650445132,
+          "Ultra_historical_C_s": 0.9016952527943044,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.006108405217189755,
+            -0.0012724920512340067
+          ],
+          "compression_ratio_vs_historical": 0.9732820497289439,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.248662891062722,
+          "student_tokens": 165095,
+          "teacher_tokens": 148383
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8930054078007709,
+          "C_s_delta_vs_historical": -4.017724508309506e-05,
+          "C_t": 0.9990411645492384,
+          "O_t_teacher_token_occurrence": 0.9075077905380374,
+          "Ultra_historical_C_s": 0.893045585045854,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0015738805026930425,
+            0.0015180099914990609
+          ],
+          "compression_ratio_vs_historical": 0.9778379997224271,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.042541690710806,
+          "student_tokens": 410703,
+          "teacher_tokens": 367112
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.864728964959675,
+          "C_s_delta_vs_historical": -0.010148509660907967,
+          "C_t": 0.998966143839181,
+          "O_t_teacher_token_occurrence": 0.8806824852500267,
+          "Ultra_historical_C_s": 0.874877474620583,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.011534604708946666,
+            -0.008743143678049408
+          ],
+          "compression_ratio_vs_historical": 0.9671666648970298,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.7865302327274604,
+          "student_tokens": 659269,
+          "teacher_tokens": 570679
+        }
+      },
+      "native_original_model_source_SHA256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "original_weighted_teacher_piece_type_count": 62260,
+      "student_training_authorized": false,
+      "trained_student_weights": false,
+      "training_excluded_documents": {}
+    },
+    "LingTiny": {
+      "chosen_candidate_sha256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+      "chosen_profile_frozen_before_external_diagnostics": "frequency_closure",
+      "design_prior_weights_by_source_dataset": {
+        "cosmopedia": 1.2,
+        "dclm": 1.1,
+        "finemath": 1.0,
+        "fineweb": 0.9
+      },
+      "design_tune_profiles": {
+        "frequency_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 11320,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 134738,
+            "packages_skipped_budget": 0,
+            "score_formula": "frequency_closure",
+            "source_ascii_merges_available": 83489,
+            "source_native_emitted_candidate_pieces": 61340
+          },
+          "tune": {
+            "C_s": 0.9040681314890348,
+            "C_s_delta_vs_historical": 0.025021102807527118,
+            "C_t": 0.9995550161812298,
+            "O_t_teacher_token_occurrence": 0.9191439358915087,
+            "Ultra_historical_C_s": 0.8790470286815076,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9921804899041552,
+            "docs": 2331,
+            "predeclared_design_score": 0.9021132539650736,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.070542853110642,
+            "student_tokens": 573949,
+            "teacher_tokens": 519120
+          }
+        },
+        "length_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 10541,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 125611,
+            "packages_skipped_budget": 0,
+            "score_formula": "length_closure",
+            "source_ascii_merges_available": 83489,
+            "source_native_emitted_candidate_pieces": 61340
+          },
+          "tune": {
+            "C_s": 0.8979925323658068,
+            "C_s_delta_vs_historical": 0.018945503684299148,
+            "C_t": 0.9993142240715056,
+            "O_t_teacher_token_occurrence": 0.9133822622900293,
+            "Ultra_historical_C_s": 0.8790470286815076,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.985750216810659,
+            "docs": 2331,
+            "predeclared_design_score": 0.8944300865684716,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.044161864519737,
+            "student_tokens": 577693,
+            "teacher_tokens": 519120
+          }
+        },
+        "rank_asc": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 0,
+            "new_student_normalizer": null,
+            "original_rank_fill": 16126,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 24347,
+            "source_ascii_merges_available": 83489,
+            "source_native_emitted_candidate_pieces": 61340
+          },
+          "tune": {
+            "C_s": 0.8811143944884523,
+            "C_s_delta_vs_historical": 0.0020673658069446654,
+            "C_t": 1.0,
+            "O_t_teacher_token_occurrence": 0.8875038526737555,
+            "Ultra_historical_C_s": 0.8790470286815076,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9665593392660435,
+            "docs": 2331,
+            "predeclared_design_score": 0.8727542293049632,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.96542892204704,
+            "student_tokens": 589163,
+            "teacher_tokens": 519120
+          }
+        }
+      },
+      "independent_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.8954914419481349,
+          "C_s_delta_vs_historical": -0.0016047219511954314,
+          "C_t": 0.9996402633543745,
+          "O_t_teacher_token_occurrence": 0.9129980316296749,
+          "Ultra_historical_C_s": 0.8970961638993303,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0038984720294833602,
+            0.0006404245767498895
+          ],
+          "compression_ratio_vs_historical": 0.9770103061441644,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.264937828717357,
+          "student_tokens": 164465,
+          "teacher_tokens": 147330
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8938319239156187,
+          "C_s_delta_vs_historical": 0.0039063510211289065,
+          "C_t": 0.9995620343235323,
+          "O_t_teacher_token_occurrence": 0.9098953207963405,
+          "Ultra_historical_C_s": 0.8899255728944898,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.0024791218683065026,
+            0.005380232014627429
+          ],
+          "compression_ratio_vs_historical": 0.9708808981592957,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.013779898754007,
+          "student_tokens": 413646,
+          "teacher_tokens": 369892
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.866815702807931,
+          "C_s_delta_vs_historical": -0.007152143395860344,
+          "C_t": 0.9993859108930758,
+          "O_t_teacher_token_occurrence": 0.8850684666108509,
+          "Ultra_historical_C_s": 0.8739678462037913,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.008404155201214316,
+            -0.005872260799771478
+          ],
+          "compression_ratio_vs_historical": 0.9566664916242189,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.745421264656679,
+          "student_tokens": 666505,
+          "teacher_tokens": 578092
+        }
+      },
+      "native_original_model_source_SHA256": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+      "original_weighted_teacher_piece_type_count": 61340,
+      "student_training_authorized": false,
+      "trained_student_weights": false,
+      "training_excluded_documents": {}
+    },
+    "Nemotron35": {
+      "chosen_candidate_sha256": "b2a2ee2f3fabfdd2c829d0e081f2b4a7e8d8fa7f570fbe443dbd7ae8f23168bd",
+      "chosen_profile_frozen_before_external_diagnostics": "frequency_closure",
+      "design_prior_weights_by_source_dataset": {
+        "cosmopedia": 1.0,
+        "dclm": 1.0,
+        "finemath": 1.0,
+        "fineweb": 1.0
+      },
+      "design_tune_profiles": {
+        "frequency_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 10999,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 269420,
+            "packages_skipped_budget": 1,
+            "score_formula": "frequency_closure",
+            "source_ascii_merges_available": 80728,
+            "source_native_emitted_candidate_pieces": 52032
+          },
+          "tune": {
+            "C_s": 0.8677741552398153,
+            "C_s_delta_vs_historical": -0.03290736640960412,
+            "C_t": 0.9946041414334174,
+            "O_t_teacher_token_occurrence": 0.9281830892117879,
+            "Ultra_historical_C_s": 0.9006815216494194,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9674855037130542,
+            "docs": 2331,
+            "predeclared_design_score": 0.8596455311680788,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.969228625940581,
+            "student_tokens": 588599,
+            "teacher_tokens": 513542
+          }
+        },
+        "length_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 10209,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 269420,
+            "packages_skipped_budget": 0,
+            "score_formula": "length_closure",
+            "source_ascii_merges_available": 80728,
+            "source_native_emitted_candidate_pieces": 52032
+          },
+          "tune": {
+            "C_s": 0.8673747124094779,
+            "C_s_delta_vs_historical": -0.03330680923994145,
+            "C_t": 0.9947307133593747,
+            "O_t_teacher_token_occurrence": 0.9230695834031102,
+            "Ultra_historical_C_s": 0.9006815216494194,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9669171145013541,
+            "docs": 2331,
+            "predeclared_design_score": 0.8591039910348165,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.966896739084295,
+            "student_tokens": 588945,
+            "teacher_tokens": 513542
+          }
+        },
+        "rank_asc": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 0,
+            "new_student_normalizer": null,
+            "original_rank_fill": 16126,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 55103,
+            "source_ascii_merges_available": 80728,
+            "source_native_emitted_candidate_pieces": 52032
+          },
+          "tune": {
+            "C_s": 0.791971436633169,
+            "C_s_delta_vs_historical": -0.10871008501625035,
+            "C_t": 0.9947365551405727,
+            "O_t_teacher_token_occurrence": 0.8642077960517348,
+            "Ultra_historical_C_s": 0.9006815216494194,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.8828551584287048,
+            "docs": 2331,
+            "predeclared_design_score": 0.7626852262403452,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.6220221945918123,
+            "student_tokens": 645022,
+            "teacher_tokens": 513542
+          }
+        }
+      },
+      "independent_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.8556584476056716,
+          "C_s_delta_vs_historical": -0.06218651517842644,
+          "C_t": 0.9942912479345559,
+          "O_t_teacher_token_occurrence": 0.9220548798656446,
+          "Ultra_historical_C_s": 0.917844962784098,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.06500438280514122,
+            -0.059281653500862105
+          ],
+          "compression_ratio_vs_historical": 0.9364251455478954,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.0877716456965025,
+          "student_tokens": 171593,
+          "teacher_tokens": 147668
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8557667695992673,
+          "C_s_delta_vs_historical": -0.055456061021174397,
+          "C_t": 0.994178274652306,
+          "O_t_teacher_token_occurrence": 0.9196989289553086,
+          "Ultra_historical_C_s": 0.9112228306204417,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.05722099191842568,
+            -0.053578762294253145
+          ],
+          "compression_ratio_vs_historical": 0.9430684873604246,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 3.8987988587396822,
+          "student_tokens": 425845,
+          "teacher_tokens": 366558
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.8138515201127271,
+          "C_s_delta_vs_historical": -0.07571802176389908,
+          "C_t": 0.9920210472595448,
+          "O_t_teacher_token_occurrence": 0.8883157792853434,
+          "Ultra_historical_C_s": 0.8895695418766262,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.07733259709916948,
+            -0.07419557882985707
+          ],
+          "compression_ratio_vs_historical": 0.9205611524501693,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.6040661463431536,
+          "student_tokens": 692646,
+          "teacher_tokens": 568245
+        }
+      },
+      "native_original_model_source_SHA256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "original_weighted_teacher_piece_type_count": 52032,
+      "student_training_authorized": false,
+      "trained_student_weights": false,
+      "training_excluded_documents": {
+        "native_special_encoded": 1
+      }
+    },
+    "Qwen36": {
+      "chosen_candidate_sha256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86",
+      "chosen_profile_frozen_before_external_diagnostics": "frequency_closure",
+      "design_prior_weights_by_source_dataset": {
+        "cosmopedia": 1.0,
+        "dclm": 1.5,
+        "finemath": 0.75,
+        "fineweb": 1.5
+      },
+      "design_tune_profiles": {
+        "frequency_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 11339,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 245805,
+            "packages_skipped_budget": 0,
+            "score_formula": "frequency_closure",
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.9085557140307065,
+            "C_s_delta_vs_historical": 0.024890283035431948,
+            "C_t": 0.9992244415590474,
+            "O_t_teacher_token_occurrence": 0.921262352566146,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 1.0064544749199817,
+            "docs": 2331,
+            "predeclared_design_score": 0.9101693327607019,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.129103637446558,
+            "student_tokens": 565809,
+            "teacher_tokens": 514468
+          }
+        },
+        "length_closure": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 10540,
+            "new_student_normalizer": null,
+            "original_rank_fill": 0,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 245805,
+            "packages_skipped_budget": 0,
+            "score_formula": "length_closure",
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.9019263034489536,
+            "C_s_delta_vs_historical": 0.018260872453679133,
+            "C_t": 0.9989231594579254,
+            "O_t_teacher_token_occurrence": 0.9152542043431273,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.9994120702848037,
+            "docs": 2331,
+            "predeclared_design_score": 0.9017793210201546,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 4.100211303694656,
+            "student_tokens": 569796,
+            "teacher_tokens": 514468
+          }
+        },
+        "rank_asc": {
+          "design_merge_selection_metadata": {
+            "merge_count": 16126,
+            "merge_target_packages_selected": 0,
+            "new_student_normalizer": null,
+            "original_rank_fill": 16126,
+            "original_source_merge_prefix_retained": false,
+            "original_teacher_merge_dependency_closure_enforced": true,
+            "original_teacher_merge_first_selected_rank": 0,
+            "original_teacher_merge_last_selected_rank": 16447,
+            "source_ascii_merges_available": 127630,
+            "source_native_emitted_candidate_pieces": 62260
+          },
+          "tune": {
+            "C_s": 0.8477959230756554,
+            "C_s_delta_vs_historical": -0.03586950791961907,
+            "C_t": 1.0,
+            "O_t_teacher_token_occurrence": 0.8520102319289052,
+            "Ultra_historical_C_s": 0.8836654309952745,
+            "Ultra_historical_bytes_per_token": 4.10262335787701,
+            "Ultra_historical_control_tokens": 569461,
+            "compression_ratio_vs_historical": 0.938419326664799,
+            "docs": 2331,
+            "predeclared_design_score": 0.8324007547418552,
+            "source_ASCII_bytes": 2336284,
+            "student_bytes_per_token": 3.8499810490582207,
+            "student_tokens": 606830,
+            "teacher_tokens": 514468
+          }
+        }
+      },
+      "independent_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.9062904921399408,
+          "C_s_delta_vs_historical": 0.004595239345636437,
+          "C_t": 0.9993058504006523,
+          "O_t_teacher_token_occurrence": 0.9199032234150812,
+          "Ultra_historical_C_s": 0.9016952527943044,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.002547278532909139,
+            0.006675751084278236
+          ],
+          "compression_ratio_vs_historical": 0.9821040021514315,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.287173312470968,
+          "student_tokens": 163612,
+          "teacher_tokens": 148383
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.9017026246235171,
+          "C_s_delta_vs_historical": 0.008657039577663173,
+          "C_t": 0.9990003050840071,
+          "O_t_teacher_token_occurrence": 0.9141787792281375,
+          "Ultra_historical_C_s": 0.893045585045854,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.007335383789545185,
+            0.010051157714615197
+          ],
+          "compression_ratio_vs_historical": 0.9874018071178314,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.082080029503965,
+          "student_tokens": 406725,
+          "teacher_tokens": 367112
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.8744236485843919,
+          "C_s_delta_vs_historical": -0.00045382603619104067,
+          "C_t": 0.9989451162562492,
+          "O_t_teacher_token_occurrence": 0.8889901328067092,
+          "Ultra_historical_C_s": 0.874877474620583,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0017119006591568204,
+            0.0008064748789787545
+          ],
+          "compression_ratio_vs_historical": 0.9780303890199495,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.829062529718719,
+          "student_tokens": 651946,
+          "teacher_tokens": 570679
+        }
+      },
+      "native_original_model_source_SHA256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "original_weighted_teacher_piece_type_count": 62260,
+      "student_training_authorized": false,
+      "trained_student_weights": false,
+      "training_excluded_documents": {}
+    }
+  },
+  "retention_through": "2026-11-30",
+  "schema": "tensor64-four-model-domainweighted-native-merge-closure-ASCII16K-v1",
+  "selected_on_independent_diagnostics": false,
+  "semantic_disjoint_certified": false,
+  "source_design_documents": 22830,
+  "source_group_blocked_design_tuning": true,
+  "source_train_role_authorized": false,
+  "source_weight_priors": {
+    "Groot19": {
+      "cosmopedia": 1.4,
+      "dclm": 0.8,
+      "finemath": 2.0,
+      "fineweb": 0.7
+    },
+    "LingTiny": {
+      "cosmopedia": 1.2,
+      "dclm": 1.1,
+      "finemath": 1.0,
+      "fineweb": 0.9
+    },
+    "Nemotron35": {
+      "cosmopedia": 1.0,
+      "dclm": 1.0,
+      "finemath": 1.0,
+      "fineweb": 1.0
+    },
+    "Qwen36": {
+      "cosmopedia": 1.0,
+      "dclm": 1.5,
+      "finemath": 0.75,
+      "fineweb": 1.5
+    }
+  }
+}
