@@ -1,0 +1,304 @@
+{
+  "GPU_used": false,
+  "design_source_group_tune_docs": 2331,
+  "independent_diagnostic_lockbox": false,
+  "original_method_receipts": {
+    "merge_v1": "86e7d7dc2bc06514eaec3ec31ed0628ac5acaa69d3ccf9cc5f581eb42feb1a5c",
+    "piece_v2": "536ba2a8bf6b194d40e6f3aa8da1f2aa60056b560f1abc00d5d1e4945e7f6962"
+  },
+  "owner_policy": "FOUR_DISTINCT_NEW_STUDENT_TOKENIZERS_FROZEN_CONTROL_ONLY",
+  "posthoc_cross_method_selection_exploratory": true,
+  "private_manifest_sha256": "319f34ccc49c68c4e5991e9d76064a736d164a43def6285eb8b763ff71aa4a5c",
+  "retention_through": "2026-11-30",
+  "schema": "tensor64-selected-four-teacher-individual-ASCII16K-student-v1",
+  "selected": {
+    "Groot19": {
+      "design_score": 0.9066052081185897,
+      "exploratory_reused_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.8980768648353978,
+          "C_s_delta_vs_historical": -0.003618387958906566,
+          "C_t": 0.9992249786026701,
+          "O_t_teacher_token_occurrence": 0.9133795650445132,
+          "Ultra_historical_C_s": 0.9016952527943044,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.006108405217189755,
+            -0.0012724920512340067
+          ],
+          "compression_ratio_vs_historical": 0.9732820497289439,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.248662891062722,
+          "student_tokens": 165095,
+          "teacher_tokens": 148383
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8930054078007709,
+          "C_s_delta_vs_historical": -4.017724508309506e-05,
+          "C_t": 0.9990411645492384,
+          "O_t_teacher_token_occurrence": 0.9075077905380374,
+          "Ultra_historical_C_s": 0.893045585045854,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0015738805026930425,
+            0.0015180099914990609
+          ],
+          "compression_ratio_vs_historical": 0.9778379997224271,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.042541690710806,
+          "student_tokens": 410703,
+          "teacher_tokens": 367112
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.864728964959675,
+          "C_s_delta_vs_historical": -0.010148509660907967,
+          "C_t": 0.998966143839181,
+          "O_t_teacher_token_occurrence": 0.8806824852500267,
+          "Ultra_historical_C_s": 0.874877474620583,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.011534604708946666,
+            -0.008743143678049408
+          ],
+          "compression_ratio_vs_historical": 0.9671666648970298,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.7865302327274604,
+          "student_tokens": 659269,
+          "teacher_tokens": 570679
+        }
+      },
+      "method": "merge_v1",
+      "other_method_design_scores": {
+        "merge_v1": 0.9066052081185897,
+        "piece_v2": 0.8966374009358234
+      },
+      "profile": "frequency_closure",
+      "selected_on_design_only": true,
+      "source_candidate_sha256": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+      "student_embedding_and_output_head_trained": false
+    },
+    "LingTiny": {
+      "design_score": 0.9021132539650736,
+      "exploratory_reused_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.8954914419481349,
+          "C_s_delta_vs_historical": -0.0016047219511954314,
+          "C_t": 0.9996402633543745,
+          "O_t_teacher_token_occurrence": 0.9129980316296749,
+          "Ultra_historical_C_s": 0.8970961638993303,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0038984720294833602,
+            0.0006404245767498895
+          ],
+          "compression_ratio_vs_historical": 0.9770103061441644,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.264937828717357,
+          "student_tokens": 164465,
+          "teacher_tokens": 147330
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8938319239156187,
+          "C_s_delta_vs_historical": 0.0039063510211289065,
+          "C_t": 0.9995620343235323,
+          "O_t_teacher_token_occurrence": 0.9098953207963405,
+          "Ultra_historical_C_s": 0.8899255728944898,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.0024791218683065026,
+            0.005380232014627429
+          ],
+          "compression_ratio_vs_historical": 0.9708808981592957,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.013779898754007,
+          "student_tokens": 413646,
+          "teacher_tokens": 369892
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.866815702807931,
+          "C_s_delta_vs_historical": -0.007152143395860344,
+          "C_t": 0.9993859108930758,
+          "O_t_teacher_token_occurrence": 0.8850684666108509,
+          "Ultra_historical_C_s": 0.8739678462037913,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.008404155201214316,
+            -0.005872260799771478
+          ],
+          "compression_ratio_vs_historical": 0.9566664916242189,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.745421264656679,
+          "student_tokens": 666505,
+          "teacher_tokens": 578092
+        }
+      },
+      "method": "merge_v1",
+      "other_method_design_scores": {
+        "merge_v1": 0.9021132539650736,
+        "piece_v2": 0.896515475077841
+      },
+      "profile": "frequency_closure",
+      "selected_on_design_only": true,
+      "source_candidate_sha256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+      "student_embedding_and_output_head_trained": false
+    },
+    "Nemotron35": {
+      "design_score": 0.9130594215067979,
+      "exploratory_reused_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.9035175506875718,
+          "C_s_delta_vs_historical": -0.014327412096526215,
+          "C_t": 0.9904380095890782,
+          "O_t_teacher_token_occurrence": 0.915933038979332,
+          "Ultra_historical_C_s": 0.917844962784098,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.016628808189456133,
+            -0.012071363898261833
+          ],
+          "compression_ratio_vs_historical": 0.9926486032346146,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.33320360280218,
+          "student_tokens": 161874,
+          "teacher_tokens": 147668
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.8987269608669357,
+          "C_s_delta_vs_historical": -0.012495869753506028,
+          "C_t": 0.9891640613490907,
+          "O_t_teacher_token_occurrence": 0.9110727361017902,
+          "Ultra_historical_C_s": 0.9112228306204417,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.013918214146671142,
+            -0.011065313848643631
+          ],
+          "compression_ratio_vs_historical": 0.9954318319271076,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.115277461060271,
+          "student_tokens": 403444,
+          "teacher_tokens": 366558
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.8648939251098335,
+          "C_s_delta_vs_historical": -0.02467561676679264,
+          "C_t": 0.9880562081496538,
+          "O_t_teacher_token_occurrence": 0.8803473853707467,
+          "Ultra_historical_C_s": 0.8895695418766262,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.02606240357173809,
+            -0.023349136764019368
+          ],
+          "compression_ratio_vs_historical": 0.9822217498197682,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.845472022478141,
+          "student_tokens": 649164,
+          "teacher_tokens": 568245
+        }
+      },
+      "method": "piece_v2",
+      "other_method_design_scores": {
+        "merge_v1": 0.8596455311680788,
+        "piece_v2": 0.9130594215067979
+      },
+      "profile": "bytelevel_no_regex",
+      "selected_on_design_only": true,
+      "source_candidate_sha256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+      "student_embedding_and_output_head_trained": false
+    },
+    "Qwen36": {
+      "design_score": 0.9101693327607019,
+      "exploratory_reused_diagnostics": {
+        "legacy_713": {
+          "C_s": 0.9062904921399408,
+          "C_s_delta_vs_historical": 0.004595239345636437,
+          "C_t": 0.9993058504006523,
+          "O_t_teacher_token_occurrence": 0.9199032234150812,
+          "Ultra_historical_C_s": 0.9016952527943044,
+          "Ultra_historical_bytes_per_token": 4.365294615518658,
+          "Ultra_historical_control_tokens": 160684,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.002547278532909139,
+            0.006675751084278236
+          ],
+          "compression_ratio_vs_historical": 0.9821040021514315,
+          "docs": 713,
+          "source_ASCII_bytes": 701433,
+          "student_bytes_per_token": 4.287173312470968,
+          "student_tokens": 163612,
+          "teacher_tokens": 148383
+        },
+        "webdomain_diagnostic": {
+          "C_s": 0.9017026246235171,
+          "C_s_delta_vs_historical": 0.008657039577663173,
+          "C_t": 0.9990003050840071,
+          "O_t_teacher_token_occurrence": 0.9141787792281375,
+          "Ultra_historical_C_s": 0.893045585045854,
+          "Ultra_historical_bytes_per_token": 4.1341630125423,
+          "Ultra_historical_control_tokens": 401601,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            0.007335383789545185,
+            0.010051157714615197
+          ],
+          "compression_ratio_vs_historical": 0.9874018071178314,
+          "docs": 1670,
+          "source_ASCII_bytes": 1660284,
+          "student_bytes_per_token": 4.082080029503965,
+          "student_tokens": 406725,
+          "teacher_tokens": 367112
+        },
+        "wikipedia_diagnostic": {
+          "C_s": 0.8744236485843919,
+          "C_s_delta_vs_historical": -0.00045382603619104067,
+          "C_t": 0.9989451162562492,
+          "O_t_teacher_token_occurrence": 0.8889901328067092,
+          "Ultra_historical_C_s": 0.874877474620583,
+          "Ultra_historical_bytes_per_token": 3.9150752090184953,
+          "Ultra_historical_control_tokens": 637623,
+          "bootstrap_95_Cs_delta_vs_historical": [
+            -0.0017119006591568204,
+            0.0008064748789787545
+          ],
+          "compression_ratio_vs_historical": 0.9780303890199495,
+          "docs": 2500,
+          "source_ASCII_bytes": 2496342,
+          "student_bytes_per_token": 3.829062529718719,
+          "student_tokens": 651946,
+          "teacher_tokens": 570679
+        }
+      },
+      "method": "merge_v1",
+      "other_method_design_scores": {
+        "merge_v1": 0.9101693327607019,
+        "piece_v2": 0.9000804825071755
+      },
+      "profile": "frequency_closure",
+      "selected_on_design_only": true,
+      "source_candidate_sha256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86",
+      "student_embedding_and_output_head_trained": false
+    }
+  },
+  "source_design_train_docs": 20499,
+  "student_model_weights_trained": false,
+  "student_source_rights_authorized": false,
+  "teacher_real_logits_scored": false
+}

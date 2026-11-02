@@ -1,0 +1,66 @@
+{
+  "GPU_used": false,
+  "method": "exact match old raw byte token else verified old source piece composition; input ONLY",
+  "models": {
+    "Groot19": {
+      "input_embedding_recipes": {
+        "base_single_byte_exact": 256,
+        "composed_new_ordinary_piece": 4592,
+        "exact_old_byte_piece_reuse": 11790,
+        "maximum_composition_length": 64,
+        "total_old_components_for_compositions": 10561
+      },
+      "new_output_head_trained": false,
+      "private_initializer_sha256": "3817844a4d2af1396da6c6a0d9be4bcefec8025e00fd10ff9c7870607d2288bd",
+      "student_sha256": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562"
+    },
+    "LingTiny": {
+      "input_embedding_recipes": {
+        "base_single_byte_exact": 256,
+        "composed_new_ordinary_piece": 4169,
+        "exact_old_byte_piece_reuse": 12213,
+        "maximum_composition_length": 32,
+        "same_numerical_row_id": 1,
+        "total_old_components_for_compositions": 9508
+      },
+      "new_output_head_trained": false,
+      "private_initializer_sha256": "f0ed9af4e6121ecccc5aa3afe10b7dd13c7a08d92404ede30eae741ac9c58a88",
+      "student_sha256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62"
+    },
+    "Nemotron35": {
+      "input_embedding_recipes": {
+        "base_single_byte_exact": 256,
+        "composed_new_ordinary_piece": 4494,
+        "exact_old_byte_piece_reuse": 11888,
+        "maximum_composition_length": 16,
+        "same_numerical_row_id": 1,
+        "total_old_components_for_compositions": 9970
+      },
+      "new_output_head_trained": false,
+      "private_initializer_sha256": "635466c48d05aa09cbf5a936360021a6f57ecdc958fdebfa3c4316339286fa08",
+      "student_sha256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f"
+    },
+    "Qwen36": {
+      "input_embedding_recipes": {
+        "base_single_byte_exact": 256,
+        "composed_new_ordinary_piece": 3865,
+        "exact_old_byte_piece_reuse": 12517,
+        "maximum_composition_length": 24,
+        "same_numerical_row_id": 2,
+        "total_old_components_for_compositions": 8627
+      },
+      "new_output_head_trained": false,
+      "private_initializer_sha256": "8336b245c1ffe729038973ab0ec21d1e1dab5ae60f87e8800cdc71a5c02da585",
+      "student_sha256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86"
+    }
+  },
+  "new_student_training_authorized": false,
+  "old_source_weights_loaded": false,
+  "old_ultra_as_active_student": false,
+  "old_ultra_only_optional_donor": true,
+  "output_head_warning": "Old output logits cannot be averaged into exact new-token probabilities; must train new output head",
+  "retention_until": "2026-11-30",
+  "schema": "four-teacher-specific-new-student-tokenizer-optional-embedding-initializers-v1",
+  "selected_source_SHA256": "0519ae42d44dee7bbd27ce1b9058bac01428ad93d1896a1c9887e8290fccdf59",
+  "student_new_output_heads_trained": false
+}

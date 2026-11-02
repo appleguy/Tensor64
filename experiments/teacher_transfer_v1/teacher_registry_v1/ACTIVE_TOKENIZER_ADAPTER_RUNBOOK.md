@@ -5,6 +5,31 @@
 **Paperclip organizational root:** [SCO-396](https://Scotts-Mac-Pro.local/SCO/issues/SCO-396), native document key `tensor64-teacher-model-registry`. Historical model/teacher issues: SCO-301, SCO-413, SCO-414.
 **This runbook is the current operational index**, under the owner-directed `TEACHER_MODEL_REGISTRY.md`. Historical studies are evidence, not competing active model lists.
 
+## 0. Executed selected four students and exact next-agent entrypoint (CURRENT)
+
+**Do not stop at the older three first-pass pretokenizer studies below.** The current executable, independently validated **FOUR selected new 16K student tokenizers** are indexed by:
+
+`experiments/teacher_transfer_v1/precision_runtime_20261102/selected_per_teacher_students_v1/RESULTS.md`
+
+| Current new optimized student | Model-specific selected optimizer | Private student token SHA256 (prefix) | Native original source head → own new student |
+| --- | --- | --- | --- |
+| Nemotron | Native teacher-emitted-piece-trained BPE v2 | `e9557e6aec7aa11b…` | 131,072 original output IDs; 313 student IDs with no one-token inbound |
+| Groot | Source-weighted teacher merge dependency closure v1 | `8c24ad57ada7266a…` | 248,320 original output IDs; zero student IDs without one-token inbound |
+| Qwen3.6 | Separately broad-web-weighted teacher merge closure v1 | `52f9e8fdf685489f…` | 248,320 source IDs; zero student IDs without one-token inbound |
+| Ling | Separately compact-domain-weighted teacher merge closure v1 | `00ae7fd36781616d…` | 157,184 source IDs; zero student IDs without one-token inbound |
+
+**Private original source files** `/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/selected_per_teacher_students_v1_run01/` as `<Model>_OPTIMIZED_ASCII16K_STUDENT_UNTRAINED.tokenizer.json`. The exact four SHA strings, no-offload policy and adapter/embedding blueprint source IDs are machine-pinned in `TEACHER_MODELS.json` and checked by `validate_registry.py`.
+
+**Passed independently**: `FOUR_SELECTED_STUDENTS_INDEPENDENT_OK`; `FOUR_OPTIMIZED_STUDENTS_NATIVE_ADAPTERS_INDEPENDENT_OK` for **784,896 original source head IDs**; `FOUR_OPTIONAL_STUDENT_INIT_BLUEPRINTS_INDEPENDENT_OK` for **four times 16,384 new input-row recipes**. Aggregate SHA chains:
+
+- Four selected new students: `0519ae42d44dee7bbd27ce1b9058bac01428ad93d1896a1c9887e8290fccdf59`.
+- Each original teacher native head → its new student static first-hop adapter: `b182e7a077b495cbf8286672ca4dcebb79a6457ac6ab5775a2beac8be24b7f09`.
+- Optional input embedding donor-only map: `9e54dba49e47485988886c5a2f7c6a6dbb27d3158890db40577826644a40c703`.
+
+**Scientific honesty:** These are **UNTRAINED new student tokenizer candidates**, and original 27K private-text research corpus is NOT approved student TRAIN data; no accepted teacher real full-logit or new-student CE/KD/physical N64 quality result exists. First-hop maps are not exact arbitrary canonical token probabilities. Original Ultra is a **historical control/optional input embedding donor**, not selected target. Final cross-method outcomes are exploratory because earlier web/Wikipedia diagnostics were seen before version 2. Get fresh source-family/semantic-clean heldout data before promotion. Do not reactivate retired Qwen3.8 or parked LFM2.5, and do not use CPU/multi-GPU offload.
+
+**Next work order:** (1) source-cleared new student embeddings/head per selected tokenizer, (2) source-specific native stop/normalization plus fully resident 24GiB teacher fit and full softmax, (3) general-case continuation and EOT/BPM comparisons, (4) matched CE/KD source-clean test and physical N64. **No one may declare the program complete by recommending frozen Ultra.**
+
 ## 1. Find the actual existing rules
 
 Mac Pro canonical repo: `/Volumes/NVM/AI_Coding_Projects/Tensor64/`.

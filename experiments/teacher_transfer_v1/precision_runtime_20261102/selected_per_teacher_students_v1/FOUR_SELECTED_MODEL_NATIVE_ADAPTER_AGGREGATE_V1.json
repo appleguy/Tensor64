@@ -1,0 +1,179 @@
+{
+  "GPU_used": false,
+  "full_source_output_IDs_checked": 784896,
+  "mass_checks": "Full synthetic native output head, normalizer/stop specials residual, zero student PAD1",
+  "model_maps": {
+    "Groot19": {
+      "legacy_reconstructed_source_pieces": 148383,
+      "native_original_output_head": 248320,
+      "ordinary_student_IDs_with_no_firsthop": 0,
+      "private_native_head_map_SHA256": "3fb880ca6e832a3f3c63b89502507449e0f95428faa4b2d8513aeecc5ce20146",
+      "selected_student_SHA256": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+      "source_ordinary_IDs_routed": 248044,
+      "source_possible_stop_ids": [
+        248046,
+        248044
+      ],
+      "source_special_unknown_output_IDs_into_residual": 276,
+      "source_stop_semantics_not_approved": true,
+      "source_tokenizer_SHA256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "synthetic_full_native_mass": [
+        {
+          "explicit_residual": 1.1403560548792924e-07,
+          "source_sum": 0.9999999999999999,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999931,
+          "temperature": 0.5
+        },
+        {
+          "explicit_residual": 0.0009606460758352915,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999997,
+          "temperature": 1.0
+        },
+        {
+          "explicit_residual": 0.001028568785820844,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 1.0000000000000013,
+          "temperature": 2.0
+        }
+      ]
+    },
+    "LingTiny": {
+      "legacy_reconstructed_source_pieces": 147330,
+      "native_original_output_head": 157184,
+      "ordinary_student_IDs_with_no_firsthop": 0,
+      "private_native_head_map_SHA256": "455f3707b0bdc35698302c39d560d7e8fc1c6ca7b368b83769d2c4f04b9366b3",
+      "selected_student_SHA256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+      "source_ordinary_IDs_routed": 156891,
+      "source_possible_stop_ids": [
+        156895
+      ],
+      "source_special_unknown_output_IDs_into_residual": 293,
+      "source_stop_semantics_not_approved": true,
+      "source_tokenizer_SHA256": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+      "synthetic_full_native_mass": [
+        {
+          "explicit_residual": 7.816344455583842e-05,
+          "source_sum": 1.0000000000000004,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 1.0000000000000004,
+          "temperature": 0.5
+        },
+        {
+          "explicit_residual": 0.001766158865097132,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999993,
+          "temperature": 1.0
+        },
+        {
+          "explicit_residual": 0.0019721665332477142,
+          "source_sum": 0.9999999999999999,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999996,
+          "temperature": 2.0
+        }
+      ]
+    },
+    "Nemotron35": {
+      "legacy_reconstructed_source_pieces": 147668,
+      "native_original_output_head": 131072,
+      "ordinary_student_IDs_with_no_firsthop": 313,
+      "private_native_head_map_SHA256": "c1b838bfba9ef3d15540af60a7f70f765eb495f9c704f95d612071cc6b2f1dbb",
+      "selected_student_SHA256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+      "source_ordinary_IDs_routed": 130072,
+      "source_possible_stop_ids": [
+        2,
+        11
+      ],
+      "source_special_unknown_output_IDs_into_residual": 1000,
+      "source_stop_semantics_not_approved": true,
+      "source_tokenizer_SHA256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "synthetic_full_native_mass": [
+        {
+          "explicit_residual": 2.684187792673277e-05,
+          "source_sum": 0.9999999999999999,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999999,
+          "temperature": 0.5
+        },
+        {
+          "explicit_residual": 0.010428804887747684,
+          "source_sum": 0.9999999999999999,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999987,
+          "temperature": 1.0
+        },
+        {
+          "explicit_residual": 0.008112767971119534,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999991,
+          "temperature": 2.0
+        }
+      ]
+    },
+    "Qwen36": {
+      "legacy_reconstructed_source_pieces": 148383,
+      "native_original_output_head": 248320,
+      "ordinary_student_IDs_with_no_firsthop": 0,
+      "private_native_head_map_SHA256": "03dce233ad800df1b29b43c15d8ac473d805cf31d52a5c1ddcc57383bf2def43",
+      "selected_student_SHA256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86",
+      "source_ordinary_IDs_routed": 248044,
+      "source_possible_stop_ids": [
+        248046,
+        248044
+      ],
+      "source_special_unknown_output_IDs_into_residual": 276,
+      "source_stop_semantics_not_approved": true,
+      "source_tokenizer_SHA256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "synthetic_full_native_mass": [
+        {
+          "explicit_residual": 1.1403560548792924e-07,
+          "source_sum": 0.9999999999999999,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999931,
+          "temperature": 0.5
+        },
+        {
+          "explicit_residual": 0.0009606460758352915,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 0.9999999999999999,
+          "temperature": 1.0
+        },
+        {
+          "explicit_residual": 0.001028568785820844,
+          "source_sum": 1.0,
+          "student_EOS0_without_policy_probability": 0.0,
+          "student_PAD1_probability": 0.0,
+          "target_sum": 1.0000000000000009,
+          "temperature": 2.0
+        }
+      ]
+    }
+  },
+  "new_student_head_trained": false,
+  "original_teacher_source_weights_loaded": false,
+  "real_model_logits_used": false,
+  "retention_until": "2026-11-30",
+  "schema": "tensor64-four-selected-students-individual-source-head-static-adapters-v1",
+  "selected_portfolio_sha256": "0519ae42d44dee7bbd27ce1b9058bac01428ad93d1896a1c9887e8290fccdf59",
+  "source_scope": "ORIGINAL_713_ASCII_RESEARCH_ONLY",
+  "source_training_authorized": false,
+  "warning": "First-hop ordinary byte prefix is not exact canonical arbitrary student-token probability"
+}

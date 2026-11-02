@@ -21,6 +21,53 @@
     "source_evaluation_training_and_inference_gates_still_required": true,
     "explicitly_no_model_training_on_private_research_only_text": true
   },
+  "current_selected_student_portfolio": {
+    "status": "FOUR_DISTINCT_UNTRAINED_RESEARCH_STUDENTS_SELECTED_AND_VERIFIED",
+    "canonical_source": "experiments/teacher_transfer_v1/precision_runtime_20261102/selected_per_teacher_students_v1/RESULTS.md",
+    "source_design_groupblocked_train": 20499,
+    "source_design_groupblocked_tune": 2331,
+    "diagnostics_previous_exposure": "EXPLORATORY_REUSED_NOT_FRESH_LOCKBOX",
+    "student_model_training_authorized": false,
+    "four_selected_student_tokenizers_distinct": true,
+    "old_ultra_selected": false,
+    "old_ultra_only_historical_control_optional_input_embedding_donor": true,
+    "teacher_model_full_logits_currently_scored_for_new_candidates": false,
+    "gpu_used": false,
+    "selected_portfolio_aggregate_sha256": "0519ae42d44dee7bbd27ce1b9058bac01428ad93d1896a1c9887e8290fccdf59",
+    "individual_source_output_head_adapter_aggregate_sha256": "b182e7a077b495cbf8286672ca4dcebb79a6457ac6ab5775a2beac8be24b7f09",
+    "optional_input_embedding_blueprint_aggregate_sha256": "9e54dba49e47485988886c5a2f7c6a6dbb27d3158890db40577826644a40c703",
+    "native_teacher_output_classes_independently_verified": 784896,
+    "models": {
+      "nemotron35_lightning": {
+        "candidate_id": "Nemotron35",
+        "method": "teacher_native_piece_BPE_v2",
+        "tokenizer_sha256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+        "native_source_output_width": 131072,
+        "new_student_ordinary_zero_firsthop": 313
+      },
+      "groot19": {
+        "candidate_id": "Groot19",
+        "method": "teacher_frequency_dependency_closed_merge_v1",
+        "tokenizer_sha256": "8c24ad57ada7266a791820ce331179fc3d0a878c3099e053bd8f7de3bb454562",
+        "native_source_output_width": 248320,
+        "new_student_ordinary_zero_firsthop": 0
+      },
+      "qwen36_35b_a3b": {
+        "candidate_id": "Qwen36",
+        "method": "separate_source_weighted_teacher_frequency_merge_v1",
+        "tokenizer_sha256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86",
+        "native_source_output_width": 248320,
+        "new_student_ordinary_zero_firsthop": 0
+      },
+      "ling3_tiny": {
+        "candidate_id": "LingTiny",
+        "method": "separate_compact_domain_teacher_frequency_merge_v1",
+        "tokenizer_sha256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+        "native_source_output_width": 157184,
+        "new_student_ordinary_zero_firsthop": 0
+      }
+    }
+  },
   "latest_source_grouped_tokenizer_research": {
     "research_only": true,
     "source_panels_documented": 4883,

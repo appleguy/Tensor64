@@ -83,6 +83,53 @@ def main():
   raise ValueError("Readable registry reverted to a frozen-only default")
  if "four distinct, optimized ASCII16K" not in runbook.read_text(encoding="utf8"):
   raise ValueError("Tokenizer runbook must state owner four-student requirement")
+ # A later agent must never replace four individually optimized students with
+ # the historical frozen Ultra, or mislabel static source IDs as real softmax.
+ portfolio=model.get("current_selected_student_portfolio",{})
+ selected_path=ROOT.parent/"precision_runtime_20261102/selected_per_teacher_students_v1"
+ required_files={
+   "selected_portfolio_aggregate_sha256":"FOUR_SELECTED_STUDENTS_AGGREGATE_V1.json",
+   "individual_source_output_head_adapter_aggregate_sha256":"FOUR_SELECTED_MODEL_NATIVE_ADAPTER_AGGREGATE_V1.json",
+   "optional_input_embedding_blueprint_aggregate_sha256":"FOUR_STUDENT_EMBED_INIT_AGGREGATE_V1.json",
+ }
+ if (portfolio.get("status")!="FOUR_DISTINCT_UNTRAINED_RESEARCH_STUDENTS_SELECTED_AND_VERIFIED" or
+     portfolio.get("four_selected_student_tokenizers_distinct") is not True or
+     portfolio.get("old_ultra_selected") is not False or
+     portfolio.get("student_model_training_authorized") is not False or
+     portfolio.get("gpu_used") is not False or
+     portfolio.get("teacher_model_full_logits_currently_scored_for_new_candidates") is not False or
+     portfolio.get("native_teacher_output_classes_independently_verified")!=784896 or
+     portfolio.get("diagnostics_previous_exposure")!="EXPLORATORY_REUSED_NOT_FRESH_LOCKBOX"):
+  raise ValueError("New per-teacher optimized student evidence or source-role policy changed")
+ for key,relative in required_files.items():
+  location=selected_path/relative
+  if not location.is_file() or sha(location)!=portfolio.get(key):
+   raise ValueError("Selected per-teacher student native aggregate SHA drift: "+key)
+ chosen=portfolio.get("models",{})
+ if set(chosen)!=ACTIVE or len({v.get("tokenizer_sha256") for v in chosen.values()})!=4:
+  raise ValueError("Four genuine optimized individual candidate tokenizer hashes required")
+ historical_sha="b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98"
+ if any(v.get("tokenizer_sha256")==historical_sha or v.get("new_student_ordinary_zero_firsthop") is None
+        or v.get("native_source_output_width") not in (131072,248320,157184)
+        for v in chosen.values()):
+  raise ValueError("Frozen historical control selected or one model source head missing")
+ if sum(v["native_source_output_width"] for v in chosen.values())!=784896:
+  raise ValueError("Four original output heads not fully accounted")
+ data=json.loads((selected_path/"FOUR_SELECTED_STUDENTS_AGGREGATE_V1.json").read_text(encoding="utf8"))
+ adapter=json.loads((selected_path/"FOUR_SELECTED_MODEL_NATIVE_ADAPTER_AGGREGATE_V1.json").read_text(encoding="utf8"))
+ initializer=json.loads((selected_path/"FOUR_STUDENT_EMBED_INIT_AGGREGATE_V1.json").read_text(encoding="utf8"))
+ for key,v in chosen.items():
+  name=v["candidate_id"]
+  if (data["selected"][name]["source_candidate_sha256"]!=v["tokenizer_sha256"] or
+      adapter["model_maps"][name]["selected_student_SHA256"]!=v["tokenizer_sha256"] or
+      initializer["models"][name]["student_sha256"]!=v["tokenizer_sha256"] or
+      adapter["model_maps"][name]["ordinary_student_IDs_with_no_firsthop"]!=
+          v["new_student_ordinary_zero_firsthop"]):
+   raise ValueError("Model-specific selected student, native map and donor recipe disagree")
+ if ("FOUR selected new 16K student tokenizers" not in runbook.read_text(encoding="utf8")
+       or "CURRENT DELIVERABLE IS COMPLETE AT THE TOKENIZER" not in doc
+       or not (selected_path/"RESULTS.md").is_file()):
+  raise ValueError("Current next-agent entrypoint was lost")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]
