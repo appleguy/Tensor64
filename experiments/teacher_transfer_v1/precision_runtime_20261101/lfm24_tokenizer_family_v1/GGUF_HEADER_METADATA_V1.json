@@ -1,0 +1,40 @@
+{
+  "GPU_used": false,
+  "does_not_validate_native_chat_template": true,
+  "embedded_bos_matches_official_source": true,
+  "embedded_eos_matches_official_source": true,
+  "inference_qualified": false,
+  "metadata_end_offset": 2377396,
+  "metadata_field_count": 32,
+  "public_GGUF_full_source_SHA256": "eb4d2d4d4e61b795726c2f526c4434ca6bc725ad7a783691b58681f025cf58f2",
+  "schema": "tensor64-original-lfm2-24b-q4km-header-identity-v1",
+  "selected_metadata_no_token_strings": {
+    "general.architecture": "lfm2moe",
+    "general.file_type": 15,
+    "general.name": "Ef218A605E23739A1302869B9B3618C8B3F7Eb0D",
+    "lfm2moe.block_count": 40,
+    "lfm2moe.context_length": 128000,
+    "lfm2moe.embedding_length": 2048,
+    "tokenizer.ggml.bos_token_id": 1,
+    "tokenizer.ggml.eos_token_id": 7,
+    "tokenizer.ggml.merges": {
+      "array_type": 8,
+      "count": 63683
+    },
+    "tokenizer.ggml.model": "gpt2",
+    "tokenizer.ggml.padding_token_id": 0,
+    "tokenizer.ggml.token_type": {
+      "array_type": 5,
+      "count": 65536
+    },
+    "tokenizer.ggml.tokens": {
+      "array_type": 8,
+      "count": 65536
+    }
+  },
+  "source_bytes": 14415473952,
+  "staged_source_receipt_SHA256": "392c047c28622e03381ae59cfb0e3a892027c0437ecc96e2c4e3d0fbe99b32ea",
+  "tensor_count": 428,
+  "version": 3,
+  "weights_or_tensor_values_read": false
+}

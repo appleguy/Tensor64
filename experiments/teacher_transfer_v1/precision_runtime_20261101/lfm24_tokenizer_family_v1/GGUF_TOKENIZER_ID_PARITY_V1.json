@@ -1,0 +1,30 @@
+{
+  "GGUF_version": 3,
+  "GPU_used": false,
+  "embedded_merge_count": 63683,
+  "embedded_source_output_tokens": 65536,
+  "exact_public_BPE_and_special_glyph_parity": true,
+  "gguf_header_metadata_sha256": "2c9da0a550017f44215dadd690c31e51ead440946c802a1ded6c71e2a8d85401",
+  "gguf_source_receipt_sha256": "392c047c28622e03381ae59cfb0e3a892027c0437ecc96e2c4e3d0fbe99b32ea",
+  "limitations": [
+    "String/merge identity only; native runtime /tokenize still must pass on identical source text",
+    "GGUF original padding/orphan output identities are not teacher-added vocabulary",
+    "Original model weights not loaded; no inference, quality or teacher logits measured"
+  ],
+  "match_category_counts": {
+    "equal_ordinary": 63893,
+    "equal_special": 509,
+    "unrepresented_output_id": 1134
+  },
+  "model_inference_qualified": false,
+  "native_tokenization_behavior_tested": false,
+  "official_gguf_file_source_sha256": "eb4d2d4d4e61b795726c2f526c4434ca6bc725ad7a783691b58681f025cf58f2",
+  "original_HF_added_token_ids": 509,
+  "original_HF_defined_token_ids": 64402,
+  "original_hf_tokenizer_sha256": "2221c71b5dce048a8abae62843b92bd7deec13cc153f95fa6e3327a47b79a7da",
+  "original_model_tensor_data_read": false,
+  "read_to_header_byte_offset": 2377396,
+  "schema": "tensor64-older-lfm2-24b-official-HF-vs-GGUF-embedded-tokenizer-v1",
+  "source_original_merged_count": 63683,
+  "tensor_count_metadata_only": 428
+}

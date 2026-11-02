@@ -27,6 +27,20 @@ The old LFM2-24B's different 64,400-entry vocabulary rules out blindly reusing L
 
 Source provenance: public original tokenizer receipt `f7f77f17bfcd2e592d59a24bd0b6f23aa35aed63dc3b7c2cd432f3c88f19c14c`; independent component identity receipt `6ac01734af9fe67b8a45aa985bb0c47ec6644feff7af285d78c278c30fa41481`. Zero model weights downloaded; existing public source files preserved in the private research cache through at least 2026-11-30.
 
+## Newly staged official older LFM2-24B Q4 source: original GGUF exact parity
+
+**2026-11-02 verified after the original CPU tokenizer and adapter experiments**, one new official public model GGUF was downloaded on WRX80, NOT loaded for inference or GPU use:
+
+`F:\\Tensor64-TeacherModels\\LFM2-24B-A2B-OLD-OFFICIAL-Q4_K_M-6247d03b\\LFM2-24B-A2B-Q4_K_M.gguf`
+
+- Original publisher `LiquidAI/LFM2-24B-A2B-GGUF` immutable revision `6247d03b87c27c05a258feb5acdfb4d5efbf0bd8`. Source **14,415,473,952 bytes**, full SHA-256 **`eb4d2d4d4e61b795726c2f526c4434ca6bc725ad7a783691b58681f025cf58f2`**, exactly matching the published LFS object. Stage script `stage_official_q4_wrx.py` commit `234fdef1`; source completion receipt SHA **`392c047c28622e03381ae59cfb0e3a892027c0437ecc96e2c4e3d0fbe99b32ea`**.
+- Independently read the **GGUF v3 header only**, not weights/tensors, through source-pinned `gguf_header_audit_wrx.py` commit `d03d5829`. `general.architecture=lfm2moe`, 40 blocks, hidden width 2,048, context 128,000, tokenizer 65,536 output IDs, 63,683 merges, 428 model tensors declared. Header EOS7, BOS1, PAD0 agree with official original public config. Header receipt SHA **`2c9da0a550017f44215dadd690c31e51ead440946c802a1ded6c71e2a8d85401`**.
+- **Stronger embedded-identity audit PASSED** (source `gguf_native_token_parity_wrx.py`, commit `bb446bca`): read every GGUF embedded token string and ordered merge, compared directly with pinned original Hugging Face `LFM2_24B_OLDER.tokenizer.json`. **63,893 ordinary token IDs matched exactly, 509 AddedToken IDs matched, all 63,683 merges matched in sequence, and 1,134 unrepresented output-head slots remained explicitly accounted for. Zero ordinary/special/merge string discrepancies.** Aggregate receipt SHA **`6b209315203b61ef66b9442382e60f779ce9aa615a3ad9f4dc86332e7a6dc49b`**.
+- The quantized file is ~13.75 GiB of weights, leaving theoretically ~10.33 GiB out of 24.08 GiB free on an idle RTX4090 **before** runtime buffers and KV. This leaves a few GiB for additional allocations beyond the strict 6 GiB reserve; **real VRAM fit must be measured by admitted runtime**, not inferred from file size.
+- The embedded-identity check establishes a solid original tokenizer-to-GGUF basis for the previously validated static 65,536→16,384 Ultra first-hop map. It does not prove **runtime /tokenize behavior**, assistant prompt-template semantics, useful answers, quantization fidelity or model-quality/labels/sec. None of these comparisons used any GPU, source-private text or new student training. Real model tests require the existing SCO-396/SCO-414 task-scoped original host supervisor and local inference-capacity policy reconciliation, with source-role gates and no standing reservation.
+
+The two compact source-aggregate receipts (`GGUF_HEADER_METADATA_V1.json` and `GGUF_TOKENIZER_ID_PARITY_V1.json`) are checked into the Tensor64 source tree, while 14.4GB original public GGUF remains solely on WRX80. Retain unchanged through Nov 30.
+
 ## 2. Actual measured Ultra16K structural matches
 
 All teacher original tokenizers were measured against **the identical frozen Ultra16K decoder and source text** using byte-exact encode/decode and actual teacher/student emitted byte offsets. Three panels: 713 previously studied ASCII train-role excerpts; 1,670 web-domain-blocked held-aside research excerpts; 2,500 Wikipedia-family diagnostic excerpts. The older LFM2 tokenizer had four incompatible examples: 3 web-domain, 1 Wikipedia. To avoid denominator shifts, **all teachers were compared on the same 4,879 matched documents**. Fifteen ASCII fixtures passed for each of eight original tokenizer inputs.
