@@ -201,6 +201,38 @@ def main():
  if len(set(new_json["selected_three_student_SHA256"].values())|
         {item["tokenizer_sha256"] for item in chosen.values()})!=7:
   raise ValueError("All six active + parked research tokenizer vocabularies must be distinct")
+ # Do not let a promising structural challenger silently replace the
+ # original selected Mellum student or be promoted as trained model quality.
+ alternatives=expanded.get("alternative_tokenizer_studies",{})
+ if (set(alternatives)!={"mellum_native_merge_frequency_closure","mellum_maxlen16"} or
+     expanded.get("alternative_research_requires_fresh_student_CE_KD_and_N64_acceptance") is not True or
+     expanded.get("selected_mellum_student_sha256_unchanged_after_challenger")!=
+       expanded["models"]["mellum2_12b_a25b_instruct"]["student_tokenizer_sha256"]):
+  raise ValueError("Missing preserved Mellum source/length tokenizer alternatives")
+ for label,record in alternatives.items():
+  if (record.get("research_only_not_default") is not True or
+      record.get("original_selected_student_retained") is not True or
+      record.get("trained_student_quality_gate_pass") is not False or
+      record.get("real_source_native_logits_scored") is not False):
+   raise ValueError("Mellum structural challenger was falsely promoted as trained")
+  for key in ("result_path","firsthop_path","previously_viewed_diagnostics_path","preregistered_plan_path"):
+   relative=record.get(key)
+   if relative is None:continue
+   if not relative.startswith("experiments/teacher_transfer_v1/tokenizer_lab_v1/"):
+    raise ValueError("Mellum evidence pointer escaped scope")
+   local=ROOT.parent/(relative.removeprefix("experiments/teacher_transfer_v1/"))
+   if not local.is_file() or sha(local)!=record.get(key.replace("_path","_sha256")):
+    raise ValueError("Mellum challenger evidence SHA mismatch: "+key)
+ winner=alternatives["mellum_native_merge_frequency_closure"]
+ merge_receipt=json.loads((lab/"MELLUM_MERGE_CHALLENGER_AGGREGATE.json").read_text(encoding="utf8"))
+ geometry_receipt=json.loads((lab/"MELLUM_MERGE_CHALLENGER_FIRSTHOP.json").read_text(encoding="utf8"))
+ if (merge_receipt.get("chosen_profile")!="frequency_closure" or
+     merge_receipt.get("chosen_candidate_tokenizer_SHA256")!=winner.get("candidate_student_tokenizer_sha256") or
+     merge_receipt.get("fresh_lockbox_confirmation") is not False or
+     geometry_receipt["result"]["baseline"]["student_no_onehop_ids"]!=537 or
+     geometry_receipt["result"]["candidate"]["student_no_onehop_ids"]!=0 or
+     geometry_receipt.get("conditional_teacher_likelihood_exact") is not False):
+  raise ValueError("Native teacher-merge challenger is incomplete or overstated")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]

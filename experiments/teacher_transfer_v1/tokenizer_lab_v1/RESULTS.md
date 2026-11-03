@@ -2,6 +2,21 @@
 
 **Status:** Source-only tokenizer design stack and full native-head structural mapping BUILT. New Mellum2 maximum-token-length challenger executed on **native WRX80 Windows CPU** and independently verified. The guarded GPU2 CUDA test was NOT admitted due to genuine unreviewed driver events. No teacher model or student weights were loaded/trained. Existing Mission f40a7b19-c5de-42db-b44f-091e60b48e08 and SCO-396 remain the sole work roots.
 
+## New native-teacher Mellum merge-closure challenger, fully executed on WRX80
+
+**Preregistered and committed before outcomes:** Git **4432c4b7**, MELLUM_MERGE_CHALLENGER_PREREG.md SHA **ed2c4e6b1619c2cfb31960b0d17b659a86afbe144ad1117521f6a6b51e8f0a66**. Native original 98,013 teacher BPE merges included 90,841 reachable raw-ASCII merges; three predeclared original native-merge selection profiles were tested against the selected native-piece-trained Mellum V2. The best was **source-emission-weighted dependency-closed merge selection**, chosen on original 2,331 group-blocked design-tune examples, not web/Wikipedia. It retains original teacher pretokenizer and exact original-source merge ancestry/rank order, with its own 16,384-ID ASCII student vocabulary.
+
+| Native-merge variant | Design-tune teacher boundary C_s | Student tokens vs previous selected Mellum V2 | Student-shorter-than-teacher docs | Gate |
+| --- | ---: | ---: | ---: | --- |
+| Rank-order source-merge prefix control | 86.9890% | +5.0397% | 0 | Fail |
+| Length-weighted dependency closure | 89.2806% | +2.2853% | 0 | Pass |
+| **Frequency-weighted dependency closure (selected challenger)** | **89.9221%** | **+1.5612%** | **0** | **Pass** |
+| Earlier Mellum V2 new-piece student | 89.2407% | baseline | 16 | Reference |
+
+New candidate SHA **6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7**. The full JSON is private write-once at WRX F drive, not in Git. Independent WRX native verifier **INDEPENDENT_NATIVE_MERGE_CHALLENGER_OK** confirmed original teacher merge/subgraph exactness, EOS/PAD, all 256 bases, all 16,126 raw-ASCII merges, byte roundtrip and every design-tune count. A separate 98,304-original-output-ID structural map showed **0 missing first-hop student IDs, versus 537 in the current V2**; 29 original source residual classes unchanged. Post-frozen and previously exposed source panels show web alignment **88.3804→89.0975%** (+0.7170 pp), Wikipedia **85.6886→86.6506%** (+0.9619 pp) at **+1.708% / +2.077% student tokens** respectively. This is stronger structural evidence, not trained transfer quality. The original selected V2 is **not replaced or deleted**.
+
+See [complete six-teacher comparison and methods](SIX_TEACHER_COMPARISON_20261102.md), with the three new aggregate safe receipts and independent source/first-hop checks under MELLUM_MERGE_CHALLENGER_*.json. No GPU or paid inference was launched for this experiment; original source research-only rights apply and earlier web/wiki are not fresh lockboxes.
+
 ## Three new full native-output-head byte-prefix maps
 
 | Source teacher | Native classes checked | Native residual classes | New student IDs lacking direct first-hop | Map SHA256 prefix |

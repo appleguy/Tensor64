@@ -1,0 +1,30 @@
+{
+  "baseline_student_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+  "candidate_student_sha256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7",
+  "conditional_teacher_likelihood_exact": false,
+  "model_inference_used": false,
+  "original_native_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+  "result": {
+    "baseline": {
+      "native_classes": 98304,
+      "native_residual_classes": 29,
+      "native_student_EOS_PAD_unqualified": true,
+      "no_real_logits_or_model": true,
+      "student_no_onehop_ids": 537,
+      "student_onehop_incoming_ids": 15845,
+      "students_total_ordinary": 16382
+    },
+    "candidate": {
+      "native_classes": 98304,
+      "native_residual_classes": 29,
+      "native_student_EOS_PAD_unqualified": true,
+      "no_real_logits_or_model": true,
+      "student_no_onehop_ids": 0,
+      "student_onehop_incoming_ids": 16382,
+      "students_total_ordinary": 16382
+    }
+  },
+  "schema": "t64-mellum-merged-ASCII16K-native-firsthop-comparison-v1",
+  "source_roles": "ORIGINAL_TOKENIZER_STRUCTURE_ONLY",
+  "student_weights_trained": false
+}

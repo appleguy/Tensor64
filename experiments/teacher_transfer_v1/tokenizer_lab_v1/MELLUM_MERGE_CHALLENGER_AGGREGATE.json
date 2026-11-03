@@ -1,0 +1,136 @@
+{
+  "GPU_used": false,
+  "actual_teacher_logits_used": false,
+  "chosen_candidate_tokenizer_SHA256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7",
+  "chosen_profile": "frequency_closure",
+  "cpu_wall_seconds": 65.453,
+  "fresh_lockbox_confirmation": false,
+  "original_native_source_SHA256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+  "original_selected_student_unchanged": true,
+  "prereg_SHA256": "ed2c4e6b1619c2cfb31960b0d17b659a86afbe144ad1117521f6a6b51e8f0a66",
+  "prior_selected_student_SHA256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+  "profile_results": {
+    "frequency_closure": {
+      "construction": {
+        "merge_count": 16126,
+        "merge_target_packages_selected": 10857,
+        "new_student_normalizer": null,
+        "original_rank_fill": 0,
+        "original_source_merge_prefix_retained": false,
+        "original_teacher_merge_dependency_closure_enforced": true,
+        "original_teacher_merge_first_selected_rank": 0,
+        "original_teacher_merge_last_selected_rank": 96945,
+        "packages_skipped_budget": 0,
+        "score_formula": "frequency_closure",
+        "source_ascii_merges_available": 90841,
+        "source_native_emitted_candidate_pieces": 65533
+      },
+      "scores": {
+        "C_s": 0.8992211864551203,
+        "baseline_C_s": 0.8924070131713312,
+        "baseline_aligned": 515606,
+        "baseline_selection_score": 0.8924070131713312,
+        "baseline_tokens": 577770,
+        "candidate_token_inflation_vs_base": 0.015611748619692944,
+        "delta_C_s_percentage_points": 0.6814173283789082,
+        "docs": 2331,
+        "new_aligned": 527654,
+        "new_to_teacher_tokens": 1.1115004754454223,
+        "new_tokens": 586790,
+        "selection_score": 0.895378244346359,
+        "structural_gate_pass": true,
+        "student_fewer_teacher_docs": 0,
+        "teacher_tokens": 527926
+      },
+      "structural": {
+        "max_raw_token_length": 48,
+        "source_native_pretokenizer_kept": true,
+        "student_ordinary_raw_ASCII": true
+      }
+    },
+    "length_closure": {
+      "construction": {
+        "merge_count": 16126,
+        "merge_target_packages_selected": 10205,
+        "new_student_normalizer": null,
+        "original_rank_fill": 0,
+        "original_source_merge_prefix_retained": false,
+        "original_teacher_merge_dependency_closure_enforced": true,
+        "original_teacher_merge_first_selected_rank": 0,
+        "original_teacher_merge_last_selected_rank": 97980,
+        "packages_skipped_budget": 0,
+        "score_formula": "length_closure",
+        "source_ascii_merges_available": 90841,
+        "source_native_emitted_candidate_pieces": 65533
+      },
+      "scores": {
+        "C_s": 0.8928057748733447,
+        "baseline_C_s": 0.8924070131713312,
+        "baseline_aligned": 515606,
+        "baseline_selection_score": 0.8924070131713312,
+        "baseline_tokens": 577770,
+        "candidate_token_inflation_vs_base": 0.022853384564792245,
+        "delta_C_s_percentage_points": 0.03987617020134726,
+        "docs": 2331,
+        "new_aligned": 527625,
+        "new_to_teacher_tokens": 1.1194258286199201,
+        "new_tokens": 590974,
+        "selection_score": 0.8872200807480533,
+        "structural_gate_pass": true,
+        "student_fewer_teacher_docs": 0,
+        "teacher_tokens": 527926
+      },
+      "structural": {
+        "max_raw_token_length": 128,
+        "source_native_pretokenizer_kept": true,
+        "student_ordinary_raw_ASCII": true
+      }
+    },
+    "rank_asc": {
+      "construction": {
+        "merge_count": 16126,
+        "merge_target_packages_selected": 0,
+        "new_student_normalizer": null,
+        "original_rank_fill": 16126,
+        "original_source_merge_prefix_retained": false,
+        "original_teacher_merge_dependency_closure_enforced": true,
+        "original_teacher_merge_first_selected_rank": 0,
+        "original_teacher_merge_last_selected_rank": 16898,
+        "source_ascii_merges_available": 90841,
+        "source_native_emitted_candidate_pieces": 65533
+      },
+      "scores": {
+        "C_s": 0.8698903257273171,
+        "baseline_C_s": 0.8924070131713312,
+        "baseline_aligned": 515606,
+        "baseline_selection_score": 0.8924070131713312,
+        "baseline_tokens": 577770,
+        "candidate_token_inflation_vs_base": 0.05039721688561194,
+        "delta_C_s_percentage_points": -2.251668744401414,
+        "docs": 2331,
+        "new_aligned": 527926,
+        "new_to_teacher_tokens": 1.1495702049150829,
+        "new_tokens": 606888,
+        "selection_score": 0.8578955260278668,
+        "structural_gate_pass": false,
+        "student_fewer_teacher_docs": 0,
+        "teacher_tokens": 527926
+      },
+      "structural": {
+        "max_raw_token_length": 79,
+        "source_native_pretokenizer_kept": true,
+        "student_ordinary_raw_ASCII": true
+      }
+    }
+  },
+  "research_only_not_model_training_authorized": true,
+  "research_source_design_SHA256": "4427edf42ad1e442d546f25c787ad424ecfe4e9450dae126f5006f53170f9f26",
+  "schema": "t64-mellum-native-merge-subset-design-challenger-v1",
+  "student_model_weights_trained": false,
+  "train_examples": 20499,
+  "tune_examples": 2331,
+  "weighted_native_piece_frequency": {
+    "eligible_docs": 20499,
+    "weighted_piece_events": 3507740
+  }
+}

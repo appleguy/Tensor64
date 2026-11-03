@@ -2,6 +2,8 @@
 
 **Execution architecture:** native WRX80 Windows for iterative BPE research and full-head CUDA numerical work, Mac Pro canonical Git/Paperclip control, immutable private original models and tokenizer JSONs. This is a reusable design-and-validation stack, not a deployed student or an inference service.
 
+**Newest experimentally checked alternative:** [six-teacher comparative review](SIX_TEACHER_COMPARISON_20261102.md) and [Mellum source-native merge challenger preregistration](MELLUM_MERGE_CHALLENGER_PREREG.md). The unmodified original teacher merge graph, dependency-closed frequency selection, and its own original pretokenizer achieved **+0.6814 pp design-tune teacher-boundary alignment** with **+1.561% student token count**, and **zero** static first-hop coverage gaps against 537 for selected Mellum V2. It is a new *research alternative*, not a promoted trained student. Independent WRX exact-source ancestor+byte verifier passed. Reused diagnostic panels also favor its boundary alignment, but no fresh source-clean model-quality result exists.
+
 ## Opinionated software stack
 
 | Layer | Implementation | Contract |

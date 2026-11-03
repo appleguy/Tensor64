@@ -1,0 +1,44 @@
+{
+  "candidate_selection_changed_after_diagnostics": false,
+  "challenger_student_sha256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7",
+  "original_native_source_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+  "original_selected_student_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+  "results": {
+    "webdomain_diagnostic": {
+      "baseline_C_s": 0.8838044594839567,
+      "baseline_fewer_teacher_docs": 5,
+      "baseline_tokens": 413725,
+      "candidate_C_s": 0.8909748973961069,
+      "candidate_fewer_teacher_docs": 0,
+      "candidate_minus_baseline_C_s_pp": 0.7170437912150218,
+      "candidate_student_to_teacher_token_ratio": 1.1218185065809294,
+      "candidate_token_inflation_pct": 1.70838117106773,
+      "candidate_tokens": 420793,
+      "docs": 1670,
+      "source_bytes": 1660284,
+      "teacher_aligned_baseline": 365652,
+      "teacher_aligned_candidate": 374916,
+      "teacher_tokens": 375099
+    },
+    "wikipedia_diagnostic": {
+      "baseline_C_s": 0.8568863231665246,
+      "baseline_fewer_teacher_docs": 3,
+      "baseline_tokens": 663794,
+      "candidate_C_s": 0.8665058000531303,
+      "candidate_fewer_teacher_docs": 0,
+      "candidate_minus_baseline_C_s_pp": 0.9619476886605693,
+      "candidate_student_to_teacher_token_ratio": 1.153152969167224,
+      "candidate_token_inflation_pct": 2.0768491429570046,
+      "candidate_tokens": 677580,
+      "docs": 2500,
+      "source_bytes": 2496342,
+      "teacher_aligned_baseline": 568796,
+      "teacher_aligned_candidate": 587127,
+      "teacher_tokens": 587589
+    }
+  },
+  "schema": "t64-mellum-native-merge-reused-source-diagnostic-v1",
+  "source_model_weights_changed": false,
+  "source_role": "REUSED_EXPLORATORY_NOT_FRESH",
+  "student_heads_trained": false
+}

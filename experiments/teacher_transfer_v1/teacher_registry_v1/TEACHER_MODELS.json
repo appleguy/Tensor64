@@ -483,6 +483,40 @@
         "research_only": true
       }
     },
-    "private_originals_retained_until": "2026-11-30"
+    "private_originals_retained_until": "2026-11-30",
+    "alternative_tokenizer_studies": {
+      "mellum_native_merge_frequency_closure": {
+        "research_only_not_default": true,
+        "original_selected_student_retained": true,
+        "preregistered_plan_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_MERGE_CHALLENGER_PREREG.md",
+        "preregistered_plan_sha256": "ed2c4e6b1619c2cfb31960b0d17b659a86afbe144ad1117521f6a6b51e8f0a66",
+        "candidate_student_tokenizer_sha256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7",
+        "result_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_MERGE_CHALLENGER_AGGREGATE.json",
+        "result_sha256": "7ba84b7b512f333414d2fa95978a5cdbb707680f0f9d3054af1487fb6fcca613",
+        "previously_viewed_diagnostics_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_MERGE_CHALLENGER_DIAGNOSTICS.json",
+        "previously_viewed_diagnostics_sha256": "6d9f9f2cb38fe5efbb1fac95e3b8ed240cf2f7afb0f398f18868b8d079dccf1f",
+        "firsthop_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_MERGE_CHALLENGER_FIRSTHOP.json",
+        "firsthop_sha256": "565ca0a227f330555e70a09bc6e1e7c14a64c1dafaedda24a93a7947f21ad931",
+        "design_tune_delta_alignment_pp": 0.6814173283789082,
+        "design_tune_student_token_inflation_pct": 1.5611748619692944,
+        "source_native_firsthop_missing_student_ids": 0,
+        "trained_student_quality_gate_pass": false,
+        "real_source_native_logits_scored": false
+      },
+      "mellum_maxlen16": {
+        "research_only_not_default": true,
+        "original_selected_student_retained": true,
+        "candidate_student_tokenizer_sha256": "a55c7afac9a28db93621c76bc223cbbfea68c9921e8f747a90298fc7c4dd0c49",
+        "result_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_MAX16_WRX_AGGREGATE.json",
+        "result_sha256": "e68011ead566aca77640e3a5ea10615b7a73175dd988bc3d10323cbfb02c6c2d",
+        "max_raw_piece_bytes": 15,
+        "design_tune_delta_alignment_pp": -0.02730682394266326,
+        "design_tune_student_token_inflation_pct": 0.02925039375529792,
+        "trained_student_quality_gate_pass": false,
+        "real_source_native_logits_scored": false
+      }
+    },
+    "selected_mellum_student_sha256_unchanged_after_challenger": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+    "alternative_research_requires_fresh_student_CE_KD_and_N64_acceptance": true
   }
 }
