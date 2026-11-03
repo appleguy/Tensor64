@@ -1,7 +1,7 @@
 # Tensor64 curriculum launch wave 1
 
-Version 1.0, planned November 3, 2026. Deadline: November 30, 2026.
-**PLANNED / UNASSIGNED / OWNER RELEASE REQUIRED.** No dispatch, generation, GPU reservation, assignment, monitor or scheduler is authorized by publishing this plan.
+Version 1.1, reviewed November 3, 2026. Deadline: November 30, 2026.
+**PRODUCTION LANES HELD / ONE AUTHOR-CALIBRATION CHILD RELEASED.** The owner authorized exactly one ChatGPT Web iteration after review. PLAN_REVIEW_v1_1.md defines this narrow exception. W1 and P0 are not dispatched or completed; no other assignment, model call, monitor, retry or continuation is authorized.
 
 ## Native organization
 
@@ -50,7 +50,7 @@ New text is ordinary English using printable ASCII plus TAB/LF/CR. Reject unsupp
 
 Register lane source/fact-family partitions, inherited splits and development reservations BEFORE paraphrases. Need one usable source packet per active lane, not approval of every future source. Producers submit later source proposals in separate namespaces; the existing integrator registers them before authoring. No per-example Board approval is introduced.
 
-Calibrate at most two genuinely available strong author routes using four source-bounded two-example mini-packets each: factual QA, explanatory prose, conversation, persona/story behavior. Total 16 calibration drafts, fixture-only. Hold source bytes, prompts and target limits fixed. Use blind fresh-context independent critique. Measure claim defects, completeness, structural/format compliance, duplicate rate, accepted native positions per author-plus-critic tokens and wall time. This is a small route screen, not a universal leaderboard.
+Calibrate ONE verified strong author route first on FOUR source-bound two-example mini-packets: eight fixture-only drafts. A second route and a fresh independent critic are separate later authorizations, not hidden follow-up calls within this iteration. Questions/scenarios are pinned before authoring. TEXT_READY permits this bounded author calibration without tokenizer engineering; REVIEW_READY and EXPORT_READY remain distinct gates. The current one-turn result cannot select a best author/critic pair or claim token/mask acceptance. See PLAN_REVIEW_v1_1.md.
 
 Default model hypothesis: verified existing subscription Claude Sonnet/Opus or GPT-6.1-class author, preferably a different-family high-reasoning critic. Already admitted GLM-5.3 Flash and DeepSeek V4.1 Flash are optional author/repair/cross-check routes, not automatically idle slots. Verify exact revision, entitlement, quota, project permissions, saved adapter and co-present-session ownership at launch. Do not confuse the Haiku smoke agent with an Opus route. A weaker model may gather sources or validate JSON but cannot silently replace strong author/critic acceptance. No new paid API, cloud spend, agent account, scheduler or direct inference bypass. P0 needs one viable pair, not every optional provider working.
 
@@ -58,7 +58,7 @@ Default model hypothesis: verified existing subscription Claude Sonnet/Opus or G
 
 One assignee owns each activated issue. Preserve that issue and its cursor across turns; model/session changes do not create another task. Reuse the milestone-driven lead pattern through the existing owner, not a new lead service.
 
-A producer turn handles one source/fact-family packet, ordinarily 4-8 drafts. After two successful cycles, permit up to four packets per turn while review capacity permits. Stages: source-ready -> questions-bound -> authored -> structurally-valid -> reviewer-ready -> reviewed -> repaired if needed -> export-candidate. Questions precede answers in separately hashed artifacts and are never training labels.
+A producer turn handles one source/fact-family packet, ordinarily 4-8 drafts. After two successful cycles, permit up to four packets per turn only when independent review keeps up. Never allow more than two unreviewed packets per producer; repair material source defects before drafting more. Stages: source-ready -> questions-bound -> authored -> structurally-valid -> reviewer-ready -> reviewed -> repaired if needed -> export-candidate. Questions precede answers in separately hashed artifacts and are never training labels.
 
 Critic gets pinned source, canonical persona, visible messages and candidate hashes in a fresh context, without author rationale, prior verdict or hidden evaluation answers. Check every material claim, omission, causal/inferential support, relevance, completion, duplication, format/difficulty and persona limits. Produce accept/repair/reject and explicit defects. A model verdict is editorial evidence, not independent ground truth. All accepted outputs also pass deterministic source/role/token/mask gates.
 
@@ -88,7 +88,7 @@ Report unique source bytes, distinct works/semantic/fact families, concepts, que
 
 Milestones after activation:
 
-1. **P0:** current pinned W1 interface, source partitions, CPU tests, 16-fixture calibration and one viable author/critic pairing. Optional providers are not a gate.
+1. **P0:** independently tracked TEXT_READY, REVIEW_READY and EXPORT_READY gates; current pinned interface, source partitions, CPU tests, eight-fixture initial author calibration and later independent review. A second provider is optional, not a prerequisite. A captured author reply alone does not complete P0.
 2. **First 72 hours:** real reviewed packets in unblocked topics, at least one native export, source/format/defect report. Missing topics are named, not filled with weak labels.
 3. **Days 4-7:** disposition all 40 planned TRAIN concept units and up to 320 primary drafts; bounded withheld suite; repeatable accepted snapshot for the existing scorer/student-comparison owners. Low acceptance is a result to fix, not conceal.
 4. **Remainder through November 30:** expand productive source/format/model combinations at measured 10k then 50k accepted-position checkpoints; approach 250k-position shards only when unique-source supply and student quality warrant it. The 5M checkpoint includes qualified existing corpora, not five million newly invented QA tokens. Do not spend the month perfecting taxonomy.
@@ -99,7 +99,7 @@ Preserve staged versus integrated as an ordering-only comparison: same student a
 
 ## Blocking questions, retention and rollback
 
-**No unanswered owner question blocks staging this plan.** Defaults are existing subscriptions/admitted local routes only, no new spend, existing persona/topic/format weights, English/ASCII for new candidates, original owners and source roles preserved, and NO LAUNCH until expressly released.
+**No unanswered owner question blocks staging this plan.** Defaults are existing subscriptions/admitted local routes only, no new spend, existing persona/topic/format weights, English/ASCII for new candidates, original owners and source roles preserved, and no production launch. The current express release covers exactly one bounded ChatGPT Web author-calibration child, not the entire P0 or W1.
 
 Technical gates: healthy authorized runner, pinned current tokenizer/control serializer, real source/rights/semantic qualification, current scorer integration. Optional route/source failure does not block other eligible lanes. Paid inference, moving held source roles, weakening acceptance or evicting a live model needs a new owner decision; none is a default fallback.
 
@@ -122,3 +122,8 @@ All items below were created in backlog with no agent/user assignee. Producer/re
 | P5 | [SCO-523](/SCO/issues/SCO-523) | Curriculum W1 P5: Ultra identity truthful limits and voice pairs | SCO-518 (P0) |
 | R1 | [SCO-524](/SCO/issues/SCO-524) | Curriculum W1 R1: independent factual review and disjoint development suite | SCO-518 (P0) |
 | R2 | [SCO-525](/SCO/issues/SCO-525) | Curriculum W1 R2: independent prose dialogue and persona review | SCO-518 (P0) |
+
+
+## Authorized single iteration
+
+[SCO-537](/SCO/issues/SCO-537) is the only released author-calibration child of P0. Eight fixture-only drafts in one Web reply; no independent review, export approval, automatic retry or further assignment. Original W1/P0 and the seven lanes remain held. A completed reply closes only this child.
