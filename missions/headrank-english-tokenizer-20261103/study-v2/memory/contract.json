@@ -1,0 +1,278 @@
+{
+  "schema": "tensor64-headrank-memory-contract-v2",
+  "evidence": "ANALYTIC source-derived accounting; no new physical run, linker qualification or GPU model",
+  "source_commit": "40dbdaf495765412e05da9b1d453c7b9b0a71036",
+  "decision": "rank128_vocab16384_untied_remains_provisional",
+  "budgets_bytes": {
+    "rdram_physical": 8388608,
+    "rdram_stretch": 8357228,
+    "rdram_historical_strict": 7597480,
+    "stretch_margin_to_physical": 31380,
+    "cart_sdram_physical": 67108864,
+    "save_reserve": 131072,
+    "rom_address_extent_cap": 66977792,
+    "usb_debug_window_start": 58720256,
+    "usb_debug_window_end": 59768832,
+    "usb_reserve": 1048576,
+    "cart_payload_upper_bound_with_usb_and_save": 65929216,
+    "sd_capacity": 536870912,
+    "sd_prefix": 4194304
+  },
+  "matrix_layout": {
+    "scale_tile_rows": 8,
+    "scale_tile_cols": 64,
+    "scale_bytes_per_tile": 2,
+    "int4_elements_per_code_byte": 2,
+    "rsp_batch_rows_multiple": 32,
+    "full_rsp_cols_multiple": 64,
+    "head_d_model": 512,
+    "legacy_payload_formula": "rows*cols/2 + rows*cols/256; only correct for complete 8x64 tiles",
+    "compact_payload_formula": "rows*cols/2 + (rows/8)*ceil(cols/64)*2",
+    "padded_payload_formula": "rows*ceil(cols/64)*64/2 + (rows/8)*ceil(cols/64)*2",
+    "source_scale_note": "QAT uses 8x64 shared scales; deployed e2e reads big-endian Q15 scale words. Byte width is 2; numerical scale conversion is a distinct export contract.",
+    "matrix_section_alignment": 64,
+    "alignment_scope": "All requested A/B matrix code and scale lengths are multiples of 64, so no internal padding is needed when placed at 64-byte boundaries. File headers, asset offsets and allocator overhead are additional.",
+    "rank96": {
+      "a_rows": 96,
+      "a_cols": 512,
+      "a_payload_bytes": 24768,
+      "b_logical_cols": 96,
+      "b_padded_cols": 128,
+      "padded_policy": "Preserve logical rank96, pad B weights and hidden vector with 32 zeros; existing full-tile RSP kernels perform 128-column B work. Requires generalized parser/exporter.",
+      "compact_policy": "x5v6 rsp_gemv supports a compact last32 column tile: RSP computes first64, CPU performs V*32 integer dot MACs plus per-row Q15 floor and accumulate. Timing is unqualified for a vocabulary head.",
+      "v16384_legacy_head_bytes": 817344,
+      "v16384_compact_head_bytes": 819392,
+      "v16384_padded_head_bytes": 1081536,
+      "v16384_padded_rsp_macs": 2146304,
+      "v16384_compact_rsp_macs": 1097728,
+      "v16384_compact_cpu_tail_macs": 524288,
+      "note": "e2e main.c requires cols%64==0; x5v6_main.c allows cols%32==0 with explicit CPU tail. All requested ranks satisfy rows%32; A96 needs no row padding."
+    }
+  },
+  "buffers": {
+    "baseline_vocab": 8192,
+    "baseline_rank": 128,
+    "current_e_state": {
+      "logits_bytes": 32768,
+      "q6_bytes": 32768,
+      "h_mid_bytes": 512,
+      "q6_mid_bytes": 512
+    },
+    "raw_rsp_output_bytes": 65536,
+    "raw_guard_each_bytes": 64,
+    "current_vocab_limit_from_raw_bytes": 16384,
+    "candidate_no_alias_formula": "4*V logits + 4*V q6 + max(65536,4*V) raw + 128 guard + 4*r h_mid + 4*r q6_mid (last two only for factorized paths)",
+    "delta_vs_existing_8k_rank128_formula": "8*(V-8192) + max(0,4*V-65536) + 8*(r-128) if generalized arrays replace the existing rank128 arrays",
+    "definitely_allocated_source": "e_state has distinct logits[V] and q6[V], plus h_mid[128] and q6_mid[128]; x5v6 has static e_state plus heap raw/guards throughout the run.",
+    "logical_lifetimes": "raw RSP output and q6 overlap during CPU unpack; q6 and logits overlap during scale+argmax/CRC. Input x and quant remain needed across relevant layers; allocation lifetime exceeds logical phase lifetime in current static layout.",
+    "possible_new_aliases": "Chunked result reduction, in-place q6-to-logits conversion, head-stage use of a finished expert/core buffer are hypotheses requiring a changed numerical/interface contract and DMA completion/cache/reader ownership proof.",
+    "peak_bytes": null,
+    "peak_status": "UNKNOWN; do not add a component subtotal wholesale to an already measured aggregate anchor, or credit aliases without a link/lifetime trace.",
+    "old_vocab_estimator_gap": "vocab_whatif.whatif_row changes only head weight bytes in RDRAM. It does not increase either V-indexed state array or enlarge raw beyond16K. Known671824B miss is a sensitivity example from one dense build, not a universal correction.",
+    "dense_path_note": "Dense retains the existing fixed128 intermediates in unmodified e_state. Do not substitute r=512 in the factor-intermediate formula. Only factorized variants that generalize the arrays use8*(r-128)."
+  },
+  "input_embedding": {
+    "separate_tiled_bytes_formula": "V*512/2 + (V/8)*8*2 = 258*V",
+    "proposed_rowpacked_bytes_formula": "V*(256 + 8*2) = 272*V",
+    "v16384_tiled_bytes": 4227072,
+    "v16384_rowpacked_bytes": 4456448,
+    "v16384_difference": 229376,
+    "rowpacked_stage_nominal_bytes": 272,
+    "tiled_selected_row_note": "Not a contiguous 258-byte row: codes are interleaved within 8x64 tiles and scales are shared across eight rows. Source format needs gather or full-tile reads; do not assign the 272-byte row DMA to the tiled table without an exporter change."
+  },
+  "tied": {
+    "definition": "E[token] = B[token,:] @ A with z = B @ (A @ h), A shape r x512, B shape V xr, same quantized tensors in both directions.",
+    "mathematical_shared_payload": "A+B only; removes separate dense input table but does not remove a head backing copy.",
+    "extra_input_macs_formula": "512*r per input token, plus B-row decode and projection activation quantization/rounding",
+    "a_transpose_same_fulltile_byte_formula": "512*ceil(r/64)*64/2 + (512/8)*ceil(r/64)*2",
+    "transpose_scale_warning": "An 8x64 output quantization tile transposes to64x8; it is not generally a legal single-scale8x64 input GEMV tile. Simply requantizing A^T changes quantized values and is not exact tensor tying. A transposed kernel preserving original scales, finer-scale representation, or revised QAT/numerical ABI is required.",
+    "activation_rounding_warning": "Current Torch tied input multiplies dequantized B row by dequantized A without an intervening N64 INT16 requantizer. N64 input path must specify scale and rounding and be qualified against a matching training/export contract.",
+    "timing_ms": null,
+    "deployed_tied_input_impl": false
+  },
+  "champion": {
+    "status": "ANALYTIC additive screen only; actual combined16K MoE+realEngram linker/map/peak unavailable in inspected sources",
+    "anchor_phys_standin_bytes": 7924104,
+    "real_engram_allowance_bytes": 189440,
+    "untied_row_stage_bytes": 272,
+    "ctx128_to256_scaled_kv_increment_bytes": 348160,
+    "kv_bytes_per_layer_per_position_with_scales": 272,
+    "kv_layer_count": 10,
+    "expert_double_bytes": 990720,
+    "expert_single_bytes": 495360,
+    "core_stream_three_layer_bytes": 2625408,
+    "resident_model_inventory_bytes": 163840,
+    "rank128_head_bytes": 1089792,
+    "formula": "7924104 +189440 +272 +(ctx==256?348160:0) +(resident?1089792:0) -(single?495360:0)",
+    "cells": [
+      {
+        "context": 128,
+        "head": "resident",
+        "expert": "double",
+        "bytes": 9203608,
+        "strict_margin": -1606128,
+        "stretch_margin": -846380,
+        "physical_margin": -815000,
+        "fit_qualified": false
+      },
+      {
+        "context": 128,
+        "head": "resident",
+        "expert": "single",
+        "bytes": 8708248,
+        "strict_margin": -1110768,
+        "stretch_margin": -351020,
+        "physical_margin": -319640,
+        "fit_qualified": false
+      },
+      {
+        "context": 128,
+        "head": "streamed",
+        "expert": "double",
+        "bytes": 8113816,
+        "strict_margin": -516336,
+        "stretch_margin": 243412,
+        "physical_margin": 274792,
+        "fit_qualified": false
+      },
+      {
+        "context": 128,
+        "head": "streamed",
+        "expert": "single",
+        "bytes": 7618456,
+        "strict_margin": -20976,
+        "stretch_margin": 738772,
+        "physical_margin": 770152,
+        "fit_qualified": false
+      },
+      {
+        "context": 256,
+        "head": "resident",
+        "expert": "double",
+        "bytes": 9551768,
+        "strict_margin": -1954288,
+        "stretch_margin": -1194540,
+        "physical_margin": -1163160,
+        "fit_qualified": false
+      },
+      {
+        "context": 256,
+        "head": "resident",
+        "expert": "single",
+        "bytes": 9056408,
+        "strict_margin": -1458928,
+        "stretch_margin": -699180,
+        "physical_margin": -667800,
+        "fit_qualified": false
+      },
+      {
+        "context": 256,
+        "head": "streamed",
+        "expert": "double",
+        "bytes": 8461976,
+        "strict_margin": -864496,
+        "stretch_margin": -104748,
+        "physical_margin": -73368,
+        "fit_qualified": false
+      },
+      {
+        "context": 256,
+        "head": "streamed",
+        "expert": "single",
+        "bytes": 7966616,
+        "strict_margin": -369136,
+        "stretch_margin": 390612,
+        "physical_margin": 421992,
+        "fit_qualified": false
+      }
+    ],
+    "conditional_cart_estimates_bytes": [
+      64246272,
+      66759360,
+      67948672,
+      69038464
+    ],
+    "cart_reconciled": false,
+    "sd_prime_row_packed15_with_prefix_bytes": 433698816,
+    "pi_per_token_head_streamed_bytes": 14795024,
+    "pi_per_token_head_resident_bytes": 13705232,
+    "unresolved": [
+      "exact ELF/static+BSS",
+      "stack/heap high-water",
+      "display framebuffer and queue",
+      "tokenizer decoder/encoder data",
+      "streamed head chunk allocation",
+      "Engram projections/workspace",
+      "DMA cache-line rounding and scratch",
+      "full transactional state/undo/evidence retention",
+      "image prefix/asset alignment/USB and save layout"
+    ],
+    "source_conflict": "Old SCO303 audit.py and REPORT.md judge only STRICT. Current owner/SCO303 description approves STRETCH as a screening tier; none of these arithmetic cells is a physical acceptance.",
+    "anchor_router_scope": {
+      "P1_P1G_no_fp32_router_bytes": 7924104,
+      "P2G_fp32_router_bytes": 8133808,
+      "P3_deferred_router_bytes": 8140448,
+      "P3p_deferred_router_aligned_bytes": 8152736,
+      "router_fp32_table_bytes": 204800,
+      "P3p_minus_P1_bytes": 228632,
+      "note": "P1/P1G anchor has synthetic routes, no real FP32 router table. Candidate router precision/layout must be reconciled; these deltas are not universal add-ons."
+    },
+    "legacy_head_substitution": {
+      "included_in_anchor": "x5v6 read_resident_x5 loads8Kx512 INT4 codes/scales; comment says embedding/head is resident, not a slot.",
+      "old_tied_head_payload_bytes": 2113536,
+      "historical_matrix_removed_legacy_head": false,
+      "interpretation": "Old additive matrix does not document removing the existing resident dense8K embedding/head while adding new head. This can double-count mutually replacing assets. Do not infer resident16K infeasibility from it. Replacement can only be credited after exact allocator/backing/lifetime reconciliation; no revised measured peak is claimed."
+    }
+  },
+  "source_hashes": {
+    "codesign/event_sim/capacity.py": "ba09180b373b279e0636563eb08764fabf81b5bccd622cf81113d18b180025d1",
+    "codesign/event_sim/vocab_whatif.py": "445633b3522411ecc0fa902bc702bfdcb96ff5048d691816809bd372743a2706",
+    "scripts/x5v6_moe.py": "1a4d813dccb8df3385d3ec84461625fb00813ffd81bfcc32564df8b566678cd4",
+    "scripts/build_heldout_x5_v6.py": "a042827c41a5355ad67abb15b17a1e54c747fdeaf9057d9cf241e0da0c6f96dd",
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.h": "7d5283ab69d13e3258791b1978c008eb9574ef9381b9e74faa43daf7681460ee",
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.c": "0e5b62bb4d8f867e289d1e265235869a2b76101d0ac207c27cbd95bd7ea37c0b",
+    "benchmarks/n64/e2e_decoder_v1/main.c": "9cad23fe25bdba0739ad21a01e2cf68cc54e78301beb6796a4d81c76487b3cf6",
+    "benchmarks/n64/heldout_x5_v6/x5v6_main.c": "85b6a95b05dbf33d8b8e03c9d7cdaa6d87e1ac1169ef55b0a36d2a0cd3af9f52",
+    "benchmarks/n64/heldout_x5_v6/x5v6_common.h": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc",
+    "experiments/t64_quality/t64cs_hybrid.py": "cbdb21af61ca5c1335f5d8978383ca20d64e3f59967f267fb0345431e06732b1",
+    "experiments/t64_quality/model.py": "0dbd63994c330de2912b5b2b55318ebc2fe899c7b53071d6753307153aec8cd0"
+  },
+  "streaming": {
+    "production_factor_head_streaming": false,
+    "host_prototype": {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/build_integration/attention_adapter/head_window_asset.py",
+      "window_rows": 128,
+      "header_bytes": 64,
+      "rank": 128,
+      "window_payload_bytes": 8256,
+      "evidence": "HOST-only experimental fixed-window asset, not target ABI. Tests generate callbacks; no integrated N64 head-stream result."
+    },
+    "candidate_contract": "Keep A resident; stream B in128-row windows. One and two window buffers are separate analytic alternatives. Dense streams W similarly. Reusing a core/expert slot requires proof and is not credited.",
+    "window_bytes_formula": "128*padded_cols/2 + (128/8)*(padded_cols/64)*2; round each code/scale section to64 as needed.",
+    "rank128_single_payload_reservation_bytes": 41280,
+    "rank128_double_payload_reservation_bytes": 49536,
+    "scope": "These reservations exclude raw output, q6/logits arrays, DMA descriptors, cache-line guards, metadata and allocator/header overhead. If A also streams, charge its bytes per token and a stage; do not mix total A+B PI with A-resident/B-only PI.",
+    "timing_ms": null
+  },
+  "pi_rates": {
+    "count_hz": 46875000,
+    "phys64KiB_probe": {
+      "bytes": 65536,
+      "control_ticks": 207422,
+      "fast_ticks": 157872,
+      "control_bytes_per_second": 14810386.554945955,
+      "fast_bytes_per_second": 19458802.06749772,
+      "fast_duration_ratio": 0.7611150215502694,
+      "fast_duration_ratio_range": [
+        0.7611150215502694,
+        0.7612042488150859
+      ],
+      "source": "docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md;codesign/event_sim/freeze_pifast.py",
+      "domain": "raw64KiB cart-to-RDRAM reads; IRQs off; fast DOM1=5,4,15,0;128MiB error-free aggregate on identified console; no blanket small-transfer/write guarantee"
+    },
+    "trained_G3_pwd5_bytes_per_second": 14762669,
+    "historical_t64cs_pipeline_bytes_per_second": 11700000,
+    "historical_t64cs_peak_bytes_per_second": 13990000,
+    "scope": "These are separate measured domains, not one uncertainty interval. Head-bytes/rate is ANALYTIC service-only arithmetic; no overlap or request overhead benefit assumed. New head chunk sizes and tying input gather need own measurements."
+  }
+}

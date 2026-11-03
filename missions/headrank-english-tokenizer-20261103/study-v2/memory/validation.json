@@ -1,0 +1,26 @@
+{
+  "contract_sha256": "b2e066418df511701652fb60714b0fd8a089d360425e1ce37bf42b32c8a44505",
+  "errors": 0,
+  "evidence": "HOST arithmetic/source tests only",
+  "failures": 0,
+  "fit_qualified": false,
+  "matrix_sha256": "3e92032591143c60f7ef74f8f6b3730dd4202ec63c8b6e0917fdefd0941e6ea1",
+  "physical_runs": 0,
+  "rows": 30,
+  "schema": "tensor64-headrank-memory-validation-v2",
+  "script_sha256": "6f592f9b25c08bb2d591dd529a2d76bc234c44313d65b6e8bf3ff73c25fe9a61",
+  "source_hashes": {
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.c": "0e5b62bb4d8f867e289d1e265235869a2b76101d0ac207c27cbd95bd7ea37c0b",
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.h": "7d5283ab69d13e3258791b1978c008eb9574ef9381b9e74faa43daf7681460ee",
+    "benchmarks/n64/e2e_decoder_v1/main.c": "9cad23fe25bdba0739ad21a01e2cf68cc54e78301beb6796a4d81c76487b3cf6",
+    "benchmarks/n64/heldout_x5_v6/x5v6_common.h": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc",
+    "benchmarks/n64/heldout_x5_v6/x5v6_main.c": "85b6a95b05dbf33d8b8e03c9d7cdaa6d87e1ac1169ef55b0a36d2a0cd3af9f52",
+    "codesign/event_sim/capacity.py": "ba09180b373b279e0636563eb08764fabf81b5bccd622cf81113d18b180025d1",
+    "codesign/event_sim/vocab_whatif.py": "445633b3522411ecc0fa902bc702bfdcb96ff5048d691816809bd372743a2706",
+    "experiments/t64_quality/model.py": "0dbd63994c330de2912b5b2b55318ebc2fe899c7b53071d6753307153aec8cd0",
+    "experiments/t64_quality/t64cs_hybrid.py": "cbdb21af61ca5c1335f5d8978383ca20d64e3f59967f267fb0345431e06732b1",
+    "scripts/build_heldout_x5_v6.py": "a042827c41a5355ad67abb15b17a1e54c747fdeaf9057d9cf241e0da0c6f96dd",
+    "scripts/x5v6_moe.py": "1a4d813dccb8df3385d3ec84461625fb00813ffd81bfcc32564df8b566678cd4"
+  },
+  "tests_run": 10
+}

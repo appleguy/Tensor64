@@ -1,0 +1,102 @@
+{
+  "schema": "tensor64-headrank-memory-source-ledger-v2",
+  "root_source_commit": "40dbdaf495765412e05da9b1d453c7b9b0a71036",
+  "additional_source_records": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/kernels/gemv_i4.c",
+      "bytes": 3775,
+      "sha256": "e3dce2494be12f00ed0215c4247ce194bc45f9a16466281e880ab44970aca047",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md",
+      "bytes": 9836,
+      "sha256": "d938a8f3eaea9116ee7e00d655f66ca1604e7b15f3997dcdd50c7058f8c9ca97",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md",
+      "bytes": 4762,
+      "sha256": "66c74528e34d91bd7c1839af9b5c872dc7011fe06b55297f32e523f01d4d7351",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-14_trained_G3_PI_PWD5_physical_v1.md",
+      "bytes": 5886,
+      "sha256": "329075476a8deab5c4c6010c144477d2e74c0351192d55cb1c6f9c0add7b0ffd",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/freeze_pifast.py",
+      "bytes": 6675,
+      "sha256": "0dbdb9fefd6ac3d37d23ac3696026f29fdeb245d52c1ea913e32360dae7700c8",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "bytes": 26549,
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-11-03_headrank_english_tokenizer_decision_space.md",
+      "bytes": 11402,
+      "sha256": "2031a5320cf968ca8db26ebc8e041c6d832a543d096c4295b22b2d2b8a03ef99",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/HANDOFF.md",
+      "bytes": 10424,
+      "sha256": "0432d120f9a308a0ac2faa73cc568259472e523bbe07854fe0acb6ff1acc97f2",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/REPORT.md",
+      "bytes": 8813,
+      "sha256": "d15f7f60dfba4cf2bf3497ab19f810892c65ae68582cb4aafee31245467e4092",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/audit.py",
+      "bytes": 1754,
+      "sha256": "baf88f319cb7d400057d22e402559eb6fe0d412ecae21f389e5919a81c919736",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/layout_prototype/receipt.json",
+      "bytes": 18194,
+      "sha256": "ae698d0ea9ed0a05aaa16e0bde83cc525aa602740aac7761a532484ba2166ca9",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/manifest_adapter/champion_run_manifest_rejection.json",
+      "bytes": 535,
+      "sha256": "6c462491a98227dc33350df80648013950681669de383fe51bbfb1b13c68b53c",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/build_integration/joint_replay/TARGET_LIFETIMES.md",
+      "bytes": 3890,
+      "sha256": "f89d2363b9f1d64d7ca8150524be435a253fdf2bf716d338983c66582ee362f7",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco303_memory/build_integration/attention_adapter/head_window_asset.py",
+      "bytes": 1868,
+      "sha256": "5072449413c24104a73adc011e3fd6c92b5db103c600e6a2af3551759f287728",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/AI_Agent_Runtime/state/t64-lanes/night-20261027/tick-multipos/RESULT.md",
+      "bytes": 36936,
+      "sha256": "bf236e5d49958f5e450163bbbe9b7268827fd0905a748c3c300c914639d02a61",
+      "copied_original": false
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/skills/n64-summercart64/references/cart_sdram_map.md",
+      "bytes": 2218,
+      "sha256": "42a7afda93c200bf40c360c826e57618a69a00f0b934340487b9e46dba48d4bd",
+      "copied_original": false
+    }
+  ]
+}
