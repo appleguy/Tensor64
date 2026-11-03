@@ -1,0 +1,36 @@
+{
+  "scope": "HOST deterministic head/placement regression",
+  "utc": "2026-11-03T19:16:14.455777+00:00",
+  "argv": [
+    "/opt/homebrew/bin/uv",
+    "run",
+    "--offline",
+    "--no-project",
+    "--with",
+    "simpy",
+    "--with",
+    "numpy",
+    "python",
+    "-B",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick",
+    "-p",
+    "test_*.py",
+    "-v"
+  ],
+  "rc": 0,
+  "expected_tests": 11,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "af116789e7376b7d1e3c85bf7dca2446aab39c22f6295162e8dc98b678bf3bae",
+  "source_sha256": {
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/assemble_matrix.py": "45e363c2dac13c0a9de581b8094cc38257c6b265b586a8ef705be275671ef26a",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/test_sweep.py": "b1d870482bada22335c78174335f20a173d29fe2bf9c3c5934f973809921d6cd",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/head_stage_breakdown.py": "bfebf32e34f8065e7071a572958cd91a1b9e05bc23d992c7effd376d5da50df1",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/audit_physical_sources.py": "ce03dcb6040d3913111cb61061df29310f50be8d22b90a31af72f2b286022e0f",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/test_matrix.py": "89f8c6d29ee5ea86a0c10bb4c5e8e6ad464eec87ea613ba05f96b67decd3df4d",
+    "missions/headrank-english-tokenizer-20261103/study-v2/tick/sweep.py": "447c94c29021800575960e9cd8bfbf7665c0eb04630c093d4452f73c6c2dc90c"
+  }
+}
