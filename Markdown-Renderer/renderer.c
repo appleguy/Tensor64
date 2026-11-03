@@ -78,6 +78,12 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
                  size_t *count,unsigned style,unsigned flags,int depth) {
     size_t i=0;
     bool literal=(flags&T64_TEXT_LITERAL)!=0;
+    /* A '[' before brk_end already failed link lookahead: no ']' or newline
+       exists between, so every earlier '[' shares that failure. Avoids the
+       O(n^2) repeated rescan of one shared region. Fresh per scan() call,
+       because the link-text recursion uses different coordinates. */
+    bool brk_known=false;
+    size_t brk_end=0;
     while (i<len) {
         unsigned char ch=(unsigned char)s[i];
         if (!literal && ch=='\\' && i+1<len && strchr("\\\x60*_{}[]()#+-.!>~|",s[i+1])) {
@@ -104,6 +110,9 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
                 style^=T64_STYLE_EM; i++; continue;
             }
             if (ch=='[' && depth<3) {
+                if (brk_known && i<brk_end) {
+                    /* Shared failure: emit '[' directly, no rescan. */
+                } else {
                 size_t end=i+1;
                 while (end<len && s[end]!=']' && s[end]!='\n') end++;
                 if (end+2<len && s[end]==']' && s[end+1]=='(') {
@@ -113,6 +122,8 @@ static void scan(const char *s,size_t len,t64_unit *out,size_t cap,
                         scan(s+i+1,end-i-1,out,cap,count,style|T64_STYLE_LINK,flags,depth+1);
                         i=stop+1;continue;
                     }
+                }
+                brk_known=true;brk_end=end;
                 }
             }
             if (ch=='&') {

@@ -252,7 +252,25 @@ int t64_render_markdown(t64_canvas *c,const char *md,size_t length,t64_report *r
                 if (line.n<=MAX_PARAGRAPH_BYTES-used) {
                     memcpy(paragraph+used,line.p,line.n);
                     used+=line.n;
-                } else {free(paragraph);return -1;}
+                } else {
+                    /* Oversized line: flush the buffered paragraph, then emit
+                       the line in bounded chunks so one enormous block cannot
+                       abort the whole render. */
+                    if (used) {
+                        y=t64_draw_wrapped(c,paragraph,used,x,y,maxw,
+                                           T64_FONT_BODY,INK,9,0)+20;
+                        used=0;
+                    }
+                    while (line.n>MAX_PARAGRAPH_BYTES) {
+                        memcpy(paragraph,line.p,MAX_PARAGRAPH_BYTES);
+                        y=t64_draw_wrapped(c,paragraph,MAX_PARAGRAPH_BYTES,x,y,
+                                           maxw,T64_FONT_BODY,INK,9,0)+4;
+                        line.p+=MAX_PARAGRAPH_BYTES;
+                        line.n-=MAX_PARAGRAPH_BYTES;
+                    }
+                    memcpy(paragraph,line.p,line.n);
+                    used=line.n;
+                }
             }
         }
     }

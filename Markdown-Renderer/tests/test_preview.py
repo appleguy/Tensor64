@@ -24,6 +24,9 @@ class PreviewTests(unittest.TestCase):
             self.assertGreater(len(image), 12000)
             self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
             self.assertEqual(struct.unpack(">II", image[16:24]), (1920, 1080))
+            # Byte-identical to the committed reference render.
+            reference = (ROOT / "samples" / "reference-1920x1080.png").read_bytes()
+            self.assertEqual(image, reference)
 
     def test_invalid_inputs(self):
         with tempfile.TemporaryDirectory() as d:

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static void parse_test(const char *text,const char *plain,unsigned required_flag) {
     t64_unit units[256]={0};
@@ -78,6 +79,46 @@ int main(void) {
         }
     }
     for (size_t j=0;j<16;j++) assert(memory[j]==0xA5 && memory[16+sz+j]==0xA5);
+    /* Regression (SCO-489): unclosed '[' link lookahead must stay linear.
+       A failed lookahead from one '[' proves every '[' before the same stop
+       position fails identically; the old code rescanned that region for each
+       bracket (O(n^2): 8000 brackets cost 14.3 ms, linear cost is ~0.03 ms). */
+    parse_test("[ [x] y","[ [x] y",0);
+    parse_test("[a](b","[a](b",0);
+    n=t64_inline_parse(":[[[[[[ :",8,units,32,0);
+    assert(n==8 && units[1].cp=='[' && units[6].cp=='[');
+    {
+        /* Throughput-growth gate, absolute machine speed independent. */
+        size_t small_n=1000,big_n=32000;
+        char *bline=(char*)malloc(big_n+2);
+        assert(bline);
+        bline[0]='\n';memset(bline+1,'[',big_n);bline[big_n+1]='\n';
+        volatile clock_t sink=0;
+        clock_t budget=clock();size_t iters=0;
+        while (clock()-budget<CLOCKS_PER_SEC/100) {
+            sink+=t64_inline_parse(bline,small_n+2,NULL,0,0);iters++;
+        }
+        double small_us=(double)(clock()-budget)*1e6/CLOCKS_PER_SEC/iters/small_n;
+        iters=0;budget=clock();
+        while (clock()-budget<CLOCKS_PER_SEC/100) {
+            sink+=t64_inline_parse(bline,big_n+2,NULL,0,0);iters++;
+        }
+        double big_us=(double)(clock()-budget)*1e6/CLOCKS_PER_SEC/iters/big_n;
+        assert(big_us<small_us*8.0); /* quadratic growth would exceed ~28x */
+        free(bline);
+    }
+    /* Regression (SCO-489): one oversized paragraph must flush in bounded
+       chunks and render; it must not abort the whole render with -1. */
+    {
+        size_t big=40000;
+        char *doc=(char*)malloc(big+2);
+        assert(doc);
+        memset(doc,'a',big);doc[big]='\n';
+        t64_report big_result;
+        assert(t64_render_markdown(&c,doc,big+1,&big_result)==0);
+        assert(big_result.glyphs>big);
+        free(doc);
+    }
     free(memory);
     puts("PASS inline/style/UTF8/wrapping/guard/render");
     return 0;
