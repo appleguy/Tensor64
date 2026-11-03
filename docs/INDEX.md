@@ -15,6 +15,7 @@ This guide is for navigation, not approval of results. “Current” means a use
 
 ## Current
 
+- [Output-head rank × English tokenizer decision space](research_notes/2026-11-03_headrank_english_tokenizer_decision_space.md) — provisional 16K/rank-128 ABI, completed CPU-only Tick sweep, quality/memory limitations and [separate execution handoff](../missions/headrank-english-tokenizer-20261103/HANDOFF.md). Not a model freeze.
 - [Project `SPEC.md`](../SPEC.md) — the project objective and owner-directed priorities.
 - [Planning iterations](PLANNING_ITERATIONS.md) — the evidence and experiment loop, current queue, and standing rules.
 - [Lightning teacher-match mission `SPEC.md`](../missions/lightning-teacher-match/SPEC.md) — the teacher-to-student training mission. Its [progress record, Routing section](../missions/lightning-teacher-match/PROGRESS.md#routing) records the owner’s 2026-10-29 06:06Z decision lifting the operational hold for existing Lightning work under owner-accepted residual risk. The same entry keeps results **UNCLEAN** and excludes held-out and locked evaluations from training.
