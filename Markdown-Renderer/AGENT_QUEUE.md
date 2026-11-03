@@ -31,7 +31,7 @@ No two simultaneously launched tasks for an agent. Owner direction: prioritize *
 `tools/queue_guard.py` performs a bounded, fail-closed **local** pass. It does **not** run models. It is allowed to promote at most one `backlog` issue to `todo` per agent, *only* when:
 1. Every listed prerequisite has `done` status, verified from current Paperclip state.
 2. The assignee is `idle` and lifecycle `ready` (not paused/error).
-3. No other assigned open `todo`, `in_progress` or `in_review` issues are found for the same agent.
+3. No other assigned `todo` issue is pending for the same agent; existing open issues are also checked for live execution before any promotion.
 4. The target remains `backlog` in a fresh read and has the expected assignee/project.
 5. No conflicting active `queued`/`running` Paperclip heartbeat is detected for that agent.
 6. A bounded monitoring window has not expired. The guard will never pause, kill, resume, recreate or switch a model/provider, reset a session, release a lease, or mutate issue comments.
@@ -43,7 +43,7 @@ The guard uses the pre-connected Paperclip CLI over its existing board authentic
 
 ```sh
 cd /Volumes/NVM/AI_Coding_Projects/Tensor64
-python3 Markdown-Renderer/tools/queue_guard.py --dry-run
+python3 Markdown-Renderer/tools/queue_guard.py  # defaults to dry-run; no issue mutation
 make -C Markdown-Renderer test demo
 ```
 
