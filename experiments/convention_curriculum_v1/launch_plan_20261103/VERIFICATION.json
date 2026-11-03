@@ -1,0 +1,231 @@
+{
+  "schema": "tensor64-curriculum-plan-verification-v1",
+  "observedAt": "2026-11-03T19:10:28.430Z",
+  "newIssueCount": 9,
+  "allUnassignedBacklog": true,
+  "zeroRecordedRuns": true,
+  "noMonitorOrWatchdog": true,
+  "dependenciesVerified": true,
+  "dependencyGraphAcyclic": true,
+  "existingMissionOwnersAndHierarchyUnchanged": true,
+  "newProjectOrMissionCreated": false,
+  "planSha256": "14a7c4eabd581cea01fa5e2c07dcab0a9b4f19de7c8681f1c1bb1c7a01ea1681",
+  "nativeDocumentExactBodyMatch": true,
+  "nativeDocumentBodyPaths": [
+    "root.body"
+  ],
+  "issues": [
+    {
+      "key": "W1",
+      "id": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "identifier": "SCO-517",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "64cad512-0fe6-4e89-b1f3-6ed07a96b9e3",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P0",
+      "id": "e62fbde2-d320-494a-b36a-e93cc420c382",
+      "identifier": "SCO-518",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P1",
+      "id": "6eb76831-edcd-4cf7-bf69-24716b0c34e1",
+      "identifier": "SCO-519",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P2",
+      "id": "ecc9c180-a33f-4ac1-9a19-decd08ebad04",
+      "identifier": "SCO-520",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P3",
+      "id": "3dab634f-023e-469a-be47-191920102cdb",
+      "identifier": "SCO-521",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P4",
+      "id": "4d565521-8696-4ba1-8c86-f891b33adf84",
+      "identifier": "SCO-522",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "P5",
+      "id": "6492f24d-80c1-4b90-8512-f3e3af55e5bb",
+      "identifier": "SCO-523",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "R1",
+      "id": "ff38b124-54dc-46f5-995b-99874d7d3478",
+      "identifier": "SCO-524",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    },
+    {
+      "key": "R2",
+      "id": "344cf2aa-de47-4008-9e28-e109e27b09d2",
+      "identifier": "SCO-525",
+      "status": "backlog",
+      "assigneeAgentId": null,
+      "assigneeUserId": null,
+      "parentId": "735b7769-f29e-46f1-b529-89465eff13fd",
+      "goalId": "7425d4b9-223d-453e-804d-a53744e0be9e",
+      "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+      "nativeBlockedByIssueIds": [
+        "e62fbde2-d320-494a-b36a-e93cc420c382"
+      ],
+      "recordedRuns": 0,
+      "executionRunId": null,
+      "checkoutRunId": null,
+      "monitorNextCheckAt": null,
+      "watchdog": null
+    }
+  ],
+  "legacy": [
+    {
+      "identifier": "SCO-309",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "blocked",
+      "statusAfter": "blocked"
+    },
+    {
+      "identifier": "SCO-295",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "blocked",
+      "statusAfter": "blocked"
+    },
+    {
+      "identifier": "SCO-365",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "done",
+      "statusAfter": "done"
+    },
+    {
+      "identifier": "SCO-301",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "blocked",
+      "statusAfter": "blocked"
+    },
+    {
+      "identifier": "SCO-302",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "blocked",
+      "statusAfter": "blocked"
+    },
+    {
+      "identifier": "SCO-339",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "blocked",
+      "statusAfter": "blocked"
+    },
+    {
+      "identifier": "SCO-396",
+      "ownershipAndHierarchyUnchanged": true,
+      "statusBefore": "in_progress",
+      "statusAfter": "in_progress"
+    }
+  ],
+  "allChecksPassed": true
+}
