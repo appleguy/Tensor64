@@ -152,12 +152,36 @@ def main():
  new_json=json.loads(new_file.read_text(encoding="utf8"))
  if set(expanded.get("models",{}))!=ADDED or \
     expanded.get("new_student_language_model_heads_trained") is not False or \
-    expanded.get("new_native_full_head_adapters_built") is not False or \
+    expanded.get("new_native_full_head_adapters_built") is not True or \
+    expanded.get("native_head_adapter_scope")!="STRUCTURAL_STATIC_FIRSTHOP_ALL_NATIVE_IDS_NOT_CONDITIONAL_POSTERIOR" or \
+    expanded.get("static_native_head_classes_independently_mapped")!=491520 or \
+    expanded.get("source_special_eos_pad_real_logit_semantics_qualified") is not False or \
+    expanded.get("xing_original_document_start_context_correction_needed") is not True or \
+    expanded.get("wrx_gpu2_synthetic_cuda_proof")!="BLOCKED_UNREVIEWED_NVIDIA_DRIVER_EVENTS_NO_GPU_LAUNCHED" or \
+    expanded.get("wrx_native_cpu_full_head_mass_cases_passed")!=9 or \
+    expanded.get("teacher_logits_scored") is not False or \
     expanded.get("gpu_inference_admitted") is not False or \
     expanded.get("diagnostics_reused_exploratory") is not True or \
     set(directive.get("current_active_six_model_ids",[]))!=ACTIVE or \
     set(portfolio.get("current_active_analysis_models",[]))!=ACTIVE:
-  raise ValueError("Active six teacher research vs historical source evidence mismatch")
+  raise ValueError("Active six teacher research, structural adapter and source policy drift")
+ lab=ROOT.parent/"tokenizer_lab_v1"
+ for key,relative,digest in (
+    ("static_native_map_aggregate","GEOMETRY_AGGREGATE.json",
+     "static_native_map_aggregate_sha256"),
+    ("independent_full_id_audit","INDEPENDENT_AUDIT.json",
+     "independent_full_id_audit_sha256")):
+  if (expanded.get(key)!="experiments/teacher_transfer_v1/tokenizer_lab_v1/"+relative or
+       not (lab/relative).is_file() or sha(lab/relative)!=expanded.get(digest)):
+   raise ValueError("Independently verified new native source full-ID map changed: "+key)
+ lab_geom=json.loads((lab/"GEOMETRY_AGGREGATE.json").read_text(encoding="utf8"))
+ lab_audit=json.loads((lab/"INDEPENDENT_AUDIT.json").read_text(encoding="utf8"))
+ if (set(lab_geom.get("models",{}))!={"Mellum2","Gemma4","Xing4"} or
+     set(lab_audit.get("models",{}))!=set(lab_geom["models"]) or
+     sum(m["native_head_width"] for m in lab_geom["models"].values())!=491520 or
+     lab_geom.get("real_teacher_logits_used") is not False or
+     lab_audit.get("real_teacher_logits_used") is not False):
+  raise ValueError("New native source head bridge is incomplete or misrepresented")
  map_new={"mellum2_12b_a25b_instruct":"Mellum2",
           "gemma4_26b":"Gemma4","xing4_29b_a4b":"Xing4"}
  if set(new_json.get("selected_three_student_SHA256",{}))!=set(map_new.values()) or \
