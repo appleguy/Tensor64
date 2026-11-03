@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 import re
 
-from plain_english_output_audit import style_flags
+from plain_english_output_audit import violations as advisory_style_flags
 
 CONTROL = re.compile(
     r"(?i)<\|(?:im_start|im_end|start_header_id|end_header_id|eot_id|"
@@ -52,7 +52,7 @@ def classify_dialogue(obj: object) -> tuple[str, set[str]]:
         text = msg["content"]
         if not text.strip():
             return "malformed", {"empty_answer"}
-        flags.update(style_flags(text))
+        flags.update(advisory_style_flags(text))
         if CONTROL.search(text) or str(msg.get("channel", "")).lower() in CONTROL_CHANNELS:
             flags.add("control_marker_or_channel")
     if "control_marker_or_channel" in flags:
