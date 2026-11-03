@@ -1,0 +1,31 @@
+{
+  "blockers": [
+    "representative admitted corpus/semantic dedup not complete",
+    "no matched trained BPB/answer results",
+    "no N64 CPU/PI correctness or timing",
+    "provisional hash index needs new optimized qualified version"
+  ],
+  "current_Mellum_tokenizer_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+  "deliverables": [
+    "REPORT.md",
+    "QUALITY_PLAN.md",
+    "aggregate_results.json",
+    "candidate_abi_v1.json",
+    "study.py",
+    "verify_exports.py",
+    "measure_existing.py",
+    "package_results.py"
+  ],
+  "git_commits_made": false,
+  "historical_Lightning_tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+  "main_PID": 29015,
+  "main_exit_code": 0,
+  "mellum_PID": 55236,
+  "mellum_exit_code": 0,
+  "private_root": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2",
+  "recommendation": "Keep provisional rank128/16K; study native12K/16K next after128vs192 same-tokenizer qualification",
+  "source_sha256": "33047ee54a66c47bba9b574202de3a487f38eddf0e2227100c2bbd1414322c94",
+  "status": "complete",
+  "validation_PID": 60562,
+  "validation_exit_code": 0
+}

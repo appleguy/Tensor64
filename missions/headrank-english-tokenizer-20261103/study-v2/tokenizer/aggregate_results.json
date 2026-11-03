@@ -1,0 +1,2417 @@
+{
+  "PHYS": "NOT RUN",
+  "SIM_scenarios": [
+    {
+      "baseline": "teacher_subset_16384",
+      "candidate": "english_ascii_12288_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.0709820879428331,
+      "same_body_rank128_BPT_break_even_percent": -0.8449
+    },
+    {
+      "baseline": "mellum_selected_16384",
+      "candidate": "english_ascii_12288_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.0904338412462349,
+      "same_body_rank128_BPT_break_even_percent": -0.8449
+    },
+    {
+      "baseline": "teacher_subset_16384",
+      "candidate": "english_ascii_16384_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.1173932857359867,
+      "same_body_rank128_BPT_break_even_percent": 0
+    },
+    {
+      "baseline": "mellum_selected_16384",
+      "candidate": "english_ascii_16384_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.1376879842017318,
+      "same_body_rank128_BPT_break_even_percent": 0
+    },
+    {
+      "baseline": "teacher_subset_16384",
+      "candidate": "english_ascii_24576_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.1801992444816727,
+      "same_body_rank128_BPT_break_even_percent": 1.69489
+    },
+    {
+      "baseline": "mellum_selected_16384",
+      "candidate": "english_ascii_24576_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.2016346585852031,
+      "same_body_rank128_BPT_break_even_percent": 1.69489
+    },
+    {
+      "baseline": "teacher_subset_16384",
+      "candidate": "english_ascii_32768_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "32K historical sensitivity exceeds physical 8 MiB and owner stretch budget",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.2164017696716878,
+      "same_body_rank128_BPT_break_even_percent": 3.38473
+    },
+    {
+      "baseline": "mellum_selected_16384",
+      "candidate": "english_ascii_32768_uncapped",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "32K historical sensitivity exceeds physical 8 MiB and owner stretch budget",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.2384947135293425,
+      "same_body_rank128_BPT_break_even_percent": 3.38473
+    },
+    {
+      "baseline": "teacher_subset_16384",
+      "candidate": "english_ascii_16384_cap48",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.1174611855497827,
+      "same_body_rank128_BPT_break_even_percent": 0
+    },
+    {
+      "baseline": "mellum_selected_16384",
+      "candidate": "english_ascii_16384_cap48",
+      "evidence": "HOST compression times SIM token-throughput scenario",
+      "memory_qualification": "Requires integration with actual candidate lifetime memory audit",
+      "not_actual_generated_text_throughput": true,
+      "proxy_bytes_per_second_ratio": 1.1377571172485037,
+      "same_body_rank128_BPT_break_even_percent": 0
+    }
+  ],
+  "active_ABI_changed": false,
+  "binary_validation": {
+    "report_kind": "Independent binary artifact validation; Python HOST reference, not N64 firmware",
+    "results": [
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 318,
+        "lookup_mean_probes": 21.39381570810142,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_8192_uncapped",
+        "reference_decode_MB_per_s": 30.9849795685887,
+        "reference_decode_total_ms": 1.158755,
+        "reference_encode_MB_per_s": 1.002469821621016,
+        "reference_encode_total_ms": 35.815542,
+        "unsupported_or_reserved_rejections": 14
+      },
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 278,
+        "lookup_mean_probes": 19.303012888925377,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_12288_uncapped",
+        "reference_decode_MB_per_s": 31.943032079152957,
+        "reference_decode_total_ms": 1.124001,
+        "reference_encode_MB_per_s": 0.9501386783291532,
+        "reference_encode_total_ms": 37.788168,
+        "unsupported_or_reserved_rejections": 14
+      },
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 340,
+        "lookup_mean_probes": 24.879216071757696,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_16384_uncapped",
+        "reference_decode_MB_per_s": 29.448480742511162,
+        "reference_decode_total_ms": 1.219214,
+        "reference_encode_MB_per_s": 0.9219707525424492,
+        "reference_encode_total_ms": 38.942667,
+        "unsupported_or_reserved_rejections": 14
+      },
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 383,
+        "lookup_mean_probes": 25.905063549797703,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_24576_uncapped",
+        "reference_decode_MB_per_s": 27.055662141816157,
+        "reference_decode_total_ms": 1.327042,
+        "reference_encode_MB_per_s": 0.8719058077513747,
+        "reference_encode_total_ms": 41.17876,
+        "unsupported_or_reserved_rejections": 14
+      },
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 620,
+        "lookup_mean_probes": 34.398089464498945,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_32768_uncapped",
+        "reference_decode_MB_per_s": 25.93211598381554,
+        "reference_decode_total_ms": 1.384538,
+        "reference_encode_MB_per_s": 0.8229490755105514,
+        "reference_encode_total_ms": 43.628459,
+        "unsupported_or_reserved_rejections": 14
+      },
+      {
+        "byte_roundtrip_failures": 0,
+        "common_fixture_bytes": 35904,
+        "evidence": "HOST",
+        "fixtures": 158,
+        "ids_match_Rust_tokenizers": true,
+        "length_prefixed_fixture_sha256": "8d1a0186a4241d70f3c5f1cc0d1c99836d98db3633d2e3388480759153185942",
+        "lookup_max_probes": 339,
+        "lookup_mean_probes": 24.83055845671807,
+        "max_total_heap_pushes": 3070,
+        "maximum_heap_entries": 2047,
+        "maximum_input_bytes": 2048,
+        "name": "english_ascii_16384_cap48",
+        "reference_decode_MB_per_s": 32.22968678748012,
+        "reference_decode_total_ms": 1.114004,
+        "reference_encode_MB_per_s": 0.9615134839250981,
+        "reference_encode_total_ms": 37.34113,
+        "unsupported_or_reserved_rejections": 14
+      }
+    ],
+    "schema": "t64-ascii-bpe-export-check-v1",
+    "script_sha256": "2add5406156596dc514b70c8a150fc764c86bf2361e3ef34175a8d61dd810d82"
+  },
+  "corpus_manifest": {
+    "baseline_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/lightning16k_tokenizer_stage1_v1/train_only_clean_04/global_mass.tokenizer.json",
+    "baseline_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+    "corpus_boundaries": {
+      "rejected": {
+        "user_unsupported_or_reserved": 47
+      },
+      "semantic_near_duplicate_audit": "NOT PERFORMED",
+      "source_dialogues": 3370,
+      "train_exact_messages_removed_against_dev_user_and_assistant": 0
+    },
+    "data_admission": "CANDIDATE_ONLY; source-family-disjoint research development; no semantic dedup or rights clearance asserted",
+    "declared_parent_revision": "f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc",
+    "declared_parent_train_sha256": "af326a261a35135b5125c453abdc9ecef95481c4e72c4757f356c3ea32adfb2e",
+    "dev_assistant": {
+      "by_source": {
+        "everyday-conversations": 185,
+        "explore-instruct-rewrite": 37,
+        "openhermes-50k": 222
+      },
+      "length_prefixed_records_sha256": "b7ebd42010d2b7ba9b3184e1dd9e95151ab500a102ea0451a8e28ef9550e68c1",
+      "messages": 444,
+      "original_bytes": 153850
+    },
+    "dev_sources": [
+      "openhermes-50k",
+      "everyday-conversations",
+      "explore-instruct-rewrite"
+    ],
+    "dev_user": {
+      "by_source": {
+        "everyday-conversations": 185,
+        "explore-instruct-rewrite": 37,
+        "openhermes-50k": 217
+      },
+      "length_prefixed_records_sha256": "cab161ef0b601a94b140feb2d8af36d5976912e25ba8e4de80fe11af4a1e1e16",
+      "messages": 439,
+      "original_bytes": 101662
+    },
+    "evidence": "HOST",
+    "parent_train_hash_recomputed": false,
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python": "3.12.16 (main, Oct 25 2026, 18:24:37) [Clang 21.0.0 (clang-2100.3.34.2)]",
+    "script_sha256": "0332f0960f8fcc5ab79f049c214dad4a0830cc77127c7853d913912de127c839",
+    "source_bytes": 14808685,
+    "source_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/source-inputs/plain_ascii_core_CANDIDATE_ONLY.jsonl",
+    "source_sha256": "33047ee54a66c47bba9b574202de3a487f38eddf0e2227100c2bbd1414322c94",
+    "synthetic_probes": {
+      "by_source": {
+        "dialogue": 3,
+        "factual_prompts": 3,
+        "literal_teacher_markers": 2,
+        "long_tail": 3,
+        "markdown": 3,
+        "names": 3,
+        "numbers": 3,
+        "prose": 3,
+        "punctuation": 3
+      },
+      "length_prefixed_records_sha256": "e7c90552acf8c5c3746b61b391f32021337c63bce2f1a2ca20a35858d1b21c66",
+      "messages": 26,
+      "original_bytes": 2197
+    },
+    "tokenizers": "0.22.1",
+    "train_assistant": {
+      "by_source": {
+        "smol-contraints": 386,
+        "smol-magpie-ultra-short": 8040
+      },
+      "length_prefixed_records_sha256": "537865bfcf067f72c5db3d5ef55a26dceb9af5ccbb46cecdeeb6eaa87ea24fc6",
+      "messages": 8426,
+      "original_bytes": 11798376
+    },
+    "train_sources": [
+      "smol-magpie-ultra-short",
+      "smol-contraints"
+    ]
+  },
+  "data_admission": "candidate-only research; not representative or trained-quality lockbox",
+  "evidence": "HOST",
+  "pins": [
+    {
+      "bytes": 2897,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/run01/input_manifest.json",
+      "sha256": "a414ccf93f38c2da57dde8d8585b9eea3f652e5a80584bcac208b99c64ae987a"
+    },
+    {
+      "bytes": 51424,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/run01/results.json",
+      "sha256": "11448f5c2d5c208cf52c3ca8a687e0f4f6ae7fbee18c5844d368c6dcf31a292b"
+    },
+    {
+      "bytes": 7744,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/run01/SHA256_MANIFEST.json",
+      "sha256": "cc430f78932c8cc8d2a3d2cfabb5b874263ff62003a4c124f78e46be2430cece"
+    },
+    {
+      "bytes": 205,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/run01/determinism.json",
+      "sha256": "ef43b3fed8a8fce4aeddc01950982da8c1afb748d9a4c05a5c61efd2cc6872f7"
+    },
+    {
+      "bytes": 7486,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/Mellum2_existing16K.result.json",
+      "sha256": "b32e682d73260160696ad2a6947d661adba1b276cab9e5ab1bec66d62c184a3d"
+    },
+    {
+      "bytes": 4837,
+      "path": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2/export_validation.json",
+      "sha256": "b7230008756e9c818002587dc409b8aecd63f9c7f761ded9291fefdff2195b4a"
+    },
+    {
+      "bytes": 19560,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/study.py",
+      "sha256": "0332f0960f8fcc5ab79f049c214dad4a0830cc77127c7853d913912de127c839"
+    },
+    {
+      "bytes": 2250,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/measure_existing.py",
+      "sha256": "2d73f841f08389f45735e51e6d6b5015c5d73d98e0633e0bad86628745b81537"
+    },
+    {
+      "bytes": 6521,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/verify_exports.py",
+      "sha256": "2add5406156596dc514b70c8a150fc764c86bf2361e3ef34175a8d61dd810d82"
+    },
+    {
+      "bytes": 20359,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/package_results.py",
+      "sha256": "f7d7fa6e48d47b523f19698a136ec1576d828c0cd0d3b09058e9006b61ee9d14"
+    }
+  ],
+  "results": [
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "decoder_bytes": 172399,
+        "noncontrol_piece_length_bytes": {
+          "max": 32,
+          "min": 1,
+          "p50": 6.0,
+          "p90": 11.0,
+          "p95": 12.0,
+          "p99": 14.0
+        }
+      },
+      "boundary_tests": null,
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.351030833789454,
+            "messages": 185,
+            "tokens": 5481
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 4.848512173128945,
+            "messages": 37,
+            "tokens": 1109
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.128159263307827,
+            "messages": 222,
+            "tokens": 30189
+          }
+        },
+        "bytes_per_token": 4.183093613203186,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 861,
+          "min": 4,
+          "p50": 36.5,
+          "p90": 229.79999999999995,
+          "p95": 347.8999999999995,
+          "p99": 574.1999999999996
+        },
+        "single_byte_piece_token_fraction": 0.19475787813698034,
+        "tokens": 36779,
+        "train_frequency_le5_token_fraction": 0.01984828298757443,
+        "unseen_in_train_token_fraction": 0.006498273471274368
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.139013452914798,
+            "messages": 185,
+            "tokens": 2453
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 4.7156023699802505,
+            "messages": 37,
+            "tokens": 1519
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.25023935500126,
+            "messages": 217,
+            "tokens": 19845
+          }
+        },
+        "bytes_per_token": 4.268463702397447,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 933,
+          "min": 2,
+          "p50": 22.0,
+          "p90": 132.0,
+          "p95": 230.39999999999986,
+          "p99": 479.5600000000002
+        },
+        "single_byte_piece_token_fraction": 0.16446235881933072,
+        "tokens": 23817,
+        "train_frequency_le5_token_fraction": 0.02964269219465088,
+        "unseen_in_train_token_fraction": 0.011546374438426333
+      },
+      "evidence": "HOST",
+      "fit_seconds": null,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 35.63346575511878,
+        "decode_median_ms": 3.687208,
+        "encode_MB_per_s": 4.557283311390011,
+        "encode_including_python_guard_MB_per_s": null,
+        "encode_median_ms": 28.830334,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": null,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "teacher_subset_16384",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 4.294117647058823,
+            "messages": 3,
+            "tokens": 68
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 4.0,
+            "messages": 3,
+            "tokens": 64
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.75,
+            "messages": 2,
+            "tokens": 56
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.3947368421052633,
+            "messages": 3,
+            "tokens": 114
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.2524271844660193,
+            "messages": 3,
+            "tokens": 103
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 2.2416666666666667,
+            "messages": 3,
+            "tokens": 120
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.2976190476190477,
+            "messages": 3,
+            "tokens": 168
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 5.2631578947368425,
+            "messages": 3,
+            "tokens": 57
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.3333333333333335,
+            "messages": 3,
+            "tokens": 87
+          }
+        },
+        "bytes_per_token": 2.6248506571087216,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 65,
+          "min": 17,
+          "p50": 29.0,
+          "p90": 54.5,
+          "p95": 64.25,
+          "p99": 65.0
+        },
+        "single_byte_piece_token_fraction": 0.45161290322580644,
+        "tokens": 837,
+        "train_frequency_le5_token_fraction": 0.054958183990442055,
+        "unseen_in_train_token_fraction": 0.019115890083632018
+      },
+      "tokenizer_json_bytes": 603071,
+      "tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+      "train_token_count": 2556928,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 1683,
+      "vocab": 16384,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.908594815825375,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 3.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.715408533425462,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 9,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 5.0,
+            "p99": 7.0
+          },
+          "mean_isolated_tokens_per_word": 3.319027181688126,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "decoder_bytes": 167429,
+        "noncontrol_piece_length_bytes": {
+          "max": 48,
+          "min": 1,
+          "p50": 6.0,
+          "p90": 10.0,
+          "p95": 11.0,
+          "p99": 14.0
+        }
+      },
+      "boundary_tests": null,
+      "corpus_boundaries": {
+        "rejected": {
+          "user_unsupported_or_reserved": 47
+        },
+        "semantic_near_duplicate_audit": "NOT PERFORMED",
+        "source_dialogues": 3370,
+        "train_exact_messages_removed_against_dev_user_and_assistant": 0
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.3093603180339715,
+            "messages": 185,
+            "tokens": 5534
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 4.762621789193977,
+            "messages": 37,
+            "tokens": 1129
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.048369282744282,
+            "messages": 222,
+            "tokens": 30784
+          }
+        },
+        "bytes_per_token": 4.1084733089433065,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 952,
+          "min": 4,
+          "p50": 37.0,
+          "p90": 230.5999999999999,
+          "p95": 353.39999999999986,
+          "p99": 585.4999999999997
+        },
+        "single_byte_piece_token_fraction": 0.21972387641199562,
+        "tokens": 37447,
+        "train_frequency_le5_token_fraction": 0.018319224503965604,
+        "unseen_in_train_token_fraction": 0.005928378775335808
+      },
+      "dev_assistant_manifest": {
+        "by_source": {
+          "everyday-conversations": 185,
+          "explore-instruct-rewrite": 37,
+          "openhermes-50k": 222
+        },
+        "length_prefixed_records_sha256": "b7ebd42010d2b7ba9b3184e1dd9e95151ab500a102ea0451a8e28ef9550e68c1",
+        "messages": 444,
+        "original_bytes": 153850
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.179909427748044,
+            "messages": 185,
+            "tokens": 2429
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 4.606430868167203,
+            "messages": 37,
+            "tokens": 1555
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.204685942173479,
+            "messages": 217,
+            "tokens": 20060
+          }
+        },
+        "bytes_per_token": 4.228165030776909,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 934,
+          "min": 1,
+          "p50": 23.0,
+          "p90": 130.79999999999995,
+          "p95": 237.09999999999997,
+          "p99": 503.3800000000002
+        },
+        "single_byte_piece_token_fraction": 0.17659291299284643,
+        "tokens": 24044,
+        "train_frequency_le5_token_fraction": 0.02516220262851439,
+        "unseen_in_train_token_fraction": 0.009066711029778738
+      },
+      "dev_user_manifest": {
+        "by_source": {
+          "everyday-conversations": 185,
+          "explore-instruct-rewrite": 37,
+          "openhermes-50k": 217
+        },
+        "length_prefixed_records_sha256": "cab161ef0b601a94b140feb2d8af36d5976912e25ba8e4de80fe11af4a1e1e16",
+        "messages": 439,
+        "original_bytes": 101662
+      },
+      "evidence": "HOST",
+      "fit_seconds": null,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 38.894720669547624,
+        "decode_median_ms": 3.378042,
+        "encode_MB_per_s": 5.4416611620382715,
+        "encode_including_python_guard_MB_per_s": null,
+        "encode_median_ms": 24.144833,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": null,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "name": "mellum_selected_16384",
+      "script_sha256": "2d73f841f08389f45735e51e6d6b5015c5d73d98e0633e0bad86628745b81537",
+      "source_sha256": "33047ee54a66c47bba9b574202de3a487f38eddf0e2227100c2bbd1414322c94",
+      "source_tokenizer_path": "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_expansion_20261102/selected_optimized_ascii16k_v1_run01/Mellum2_OPTIMIZED_ASCII16K_STUDENT_UNTRAINED.tokenizer.json",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 4.055555555555555,
+            "messages": 3,
+            "tokens": 72
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 4.063492063492063,
+            "messages": 3,
+            "tokens": 63
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.6551724137931036,
+            "messages": 2,
+            "tokens": 58
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.415929203539823,
+            "messages": 3,
+            "tokens": 113
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.1481481481481484,
+            "messages": 3,
+            "tokens": 108
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 2.186991869918699,
+            "messages": 3,
+            "tokens": 123
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.3053892215568863,
+            "messages": 3,
+            "tokens": 167
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 5.2631578947368425,
+            "messages": 3,
+            "tokens": 57
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.475609756097561,
+            "messages": 3,
+            "tokens": 82
+          }
+        },
+        "bytes_per_token": 2.606168446026097,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 65,
+          "min": 17,
+          "p50": 29.0,
+          "p90": 56.0,
+          "p95": 64.5,
+          "p99": 65.0
+        },
+        "single_byte_piece_token_fraction": 0.4804270462633452,
+        "tokens": 843,
+        "train_frequency_le5_token_fraction": 0.06998813760379596,
+        "unseen_in_train_token_fraction": 0.028469750889679714
+      },
+      "tokenizer_json_bytes": 557001,
+      "tokenizer_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+      "train_assistant_manifest": {
+        "by_source": {
+          "smol-contraints": 386,
+          "smol-magpie-ultra-short": 8040
+        },
+        "length_prefixed_records_sha256": "537865bfcf067f72c5db3d5ef55a26dceb9af5ccbb46cecdeeb6eaa87ea24fc6",
+        "messages": 8426,
+        "original_bytes": 11798376
+      },
+      "train_token_count": 2637016,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 2054,
+      "vocab": 16384,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.6630286493860846,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 5,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 3.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.5645189151839696,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 9,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 5.0,
+            "p99": 7.0
+          },
+          "mean_isolated_tokens_per_word": 3.2432045779685263,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 199602,
+        "ascii_base_count": 98,
+        "decoder_bytes": 85300,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 48510,
+        "encoder_optional_hash_index_bytes": 65536,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 32772,
+            "sha256": "db6c310b50336dfbf6bc7502cf647948c5d53842877430d44f2cfa3e0fbdfb7e"
+          },
+          "decoder_pool.bin": {
+            "bytes": 52528,
+            "sha256": "8403389ea58dd0f1fefdb4d13c2e39187d74533489aac4ec0476e7d33bb0b479"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 65536,
+            "sha256": "fd7b9e12968ee98024c67d20d4b12cfabcf7df26149c99839c45cd788987e8ec"
+          },
+          "merge_order.u16be": {
+            "bytes": 48510,
+            "sha256": "6fc0aa8f15bb2d8609f5bd07d8211c6a8cf0628d73ba91aa7a46ce779ed917ca"
+          }
+        },
+        "merges": 8085,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 34,
+          "min": 1,
+          "p50": 6.0,
+          "p90": 11.0,
+          "p95": 12.0,
+          "p99": 17.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.092672043933414,
+            "messages": 185,
+            "tokens": 5827
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 4.473377703826955,
+            "messages": 37,
+            "tokens": 1202
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.0853958367480745,
+            "messages": 222,
+            "tokens": 30505
+          }
+        },
+        "bytes_per_token": 4.098950285074865,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 986,
+          "min": 5,
+          "p50": 38.0,
+          "p90": 225.69999999999976,
+          "p95": 334.8999999999995,
+          "p99": 606.1599999999994
+        },
+        "single_byte_piece_token_fraction": 0.1533542921084883,
+        "tokens": 37534,
+        "train_frequency_le5_token_fraction": 0.00023978259711195183,
+        "unseen_in_train_token_fraction": 2.664251079021687e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 3.950583657587549,
+            "messages": 185,
+            "tokens": 2570
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 4.299519807923169,
+            "messages": 37,
+            "tokens": 1666
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 3.858992542434918,
+            "messages": 217,
+            "tokens": 21857
+          }
+        },
+        "bytes_per_token": 3.8961407273981528,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 1107,
+          "min": 2,
+          "p50": 23.0,
+          "p90": 139.19999999999993,
+          "p95": 256.09999999999997,
+          "p99": 538.3200000000004
+        },
+        "single_byte_piece_token_fraction": 0.16993063273674933,
+        "tokens": 26093,
+        "train_frequency_le5_token_fraction": 0.0008814624611964895,
+        "unseen_in_train_token_fraction": 0.00045989345801555973
+      },
+      "evidence": "HOST",
+      "fit_seconds": 15.79931795806624,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 37.206336189100206,
+        "decode_median_ms": 3.531334,
+        "encode_MB_per_s": 5.3619548028362995,
+        "encode_including_python_guard_MB_per_s": 4.516422614342787,
+        "encode_median_ms": 24.50375,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.587416,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "english_ascii_8192_uncapped",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 3.4761904761904763,
+            "messages": 3,
+            "tokens": 84
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.011764705882353,
+            "messages": 3,
+            "tokens": 85
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.2318840579710146,
+            "messages": 2,
+            "tokens": 69
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.5754716981132075,
+            "messages": 3,
+            "tokens": 106
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 1.901639344262295,
+            "messages": 3,
+            "tokens": 122
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 1.8299319727891157,
+            "messages": 3,
+            "tokens": 147
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.744,
+            "messages": 3,
+            "tokens": 125
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 4.3478260869565215,
+            "messages": 3,
+            "tokens": 69
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.0714285714285716,
+            "messages": 3,
+            "tokens": 98
+          }
+        },
+        "bytes_per_token": 2.4276243093922654,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 57,
+          "min": 19,
+          "p50": 33.5,
+          "p90": 51.5,
+          "p95": 55.25,
+          "p99": 56.75
+        },
+        "single_byte_piece_token_fraction": 0.3878453038674033,
+        "tokens": 905,
+        "train_frequency_le5_token_fraction": 0.012154696132596685,
+        "unseen_in_train_token_fraction": 0.0055248618784530384
+      },
+      "tokenizer_json_bytes": 575440,
+      "tokenizer_sha256": "60745bf5d47253f3e977f7cff69ab96e4e21967f049dd1d2e904f76f9820e013",
+      "train_token_count": 2335242,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 36,
+      "vocab": 8192,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 5.0,
+            "p99": 6.0
+          },
+          "mean_isolated_tokens_per_word": 3.057298772169168,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 3.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.59483503195716,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 14,
+            "min": 1,
+            "p50": 4.0,
+            "p90": 5.0,
+            "p95": 6.0,
+            "p99": 7.0
+          },
+          "mean_isolated_tokens_per_word": 3.69241773962804,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 340392,
+        "ascii_base_count": 98,
+        "decoder_bytes": 135978,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 73086,
+        "encoder_optional_hash_index_bytes": 131072,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 49156,
+            "sha256": "84211bf09fbeab20647512205ae267b7a04d98d638eb8563f7bee7f84d12713b"
+          },
+          "decoder_pool.bin": {
+            "bytes": 86822,
+            "sha256": "a300c03ca4d488577532d5f7ebe047c05f8952a628d4d6d4596ee9c4385561a1"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 131072,
+            "sha256": "20625220785137f2f2d648dd28d2eb553dd6fe64bb2ae6937b08501dfb7103ff"
+          },
+          "merge_order.u16be": {
+            "bytes": 73086,
+            "sha256": "2cd3040aa8eb307f4fe0f9cbe2dee3021bfa3c0a400c3cd089f97d9bdbcd9dc0"
+          }
+        },
+        "merges": 12181,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 60,
+          "min": 1,
+          "p50": 6.0,
+          "p90": 12.0,
+          "p95": 14.0,
+          "p99": 19.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.430243358721902,
+            "messages": 185,
+            "tokens": 5383
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 4.861663652802894,
+            "messages": 37,
+            "tokens": 1106
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.427962337893054,
+            "messages": 222,
+            "tokens": 28145
+          }
+        },
+        "bytes_per_token": 4.442166657042213,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 916,
+          "min": 5,
+          "p50": 35.5,
+          "p90": 205.5999999999999,
+          "p95": 302.39999999999986,
+          "p99": 566.0199999999994
+        },
+        "single_byte_piece_token_fraction": 0.14026678985967547,
+        "tokens": 34634,
+        "train_frequency_le5_token_fraction": 0.0006640873130449847,
+        "unseen_in_train_token_fraction": 2.8873361436738465e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.3094227504244484,
+            "messages": 185,
+            "tokens": 2356
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 4.817081371889711,
+            "messages": 37,
+            "tokens": 1487
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.197153662420382,
+            "messages": 217,
+            "tokens": 20096
+          }
+        },
+        "bytes_per_token": 4.246710388905134,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 966,
+          "min": 2,
+          "p50": 21.0,
+          "p90": 126.99999999999994,
+          "p95": 231.99999999999932,
+          "p99": 496.4000000000003
+        },
+        "single_byte_piece_token_fraction": 0.15138476962279127,
+        "tokens": 23939,
+        "train_frequency_le5_token_fraction": 0.0015038222147959396,
+        "unseen_in_train_token_fraction": 0.0005430469108985337
+      },
+      "evidence": "HOST",
+      "fit_seconds": 16.399780875071883,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 37.852621158897286,
+        "decode_median_ms": 3.471041,
+        "encode_MB_per_s": 4.846566701709732,
+        "encode_including_python_guard_MB_per_s": 4.143735142572172,
+        "encode_median_ms": 27.1095,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.598125,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "english_ascii_12288_uncapped",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 3.6962025316455698,
+            "messages": 3,
+            "tokens": 79
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.282051282051282,
+            "messages": 3,
+            "tokens": 78
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.4838709677419355,
+            "messages": 2,
+            "tokens": 62
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.5754716981132075,
+            "messages": 3,
+            "tokens": 106
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.017391304347826,
+            "messages": 3,
+            "tokens": 115
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 1.8680555555555556,
+            "messages": 3,
+            "tokens": 144
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.8793103448275863,
+            "messages": 3,
+            "tokens": 116
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 4.6875,
+            "messages": 3,
+            "tokens": 64
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.1145833333333335,
+            "messages": 3,
+            "tokens": 96
+          }
+        },
+        "bytes_per_token": 2.5546511627906976,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 55,
+          "min": 18,
+          "p50": 31.5,
+          "p90": 49.5,
+          "p95": 52.25,
+          "p99": 54.5
+        },
+        "single_byte_piece_token_fraction": 0.3488372093023256,
+        "tokens": 860,
+        "train_frequency_le5_token_fraction": 0.015116279069767442,
+        "unseen_in_train_token_fraction": 0.005813953488372093
+      },
+      "tokenizer_json_bytes": 886082,
+      "tokenizer_sha256": "76b5734f70f971e3cca847578f7c6850942bdca7b630bb30bc20633e15a889aa",
+      "train_token_count": 2117541,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 58,
+      "vocab": 12288,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 5.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.911323328785812,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 2.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.4696406978752807,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 13,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 6.0,
+            "p99": 7.0
+          },
+          "mean_isolated_tokens_per_word": 3.5450643776824036,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 418691,
+        "ascii_base_count": 98,
+        "decoder_bytes": 189701,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 97662,
+        "encoder_optional_hash_index_bytes": 131072,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 65540,
+            "sha256": "5d1cbe843de46dbacd08272753ad7f1d84d65e42ae945858c5b3a6be6c6b27e5"
+          },
+          "decoder_pool.bin": {
+            "bytes": 124161,
+            "sha256": "bcbbf97c9840d68218f239d5d1694fbb12640bd8400d94d24d8e433d1441ae4c"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 131072,
+            "sha256": "fc48edddc6fbf7019e7f243dde33107beae26f1f893cbb9448fa76153603c4c7"
+          },
+          "merge_order.u16be": {
+            "bytes": 97662,
+            "sha256": "2a899751f56e5b2595382f7b16899909656b847a5fd9f72ca81bab377cff5ea2"
+          }
+        },
+        "merges": 16277,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 68,
+          "min": 1,
+          "p50": 7.0,
+          "p90": 13.0,
+          "p95": 15.0,
+          "p99": 21.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.734564224736946,
+            "messages": 185,
+            "tokens": 5037
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 5.17516843118383,
+            "messages": 37,
+            "tokens": 1039
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.643429337903797,
+            "messages": 222,
+            "tokens": 26839
+          }
+        },
+        "bytes_per_token": 4.674160716998329,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 871,
+          "min": 5,
+          "p50": 33.0,
+          "p90": 194.49999999999983,
+          "p95": 296.04999999999956,
+          "p99": 536.8899999999994
+        },
+        "single_byte_piece_token_fraction": 0.13264469087042383,
+        "tokens": 32915,
+        "train_frequency_le5_token_fraction": 0.0008202946984657452,
+        "unseen_in_train_token_fraction": 3.038128512836093e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.577547339945897,
+            "messages": 185,
+            "tokens": 2218
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 5.0801418439716315,
+            "messages": 37,
+            "tokens": 1410
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.387536412817312,
+            "messages": 217,
+            "tokens": 19224
+          }
+        },
+        "bytes_per_token": 4.448713460528619,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 914,
+          "min": 2,
+          "p50": 20.0,
+          "p90": 121.99999999999994,
+          "p95": 219.69999999999908,
+          "p99": 478.9200000000003
+        },
+        "single_byte_piece_token_fraction": 0.14375109399614913,
+        "tokens": 22852,
+        "train_frequency_le5_token_fraction": 0.0017066339926483458,
+        "unseen_in_train_token_fraction": 0.000656397689480133
+      },
+      "evidence": "HOST",
+      "fit_seconds": 16.906322499969974,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 37.70686861486062,
+        "decode_median_ms": 3.484458,
+        "encode_MB_per_s": 5.002517668895605,
+        "encode_including_python_guard_MB_per_s": 4.2545860790440875,
+        "encode_median_ms": 26.264375,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.617125,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "english_ascii_16384_uncapped",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 3.8933333333333335,
+            "messages": 3,
+            "tokens": 75
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.324675324675325,
+            "messages": 3,
+            "tokens": 77
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.5245901639344264,
+            "messages": 2,
+            "tokens": 61
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.625,
+            "messages": 3,
+            "tokens": 104
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.017391304347826,
+            "messages": 3,
+            "tokens": 115
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 1.9214285714285715,
+            "messages": 3,
+            "tokens": 140
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.9639639639639639,
+            "messages": 3,
+            "tokens": 111
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 4.838709677419355,
+            "messages": 3,
+            "tokens": 62
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.182795698924731,
+            "messages": 3,
+            "tokens": 93
+          }
+        },
+        "bytes_per_token": 2.6217183770883055,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 54,
+          "min": 17,
+          "p50": 30.5,
+          "p90": 47.5,
+          "p95": 52.0,
+          "p99": 53.75
+        },
+        "single_byte_piece_token_fraction": 0.33890214797136037,
+        "tokens": 838,
+        "train_frequency_le5_token_fraction": 0.015513126491646777,
+        "unseen_in_train_token_fraction": 0.0059665871121718375
+      },
+      "tokenizer_json_bytes": 1205674,
+      "tokenizer_sha256": "dd5f27c2d4c0cc8bd44082f29f1658b554c0e505a8e32c444cfb5aef52ed0552",
+      "train_token_count": 1980595,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 90,
+      "vocab": 16384,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.8267394270122783,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 2.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.419977543617205,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 13,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 6.0,
+            "p99": 6.0
+          },
+          "mean_isolated_tokens_per_word": 3.463519313304721,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 712865,
+        "ascii_base_count": 98,
+        "decoder_bytes": 303651,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 146814,
+        "encoder_optional_hash_index_bytes": 262144,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 98308,
+            "sha256": "cc3d6dad3a5a64e88614cec2102d6c65be9f48557e145a8b81594d1ea1adf5cf"
+          },
+          "decoder_pool.bin": {
+            "bytes": 205343,
+            "sha256": "07ca859c23098e9f1169832c3f2bbefd9b83a617e06060ee68218763cad53c0d"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 262144,
+            "sha256": "7bd81e9d5f34b55d1ea1332289fb2af3630ac472575aa9914b688f46fe6d0ca2"
+          },
+          "merge_order.u16be": {
+            "bytes": 146814,
+            "sha256": "56d3b748074418b589532fd9d28aa9cfc65d7ecc9d46207168dd79f9646bce3c"
+          }
+        },
+        "merges": 24469,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 73,
+          "min": 1,
+          "p50": 7.0,
+          "p90": 14.0,
+          "p95": 17.0,
+          "p99": 24.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 5.082693947144075,
+            "messages": 185,
+            "tokens": 4692
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 5.566252587991719,
+            "messages": 37,
+            "tokens": 966
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.987793164171936,
+            "messages": 222,
+            "tokens": 24986
+          }
+        },
+        "bytes_per_token": 5.020558673802376,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 827,
+          "min": 5,
+          "p50": 31.0,
+          "p90": 181.49999999999983,
+          "p95": 270.39999999999986,
+          "p99": 491.8999999999995
+        },
+        "single_byte_piece_token_fraction": 0.11959926902493147,
+        "tokens": 30644,
+        "train_frequency_le5_token_fraction": 0.006461297480746639,
+        "unseen_in_train_token_fraction": 6.526563111865292e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.86487781504552,
+            "messages": 185,
+            "tokens": 2087
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 5.5057647963105305,
+            "messages": 37,
+            "tokens": 1301
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.689014898821436,
+            "messages": 217,
+            "tokens": 17988
+          }
+        },
+        "bytes_per_token": 4.755894461077844,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 863,
+          "min": 2,
+          "p50": 19.0,
+          "p90": 116.0,
+          "p95": 206.09999999999928,
+          "p99": 448.4400000000003
+        },
+        "single_byte_piece_token_fraction": 0.13103480538922155,
+        "tokens": 21376,
+        "train_frequency_le5_token_fraction": 0.008420658682634731,
+        "unseen_in_train_token_fraction": 0.0007017215568862275
+      },
+      "evidence": "HOST",
+      "fit_seconds": 28.536784459021874,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 35.74980361661065,
+        "decode_median_ms": 3.675209,
+        "encode_MB_per_s": 4.841239097512087,
+        "encode_including_python_guard_MB_per_s": 4.150203321678852,
+        "encode_median_ms": 27.139333,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.518875,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "english_ascii_24576_uncapped",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 4.294117647058823,
+            "messages": 3,
+            "tokens": 68
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.657142857142857,
+            "messages": 3,
+            "tokens": 70
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.610169491525424,
+            "messages": 2,
+            "tokens": 59
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.73,
+            "messages": 3,
+            "tokens": 100
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.0350877192982457,
+            "messages": 3,
+            "tokens": 114
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 2.0692307692307694,
+            "messages": 3,
+            "tokens": 130
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 2.0373831775700935,
+            "messages": 3,
+            "tokens": 107
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 5.357142857142857,
+            "messages": 3,
+            "tokens": 56
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.2808988764044944,
+            "messages": 3,
+            "tokens": 89
+          }
+        },
+        "bytes_per_token": 2.7704918032786887,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 52,
+          "min": 16,
+          "p50": 29.5,
+          "p90": 46.5,
+          "p95": 50.5,
+          "p99": 51.75
+        },
+        "single_byte_piece_token_fraction": 0.31525851197982346,
+        "tokens": 793,
+        "train_frequency_le5_token_fraction": 0.017654476670870115,
+        "unseen_in_train_token_fraction": 0.006305170239596469
+      },
+      "tokenizer_json_bytes": 1860270,
+      "tokenizer_sha256": "3cbb782985d2f6e7401c5daebc57f12aa0bd2c9ecdbb8a2d28f89b5d4aa4fc5e",
+      "train_token_count": 1807575,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 173,
+      "vocab": 24576,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.6521145975443385,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 2.0,
+            "p95": 2.0,
+            "p99": 3.0
+          },
+          "mean_isolated_tokens_per_word": 1.3540335118327864,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 11,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 5.0,
+            "p99": 6.0
+          },
+          "mean_isolated_tokens_per_word": 3.3304721030042916,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 882424,
+        "ascii_base_count": 98,
+        "decoder_bytes": 424058,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 195966,
+        "encoder_optional_hash_index_bytes": 262144,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 131076,
+            "sha256": "f299ff69eae67f1d477200fd2e3e5bb12489fff79c20efc97d10c7cf0bd6cefc"
+          },
+          "decoder_pool.bin": {
+            "bytes": 292982,
+            "sha256": "45e717326532563d5f348c58bf2a9c3096e2b2660462f4270a8c19952ba75965"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 262144,
+            "sha256": "725839205ebd9e00f0e239c7e479c124c8ac3b7dcb19ad80a007b85b402081e7"
+          },
+          "merge_order.u16be": {
+            "bytes": 195966,
+            "sha256": "79c5a2061c171f1e11ffe4e13f02ed5d132f1d409fe75ac722a582c224a85fab"
+          }
+        },
+        "merges": 32661,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 82,
+          "min": 1,
+          "p50": 8.0,
+          "p90": 15.0,
+          "p95": 18.0,
+          "p99": 26.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 5.312541768768099,
+            "messages": 185,
+            "tokens": 4489
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 5.863685932388223,
+            "messages": 37,
+            "tokens": 917
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 5.227558724832215,
+            "messages": 222,
+            "tokens": 23840
+          }
+        },
+        "bytes_per_token": 5.260548451070232,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 782,
+          "min": 5,
+          "p50": 29.0,
+          "p90": 177.19999999999982,
+          "p95": 256.84999999999997,
+          "p99": 446.9399999999997
+        },
+        "single_byte_piece_token_fraction": 0.11122888600150448,
+        "tokens": 29246,
+        "train_frequency_le5_token_fraction": 0.00796690145660945,
+        "unseen_in_train_token_fraction": 6.83854202284073e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 5.068896655017474,
+            "messages": 185,
+            "tokens": 2003
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 5.758038585209003,
+            "messages": 37,
+            "tokens": 1244
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.896151390259476,
+            "messages": 217,
+            "tokens": 17227
+          }
+        },
+        "bytes_per_token": 4.965419556510697,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 818,
+          "min": 2,
+          "p50": 18.0,
+          "p90": 109.19999999999999,
+          "p95": 193.79999999999905,
+          "p99": 427.0000000000002
+        },
+        "single_byte_piece_token_fraction": 0.12161766142424539,
+        "tokens": 20474,
+        "train_frequency_le5_token_fraction": 0.010549965810295985,
+        "unseen_in_train_token_fraction": 0.0007326365146038879
+      },
+      "evidence": "HOST",
+      "fit_seconds": 17.64484954101499,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 38.514675167637684,
+        "decode_median_ms": 3.411375,
+        "encode_MB_per_s": 5.0929695251352864,
+        "encode_including_python_guard_MB_per_s": 4.343058088319293,
+        "encode_median_ms": 25.797916,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.4545,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": null,
+      "name": "english_ascii_32768_uncapped",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 4.424242424242424,
+            "messages": 3,
+            "tokens": 66
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.8208955223880596,
+            "messages": 3,
+            "tokens": 67
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.7017543859649122,
+            "messages": 2,
+            "tokens": 57
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.7857142857142856,
+            "messages": 3,
+            "tokens": 98
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.09009009009009,
+            "messages": 3,
+            "tokens": 111
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 2.1181102362204722,
+            "messages": 3,
+            "tokens": 127
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 2.1372549019607843,
+            "messages": 3,
+            "tokens": 102
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 5.660377358490566,
+            "messages": 3,
+            "tokens": 53
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.388235294117647,
+            "messages": 3,
+            "tokens": 85
+          }
+        },
+        "bytes_per_token": 2.868146214099217,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 52,
+          "min": 16,
+          "p50": 28.5,
+          "p90": 45.0,
+          "p95": 49.25,
+          "p99": 51.5
+        },
+        "single_byte_piece_token_fraction": 0.30809399477806787,
+        "tokens": 766,
+        "train_frequency_le5_token_fraction": 0.02349869451697128,
+        "unseen_in_train_token_fraction": 0.007832898172323759
+      },
+      "tokenizer_json_bytes": 2529882,
+      "tokenizer_sha256": "935c488bb214891fd201adcfadc41391bd7aee55e56f78764b29c1155e364057",
+      "train_token_count": 1696599,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 260,
+      "vocab": 32768,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 2.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.552523874488404,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 2.0,
+            "p95": 2.0,
+            "p99": 3.0
+          },
+          "mean_isolated_tokens_per_word": 1.3214285714285714,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 10,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 5.0,
+            "p99": 6.0
+          },
+          "mean_isolated_tokens_per_word": 3.19170243204578,
+          "word_occurrences": 699
+        }
+      }
+    },
+    {
+      "N64_encoder_decoder": "UNMEASURED",
+      "assets": {
+        "all_assets_bytes": 418573,
+        "ascii_base_count": 98,
+        "decoder_bytes": 189583,
+        "encoder_base_bytes": 256,
+        "encoder_merge_bytes": 97662,
+        "encoder_optional_hash_index_bytes": 131072,
+        "files": {
+          "ascii_base_ids.u16be": {
+            "bytes": 256,
+            "sha256": "00c5030b838991bd164d3fa1fe8e7b4c531fd98d4c7f073489003db6863a7240"
+          },
+          "decoder_offsets.u32be": {
+            "bytes": 65540,
+            "sha256": "63c1023cade5c7978f4809f755a80e2612579f8170dd51dab62cea6d09337a1b"
+          },
+          "decoder_pool.bin": {
+            "bytes": 124043,
+            "sha256": "12f369ba70f4e47956cb95a3c565aa2d45c7143b20b6976490f4fc1d6b7f871e"
+          },
+          "merge_lookup.u32be": {
+            "bytes": 131072,
+            "sha256": "12c2679308a50792ada7880ec6b96939609303cf0572de55bc104b943ef437b1"
+          },
+          "merge_order.u16be": {
+            "bytes": 97662,
+            "sha256": "0528240db86e135d2ce6caf283bca408531d22feb9b0e6924ee0b5e76b3173d3"
+          }
+        },
+        "merges": 16277,
+        "native_control_count": 9,
+        "noncontrol_piece_length_bytes": {
+          "max": 47,
+          "min": 1,
+          "p50": 7.0,
+          "p90": 13.0,
+          "p95": 15.0,
+          "p99": 21.0
+        }
+      },
+      "boundary_tests": {
+        "cases": 53,
+        "failures": []
+      },
+      "dev_assistant": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 23848,
+            "bytes_per_token": 4.735504368546465,
+            "messages": 185,
+            "tokens": 5036
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 5377,
+            "bytes_per_token": 5.17516843118383,
+            "messages": 37,
+            "tokens": 1039
+          },
+          "openhermes-50k": {
+            "bytes": 124625,
+            "bytes_per_token": 4.6436023548699605,
+            "messages": 222,
+            "tokens": 26838
+          }
+        },
+        "bytes_per_token": 4.674444748275757,
+        "exact_roundtrip_failures": 0,
+        "messages": 444,
+        "original_bytes": 153850,
+        "sequence_tokens": {
+          "max": 871,
+          "min": 5,
+          "p50": 33.0,
+          "p90": 194.49999999999983,
+          "p95": 296.04999999999956,
+          "p99": 536.8899999999994
+        },
+        "single_byte_piece_token_fraction": 0.13265275119253792,
+        "tokens": 32913,
+        "train_frequency_le5_token_fraction": 0.0008203445447087777,
+        "unseen_in_train_token_fraction": 3.0383131285510285e-05
+      },
+      "dev_user": {
+        "by_source": {
+          "everyday-conversations": {
+            "bytes": 10153,
+            "bytes_per_token": 4.577547339945897,
+            "messages": 185,
+            "tokens": 2218
+          },
+          "explore-instruct-rewrite": {
+            "bytes": 7163,
+            "bytes_per_token": 5.0801418439716315,
+            "messages": 37,
+            "tokens": 1410
+          },
+          "openhermes-50k": {
+            "bytes": 84346,
+            "bytes_per_token": 4.387536412817312,
+            "messages": 217,
+            "tokens": 19224
+          }
+        },
+        "bytes_per_token": 4.448713460528619,
+        "exact_roundtrip_failures": 0,
+        "messages": 439,
+        "original_bytes": 101662,
+        "sequence_tokens": {
+          "max": 914,
+          "min": 2,
+          "p50": 20.0,
+          "p90": 121.99999999999994,
+          "p95": 219.69999999999908,
+          "p99": 478.9200000000003
+        },
+        "single_byte_piece_token_fraction": 0.14375109399614913,
+        "tokens": 22852,
+        "train_frequency_le5_token_fraction": 0.0017066339926483458,
+        "unseen_in_train_token_fraction": 0.000656397689480133
+      },
+      "evidence": "HOST",
+      "fit_seconds": 17.533990083960816,
+      "host_timing": {
+        "N64_cycles": "NOT MEASURED",
+        "decode_MB_per_s": 38.50056774477126,
+        "decode_median_ms": 3.412625,
+        "encode_MB_per_s": 5.367924335587195,
+        "encode_including_python_guard_MB_per_s": 4.539125131893666,
+        "encode_median_ms": 24.4765,
+        "evidence": "HOST",
+        "host": "Scotts-Mac-Pro.local",
+        "messages": 356,
+        "original_bytes": 131388,
+        "runtime": "Rust tokenizers via Python; guard in Python",
+        "strict_native_guard_median_ms": 4.469166,
+        "timing_repetitions": 5,
+        "warmup_repetitions": 1
+      },
+      "max_token_length_profile": 48,
+      "name": "english_ascii_16384_cap48",
+      "synthetic_probes": {
+        "by_source": {
+          "dialogue": {
+            "bytes": 292,
+            "bytes_per_token": 3.8933333333333335,
+            "messages": 3,
+            "tokens": 75
+          },
+          "factual_prompts": {
+            "bytes": 256,
+            "bytes_per_token": 3.324675324675325,
+            "messages": 3,
+            "tokens": 77
+          },
+          "literal_teacher_markers": {
+            "bytes": 154,
+            "bytes_per_token": 2.5245901639344264,
+            "messages": 2,
+            "tokens": 61
+          },
+          "long_tail": {
+            "bytes": 273,
+            "bytes_per_token": 2.625,
+            "messages": 3,
+            "tokens": 104
+          },
+          "markdown": {
+            "bytes": 232,
+            "bytes_per_token": 2.017391304347826,
+            "messages": 3,
+            "tokens": 115
+          },
+          "names": {
+            "bytes": 269,
+            "bytes_per_token": 1.9214285714285715,
+            "messages": 3,
+            "tokens": 140
+          },
+          "numbers": {
+            "bytes": 218,
+            "bytes_per_token": 1.9639639639639639,
+            "messages": 3,
+            "tokens": 111
+          },
+          "prose": {
+            "bytes": 300,
+            "bytes_per_token": 4.838709677419355,
+            "messages": 3,
+            "tokens": 62
+          },
+          "punctuation": {
+            "bytes": 203,
+            "bytes_per_token": 2.182795698924731,
+            "messages": 3,
+            "tokens": 93
+          }
+        },
+        "bytes_per_token": 2.6217183770883055,
+        "exact_roundtrip_failures": 0,
+        "messages": 26,
+        "original_bytes": 2197,
+        "sequence_tokens": {
+          "max": 54,
+          "min": 17,
+          "p50": 30.5,
+          "p90": 47.5,
+          "p95": 52.0,
+          "p99": 53.75
+        },
+        "single_byte_piece_token_fraction": 0.33890214797136037,
+        "tokens": 838,
+        "train_frequency_le5_token_fraction": 0.015513126491646777,
+        "unseen_in_train_token_fraction": 0.0059665871121718375
+      },
+      "tokenizer_json_bytes": 1205394,
+      "tokenizer_sha256": "b0f043b77618893a7e6975416a5ba00ea8f07aeffd9c164cbb97e506aa461a07",
+      "train_token_count": 1980622,
+      "trained_student_quality": "UNMEASURED",
+      "unused_training_token_count": 90,
+      "vocab": 16384,
+      "word_tail": {
+        "train_count_1_to_5": {
+          "isolated_tokens_per_word": {
+            "max": 7,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 4.0,
+            "p95": 4.0,
+            "p99": 5.0
+          },
+          "mean_isolated_tokens_per_word": 2.8267394270122783,
+          "word_occurrences": 733
+        },
+        "train_count_gt5": {
+          "isolated_tokens_per_word": {
+            "max": 6,
+            "min": 1,
+            "p50": 1.0,
+            "p90": 2.0,
+            "p95": 3.0,
+            "p99": 4.0
+          },
+          "mean_isolated_tokens_per_word": 1.419977543617205,
+          "word_occurrences": 23156
+        },
+        "unseen": {
+          "isolated_tokens_per_word": {
+            "max": 13,
+            "min": 1,
+            "p50": 3.0,
+            "p90": 5.0,
+            "p95": 6.0,
+            "p99": 6.0
+          },
+          "mean_isolated_tokens_per_word": 3.463519313304721,
+          "word_occurrences": 699
+        }
+      }
+    }
+  ],
+  "schema": "t64-headrank-english-tokenizer-study-v2-host-aggregate-v1",
+  "source_commit": "40dbdaf4",
+  "student_training": "NOT RUN"
+}

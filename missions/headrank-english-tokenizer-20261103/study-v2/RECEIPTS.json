@@ -1,0 +1,559 @@
+{
+  "schema": "sco513-headrank-english-study-receipts-v2",
+  "created_utc": "2026-11-03T19:51:04.053125+00:00",
+  "device": "Scotts-Mac-Pro.local",
+  "repository": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+  "issue": "SCO-513",
+  "parent": "SCO-303",
+  "baseline_commit": "40dbdaf495765412e05da9b1d453c7b9b0a71036",
+  "head_before_final_package_commit": "ce149e7511c773a03ff27477f1e037f8791fbdc4",
+  "scoped_commits_already_written": [
+    "042d0b88f1336bd8178fc2feb84963e6c992447f",
+    "ce149e7511c773a03ff27477f1e037f8791fbdc4"
+  ],
+  "commit_note": "Final package commit is recorded in the issue delivery comment, avoiding a self-referential committed receipt. No push performed.",
+  "decision": "Retain V16384/r128 untied with separate cartridge input embeddings; no freeze or qualified alternative",
+  "budgets_bytes": {
+    "historical_strict": 7597480,
+    "owner_stretch": 8357228,
+    "physical": 8388608
+  },
+  "evidence_classes": [
+    "PHYS prior source-pinned observations",
+    "SIM historical dense schedule",
+    "HOST measurements/tests/readiness",
+    "ANALYTIC arithmetic and proposed thresholds"
+  ],
+  "study_files": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/COORDINATION.md",
+      "bytes": 2476,
+      "sha256": "98bd5a7c086ac8a9440dbb6dd0fe016b76f857115099e1bd9f9c717d1f445f35",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/COORDINATION.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/DECISION.md",
+      "bytes": 26702,
+      "sha256": "ba5067b84bb8db040dcd55e0339a144cf3e680524db153e1c81f1fe8969fa0a5",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/DECISION.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/FINAL_VALIDATION.json",
+      "bytes": 2587,
+      "sha256": "39c6b1e1c27ed8838d74072bc420e6262f14b0a1d62ea8b495232f290efc30c0",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/FINAL_VALIDATION.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/MEMORY_AUDIT.md",
+      "bytes": 25283,
+      "sha256": "69190c9f45a2448de4a885ca7e81ccbc6df466765013ce1f64592ac44b0bc367",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/MEMORY_AUDIT.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/ORIGINAL_METADATA_DRIFT.json",
+      "bytes": 1784,
+      "sha256": "50dbe99abba336ad52c415e1d601121e5b1a00ce5b2ffe4c41e3be3f4f930b92",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/ORIGINAL_METADATA_DRIFT.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/QUALIFICATION_GATES.md",
+      "bytes": 15334,
+      "sha256": "29784b09c43b4585aa7ed08cf33bcdb509cdf5a1df52768a4c7b17ad55576fe0",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/QUALIFICATION_GATES.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/README.md",
+      "bytes": 7689,
+      "sha256": "29f6c2552c7d2f4788f4f79672057fb24e9a01c04cf64eed9f9e97c5c68bef55",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/README.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/memory/audit_memory.py",
+      "bytes": 9088,
+      "sha256": "6f592f9b25c08bb2d591dd529a2d76bc234c44313d65b6e8bf3ff73c25fe9a61",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/memory/audit_memory.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/memory/contract.json",
+      "bytes": 14868,
+      "sha256": "b2e066418df511701652fb60714b0fd8a089d360425e1ce37bf42b32c8a44505",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/memory/contract.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/memory/matrix_payloads.csv",
+      "bytes": 6617,
+      "sha256": "3e92032591143c60f7ef74f8f6b3730dd4202ec63c8b6e0917fdefd0941e6ea1",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/memory/matrix_payloads.csv"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/memory/source_ledger.json",
+      "bytes": 4337,
+      "sha256": "ea3f711d5a04cfd375e0e7647476497fafd1017f1676eec899ba0788ef5c351d",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/memory/source_ledger.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/memory/validation.json",
+      "bytes": 1727,
+      "sha256": "fb1d56f1cf17aeb50a6d1fb4212348dfbfa72c13de6f4d30ccf3294e14ee3180",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/memory/validation.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/ARTIFACT_SHA256.json",
+      "bytes": 6120,
+      "sha256": "e811d3d47ef011a995484a39f03000b1cacc5ea3b1942e5697039110cc03e6b9",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/ARTIFACT_SHA256.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/EXECUTE_v1_AGGREGATE.json",
+      "bytes": 12818,
+      "sha256": "2acb99443027451bc67058097deae5a80752d35008b0d0de6264208f60c0b5bb",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/EXECUTE_v1_AGGREGATE.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/READINESS_RESULTS.md",
+      "bytes": 12155,
+      "sha256": "e1fb9985400fcb256c073046f1479f65094a62e0f7aace2cb46a162b574caa2c",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/READINESS_RESULTS.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/SOURCE_PINS_v1.json",
+      "bytes": 2130,
+      "sha256": "47859fee4e94b21c7d826f8eb1edf22145740a77b4a6c552ac97419b4085e4e4",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/SOURCE_PINS_v1.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/SOURCE_PINS_v2.json",
+      "bytes": 2943,
+      "sha256": "760c374301f5d140c2202f5870c9aa6a1448f2fcaae4302b45ca0002f7843e8d",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/SOURCE_PINS_v2.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/VALIDATION_RECEIPTS.json",
+      "bytes": 3167,
+      "sha256": "c8cd260a7ec383d2028b6344a9bfee3e47b25edf476966f7f41aa66e11f91e9b",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/VALIDATION_RECEIPTS.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/build_source_pins.py",
+      "bytes": 1805,
+      "sha256": "8867d403fe8d47bd06d4467ac5cee6cd5f1b6e2893c9b28491aa1aaddabacd58",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/build_source_pins.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/build_source_pins_v2.py",
+      "bytes": 1949,
+      "sha256": "46b312fb4bac13990b2b3d9269465d1fc563f988e19e3de33eaceec0c3bc64ff",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/build_source_pins_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/check_execute_v1.ps1",
+      "bytes": 742,
+      "sha256": "80645f0742b0cbe434245fa1551dda2c8dc3666aa9483d2513baf331410b3aab",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/check_execute_v1.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/check_rank_result.ps1",
+      "bytes": 1474,
+      "sha256": "50d42aa0c7a9c909215d389c7990abc2e52e09dfc5329bc908a01cfff31d1db5",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/check_rank_result.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/collect_execute_v1.ps1",
+      "bytes": 3406,
+      "sha256": "4dbda77a3a0b5202982e4cb21590e370a13d9bcbc15fc24070bd875ea5a331db",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/collect_execute_v1.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/execute_rank_pair.ps1",
+      "bytes": 2319,
+      "sha256": "c552d20859a825d565c3d07bdf13513b0e0cec7a2b004004609f5ae3c6b31aa3",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/execute_rank_pair.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/gpu_readonly.ps1",
+      "bytes": 2420,
+      "sha256": "d6987a275f071d7f302c2769b8313c63c4af2c9762d63763cfffc9b558fa8421",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/gpu_readonly.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/lifecycle_v2.py",
+      "bytes": 2355,
+      "sha256": "c9f0da4b4c5b0af1b52903650b19aea4de787ffe9f8922043b14acb031d0d135",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/lifecycle_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/locate_inputs.ps1",
+      "bytes": 715,
+      "sha256": "7d8fcb39aa67327e8de979a73006835150dce175fb775eed4f263fc469bb8dcf",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/locate_inputs.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/post_exit_release_v2.py",
+      "bytes": 4524,
+      "sha256": "2da23df274cb6d384ca89f3903c29ed2bc1ae0df8d9a9773c551fede04bc395f",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/post_exit_release_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/preflight.ps1",
+      "bytes": 212,
+      "sha256": "2a2f805069cd0dc01013e7a7e3cf5de1d4144aef68bfbed35ff56bc529b47405",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/preflight.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/python_readonly.ps1",
+      "bytes": 682,
+      "sha256": "26d4acd83d021df0527e0bdbadaea75d759da3e9f6754ba611f04cf465b8ee01",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/python_readonly.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_core.py",
+      "bytes": 7040,
+      "sha256": "f429f6e9480923948f2cd3b6b63784cdb00dbd50b2ec9bf66dece720a6a112ae",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_core.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_v1.py",
+      "bytes": 17516,
+      "sha256": "62e4eb3b39dd77f13e19286b0047089ead41513b03386ac00da9053775e810cc",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_v1.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_v2.py",
+      "bytes": 18726,
+      "sha256": "3a2c37356dc832cd20faedd0da4f2a5c47eff423b7fb9dc26fb1a670b8a90311",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_cpu_tests.ps1",
+      "bytes": 1834,
+      "sha256": "a864eae5f44f5aa056381fc27e20e8599dbc4dd0d889e6977600198c8772d1d4",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_cpu_tests.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_lifecycle_tests_v2.ps1",
+      "bytes": 1833,
+      "sha256": "2c2006e6170f14619d4914621a6eb4fcb6ed2438256a19ae276e360fb0dde7e5",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_lifecycle_tests_v2.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_rank_pair.ps1",
+      "bytes": 2321,
+      "sha256": "c5ba100daaa28c36658db7fe8cd90140bb2f61e70fb9249ce7d15391df8fec33",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_rank_pair.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_rank_pair_v2.ps1",
+      "bytes": 3127,
+      "sha256": "120dc5f0b742ef876418b3b41ec643aeb36af9f3ab183dd0c12a19da0659e8af",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/run_rank_pair_v2.ps1"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/test_lifecycle_v2.py",
+      "bytes": 4327,
+      "sha256": "76fb934c06e44538a31b1a3a1a6aae4bb6d71381dc45ed6fe6c9f0949a31b1cb",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/test_lifecycle_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/qualification/test_rank_pair_v1.py",
+      "bytes": 6006,
+      "sha256": "15cc947681afbab0e89a7958e194ae4c1e356acae45ae5dbef1a70ad8cb3beb6",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/qualification/test_rank_pair_v1.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/VALIDATION.json",
+      "bytes": 1577,
+      "sha256": "e98f9f636c705ae2245e895bfa183836bc7c897f7fbb76cb904733136132c5f8",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/VALIDATION.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/assemble_matrix.py",
+      "bytes": 9686,
+      "sha256": "45e363c2dac13c0a9de581b8094cc38257c6b265b586a8ef705be275671ef26a",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/assemble_matrix.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/audit_physical_sources.py",
+      "bytes": 2086,
+      "sha256": "ce03dcb6040d3913111cb61061df29310f50be8d22b90a31af72f2b286022e0f",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/audit_physical_sources.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/head_stage_breakdown.py",
+      "bytes": 2287,
+      "sha256": "bfebf32e34f8065e7071a572958cd91a1b9e05bc23d992c7effd376d5da50df1",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/head_stage_breakdown.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/sweep.py",
+      "bytes": 12019,
+      "sha256": "447c94c29021800575960e9cd8bfbf7665c0eb04630c093d4452f73c6c2dc90c",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/sweep.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/test_matrix.py",
+      "bytes": 2969,
+      "sha256": "89f8c6d29ee5ea86a0c10bb4c5e8e6ad464eec87ea613ba05f96b67decd3df4d",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/test_matrix.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tick/test_sweep.py",
+      "bytes": 2494,
+      "sha256": "b1d870482bada22335c78174335f20a173d29fe2bf9c3c5934f973809921d6cd",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tick/test_sweep.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/QUALITY_PLAN.md",
+      "bytes": 14990,
+      "sha256": "69463571e3475721aed5645b99ce74cf1aa4a28338ea345c3f08b9efb9ee2d12",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/QUALITY_PLAN.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/REPORT.md",
+      "bytes": 15288,
+      "sha256": "4cb10ad52f2a4f812f4081f81099a8ba6bf855d62957a120e7ade9ea15d1ac46",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/REPORT.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/STATUS.json",
+      "bytes": 1206,
+      "sha256": "8f0dc599cbb0609deb9ab1689c03f3959a0eb05c9c17e5f91b03572c7aea8355",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/STATUS.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/aggregate_results.json",
+      "bytes": 79133,
+      "sha256": "17d71acfe094f485da4ff6ac5c27f05c7c8e5304cc7918c09ee99fc0e5b85804",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/aggregate_results.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/candidate_abi_v1.json",
+      "bytes": 3078,
+      "sha256": "3ac45821afe671c4e5be15ce0ae337e8335724cc543ab6b4c7f786308dfd8750",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/candidate_abi_v1.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/REPORT.md",
+      "bytes": 5503,
+      "sha256": "f24267f3c3d5aeba157391fc423f78602d6c5e703fdb7dc594a27c1f8adb665c",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/REPORT.md"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/contract.json",
+      "bytes": 2232,
+      "sha256": "5bc6bf445322d628828b5522410ca10500ff6587e2af1e3dd314164a23d485b3",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/contract.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/hash_lookup_v2.c",
+      "bytes": 2391,
+      "sha256": "d9d5d16dc1eb219a1ad7fd2707a84f013f63ab313e3c9259e02ebabfaaf0454e",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/hash_lookup_v2.c"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/results.json",
+      "bytes": 163654,
+      "sha256": "380288a2527b85ae75f8b42d78e34c7a16d60bd0801588fcda461bf4f6988aaa",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/results.json"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/validate_index_v2.py",
+      "bytes": 19300,
+      "sha256": "658602ea6f6bcc7a5d19314257454e03ed2e00d8ff59250d9a2c27fc20385808",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/index-v2/validate_index_v2.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/measure_existing.py",
+      "bytes": 2250,
+      "sha256": "2d73f841f08389f45735e51e6d6b5015c5d73d98e0633e0bad86628745b81537",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/measure_existing.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/package_results.py",
+      "bytes": 20359,
+      "sha256": "f7d7fa6e48d47b523f19698a136ec1576d828c0cd0d3b09058e9006b61ee9d14",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/package_results.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/study.py",
+      "bytes": 19560,
+      "sha256": "0332f0960f8fcc5ab79f049c214dad4a0830cc77127c7853d913912de127c839",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/study.py"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/verify_exports.py",
+      "bytes": 6521,
+      "sha256": "2add5406156596dc514b70c8a150fc764c86bf2361e3ef34175a8d61dd810d82",
+      "repo_relative": "missions/headrank-english-tokenizer-20261103/study-v2/tokenizer/verify_exports.py"
+    }
+  ],
+  "final_outputs": [
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/COMPLETED.json",
+      "bytes": 247,
+      "sha256": "26f231cec65f110dca9cb80bc87e21d96ae2a1c3a7482fde509be2e5f6694495"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/legacy-reproduction/COMPLETED.txt",
+      "bytes": 98,
+      "sha256": "14122c5f74b8ce339013dbd15f709b09a92b5797e06e2486d10b9172cd52013e"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/legacy-reproduction/headrank_manifest_v1.json",
+      "bytes": 1734,
+      "sha256": "40cee0b7a32fe1c04bbf41fc0b2c152309f6dfc1d916aca3062cc77072e77fc8"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/legacy-reproduction/headrank_sweep_v1.csv",
+      "bytes": 16251,
+      "sha256": "81e7c83fe821611cae7551b1eccac00d65e43d43ac6f3ea7f1fd255a6a890576"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/legacy-reproduction/stdout.txt",
+      "bytes": 3032,
+      "sha256": "f426ab19b6b3066177d319c95ff43751ee704c98b7a4910d3e9c35ac88d2bf5f"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/manifest.json",
+      "bytes": 17040,
+      "sha256": "138e607cc479a1d9672798609ecead596c32bc8df7ef80d0086274381c736820"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/physical_ratio_audit.json",
+      "bytes": 2854,
+      "sha256": "1ffe3e29b5c0ee4fb24375879d4a2b08702aa3d67ec95d106e38a71d81a03b5e"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/tick_30_arms.csv",
+      "bytes": 19472,
+      "sha256": "f416e87113cbc710f536e8434c367e0c6a0d6ef8c9e93a84ccdf812d0589942e"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/pareto-final/manifest.json",
+      "bytes": 2048,
+      "sha256": "10318ce42db1618982ab19f1f087168635865fb5e2a83ac4c76c3b99a202507a"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/pareto-final/pareto_120_scenarios.csv",
+      "bytes": 67039,
+      "sha256": "b8400a2c2a1564ef0f31e1ea480fc3ed5500b564b147890a39c30a6a25826cf4"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/pareto-final/rank96_compact_alternative.json",
+      "bytes": 1535,
+      "sha256": "e62a27d3a0a3e975ca870588b500470fc4afef15cf6108de0641de333e029c76"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/physical_source_audit.json",
+      "bytes": 3325,
+      "sha256": "cf584366ab525b660ded417e3d1a4d55dfd5094c0c07cd50da9e537ae643994f"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/head_stage_breakdown_final.json",
+      "bytes": 13036,
+      "sha256": "7df4d2278ee054d877aec454a6eb2a8353db34f1d183e326c50a7d457cda399b"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/original_manifest_observed_after_drift_20261103.json",
+      "bytes": 1734,
+      "sha256": "13d4d59eb83adc67981f1055b44be8c045a4152ad64bec1c804f933cfd60ae35"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/paperclip_final_readonly_state.json",
+      "bytes": 1191,
+      "sha256": "ea734af212897523ce4fcff2aa2b257e673eac5fd55ea2ab66d6be4bc665d702"
+    }
+  ],
+  "paperclip_documents": [
+    {
+      "key": "headrank-english-tokenizers-study-v2",
+      "id": "9d1d1bfc-4aed-4a5f-a0bf-ccc4861123af",
+      "revision": "f06310f7-d0a7-4f3b-ac02-f6fc6b69d961",
+      "source_path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/paperclip_tokenizer_document_body.md",
+      "bytes": 35795,
+      "sha256": "3cabedba9c9d977fa240bb208e1735ba3dbcec0bc2b8711ba0327d27f0dfc765",
+      "readback_exact": true,
+      "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-513#document-headrank-english-tokenizers-study-v2"
+    },
+    {
+      "key": "headrank-english-tokenizer-study-v2",
+      "id": "78e75d7e-ef2e-458a-8318-0eefa461281f",
+      "revision": "aab0e94d-6db4-4ac9-985c-11bc143b8048",
+      "source_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/DECISION.md",
+      "bytes": 26702,
+      "sha256": "ba5067b84bb8db040dcd55e0339a144cf3e680524db153e1c81f1fe8969fa0a5",
+      "readback_exact": true,
+      "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-513#document-headrank-english-tokenizer-study-v2"
+    },
+    {
+      "key": "headrank-memory-audit-v2",
+      "id": "ceb6b25c-5644-4f92-9ea0-830b354b05c1",
+      "revision": "64c4ed71-0fa6-4b47-b0f8-70c1b9e9c979",
+      "source_path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/MEMORY_AUDIT.md",
+      "bytes": 25283,
+      "sha256": "69190c9f45a2448de4a885ca7e81ccbc6df466765013ce1f64592ac44b0bc367",
+      "readback_exact": true,
+      "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-513#document-headrank-memory-audit-v2"
+    },
+    {
+      "key": "headrank-training-gates-v2",
+      "id": "59143ee7-f88e-4cd4-95fb-3ed0994b7549",
+      "revision": "f31266e0-810a-4d0a-bd92-2ddb3adc0d56",
+      "source_path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/paperclip_training_document_body.md",
+      "bytes": 27496,
+      "sha256": "2ed93fcf692c9fd269142f68981cc234f0eb9081f098f94adf81ccd4b3010ef3",
+      "readback_exact": true,
+      "url": "https://Scotts-Mac-Pro.local/SCO/issues/SCO-513#document-headrank-training-gates-v2"
+    }
+  ],
+  "csv_attachments": [
+    {
+      "file": "tick_30_arms.csv",
+      "id": "879e583b-ca8a-480f-9023-d8136c6a7086",
+      "sha256": "f416e87113cbc710f536e8434c367e0c6a0d6ef8c9e93a84ccdf812d0589942e",
+      "bytes": 19472,
+      "url": "https://Scotts-Mac-Pro.local/api/attachments/879e583b-ca8a-480f-9023-d8136c6a7086/content?download=1"
+    },
+    {
+      "file": "pareto_120_scenarios.csv",
+      "id": "8da2585d-870b-4991-8906-488497a4ea7c",
+      "sha256": "b8400a2c2a1564ef0f31e1ea480fc3ed5500b564b147890a39c30a6a25826cf4",
+      "bytes": 67039,
+      "url": "https://Scotts-Mac-Pro.local/api/attachments/8da2585d-870b-4991-8906-488497a4ea7c/content?download=1"
+    }
+  ],
+  "original_committed_documents": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-11-03_headrank_english_tokenizer_decision_space.md",
+      "bytes": 11402,
+      "sha256": "2031a5320cf968ca8db26ebc8e041c6d832a543d096c4295b22b2d2b8a03ef99",
+      "matches_40dbdaf4": true
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/missions/headrank-english-tokenizer-20261103/HANDOFF.md",
+      "bytes": 10424,
+      "sha256": "0432d120f9a308a0ac2faa73cc568259472e523bbe07854fe0acb6ff1acc97f2",
+      "matches_40dbdaf4": true
+    }
+  ],
+  "metadata_drift_record": "ORIGINAL_METADATA_DRIFT.json",
+  "superseded_derived_directories_retained": [
+    "tick",
+    "pareto",
+    "pareto-aligned"
+  ],
+  "private_tokenizer_root": "/Volumes/NVM/Tensor64-Private/working/training_panel/headrank_english_tokenizer_20261103_study_v2",
+  "private_tokenizer_root_resolved": "/Volumes/Vault/Agentic/Tensor64/working/training_panel/headrank_english_tokenizer_20261103_study_v2",
+  "private_gpu_root": "F:\\Tensor64\\teacher_candidates\\sco513-rankpair-20261103-execute-v1",
+  "lead_coordination_comment": "cbf0d352-5391-4c01-a74e-a61450940a8e",
+  "gpu_run_status": "Completed; native PID144372 exited and canonical holder released at2026-11-03T19:23:44.327654Z; later observation in qualification/VALIDATION_RECEIPTS.json",
+  "paperclip_state_receipt": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/paperclip_final_readonly_state.json",
+  "remaining_gates": [
+    "exact champion allocation/lifetime and actual stretch fit",
+    "physical alternative-rank/streamed/tied correctness and timing",
+    "balanced admitted original-byte data with semantic isolation",
+    "matched multi-seed trained BPB and answer quality",
+    "actual complete generated-English bytes/second"
+  ],
+  "retention": "Through architecture review and at least2026-11-30; retain failed and superseded runs",
+  "rollback": "Revert only scoped study commits after checking concurrent modifications; do not reset/clean/stash shared checkout"
+}

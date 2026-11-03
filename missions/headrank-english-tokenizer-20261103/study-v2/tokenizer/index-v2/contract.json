@@ -1,0 +1,65 @@
+{
+  "C_preconditions": "validated backing lengths/hashes/merge semantics and accessible arrays; no PI/cache driver implied",
+  "C_return": "1 found; 0 absent; -1 invalid/corrupt; probes includes terminating empty slot",
+  "N64_timing": "NOT MEASURED; HOST compiler only; target assembly, multiply latency, PI/cache and allocator lifetimes unqualified",
+  "capacity": "same v1 power-of-two capacity >= 2*merge_count",
+  "collision": "linear probe, wrap by mask; zero empty; no deletion/tombstones",
+  "decode_and_token_semantics": "unchanged v1 tokenizer, pieces, offsets, base map, merge order, controls and text byte ABI",
+  "hash_name": "packed-u16-pair-xorshift-multiply32-v2",
+  "hash_steps": [
+    "h ^= h >> 16",
+    "h *= 0x7feb352d (mod 2^32)",
+    "h ^= h >> 15",
+    "h *= 0x846ca68b (mod 2^32)",
+    "h ^= h >> 16"
+  ],
+  "hash_test_vectors": [
+    {
+      "hash_uint32": 0,
+      "left": 0,
+      "right": 0
+    },
+    {
+      "hash_uint32": 868931770,
+      "left": 0,
+      "right": 65535
+    },
+    {
+      "hash_uint32": 921397077,
+      "left": 65535,
+      "right": 0
+    },
+    {
+      "hash_uint32": 1734902346,
+      "left": 65535,
+      "right": 65535
+    },
+    {
+      "hash_uint32": 3702500880,
+      "left": 1,
+      "right": 0
+    },
+    {
+      "hash_uint32": 1753845952,
+      "left": 0,
+      "right": 1
+    },
+    {
+      "hash_uint32": 737574769,
+      "left": 4660,
+      "right": 43981
+    }
+  ],
+  "initial_slot": "hash & (capacity - 1)",
+  "insertion_order": "ascending source merge ordinal",
+  "key": "((uint32)left << 16) | right",
+  "merge_records": "unchanged source BE uint16(left,right,result) triples, six bytes per rank",
+  "metadata": "manifest/config version is host/export metadata until runtime packaging assigns actual bytes",
+  "no_teacher_translation_weights": true,
+  "runtime_assets": "replace optional v1 index with v2, never sum both for one deployed configuration",
+  "schema": "t64-ascii-bpe-optional-merge-index-v2",
+  "slots": "capacity BE uint32 values, ordinal+1; zero=empty",
+  "status": "proposed research export; active ABI unchanged",
+  "version": 2,
+  "version_pairing": "v2 index requires v2 hash; verify version and all source hashes; never pair with v1 lookup"
+}

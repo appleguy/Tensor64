@@ -1,0 +1,27 @@
+{
+  "schema": "sco513-observed-original-metadata-drift-v1",
+  "evidence": "HOST",
+  "checked_utc": "2026-11-03T19:48:38.026450+00:00",
+  "original_path": "/Volumes/NVM/AI_Agent_Runtime/tmp/tensor64-headrank-20261103/headrank_manifest_v1.json",
+  "first_guarded_run": {
+    "generated_utc": "2026-11-03T19:00:38.821597+00:00",
+    "guard_manifest": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick/manifest.json",
+    "sha256": "4df1c3c39e27560ee6f2a82ceb666d42eeffb419ddd55ca25feec9bc6967a9de"
+  },
+  "final_guarded_run": {
+    "generated_utc": "2026-11-03T19:13:13.725778+00:00",
+    "guard_manifest": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/tick-final/manifest.json",
+    "sha256": "13d4d59eb83adc67981f1055b44be8c045a4152ad64bec1c804f933cfd60ae35"
+  },
+  "current_snapshot": {
+    "path": "/Volumes/NVM/Tensor64-Private/working/headrank-english-tokenizer-20261103-v2/original_manifest_observed_after_drift_20261103.json",
+    "sha256": "13d4d59eb83adc67981f1055b44be8c045a4152ad64bec1c804f933cfd60ae35",
+    "original_file_mtime_utc": "2026-11-03T19:06:41.397318+00:00"
+  },
+  "csv_sha256_unchanged": "81e7c83fe821611cae7551b1eccac00d65e43d43ac6f3ea7f1fd255a6a890576",
+  "completion_sha256_unchanged": "14122c5f74b8ce339013dbd15f709b09a92b5797e06e2486d10b9172cd52013e",
+  "within_each_guarded_run_original_hashes_unchanged": true,
+  "producer_attribution": "unknown; concurrent existing execution not attributed",
+  "earlier_manifest_bytes": "not located in examined evidence paths; earlier SHA retained, do not claim recovery",
+  "scope": "The CSV is reproduced exactly. The shared temporary manifest changed between runs. Neither current original nor earlier guard was overwritten to conceal the change."
+}

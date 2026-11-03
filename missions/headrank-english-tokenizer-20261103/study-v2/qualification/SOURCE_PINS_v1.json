@@ -1,0 +1,23 @@
+{
+  "actual_bytes_authoritative_in_shared_dirty_tree": true,
+  "architecture_path": "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+  "base_git_commit": "40dbdaf495765412e05da9b1d453c7b9b0a71036",
+  "created_at_utc": "2026-11-03T19:11:03.226811+00:00",
+  "files": {
+    "experiments/t64_quality/engram_v2.py": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced",
+    "experiments/t64_quality/export_tile_bits_v1.py": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347",
+    "experiments/t64_quality/model.py": "0dbd63994c330de2912b5b2b55318ebc2fe899c7b53071d6753307153aec8cd0",
+    "experiments/t64_quality/moe_lookahead.py": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0",
+    "experiments/t64_quality/t64cs_hybrid.py": "cbdb21af61ca5c1335f5d8978383ca20d64e3f59967f267fb0345431e06732b1",
+    "experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "experiments/teacher_transfer_v1/tokenizer_lab_v1/gpu2_mellum_ce_canary.py": "046bf47a6bba3c778c71417c9379754720313a9c90b6027f1caa494598c0da1d",
+    "experiments/teacher_transfer_v1/tokenizer_lab_v1/gpu_projection.py": "1c92f5d3e29205177bad25df4084740f09f789103a61b76fb5fe4b0fa71fa6ab",
+    "experiments/teacher_transfer_v1/tokenizer_lab_v1/sco396_matched_real_byte_kd_v1.py": "c39ce422fbb29cf7ce9ecb8d527b4e74f0e2fa09f7d7e772445dc207699ed202",
+    "missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_core.py": "f429f6e9480923948f2cd3b6b63784cdb00dbd50b2ec9bf66dece720a6a112ae",
+    "missions/headrank-english-tokenizer-20261103/study-v2/qualification/rank_pair_v1.py": "62e4eb3b39dd77f13e19286b0047089ead41513b03386ac00da9053775e810cc",
+    "missions/headrank-english-tokenizer-20261103/study-v2/qualification/test_rank_pair_v1.py": "15cc947681afbab0e89a7958e194ae4c1e356acae45ae5dbef1a70ad8cb3beb6"
+  },
+  "no_gpu_or_lease_action": true,
+  "schema": "sco513-rank-source-pins-v1",
+  "scope": "HOST readiness only; full source snapshots retained in private run"
+}

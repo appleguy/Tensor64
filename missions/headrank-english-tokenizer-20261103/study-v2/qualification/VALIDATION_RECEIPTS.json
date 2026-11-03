@@ -1,0 +1,85 @@
+{
+  "schema": "sco513-qualification-validation-aggregate-v1",
+  "evidence": "HOST",
+  "accepted_quality": false,
+  "physical_n64": false,
+  "source": "Aggregate of native Windows process output and source-pinned private receipts; originals retained",
+  "cpu_v1": {
+    "source_manifest_sha256": "47859fee4e94b21c7d826f8eb1edf22145740a77b4a6c552ac97419b4085e4e4",
+    "tests": 9,
+    "passed": 9,
+    "exit_code": 0,
+    "elapsed_s": 1.73,
+    "finished_at_utc": "2026-11-03T19:12:47.4609435Z",
+    "private_root": "F:\\Tensor64\\teacher_candidates\\sco513-rank-cpu-tests-20261103-v2",
+    "stderr_sha256": "f3ecc353391dab0966bf0e0f83de8b47d4c3b09b72950287cfbd06d0957420d4",
+    "cuda_initialized": false
+  },
+  "lifecycle_cpu_v2": {
+    "source_manifest_sha256": "760c374301f5d140c2202f5870c9aa6a1448f2fcaae4302b45ca0002f7843e8d",
+    "tests": 11,
+    "passed": 11,
+    "exit_code": 0,
+    "elapsed_s": 0.076,
+    "finished_at_utc": "2026-11-03T19:30:48.6725020Z",
+    "private_root": "F:\\Tensor64\\teacher_candidates\\sco513-rank-lifecycle-tests-20261103-v1",
+    "stderr_sha256": "bd67fc6f07c26d4f658b2826127828ac635589e53282710c6ab8e8e930ff805e",
+    "gpu_launch": false,
+    "lease_mutation": false,
+    "includes_native_windows_live_and_exited_pid_checks": true,
+    "real_cuda_cleanup_fault_injection": false
+  },
+  "preflight_v1": {
+    "exit_code": 0,
+    "finished_at_utc": "2026-11-03T19:18:19.7172995Z",
+    "private_root": "F:\\Tensor64\\teacher_candidates\\sco513-rankpair-20261103-preflight-v3",
+    "stdout_sha256": "0c6d76c6ab2ed9a575c82d52ca09efdb1046683a148074725825e8d8a8971302",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gpu_launch": false,
+    "lease_mutation": false
+  },
+  "execute_v1": {
+    "exit_code": 0,
+    "worker_pid": 144372,
+    "mac_wrapper_pid": 83576,
+    "finished_at_utc": "2026-11-03T19:23:46.1825667Z",
+    "worker_elapsed_s": 95.31299999996554,
+    "wrapper_elapsed_s": 98.59,
+    "private_root": "F:\\Tensor64\\teacher_candidates\\sco513-rankpair-20261103-execute-v1",
+    "aggregate_file": "EXECUTE_v1_AGGREGATE.json",
+    "run_receipt_sha256": "823b5f0ee5f4b5c7d3ffe9e25319a3c6465efe443825ac1cdfcc49e638a2bc15",
+    "failure_file_exists": false
+  },
+  "post_run_readonly_observation": {
+    "canonical_gpu1_holder": "free",
+    "canonical_gpu1_since_utc": "2026-11-03T19:23:44.327654+00:00",
+    "rank_worker_present": false,
+    "gpu0": {
+      "used_mib": 22560,
+      "free_mib": 1583,
+      "utilization_percent": 97,
+      "temperature_c": 33
+    },
+    "gpu1": {
+      "used_mib": 52,
+      "free_mib": 24091,
+      "utilization_percent": 0,
+      "temperature_c": 32
+    },
+    "gpu2": {
+      "used_mib": 2,
+      "free_mib": 24325,
+      "utilization_percent": 0,
+      "temperature_c": 37
+    },
+    "clock_bound": "After worker release and before aggregate collection at2026-11-03T19:25:49.9759298Z; query did not print its own UTC"
+  },
+  "scope": {
+    "paperclip_mutations_by_this_subtask": false,
+    "sc64_access": false,
+    "gpu0_actions": false,
+    "new_teacher_inference": false,
+    "new_gpu_v2_run": false,
+    "new_corpus_clearance": false
+  }
+}
