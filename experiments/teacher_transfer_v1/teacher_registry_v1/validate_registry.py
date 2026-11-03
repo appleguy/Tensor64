@@ -271,6 +271,59 @@ def main():
      rom_full.get("ROM_linked_to_N64_binary") is not False or
      rom_audit.get("N64_physical_executed") is not False):
   raise ValueError("Nine big-endian decoder studies were overstated or incomplete")
+ # New current-owner runtime policy: the physical N64 is student-native
+ # only. UTF-8 design is English-prioritized, and max16 is experimental.
+ policy=model.get("owner_student_runtime_tokenizer_policy_20261102",{})
+ if (policy.get("student_vocab_size")!=16384 or
+     policy.get("runtime_output_id_space")!="native_student_16K_only" or
+     policy.get("N64_runtime_teacher_tokenizer_required") is not False or
+     policy.get("N64_runtime_teacher_vocabulary_bytes")!=0 or
+     policy.get("N64_runtime_teacher_to_student_map_bytes")!=0 or
+     policy.get("N64_runtime_translation_weights_bytes")!=0 or
+     policy.get("N64_runtime_token_projection_operations")!=0 or
+     policy.get("N64_runtime_host_proxy_token_translation") is not False or
+     policy.get("off_device_teacher_prob_mapping_allowed") is not True or
+     policy.get("hard_ASCII_only_learned_merge_rule_for_future") is not False or
+     policy.get("hard_max_token_bytes_16_for_future") is not False or
+     policy.get("historical_six_selected_ascii_merged_student_artifacts_immutable") is not True or
+     policy.get("teacher_boundary_refined_oracle_only_off_console") is not True or
+     policy.get("source_native_merge_subset_is_compression_monotone_proof") is not False or
+     policy.get("future_real_N64_bundle_verified") is not False):
+  raise ValueError("Owner UTF-8/student-only native N64 tokenizer rule was lost")
+ curriculum=policy.get("research_only_curriculum",{})
+ lab=ROOT.parent/"tokenizer_lab_v1"
+ for path_key,sha_key,filename in (
+      ("file","sha256","TENSOR64_UTF8_CURRICULUM_V1.jsonl"),
+      ("comparison_file","comparison_sha256","TENSOR64_UTF8_CURRICULUM_COMPARISON_V1.json")):
+  expected_path="experiments/teacher_transfer_v1/tokenizer_lab_v1/"+filename
+  if (curriculum.get(path_key)!=expected_path or not (lab/filename).is_file() or
+      sha(lab/filename)!=curriculum.get(sha_key)):
+   raise ValueError("New UTF-8 source-role curriculum input/output SHA mismatch")
+ curr_manifest=json.loads((lab/"TENSOR64_UTF8_CURRICULUM_MANIFEST_V1.json").read_text(encoding="utf8"))
+ curr_result=json.loads((lab/"TENSOR64_UTF8_CURRICULUM_COMPARISON_V1.json").read_text(encoding="utf8"))
+ if (curriculum.get("count")!=96 or curriculum.get("topic_families")!=12 or
+     curriculum.get("nonascii_rows")!=21 or
+     curriculum.get("student_head_weight_training_authorized") is not False or
+     curriculum.get("independent_teacher_quality_lockbox") is not False or
+     curr_manifest.get("training_admission") is not False or
+     curr_manifest.get("independent_quality_lockbox") is not False or
+     curr_manifest.get("file_sha256")!=curriculum.get("sha256") or
+     curr_result.get("curriculum_rows")!=96 or
+     curr_result.get("utf8_non_ascii_rows")!=21 or
+     len(curr_result.get("per_student",{}))!=10 or
+     curr_result.get("source_clean_independent_quality_lockbox") is not False or
+     curr_result.get("student_model_weights_trained") is not False):
+  raise ValueError("UTF8 diagnostic was falsely promoted to student training/quality evidence")
+ if (policy.get("contract_file")!="experiments/teacher_transfer_v1/tokenizer_lab_v1/ON_DEVICE_TOKENIZER_ABI.md" or
+     not (lab/"ON_DEVICE_TOKENIZER_ABI.md").is_file() or
+     not all(k in (lab/"ON_DEVICE_TOKENIZER_ABI.md").read_text(encoding="utf8").lower()
+       for k in ("no additional n64 runtime model weights","teacher id","utf-8","16-byte maximum"))):
+  raise ValueError("Native N64 student-only no-tokenizer-translation ABI not documented")
+ if not all(k in doc.lower() for k in ("one native student tokenizer","english-prioritized utf-8")):
+  raise ValueError("Readable registry lacks superseding no-runtime-bridge and Unicode policy")
+ if not all(k in runbook.read_text(encoding="utf8").lower()
+            for k in ("n64 runs only the student tokenizer","max-token cap is optional")):
+  raise ValueError("Runtime tokenizer runbook lacks owner hard no-translation rule")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]

@@ -1,0 +1,885 @@
+{
+  "N64_physical_runtime_measured": false,
+  "curriculum_rows": 96,
+  "no_tokenizer_translation_weights_at_runtime": true,
+  "per_student": {
+    "Gemma4": {
+      "bytes_per_student_token": 3.8056145317291814,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.9047619047619047,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 420
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.171428571428572,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 350
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.133116883116883,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 308
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.3320610687022905,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 262
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.858131487889273,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 289
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.348684210526316,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 456
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.676959619952494,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 421
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.8366013071895426,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 306
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.4718100890207717,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 337
+        },
+        "quant_training": {
+          "bytes_per_token": 4.197771587743732,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 359
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.114035087719298,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 342
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.6375321336760926,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 389
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4239,
+      "student_tokens_per_1000_utf8_bytes": 262.7696503843293,
+      "tokenizer_sha256": "993688f8b6d53832e2e81df5c2dd7f3c5976ecdf7736a977f2f14e3eb6235f83",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1000,
+      "unicode_only_bytes_per_token": 3.331,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Ling": {
+      "bytes_per_student_token": 3.870441458733205,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 4.069478908188586,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 403
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.207492795389049,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 347
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.093247588424437,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 311
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.468503937007874,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 254
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.858131487889273,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 289
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.486425339366516,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 442
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.8222222222222224,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 405
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.962457337883959,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 293
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.4925373134328357,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 335
+        },
+        "quant_training": {
+          "bytes_per_token": 4.257062146892656,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 354
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.126099706744868,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 341
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.6040609137055837,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 394
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4168,
+      "student_tokens_per_1000_utf8_bytes": 258.36846020332257,
+      "tokenizer_sha256": "00ae7fd36781616d4b4bfb5da7aeb1f859e9538e8eaebbc49bba8d2293ab7a62",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 993,
+      "unicode_only_bytes_per_token": 3.3544813695871096,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Mellum_V2": {
+      "bytes_per_student_token": 3.7895231383603476,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.9140811455847255,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 419
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.171428571428572,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 350
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.080128205128205,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 312
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.39922480620155,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 258
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.858131487889273,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 289
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.36784140969163,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 454
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.694510739856802,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 419
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.809061488673139,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 309
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.4210526315789473,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 342
+        },
+        "quant_training": {
+          "bytes_per_token": 4.151515151515151,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 363
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.066473988439307,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 346
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.590909090909091,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 396
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4257,
+      "student_tokens_per_1000_utf8_bytes": 263.88544507810565,
+      "tokenizer_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1011,
+      "unicode_only_bytes_per_token": 3.294757665677547,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Mellum_fast_pretok": {
+      "bytes_per_student_token": 3.63006300630063,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.787528868360277,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 433
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.0,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 365
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 3.7886904761904763,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 336
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.039145907473309,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 281
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.69205298013245,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 302
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.219148936170213,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 470
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.518181818181818,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 440
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.7381703470031544,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 317
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.3620689655172415,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 348
+        },
+        "quant_training": {
+          "bytes_per_token": 3.986772486772487,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 378
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 3.8027027027027027,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 370
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.5396039603960396,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 404
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4444,
+      "student_tokens_per_1000_utf8_bytes": 275.47731217455987,
+      "tokenizer_sha256": "b86adec9f44c0ecbe830afeed189010fb9e43daf7af58971100d4f1f5dafabfb",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1046,
+      "unicode_only_bytes_per_token": 3.1845124282982793,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Mellum_native": {
+      "bytes_per_student_token": 3.63006300630063,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.787528868360277,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 433
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.0,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 365
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 3.7886904761904763,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 336
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.039145907473309,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 281
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.69205298013245,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 302
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.219148936170213,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 470
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.518181818181818,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 440
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.7381703470031544,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 317
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.3620689655172415,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 348
+        },
+        "quant_training": {
+          "bytes_per_token": 3.986772486772487,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 378
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 3.8027027027027027,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 370
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.5396039603960396,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 404
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4444,
+      "student_tokens_per_1000_utf8_bytes": 275.47731217455987,
+      "tokenizer_sha256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1046,
+      "unicode_only_bytes_per_token": 3.1845124282982793,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Mellum_native_max16": {
+      "bytes_per_student_token": 3.63006300630063,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.787528868360277,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 433
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.0,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 365
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 3.7886904761904763,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 336
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.039145907473309,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 281
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.69205298013245,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 302
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.219148936170213,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 470
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.518181818181818,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 440
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.7381703470031544,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 317
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.3620689655172415,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 348
+        },
+        "quant_training": {
+          "bytes_per_token": 3.986772486772487,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 378
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 3.8027027027027027,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 370
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.5396039603960396,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 404
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4444,
+      "student_tokens_per_1000_utf8_bytes": 275.47731217455987,
+      "tokenizer_sha256": "898ef18e1244be519b6e270239e342189ebd0cc30756da4e0fef6a1968068490",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1046,
+      "unicode_only_bytes_per_token": 3.1845124282982793,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Mellum_piece_max16": {
+      "bytes_per_student_token": 3.7895231383603476,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.9140811455847255,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 419
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.171428571428572,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 350
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.080128205128205,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 312
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.39922480620155,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 258
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.858131487889273,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 289
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.36784140969163,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 454
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.694510739856802,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 419
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.809061488673139,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 309
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.4210526315789473,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 342
+        },
+        "quant_training": {
+          "bytes_per_token": 4.151515151515151,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 363
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.066473988439307,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 346
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.590909090909091,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 396
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4257,
+      "student_tokens_per_1000_utf8_bytes": 263.88544507810565,
+      "tokenizer_sha256": "a55c7afac9a28db93621c76bc223cbbfea68c9921e8f747a90298fc7c4dd0c49",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1011,
+      "unicode_only_bytes_per_token": 3.294757665677547,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Nemotron": {
+      "bytes_per_student_token": 3.9432901491077974,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 4.1,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 400
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.358208955223881,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 335
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.243333333333333,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 300
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.5582329317269075,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 249
+        },
+        "instruction_following": {
+          "bytes_per_token": 4.010791366906475,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 278
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.506818181818182,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 440
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.8507462686567164,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 402
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.9931034482758623,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 290
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.567073170731707,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 328
+        },
+        "quant_training": {
+          "bytes_per_token": 4.305714285714286,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 350
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.276595744680851,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 329
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.6307692307692307,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 390
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4091,
+      "student_tokens_per_1000_utf8_bytes": 253.59533845772378,
+      "tokenizer_sha256": "e9557e6aec7aa11b2d845a3a89d03ddc3663318e7cba1426d2120a13289a503f",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 975,
+      "unicode_only_bytes_per_token": 3.4164102564102565,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Qwen36": {
+      "bytes_per_student_token": 3.860253649198373,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 4.0594059405940595,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 404
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.256559766763848,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 343
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.093247588424437,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 311
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.43359375,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 256
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.8715277777777777,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 288
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.527397260273973,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 438
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.7033492822966507,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 418
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.8933333333333335,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 300
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.5347432024169185,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 331
+        },
+        "quant_training": {
+          "bytes_per_token": 4.28125,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 352
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.114035087719298,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 342
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.590909090909091,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 396
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4179,
+      "student_tokens_per_1000_utf8_bytes": 259.05033473840814,
+      "tokenizer_sha256": "52f9e8fdf685489f45361764e0852de03b42f384f8e189e0b0274a62fa4abb86",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 992,
+      "unicode_only_bytes_per_token": 3.3578629032258065,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    },
+    "Xing4": {
+      "bytes_per_student_token": 3.8272835112692762,
+      "exact_roundtrip_rows": 96,
+      "family_metrics": {
+        "distillation_tokenizers": {
+          "bytes_per_token": 3.932853717026379,
+          "rows": 8,
+          "source_bytes": 1640,
+          "tokens": 417
+        },
+        "dma_memory": {
+          "bytes_per_token": 4.3067846607669615,
+          "rows": 8,
+          "source_bytes": 1460,
+          "tokens": 339
+        },
+        "engram_retrieval": {
+          "bytes_per_token": 4.119741100323624,
+          "rows": 8,
+          "source_bytes": 1273,
+          "tokens": 309
+        },
+        "general_conversation": {
+          "bytes_per_token": 4.416342412451362,
+          "rows": 8,
+          "source_bytes": 1135,
+          "tokens": 257
+        },
+        "instruction_following": {
+          "bytes_per_token": 3.8850174216027873,
+          "rows": 8,
+          "source_bytes": 1115,
+          "tokens": 287
+        },
+        "longform_conversations": {
+          "bytes_per_token": 4.396895787139689,
+          "rows": 8,
+          "source_bytes": 1983,
+          "tokens": 451
+        },
+        "n64_hardware": {
+          "bytes_per_token": 3.784841075794621,
+          "rows": 8,
+          "source_bytes": 1548,
+          "tokens": 409
+        },
+        "numeric_symbols": {
+          "bytes_per_token": 2.809061488673139,
+          "rows": 8,
+          "source_bytes": 868,
+          "tokens": 309
+        },
+        "programming_systems": {
+          "bytes_per_token": 3.4718100890207717,
+          "rows": 8,
+          "source_bytes": 1170,
+          "tokens": 337
+        },
+        "quant_training": {
+          "bytes_per_token": 4.162983425414365,
+          "rows": 8,
+          "source_bytes": 1507,
+          "tokens": 362
+        },
+        "rsp_kernels": {
+          "bytes_per_token": 4.126099706744868,
+          "rows": 8,
+          "source_bytes": 1407,
+          "tokens": 341
+        },
+        "unicode_technical": {
+          "bytes_per_token": 2.584382871536524,
+          "rows": 8,
+          "source_bytes": 1026,
+          "tokens": 397
+        }
+      },
+      "model_quality_evaluated": false,
+      "student_tokens": 4215,
+      "student_tokens_per_1000_utf8_bytes": 261.2819241259608,
+      "tokenizer_sha256": "1a9c8a3cdeca1e20388ad1b205fe06f8e2ba7963dddfa9536b7f16d2c18553c2",
+      "unicode_example_bytes": 3331,
+      "unicode_example_tokens": 1010,
+      "unicode_only_bytes_per_token": 3.298019801980198,
+      "unicode_rows": 21,
+      "utf8_source_bytes": 16132
+    }
+  },
+  "schema": "t64-utf8-tensor64-curriculum-tokenizer-comparison-v1",
+  "source_clean_independent_quality_lockbox": false,
+  "source_kind": "assistant_authored_tokenizer_diagnostic_only_NOT_LM_train_or_lockbox",
+  "source_sha256": "a50eb914130170bc910bc90f6db9eae6def50449d37c1086bfd7557b08b595d3",
+  "source_utf8_bytes": 16132,
+  "student_model_weights_trained": false,
+  "teacher_model_logits_used": false,
+  "utf8_non_ascii_rows": 21
+}

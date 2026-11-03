@@ -12,6 +12,14 @@
 
 **Native WRX tokenizer CPU profiles:** `profile_encoders.py` on 2,331 same research texts shows host encoding of the teacher-native Digits+ByteLevel(regex) variants is materially slower than simpler ByteLevel(no_regex) variants, motivating the separate ablation. These timings do **not** substitute for N64 host/compiler benchmarks, actual trained student BPB, or GPU teacher soft targets. Private artifacts stay on F: and only aggregate JSONs are in Git.
 
+## Owner's latest UTF-8 / no runtime bridge decision and new curriculum
+
+**N64 design hard rule:** Physical N64 runs **only its student tokenizer and trained student-ID-native output head**. No teacher vocab/head, teacher-to-student transformer, mapping projection or extra tokenizer-translation weights/runtime data on device. All teacher full-head, byte/EOT and exact continuation adapters are **off-console distillation tooling only**. A direct student input encoder and ID-to-UTF8 byte decoder are permitted, but must be memory/CPU accounted. See [ON_DEVICE_TOKENIZER_ABI.md](ON_DEVICE_TOKENIZER_ABI.md); the release-manifest validator is test-only until a real N64 binary exists.
+
+**UTF-8 English prioritized:** Baseline six selected 16K tokenizers already encode arbitrary Unicode losslessly with 256 byte bases; their learned merges were raw ASCII by historical design only. For **new** students, useful UTF-8 learned merges are allowed in the same 16,126-slot budget if evaluated; CJK-heavy vocabulary is not required. 16-byte max is an optional tokenizer-length ablation, not a hard constraint. A dependency-closed native teacher BPE merge subset is useful but does not guarantee that standalone student token counts are always >= teacher counts (synthetic HF BPE counterexample verified). Do not ship an original teacher tokenizer on N64 to force alignment.
+
+**New Tensor64 curriculum diagnostic:** [96 authored UTF-8 examples](TENSOR64_UTF8_CURRICULUM_README.md) over 12 hardware/ML/general families and 21 Unicode-containing examples. Native WRX encoding and separate all-row verifier passed for **six selected students and four Mellum alternatives**. Nemotron used 4,091 tokens, Mellum V2 4,257, native-merge Mellum 4,444 on the 16,132 UTF-8 raw bytes. This is source-only compression evidence, not a rights-qualified model training set or independent quality lockbox. Seven curriculum/subset tests and ten future runtime-manifest synthetic negative tests pass on Mac/WRX.
+
 ## Opinionated software stack
 
 | Layer | Implementation | Contract |

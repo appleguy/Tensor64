@@ -565,5 +565,45 @@
       "host_profile_sha256": "f755a45e424a2abe8f35239ce6ebe6098365f0a9f63eddd7bfbb9f53ecc059d6"
     },
     "source_clean_student_training_authorized": false
+  },
+  "owner_student_runtime_tokenizer_policy_20261102": {
+    "as_of": "2026-11-02",
+    "authority": "explicit current owner instruction, supersedes older strict-ASCII-only merge/cap assumptions for FUTURE candidate design",
+    "student_vocab_size": 16384,
+    "runtime_output_id_space": "native_student_16K_only",
+    "native_student_tokenizer_required": true,
+    "student_output_head_rows": 16384,
+    "N64_runtime_teacher_tokenizer_required": false,
+    "N64_runtime_teacher_vocabulary_bytes": 0,
+    "N64_runtime_teacher_to_student_map_bytes": 0,
+    "N64_runtime_translation_weights_bytes": 0,
+    "N64_runtime_token_projection_operations": 0,
+    "N64_runtime_host_proxy_token_translation": false,
+    "off_device_teacher_prob_mapping_allowed": true,
+    "new_vocabulary_scope": "UTF-8 lossless, English-prioritized, 256 ByteLevel byte bases, source-appropriate learned Unicode merges permitted after value test; CJK-heavy entries not mandatory",
+    "historical_six_selected_ascii_merged_student_artifacts_immutable": true,
+    "hard_ASCII_only_learned_merge_rule_for_future": false,
+    "hard_max_token_bytes_16_for_future": false,
+    "source_native_merge_subset_is_compression_monotone_proof": false,
+    "teacher_boundary_refinement_requires_N64_teacher_tokenizer": false,
+    "teacher_boundary_refined_oracle_only_off_console": true,
+    "research_only_curriculum": {
+      "scope": "assistant-authored Tensor64 UTF8 tokenizer compression and Unicode fallback diagnostic, NOT LM train/fresh lockbox",
+      "count": 96,
+      "topic_families": 12,
+      "nonascii_rows": 21,
+      "file": "experiments/teacher_transfer_v1/tokenizer_lab_v1/TENSOR64_UTF8_CURRICULUM_V1.jsonl",
+      "sha256": "a50eb914130170bc910bc90f6db9eae6def50449d37c1086bfd7557b08b595d3",
+      "comparison_file": "experiments/teacher_transfer_v1/tokenizer_lab_v1/TENSOR64_UTF8_CURRICULUM_COMPARISON_V1.json",
+      "comparison_sha256": "b840376fcacafd64574c794ff1af6417b630fb8945a42e19373ee7b0555033d7",
+      "student_head_weight_training_authorized": false,
+      "independent_teacher_quality_lockbox": false
+    },
+    "contract_file": "experiments/teacher_transfer_v1/tokenizer_lab_v1/ON_DEVICE_TOKENIZER_ABI.md",
+    "future_real_N64_bundle_verified": false,
+    "original_Mellum_selected_still": {
+      "sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+      "replaced": false
+    }
   }
 }

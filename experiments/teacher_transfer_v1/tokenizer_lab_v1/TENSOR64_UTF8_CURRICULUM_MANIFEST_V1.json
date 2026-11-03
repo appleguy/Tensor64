@@ -1,0 +1,33 @@
+{
+  "distinct_families": 12,
+  "file_sha256": "a50eb914130170bc910bc90f6db9eae6def50449d37c1086bfd7557b08b595d3",
+  "grounded_context_docs": [
+    "SPEC.md",
+    "docs/USER_REQUIREMENTS.md",
+    "experiments/convention_curriculum_v1/QUICKSTART.md"
+  ],
+  "independent_quality_lockbox": false,
+  "notes": "Counts/tokenization only. Do not treat reference text as independently fact-checked labels; manually review before any model-quality scoring.",
+  "per_family": {
+    "distillation_tokenizers": 8,
+    "dma_memory": 8,
+    "engram_retrieval": 8,
+    "general_conversation": 8,
+    "instruction_following": 8,
+    "longform_conversations": 8,
+    "n64_hardware": 8,
+    "numeric_symbols": 8,
+    "programming_systems": 8,
+    "quant_training": 8,
+    "rsp_kernels": 8,
+    "unicode_technical": 8
+  },
+  "prompt_answer_source": "newly assistant-authored diagnostic strings, provisional illustrative references",
+  "schema": "tensor64-self-authored-utf8-tokenizer-curriculum-manifest-v1",
+  "source_kind": "assistant_authored_tokenizer_diagnostic_only_NOT_LM_train_or_lockbox",
+  "student_weights_trained": false,
+  "teacher_inference_used": false,
+  "total_samples": 96,
+  "training_admission": false,
+  "utf8_examples": 21
+}
