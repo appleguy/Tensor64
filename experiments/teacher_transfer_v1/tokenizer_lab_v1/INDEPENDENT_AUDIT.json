@@ -1,0 +1,44 @@
+{
+  "gpu_used": false,
+  "models": {
+    "Gemma4": {
+      "mapping_sha256": "6354e24e6de0dd742dd8144121672a2e341a9284843340431d663f2cb72fa7d9",
+      "native_raw_surface_vs_emitted_context": {
+        "emitted_mapped_prefix_reconstruction_tokens": 145479,
+        "emitted_total_tokens": 145479,
+        "full_native_span_exact_docs": 713
+      },
+      "native_source_exact_conditional_likelihood": false,
+      "student_width": 16384,
+      "teacher_width": 262144
+    },
+    "Mellum2": {
+      "mapping_sha256": "b49ef9aa8cb2f83e85d668a5b2d3c39dfb12c9a519851540088ae539763059bf",
+      "native_raw_surface_vs_emitted_context": {
+        "emitted_mapped_prefix_reconstruction_tokens": 148914,
+        "emitted_total_tokens": 148914,
+        "full_native_span_exact_docs": 713
+      },
+      "native_source_exact_conditional_likelihood": false,
+      "student_width": 16384,
+      "teacher_width": 98304
+    },
+    "Xing4": {
+      "mapping_sha256": "1fef31bcb2b44a54cd6b24d048f7c62a051deea21d86f00cd5f03a5ad3aa7f37",
+      "native_raw_surface_vs_emitted_context": {
+        "emitted_mapped_prefix_mismatch_tokens": 713,
+        "emitted_mapped_prefix_reconstruction_tokens": 149929,
+        "emitted_total_tokens": 150642,
+        "full_native_span_exact_docs": 713,
+        "native_context_surface_mismatch_tokens": 713
+      },
+      "native_source_exact_conditional_likelihood": false,
+      "student_width": 16384,
+      "teacher_width": 131072
+    }
+  },
+  "real_teacher_logits_used": false,
+  "schema": "t64-independent-source-geometry-audit-v1",
+  "source_context_ambiguities_not_proven_exact": true,
+  "source_data_role": "RESEARCH_ONLY_NOT_LM_TRAIN"
+}

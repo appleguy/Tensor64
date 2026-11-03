@@ -1,0 +1,17 @@
+{
+  "GPU_used": false,
+  "counts": {
+    "docs": 713,
+    "dummy_prefix_one_space_at_doc_start": 713,
+    "ordinary_surface_exact": 149929,
+    "total_source_emissions": 150642
+  },
+  "doc_start_correction_is_the_only_observed_surface_mismatch": true,
+  "future_BOS_qualified_teacher_scoring": false,
+  "notice": "One-document-start dummy prefix does not establish fully contextual native model logit likelihood.",
+  "original_native_source_sha256": "fdcbbfdf8655a2e8b8a9fe478de0e9347e857c9b043f9752d04ed660286c3ac5",
+  "schema": "t64-xing-sentencepiece-document-start-context-v1",
+  "source_scope": "REUSED_713_ASCII_RESEARCH_ONLY",
+  "source_special_EOS_qualified": false,
+  "student_heads_trained": false
+}

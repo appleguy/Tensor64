@@ -1,0 +1,119 @@
+{
+  "actual_teacher_logits_used": false,
+  "cases": [
+    {
+      "cpu_wall_ms": 41.037,
+      "eos0_unqualified": 0.0,
+      "name": "Mellum2",
+      "pad1": 0.0,
+      "residual_mass": 6.32235797192883e-05,
+      "student_inbound_nonzero": 15845,
+      "temperature": 0.7,
+      "total_mass": 0.9999999999999999,
+      "width": 98304
+    },
+    {
+      "cpu_wall_ms": 40.603,
+      "eos0_unqualified": 0.0,
+      "name": "Mellum2",
+      "pad1": 0.0,
+      "residual_mass": 0.00013643209873667725,
+      "student_inbound_nonzero": 15845,
+      "temperature": 1.0,
+      "total_mass": 1.0,
+      "width": 98304
+    },
+    {
+      "cpu_wall_ms": 40.08,
+      "eos0_unqualified": 0.0,
+      "name": "Mellum2",
+      "pad1": 0.0,
+      "residual_mass": 0.00025831304870598145,
+      "student_inbound_nonzero": 15845,
+      "temperature": 2.0,
+      "total_mass": 1.0,
+      "width": 98304
+    },
+    {
+      "cpu_wall_ms": 115.007,
+      "eos0_unqualified": 0.0,
+      "name": "Gemma4",
+      "pad1": 0.0,
+      "residual_mass": 0.00015240344088213628,
+      "student_inbound_nonzero": 16022,
+      "temperature": 0.7,
+      "total_mass": 0.9999999999999994,
+      "width": 262144
+    },
+    {
+      "cpu_wall_ms": 118.912,
+      "eos0_unqualified": 0.0,
+      "name": "Gemma4",
+      "pad1": 0.0,
+      "residual_mass": 0.0001364759780161831,
+      "student_inbound_nonzero": 16022,
+      "temperature": 1.0,
+      "total_mass": 0.9999999999999997,
+      "width": 262144
+    },
+    {
+      "cpu_wall_ms": 120.208,
+      "eos0_unqualified": 0.0,
+      "name": "Gemma4",
+      "pad1": 0.0,
+      "residual_mass": 0.00011893618979548029,
+      "student_inbound_nonzero": 16022,
+      "temperature": 2.0,
+      "total_mass": 0.9999999999999987,
+      "width": 262144
+    },
+    {
+      "cpu_wall_ms": 55.873,
+      "eos0_unqualified": 0.0,
+      "name": "Xing4",
+      "pad1": 0.0,
+      "residual_mass": 3.834178930438801e-05,
+      "student_inbound_nonzero": 16000,
+      "temperature": 0.7,
+      "total_mass": 1.0,
+      "width": 131072
+    },
+    {
+      "cpu_wall_ms": 55.472,
+      "eos0_unqualified": 0.0,
+      "name": "Xing4",
+      "pad1": 0.0,
+      "residual_mass": 8.386643194242324e-05,
+      "student_inbound_nonzero": 16000,
+      "temperature": 1.0,
+      "total_mass": 0.9999999999999996,
+      "width": 131072
+    },
+    {
+      "cpu_wall_ms": 54.77,
+      "eos0_unqualified": 0.0,
+      "name": "Xing4",
+      "pad1": 0.0,
+      "residual_mass": 0.00016011762150639709,
+      "student_inbound_nonzero": 16000,
+      "temperature": 2.0,
+      "total_mass": 1.0000000000000007,
+      "width": 131072
+    }
+  ],
+  "cases_passed": 9,
+  "eos0": 0,
+  "gpu_used": false,
+  "hardware_gate_ruling": "GPU2 CUDA run separately withheld for unreviewed 24h nvlddmkm fatal records; this is not GPU evidence.",
+  "host": "WRX80 native Windows CPU",
+  "pad1": 1,
+  "residual_analytic_bucket": 16384,
+  "schema": "t64-native-full-head-synthetic-cpu-mass-v1",
+  "source_map_shas": {
+    "Gemma4": "6354e24e6de0dd742dd8144121672a2e341a9284843340431d663f2cb72fa7d9",
+    "Mellum2": "b49ef9aa8cb2f83e85d668a5b2d3c39dfb12c9a519851540088ae539763059bf",
+    "Xing4": "1fef31bcb2b44a54cd6b24d048f7c62a051deea21d86f00cd5f03a5ad3aa7f37"
+  },
+  "student_ordinary_width": 16382,
+  "student_trained": false
+}

@@ -1,0 +1,55 @@
+{
+  "schema": "t64-tokenizer-lab-source-registry-v1",
+  "research_only": true,
+  "student_embedding_or_output_head_training_authorized": false,
+  "private_root": "/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022",
+  "selected_students_folder": "teacher_expansion_20261102/selected_optimized_ascii16k_v1_run01",
+  "original_models_folder": "teacher_expansion_20261102",
+  "models": {
+    "Mellum2": {
+      "original": "Mellum2-12B-A2.5B-Instruct/tokenizer.json",
+      "source_kind": "hf_bytelevel_bpe",
+      "sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+      "student_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+      "native_head": 98304,
+      "controls": [
+        0,
+        28
+      ],
+      "source_whitespace_context_sensitive": true
+    },
+    "Gemma4": {
+      "original": "gemma-4-26B-A4B/tokenizer.json",
+      "source_kind": "gemma_bpe_bytefallback",
+      "sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+      "student_sha256": "993688f8b6d53832e2e81df5c2dd7f3c5976ecdf7736a977f2f14e3eb6235f83",
+      "native_head": 262144,
+      "controls": [
+        0,
+        1,
+        2
+      ],
+      "source_whitespace_context_sensitive": true
+    },
+    "Xing4": {
+      "original": "Xing4.0-29B-A4B/tokenizer.model",
+      "source_kind": "sentencepiece_bpe",
+      "sha256": "fdcbbfdf8655a2e8b8a9fe478de0e9347e857c9b043f9752d04ed660286c3ac5",
+      "student_sha256": "1a9c8a3cdeca1e20388ad1b205fe06f8e2ba7963dddfa9536b7f16d2c18553c2",
+      "native_head": 131072,
+      "controls": [
+        1,
+        2
+      ],
+      "source_whitespace_context_sensitive": true
+    }
+  },
+  "student_contract": {
+    "vocab_size": 16384,
+    "eos": 0,
+    "pad": 1,
+    "byte_bases": 256,
+    "learned_ascii_merges": 16126
+  },
+  "caveat": "Source decoder to raw bytes approximates context-dependent original normalization; static first-hop map not exact conditional teacher probabilities. All native specials/unknown/orphans remain residual ID16384."
+}
