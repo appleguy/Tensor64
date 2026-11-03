@@ -1,6 +1,6 @@
 # Tensor64 Tokenizer Lab v1: executed checkpoint, November 2, 2026
 
-**Status:** Source-only tokenizer design stack and full native-head structural mapping BUILT. New Mellum2 maximum-token-length challenger executed on **native WRX80 Windows CPU** and independently verified. The guarded GPU2 CUDA test was NOT admitted due to genuine unreviewed driver events. No teacher model or student weights were loaded/trained. Existing Mission f40a7b19-c5de-42db-b44f-091e60b48e08 and SCO-396 remain the sole work roots.
+**Status:** Source-only tokenizer design stack and full native-head structural mapping BUILT. New Mellum2 maximum-token-length challenger executed on **native WRX80 Windows CPU** and independently verified. The **earlier** GPU2 attempt was refused by the former global historical driver-event gate, and its original receipt remains preserved. **LATER November 2:** both GPU1 RTX4090 and GPU2 RTX3090 passed 18/18 native-Windows synthetic full-head CUDA cases against a separately computed CPU oracle; see [new verified CUDA receipt](GPU12_NATIVE_CUDA_RESULT_20261102.md). No teacher-model weights or student weights were loaded or trained. Existing Mission f40a7b19-c5de-42db-b44f-091e60b48e08 and SCO-396 remain the sole work roots.
 
 ## Latest WRX native tokenizer optimization and BE N64 vocabulary data: verified
 
@@ -12,7 +12,7 @@
 
 Native WRX four-way Mellum encoder profile over 2,331 reused groupblocked research examples: original Mellum V2 **2.908 MiB/s**, new-piece max-16 **3.057 MiB/s**, native-merge unbounded **1.667 MiB/s**, native-merge capped **1.654 MiB/s** median source raw-byte encoding through the Python/Rust host binding. This is host performance only; fast no-regex ablation's separate paired 1.825× result suggests a practical pretokenizer optimization. Source-only result `WRX_MELLUM_ENCODER_HOST_PROFILE.json` SHA **f755a45e424a2abe8f35239ce6ebe6098365f0a9f63eddd7bfbb9f53ecc059d6**.
 
-The original selected Mellum V2 SHA cd8250ba... and every other selected teacher-specific student remain unchanged; these are additional candidates. Source data rights do not authorize LM weights. No GPU ran: the unreviewed two nvlddmkm Event153 Level2 records continue to block CUDA admission; GPU0 DeepSeek and all original sessions/leases are preserved.
+The original selected Mellum V2 SHA cd8250ba... and every other selected teacher-specific student remain unchanged; these are additional candidates. Source data rights do not authorize LM weights. This source-only tokenizer candidate experiment itself used no GPU. A later separate 36-case GPU1/GPU2 CUDA synthetic correctness test **did** run and pass under the owner's revised live-device admission policy; GPU0 DeepSeek and other sessions were preserved. The original older blocked-attempt evidence remains unchanged.
 
 ## New native-teacher Mellum merge-closure challenger, fully executed on WRX80
 

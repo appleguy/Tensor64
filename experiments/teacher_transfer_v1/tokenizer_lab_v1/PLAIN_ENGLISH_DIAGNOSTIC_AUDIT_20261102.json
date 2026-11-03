@@ -1,0 +1,16 @@
+{
+  "evidence": "historical self-authored tokenizer diagnostic, NOT a model output quality test",
+  "field": "illustrative_reference",
+  "no_model_training_or_teacher_calls": true,
+  "original_input_left_unchanged": true,
+  "reason_counts": {
+    "json_object": 2,
+    "non_ascii": 3
+  },
+  "records": 96,
+  "runs_off_console_only": true,
+  "schema": "t64-plain-english-output-surface-audit-v1",
+  "semantic_english_not_verified": true,
+  "source_sha256": "a50eb914130170bc910bc90f6db9eae6def50449d37c1086bfd7557b08b595d3",
+  "surface_rejections": 5
+}
