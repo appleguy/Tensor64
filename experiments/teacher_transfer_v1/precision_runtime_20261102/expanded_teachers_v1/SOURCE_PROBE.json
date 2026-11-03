@@ -1,0 +1,130 @@
+{
+  "Gemma4": {
+    "ascii_ordinary_multi_pieces_one_token_decode": 150163,
+    "cohort": {
+      "avg_teacher_tokens_per_exact_doc": 204.038,
+      "exact_byte_and_span_docs": 713,
+      "native_emitted_tokens": 145479,
+      "source_docs": 713
+    },
+    "decoder": {
+      "decoders": [
+        {
+          "content": " ",
+          "pattern": {
+            "String": "▁"
+          },
+          "type": "Replace"
+        },
+        {
+          "type": "ByteFallback"
+        },
+        {
+          "type": "Fuse"
+        }
+      ],
+      "type": "Sequence"
+    },
+    "kind": "hf_bpe",
+    "merges": 514906,
+    "name": "Gemma4",
+    "native_normalizer": {
+      "content": "▁",
+      "pattern": {
+        "String": " "
+      },
+      "type": "Replace"
+    },
+    "pretokenizer": {
+      "behavior": "MergedWithPrevious",
+      "invert": false,
+      "pattern": {
+        "String": " "
+      },
+      "type": "Split"
+    },
+    "sample_scope": "ORIGINAL_713_REUSED_ASCII_RESEARCH_ONLY",
+    "single_token_lossy_decode_count": 133,
+    "source_file": "gemma-4-26B-A4B/tokenizer.json",
+    "source_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+    "source_vocab_size": 262144,
+    "special_count": 24
+  },
+  "Mellum2": {
+    "ascii_ordinary_multi_pieces_one_token_decode": 90847,
+    "cohort": {
+      "avg_teacher_tokens_per_exact_doc": 208.856,
+      "exact_byte_and_span_docs": 713,
+      "individual_token_piece_reconstructs_docs": 713,
+      "native_emitted_tokens": 148914,
+      "offset_span_mismatch_docs": 713,
+      "source_docs": 713
+    },
+    "decoder": {
+      "add_prefix_space": true,
+      "trim_offsets": true,
+      "type": "ByteLevel",
+      "use_regex": true
+    },
+    "kind": "hf_bpe",
+    "merges": 98013,
+    "name": "Mellum2",
+    "native_normalizer": null,
+    "pretokenizer": {
+      "pretokenizers": [
+        {
+          "individual_digits": true,
+          "type": "Digits"
+        },
+        {
+          "add_prefix_space": false,
+          "trim_offsets": true,
+          "type": "ByteLevel",
+          "use_regex": true
+        }
+      ],
+      "type": "Sequence"
+    },
+    "sample_scope": "ORIGINAL_713_REUSED_ASCII_RESEARCH_ONLY",
+    "single_token_lossy_decode_count": 745,
+    "source_file": "Mellum2-12B-A2.5B-Instruct/tokenizer.json",
+    "source_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+    "source_vocab_size": 98304,
+    "special_count": 29
+  },
+  "Xing4": {
+    "cohort": {
+      "avg_teacher_tokens_per_exact_doc": 211.279,
+      "exact_byte_and_span_docs": 713,
+      "native_emitted_tokens": 150642,
+      "source_docs": 713
+    },
+    "kind": "spm",
+    "model_counts": {
+      "ascii_ordinary_multi_pieces": 59566,
+      "piece_type_BYTE": 256,
+      "piece_type_CONTROL": 23,
+      "piece_type_NORMAL": 130676,
+      "piece_type_UNKNOWN": 1,
+      "piece_type_USER_DEFINED": 116
+    },
+    "name": "Xing4",
+    "sample_scope": "ORIGINAL_713_REUSED_ASCII_RESEARCH_ONLY",
+    "sentencepiece_type": "BPE",
+    "source_file": "Xing4.0-29B-A4B/tokenizer.model",
+    "source_sha256": "fdcbbfdf8655a2e8b8a9fe478de0e9347e857c9b043f9752d04ed660286c3ac5",
+    "source_vocab_size": 131072,
+    "specials": {
+      "bos": 1,
+      "eos": 2,
+      "pad": 3,
+      "unk": 0
+    },
+    "spm_normalizer": {
+      "add_dummy_prefix": true,
+      "escape_whitespaces": true,
+      "name": "identity",
+      "remove_extra_whitespaces": false
+    }
+  }
+}
