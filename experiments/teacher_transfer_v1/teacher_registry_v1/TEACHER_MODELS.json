@@ -19,7 +19,16 @@
     "frozen_ultra_only_deliverable_permitted": false,
     "retire_negative_first_pass_bpe_as_sole_solution": true,
     "source_evaluation_training_and_inference_gates_still_required": true,
-    "explicitly_no_model_training_on_private_research_only_text": true
+    "explicitly_no_model_training_on_private_research_only_text": true,
+    "current_active_six_model_ids": [
+      "gemma4_26b",
+      "ling3_tiny",
+      "mellum2_12b_a25b_instruct",
+      "nemotron35_lightning",
+      "qwen36_35b_a3b",
+      "xing4_29b_a4b"
+    ],
+    "original_four_selected_students_retained_unmodified": true
   },
   "current_selected_student_portfolio": {
     "status": "FOUR_DISTINCT_UNTRAINED_RESEARCH_STUDENTS_SELECTED_AND_VERIFIED",
@@ -71,15 +80,22 @@
       "groot19"
     ],
     "current_active_analysis_models": [
+      "gemma4_26b",
+      "ling3_tiny",
+      "mellum2_12b_a25b_instruct",
       "nemotron35_lightning",
       "qwen36_35b_a3b",
-      "ling3_tiny"
+      "xing4_29b_a4b"
     ]
   },
   "latest_source_grouped_tokenizer_research": {
     "research_only": true,
     "source_panels_documented": 4883,
-    "new_student_candidates": ["NemotronPreTokBPE", "QwenGrootPreTokBPE", "LingPreTokBPE"],
+    "new_student_candidates": [
+      "NemotronPreTokBPE",
+      "QwenGrootPreTokBPE",
+      "LingPreTokBPE"
+    ],
     "candidate_promotion_gate_pass_count": 0,
     "candidate_aggregate_sha256": "fdd27aa3aecb4a8fb0700fb0239d684a717a2d5477285b6354ba07eec2bb8727",
     "native_teacher_static_full_head_adapter_sha256": "568ca9e9f2259c3c3a52b27974bc1547133d0470cc57c6666925bf18f58af8c1",
@@ -87,7 +103,7 @@
     "real_teacher_logits_used": false,
     "gpu_used": false
   },
-  "decision_authority": "owner 2026-11-02 ~15:05 PT active analysis pivot; prior 12:07 four-artifact research mandate fulfilled and archived",
+  "decision_authority": "owner 2026-11-02 explicit addition Mellum2 Gemma4 Xing4; Groot remains parked; all original four students remain historically verified",
   "status_semantics": {
     "active_research": "In current shortlist for fit, quality and adapter experiments; NOT permission to start model or claim resident fit",
     "investigated_parked": "Keep receipts and source files, do not schedule inference/training until owner reactivates",
@@ -95,7 +111,7 @@
     "reference_only": "Control or historical shortlist, not active model admission"
   },
   "hard_policy": {
-    "scope": "English text-only teacher comparison with three active, separately optimized ASCII16K student tokenizer prototypes",
+    "scope": "Six individually optimized research ASCII16K student tokenizers for six active corresponding original teachers; Groot archived",
     "whole_model_on_single_gpu": true,
     "forbid_cpu_layer_offload": true,
     "forbid_multi_gpu_split": true,
@@ -111,9 +127,25 @@
   "last_observed_hardware": {
     "observed_utc": "2026-11-02T18:29:11Z",
     "scope": "ONE_INSTANT_READ_ONLY_NOT_ADMISSION",
-    "gpu0": {"device": "RTX 4090", "used_MiB": 22550, "util_pct": 99, "observed_model": "DeepSeek V4.1", "canonical_lease_disagrees_with_physical_occupancy": true},
-    "gpu1": {"device": "RTX 4090", "used_MiB": 50, "util_pct": 0, "canonical_lease": "free"},
-    "gpu2": {"device": "RTX 3090", "used_MiB": 0, "util_pct": 0, "canonical_lease": "free"},
+    "gpu0": {
+      "device": "RTX 4090",
+      "used_MiB": 22550,
+      "util_pct": 99,
+      "observed_model": "DeepSeek V4.1",
+      "canonical_lease_disagrees_with_physical_occupancy": true
+    },
+    "gpu1": {
+      "device": "RTX 4090",
+      "used_MiB": 50,
+      "util_pct": 0,
+      "canonical_lease": "free"
+    },
+    "gpu2": {
+      "device": "RTX 3090",
+      "used_MiB": 0,
+      "util_pct": 0,
+      "canonical_lease": "free"
+    },
     "can_be_used_for_future_admission": false
   },
   "active": [
@@ -188,6 +220,76 @@
       "evidence_level": "source tokenizer only; native runtime + actual no-thinking/quality untested",
       "next": "Prioritize official FP8 fully resident run; compare English teacher answer and normalized logits per GPU-hour",
       "official_url": "https://huggingface.co/inclusionAI/Ling-3.0-tiny"
+    },
+    {
+      "name": "JetBrains Mellum2-12B-A2.5B-Instruct",
+      "source": "JetBrains/Mellum2-12B-A2.5B-Instruct",
+      "focus": "general instruction with strong software-engineering specialization; direct-answer quality needs domain-balanced testing",
+      "thinking_off": "native_instruct_no_thinking_template_to_verify",
+      "quant_candidate": "publisher Q8_0 on WRX F:\\Tensor64\\teacher_candidates\\mellum2_12b_instruct_q8_v1",
+      "weight_bytes": 12925416096,
+      "staged": true,
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "Publisher Q8_0 12,925,416,096 bytes SHA273d13d353... independently verified on WRX, not yet loaded or checked for GPU buffers.",
+      "official_url": "https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Instruct",
+      "source_model_revision": "273d9c1c6882ac8e1562e5b7e043857d35a787b6",
+      "native_output_width": 98304,
+      "training_dataset_status": "JetBrains discloses composition and data families, not verified exact full training-data public release",
+      "id": "mellum2_12b_a25b_instruct",
+      "status": "active_research_only_no_inference_admission",
+      "source_native_tokenizer_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+      "new_student_tokenizer_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+      "tokenizer_alignment_web_percent": 88.3804,
+      "tokenizer_alignment_legacy_percent": 88.4117,
+      "tokenizer_alignment_wikipedia_percent": 85.6886,
+      "evidence_level": "new student optimized and independently CPU verified; no teacher full-native-head posterior, new student weights or model quality",
+      "next": "Original model tokenizer/special EOS and no-thinking qualification; full VRAM resident one-GPU fit and source-clean model quality before KD; no inferred teacher GPU authorization"
+    },
+    {
+      "name": "Gemma 4 26B-A4B",
+      "source": "google/gemma-4-26B-A4B",
+      "focus": "general English/instruction; multimodal model qualified for text-only subset",
+      "thinking_off": "source_no_thinking_prompt_requires_runtime_validation",
+      "quant_candidate": "Q4_K_S previously present WRX, verify exact GGUF source SHA; Q5_K_M published candidate about 19.2 GB",
+      "weight_bytes": 15464808448,
+      "staged": true,
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "Existing WRX Q4_K_S file 15,464,808,448 bytes. File not verified against upstream SHA/fidelity and no new residency run.",
+      "official_url": "https://huggingface.co/google/gemma-4-26B-A4B",
+      "source_model_revision": "24548b62aa021d562695c04aaf7758a1ea47990b",
+      "native_output_width": 262144,
+      "id": "gemma4_26b",
+      "status": "active_research_only_no_inference_admission",
+      "source_native_tokenizer_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+      "new_student_tokenizer_sha256": "993688f8b6d53832e2e81df5c2dd7f3c5976ecdf7736a977f2f14e3eb6235f83",
+      "tokenizer_alignment_web_percent": 87.4957,
+      "tokenizer_alignment_legacy_percent": 87.8644,
+      "tokenizer_alignment_wikipedia_percent": 83.8084,
+      "evidence_level": "new student optimized and independently CPU verified; no teacher full-native-head posterior, new student weights or model quality",
+      "next": "Original model tokenizer/special EOS and no-thinking qualification; full VRAM resident one-GPU fit and source-clean model quality before KD; no inferred teacher GPU authorization"
+    },
+    {
+      "name": "Xing4.0-29B-A4B",
+      "source": "XingChen-AGI/Xing4.0-29B-A4B",
+      "focus": "MoE with significant agent/coding orientation; user explicitly included for comparison; evaluate English generality",
+      "thinking_off": "NOT_VERIFIED",
+      "quant_candidate": "publisher IQ4_NL ~20.1 GB; IQ4_XS ~18.3 GB, neither staged nor runtime-qualified",
+      "weight_bytes": null,
+      "staged": false,
+      "fit": "NOT_VERIFIED_NO_OFFLOAD",
+      "precision": "Only tokenizer original staged, publisher GGUF inventory checked. No single-GPU admission/quality evidence.",
+      "official_url": "https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B",
+      "source_model_revision": "a32a2e99b5877c6b7ad16e9954ec08488bcc5fa2",
+      "native_output_width": 131072,
+      "id": "xing4_29b_a4b",
+      "status": "active_research_only_no_inference_admission",
+      "source_native_tokenizer_sha256": "fdcbbfdf8655a2e8b8a9fe478de0e9347e857c9b043f9752d04ed660286c3ac5",
+      "new_student_tokenizer_sha256": "1a9c8a3cdeca1e20388ad1b205fe06f8e2ba7963dddfa9536b7f16d2c18553c2",
+      "tokenizer_alignment_web_percent": 90.5356,
+      "tokenizer_alignment_legacy_percent": 90.8136,
+      "tokenizer_alignment_wikipedia_percent": 87.7101,
+      "evidence_level": "new student optimized and independently CPU verified; no teacher full-native-head posterior, new student weights or model quality",
+      "next": "Original model tokenizer/special EOS and no-thinking qualification; full VRAM resident one-GPU fit and source-clean model quality before KD; no inferred teacher GPU authorization"
     }
   ],
   "conditional_history": [
@@ -266,13 +368,6 @@
       "reason": "Earlier base-language-model scorer comparison; separate from current post-trained no-thinking teacher shortlist"
     },
     {
-      "id": "gemma4_26b",
-      "name": "Gemma 4 26B-A4B",
-      "source": "Gemma 4 26B-A4B",
-      "status": "reference_only",
-      "reason": "Earlier benchmark/survey control; no owner-directed active qualification"
-    },
-    {
       "id": "olmo_hybrid7b",
       "name": "OLMo-Hybrid-7B",
       "source": "OLMo-Hybrid-7B",
@@ -325,17 +420,59 @@
     "rights": "27K ASCII research sources labelled private_research_only_release_unreviewed; not student-training-authorized"
   },
   "active_analysis_override": {
-    "as_of": "2026-11-02T15:05:00-08:00",
+    "as_of": "2026-11-02T16:00:00-08:00",
     "active_teacher_ids": [
+      "gemma4_26b",
+      "ling3_tiny",
+      "mellum2_12b_a25b_instruct",
       "nemotron35_lightning",
       "qwen36_35b_a3b",
-      "ling3_tiny"
+      "xing4_29b_a4b"
     ],
     "parked_teacher_ids": [
       "groot19"
     ],
     "preserve_completed_four_student_research_artifacts": true,
     "groot_new_inference_or_reoptimization_authorized": false,
-    "reason": "Owner has removed Groot from further analysis as agent-focused. This changes future active work, not historically completed four distinct tokenizer research outputs."
+    "reason": "Owner added Mellum2-12B-A2.5B-Instruct, Gemma4-26B-A4B, Xing4.0-29B-A4B to next teacher-specific 16K student round. Groot is still excluded/parked."
+  },
+  "expanded_teacher_student_portfolio_v1": {
+    "status": "THREE_NEW_UNTRAINED_ASCII16K_STUDENTS_INDEPENDENTLY_VERIFIED; six total active",
+    "source": "experiments/teacher_transfer_v1/precision_runtime_20261102/expanded_teachers_v1/RESULTS.json",
+    "source_sha256": "86dd9d06c1313ccbba7ee43b1a20bcbe420f5925a390ab891b29ff3ad4c6f311",
+    "original_design_train": 20499,
+    "original_design_tune": 2331,
+    "diagnostics_reused_exploratory": true,
+    "new_student_language_model_heads_trained": false,
+    "new_native_full_head_adapters_built": false,
+    "teacher_logits_scored": false,
+    "gpu_inference_admitted": false,
+    "models": {
+      "mellum2_12b_a25b_instruct": {
+        "student_tokenizer_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+        "native_tokenizer_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+        "native_output_width": 98304,
+        "optimization": "teacher_native_emitted_ascii_piece_BPE_individual_domain_weighted_v1",
+        "web_boundary_alignment_pct": 88.3804,
+        "research_only": true
+      },
+      "gemma4_26b": {
+        "student_tokenizer_sha256": "993688f8b6d53832e2e81df5c2dd7f3c5976ecdf7736a977f2f14e3eb6235f83",
+        "native_tokenizer_sha256": "12bac982b793c44b03d52a250a9f0d0b666813da566b910c24a6da0695fd11e6",
+        "native_output_width": 262144,
+        "optimization": "teacher_native_emitted_ascii_piece_BPE_individual_domain_weighted_v1",
+        "web_boundary_alignment_pct": 87.4957,
+        "research_only": true
+      },
+      "xing4_29b_a4b": {
+        "student_tokenizer_sha256": "1a9c8a3cdeca1e20388ad1b205fe06f8e2ba7963dddfa9536b7f16d2c18553c2",
+        "native_tokenizer_sha256": "fdcbbfdf8655a2e8b8a9fe478de0e9347e857c9b043f9752d04ed660286c3ac5",
+        "native_output_width": 131072,
+        "optimization": "teacher_native_emitted_ascii_piece_BPE_individual_domain_weighted_v1",
+        "web_boundary_alignment_pct": 90.5356,
+        "research_only": true
+      }
+    },
+    "private_originals_retained_until": "2026-11-30"
   }
 }

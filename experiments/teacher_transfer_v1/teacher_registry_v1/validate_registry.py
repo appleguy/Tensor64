@@ -10,10 +10,12 @@ ROOT=Path(__file__).resolve().parent
 DATA=ROOT/"TEACHER_MODELS.json"
 DOCUMENT=ROOT/"TEACHER_MODEL_REGISTRY.md"
 COMPLETED={"nemotron35_lightning","groot19","qwen36_35b_a3b","ling3_tiny"}
-ACTIVE=COMPLETED-{"groot19"}
+OLD_ACTIVE=COMPLETED-{"groot19"}
+ADDED={"mellum2_12b_a25b_instruct","gemma4_26b","xing4_29b_a4b"}
+ACTIVE=OLD_ACTIVE|ADDED
 PARKED={
  "groot19", "older_lfm2_24b","lfm25_8b","lfm25_24b","lfm25_24b_base",
- "qwen38_27b","qwen38_flash_next","qwen35_35b_base","gemma4_26b",
+ "qwen38_27b","qwen38_flash_next","qwen35_35b_base",
  "olmo_hybrid7b","granite41","dory1_4b"
 }
 
@@ -83,15 +85,15 @@ def main():
      set(override.get("parked_teacher_ids",[]))!={"groot19"} or
      override.get("preserve_completed_four_student_research_artifacts") is not True or
      override.get("groot_new_inference_or_reoptimization_authorized") is not False):
-  raise ValueError("Current owner THREE-active / one parked teacher pivot not enforced")
+  raise ValueError("Current owner SIX-active / one parked teacher pivot not enforced")
  if not all(fragment.lower() in doc.lower() for fragment in
     ("TEACHER-SPECIFIC OPTIMIZED STUDENT TOKENIZERS ARE MANDATORY",
-     "ACTIVE TEACHER ANALYSIS: THREE",
+     "SIX ACTIVE TEACHER CANDIDATES",
      "frozen Ultra is only a historical comparator",
-     "Groot-19B is now investigated/parked")):
+     "Groot-19B is investigated/parked")):
   raise ValueError("Readable registry reverted to an obsolete teacher roster or frozen-only target")
- if not all(x in runbook.read_text(encoding="utf8") for x in ("FOUR completed new 16K student tokenizers", "CURRENT ACTIVE TEACHERS: NEMOTRON 3.5, QWEN3.6, LING TINY", "GROOT IS INVESTIGATED/PARKED")):
-  raise ValueError("Runbook must distinguish three active teachers from four completed original students")
+ if not all(x in runbook.read_text(encoding="utf8") for x in ("FOUR completed new 16K student tokenizers", "CURRENT ACTIVE TEACHERS: SIX", "GROOT IS INVESTIGATED/PARKED")):
+  raise ValueError("Runbook must distinguish six current active teachers from four completed original students")
  # A later agent must never replace four individually optimized students with
  # the historical frozen Ultra, or mislabel static source IDs as real softmax.
  portfolio=model.get("current_selected_student_portfolio",{})
@@ -139,20 +141,61 @@ def main():
        or "CURRENT DELIVERABLE IS COMPLETE AT THE TOKENIZER" not in doc
        or not (selected_path/"RESULTS.md").is_file()):
   raise ValueError("Current next-agent entrypoint was lost")
+ # New owner-selected research candidates: exactly one unique new untrained
+ # ASCII16K student per newly active model; previous four are immutable.
+ expanded=model.get("expanded_teacher_student_portfolio_v1",{})
+ relative="experiments/teacher_transfer_v1/precision_runtime_20261102/expanded_teachers_v1/RESULTS.json"
+ new_file=ROOT.parent/relative.removeprefix("experiments/teacher_transfer_v1/")
+ if expanded.get("source")!=relative or not new_file.is_file() or \
+    sha(new_file)!=expanded.get("source_sha256"):
+  raise ValueError("New three-teacher optimizer aggregate missing or changed")
+ new_json=json.loads(new_file.read_text(encoding="utf8"))
+ if set(expanded.get("models",{}))!=ADDED or \
+    expanded.get("new_student_language_model_heads_trained") is not False or \
+    expanded.get("new_native_full_head_adapters_built") is not False or \
+    expanded.get("gpu_inference_admitted") is not False or \
+    expanded.get("diagnostics_reused_exploratory") is not True or \
+    set(directive.get("current_active_six_model_ids",[]))!=ACTIVE or \
+    set(portfolio.get("current_active_analysis_models",[]))!=ACTIVE:
+  raise ValueError("Active six teacher research vs historical source evidence mismatch")
+ map_new={"mellum2_12b_a25b_instruct":"Mellum2",
+          "gemma4_26b":"Gemma4","xing4_29b_a4b":"Xing4"}
+ if set(new_json.get("selected_three_student_SHA256",{}))!=set(map_new.values()) or \
+    not new_json.get("research_only_not_model_training_authorized") or \
+    new_json.get("real_teacher_logits_used") is not False or \
+    new_json.get("student_new_embeddings_heads_trained") is not False:
+  raise ValueError("New teacher/student research gate or artifact count drift")
+ priv=Path("/Volumes/NVM/Tensor64-Private/working/training_panel/distillation_tokenizer_20261022/teacher_expansion_20261102/selected_optimized_ascii16k_v1_run01")
+ for model_id,short in map_new.items():
+  candidate=expanded["models"][model_id]
+  digest=new_json["selected_three_student_SHA256"][short]
+  path=priv/(short+"_OPTIMIZED_ASCII16K_STUDENT_UNTRAINED.tokenizer.json")
+  if candidate.get("student_tokenizer_sha256")!=digest or \
+     candidate.get("native_tokenizer_sha256")!=new_json["model_results"][short]["source_native_tokenizer_sha256"] or \
+     not path.is_file() or sha(path)!=digest:
+   raise ValueError("New teacher specific private optimized student pin drift")
+ if len(set(new_json["selected_three_student_SHA256"].values())|
+        {item["tokenizer_sha256"] for item in chosen.values()})!=7:
+  raise ValueError("All six active + parked research tokenizer vocabularies must be distinct")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]
  historical_ids=[m["id"] for m in retired]
- if set(active_ids)!=ACTIVE or len(active_ids)!=3:
-  raise ValueError("Not exactly the 3 current owner-directed active teacher families")
- if set(historical_ids)!=PARKED or len(retired)!=12:
+ if set(active_ids)!=ACTIVE or len(active_ids)!=6:
+  raise ValueError("Not exactly the 6 current owner-directed active teacher families")
+ if set(historical_ids)!=PARKED or len(retired)!=11:
   raise ValueError("Historical model names/status set changed")
  if set(active_ids)&set(historical_ids):
   raise ValueError("Historical candidate erroneously also active")
  if any("lfm2.5" in m["source"].lower() or "qwen3.8" in m["source"].lower() for m in active):
   raise ValueError("Reasoning-only LFM2.5 or retired Qwen3.8 in active candidates")
- if any(m["thinking_off"]!="official_enable_thinking_false" for m in active):
-  raise ValueError("Active model lacks official native non-thinking mode")
+ if any(m["thinking_off"]!="official_enable_thinking_false" for m in active if m["id"] in OLD_ACTIVE):
+  raise ValueError("Established active model lost accepted native no-thinking status")
+ if any(m["thinking_off"] not in (
+      "native_instruct_no_thinking_template_to_verify",
+      "source_no_thinking_prompt_requires_runtime_validation","NOT_VERIFIED")
+       for m in active if m["id"] in ADDED):
+  raise ValueError("New candidate reasoning-off status not separately qualified")
  for mm in active:
   if mm.get("fit")!="NOT_VERIFIED_NO_OFFLOAD":
    raise ValueError("Active model fit was promoted without native full-residency receipt")
