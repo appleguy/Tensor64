@@ -5,7 +5,7 @@ Owner directive, 2026-11-03: Assign meaningful work to the **existing** Papercli
 ## Current verified baseline (HOST, not physical N64)
 
 - Renderer implementation: `Markdown-Renderer/`, initial Git commit `e48a31f0`.
-- Native C tests passed, Python integration 2/2 passed, Clang ASan/UBSan test passed.
+- Native C tests passed, Python integration 10/10 passed, Clang ASan/UBSan test passed.
 - `make demo`: 1920×1080 PNG with 707 glyphs and 23 lines, zero clipped runs and no overflow; image SHA256 matched the committed `samples/reference-1920x1080.png`.
 - `./build/t64-md-preview --input samples/showcase.md --output build/rerun.png --repeat 200`: 1.285 ms per frame in one Mac Pro run, with host clearing/layout/rasterization but without PNG output time.
 - MIPS cross-objects: .text 12,568 bytes, .rodata 86,107 bytes, .bss 3,100 bytes. **Cross-compiled objects only, not an N64 ROM or N64 latency result.**

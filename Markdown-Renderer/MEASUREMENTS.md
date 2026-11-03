@@ -4,7 +4,7 @@
 
 ## Verification
 
-- Host C compiler: Apple clang with `-O2 -std=c99 -Wall -Wextra -Werror`. `make test`: native tests **PASS**, plus Python host integration suite **2/2 PASS**.
+- Host C compiler: Apple clang with `-O2 -std=c99 -Wall -Wextra -Werror`. `make test`: native tests **PASS**, plus Python host integration suite **10/10 PASS** at commit `c4b82e2c`.
 - AddressSanitizer + UndefinedBehaviorSanitizer: **PASS** for the native checks including 200 deterministic malformed-byte fuzz trials. Apple sanitizer does not support `detect_leaks=1` in this environment; re-ran with `ASAN_OPTIONS=detect_leaks=0`.
 - Font build: pinned MCUFont encoder with FreeType; 7 faces generated from verified SHA256 TTFs. `tools/rebuild_fonts.sh` **PASS**, regenerated file digests identical to originals.
 - Portable core: all five C99 translation units cross-compiled with `mips64-elf-gcc -Os -ffunction-sections -fdata-sections` with `-Wall -Wextra -Werror`. **This is not a final-linked binary-size result.**
@@ -28,7 +28,7 @@ Embedded integer footprint is not fully determined: linker GC, object format pad
 
 ## Output quality and time
 
-**Preview:** [reference-1920x1080.png](samples/reference-1920x1080.png), source [showcase.md](samples/showcase.md).
+**Preview:** [reference-1920x1080.png](samples/reference-1920x1080.png), source [showcase.md](samples/showcase.md). Pixel-geometry audit, a second realistic answer fixture ([tensor64-answer.md](samples/tensor64-answer.md)) and open findings: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 - **1920 × 1080**, true RGB888 host output, real baked bold/italic, variable-width optical kerning, 4-bit coverage antialiasing, serif/sans/mono hierarchy.
 - **23 rendered lines, 707 glyphs; clipped_runs=0; content_bottom=1043; overflows=0**.
