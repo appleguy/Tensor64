@@ -1,0 +1,7 @@
+#include "t64_body25.c"
+#include "t64_ui19.c"
+#include "t64_title48.c"
+#include "t64_heading34.c"
+#include "t64_mono23.c"
+#include "t64_bold25.c"
+#include "t64_italic25.c"

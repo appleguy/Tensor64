@@ -1,0 +1,5 @@
+/build/
+/preview-*.png
+/tests/__pycache__/
+/core
+/*.dSYM/
