@@ -1,0 +1,83 @@
+{
+  "N64_physical_executed": false,
+  "binary_ordinal_byte_vectors_verified": 9,
+  "encoder_included": false,
+  "original_student_weights_trained": false,
+  "per_student": {
+    "Gemma4": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 16,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 166314,
+      "rom_sha256": "94bd34cac15b4b919f07726056bb9f1f6eb78a8ece4364fcb31d1cf780b728b3"
+    },
+    "Ling": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 64,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 169131,
+      "rom_sha256": "b6fb258b69cfc2815709de4294af3a622eef7e7c62d3e059f003f0026cfec69e"
+    },
+    "Mellum_V2": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 48,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 167457,
+      "rom_sha256": "fb3dc25ca2b915c64d98b0ec9af63e2df6ca7d7d33e64755d3b9dbd7aca78fcf"
+    },
+    "Mellum_native": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 48,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 169634,
+      "rom_sha256": "8044c046ee27c44b64c602be8e3e2316a3d729e046a28809237f3f3b39bbd856"
+    },
+    "Mellum_native_max16": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 16,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 169481,
+      "rom_sha256": "5c434a50f33282107001dcb19d05bd8e606d4664a8a73621c774fc840f591312"
+    },
+    "Mellum_piece_max16": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 15,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 167158,
+      "rom_sha256": "5561093171a04598de7ce6540a9e9eacb2fdf81b952e4a6f26dd00f6e9b48de2"
+    },
+    "Nemotron": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 32,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 163824,
+      "rom_sha256": "5d34dde5f72ca9025a704bf54be87cb66a6061262ed0cadfc8a817e9b2cb9d54"
+    },
+    "Qwen36": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 48,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 168579,
+      "rom_sha256": "f93a81ff7bdf7bc30207746f97402633b4a1fc8a759833a4f10f152d4728744e"
+    },
+    "Xing4": {
+      "big_endian_header_and_offsets_verified": true,
+      "compiled_runtime_encoder_included": false,
+      "max_raw_piece_bytes": 32,
+      "ordinary_student_ids_verified": 16382,
+      "rom_bytes": 167327,
+      "rom_sha256": "722c61f9283b548009b5323182bc7972ec2491170e6fb8fb80ac3526d8b741eb"
+    }
+  },
+  "research_scope": "SOURCE_ONLY_NO_N64_PHYSICAL_OR_MODEL_TRAIN",
+  "schema": "t64-independent-ascii16k-BE-decoder-v1",
+  "source_files_private": true
+}

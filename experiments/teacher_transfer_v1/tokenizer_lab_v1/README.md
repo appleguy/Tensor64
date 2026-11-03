@@ -4,6 +4,14 @@
 
 **Newest experimentally checked alternative:** [six-teacher comparative review](SIX_TEACHER_COMPARISON_20261102.md) and [Mellum source-native merge challenger preregistration](MELLUM_MERGE_CHALLENGER_PREREG.md). The unmodified original teacher merge graph, dependency-closed frequency selection, and its own original pretokenizer achieved **+0.6814 pp design-tune teacher-boundary alignment** with **+1.561% student token count**, and **zero** static first-hop coverage gaps against 537 for selected Mellum V2. It is a new *research alternative*, not a promoted trained student. Independent WRX exact-source ancestor+byte verifier passed. Reused diagnostic panels also favor its boundary alignment, but no fresh source-clean model-quality result exists.
 
+## Latest reproducible source-only alternatives
+
+**WRX native CPU update (Nov 2 evening):** Two additional Mellum experiments are now verified. A preregistered native teacher-merge source-frequency candidate with a **16-byte raw-token cap** kept zero static one-hop gaps while reducing the max stored token length from 48 to 16 bytes at **−0.00150 pp** boundary alignment and only **+0.002045%** student tokens versus uncapped native merges. A second preregistered ablation replaces ONLY Mellum's original Digits+ByteLevel regex pretokenizer with ByteLevel(no_regex), retaining exactly the same 16K vocabulary IDs, raw bytes and original BPE merge graph. It yielded **1.8247× faster native WRX host encoding**, at **−0.05443 pp C_s** and **+0.02284%** token count in same reused design-tune set. Both passed independent source/byte acceptance; neither is trained or promoted. Details and source SHA pins in [RESULTS.md](RESULTS.md).
+
+**N64-compatible decoder vocabulary data:** `decoder_rom.py` and independent stdlib `verify_decoder_rom.py` create/read big-endian 16,384-ID offset-index + raw-byte tables for each source-specific student. Nine outputs on native WRX are 163.8–169.6 KB including header/index/data. Source identity, byte fallback and EOS/PAD empty representation verified per-ID. This is a research *decoder table only*, no BPE input tokenizer encoder, model head, N64 binary linking or physical throughput.
+
+**Native WRX tokenizer CPU profiles:** `profile_encoders.py` on 2,331 same research texts shows host encoding of the teacher-native Digits+ByteLevel(regex) variants is materially slower than simpler ByteLevel(no_regex) variants, motivating the separate ablation. These timings do **not** substitute for N64 host/compiler benchmarks, actual trained student BPB, or GPU teacher soft targets. Private artifacts stay on F: and only aggregate JSONs are in Git.
+
 ## Opinionated software stack
 
 | Layer | Implementation | Contract |

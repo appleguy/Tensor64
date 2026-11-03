@@ -38,6 +38,22 @@ Committed aggregate receipts under tokenizer_lab_v1 (canonicalized text line end
 - MELLUM_MERGE_CHALLENGER_DIAGNOSTICS.json SHA **6d9f9f2cb38fe5efbb1fac95e3b8ed240cf2f7afb0f398f18868b8d079dccf1f**; private original SHA 2a8e3d7d7edb0d3a395fb02a192b1f9d0beca1b2a2ecf7afb252d6b673d00be6.
 - MELLUM_MERGE_CHALLENGER_FIRSTHOP.json SHA **565ca0a227f330555e70a09bc6e1e7c14a64c1dafaedda24a93a7947f21ad931**; private original SHA 8c0afad7a3fae675a357650fb590f7b5420e4953bf45a3a2ef895a3ef6d22b09.
 
+## Later source-native Mellum hybrid findings: capped merges and fast segmentation
+
+Independent source-byte/runtime checks on WRX native Windows after the first merge-closure study produced **two further untrained variants**, preserving all earlier selected BPEs and original teacher model unchanged:
+
+| New Mellum variant | Source-native BPE ancestry | Max raw token bytes | Design TUNE source boundary C_s | Extra tokens vs uncapped native merges | Source first-hop missing IDs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Original uncapped source-merge frequency closure SHA 6e89bdf7 | Yes | 48 | 89.92212% | baseline | 0 |
+| **Native-merge frequency closure, max16** SHA **898ef18e** | Yes | **16** | **89.92062%** | **+0.002045%** | **0** |
+| **Same cap16 source merges, fast ByteLevel(no_regex) input** SHA **b86adec9** | Yes, identical ID/merge bytes to cap16 | **16** | **89.86619%** | **about +0.025%** | **0** |
+
+Both were preregistered before outcomes as Git e0f2f649 and 16f74d01 respectively. The capped merge option passed independent 2,331-document byte/closure/topology and native full-head coverage checks, including 29 unchanged original source residual classes. The fast pretokenizer variant also passed independent all-ID/merge exactness and source-group tuning checks; the only serialized tokenizer change was the pretokenizer, which does change standalone text segmentation. Paired WRX native host CPU profiling showed **1.8247×** higher encoding throughput for fast versus source-native pretokenizer at **+0.02284%** student token count and **−0.05443 percentage points** C_s compared with cap16, not N64 runtime. No candidate's language-model weights or full normalized teacher posterior were scored.
+
+The nine separate 16K student decoder-only vocabulary tables generated and independently read back on WRX use big-endian u32 raw-byte offsets, with sizes **163,824–169,634 bytes** per student including a 64KB offset index. The source label and stop IDs are retained, but the table does not implement any input BPE encoder, EOS handling beyond recording IDs, compiled N64 code or physical console throughput. See tokenizer_lab_v1/RESULTS.md for exact SHA receipts.
+
+**Research verdict:** Native merge dependency closure and efficient pretokenization appear complementary, so Mellum's final selected student should remain open. The newly optimized variants are *exploratory Pareto candidates only*, not a reason to discard the original V2 or skip a fresh source-clean CE/KD and physical N64 comparison.
+
 ## Technology choices and what **still needs experimentation**
 
 | Priority | Adaptation method | Implementation status | Why it matters |

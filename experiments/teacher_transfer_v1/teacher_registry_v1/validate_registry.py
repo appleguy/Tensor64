@@ -204,7 +204,7 @@ def main():
  # Do not let a promising structural challenger silently replace the
  # original selected Mellum student or be promoted as trained model quality.
  alternatives=expanded.get("alternative_tokenizer_studies",{})
- if (set(alternatives)!={"mellum_native_merge_frequency_closure","mellum_maxlen16"} or
+ if (set(alternatives)!={"mellum_native_merge_frequency_closure","mellum_maxlen16","mellum_native_frequency_max16","mellum_native_max16_fast_pretokenizer"} or
      expanded.get("alternative_research_requires_fresh_student_CE_KD_and_N64_acceptance") is not True or
      expanded.get("selected_mellum_student_sha256_unchanged_after_challenger")!=
        expanded["models"]["mellum2_12b_a25b_instruct"]["student_tokenizer_sha256"]):
@@ -233,6 +233,44 @@ def main():
      geometry_receipt["result"]["candidate"]["student_no_onehop_ids"]!=0 or
      geometry_receipt.get("conditional_teacher_likelihood_exact") is not False):
   raise ValueError("Native teacher-merge challenger is incomplete or overstated")
+ cap=alternatives["mellum_native_frequency_max16"]
+ fast=alternatives["mellum_native_max16_fast_pretokenizer"]
+ cap_src=json.loads((lab/"MELLUM_NATIVE_MAX16_RESEARCH.json").read_text(encoding="utf8"))
+ fast_src=json.loads((lab/"MELLUM_FAST_PRETOKENIZER_AGGREGATE.json").read_text(encoding="utf8"))
+ if (cap.get("candidate_student_tokenizer_sha256")!=cap_src.get("candidate_student_sha256") or
+     cap_src.get("preregistered_research_gate_pass") is not True or
+     cap_src.get("candidate_structural",{}).get("max_raw_token_length")>16 or
+     cap_src.get("firsthop_original_native_full_head",{}).get("ordinary_student_ids_without_firsthop")!=0 or
+     cap_src.get("student_embeddings_output_heads_trained") is not False or
+     fast.get("candidate_student_tokenizer_sha256")!=fast_src.get("fast_pretokenizer_student_sha256") or
+     fast_src.get("predeclared_all_gates_passed") is not True or
+     fast_src.get("student_vocab_ID_byte_mapping_unchanged") is not True or
+     fast_src.get("GPU_used") is not False):
+  raise ValueError("Native Mellum max16 / fast-pretokenizer research receipt not accepted")
+ rom=expanded.get("N64_BE_decoder_only_research",{})
+ if (rom.get("nine_model_count")!=9 or
+     rom.get("rom_linked_or_physical_measured") is not False or
+     rom.get("encoder_included") is not False or
+     rom.get("student_weights_trained") is not False or
+     expanded.get("source_clean_student_training_authorized") is not False):
+  raise ValueError("ROM decoder source-only / student-weight research gate changed")
+ for rel,expected in (
+    ("N64_BE_DECODER_ROM_AGGREGATE.json",rom.get("summary_sha256")),
+    ("N64_BE_DECODER_ROM_INDEPENDENT.json",rom.get("independent_verification_sha256")),
+    ("WRX_MELLUM_ENCODER_HOST_PROFILE.json",rom.get("host_profile_sha256"))):
+  pointer_key=({"N64_BE_DECODER_ROM_AGGREGATE.json":"summary_path",
+                "N64_BE_DECODER_ROM_INDEPENDENT.json":"independent_verification_path",
+                "WRX_MELLUM_ENCODER_HOST_PROFILE.json":"host_profile_path"})[rel]
+  if (rom.get(pointer_key)!="experiments/teacher_transfer_v1/tokenizer_lab_v1/"+rel or
+      not (lab/rel).is_file() or sha(lab/rel)!=expected):
+   raise ValueError("Source-only big-endian ROM decoder evidence pin drift")
+ rom_full=json.loads((lab/"N64_BE_DECODER_ROM_AGGREGATE.json").read_text(encoding="utf8"))
+ rom_audit=json.loads((lab/"N64_BE_DECODER_ROM_INDEPENDENT.json").read_text(encoding="utf8"))
+ if (set(rom_full.get("models",{}))!={"Nemotron","Qwen36","Ling","Mellum_V2","Gemma4","Xing4","Mellum_piece_max16","Mellum_native","Mellum_native_max16"} or
+     rom_audit.get("binary_ordinal_byte_vectors_verified")!=9 or
+     rom_full.get("ROM_linked_to_N64_binary") is not False or
+     rom_audit.get("N64_physical_executed") is not False):
+  raise ValueError("Nine big-endian decoder studies were overstated or incomplete")
  active=model["active"]
  retired=model["conditional_history"]
  active_ids=[m["id"] for m in active]

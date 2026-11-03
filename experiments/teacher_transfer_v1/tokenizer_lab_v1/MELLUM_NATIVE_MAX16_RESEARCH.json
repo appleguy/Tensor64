@@ -1,0 +1,70 @@
+{
+  "GPU_used": false,
+  "candidate_structural": {
+    "max_raw_token_length": 16,
+    "source_native_pretokenizer_kept": true,
+    "student_ordinary_raw_ASCII": true
+  },
+  "candidate_student_sha256": "898ef18e1244be519b6e270239e342189ebd0cc30756da4e0fef6a1968068490",
+  "design_research_source_sha256": "4427edf42ad1e442d546f25c787ad424ecfe4e9450dae126f5006f53170f9f26",
+  "design_tune_metrics": {
+    "cap_and_token_inflation_gate_pass": true,
+    "capped_C_s": 0.8992062058411525,
+    "capped_fewer_than_teacher_docs": 0,
+    "capped_minus_uncapped_pp": -0.001498061396776329,
+    "capped_tokens": 586802,
+    "docs": 2331,
+    "original_tokens": 577770,
+    "selected_V2_C_s": 0.8924070131713312,
+    "student_inflation_over_uncapped": 2.0450246255077076e-05,
+    "teacher_aligned_capped": 527656,
+    "teacher_aligned_original": 515606,
+    "teacher_aligned_uncapped": 527654,
+    "teacher_tokens": 527926,
+    "uncapped_C_s": 0.8992211864551203,
+    "uncapped_fewer_than_teacher_docs": 0,
+    "uncapped_tokens": 586790
+  },
+  "elapsed_seconds": 37.281,
+  "firsthop_original_native_full_head": {
+    "native_residual_class_count": 29,
+    "native_source_output_ids": 98304,
+    "ordinary_student_ids_with_firsthop": 16382,
+    "ordinary_student_ids_without_firsthop": 0
+  },
+  "independent_tuning_confirmed": false,
+  "native_teacher_posterior_scored": false,
+  "optimizer_construction": {
+    "merge_count": 16126,
+    "merge_target_packages_selected": 10862,
+    "new_student_normalizer": null,
+    "original_rank_fill": 0,
+    "original_source_merge_prefix_retained": false,
+    "original_teacher_merge_dependency_closure_enforced": true,
+    "original_teacher_merge_first_selected_rank": 0,
+    "original_teacher_merge_last_selected_rank": 96130,
+    "packages_skipped_budget": 0,
+    "score_formula": "frequency_closure",
+    "source_ascii_merges_available": 90108,
+    "source_native_emitted_candidate_pieces": 65533
+  },
+  "optimizer_profile": "frequency_closure",
+  "preregistered_research_gate_pass": true,
+  "preregistration_sha256": "2251e5742bee7daa31a0db236eafc8374161618e497bfaa3011aa8b8513209af",
+  "schema": "t64-mellum-native-merge-frequency-cap16-research-v1",
+  "selected_V2_sha256": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
+  "source_frequency_counts": {
+    "eligible_docs": 20499,
+    "weighted_piece_events": 3507740
+  },
+  "source_model_weights_loaded": false,
+  "source_native_merge_length_filter": {
+    "source_merge_longer_than_16": 831
+  },
+  "source_native_sha256": "58548a346eb073e5132bf7d8ad17dc6971bca36ade378ca4d2bfbc49bf60da2a",
+  "student_LM_training_rights_qualified": false,
+  "student_embeddings_output_heads_trained": false,
+  "train_source_groupblocked_count": 20499,
+  "tune_source_groupblocked_count": 2331,
+  "uncapped_merge_challenger_sha256": "6e89bdf726ef7582a728ed9df938c29533f26b0ba62bb74c9cf8cf3c2b46c5a7"
+}

@@ -1,0 +1,97 @@
+{
+  "gpu_used": false,
+  "host": "WRX80 native Windows CPU/Python/Tokenizers binding",
+  "iterations": 7,
+  "not_N64_physical_or_QAT": true,
+  "real_teacher_logits_scored": false,
+  "schema": "t64-wrx-native-mellum-tokenizer-encoding-only-benchmark-v1",
+  "source_bytes": 2336284,
+  "source_native_teacher_tokens": 527926,
+  "source_role": "REUSED_PRIVATE_RESEARCH_DESIGN_TUNE_NOT_TRAIN_WEIGHTS",
+  "student": {
+    "mellum_native": {
+      "get_vocab_size": 16384,
+      "host_seconds_7_runs": [
+        1.37618,
+        1.33249,
+        1.30772,
+        1.33688,
+        1.3161,
+        1.34623,
+        1.42919
+      ],
+      "max_host_raw_MiB_per_s": 1.704,
+      "median_host_raw_MiB_per_s": 1.667,
+      "median_host_wall_s": 1.33688,
+      "min_host_raw_MiB_per_s": 1.559,
+      "source_tokenizer_json_bytes": 561858,
+      "student_to_teacher_token_ratio": 1.1115004754454223,
+      "student_token_occurrences": 586790,
+      "tokenizer_profile": "source-only research design tune, not N64"
+    },
+    "mellum_native_max16": {
+      "get_vocab_size": 16384,
+      "host_seconds_7_runs": [
+        1.3692,
+        2.61277,
+        1.30069,
+        1.2925,
+        1.34707,
+        1.30809,
+        1.34738
+      ],
+      "max_host_raw_MiB_per_s": 1.724,
+      "median_host_raw_MiB_per_s": 1.654,
+      "median_host_wall_s": 1.34707,
+      "min_host_raw_MiB_per_s": 0.853,
+      "source_tokenizer_json_bytes": 561562,
+      "student_to_teacher_token_ratio": 1.1115232059038578,
+      "student_token_occurrences": 586802,
+      "tokenizer_profile": "source-only research design tune, not N64"
+    },
+    "mellum_piece_max16": {
+      "get_vocab_size": 16384,
+      "host_seconds_7_runs": [
+        0.71323,
+        0.72895,
+        0.71848,
+        0.71869,
+        0.73122,
+        0.7577,
+        0.73451
+      ],
+      "max_host_raw_MiB_per_s": 3.124,
+      "median_host_raw_MiB_per_s": 3.057,
+      "median_host_wall_s": 0.72895,
+      "min_host_raw_MiB_per_s": 2.941,
+      "source_tokenizer_json_bytes": 556380,
+      "student_to_teacher_token_ratio": 1.0947348681443991,
+      "student_token_occurrences": 577939,
+      "tokenizer_profile": "source-only research design tune, not N64"
+    },
+    "mellum_selected": {
+      "get_vocab_size": 16384,
+      "host_seconds_7_runs": [
+        0.76625,
+        0.88518,
+        0.73513,
+        0.75437,
+        0.73539,
+        0.76944,
+        0.8279
+      ],
+      "max_host_raw_MiB_per_s": 3.031,
+      "median_host_raw_MiB_per_s": 2.908,
+      "median_host_wall_s": 0.76625,
+      "min_host_raw_MiB_per_s": 2.517,
+      "source_tokenizer_json_bytes": 557001,
+      "student_to_teacher_token_ratio": 1.094414747521433,
+      "student_token_occurrences": 577770,
+      "tokenizer_profile": "source-only research design tune, not N64"
+    }
+  },
+  "student_weights_trained": false,
+  "timing_not_used_for_model_selection": true,
+  "tune_docs": 2331,
+  "warmups": 2
+}

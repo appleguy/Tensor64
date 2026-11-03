@@ -1,0 +1,66 @@
+{
+  "GPU_used": false,
+  "experimental_student_pretokenizer": "ByteLevel(add_prefix_space=False,use_regex=False)",
+  "fast_C_s": 0.8986618643259231,
+  "fast_minus_native_boundary_alignment_pp": -0.05443415152294184,
+  "fast_over_native_host_speed_ratio": 1.8246885524810608,
+  "fast_pretokenizer_student_sha256": "b86adec9f44c0ecbe830afeed189010fb9e43daf7af58971100d4f1f5dafabfb",
+  "fast_vs_native_extra_student_tokens_pct": 0.022835641323659672,
+  "frozen_source_reused_not_new_lockbox": true,
+  "host_cpu_profile": {
+    "native": {
+      "median_MiB_per_second": 1.2179318993192862,
+      "median_seconds": 1.8293749000877142,
+      "seconds_7_runs": [
+        1.82705,
+        1.92993,
+        1.66261,
+        1.89751,
+        1.82937,
+        1.91493,
+        1.82204
+      ]
+    },
+    "no_regex": {
+      "median_MiB_per_second": 2.2223463943894175,
+      "median_seconds": 1.0025682999985293,
+      "seconds_7_runs": [
+        0.98269,
+        1.0109,
+        1.02123,
+        0.99248,
+        1.03906,
+        0.96169,
+        1.00257
+      ]
+    }
+  },
+  "native_C_s": 0.8992062058411525,
+  "not_physical_N64_timing": true,
+  "original_student_native_max16_sha256": "898ef18e1244be519b6e270239e342189ebd0cc30756da4e0fef6a1968068490",
+  "predeclared_all_gates_passed": true,
+  "predeclared_gate_parts": {
+    "Cs": true,
+    "speed": true,
+    "tokens": true
+  },
+  "predeclared_prereg_sha256": "73723b67c1e7632b7d327e2d91d9b10f6642765237252b18dff03dc26c3c23cf",
+  "schema": "t64-mellum-original-native-merge-fast-pretokenizer-ablation-v1",
+  "source_groupblocked_design_tune": {
+    "bytes": 2336284,
+    "docs": 2331,
+    "fast_C_s_hits": 527457,
+    "fast_shorter_teacher_docs": 0,
+    "fast_student_tokens": 586936,
+    "native_C_s_hits": 527656,
+    "native_shorter_teacher_docs": 0,
+    "native_student_tokens": 586802,
+    "source_tokens": 527926
+  },
+  "source_native_merge_graph_unchanged": true,
+  "student_embeddings_or_output_heads_trained": false,
+  "student_ordinary_IDs": 16382,
+  "student_ordinary_max_raw_bytes": 16,
+  "student_vocab_ID_byte_mapping_unchanged": true,
+  "teacher_model_logits_used": false
+}

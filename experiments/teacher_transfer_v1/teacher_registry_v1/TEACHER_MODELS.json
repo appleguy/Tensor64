@@ -514,9 +514,56 @@
         "design_tune_student_token_inflation_pct": 0.02925039375529792,
         "trained_student_quality_gate_pass": false,
         "real_source_native_logits_scored": false
+      },
+      "mellum_native_frequency_max16": {
+        "research_only_not_default": true,
+        "original_selected_student_retained": true,
+        "preregistered_plan_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_NATIVE_MAX16_PREREG.md",
+        "preregistered_plan_sha256": "2251e5742bee7daa31a0db236eafc8374161618e497bfaa3011aa8b8513209af",
+        "result_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_NATIVE_MAX16_RESEARCH.json",
+        "result_sha256": "719c2d33d1096211b9a7ab5de593dccbf576974e3ece933676dc4697f0356f5c",
+        "candidate_student_tokenizer_sha256": "898ef18e1244be519b6e270239e342189ebd0cc30756da4e0fef6a1968068490",
+        "max_raw_piece_bytes": 16,
+        "source_native_firsthop_missing_student_ids": 0,
+        "design_tune_delta_Cs_pp_vs_uncapped": -0.001498061396776329,
+        "design_tune_extra_student_tokens_pct_vs_uncapped": 0.0020450246255077076,
+        "trained_student_quality_gate_pass": false,
+        "real_source_native_logits_scored": false,
+        "physical_N64_decoder_perf_tested": false
+      },
+      "mellum_native_max16_fast_pretokenizer": {
+        "research_only_not_default": true,
+        "original_selected_student_retained": true,
+        "preregistered_plan_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_FAST_PRETOK_PREREG.md",
+        "preregistered_plan_sha256": "73723b67c1e7632b7d327e2d91d9b10f6642765237252b18dff03dc26c3c23cf",
+        "result_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/MELLUM_FAST_PRETOKENIZER_AGGREGATE.json",
+        "result_sha256": "35114af65127ad42fe72610da01d0f7c5279f4f8d6686a2fe77cdb6451882cb9",
+        "candidate_student_tokenizer_sha256": "b86adec9f44c0ecbe830afeed189010fb9e43daf7af58971100d4f1f5dafabfb",
+        "same_BPE_ID_raw_bytes_as_native_max16": true,
+        "max_raw_piece_bytes": 16,
+        "design_tune_delta_Cs_pp_vs_native_max16": -0.05443415152294184,
+        "design_tune_extra_student_tokens_pct_vs_native_max16": 0.022835641323659672,
+        "WRX_host_speed_ratio_vs_native_max16": 1.8246885524810608,
+        "trained_student_quality_gate_pass": false,
+        "real_source_native_logits_scored": false,
+        "physical_N64_decoder_perf_tested": false
       }
     },
     "selected_mellum_student_sha256_unchanged_after_challenger": "cd8250ba09636b61cfd6a235a1eba55093bf717bc7c400a9dfe4c4c68d875582",
-    "alternative_research_requires_fresh_student_CE_KD_and_N64_acceptance": true
+    "alternative_research_requires_fresh_student_CE_KD_and_N64_acceptance": true,
+    "N64_BE_decoder_only_research": {
+      "source_only": true,
+      "rom_linked_or_physical_measured": false,
+      "encoder_included": false,
+      "student_weights_trained": false,
+      "nine_model_count": 9,
+      "summary_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/N64_BE_DECODER_ROM_AGGREGATE.json",
+      "summary_sha256": "49eb896cd63205ee531e59895c0db6dcb5ac9485d885003bef0cf2a3b6ad5906",
+      "independent_verification_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/N64_BE_DECODER_ROM_INDEPENDENT.json",
+      "independent_verification_sha256": "381bbf7299d7594f0dd600f13e9f39973a7349a57b5255a903c2ecbbbdf42f93",
+      "host_profile_path": "experiments/teacher_transfer_v1/tokenizer_lab_v1/WRX_MELLUM_ENCODER_HOST_PROFILE.json",
+      "host_profile_sha256": "f755a45e424a2abe8f35239ce6ebe6098365f0a9f63eddd7bfbb9f53ecc059d6"
+    },
+    "source_clean_student_training_authorized": false
   }
 }
