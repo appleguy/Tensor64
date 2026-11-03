@@ -1,0 +1,30 @@
+{
+  "schema": "tensor64-one-web-iteration-dispatch-receipt-v1",
+  "observedAt": "2026-11-03T20:25:09.264Z",
+  "issue": "SCO-537",
+  "parentGate": "SCO-518",
+  "runId": "af750f4e-b479-4c4d-893b-6b20f3043b28",
+  "statusAtObservation": "in_progress",
+  "runnerAgentId": "dfec6a4b-2b7d-4c03-a2f1-9f5e5bcaa8fb",
+  "model": "GPT-6",
+  "reasoning": "Extra High",
+  "providerSends": 1,
+  "providerURL": "https://chatgpt.com/c/6aea42fe-ec64-83e8-a62d-8edace7d092b",
+  "requestMarkerSha256": "cc677255ffe0d38c5e36580c04480ad344d5bbb6f812c39a52c6dd55b6ab3150",
+  "promptSha256": "bc254811f4a2ea90131c687fa97761f6b3db5dbc144ace1a2023dedd0fc301e3",
+  "oneUseClaimSha256": "e6f4cdbfc1c68e10f14f05f20e1288fe8d0582fb57e7d12a88dc6f09ee7fad35",
+  "requestedDrafts": 8,
+  "sourcePackets": 4,
+  "fixtureOnly": true,
+  "originalNineIssuesStillUnassignedBacklog": true,
+  "independentReview": false,
+  "productionTrainingAdmission": false,
+  "priorProcessFailureBeforeProvider": {
+    "runId": "c7d229c9-257a-4145-b46d-bf817d964c5a",
+    "providerSends": 0,
+    "cause": "Node private-CA API fetch failed before dispatcher invocation",
+    "resolved": "Authenticated documented loopback upstream; native recovery reconciliation completed"
+  },
+  "replyCapturedAtObservation": false,
+  "automaticAdditionalProviderIterationsAllowed": false
+}
