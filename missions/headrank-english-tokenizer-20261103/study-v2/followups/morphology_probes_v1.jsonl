@@ -1,0 +1,371 @@
+{"id": "mp-v1-family-001-run", "kind": "family", "family": "run", "form": "run", "text": "run", "notes": "regular inflection + derivation (re-)"}
+{"id": "mp-v1-family-002-run", "kind": "family", "family": "run", "form": "runs", "text": "runs", "notes": "regular inflection + derivation (re-)"}
+{"id": "mp-v1-family-003-run", "kind": "family", "family": "run", "form": "running", "text": "running", "notes": "regular inflection + derivation (re-)"}
+{"id": "mp-v1-family-004-run", "kind": "family", "family": "run", "form": "runner", "text": "runner", "notes": "regular inflection + derivation (re-)"}
+{"id": "mp-v1-family-005-run", "kind": "family", "family": "run", "form": "rerun", "text": "rerun", "notes": "regular inflection + derivation (re-)"}
+{"id": "mp-v1-family-006-walk", "kind": "family", "family": "walk", "form": "walk", "text": "walk", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-007-walk", "kind": "family", "family": "walk", "form": "walks", "text": "walks", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-008-walk", "kind": "family", "family": "walk", "form": "walked", "text": "walked", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-009-walk", "kind": "family", "family": "walk", "form": "walking", "text": "walking", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-010-walk", "kind": "family", "family": "walk", "form": "walker", "text": "walker", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-011-jump", "kind": "family", "family": "jump", "form": "jump", "text": "jump", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-012-jump", "kind": "family", "family": "jump", "form": "jumps", "text": "jumps", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-013-jump", "kind": "family", "family": "jump", "form": "jumped", "text": "jumped", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-014-jump", "kind": "family", "family": "jump", "form": "jumping", "text": "jumping", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-015-jump", "kind": "family", "family": "jump", "form": "jumper", "text": "jumper", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-016-play", "kind": "family", "family": "play", "form": "play", "text": "play", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-017-play", "kind": "family", "family": "play", "form": "plays", "text": "plays", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-018-play", "kind": "family", "family": "play", "form": "played", "text": "played", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-019-play", "kind": "family", "family": "play", "form": "playing", "text": "playing", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-020-play", "kind": "family", "family": "play", "form": "player", "text": "player", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-021-play", "kind": "family", "family": "play", "form": "replay", "text": "replay", "notes": "regular inflection + agentive -er + re-"}
+{"id": "mp-v1-family-022-read", "kind": "family", "family": "read", "form": "read", "text": "read", "notes": "regular inflection + -er, -able; read homograph"}
+{"id": "mp-v1-family-023-read", "kind": "family", "family": "read", "form": "reads", "text": "reads", "notes": "regular inflection + -er, -able; read homograph"}
+{"id": "mp-v1-family-024-read", "kind": "family", "family": "read", "form": "reading", "text": "reading", "notes": "regular inflection + -er, -able; read homograph"}
+{"id": "mp-v1-family-025-read", "kind": "family", "family": "read", "form": "reader", "text": "reader", "notes": "regular inflection + -er, -able; read homograph"}
+{"id": "mp-v1-family-026-read", "kind": "family", "family": "read", "form": "readable", "text": "readable", "notes": "regular inflection + -er, -able; read homograph"}
+{"id": "mp-v1-family-027-work", "kind": "family", "family": "work", "form": "work", "text": "work", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-028-work", "kind": "family", "family": "work", "form": "works", "text": "works", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-029-work", "kind": "family", "family": "work", "form": "worked", "text": "worked", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-030-work", "kind": "family", "family": "work", "form": "working", "text": "working", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-031-work", "kind": "family", "family": "work", "form": "worker", "text": "worker", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-032-work", "kind": "family", "family": "work", "form": "rework", "text": "rework", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-033-teach", "kind": "family", "family": "teach", "form": "teach", "text": "teach", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-034-teach", "kind": "family", "family": "teach", "form": "teaches", "text": "teaches", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-035-teach", "kind": "family", "family": "teach", "form": "teaching", "text": "teaching", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-036-teach", "kind": "family", "family": "teach", "form": "teacher", "text": "teacher", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-037-build", "kind": "family", "family": "build", "form": "build", "text": "build", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-038-build", "kind": "family", "family": "build", "form": "builds", "text": "builds", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-039-build", "kind": "family", "family": "build", "form": "building", "text": "building", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-040-build", "kind": "family", "family": "build", "form": "builder", "text": "builder", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-041-build", "kind": "family", "family": "build", "form": "rebuild", "text": "rebuild", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-042-cook", "kind": "family", "family": "cook", "form": "cook", "text": "cook", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-043-cook", "kind": "family", "family": "cook", "form": "cooks", "text": "cooks", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-044-cook", "kind": "family", "family": "cook", "form": "cooked", "text": "cooked", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-045-cook", "kind": "family", "family": "cook", "form": "cooking", "text": "cooking", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-046-cook", "kind": "family", "family": "cook", "form": "cooker", "text": "cooker", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-047-paint", "kind": "family", "family": "paint", "form": "paint", "text": "paint", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-048-paint", "kind": "family", "family": "paint", "form": "paints", "text": "paints", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-049-paint", "kind": "family", "family": "paint", "form": "painted", "text": "painted", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-050-paint", "kind": "family", "family": "paint", "form": "painting", "text": "painting", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-051-paint", "kind": "family", "family": "paint", "form": "painter", "text": "painter", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-052-climb", "kind": "family", "family": "climb", "form": "climb", "text": "climb", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-053-climb", "kind": "family", "family": "climb", "form": "climbs", "text": "climbs", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-054-climb", "kind": "family", "family": "climb", "form": "climbed", "text": "climbed", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-055-climb", "kind": "family", "family": "climb", "form": "climbing", "text": "climbing", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-056-climb", "kind": "family", "family": "climb", "form": "climber", "text": "climber", "notes": "regular inflection + agentive -er"}
+{"id": "mp-v1-family-057-drive", "kind": "family", "family": "drive", "form": "drive", "text": "drive", "notes": "irregular (drove/driven) + agentive -er"}
+{"id": "mp-v1-family-058-drive", "kind": "family", "family": "drive", "form": "drives", "text": "drives", "notes": "irregular (drove/driven) + agentive -er; irregular form"}
+{"id": "mp-v1-family-059-drive", "kind": "family", "family": "drive", "form": "drove", "text": "drove", "notes": "irregular (drove/driven) + agentive -er; irregular form"}
+{"id": "mp-v1-family-060-drive", "kind": "family", "family": "drive", "form": "driven", "text": "driven", "notes": "irregular (drove/driven) + agentive -er; irregular form"}
+{"id": "mp-v1-family-061-drive", "kind": "family", "family": "drive", "form": "driving", "text": "driving", "notes": "irregular (drove/driven) + agentive -er; irregular form"}
+{"id": "mp-v1-family-062-drive", "kind": "family", "family": "drive", "form": "driver", "text": "driver", "notes": "irregular (drove/driven) + agentive -er; irregular form"}
+{"id": "mp-v1-family-063-swim", "kind": "family", "family": "swim", "form": "swim", "text": "swim", "notes": "irregular (swam/swum) + agentive -er"}
+{"id": "mp-v1-family-064-swim", "kind": "family", "family": "swim", "form": "swims", "text": "swims", "notes": "irregular (swam/swum) + agentive -er; irregular form"}
+{"id": "mp-v1-family-065-swim", "kind": "family", "family": "swim", "form": "swam", "text": "swam", "notes": "irregular (swam/swum) + agentive -er; irregular form"}
+{"id": "mp-v1-family-066-swim", "kind": "family", "family": "swim", "form": "swum", "text": "swum", "notes": "irregular (swam/swum) + agentive -er; irregular form"}
+{"id": "mp-v1-family-067-swim", "kind": "family", "family": "swim", "form": "swimming", "text": "swimming", "notes": "irregular (swam/swum) + agentive -er; irregular form"}
+{"id": "mp-v1-family-068-swim", "kind": "family", "family": "swim", "form": "swimmer", "text": "swimmer", "notes": "irregular (swam/swum) + agentive -er; irregular form"}
+{"id": "mp-v1-family-069-sing", "kind": "family", "family": "sing", "form": "sing", "text": "sing", "notes": "irregular (sang/sung) + agentive -er"}
+{"id": "mp-v1-family-070-sing", "kind": "family", "family": "sing", "form": "sings", "text": "sings", "notes": "irregular (sang/sung) + agentive -er; irregular form"}
+{"id": "mp-v1-family-071-sing", "kind": "family", "family": "sing", "form": "sang", "text": "sang", "notes": "irregular (sang/sung) + agentive -er; irregular form"}
+{"id": "mp-v1-family-072-sing", "kind": "family", "family": "sing", "form": "sung", "text": "sung", "notes": "irregular (sang/sung) + agentive -er; irregular form"}
+{"id": "mp-v1-family-073-sing", "kind": "family", "family": "sing", "form": "singing", "text": "singing", "notes": "irregular (sang/sung) + agentive -er; irregular form"}
+{"id": "mp-v1-family-074-sing", "kind": "family", "family": "sing", "form": "singer", "text": "singer", "notes": "irregular (sang/sung) + agentive -er; irregular form"}
+{"id": "mp-v1-family-075-write", "kind": "family", "family": "write", "form": "write", "text": "write", "notes": "irregular (wrote/written) + agentive -er"}
+{"id": "mp-v1-family-076-write", "kind": "family", "family": "write", "form": "writes", "text": "writes", "notes": "irregular (wrote/written) + agentive -er; irregular form"}
+{"id": "mp-v1-family-077-write", "kind": "family", "family": "write", "form": "wrote", "text": "wrote", "notes": "irregular (wrote/written) + agentive -er; irregular form"}
+{"id": "mp-v1-family-078-write", "kind": "family", "family": "write", "form": "written", "text": "written", "notes": "irregular (wrote/written) + agentive -er; irregular form"}
+{"id": "mp-v1-family-079-write", "kind": "family", "family": "write", "form": "writing", "text": "writing", "notes": "irregular (wrote/written) + agentive -er; irregular form"}
+{"id": "mp-v1-family-080-write", "kind": "family", "family": "write", "form": "writer", "text": "writer", "notes": "irregular (wrote/written) + agentive -er; irregular form"}
+{"id": "mp-v1-family-081-take", "kind": "family", "family": "take", "form": "take", "text": "take", "notes": "irregular (took/taken) + agentive -er"}
+{"id": "mp-v1-family-082-take", "kind": "family", "family": "take", "form": "takes", "text": "takes", "notes": "irregular (took/taken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-083-take", "kind": "family", "family": "take", "form": "took", "text": "took", "notes": "irregular (took/taken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-084-take", "kind": "family", "family": "take", "form": "taken", "text": "taken", "notes": "irregular (took/taken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-085-take", "kind": "family", "family": "take", "form": "taking", "text": "taking", "notes": "irregular (took/taken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-086-take", "kind": "family", "family": "take", "form": "taker", "text": "taker", "notes": "irregular (took/taken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-087-give", "kind": "family", "family": "give", "form": "give", "text": "give", "notes": "irregular (gave/given) + agentive -er"}
+{"id": "mp-v1-family-088-give", "kind": "family", "family": "give", "form": "gives", "text": "gives", "notes": "irregular (gave/given) + agentive -er; irregular form"}
+{"id": "mp-v1-family-089-give", "kind": "family", "family": "give", "form": "gave", "text": "gave", "notes": "irregular (gave/given) + agentive -er; irregular form"}
+{"id": "mp-v1-family-090-give", "kind": "family", "family": "give", "form": "given", "text": "given", "notes": "irregular (gave/given) + agentive -er; irregular form"}
+{"id": "mp-v1-family-091-give", "kind": "family", "family": "give", "form": "giving", "text": "giving", "notes": "irregular (gave/given) + agentive -er; irregular form"}
+{"id": "mp-v1-family-092-give", "kind": "family", "family": "give", "form": "giver", "text": "giver", "notes": "irregular (gave/given) + agentive -er; irregular form"}
+{"id": "mp-v1-family-093-begin", "kind": "family", "family": "begin", "form": "begin", "text": "begin", "notes": "irregular (began/begun), gemination -nn-"}
+{"id": "mp-v1-family-094-begin", "kind": "family", "family": "begin", "form": "begins", "text": "begins", "notes": "irregular (began/begun), gemination -nn-; irregular form"}
+{"id": "mp-v1-family-095-begin", "kind": "family", "family": "begin", "form": "began", "text": "began", "notes": "irregular (began/begun), gemination -nn-; irregular form"}
+{"id": "mp-v1-family-096-begin", "kind": "family", "family": "begin", "form": "begun", "text": "begun", "notes": "irregular (began/begun), gemination -nn-; irregular form"}
+{"id": "mp-v1-family-097-begin", "kind": "family", "family": "begin", "form": "beginning", "text": "beginning", "notes": "irregular (began/begun), gemination -nn-; irregular form"}
+{"id": "mp-v1-family-098-drink", "kind": "family", "family": "drink", "form": "drink", "text": "drink", "notes": "irregular (drank/drunk) + agentive -er"}
+{"id": "mp-v1-family-099-drink", "kind": "family", "family": "drink", "form": "drinks", "text": "drinks", "notes": "irregular (drank/drunk) + agentive -er; irregular form"}
+{"id": "mp-v1-family-100-drink", "kind": "family", "family": "drink", "form": "drank", "text": "drank", "notes": "irregular (drank/drunk) + agentive -er; irregular form"}
+{"id": "mp-v1-family-101-drink", "kind": "family", "family": "drink", "form": "drunk", "text": "drunk", "notes": "irregular (drank/drunk) + agentive -er; irregular form"}
+{"id": "mp-v1-family-102-drink", "kind": "family", "family": "drink", "form": "drinking", "text": "drinking", "notes": "irregular (drank/drunk) + agentive -er; irregular form"}
+{"id": "mp-v1-family-103-drink", "kind": "family", "family": "drink", "form": "drinker", "text": "drinker", "notes": "irregular (drank/drunk) + agentive -er; irregular form"}
+{"id": "mp-v1-family-104-eat", "kind": "family", "family": "eat", "form": "eat", "text": "eat", "notes": "irregular (ate/eaten) + agentive -er"}
+{"id": "mp-v1-family-105-eat", "kind": "family", "family": "eat", "form": "eats", "text": "eats", "notes": "irregular (ate/eaten) + agentive -er; irregular form"}
+{"id": "mp-v1-family-106-eat", "kind": "family", "family": "eat", "form": "ate", "text": "ate", "notes": "irregular (ate/eaten) + agentive -er; irregular form"}
+{"id": "mp-v1-family-107-eat", "kind": "family", "family": "eat", "form": "eaten", "text": "eaten", "notes": "irregular (ate/eaten) + agentive -er; irregular form"}
+{"id": "mp-v1-family-108-eat", "kind": "family", "family": "eat", "form": "eating", "text": "eating", "notes": "irregular (ate/eaten) + agentive -er; irregular form"}
+{"id": "mp-v1-family-109-eat", "kind": "family", "family": "eat", "form": "eater", "text": "eater", "notes": "irregular (ate/eaten) + agentive -er; irregular form"}
+{"id": "mp-v1-family-110-speak", "kind": "family", "family": "speak", "form": "speak", "text": "speak", "notes": "irregular (spoke/spoken) + agentive -er"}
+{"id": "mp-v1-family-111-speak", "kind": "family", "family": "speak", "form": "speaks", "text": "speaks", "notes": "irregular (spoke/spoken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-112-speak", "kind": "family", "family": "speak", "form": "spoke", "text": "spoke", "notes": "irregular (spoke/spoken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-113-speak", "kind": "family", "family": "speak", "form": "spoken", "text": "spoken", "notes": "irregular (spoke/spoken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-114-speak", "kind": "family", "family": "speak", "form": "speaking", "text": "speaking", "notes": "irregular (spoke/spoken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-115-speak", "kind": "family", "family": "speak", "form": "speaker", "text": "speaker", "notes": "irregular (spoke/spoken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-116-break", "kind": "family", "family": "break", "form": "break", "text": "break", "notes": "irregular (broke/broken) + agentive -er"}
+{"id": "mp-v1-family-117-break", "kind": "family", "family": "break", "form": "breaks", "text": "breaks", "notes": "irregular (broke/broken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-118-break", "kind": "family", "family": "break", "form": "broke", "text": "broke", "notes": "irregular (broke/broken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-119-break", "kind": "family", "family": "break", "form": "broken", "text": "broken", "notes": "irregular (broke/broken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-120-break", "kind": "family", "family": "break", "form": "breaking", "text": "breaking", "notes": "irregular (broke/broken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-121-break", "kind": "family", "family": "break", "form": "breaker", "text": "breaker", "notes": "irregular (broke/broken) + agentive -er; irregular form"}
+{"id": "mp-v1-family-122-know", "kind": "family", "family": "know", "form": "know", "text": "know", "notes": "irregular (knew/known) + derivation -ledge"}
+{"id": "mp-v1-family-123-know", "kind": "family", "family": "know", "form": "knows", "text": "knows", "notes": "irregular (knew/known) + derivation -ledge; irregular form"}
+{"id": "mp-v1-family-124-know", "kind": "family", "family": "know", "form": "knew", "text": "knew", "notes": "irregular (knew/known) + derivation -ledge; irregular form"}
+{"id": "mp-v1-family-125-know", "kind": "family", "family": "know", "form": "known", "text": "known", "notes": "irregular (knew/known) + derivation -ledge; irregular form"}
+{"id": "mp-v1-family-126-know", "kind": "family", "family": "know", "form": "knowing", "text": "knowing", "notes": "irregular (knew/known) + derivation -ledge; irregular form"}
+{"id": "mp-v1-family-127-know", "kind": "family", "family": "know", "form": "knowledge", "text": "knowledge", "notes": "irregular (knew/known) + derivation -ledge; irregular form"}
+{"id": "mp-v1-family-128-go", "kind": "family", "family": "go", "form": "go", "text": "go", "notes": "irregular suppletive (went/gone)"}
+{"id": "mp-v1-family-129-go", "kind": "family", "family": "go", "form": "goes", "text": "goes", "notes": "irregular suppletive (went/gone); irregular form"}
+{"id": "mp-v1-family-130-go", "kind": "family", "family": "go", "form": "went", "text": "went", "notes": "irregular suppletive (went/gone); irregular form"}
+{"id": "mp-v1-family-131-go", "kind": "family", "family": "go", "form": "gone", "text": "gone", "notes": "irregular suppletive (went/gone); irregular form"}
+{"id": "mp-v1-family-132-go", "kind": "family", "family": "go", "form": "going", "text": "going", "notes": "irregular suppletive (went/gone); irregular form"}
+{"id": "mp-v1-family-133-happy", "kind": "family", "family": "happy", "form": "happy", "text": "happy", "notes": "derivation (-ness, -ly, un-) + y->i spelling"}
+{"id": "mp-v1-family-134-happy", "kind": "family", "family": "happy", "form": "happiness", "text": "happiness", "notes": "derivation (-ness, -ly, un-) + y->i spelling"}
+{"id": "mp-v1-family-135-happy", "kind": "family", "family": "happy", "form": "happily", "text": "happily", "notes": "derivation (-ness, -ly, un-) + y->i spelling"}
+{"id": "mp-v1-family-136-happy", "kind": "family", "family": "happy", "form": "unhappy", "text": "unhappy", "notes": "derivation (-ness, -ly, un-) + y->i spelling"}
+{"id": "mp-v1-family-137-happy", "kind": "family", "family": "happy", "form": "unhappily", "text": "unhappily", "notes": "derivation (-ness, -ly, un-) + y->i spelling"}
+{"id": "mp-v1-family-138-kind", "kind": "family", "family": "kind", "form": "kind", "text": "kind", "notes": "derivation (-ness, -ly, un-)"}
+{"id": "mp-v1-family-139-kind", "kind": "family", "family": "kind", "form": "kindness", "text": "kindness", "notes": "derivation (-ness, -ly, un-)"}
+{"id": "mp-v1-family-140-kind", "kind": "family", "family": "kind", "form": "kindly", "text": "kindly", "notes": "derivation (-ness, -ly, un-)"}
+{"id": "mp-v1-family-141-kind", "kind": "family", "family": "kind", "form": "unkind", "text": "unkind", "notes": "derivation (-ness, -ly, un-)"}
+{"id": "mp-v1-family-142-kind", "kind": "family", "family": "kind", "form": "unkindness", "text": "unkindness", "notes": "derivation (-ness, -ly, un-)"}
+{"id": "mp-v1-family-143-care", "kind": "family", "family": "care", "form": "care", "text": "care", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-144-care", "kind": "family", "family": "care", "form": "cares", "text": "cares", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-145-care", "kind": "family", "family": "care", "form": "careful", "text": "careful", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-146-care", "kind": "family", "family": "care", "form": "careless", "text": "careless", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-147-care", "kind": "family", "family": "care", "form": "carefully", "text": "carefully", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-148-care", "kind": "family", "family": "care", "form": "caring", "text": "caring", "notes": "derivation (-ful, -less, -ly) + e-drop"}
+{"id": "mp-v1-family-149-help", "kind": "family", "family": "help", "form": "help", "text": "help", "notes": "derivation (-ful, -ly, un-)"}
+{"id": "mp-v1-family-150-help", "kind": "family", "family": "help", "form": "helps", "text": "helps", "notes": "derivation (-ful, -ly, un-)"}
+{"id": "mp-v1-family-151-help", "kind": "family", "family": "help", "form": "helpful", "text": "helpful", "notes": "derivation (-ful, -ly, un-)"}
+{"id": "mp-v1-family-152-help", "kind": "family", "family": "help", "form": "helpfully", "text": "helpfully", "notes": "derivation (-ful, -ly, un-)"}
+{"id": "mp-v1-family-153-help", "kind": "family", "family": "help", "form": "unhelpful", "text": "unhelpful", "notes": "derivation (-ful, -ly, un-)"}
+{"id": "mp-v1-family-154-use", "kind": "family", "family": "use", "form": "use", "text": "use", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-155-use", "kind": "family", "family": "use", "form": "uses", "text": "uses", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-156-use", "kind": "family", "family": "use", "form": "used", "text": "used", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-157-use", "kind": "family", "family": "use", "form": "useful", "text": "useful", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-158-use", "kind": "family", "family": "use", "form": "useless", "text": "useless", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-159-use", "kind": "family", "family": "use", "form": "reuse", "text": "reuse", "notes": "derivation (-ful, -less, re-) + e-drop"}
+{"id": "mp-v1-family-160-act", "kind": "family", "family": "act", "form": "act", "text": "act", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-161-act", "kind": "family", "family": "act", "form": "acts", "text": "acts", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-162-act", "kind": "family", "family": "act", "form": "action", "text": "action", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-163-act", "kind": "family", "family": "act", "form": "active", "text": "active", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-164-act", "kind": "family", "family": "act", "form": "actively", "text": "actively", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-165-act", "kind": "family", "family": "act", "form": "activity", "text": "activity", "notes": "derivation (-ion, -ive, -ly, -ity)"}
+{"id": "mp-v1-family-166-form", "kind": "family", "family": "form", "form": "form", "text": "form", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-167-form", "kind": "family", "family": "form", "form": "forms", "text": "forms", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-168-form", "kind": "family", "family": "form", "form": "formal", "text": "formal", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-169-form", "kind": "family", "family": "form", "form": "formation", "text": "formation", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-170-form", "kind": "family", "family": "form", "form": "reform", "text": "reform", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-171-form", "kind": "family", "family": "form", "form": "reformer", "text": "reformer", "notes": "derivation (-al, -ion, re-)"}
+{"id": "mp-v1-family-172-press", "kind": "family", "family": "press", "form": "press", "text": "press", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-173-press", "kind": "family", "family": "press", "form": "presses", "text": "presses", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-174-press", "kind": "family", "family": "press", "form": "pressure", "text": "pressure", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-175-press", "kind": "family", "family": "press", "form": "compress", "text": "compress", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-176-press", "kind": "family", "family": "press", "form": "compression", "text": "compression", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-177-press", "kind": "family", "family": "press", "form": "compressible", "text": "compressible", "notes": "derivation (-ure, com-, -ion, -ible) + -es"}
+{"id": "mp-v1-family-178-place", "kind": "family", "family": "place", "form": "place", "text": "place", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-179-place", "kind": "family", "family": "place", "form": "places", "text": "places", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-180-place", "kind": "family", "family": "place", "form": "placement", "text": "placement", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-181-place", "kind": "family", "family": "place", "form": "replace", "text": "replace", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-182-place", "kind": "family", "family": "place", "form": "replacement", "text": "replacement", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-183-place", "kind": "family", "family": "place", "form": "displace", "text": "displace", "notes": "derivation (-ment, re-, dis-) + e-drop"}
+{"id": "mp-v1-family-184-move", "kind": "family", "family": "move", "form": "move", "text": "move", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-185-move", "kind": "family", "family": "move", "form": "moves", "text": "moves", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-186-move", "kind": "family", "family": "move", "form": "movement", "text": "movement", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-187-move", "kind": "family", "family": "move", "form": "movable", "text": "movable", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-188-move", "kind": "family", "family": "move", "form": "remove", "text": "remove", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-189-move", "kind": "family", "family": "move", "form": "removal", "text": "removal", "notes": "derivation (-ment, -able, re-) + e-drop"}
+{"id": "mp-v1-family-190-port", "kind": "family", "family": "port", "form": "port", "text": "port", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-191-port", "kind": "family", "family": "port", "form": "ports", "text": "ports", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-192-port", "kind": "family", "family": "port", "form": "portable", "text": "portable", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-193-port", "kind": "family", "family": "port", "form": "transport", "text": "transport", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-194-port", "kind": "family", "family": "port", "form": "export", "text": "export", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-195-port", "kind": "family", "family": "port", "form": "exporter", "text": "exporter", "notes": "derivation (-able, trans-, ex-, -er); Latin stem -port-"}
+{"id": "mp-v1-family-196-agree", "kind": "family", "family": "agree", "form": "agree", "text": "agree", "notes": "derivation (-ment, dis-)"}
+{"id": "mp-v1-family-197-agree", "kind": "family", "family": "agree", "form": "agrees", "text": "agrees", "notes": "derivation (-ment, dis-)"}
+{"id": "mp-v1-family-198-agree", "kind": "family", "family": "agree", "form": "agreed", "text": "agreed", "notes": "derivation (-ment, dis-)"}
+{"id": "mp-v1-family-199-agree", "kind": "family", "family": "agree", "form": "agreement", "text": "agreement", "notes": "derivation (-ment, dis-)"}
+{"id": "mp-v1-family-200-agree", "kind": "family", "family": "agree", "form": "disagreement", "text": "disagreement", "notes": "derivation (-ment, dis-)"}
+{"id": "mp-v1-family-201-compute", "kind": "family", "family": "compute", "form": "compute", "text": "compute", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-202-compute", "kind": "family", "family": "compute", "form": "computes", "text": "computes", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-203-compute", "kind": "family", "family": "compute", "form": "computed", "text": "computed", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-204-compute", "kind": "family", "family": "compute", "form": "computing", "text": "computing", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-205-compute", "kind": "family", "family": "compute", "form": "computer", "text": "computer", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-206-compute", "kind": "family", "family": "compute", "form": "computation", "text": "computation", "notes": "derivation (-er, -ion) + e-drop"}
+{"id": "mp-v1-family-207-print", "kind": "family", "family": "print", "form": "print", "text": "print", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-208-print", "kind": "family", "family": "print", "form": "prints", "text": "prints", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-209-print", "kind": "family", "family": "print", "form": "printed", "text": "printed", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-210-print", "kind": "family", "family": "print", "form": "printing", "text": "printing", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-211-print", "kind": "family", "family": "print", "form": "printer", "text": "printer", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-212-print", "kind": "family", "family": "print", "form": "reprint", "text": "reprint", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-213-load", "kind": "family", "family": "load", "form": "load", "text": "load", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-214-load", "kind": "family", "family": "load", "form": "loads", "text": "loads", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-215-load", "kind": "family", "family": "load", "form": "loaded", "text": "loaded", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-216-load", "kind": "family", "family": "load", "form": "loading", "text": "loading", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-217-load", "kind": "family", "family": "load", "form": "loader", "text": "loader", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-218-load", "kind": "family", "family": "load", "form": "unload", "text": "unload", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-219-train", "kind": "family", "family": "train", "form": "train", "text": "train", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-220-train", "kind": "family", "family": "train", "form": "trains", "text": "trains", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-221-train", "kind": "family", "family": "train", "form": "trained", "text": "trained", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-222-train", "kind": "family", "family": "train", "form": "training", "text": "training", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-223-train", "kind": "family", "family": "train", "form": "trainer", "text": "trainer", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-224-train", "kind": "family", "family": "train", "form": "retrain", "text": "retrain", "notes": "regular inflection + re-"}
+{"id": "mp-v1-family-225-lock", "kind": "family", "family": "lock", "form": "lock", "text": "lock", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-226-lock", "kind": "family", "family": "lock", "form": "locks", "text": "locks", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-227-lock", "kind": "family", "family": "lock", "form": "locked", "text": "locked", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-228-lock", "kind": "family", "family": "lock", "form": "locking", "text": "locking", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-229-lock", "kind": "family", "family": "lock", "form": "locker", "text": "locker", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-230-lock", "kind": "family", "family": "lock", "form": "unlock", "text": "unlock", "notes": "regular inflection + un-"}
+{"id": "mp-v1-family-231-decode", "kind": "family", "family": "decode", "form": "decode", "text": "decode", "notes": "derivation (de-) + agentive -er"}
+{"id": "mp-v1-family-232-decode", "kind": "family", "family": "decode", "form": "decodes", "text": "decodes", "notes": "derivation (de-) + agentive -er"}
+{"id": "mp-v1-family-233-decode", "kind": "family", "family": "decode", "form": "decoded", "text": "decoded", "notes": "derivation (de-) + agentive -er"}
+{"id": "mp-v1-family-234-decode", "kind": "family", "family": "decode", "form": "decoding", "text": "decoding", "notes": "derivation (de-) + agentive -er"}
+{"id": "mp-v1-family-235-decode", "kind": "family", "family": "decode", "form": "decoder", "text": "decoder", "notes": "derivation (de-) + agentive -er"}
+{"id": "mp-v1-boundary-236-run", "kind": "boundary", "family": "run", "form": "run", "text": "run takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-237-run", "kind": "boundary", "family": "run", "form": "run", "text": "The quick run takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-238-run", "kind": "boundary", "family": "run", "form": "run", "text": "\"run takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-239-walk", "kind": "boundary", "family": "walk", "form": "walk", "text": "walk takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-240-walk", "kind": "boundary", "family": "walk", "form": "walk", "text": "The quick walk takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-241-walk", "kind": "boundary", "family": "walk", "form": "walk", "text": "\"walk takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-242-play", "kind": "boundary", "family": "play", "form": "play", "text": "play takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-243-play", "kind": "boundary", "family": "play", "form": "play", "text": "The quick play takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-244-play", "kind": "boundary", "family": "play", "form": "play", "text": "\"play takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-245-happy", "kind": "boundary", "family": "happy", "form": "happy", "text": "happy takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-246-happy", "kind": "boundary", "family": "happy", "form": "happy", "text": "The quick happy takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-247-happy", "kind": "boundary", "family": "happy", "form": "happy", "text": "\"happy takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-248-kind", "kind": "boundary", "family": "kind", "form": "kind", "text": "kind takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-249-kind", "kind": "boundary", "family": "kind", "form": "kind", "text": "The quick kind takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-250-kind", "kind": "boundary", "family": "kind", "form": "kind", "text": "\"kind takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-251-help", "kind": "boundary", "family": "help", "form": "help", "text": "help takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-252-help", "kind": "boundary", "family": "help", "form": "help", "text": "The quick help takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-253-help", "kind": "boundary", "family": "help", "form": "help", "text": "\"help takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-254-use", "kind": "boundary", "family": "use", "form": "use", "text": "use takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-255-use", "kind": "boundary", "family": "use", "form": "use", "text": "The quick use takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-256-use", "kind": "boundary", "family": "use", "form": "use", "text": "\"use takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-257-act", "kind": "boundary", "family": "act", "form": "act", "text": "act takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-258-act", "kind": "boundary", "family": "act", "form": "act", "text": "The quick act takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-259-act", "kind": "boundary", "family": "act", "form": "act", "text": "\"act takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-260-form", "kind": "boundary", "family": "form", "form": "form", "text": "form takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-261-form", "kind": "boundary", "family": "form", "form": "form", "text": "The quick form takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-262-form", "kind": "boundary", "family": "form", "form": "form", "text": "\"form takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-263-move", "kind": "boundary", "family": "move", "form": "move", "text": "move takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-264-move", "kind": "boundary", "family": "move", "form": "move", "text": "The quick move takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-265-move", "kind": "boundary", "family": "move", "form": "move", "text": "\"move takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-266-compute", "kind": "boundary", "family": "compute", "form": "compute", "text": "compute takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-267-compute", "kind": "boundary", "family": "compute", "form": "compute", "text": "The quick compute takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-268-compute", "kind": "boundary", "family": "compute", "form": "compute", "text": "\"compute takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-269-train", "kind": "boundary", "family": "train", "form": "train", "text": "train takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-270-train", "kind": "boundary", "family": "train", "form": "train", "text": "The quick train takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-271-train", "kind": "boundary", "family": "train", "form": "train", "text": "\"train takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-272-lock", "kind": "boundary", "family": "lock", "form": "lock", "text": "lock takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-273-lock", "kind": "boundary", "family": "lock", "form": "lock", "text": "The quick lock takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-274-lock", "kind": "boundary", "family": "lock", "form": "lock", "text": "\"lock takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-275-go", "kind": "boundary", "family": "go", "form": "go", "text": "go takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-276-go", "kind": "boundary", "family": "go", "form": "go", "text": "The quick go takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-277-go", "kind": "boundary", "family": "go", "form": "go", "text": "\"go takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-278-write", "kind": "boundary", "family": "write", "form": "write", "text": "write takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-279-write", "kind": "boundary", "family": "write", "form": "write", "text": "The quick write takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-280-write", "kind": "boundary", "family": "write", "form": "write", "text": "\"write takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-boundary-281-read", "kind": "boundary", "family": "read", "form": "read", "text": "read takes the lead.", "notes": "word at line start"}
+{"id": "mp-v1-boundary-282-read", "kind": "boundary", "family": "read", "form": "read", "text": "The quick read takes the lead.", "notes": "word after a space mid-sentence"}
+{"id": "mp-v1-boundary-283-read", "kind": "boundary", "family": "read", "form": "read", "text": "\"read takes the lead.\"", "notes": "word after punctuation"}
+{"id": "mp-v1-case-284-quick", "kind": "case", "family": null, "form": "quick", "text": "quick", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-285-quick", "kind": "case", "family": null, "form": "quick", "text": "Quick", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-286-quick", "kind": "case", "family": null, "form": "quick", "text": "QUICK", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-287-bright", "kind": "case", "family": null, "form": "bright", "text": "bright", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-288-bright", "kind": "case", "family": null, "form": "bright", "text": "Bright", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-289-bright", "kind": "case", "family": null, "form": "bright", "text": "BRIGHT", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-290-small", "kind": "case", "family": null, "form": "small", "text": "small", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-291-small", "kind": "case", "family": null, "form": "small", "text": "Small", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-292-small", "kind": "case", "family": null, "form": "small", "text": "SMALL", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-293-large", "kind": "case", "family": null, "form": "large", "text": "large", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-294-large", "kind": "case", "family": null, "form": "large", "text": "Large", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-295-large", "kind": "case", "family": null, "form": "large", "text": "LARGE", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-296-quiet", "kind": "case", "family": null, "form": "quiet", "text": "quiet", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-297-quiet", "kind": "case", "family": null, "form": "quiet", "text": "Quiet", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-298-quiet", "kind": "case", "family": null, "form": "quiet", "text": "QUIET", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-299-strong", "kind": "case", "family": null, "form": "strong", "text": "strong", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-300-strong", "kind": "case", "family": null, "form": "strong", "text": "Strong", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-301-strong", "kind": "case", "family": null, "form": "strong", "text": "STRONG", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-302-simple", "kind": "case", "family": null, "form": "simple", "text": "simple", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-303-simple", "kind": "case", "family": null, "form": "simple", "text": "Simple", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-304-simple", "kind": "case", "family": null, "form": "simple", "text": "SIMPLE", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-305-common", "kind": "case", "family": null, "form": "common", "text": "common", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-306-common", "kind": "case", "family": null, "form": "common", "text": "Common", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-307-common", "kind": "case", "family": null, "form": "common", "text": "COMMON", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-308-modern", "kind": "case", "family": null, "form": "modern", "text": "modern", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-309-modern", "kind": "case", "family": null, "form": "modern", "text": "Modern", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-310-modern", "kind": "case", "family": null, "form": "modern", "text": "MODERN", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-311-gentle", "kind": "case", "family": null, "form": "gentle", "text": "gentle", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-312-gentle", "kind": "case", "family": null, "form": "gentle", "text": "Gentle", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-313-gentle", "kind": "case", "family": null, "form": "gentle", "text": "GENTLE", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-314-narrow", "kind": "case", "family": null, "form": "narrow", "text": "narrow", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-315-narrow", "kind": "case", "family": null, "form": "narrow", "text": "Narrow", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-316-narrow", "kind": "case", "family": null, "form": "narrow", "text": "NARROW", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-case-317-smooth", "kind": "case", "family": null, "form": "smooth", "text": "smooth", "notes": "lowercase case variant"}
+{"id": "mp-v1-case-318-smooth", "kind": "case", "family": null, "form": "smooth", "text": "Smooth", "notes": "Titlecase case variant"}
+{"id": "mp-v1-case-319-smooth", "kind": "case", "family": null, "form": "smooth", "text": "SMOOTH", "notes": "UPPERCASE case variant"}
+{"id": "mp-v1-long-320-internationalization", "kind": "long", "family": null, "form": "internationalization", "text": "internationalization", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-321-reconsideration", "kind": "long", "family": null, "form": "reconsideration", "text": "reconsideration", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-322-responsibilities", "kind": "long", "family": null, "form": "responsibilities", "text": "responsibilities", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-323-unpredictability", "kind": "long", "family": null, "form": "unpredictability", "text": "unpredictability", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-324-interchangeable", "kind": "long", "family": null, "form": "interchangeable", "text": "interchangeable", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-325-representative", "kind": "long", "family": null, "form": "representative", "text": "representative", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-326-understandable", "kind": "long", "family": null, "form": "understandable", "text": "understandable", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-327-extraordinarily", "kind": "long", "family": null, "form": "extraordinarily", "text": "extraordinarily", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-328-straightforward", "kind": "long", "family": null, "form": "straightforward", "text": "straightforward", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-329-characteristics", "kind": "long", "family": null, "form": "characteristics", "text": "characteristics", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-330-congratulations", "kind": "long", "family": null, "form": "congratulations", "text": "congratulations", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-331-disappointment", "kind": "long", "family": null, "form": "disappointment", "text": "disappointment", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-332-discrimination", "kind": "long", "family": null, "form": "discrimination", "text": "discrimination", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-333-correspondence", "kind": "long", "family": null, "form": "correspondence", "text": "correspondence", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-334-interpretation", "kind": "long", "family": null, "form": "interpretation", "text": "interpretation", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-335-considerations", "kind": "long", "family": null, "form": "considerations", "text": "considerations", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-336-unquestionably", "kind": "long", "family": null, "form": "unquestionably", "text": "unquestionably", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-337-proportionally", "kind": "long", "family": null, "form": "proportionally", "text": "proportionally", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-338-responsibility", "kind": "long", "family": null, "form": "responsibility", "text": "responsibility", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-339-multidimensional", "kind": "long", "family": null, "form": "multidimensional", "text": "multidimensional", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-340-misunderstanding", "kind": "long", "family": null, "form": "misunderstanding", "text": "misunderstanding", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-341-quantification", "kind": "long", "family": null, "form": "quantification", "text": "quantification", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-342-identification", "kind": "long", "family": null, "form": "identification", "text": "identification", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-343-experimentation", "kind": "long", "family": null, "form": "experimentation", "text": "experimentation", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-344-entrepreneurial", "kind": "long", "family": null, "form": "entrepreneurial", "text": "entrepreneurial", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-345-misinterpretation", "kind": "long", "family": null, "form": "misinterpretation", "text": "misinterpretation", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-346-reorganization", "kind": "long", "family": null, "form": "reorganization", "text": "reorganization", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-long-347-generalization", "kind": "long", "family": null, "form": "generalization", "text": "generalization", "notes": "single word of 14+ letters"}
+{"id": "mp-v1-hyphen-348-well-being", "kind": "hyphen", "family": null, "form": "well-being", "text": "well-being", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-349-self-aware", "kind": "hyphen", "family": null, "form": "self-aware", "text": "self-aware", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-350-long-term", "kind": "hyphen", "family": null, "form": "long-term", "text": "long-term", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-351-decision-making", "kind": "hyphen", "family": null, "form": "decision-making", "text": "decision-making", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-352-twenty-three", "kind": "hyphen", "family": null, "form": "twenty-three", "text": "twenty-three", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-353-cross-training", "kind": "hyphen", "family": null, "form": "cross-training", "text": "cross-training", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-354-state-of-the-art", "kind": "hyphen", "family": null, "form": "state-of-the-art", "text": "state-of-the-art", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-355-cost-effective", "kind": "hyphen", "family": null, "form": "cost-effective", "text": "cost-effective", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-356-mother-in-law", "kind": "hyphen", "family": null, "form": "mother-in-law", "text": "mother-in-law", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-357-built-in", "kind": "hyphen", "family": null, "form": "built-in", "text": "built-in", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-358-follow-up", "kind": "hyphen", "family": null, "form": "follow-up", "text": "follow-up", "notes": "hyphenated compound"}
+{"id": "mp-v1-hyphen-359-hand-off", "kind": "hyphen", "family": null, "form": "hand-off", "text": "hand-off", "notes": "hyphenated compound"}
+{"id": "mp-v1-contraction-360-wouldnt", "kind": "contraction", "family": null, "form": "wouldn't", "text": "wouldn't", "notes": "contraction"}
+{"id": "mp-v1-contraction-361-yallve", "kind": "contraction", "family": null, "form": "y'all've", "text": "y'all've", "notes": "contraction"}
+{"id": "mp-v1-contraction-362-im", "kind": "contraction", "family": null, "form": "I'm", "text": "I'm", "notes": "contraction"}
+{"id": "mp-v1-contraction-363-theyve", "kind": "contraction", "family": null, "form": "they've", "text": "they've", "notes": "contraction"}
+{"id": "mp-v1-contraction-364-oclock", "kind": "contraction", "family": null, "form": "o'clock", "text": "o'clock", "notes": "contraction"}
+{"id": "mp-v1-contraction-365-wont", "kind": "contraction", "family": null, "form": "won't", "text": "won't", "notes": "contraction"}
+{"id": "mp-v1-contraction-366-shouldntve", "kind": "contraction", "family": null, "form": "shouldn't've", "text": "shouldn't've", "notes": "contraction"}
+{"id": "mp-v1-contraction-367-cant", "kind": "contraction", "family": null, "form": "can't", "text": "can't", "notes": "contraction"}
+{"id": "mp-v1-contraction-368-its", "kind": "contraction", "family": null, "form": "it's", "text": "it's", "notes": "contraction"}
+{"id": "mp-v1-contraction-369-were", "kind": "contraction", "family": null, "form": "we're", "text": "we're", "notes": "contraction"}
+{"id": "mp-v1-contraction-370-youdve", "kind": "contraction", "family": null, "form": "you'd've", "text": "you'd've", "notes": "contraction"}
+{"id": "mp-v1-contraction-371-hell", "kind": "contraction", "family": null, "form": "he'll", "text": "he'll", "notes": "contraction"}
