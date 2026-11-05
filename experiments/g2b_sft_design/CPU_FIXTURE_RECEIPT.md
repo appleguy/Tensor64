@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q -s experiments/g2b_sft_design
 ```
 
-Result: 40 passed. The source-bound synthetic chat sampler consumed one
+Result: 41 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -33,6 +33,17 @@ pinned decay manifest. Another pause during decay produced identical final
 weights and replay state to an uninterrupted decay continuation. This exercises
 boundary mechanics and phase changes on synthetic data; it does not verify the
 production 5M/19,465 schedule.
+
+An independent accounting test in `55ee4df6` consumed 5,000,250 distinct
+synthetic chat label identities and 5,025,250 total chat labels with repeated
+records. These records have distinct IDs but identical synthetic content;
+this does not establish source deduplication or admission.
+The 5M threshold was reached inside a simulated update and produced a
+checkpoint decision at its boundary, with a 250-label overshoot. Restored
+ledger and decision state did not retrigger it. At logical step 19,465 the
+same helper requested a branch checkpoint and hold, and its QAT decision
+changed at zero-based step 19,465. This is an accounting test, not a trainer
+run at either production boundary or proof of data admission.
 
 The trainer fixture now reads its general windows through the compact mapped
 index, and checkpoints its exposure counts and draw order. The decay manifest
