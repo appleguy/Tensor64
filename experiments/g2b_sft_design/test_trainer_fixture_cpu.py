@@ -67,10 +67,12 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     milestone = torch.load(branch / "g2b_fixture_unique.pt", map_location="cpu", weights_only=False)
     held = torch.load(branch / "g2b_fixture_branch.pt", map_location="cpu", weights_only=False)
     assert milestone["step"] == 1 and milestone["sampler_state"]["ledger"]["unique_chat_labels"] >= 1
-    assert held["step"] == 2 and not held["qat_enabled"] and held["g2b_cpu_fixture_boundaries"]["branch_saved"]
+    assert held["step"] == 2 and not held["qat_enabled"] and held["qat_scale"] == "q15"
+    assert held["g2b_cpu_fixture_boundaries"]["branch_saved"]
     refused = subprocess.run([*base, "--save-dir", str(branch), *boundary_options], env=env,
                              capture_output=True, text=True, timeout=90)
     assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
     run(branch, (*boundary_options, "--g2b-cpu-fixture-resume-branch"))
     records = [json.loads(line) for line in (branch / "progress.jsonl").read_text().splitlines()]
     assert [r["qat"] for r in records] == [False, False, True, True]
+    assert torch.load(branch / "latest.pt", map_location="cpu", weights_only=False)["qat_scale"] == "q15"

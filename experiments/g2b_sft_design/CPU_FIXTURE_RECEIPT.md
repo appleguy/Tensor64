@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `3f36ed9b`. This is provisional
+Trainer and fixture implementation: Tensor64 `9e69f8b1`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -22,8 +22,15 @@ with losses 9.6974, 9.7546, 9.7293, 9.7073 and gradient norms 2.911, 3.638,
 the uninterrupted run in logged losses, replay state and final weights.
 Validation used the separate synthetic DEV manifest, never `val.npz`.
 
+With test-only thresholds of one unique label and a branch at completed step 2,
+the trainer saved the unique-label checkpoint at step 1, saved and held the
+branch at step 2, rejected an unacknowledged resume, and enabled Q15 on the next
+update. This exercises boundary mechanics on the same synthetic fixture; it
+does not verify the production 5M/19,465 schedule or the decay mixture. Both
+fixture phases in this test use the same stable sampler.
+
 The fixture is single-process, CPU-only and bounded to 100 updates. It does not
-implement production phase transition, the 5M checkpoint, branch hold/Q15,
+implement production phase transition, actual 5M/19,465 boundary verification,
 large-corpus replay, or admission and near-duplicate qualification. The
 production G2-B launch guard remains in place; the cloud trainer has no fixture
 path. Run the admitted-data canary after SCO-873 supplies admitted TRAIN and DEV.
