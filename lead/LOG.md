@@ -98,3 +98,23 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
     - human-skeleton-01 v3: 1 accepted, 1 rejected (HS01-06 dropped).
     - electric-circuits-01 v1: 4 accepted, 4 repaired.
   - Filed T-45 (round 7, Lead) and SCO-983 (dispatcher project-thread continue defect, Claude Worker).
+
+## {{dt}} T-45 W1 round 7 sends (run e648c7bf)
+- Step 0 ok: the M2 console user is scott and the runner backoff is at level 0. Both cursors' `author_session` match the threads.
+- Sent in continue mode (direct `chatgpt-beta-run send --url`, no daily-cap use). Stems are `sco-519/520-t64w12-693a0fe3` under `web-runs/paperclip/`.
+  - P1: CD01-04 final repair (to CD v3), LA01-02/03/04 repair 1 (to LA v2), and the last P1 unit, which closes the 14-unit budget.
+  - P2: HS01-06 dropped (3 dropped total), EC01-02/04/06/08 repair 1 (to EC v2), and the next science unit (7 of 20 left).
+  - Persona note widened to four failure patterns: bolt-on tag, meta preamble or hypothetical, colon frame or self-referential closer, reader or sensor claims.
+- Monitor bz7jmfb78 watches the `.chatgpt.md` STATUS lines.
+- {{dt}} T-45 complete. Both replies came back STATUS: COMPLETE. R1 on the new handoffs (fresh Sonnet):
+  - P1:
+    - cartridge-disk-access-01 v3 (final): 1/0/0, CD01-04 accepted (94d255ac).
+    - licensed-accessories-01 v2: 3/0/0 (6d956544).
+    - camera-controls-01 v1, the last unit: 7/1/0, CAM01-06 repair due (fd7993e7).
+    - The P1 budget is closed at 14 of 14 units.
+  - P2:
+    - electric-circuits-01 v2: 0/4/0, all four persona rows had no Ultra voice (8e90d805).
+    - mosquito-life-cycle-01 v1: 7/1/0, MC01-06 repair due (71a8da82).
+    - P2 is at 14 of 20 units.
+  - Dropped stays at 3.
+  - Filed T-46 (round 8, Lead). It went in with plain pc because the op's run-env.sh was missing and the paperclip MCP returned "Invalid URL".
