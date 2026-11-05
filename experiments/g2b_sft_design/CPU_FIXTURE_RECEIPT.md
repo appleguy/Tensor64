@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `4e273a01`. This is provisional
+Trainer and fixture implementation: Tensor64 `73dccb51`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 51 passed. The compact synthetic chat sampler consumed one
+Result: 52 passed. The compact synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -21,6 +21,13 @@ with finite losses and gradient norms. A pause after update 1 and continuation
 for three updates matched the uninterrupted run in logged losses, replay state
 and final weights.
 Validation used the separate synthetic DEV manifest, never `val.npz`.
+In `73dccb51`, the trainer fixture can read validation batches from a pinned
+synthetic DEV catalog. Its batches match the prior in-memory fixture, and it
+rejects changed catalog hashes or bindings, non-DEV requests and a changed
+catalog mode on checkpoint resume. The reader tokenizes one record at a time
+and rehashes the catalog for each validation stream; the fixture still
+materializes the manifests for its other checks. This is not yet a scalable
+admitted-data or production DEV implementation.
 The ledger independently checks speaker-aware masks on complete records;
 tests reject supervised user or system text, omitted assistant targets and
 an EOS that is not the final target.
