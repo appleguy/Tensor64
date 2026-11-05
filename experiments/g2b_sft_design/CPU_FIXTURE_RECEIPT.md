@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `b9c93b4f`. This is provisional
+Trainer and fixture implementation: Tensor64 `aadd0984`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q -s experiments/g2b_sft_design
 ```
 
-Result: 39 passed. The source-bound synthetic chat sampler consumed one
+Result: 40 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -21,6 +21,9 @@ with losses 9.6973, 9.7545, 9.7293, 9.7073 and gradient norms 2.923, 3.639,
 3.716, 3.681. A pause after update 1 and continuation for three updates matched
 the uninterrupted run in logged losses, replay state and final weights.
 Validation used the separate synthetic DEV manifest, never `val.npz`.
+The ledger independently checks speaker-aware masks on complete records;
+tests reject supervised user or system text, omitted assistant targets and
+an EOS that is not the final target.
 
 With test-only thresholds of one unique label and a branch at completed step 2,
 the trainer saved the unique-label checkpoint at step 1, saved and held the
