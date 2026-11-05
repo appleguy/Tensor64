@@ -44,6 +44,7 @@ class CompactGeneralWindows:
         self.view = None
         self.view_binding = binding
         self.view_digest = None
+        self.pending_extension = False
         self.rng = np.random.default_rng(seed)
 
     @staticmethod
@@ -74,7 +75,7 @@ class CompactGeneralWindows:
         responsible for verifying that their contents and sources also match.
         A new explicit view is required before appended windows may be drawn.
         """
-        if (not isinstance(spans, BinarySpanIndex) or self.view is None or
+        if (not isinstance(spans, BinarySpanIndex) or self.view is None or self.pending_extension or
                 not isinstance(binding, str) or len(binding) != 64 or
                 any(c not in "0123456789abcdef" for c in binding)):
             raise ValueError("extension requires an explicit view and SHA-256 binding")
@@ -91,6 +92,7 @@ class CompactGeneralWindows:
         self.spans, self.binding = spans, binding
         self.cumulative, self.index_digest = cumulative, digest
         self.exposures, self.active = new_counts, new_active
+        self.pending_extension = True
 
     def set_view(self, ordinals: np.ndarray, *, binding: str) -> None:
         """Switch to a sorted, immutable phase view without resetting counts.
@@ -112,6 +114,7 @@ class CompactGeneralWindows:
         eligible = self.view[self.exposures[self.view] < 4]
         self.active[:len(eligible)] = eligible
         self.remaining = len(eligible)
+        self.pending_extension = False
 
     def locate(self, ordinal: int) -> tuple[int, int, int]:
         """Return document ordinal and half-open target offsets in that document."""
@@ -124,6 +127,8 @@ class CompactGeneralWindows:
         return doc, start, stop
 
     def draw(self) -> tuple[int, int, int, int]:
+        if self.pending_extension:
+            raise RuntimeError("general extension requires a new phase view")
         if self.remaining == 0:
             raise RuntimeError("general windows exhausted at four exposures")
         slot = int(self.rng.integers(self.remaining))
@@ -155,6 +160,8 @@ class CompactGeneralWindows:
         return inputs, labels, left
 
     def state(self) -> dict:
+        if self.pending_extension:
+            raise ValueError("general extension requires a new phase view")
         return {"binding": self.binding, "seq_len": self.seq_len,
                 "index_digest": self.index_digest, "view_binding": self.view_binding,
                 "view_digest": self.view_digest,
@@ -163,6 +170,8 @@ class CompactGeneralWindows:
                 "rng": copy.deepcopy(self.rng.bit_generator.state)}
 
     def set_state(self, state: dict) -> None:
+        if self.pending_extension:
+            raise ValueError("general extension requires a new phase view")
         if (state.get("binding") != self.binding or state.get("seq_len") != self.seq_len
                 or state.get("index_digest") != self.index_digest
                 or state.get("view_binding") != self.view_binding

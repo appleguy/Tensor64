@@ -148,10 +148,8 @@ def test_append_after_phase_hold_preserves_counts_and_resume():
     pool.extend(extended, 82, binding="c" * 64)
     assert pool.exposures.tolist() == [4, 4, 0, 0]
     assert pool.remaining == 0
-    at_hold = make(extended, binding="c" * 64)
-    at_hold.set_view(np.array([0, 1], dtype=np.uint32), binding="b" * 64)
-    at_hold.set_state(pool.state())
-    assert at_hold.exposures.tolist() == [4, 4, 0, 0]
+    with pytest.raises(ValueError, match="requires a new phase view"):
+        pool.state()
     pool.set_view(np.array([1, 2, 3], dtype=np.uint32), binding="d" * 64)
     pool.draw()
     resumed = make(extended, binding="c" * 64)
@@ -160,6 +158,29 @@ def test_append_after_phase_hold_preserves_counts_and_resume():
     while pool.remaining:
         assert pool.draw() == resumed.draw()
     assert pool.exposures.tolist() == [4, 4, 4, 4]
+
+
+def test_extension_cannot_draw_or_resume_old_view_before_rebinding():
+    pool = make(spans([41]))
+    pool.set_view(np.array([0, 1], dtype=np.uint32), binding="b" * 64)
+    pool.draw()
+    previous = pool.state()
+    pool.extend(spans([41, 41]), 82, binding="c" * 64)
+    assert pool.remaining > 0
+    with pytest.raises(RuntimeError, match="requires a new phase view"):
+        pool.draw()
+    with pytest.raises(ValueError, match="requires a new phase view"):
+        pool.set_state(previous)
+    with pytest.raises(ValueError, match="requires an explicit view"):
+        pool.extend(spans([41, 41, 41]), 123, binding="d" * 64)
+    pool.set_view(np.array([0, 1, 2, 3], dtype=np.uint32), binding="d" * 64)
+    assert pool.exposures[:2].tolist() == previous["exposures"].tolist()
+    pool.draw()
+    resumed = make(spans([41, 41]), binding="c" * 64)
+    resumed.set_view(np.array([0, 1, 2, 3], dtype=np.uint32), binding="d" * 64)
+    resumed.set_state(pool.state())
+    while pool.remaining:
+        assert pool.draw() == resumed.draw()
 
 
 def test_indexed_ledger_retains_no_per_draw_intervals():
