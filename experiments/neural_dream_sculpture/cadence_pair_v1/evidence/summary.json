@@ -1,0 +1,182 @@
+[
+  {
+    "emulator_cpu_only_frame_ms": 16.65484314771242,
+    "emulator_texture_build_us_per_frame": 161.94459607843137,
+    "emulator_upload_record_us_per_frame": 39.64536470588236,
+    "host_one_minus_ssim": 0.036300634635294114,
+    "host_palette_energy": 0.00038447201568627456,
+    "host_rgb_mae": 0.012717477372549017,
+    "name": "legacy_2d",
+    "paired": {
+      "mean": -2.0947659003188888e-17,
+      "mean_rgb_mae": 0,
+      "p95": 1.4062824978585317e-17
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 85,
+    "upload_count_after_initial": 255
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.653775728104574,
+    "emulator_texture_build_us_per_frame": 161.66291241830066,
+    "emulator_upload_record_us_per_frame": 16.84881568627451,
+    "host_one_minus_ssim": 0.036300634635294114,
+    "host_palette_energy": 0.00038447201568627456,
+    "host_rgb_mae": 0.012717477372549017,
+    "name": "baseline_3",
+    "paired": {
+      "mean": -2.0947659003188888e-17,
+      "mean_rgb_mae": 0,
+      "p95": 1.4062824978585317e-17
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 85,
+    "upload_count_after_initial": 85
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.653775728104574,
+    "emulator_texture_build_us_per_frame": 161.66291241830066,
+    "emulator_upload_record_us_per_frame": 16.84881568627451,
+    "host_one_minus_ssim": 0.000026746074509803917,
+    "host_palette_energy": 0.00038447201568627456,
+    "host_rgb_mae": 3.2279607843137256e-7,
+    "name": "geometry_only",
+    "paired": {
+      "mean": 0.4743997900995428,
+      "mean_rgb_mae": 0.23720084175690975,
+      "p95": 0.6014491275557363
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 85,
+    "upload_count_after_initial": 85
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.65433842614379,
+    "emulator_texture_build_us_per_frame": 161.66383267973856,
+    "emulator_upload_record_us_per_frame": 16.85124183006536,
+    "host_one_minus_ssim": 0.03314590541568627,
+    "host_palette_energy": 0,
+    "host_rgb_mae": 0.010728163039215685,
+    "name": "palette_static",
+    "paired": {
+      "mean": 0.5718524383288159,
+      "mean_rgb_mae": 0.13592892183561872,
+      "p95": 1.0927340003459824
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 85,
+    "upload_count_after_initial": 85
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.652932015686275,
+    "emulator_texture_build_us_per_frame": 0.016899346405228756,
+    "emulator_upload_record_us_per_frame": 0.6339764705882354,
+    "host_one_minus_ssim": 0.005259891356862744,
+    "host_palette_energy": 0.0003908388666666668,
+    "host_rgb_mae": 0.0060215853176470565,
+    "name": "texture_disabled",
+    "paired": {
+      "mean": 0.40495633382724033,
+      "mean_rgb_mae": 0.13191691697103675,
+      "p95": 0.5455110511258452
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 0,
+    "upload_count_after_initial": 0
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.579148130718956,
+    "emulator_texture_build_us_per_frame": 131.9887477124183,
+    "emulator_upload_record_us_per_frame": 15.441150326797384,
+    "host_one_minus_ssim": 0.0006432032901960784,
+    "host_palette_energy": 0.0003917488941176467,
+    "host_rgb_mae": 0.0060355819254901905,
+    "name": "model_disabled",
+    "paired": {
+      "mean": 0.40045744494514596,
+      "mean_rgb_mae": 0.12374323016788423,
+      "p95": 0.5355397537951861
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 0,
+    "upload_count_after_initial": 85
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.653406870588235,
+    "emulator_texture_build_us_per_frame": 421.1537150326797,
+    "emulator_upload_record_us_per_frame": 44.743864052287584,
+    "host_one_minus_ssim": 0.036300634635294114,
+    "host_palette_energy": 0.00038447201568627456,
+    "host_rgb_mae": 0.012717477372549017,
+    "name": "cadence_1",
+    "paired": {
+      "mean": -2.0947659003188888e-17,
+      "mean_rgb_mae": 0,
+      "p95": 1.4062824978585317e-17
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 85,
+    "upload_count_after_initial": 255
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.651582075816993,
+    "emulator_texture_build_us_per_frame": 235.39911111111113,
+    "emulator_upload_record_us_per_frame": 22.714227450980392,
+    "host_one_minus_ssim": 0.03613626564313725,
+    "host_palette_energy": 0.0003830187725490197,
+    "host_rgb_mae": 0.012668824196078432,
+    "name": "cadence_2",
+    "paired": {
+      "mean": 0.0057209156264798715,
+      "mean_rgb_mae": 0.0024254714399376304,
+      "p95": 0.04500909688741972
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 84,
+    "upload_count_after_initial": 127
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.651523932026144,
+    "emulator_texture_build_us_per_frame": 128.6832522875817,
+    "emulator_upload_record_us_per_frame": 11.730321568627451,
+    "host_one_minus_ssim": 0.038094613615686265,
+    "host_palette_energy": 0.0003809186509803922,
+    "host_rgb_mae": 0.01289741348627451,
+    "name": "cadence_4",
+    "paired": {
+      "mean": 0.016552229139131302,
+      "mean_rgb_mae": 0.0070811306548763265,
+      "p95": 0.0562607059389108
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 63,
+    "upload_count_after_initial": 63
+  },
+  {
+    "emulator_cpu_only_frame_ms": 16.65216903529412,
+    "emulator_texture_build_us_per_frame": 63.87409150326797,
+    "emulator_upload_record_us_per_frame": 6.145756862745098,
+    "host_one_minus_ssim": 0.04058787394901963,
+    "host_palette_energy": 0.0003793870941176471,
+    "host_rgb_mae": 0.013074060054901963,
+    "name": "cadence_8",
+    "paired": {
+      "mean": 0.04781024996498915,
+      "mean_rgb_mae": 0.015939015175787087,
+      "p95": 0.13979604843524182
+    },
+    "rdp_upload_execution_us": null,
+    "rendered_ares_frame_ms": null,
+    "texture_changes": 31,
+    "upload_count_after_initial": 31
+  }
+]

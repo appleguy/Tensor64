@@ -1,0 +1,13 @@
+{
+  "ares_frames_per_variant": 256,
+  "cadence4_ares_replay_cp0_identical": true,
+  "cadence4_host_replay_pixels_identical": true,
+  "cadence4_rom_rebuild_identical": true,
+  "frozen_controls_verified": true,
+  "host_frames_per_variant": 256,
+  "legacy_baseline3_and_cadence1_host_pixels_identical": true,
+  "palette_static_zero_energy": true,
+  "rendered_ares_qualification": "NOT AVAILABLE: CPU-only RDP triangle handlers are empty",
+  "roms_hashed": 10,
+  "upload_schedules_verified": true
+}

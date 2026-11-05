@@ -1,0 +1,437 @@
+{
+  "console_access_performed": false,
+  "controls": [
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 1,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "legacy_2d",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/legacy_2d/legacy_2d.z64",
+      "sha256": "e4ce8481506d8af04340a4747105e0fdb4a5b1c4d31dce8866bb9c5253bf5d00"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 3,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "baseline_3",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/baseline_3/baseline_3.z64",
+      "sha256": "29e31afbac5be721fc47d6a7406cdd8e4f3be46381646ecaf661a195c3eb2bc9"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 1,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 3,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "geometry_only",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/geometry_only/geometry_only.z64",
+      "sha256": "2e1a42602a675343f90099159251c8c5dd2a1274f1720032755a291b1c721416"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 0,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 3,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "palette_static",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/palette_static/palette_static.z64",
+      "sha256": "9e8a0d5e5826100d1996b3d79c28127e952e18d3014f34df249777fb2b6a4fb6"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 1,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 3,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "texture_disabled",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/texture_disabled/texture_disabled.z64",
+      "sha256": "b318ba166572c9ce2ae5c40bf813d80a5aaeb396146df5523d43946ea95bb2ff"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 0,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 3,
+        "DREAM_UPLOAD_PERIOD": 3,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "model_disabled",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/model_disabled/model_disabled.z64",
+      "sha256": "761f7d0f0f69857d7f56ab221f8cb5e49eaefda1bdc933f802e8e66d9dbc24bb"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 1,
+        "DREAM_UPLOAD_PERIOD": 1,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "cadence_1",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/cadence_1/cadence_1.z64",
+      "sha256": "acf31332e5d9ccd127258bd9bad432053d12b9ced9fa18161aca5caca87c3b7a"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 2,
+        "DREAM_UPLOAD_PERIOD": 2,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "cadence_2",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/cadence_2/cadence_2.z64",
+      "sha256": "8dd7d3f8e445b085c67b0c8d19bf2c708b5bbb3f786b46dea846c2ead4bdeb51"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 4,
+        "DREAM_UPLOAD_PERIOD": 4,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "cadence_4",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/cadence_4/cadence_4.z64",
+      "sha256": "6e5eba7e9faa1c659d5e71d4c4b79d4a47e7477598159698e596acb244bfef81"
+    },
+    {
+      "flags": {
+        "DREAM_ANCHOR_Q8": 0,
+        "DREAM_ART": 1,
+        "DREAM_BG_FAST": 0,
+        "DREAM_BG_TEX": 1,
+        "DREAM_CAPTURE_PIXELS": 0,
+        "DREAM_CI4": 0,
+        "DREAM_FAMILY": 0,
+        "DREAM_FIXED": 1,
+        "DREAM_GEOMETRY_ONLY": 0,
+        "DREAM_MESH_U": 24,
+        "DREAM_MESH_V": 12,
+        "DREAM_NCA_ENABLE": 1,
+        "DREAM_NCA_PERIOD": 3,
+        "DREAM_PALETTE_CYCLE": 1,
+        "DREAM_PALETTE_STYLE": 0,
+        "DREAM_SCENE": 1,
+        "DREAM_STAGED_FENCE": 0,
+        "DREAM_SYNC_FENCE": 0,
+        "DREAM_TEXTURE_DISABLED": 0,
+        "DREAM_TEX_PERIOD": 8,
+        "DREAM_UPLOAD_PERIOD": 8,
+        "DREAM_UPSCALE": 0
+      },
+      "id": "cadence_8",
+      "new_physical_fps": null,
+      "rom": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol/cadence_8/cadence_8.z64",
+      "sha256": "32d08d25af191a1ffa79302e841bfd6d93d70590ad2799c986234c405392b463"
+    }
+  ],
+  "evidence_directory": "/Volumes/NVM/Tensor64-Private/working/t32-cadence-v1-sol",
+  "frame_window": {
+    "after_window": "ROM holds with interrupts enabled; no sustained-rate claim",
+    "first": 0,
+    "last": 255,
+    "measurement": "compare matched marker interval 120 to 240; preserve raw capture",
+    "usb_profile_markers": [
+      120,
+      240
+    ]
+  },
+  "future_session_requirements": [
+    "Separate authorized physical session with fresh shared SC64 admission",
+    "Read back and verify each exact ROM SHA before capture",
+    "Use identical alternating pair timeline; keep failed runs",
+    "Preserve raw USB capture privately and distinguish USB marker FPS from VI/HDMI",
+    "No physical FPS assigned to these new ROMs"
+  ],
+  "pairs": [
+    {
+      "a": "baseline_3",
+      "b": "legacy_2d",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "geometry_only",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "palette_static",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "texture_disabled",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "model_disabled",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "cadence_1",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "cadence_2",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "cadence_4",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    },
+    {
+      "a": "baseline_3",
+      "b": "cadence_8",
+      "order": [
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "same_frame_timeline": true,
+      "same_seed_phase": 0.23
+    }
+  ],
+  "run_permitted_by_this_issue": false,
+  "schema": "dream-cadence-physical/v1",
+  "source": "../main.c via run.go anchor-checked transformation",
+  "status": "PLANNED_ONLY"
+}
