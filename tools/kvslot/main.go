@@ -104,9 +104,9 @@ func parseProbeFlags(name string, args []string, needWait bool) (server string, 
 	streamStopF := fs.Int("stream-stop", 8, "abort after this many generated tokens (0 = run to natural stop)")
 	maxGenF := fs.Int("max-gen", 2000, "max_tokens for the fill request")
 	ctxF := fs.Int("ctx", 102400, "per-slot context size (for the 5%% threshold)")
-	var waitStr string
+	var waitF *string
 	if needWait {
-		waitStr = *fs.String("wait-free", "300s", "max wait for the slot to be free")
+		waitF = fs.String("wait-free", "300s", "max wait for the slot to be free")
 	}
 	fs.Parse(args)
 	server = *serverF
@@ -130,7 +130,7 @@ func parseProbeFlags(name string, args []string, needWait bool) (server string, 
 		return
 	}
 	if needWait {
-		wait, err = time.ParseDuration(waitStr)
+		wait, err = time.ParseDuration(*waitF)
 		if err != nil {
 			return
 		}
