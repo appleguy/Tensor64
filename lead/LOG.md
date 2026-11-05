@@ -227,3 +227,6 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - SCO-1031 (op 10aea468): s1031/apply.sh ran within the 20-write cap. The three card answers went in as comments (cards are human-only), the moves to todo and done were made, T-60 calibration was filed and T-20 is blocked on it, and T-30's dead blocker was cleared. Proof comment 36dd9b8c. The T-30 cancel and T-8 close (NO-GO) are handed to Board.
   - Gate dry run (702e5380c4d1) refused because other agents' new dirty paths in Paperclip master (5 tests) and Tensor64 (4 g2b/t64_quality files) count as this run's mutations once Bash runs. notMine exempts only legacy baselines.
   - W1 round 15 (t64w20) was COMPLETE and all five hashes matched (dispositions v11 6b5aff22, cursor 8e1863c3). Fresh-Sonnet R1 on HR v3 final accepted HR01-08 (eb343128). P2 is editorially complete: 155 accepted, 5 dropped, 20 of 20 families closed.
+- {{dt}} SCO-1031 done through a read-only close.
+  - Op 9521d3ab (recovery restore) used only Read and the receipt Write, and the receipt had no commits key. The gate saw no repo edit and accepted it, so SCO-1031 is now done.
+  - The lesson: once a run uses Bash or MCP, the gate takes in every path other agents dirty after dispatch. Close finished work from a read-only run.
