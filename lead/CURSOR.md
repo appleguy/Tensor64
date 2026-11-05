@@ -18,6 +18,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - T-7 (Vision T6) decomposed: T-25 factory build → T-26 50K graded shards → T-27 G2-B factory arm (Training, closes T-7).
 - T-8 (Vision T7) decomposed: T-28 census go/no-go → T-29 Ares overlay ROM → T-30 SC64 proof (Runtime). On no-go, cancel T-29/T-30 and close T-8.
 - T-9 (Vision T8) decomposed: T-31 Life v17/v16, T-32 Dream cadence, T-33 Composer S0 preflight (low priority, host/Ares only). Closes when all three land and the Lead reviews them.
+- T-10 (Vision T9) decomposed: T-34 G1(b) panel + scripts (high) → T-35 demo ROM shell; T-36 video + explainer. SCO-292 runs the package physically. Use T-34 scorer for G1(b).
 - `next-writes` queue is empty.
 
 ## Live resource ownership

@@ -59,3 +59,6 @@ Native mechanisms: libdragon dlopen DSOs + rspq overlays (no custom loader). New
 
 ## 2026-11-05T15:08Z T-9 (Vision T8) decomposed (run bd07fb2c)
 Three low-priority luna codex-burst slices, in real slack, host/Ares only: T-31 Life v17 vs v16 (v16 SHA byte-identical guard, videos, owner-choice manifest), T-32 Dream cadence matched controls (curve plus recommended cadence), T-33 Composer S0 Ares audio preflight plus physical capture protocol. T-9 closes after all three land and the Lead reviews them.
+
+## 2026-11-05T15:11Z T-10 (Vision T9) decomposed (run 9cf1b5c9)
+The card names no burst issues; SCO-292 stays the physical demo. New slices: T-34 G1(b) frozen panel + scorer + leakage denylist + booth menu and persona scripts (luna, high, on the Nov 30 path); T-35 demo ROM shell with attract loop, menu and live generation, byte-identical gen path (terra, medium, blocked by T-34); T-36 measured-timing video pipeline + receipt-bound explainer (luna, medium). Heads-up comments on T-26 (denylist) and SCO-292. Closes when all three land, their dry runs pass and the Lead reviews them.
