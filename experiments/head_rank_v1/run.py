@@ -63,6 +63,11 @@ def revision() -> str:
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
+def contains(sorted_values, value):
+    pos = int(np.searchsorted(sorted_values, value))
+    return pos < len(sorted_values) and bool(sorted_values[pos] == value)
+
+
 def prepare(output: Path) -> None:
     from tokenizers import Tokenizer
     started = time.monotonic()
@@ -112,8 +117,8 @@ def prepare(output: Path) -> None:
         flag = int(meta['holdout_flag'][ordinal])
         cluster = meta['near_dup_cluster_id'][ordinal]
         if (not 33 <= length <= 513 or flag & 6 or ordinal in locked_ordinals
-                or sha in locked_hashes or sha in seen or np.isin(hashes[ordinal], train_hashes)
-                or (cluster > 0 and np.isin(cluster, train_clusters))):
+                or sha in locked_hashes or sha in seen or contains(train_hashes, hashes[ordinal])
+                or (cluster > 0 and contains(train_clusters, cluster))):
             continue
         start = int(starts[ordinal])
         ids = list(map(int, tokens[start:start + length - 1]))

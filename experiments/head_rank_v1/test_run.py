@@ -4,10 +4,16 @@ import numpy as np
 import torch
 
 from cost import packed
-from run import bootstrap, truncate, windows
+from run import bootstrap, contains, truncate, windows
 
 
 class NumericalChecks(unittest.TestCase):
+    def test_sorted_membership_including_binary_hashes(self):
+        values = np.array([b'a', b'c'], dtype='V1')
+        self.assertTrue(contains(values, np.void(b'c')))
+        self.assertFalse(contains(values, np.void(b'b')))
+        self.assertFalse(contains(np.array([], dtype='V1'), np.void(b'b')))
+
     def test_windows_cover_every_target_and_reset(self):
         ids = list(range(2, 602))
         chunks = list(windows(ids))
