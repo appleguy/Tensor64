@@ -449,14 +449,15 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, mo
     return out
 
 
-def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int,
-                   engram_rows12: bool = False, vocab: int = 8192, ctx: int = 128) -> Path:
+def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0, moe_expert: int = 672,
+                   moe_router_gemv: bool = False, engram_rows12: bool = False, vocab: int = 8192, ctx: int = 128) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_engram_replay_f{f}_g{groups}r{loops}{'_rows12' if engram_rows12 else ''}"
-    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}"]
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+           f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
     if engram_rows12:
         cmd.append("-DX5V6_ENGRAM_ROWS12=1")
     if vocab != 8192:
@@ -667,7 +668,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         raise ValueError("--ffn-data-pad is not supported with --wcheck")
     if ffn_state_gap_after_gate_bytes and moe_e:
         raise ValueError("--ffn-state-gap-after-gate is supported for dense FFN builds only")
-    if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
+    if moe_e and engram == "real" and moe_e != 10:
+        raise ValueError("real Engram combines only with A2 MoE 10; legacy 8/14 MoE stays stand-in Engram")
     real = engram == "real"
     if overlap and (moe_e or f != 1344):
         raise ValueError("--overlap v1 needs dense F1344")
@@ -730,7 +732,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         if host_run.returncode:
             raise RuntimeError(f"host overlap is not bit-exact ({host_run.returncode}):\n"
                                + host_run.stdout + host_run.stderr)
-    replay_exe = compile_replay(source, work, f, groups, loops, engram_rows12=engram_rows12, vocab=vocab, ctx=ctx) if real else None
+    replay_exe = compile_replay(source, work, f, groups, loops, moe_e=moe_e, moe_expert=moe_expert, moe_router_gemv=moe_router_gemv,
+                                engram_rows12=engram_rows12, vocab=vocab, ctx=ctx) if real else None
     for name, data in assets.items():
         hashes[f"asset:{name}"] = w7.sha256(data)
     hashes["source_prompts.json"] = w7.sha256(prompts_src.read_bytes())
@@ -992,9 +995,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         # tiling. The overlap ROM alone consumes the chunk-repacked weights.
         (oracle_dir / "weights_full.bin").write_bytes(inputs["x5_full_control"] if overlap else inputs["x5_full"])
         (oracle_dir / "prompts.bin").write_bytes(inputs["prompts"])
-        manifest["replay"] = {"exe": str(replay_exe.relative_to(out)) if replay_exe.is_relative_to(out) else str(replay_exe),
-                              "weights": "oracle/weights_full.bin", "prompts": "oracle/prompts.bin",
-                              "fused": "engram_kv_fused.bin", "norms": "engram_norms.bin"}
+        replay_sec = {"exe": str(replay_exe.relative_to(out)) if replay_exe.is_relative_to(out) else str(replay_exe),
+                      "weights": "oracle/weights_full.bin", "prompts": "oracle/prompts.bin",
+                      "fused": "engram_kv_fused.bin", "norms": "engram_norms.bin"}
+        if moe_e:
+            replay_sec["moe_experts"] = "oracle/moe_experts.bin"
+        manifest["replay"] = replay_sec
         w7.json_write(out / "manifest.json", manifest)
     else:
         (out / "engram_proj.bin").write_bytes(assets["engram_proj.bin"])

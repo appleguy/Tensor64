@@ -1,11 +1,17 @@
 /* Host replay of the SOL11 real-Engram X5 v6 hold run (X5V6_ENGRAM_REAL=1).
- * usage: host_engram_replay weights.bin prompts.bin engram_kv_fused.bin engram_norms.bin rows.bin
+ * usage: host_engram_replay weights.bin prompts.bin engram_kv_fused.bin engram_norms.bin rows.bin [moe_experts.bin]
  *   rows.bin = 4 timed tokens x 8 rows x 34 bytes (the X5_ENGRAM_ROWS payloads, table order), raw card bytes.
  * Prefill 0..123 is exactly host_oracle.c (no update). For positions 124..127 the update is injected where the ROM applies it:
  * the prepare_layer hook of layer-pass index 1 (e_step calls it when the model is streamed), through the SAME shared header
  * (x5v6_engram_real.h) and the CPU kernels. Per timed token prints:
  *   id logits_crc x_before_crc k_q6_crc v_q6_crc x_after_crc scales_rewritten                                          */
 #include "e2e_core.h"
+#ifndef X5V6_MOE_E
+#define X5V6_MOE_E 0
+#endif
+#ifndef X5V6_A2
+#define X5V6_A2 0
+#endif
 #ifndef X5V6_G
 #define X5V6_G 3
 #endif
@@ -58,8 +64,58 @@ static bool replay_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     return true;
 }
 
+#if X5V6_MOE_E
+static uint8_t *moe_bank;
+static size_t moe_bytes, moe_record;
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+static uint8_t host_routes[E_CTX][2 * X5V6_G];
+static int32_t host_margins[E_CTX][2 * X5V6_G];
+static void host_routes_ready(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n) {
+    (void)ctx;
+    if (next_pos >= E_CTX || n != 2 * X5V6_G) return;
+    for (unsigned layer=0; layer<n; ++layer) {
+        host_routes[next_pos][layer]=routes[layer];
+        host_margins[next_pos][layer]=x5v6_router_margin_units[layer];
+    }
+}
+#endif
+static size_t align64(size_t n) { return (n + 63u) & ~(size_t)63u; }
+static bool select_expert(void *unused, e_model *m, void *vs, unsigned layer) {
+    e_state *s = vs;
+    (void)unused;
+    unsigned e = s->moe_current[layer];
+    if (!moe_bank || e >= X5V6_MOE_E || layer >= m->n_layers) return false;
+    const uint8_t *p = moe_bank + 16 + ((size_t)layer * X5V6_MOE_E + e) * moe_record;
+    size_t o = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+        e_mat *w = &m->moe_w[layer][i];
+        w->rows = rows; w->cols = cols;
+        o = align64(o);
+        w->codes = p + o; o += (size_t)rows * cols / 2;
+        o = align64(o);
+        w->scales = p + o; o += (rows / 8) * ((cols + 63) / 64) * 2;
+    }
+    return align64(o) == moe_record;
+}
+static bool load_experts(const char *path, unsigned layers) {
+    moe_bank = read_file(path, &moe_bytes);
+    if (!moe_bank || moe_bytes < 16 || memcmp(moe_bank, "T64MOEH1", 8) ||
+        rd32be(moe_bank + 8) != layers || rd32be(moe_bank + 12) != X5V6_MOE_E)
+        return false;
+    size_t off = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        unsigned rows = i < 2 ? X5V6_MOE_EXPERT : E_D, cols = i < 2 ? E_D : X5V6_MOE_EXPERT;
+        off = align64(off) + (size_t)rows * cols / 2;
+        off = align64(off) + (rows / 8) * ((cols + 63) / 64) * 2;
+    }
+    moe_record = align64(off);
+    return moe_bytes == 16 + layers * X5V6_MOE_E * moe_record;
+}
+#endif
+
 int main(int argc, char **argv) {
-    if (argc != 6) return 2;
+    if (argc != 6 + (X5V6_MOE_E != 0)) return 2;
     size_t wn = 0, pn = 0, fn = 0, nn = 0, rn = 0;
     uint8_t *weights = read_file(argv[1], &wn), *prompts = read_file(argv[2], &pn), *fused = read_file(argv[3], &fn),
             *norms = read_file(argv[4], &nn), *rows = read_file(argv[5], &rn);
@@ -70,8 +126,20 @@ int main(int argc, char **argv) {
     g_fused = fused; g_rows = rows;
     static e_model m; static e_state s;
     if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;
+#if X5V6_MOE_E
+    if (!load_experts(argv[6], m.n_layers)) return 8;
+#endif
     m.is_streamed = true;                      /* only so e_step calls prepare_layer; no other effect on the host path */
     e_backend be = e_cpu_backend; be.prepare_layer = replay_prepare_layer;
+#if X5V6_MOE_E
+    be.moe_select = select_expert;
+#if X5V6_A2 && X5V6_MOE_ROUTER_GEMV
+    be.moe_routes_ready = host_routes_ready;
+#endif
+#endif
+#if X5V6_MOE_ROUTER_GEMV
+    x5v6_router_init();
+#endif
     e_state_reset(&s); g_state = &s;
     const uint8_t *ids = prompts + 20; int token = 0;
     for (unsigned i = 0; i < 124; ++i) {
@@ -88,5 +156,9 @@ int main(int argc, char **argv) {
                g_crc[2], g_crc[3], g_rewritten);
     }
     if (s.pos != 128) return 7;
-    free(weights); free(prompts); free(fused); free(norms); free(rows); return 0;
+    free(weights); free(prompts); free(fused); free(norms); free(rows);
+#if X5V6_MOE_E
+    free(moe_bank);
+#endif
+    return 0;
 }

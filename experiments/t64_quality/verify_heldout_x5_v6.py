@@ -135,8 +135,11 @@ def run_replay(build: Path, manifest: dict, rows: list[bytes]) -> list[dict]:
     exe = Path(rp["exe"]) if Path(rp["exe"]).is_absolute() else build / rp["exe"]
     with tempfile.TemporaryDirectory() as td:
         rows_path = Path(td) / "rows.bin"; rows_path.write_bytes(b"".join(rows))
-        cp = subprocess.run([str(exe), str(build / rp["weights"]), str(build / rp["prompts"]), str(build / rp["fused"]),
-                             str(build / rp["norms"]), str(rows_path)], capture_output=True, text=True)
+        argv = [str(exe), str(build / rp["weights"]), str(build / rp["prompts"]), str(build / rp["fused"]),
+                str(build / rp["norms"]), str(rows_path)]
+        if "moe_experts" in rp:
+            argv.append(str(build / rp["moe_experts"]))
+        cp = subprocess.run(argv, capture_output=True, text=True)
     if cp.returncode:
         raise RuntimeError(f"host replay exited {cp.returncode}")
     out = []
