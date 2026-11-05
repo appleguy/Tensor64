@@ -1,0 +1,30 @@
+{
+  "schema": "rsp-equiv-suite/v1",
+  "pass": true,
+  "seed": 1996,
+  "random_tiles_per_target": 10000,
+  "adversarial_tiles_per_target": 59,
+  "targets": 3,
+  "runs_per_target": 2,
+  "engine_state_compared": [
+    "DMEM",
+    "GPR",
+    "vector",
+    "ACC48",
+    "VCO",
+    "VCC",
+    "VCE"
+  ],
+  "references": [
+    "gemv_i4.c",
+    "student_v1_oracle.c"
+  ],
+  "mutation_seed": 2205,
+  "mutation_count": 240,
+  "mutation_rejections": 240,
+  "wall_seconds": 310.995,
+  "evidence_class": "HOST + EMULATOR; no SC64, GPU, WRX80, or physical timing",
+  "focused_tests": 18,
+  "focused_tests_pass": true,
+  "mutation_deterministic_replay": true
+}

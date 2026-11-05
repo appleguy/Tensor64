@@ -1,0 +1,5291 @@
+{
+  "schema": "rsp-equiv-mutations/v1",
+  "seed": 2205,
+  "generated": 240,
+  "valid_rejections": 240,
+  "misses_or_invalid_variants": 0,
+  "pass": true,
+  "categories": {
+    "dropped_clamp": 5,
+    "acc_slice": 20,
+    "dmem_offset": 75,
+    "element_selector": 75,
+    "dependent_reorder": 20,
+    "flag_clobber": 45
+  },
+  "mutations": [
+    {
+      "id": "M001",
+      "category": "dropped_clamp",
+      "site": 212,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "ACC/flag live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        }
+      },
+      "candidate_sha256": "e631a9d679947ba48885e77d993ec2504dc65efa0d68dd93db1db9e859e5b732"
+    },
+    {
+      "id": "M002",
+      "category": "acc_slice",
+      "site": 90,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3105,
+        "expected": 0,
+        "actual": 127
+      },
+      "candidate_sha256": "82ea8d18d02fd25d9ea9b0b73f864c113b08da93cbed7a21b1a5bb12bdb5aee3"
+    },
+    {
+      "id": "M003",
+      "category": "dmem_offset",
+      "site": 137,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 213
+      },
+      "candidate_sha256": "ce8986dec665f7414b53daa73dd5c8c98f905f2bc96c4602bf599f9e991467b4"
+    },
+    {
+      "id": "M004",
+      "category": "element_selector",
+      "site": 171,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 234
+      },
+      "candidate_sha256": "d1669992d2703d8940257ce659bf595ac699b6d00956b660c47c9d33ba273d59"
+    },
+    {
+      "id": "M005",
+      "category": "dependent_reorder",
+      "site": 88,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 88,
+            "to": 89,
+            "resources": [
+              "WAR:v15:0",
+              "WAR:v15:1",
+              "WAR:v15:10",
+              "WAR:v15:11",
+              "WAR:v15:12",
+              "WAR:v15:13",
+              "WAR:v15:14",
+              "WAR:v15:15",
+              "WAR:v15:2",
+              "WAR:v15:3",
+              "WAR:v15:4",
+              "WAR:v15:5",
+              "WAR:v15:6",
+              "WAR:v15:7",
+              "WAR:v15:8",
+              "WAR:v15:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "87ad05059b4a0072f0814a8ae4f428108d7733c5640d81e4b8b5106349a42bb0"
+    },
+    {
+      "id": "M006",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "98bb6dfd816468195ae709ee46a1a13aa0034e9a5320eb434e33b3b63f9162c9"
+    },
+    {
+      "id": "M007",
+      "category": "dropped_clamp",
+      "site": 93,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "15f4b39e13b869f5b368b3f527d04d6b218d12672597e116f2f885f3325c1486"
+    },
+    {
+      "id": "M008",
+      "category": "acc_slice",
+      "site": 187,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 72
+      },
+      "candidate_sha256": "ee51c099f99c1d3d395ec0512b2618562078dc65ce3fb24fed3b9e4d748950ef"
+    },
+    {
+      "id": "M009",
+      "category": "dmem_offset",
+      "site": 185,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v15:0",
+        "expected": 206,
+        "actual": 4
+      },
+      "candidate_sha256": "d2b7b23c5ae1697924f880ea8bebee7d66d5e42b1420cb27f5cad6e69aa85121"
+    },
+    {
+      "id": "M010",
+      "category": "element_selector",
+      "site": 130,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 32
+      },
+      "candidate_sha256": "431478cd4fcd45abc7df2bcaac9f0a355e0526d857fda1568f7e75ff6d9759e1"
+    },
+    {
+      "id": "M011",
+      "category": "dependent_reorder",
+      "site": 42,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 42,
+            "to": 43,
+            "resources": [
+              "WAR:v15:0",
+              "WAR:v15:1",
+              "WAR:v15:10",
+              "WAR:v15:11",
+              "WAR:v15:12",
+              "WAR:v15:13",
+              "WAR:v15:14",
+              "WAR:v15:15",
+              "WAR:v15:2",
+              "WAR:v15:3",
+              "WAR:v15:4",
+              "WAR:v15:5",
+              "WAR:v15:6",
+              "WAR:v15:7",
+              "WAR:v15:8",
+              "WAR:v15:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "3fc16155e9358c1cda985224a855993c16bfcbd09ee59bd7d618c00486815242"
+    },
+    {
+      "id": "M012",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "c70bc219fa81d3e0d3d1431baa09a3eac73c1cf2f7afe69661c855f6776c0935"
+    },
+    {
+      "id": "M013",
+      "category": "dropped_clamp",
+      "site": 189,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "862b6e0bbf6c3945d25a26ffb69ddf88ebb14e40d2900854c3651d5379604690"
+    },
+    {
+      "id": "M014",
+      "category": "acc_slice",
+      "site": 91,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 72
+      },
+      "candidate_sha256": "3ba8b41ad20eb8475d2747f2b64095e7d12ef759a8089af717b58317397c2b16"
+    },
+    {
+      "id": "M015",
+      "category": "dmem_offset",
+      "site": 180,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v11:0",
+        "expected": 202,
+        "actual": 245
+      },
+      "candidate_sha256": "3fd1f61c42845fcf2d754c17429ef648b81e34f719a1e7b3ed9b8a7bb3febff0"
+    },
+    {
+      "id": "M016",
+      "category": "element_selector",
+      "site": 183,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 111
+      },
+      "candidate_sha256": "41208f144dcebc9030b635cde4c51d74dbd7a7ea1afaca100903b742f4727276"
+    },
+    {
+      "id": "M017",
+      "category": "dependent_reorder",
+      "site": 136,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 136,
+            "to": 137,
+            "resources": [
+              "WAR:v15:0",
+              "WAR:v15:1",
+              "WAR:v15:10",
+              "WAR:v15:11",
+              "WAR:v15:12",
+              "WAR:v15:13",
+              "WAR:v15:14",
+              "WAR:v15:15",
+              "WAR:v15:2",
+              "WAR:v15:3",
+              "WAR:v15:4",
+              "WAR:v15:5",
+              "WAR:v15:6",
+              "WAR:v15:7",
+              "WAR:v15:8",
+              "WAR:v15:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "94d9780152dc4f4b9d5193f7dad60ba02bf2ddd597c4f81d341349c9e42b7221"
+    },
+    {
+      "id": "M018",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "3a6cc02aded1d7df1f67b55f880c7e753e36a21ea87f4388aef853498e2cd802"
+    },
+    {
+      "id": "M019",
+      "category": "dropped_clamp",
+      "site": 141,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "ca35a9cec20b176b634522c195ede150087efb2e2744d6368225fc230c2196d1"
+    },
+    {
+      "id": "M020",
+      "category": "acc_slice",
+      "site": 186,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3105,
+        "expected": 0,
+        "actual": 127
+      },
+      "candidate_sha256": "aadf061be70ca319764890581589f371560281d874b237e8477921452d00607e"
+    },
+    {
+      "id": "M021",
+      "category": "dmem_offset",
+      "site": 137,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 94
+      },
+      "candidate_sha256": "43faffc96ff2d0a35f07a4c405ad34481b02bcee1e1c65d23cf253adec80b5a6"
+    },
+    {
+      "id": "M022",
+      "category": "element_selector",
+      "site": 77,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 67
+      },
+      "candidate_sha256": "78414bd8f75cb6c0e92f6c42a9f2d407d72bb272981889a1ba6cd581e7676225"
+    },
+    {
+      "id": "M023",
+      "category": "dependent_reorder",
+      "site": 126,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 126,
+            "to": 127,
+            "resources": [
+              "WAR:v7:0",
+              "WAR:v7:1",
+              "WAR:v7:10",
+              "WAR:v7:11",
+              "WAR:v7:12",
+              "WAR:v7:13",
+              "WAR:v7:14",
+              "WAR:v7:15",
+              "WAR:v7:2",
+              "WAR:v7:3",
+              "WAR:v7:4",
+              "WAR:v7:5",
+              "WAR:v7:6",
+              "WAR:v7:7",
+              "WAR:v7:8",
+              "WAR:v7:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "b9da79d38ee1bbdb688093e0079512f78e4371bdd38b2f029a00ba8a272f9072"
+    },
+    {
+      "id": "M024",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "09e28e780547acbce8c2c17465a48d698f75e111fe1dd79fbbeb1ea3895b7fcd"
+    },
+    {
+      "id": "M025",
+      "category": "dropped_clamp",
+      "site": 198,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "5f3825df6a84c4f6c33818802a7673dd6cc408af4d13477bd8650a59926de53c"
+    },
+    {
+      "id": "M026",
+      "category": "acc_slice",
+      "site": 45,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "0344701158032462f60765fe75fc71a5af95b528081ba45a2fabf4fe5c03210b"
+    },
+    {
+      "id": "M027",
+      "category": "dmem_offset",
+      "site": 215,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "15c4c2b125cf2a9ba4ad41be72298c1cdf1443ac2434185d7526d8cdede37d1b"
+    },
+    {
+      "id": "M028",
+      "category": "element_selector",
+      "site": 24,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "a24572e001c5e596e6b5968f6e2b98cdb06aac14a84d06495ccd1ebfe4a30e43"
+    },
+    {
+      "id": "M029",
+      "category": "dependent_reorder",
+      "site": 174,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 174,
+            "to": 175,
+            "resources": [
+              "WAR:v7:0",
+              "WAR:v7:1",
+              "WAR:v7:10",
+              "WAR:v7:11",
+              "WAR:v7:12",
+              "WAR:v7:13",
+              "WAR:v7:14",
+              "WAR:v7:15",
+              "WAR:v7:2",
+              "WAR:v7:3",
+              "WAR:v7:4",
+              "WAR:v7:5",
+              "WAR:v7:6",
+              "WAR:v7:7",
+              "WAR:v7:8",
+              "WAR:v7:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "c12cf8898afbe1888024f4d73011d2e8d1a5b6794309aff3e076c52bfe647d66"
+    },
+    {
+      "id": "M030",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3131,
+        "expected": 0,
+        "actual": 1
+      },
+      "candidate_sha256": "8847b933477fcd2f0363f6d09a568ddcc99c98bd7f1f4ace3f0ae91ed1691592"
+    },
+    {
+      "id": "M031",
+      "category": "acc_slice",
+      "site": 139,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 72
+      },
+      "candidate_sha256": "935668f25a722b2b7735065b07f60e70089b929a6274f86c43b4feeb7c6c93c5"
+    },
+    {
+      "id": "M032",
+      "category": "dmem_offset",
+      "site": 175,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v7:0",
+        "expected": 118,
+        "actual": 202
+      },
+      "candidate_sha256": "d2cbe8e1f82321042ba1654928909abcbab45ac7cb992c63e7351c4d7977f742"
+    },
+    {
+      "id": "M033",
+      "category": "element_selector",
+      "site": 37,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "001145a9df87a47b03e37b0f7f1cdf4dc33b1e79a24d4978d77642a6a76c86ce"
+    },
+    {
+      "id": "M034",
+      "category": "dependent_reorder",
+      "site": 83,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 83,
+            "to": 84,
+            "resources": [
+              "WAR:v11:0",
+              "WAR:v11:1",
+              "WAR:v11:10",
+              "WAR:v11:11",
+              "WAR:v11:12",
+              "WAR:v11:13",
+              "WAR:v11:14",
+              "WAR:v11:15",
+              "WAR:v11:2",
+              "WAR:v11:3",
+              "WAR:v11:4",
+              "WAR:v11:5",
+              "WAR:v11:6",
+              "WAR:v11:7",
+              "WAR:v11:8",
+              "WAR:v11:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "24597f8d8e2266f42cfff6c74c1db72cf0c42bbc3391fce1710a76048de030b5"
+    },
+    {
+      "id": "M035",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3108,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "b4a78f0bb3f25f9cded84e8e14b932e0f512f1132f5388ff1801b085afdad3fb"
+    },
+    {
+      "id": "M036",
+      "category": "acc_slice",
+      "site": 90,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "fbff3fdfbc25123b3ff57086461c78f03144d0436a11087993bbc4d2e1a09f28"
+    },
+    {
+      "id": "M037",
+      "category": "dmem_offset",
+      "site": 79,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 95
+      },
+      "candidate_sha256": "408dc3ea7e202f6d789ae856a1cbc9c3b1b5175929ea4d69fd675f61166d9799"
+    },
+    {
+      "id": "M038",
+      "category": "element_selector",
+      "site": 78,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "682fb54df94b457ead78fb1f695db51a0b79930a475f2ff1cfc4e332812dd40f"
+    },
+    {
+      "id": "M039",
+      "category": "dependent_reorder",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 197,
+            "to": 198,
+            "resources": [
+              "RAW:VCO:0",
+              "RAW:VCO:1",
+              "RAW:VCO:10",
+              "RAW:VCO:11",
+              "RAW:VCO:12",
+              "RAW:VCO:13",
+              "RAW:VCO:14",
+              "RAW:VCO:15",
+              "RAW:VCO:2",
+              "RAW:VCO:3",
+              "RAW:VCO:4",
+              "RAW:VCO:5",
+              "RAW:VCO:6",
+              "RAW:VCO:7",
+              "RAW:VCO:8",
+              "RAW:VCO:9",
+              "WAW:ACC:LO:0",
+              "WAW:ACC:LO:1",
+              "WAW:ACC:LO:2",
+              "WAW:ACC:LO:3",
+              "WAW:ACC:LO:4",
+              "WAW:ACC:LO:5",
+              "WAW:ACC:LO:6",
+              "WAW:ACC:LO:7",
+              "WAW:VCO:0",
+              "WAW:VCO:1",
+              "WAW:VCO:10",
+              "WAW:VCO:11",
+              "WAW:VCO:12",
+              "WAW:VCO:13",
+              "WAW:VCO:14",
+              "WAW:VCO:15",
+              "WAW:VCO:2",
+              "WAW:VCO:3",
+              "WAW:VCO:4",
+              "WAW:VCO:5",
+              "WAW:VCO:6",
+              "WAW:VCO:7",
+              "WAW:VCO:8",
+              "WAW:VCO:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "68c8ebf705b3de0b2b7f2b19ddfb2ad30af558e13fdeaa557a9d143b5d039c82"
+    },
+    {
+      "id": "M040",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "4100df338be186a9b44c376b2aefafb47a1909451fd67e529adf9882c80163f7"
+    },
+    {
+      "id": "M041",
+      "category": "acc_slice",
+      "site": 205,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "4640b0f94dd9901c302ea1601aefcdfc4968ebe0c0417997ae0de352bfd8ae92"
+    },
+    {
+      "id": "M042",
+      "category": "dmem_offset",
+      "site": 199,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3168,
+        "expected": 254,
+        "actual": 166
+      },
+      "candidate_sha256": "792333c5842b09644009a2041a23dbef0c6f1d1d3043ea2247111c8e6e2a3b78"
+    },
+    {
+      "id": "M043",
+      "category": "element_selector",
+      "site": 131,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "76eadbedae7582f567d661714b884a2b81ad8e76f4ffba77e971e10b766f8dd4"
+    },
+    {
+      "id": "M044",
+      "category": "dependent_reorder",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 92,
+            "to": 93,
+            "resources": [
+              "RAW:VCO:0",
+              "RAW:VCO:1",
+              "RAW:VCO:10",
+              "RAW:VCO:11",
+              "RAW:VCO:12",
+              "RAW:VCO:13",
+              "RAW:VCO:14",
+              "RAW:VCO:15",
+              "RAW:VCO:2",
+              "RAW:VCO:3",
+              "RAW:VCO:4",
+              "RAW:VCO:5",
+              "RAW:VCO:6",
+              "RAW:VCO:7",
+              "RAW:VCO:8",
+              "RAW:VCO:9",
+              "WAW:ACC:LO:0",
+              "WAW:ACC:LO:1",
+              "WAW:ACC:LO:2",
+              "WAW:ACC:LO:3",
+              "WAW:ACC:LO:4",
+              "WAW:ACC:LO:5",
+              "WAW:ACC:LO:6",
+              "WAW:ACC:LO:7",
+              "WAW:VCO:0",
+              "WAW:VCO:1",
+              "WAW:VCO:10",
+              "WAW:VCO:11",
+              "WAW:VCO:12",
+              "WAW:VCO:13",
+              "WAW:VCO:14",
+              "WAW:VCO:15",
+              "WAW:VCO:2",
+              "WAW:VCO:3",
+              "WAW:VCO:4",
+              "WAW:VCO:5",
+              "WAW:VCO:6",
+              "WAW:VCO:7",
+              "WAW:VCO:8",
+              "WAW:VCO:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "14c01af9070a82882dfce633571ac7cc0bfb9a05895e334bb3ee987a8bc4f913"
+    },
+    {
+      "id": "M045",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3106,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "7948daee144f2558ded1615ac8cbf110cab95600d0630330b4822132c73fdb05"
+    },
+    {
+      "id": "M046",
+      "category": "acc_slice",
+      "site": 206,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3153,
+        "expected": 63,
+        "actual": 0
+      },
+      "candidate_sha256": "eb0fcb512aa72f1d297d95417667b36d167d7813ed98b87243b82545cd269d8e"
+    },
+    {
+      "id": "M047",
+      "category": "dmem_offset",
+      "site": 170,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v3:0",
+        "expected": 26,
+        "actual": 0
+      },
+      "candidate_sha256": "61d817bf0b10e03d54666da3ae098fa4460ac075528642c3de405916d7024e9f"
+    },
+    {
+      "id": "M048",
+      "category": "element_selector",
+      "site": 32,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 169
+      },
+      "candidate_sha256": "6ad8db4c3fe20e26a98f0c2c2324381d4b3719a3088e7281d4140ba01f644e31"
+    },
+    {
+      "id": "M049",
+      "category": "dependent_reorder",
+      "site": 179,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 179,
+            "to": 180,
+            "resources": [
+              "WAR:v11:0",
+              "WAR:v11:1",
+              "WAR:v11:10",
+              "WAR:v11:11",
+              "WAR:v11:12",
+              "WAR:v11:13",
+              "WAR:v11:14",
+              "WAR:v11:15",
+              "WAR:v11:2",
+              "WAR:v11:3",
+              "WAR:v11:4",
+              "WAR:v11:5",
+              "WAR:v11:6",
+              "WAR:v11:7",
+              "WAR:v11:8",
+              "WAR:v11:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "a04b87aa920fef9342ac022fd58405277afb3966194b8ae8b73e28dff517e832"
+    },
+    {
+      "id": "M050",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "72a0b99991a0134f3ca7858bfeddf22a5dbd9418c86014b9a6e072262e749b11"
+    },
+    {
+      "id": "M051",
+      "category": "acc_slice",
+      "site": 205,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "1fad02572869f9be99e4e5539ff11cd7c04a96e06510a162cc34bd9ddbd6ad90"
+    },
+    {
+      "id": "M052",
+      "category": "dmem_offset",
+      "site": 200,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3152,
+        "expected": 0,
+        "actual": 168
+      },
+      "candidate_sha256": "fdeb48c86779cfb40b65d24b876e65cd61c549ca11030ede6f65a8110fc0d94c"
+    },
+    {
+      "id": "M053",
+      "category": "element_selector",
+      "site": 121,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 212
+      },
+      "candidate_sha256": "2dc677c8ea5c3f7ffe824516326b8ea1eee09c511b98929f209651cac8530226"
+    },
+    {
+      "id": "M054",
+      "category": "dependent_reorder",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 188,
+            "to": 189,
+            "resources": [
+              "RAW:VCO:0",
+              "RAW:VCO:1",
+              "RAW:VCO:10",
+              "RAW:VCO:11",
+              "RAW:VCO:12",
+              "RAW:VCO:13",
+              "RAW:VCO:14",
+              "RAW:VCO:15",
+              "RAW:VCO:2",
+              "RAW:VCO:3",
+              "RAW:VCO:4",
+              "RAW:VCO:5",
+              "RAW:VCO:6",
+              "RAW:VCO:7",
+              "RAW:VCO:8",
+              "RAW:VCO:9",
+              "WAW:ACC:LO:0",
+              "WAW:ACC:LO:1",
+              "WAW:ACC:LO:2",
+              "WAW:ACC:LO:3",
+              "WAW:ACC:LO:4",
+              "WAW:ACC:LO:5",
+              "WAW:ACC:LO:6",
+              "WAW:ACC:LO:7",
+              "WAW:VCO:0",
+              "WAW:VCO:1",
+              "WAW:VCO:10",
+              "WAW:VCO:11",
+              "WAW:VCO:12",
+              "WAW:VCO:13",
+              "WAW:VCO:14",
+              "WAW:VCO:15",
+              "WAW:VCO:2",
+              "WAW:VCO:3",
+              "WAW:VCO:4",
+              "WAW:VCO:5",
+              "WAW:VCO:6",
+              "WAW:VCO:7",
+              "WAW:VCO:8",
+              "WAW:VCO:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "869c412692d3ee7e4704584692bffe129ccce348a843ef7581cea9cff436a4ea"
+    },
+    {
+      "id": "M055",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "b4bff8947053356e2d8bbe54145a67f75e5a014ef25aa3ce754d14dc6a8805e2"
+    },
+    {
+      "id": "M056",
+      "category": "acc_slice",
+      "site": 44,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3105,
+        "expected": 0,
+        "actual": 127
+      },
+      "candidate_sha256": "87322bafc05eb5ef3df983b00b505e49ac1ef0968c6ad643cb21fd5e5b7a1e51"
+    },
+    {
+      "id": "M057",
+      "category": "dmem_offset",
+      "site": 122,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 177
+      },
+      "candidate_sha256": "e2b61c02e8f9732ad704a130e7254f79cf0adbbd95606e4d289fa76c3aee6925"
+    },
+    {
+      "id": "M058",
+      "category": "element_selector",
+      "site": 73,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "d8750cd024032086cd87f7b838541f5b18e19534109e950f10896f7f0b8d163f"
+    },
+    {
+      "id": "M059",
+      "category": "dependent_reorder",
+      "site": 32,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 32,
+            "to": 33,
+            "resources": [
+              "WAR:v7:0",
+              "WAR:v7:1",
+              "WAR:v7:10",
+              "WAR:v7:11",
+              "WAR:v7:12",
+              "WAR:v7:13",
+              "WAR:v7:14",
+              "WAR:v7:15",
+              "WAR:v7:2",
+              "WAR:v7:3",
+              "WAR:v7:4",
+              "WAR:v7:5",
+              "WAR:v7:6",
+              "WAR:v7:7",
+              "WAR:v7:8",
+              "WAR:v7:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "665adde8bacbf4a2f15e9d0a21fbe309c56f73bf4d08eee67fc98fb1e3d4a136"
+    },
+    {
+      "id": "M060",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "8be811d12f0329533d3edf573ec55b1bb5b9f4bcee5a53069a4c28db3236d85b"
+    },
+    {
+      "id": "M061",
+      "category": "acc_slice",
+      "site": 44,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "988ff97431c7dfe18124ea369584654fbb6d5830662b210d80758c8c43dd21d2"
+    },
+    {
+      "id": "M062",
+      "category": "dmem_offset",
+      "site": 28,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 246
+      },
+      "candidate_sha256": "b1cb1cffeb13cd9bb8b10e1ed6111ac5a507902e8e367a40ae6cac4191543438"
+    },
+    {
+      "id": "M063",
+      "category": "element_selector",
+      "site": 181,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 89
+      },
+      "candidate_sha256": "98018ee929b0b0fd96863550d8eb0a6e822031cb14238d1204a1c66cd57d5db5"
+    },
+    {
+      "id": "M064",
+      "category": "dependent_reorder",
+      "site": 121,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 121,
+            "to": 122,
+            "resources": [
+              "WAR:v3:0",
+              "WAR:v3:1",
+              "WAR:v3:10",
+              "WAR:v3:11",
+              "WAR:v3:12",
+              "WAR:v3:13",
+              "WAR:v3:14",
+              "WAR:v3:15",
+              "WAR:v3:2",
+              "WAR:v3:3",
+              "WAR:v3:4",
+              "WAR:v3:5",
+              "WAR:v3:6",
+              "WAR:v3:7",
+              "WAR:v3:8",
+              "WAR:v3:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "e06211624094e3c33711039c9d44ef18fe487b5275e31e350f7afa4ca75dbacb"
+    },
+    {
+      "id": "M065",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "1ca38babacef0c45f0418c8c9966a00d33683bb259743a277c8cab243a555536"
+    },
+    {
+      "id": "M066",
+      "category": "acc_slice",
+      "site": 138,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3105,
+        "expected": 0,
+        "actual": 127
+      },
+      "candidate_sha256": "9b80fd6e303fe556e7d8c254a2f201ed4cb31f6feb1c91a83007bca112d7d059"
+    },
+    {
+      "id": "M067",
+      "category": "dmem_offset",
+      "site": 132,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 211
+      },
+      "candidate_sha256": "50d7394626a376d735778b2c92a8f24d4bd26ba55d0642b2f320f890ad3ad0f3"
+    },
+    {
+      "id": "M068",
+      "category": "element_selector",
+      "site": 173,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 205
+      },
+      "candidate_sha256": "ce93394279633bfdd6bb894337f4782d7a6f5d0fb189987177f206c4913a7993"
+    },
+    {
+      "id": "M069",
+      "category": "dependent_reorder",
+      "site": 169,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 169,
+            "to": 170,
+            "resources": [
+              "WAR:v3:0",
+              "WAR:v3:1",
+              "WAR:v3:10",
+              "WAR:v3:11",
+              "WAR:v3:12",
+              "WAR:v3:13",
+              "WAR:v3:14",
+              "WAR:v3:15",
+              "WAR:v3:2",
+              "WAR:v3:3",
+              "WAR:v3:4",
+              "WAR:v3:5",
+              "WAR:v3:6",
+              "WAR:v3:7",
+              "WAR:v3:8",
+              "WAR:v3:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "37afd755af662eb47a2696e031cd6203c29ad67b68636078d713f2a3c01f49fa"
+    },
+    {
+      "id": "M070",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "c2d6b660636ab2b6e85ce159ed9a4b8e16c5b17b50a803a111ea787903841689"
+    },
+    {
+      "id": "M071",
+      "category": "acc_slice",
+      "site": 206,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3120,
+        "expected": 0,
+        "actual": 31
+      },
+      "candidate_sha256": "e921d75e008de9f08c73693b8c07c7f5496e3b10cd16713729961e5ed50250f0"
+    },
+    {
+      "id": "M072",
+      "category": "dmem_offset",
+      "site": 127,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 147
+      },
+      "candidate_sha256": "4cbb072e7396ca39947cd694b96e3815835edd284d99f73bb932d74ffabc06dc"
+    },
+    {
+      "id": "M073",
+      "category": "element_selector",
+      "site": 135,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "039420d120fd45803fb70b0f67a034992a40c9d42d01f3c992fcd711a1c3030b"
+    },
+    {
+      "id": "M074",
+      "category": "dependent_reorder",
+      "site": 184,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 184,
+            "to": 185,
+            "resources": [
+              "WAR:v15:0",
+              "WAR:v15:1",
+              "WAR:v15:10",
+              "WAR:v15:11",
+              "WAR:v15:12",
+              "WAR:v15:13",
+              "WAR:v15:14",
+              "WAR:v15:15",
+              "WAR:v15:2",
+              "WAR:v15:3",
+              "WAR:v15:4",
+              "WAR:v15:5",
+              "WAR:v15:6",
+              "WAR:v15:7",
+              "WAR:v15:8",
+              "WAR:v15:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "70dda4595952002053f4ad28e6636cd59a6dc46d31ac1e9413e44444e7dabd82"
+    },
+    {
+      "id": "M075",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "294609f430a8cf27f2a184b670449918eee4774bf640e7d14d8d66c82682e0e1"
+    },
+    {
+      "id": "M076",
+      "category": "acc_slice",
+      "site": 139,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "c29bb7ac6124f4268f669f71a9f12f32d4af31bf17371387ad01efc57f522f45"
+    },
+    {
+      "id": "M077",
+      "category": "dmem_offset",
+      "site": 28,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 8
+      },
+      "candidate_sha256": "ddf6cb5309ee8a5e31fe97a6bc318ac4dc4fe1ed030305af1aebddaf673fd3d0"
+    },
+    {
+      "id": "M078",
+      "category": "element_selector",
+      "site": 87,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 221
+      },
+      "candidate_sha256": "ea5201cd4fcf20a3b9cef167412b77e4c5ef0decbb6aeefc7b334464a155b38c"
+    },
+    {
+      "id": "M079",
+      "category": "dependent_reorder",
+      "site": 37,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 37,
+            "to": 38,
+            "resources": [
+              "WAR:v11:0",
+              "WAR:v11:1",
+              "WAR:v11:10",
+              "WAR:v11:11",
+              "WAR:v11:12",
+              "WAR:v11:13",
+              "WAR:v11:14",
+              "WAR:v11:15",
+              "WAR:v11:2",
+              "WAR:v11:3",
+              "WAR:v11:4",
+              "WAR:v11:5",
+              "WAR:v11:6",
+              "WAR:v11:7",
+              "WAR:v11:8",
+              "WAR:v11:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "cbea5cb2d77e385915fead640acbca1ce3dd59b723b6272f78d47fcc63c72231"
+    },
+    {
+      "id": "M080",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3106,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "ddec3edfd0e623cfb68bbe6af896afba147e33493706aac0a89dde2fd0b58b88"
+    },
+    {
+      "id": "M081",
+      "category": "acc_slice",
+      "site": 45,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 72
+      },
+      "candidate_sha256": "dac0ce036c2ca4c96527423152e5016d78b484272ff974d7542bf42d8a376133"
+    },
+    {
+      "id": "M082",
+      "category": "dmem_offset",
+      "site": 79,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 148
+      },
+      "candidate_sha256": "e5cddc5866982a26d40396fe0bdfb1285685f76db2dede5738b24491f8a53901"
+    },
+    {
+      "id": "M083",
+      "category": "element_selector",
+      "site": 30,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "clamp-floor--32769",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3073,
+        "expected": 191,
+        "actual": 48
+      },
+      "candidate_sha256": "6f1b96d07b97cdd3e7f15833e5dfd8339ff9f4ae8c8eebefd1560ba072cf0c78"
+    },
+    {
+      "id": "M084",
+      "category": "dependent_reorder",
+      "site": 73,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 73,
+            "to": 74,
+            "resources": [
+              "WAR:v3:0",
+              "WAR:v3:1",
+              "WAR:v3:10",
+              "WAR:v3:11",
+              "WAR:v3:12",
+              "WAR:v3:13",
+              "WAR:v3:14",
+              "WAR:v3:15",
+              "WAR:v3:2",
+              "WAR:v3:3",
+              "WAR:v3:4",
+              "WAR:v3:5",
+              "WAR:v3:6",
+              "WAR:v3:7",
+              "WAR:v3:8",
+              "WAR:v3:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "dd1045fa834ce3a8bcd86f355bdf2ef6189052893993f9100ccac92146f733f8"
+    },
+    {
+      "id": "M085",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "609ee4424ddcffb61e0ee39a1c40e4b5f3f6fbadcdc30e54a5d30abd2e531684"
+    },
+    {
+      "id": "M086",
+      "category": "acc_slice",
+      "site": 91,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "c7ecca0a46c73e9ecbf84602930fbd19344d60f814be77374e6f01e38a844e7a"
+    },
+    {
+      "id": "M087",
+      "category": "dmem_offset",
+      "site": 180,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v11:0",
+        "expected": 202,
+        "actual": 211
+      },
+      "candidate_sha256": "407f2240b6329cd70e883facd059848e6a1891e42f4e920f5b4b8ab24aaaf264"
+    },
+    {
+      "id": "M088",
+      "category": "element_selector",
+      "site": 26,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "clamp-floor--32769",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 255,
+        "actual": 0
+      },
+      "candidate_sha256": "517e5776d649f5b8dcc8af3bf8ed7626f5868891cffeb09b241078ffcd142af7"
+    },
+    {
+      "id": "M089",
+      "category": "dependent_reorder",
+      "site": 27,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 27,
+            "to": 28,
+            "resources": [
+              "WAR:v3:0",
+              "WAR:v3:1",
+              "WAR:v3:10",
+              "WAR:v3:11",
+              "WAR:v3:12",
+              "WAR:v3:13",
+              "WAR:v3:14",
+              "WAR:v3:15",
+              "WAR:v3:2",
+              "WAR:v3:3",
+              "WAR:v3:4",
+              "WAR:v3:5",
+              "WAR:v3:6",
+              "WAR:v3:7",
+              "WAR:v3:8",
+              "WAR:v3:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "be8d4388c20c72278cdd5fb4cba4aca1b72c68be242b58e3ee89d273e63b47a5"
+    },
+    {
+      "id": "M090",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "43d899fead55d1884f6519c51908b219efc3aef8a937968046676e372b775314"
+    },
+    {
+      "id": "M091",
+      "category": "acc_slice",
+      "site": 187,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 8
+      },
+      "candidate_sha256": "3b4d04041bebd0166cb4320103223759aff3ede839b08c0e9f74624597fbfc64"
+    },
+    {
+      "id": "M092",
+      "category": "dmem_offset",
+      "site": 74,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 135
+      },
+      "candidate_sha256": "8b1fff163a9a15a45c80ee86d3edb0050cb0d2a1f37b9fb49454464fa66d8bbf"
+    },
+    {
+      "id": "M093",
+      "category": "element_selector",
+      "site": 134,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "fcfe12ea7793b735c2cef8e1d3e4cdc8acc4aa1f85b0d2f870cd56a10848aec5"
+    },
+    {
+      "id": "M094",
+      "category": "dependent_reorder",
+      "site": 78,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 78,
+            "to": 79,
+            "resources": [
+              "WAR:v7:0",
+              "WAR:v7:1",
+              "WAR:v7:10",
+              "WAR:v7:11",
+              "WAR:v7:12",
+              "WAR:v7:13",
+              "WAR:v7:14",
+              "WAR:v7:15",
+              "WAR:v7:2",
+              "WAR:v7:3",
+              "WAR:v7:4",
+              "WAR:v7:5",
+              "WAR:v7:6",
+              "WAR:v7:7",
+              "WAR:v7:8",
+              "WAR:v7:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "516b380e4b360e2503b4d23e7f5b869b89f8c500f333ed9ea844900e7bae7982"
+    },
+    {
+      "id": "M095",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "17b78997aeee3b556f8e9442cff8150f408bebc6cd19784edb088d07d11b0c99"
+    },
+    {
+      "id": "M096",
+      "category": "acc_slice",
+      "site": 138,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "6518ce9fa3d08f9e8c2d79fa580481199777e66425de6032dcdbc929e38ced33"
+    },
+    {
+      "id": "M097",
+      "category": "dmem_offset",
+      "site": 199,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3168,
+        "expected": 254,
+        "actual": 217
+      },
+      "candidate_sha256": "c2c685a8efcff5ed5232e9476ed02b6fb7bc5cd96d6da3efa7526f3917d96039"
+    },
+    {
+      "id": "M098",
+      "category": "element_selector",
+      "site": 184,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 112
+      },
+      "candidate_sha256": "d6793d96dcbdd6bee657d5e65aaf066e0ed27517e8c8bbc8bf5266def535e66d"
+    },
+    {
+      "id": "M099",
+      "category": "dependent_reorder",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 140,
+            "to": 141,
+            "resources": [
+              "RAW:VCO:0",
+              "RAW:VCO:1",
+              "RAW:VCO:10",
+              "RAW:VCO:11",
+              "RAW:VCO:12",
+              "RAW:VCO:13",
+              "RAW:VCO:14",
+              "RAW:VCO:15",
+              "RAW:VCO:2",
+              "RAW:VCO:3",
+              "RAW:VCO:4",
+              "RAW:VCO:5",
+              "RAW:VCO:6",
+              "RAW:VCO:7",
+              "RAW:VCO:8",
+              "RAW:VCO:9",
+              "WAW:ACC:LO:0",
+              "WAW:ACC:LO:1",
+              "WAW:ACC:LO:2",
+              "WAW:ACC:LO:3",
+              "WAW:ACC:LO:4",
+              "WAW:ACC:LO:5",
+              "WAW:ACC:LO:6",
+              "WAW:ACC:LO:7",
+              "WAW:VCO:0",
+              "WAW:VCO:1",
+              "WAW:VCO:10",
+              "WAW:VCO:11",
+              "WAW:VCO:12",
+              "WAW:VCO:13",
+              "WAW:VCO:14",
+              "WAW:VCO:15",
+              "WAW:VCO:2",
+              "WAW:VCO:3",
+              "WAW:VCO:4",
+              "WAW:VCO:5",
+              "WAW:VCO:6",
+              "WAW:VCO:7",
+              "WAW:VCO:8",
+              "WAW:VCO:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "43857a33b49843af5895451ad49fa5b713c57537e708f9016f145abca0c1548e"
+    },
+    {
+      "id": "M100",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "e3e242a978e3201ff214d1243ae79d0a34eca73e974658432e25ad11e27e4527"
+    },
+    {
+      "id": "M101",
+      "category": "acc_slice",
+      "site": 186,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "19feab2f7d3c0a9f18cfe4c81950182b74a9c9bbfe37c614c876c52760500c0a"
+    },
+    {
+      "id": "M102",
+      "category": "dmem_offset",
+      "site": 217,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3153,
+        "expected": 63,
+        "actual": 0
+      },
+      "candidate_sha256": "213b63e297fadd2fd4effb179197f6aefbb31574e36285874d70c4902f3993f9"
+    },
+    {
+      "id": "M103",
+      "category": "element_selector",
+      "site": 168,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 69
+      },
+      "candidate_sha256": "0cf84496cae885549c0dda9f864d78e35c0101585d618aa03f3078b97453e9c1"
+    },
+    {
+      "id": "M104",
+      "category": "dependent_reorder",
+      "site": 131,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "dependency order violated",
+      "tile": "extreme-w0-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "permutation",
+          "pass": false,
+          "reason": "dependency order violated",
+          "edge": {
+            "from": 131,
+            "to": 132,
+            "resources": [
+              "WAR:v11:0",
+              "WAR:v11:1",
+              "WAR:v11:10",
+              "WAR:v11:11",
+              "WAR:v11:12",
+              "WAR:v11:13",
+              "WAR:v11:14",
+              "WAR:v11:15",
+              "WAR:v11:2",
+              "WAR:v11:3",
+              "WAR:v11:4",
+              "WAR:v11:5",
+              "WAR:v11:6",
+              "WAR:v11:7",
+              "WAR:v11:8",
+              "WAR:v11:9"
+            ]
+          }
+        }
+      },
+      "candidate_sha256": "608195403143f68533f7672b2e66a91c04562fd29d72b52c35f4c2f2d3f48739"
+    },
+    {
+      "id": "M105",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3101,
+        "expected": 0,
+        "actual": 1
+      },
+      "candidate_sha256": "00b7a5c7be31a326b373add228dc00fd700e48c756e16d92b3a7c93f86d988f8"
+    },
+    {
+      "id": "M106",
+      "category": "dmem_offset",
+      "site": 170,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v3:0",
+        "expected": 26,
+        "actual": 202
+      },
+      "candidate_sha256": "2e14757d8827cbf018e8228590dd3c19f8e990d74da01c38344d62ccce9adc48"
+    },
+    {
+      "id": "M107",
+      "category": "element_selector",
+      "site": 88,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 109
+      },
+      "candidate_sha256": "5562f27d1fd3f2af82f634fe9dfe45a6e6dcb60f84ff7f4809345d1fba1808a1"
+    },
+    {
+      "id": "M108",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3106,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "6b93d396ebec3876c5e151414449b53cb12eb67c94e26cb6e101aa9fe9a62dc4"
+    },
+    {
+      "id": "M109",
+      "category": "dmem_offset",
+      "site": 33,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 200
+      },
+      "candidate_sha256": "8fd9b685f56d603f184449488994016b3b20e23693379f35966d41692ea0440e"
+    },
+    {
+      "id": "M110",
+      "category": "element_selector",
+      "site": 173,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "65ba8f84234086f0bbd52866d8b196e6a1355480b022d5dc970decc8ef3b999e"
+    },
+    {
+      "id": "M111",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "c9e1c8b2ecd3eb82df67b34a0f4b950b549d848084dcc428144f62a0731f2756"
+    },
+    {
+      "id": "M112",
+      "category": "dmem_offset",
+      "site": 38,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 114
+      },
+      "candidate_sha256": "48f043a5dd451e0e1201e9879d2c2af4cca094925be9da648caa716633758cdd"
+    },
+    {
+      "id": "M113",
+      "category": "element_selector",
+      "site": 81,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "84baf70ce5e85ab7552915b057da1b0840435cd4e94949c3a7077412222775c0"
+    },
+    {
+      "id": "M114",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "15b5014c6ab9c08d015d84265d20b4ecf703e9e99ce09fd173c2c3e8f74ef59a"
+    },
+    {
+      "id": "M115",
+      "category": "dmem_offset",
+      "site": 127,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 136
+      },
+      "candidate_sha256": "0d9bfe66c931769707f000f275a113100c002c5b1e6b941a54c9096654cc9718"
+    },
+    {
+      "id": "M116",
+      "category": "element_selector",
+      "site": 37,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "32ebbc18564a6f0437f8ce371ff2289b3ceff294f8f08bdf41a66914478a7a2a"
+    },
+    {
+      "id": "M117",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3185,
+        "expected": 63,
+        "actual": 64
+      },
+      "candidate_sha256": "2cfb851749cc8f35eb989976d5efa535ee87e0ef4296c2f8fa65e62913cfac13"
+    },
+    {
+      "id": "M118",
+      "category": "dmem_offset",
+      "site": 175,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v7:0",
+        "expected": 118,
+        "actual": 206
+      },
+      "candidate_sha256": "556d0509b88ebd38c195a1cd577b738e21e68a8ae751e0f7d74afc7afd88ba73"
+    },
+    {
+      "id": "M119",
+      "category": "element_selector",
+      "site": 179,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 121
+      },
+      "candidate_sha256": "d1e6d24118d5711b4483349a0cd1d51bbc39c51088495b6b954ec363ac29751f"
+    },
+    {
+      "id": "M120",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "cad373134914f22b19e13a30294e6f93d0c754d2c99d715aa71cf9616509fb27"
+    },
+    {
+      "id": "M121",
+      "category": "dmem_offset",
+      "site": 38,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 248
+      },
+      "candidate_sha256": "ec4dc3d8a1fedc0f9c9a91aa1e103fc9d3aec8180783f9a5120408b3ee248e45"
+    },
+    {
+      "id": "M122",
+      "category": "element_selector",
+      "site": 183,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "9a25d7cad6b26e0dd3100829cc056a287000c4ffd9c9cf4eaf7eca02c7b78488"
+    },
+    {
+      "id": "M123",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "975884698848a8dd58c8de8050cd799acddfb60852bf3468aaac7596a036536a"
+    },
+    {
+      "id": "M124",
+      "category": "dmem_offset",
+      "site": 84,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 109
+      },
+      "candidate_sha256": "156d887b32c03aa7b4ad9eaed91ee63ae39bfba73536f7ae4e0089e41382e885"
+    },
+    {
+      "id": "M125",
+      "category": "element_selector",
+      "site": 183,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "1a3085eaa79053e91128eef8d8db9fcd407e8d9d89c5e76e21647657e0efa7bf"
+    },
+    {
+      "id": "M126",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "7ba56b00c05d9fcb8c9307978741079a6d8bb177f3f578d6d3e02c89036d93ce"
+    },
+    {
+      "id": "M127",
+      "category": "dmem_offset",
+      "site": 89,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 5
+      },
+      "candidate_sha256": "24a5d5d8f49a7a754eb3262356673031f9fc90ac04a55447262d1d48342b970b"
+    },
+    {
+      "id": "M128",
+      "category": "element_selector",
+      "site": 41,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 192
+      },
+      "candidate_sha256": "b217f1aa89dcea087b4cfc53b6e8f0a2aafb06cbda90ec2c6e46d05f6f3be177"
+    },
+    {
+      "id": "M129",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3089,
+        "expected": 0,
+        "actual": 1
+      },
+      "candidate_sha256": "1d17c30c8f964d7cce8f7d25e952e9fa85ea55d80db48848ef9b35846979d147"
+    },
+    {
+      "id": "M130",
+      "category": "dmem_offset",
+      "site": 175,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v7:0",
+        "expected": 118,
+        "actual": 26
+      },
+      "candidate_sha256": "b564f4e6c77dafbd875d393ed5847d1684bb156ca575cad9dcdedcb8b574e558"
+    },
+    {
+      "id": "M131",
+      "category": "element_selector",
+      "site": 80,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "b7371ce1265421ff0b4fa632815a9c39c9557809d677708537f84cc534c41ac6"
+    },
+    {
+      "id": "M132",
+      "category": "flag_clobber",
+      "site": 197,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "bdb7892d21f4e42201fba40607cb250edfb53b57f3c6b1b0147343ba9f6602c4"
+    },
+    {
+      "id": "M133",
+      "category": "dmem_offset",
+      "site": 38,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 232
+      },
+      "candidate_sha256": "dd99f945358b5511c0b9a8642d1e8659a70b05a65aff0e45333a2e340320e6c3"
+    },
+    {
+      "id": "M134",
+      "category": "element_selector",
+      "site": 31,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "clamp-floor--32769",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3073,
+        "expected": 191,
+        "actual": 48
+      },
+      "candidate_sha256": "92eb231897bec565dd7d000dbd203d8e4adf9361fb3c3fa018470df3651e4505"
+    },
+    {
+      "id": "M135",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "221107ab18e257c26829875e178041fd6cfe5259522658da35e7bbf367714637"
+    },
+    {
+      "id": "M136",
+      "category": "dmem_offset",
+      "site": 137,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 158
+      },
+      "candidate_sha256": "2e3009f82812b9934eb77b1e22f670b8b99586ea41b8de16e29e5457c09041e3"
+    },
+    {
+      "id": "M137",
+      "category": "element_selector",
+      "site": 125,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 252
+      },
+      "candidate_sha256": "3ace7ff0bb9ecba7f04bc8f0bd40f238e42185bd1426e3c232edfe991565dc3a"
+    },
+    {
+      "id": "M138",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "6b48ab54463792c9cc21b49b7b81367c709fe6d97be0f609db07bfb6430b7d16"
+    },
+    {
+      "id": "M139",
+      "category": "dmem_offset",
+      "site": 38,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 73
+      },
+      "candidate_sha256": "768fdcf8bf757caff816049de45cdeb5cdc2efea8bbea2f374ca4fb18d6acbde"
+    },
+    {
+      "id": "M140",
+      "category": "element_selector",
+      "site": 136,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "8a9a02dbe1fbbe4fb610ccbc338cd306f7136dc306cd3e9b5871b6ccce27674d"
+    },
+    {
+      "id": "M141",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3091,
+        "expected": 0,
+        "actual": 1
+      },
+      "candidate_sha256": "5f200f6ce8a988149a47774c6abf7e09c90544c6021f7e4645e7c10d44993604"
+    },
+    {
+      "id": "M142",
+      "category": "dmem_offset",
+      "site": 28,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 101
+      },
+      "candidate_sha256": "609c27c4a011c0ff2234b12a8dd7f9711d6a19de6cded4b67adb033ad3b9df29"
+    },
+    {
+      "id": "M143",
+      "category": "element_selector",
+      "site": 124,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "091ffd5a6e8843f486839a65a99aad0f8cd28488f8279eb8feaefdd726c42003"
+    },
+    {
+      "id": "M144",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3089,
+        "expected": 1,
+        "actual": 0
+      },
+      "candidate_sha256": "24f74a2b0d946922e915cf2db7c1b29f1e3c8848f8991d601d583cdc39f9fc6a"
+    },
+    {
+      "id": "M145",
+      "category": "dmem_offset",
+      "site": 175,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v7:0",
+        "expected": 118,
+        "actual": 245
+      },
+      "candidate_sha256": "faabe65eea34f3a91cbad609804c3d718b7831154fc227caa68aa0b840c6bc3a"
+    },
+    {
+      "id": "M146",
+      "category": "element_selector",
+      "site": 73,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 43
+      },
+      "candidate_sha256": "3cd7f36924cb4ecb65ca2e7c1497f7657564a0d5d968781c6ba375eead18827f"
+    },
+    {
+      "id": "M147",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3116,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "50fb15cb1f21dbcc054475e3aeb1e05e616d8baed24d23b0f5b3ba9490c60ae1"
+    },
+    {
+      "id": "M148",
+      "category": "dmem_offset",
+      "site": 170,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v3:0",
+        "expected": 26,
+        "actual": 206
+      },
+      "candidate_sha256": "55d4e98d7585d45b6a2ab44a45075e069f423c17c10ab1f560a5dfb819482df7"
+    },
+    {
+      "id": "M149",
+      "category": "element_selector",
+      "site": 169,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 123
+      },
+      "candidate_sha256": "fdf3b3cba88587cb35771bef41c9d7493abf813978ddb066163e7c72f40d17df"
+    },
+    {
+      "id": "M150",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3089,
+        "expected": 1,
+        "actual": 0
+      },
+      "candidate_sha256": "0673433cd4855d2eaf58047b7a109d5e299a9d0e9a100ac37208e1e6f36ecd07"
+    },
+    {
+      "id": "M151",
+      "category": "dmem_offset",
+      "site": 79,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 111
+      },
+      "candidate_sha256": "e2ff0c4cb139fe17d1ffff0d0388cf8c1173ea021cf3e35bf1cc92787554dbb6"
+    },
+    {
+      "id": "M152",
+      "category": "element_selector",
+      "site": 83,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 111
+      },
+      "candidate_sha256": "0f848c9f51b635b2712a7f7d84756031af02c238655fb15956cb633cf5c8541c"
+    },
+    {
+      "id": "M153",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3089,
+        "expected": 1,
+        "actual": 0
+      },
+      "candidate_sha256": "ce111ee64c83f7263474c4e03767163b81a15b93cc1b1943be71825cfbdabcfa"
+    },
+    {
+      "id": "M154",
+      "category": "dmem_offset",
+      "site": 127,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 239
+      },
+      "candidate_sha256": "c2f4484f84bc3ca318c9c2c1e0c1b05c9abff6860db483880ded0e737fa9bbf1"
+    },
+    {
+      "id": "M155",
+      "category": "element_selector",
+      "site": 82,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 200
+      },
+      "candidate_sha256": "5961828dbf5d6f3e5a07c417a87776a9a02faf8df8174fdb0920b5a356409ad9"
+    },
+    {
+      "id": "M156",
+      "category": "flag_clobber",
+      "site": 140,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3116,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "11bb9ebeb170732720e049b40eddb4e8f4de5e87efaf87a6cb0f66d611125c7e"
+    },
+    {
+      "id": "M157",
+      "category": "dmem_offset",
+      "site": 200,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3088,
+        "expected": 0,
+        "actual": 125
+      },
+      "candidate_sha256": "f8e9ea0e64de97eaa57e2592df1d9083ff5c201ccb079dc75d7b118963be5293"
+    },
+    {
+      "id": "M158",
+      "category": "element_selector",
+      "site": 83,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "4cd9f084ff8ccef4f715ba360b0179ff9144cc10ea3fffdb2de8cf819c4e6f15"
+    },
+    {
+      "id": "M159",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "148953eff9383cc679e3f58fbc7391d42ea2c019c97c4e5f01c54a204d0708f3"
+    },
+    {
+      "id": "M160",
+      "category": "dmem_offset",
+      "site": 175,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v7:0",
+        "expected": 118,
+        "actual": 0
+      },
+      "candidate_sha256": "8f3b961413040b10431b828565faf162ce5ff997f92e9f95dfff01fc0a9855d9"
+    },
+    {
+      "id": "M161",
+      "category": "element_selector",
+      "site": 172,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "5ee03ac3fe60d9def45a6e69df5d4346f537c390994a58ee93325970966d25ea"
+    },
+    {
+      "id": "M162",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "751ec218ad64b5d7a5c4cc39cf5cf42057068ae8dc584c4c12e030cbbeba0e36"
+    },
+    {
+      "id": "M163",
+      "category": "dmem_offset",
+      "site": 84,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 62
+      },
+      "candidate_sha256": "cd4a014a03b0e02f45b4933fc33385350d4be81f0c2ea1e88dc8a27885b6e85d"
+    },
+    {
+      "id": "M164",
+      "category": "element_selector",
+      "site": 87,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "cef1b7bb2f3760920e884a36625630122f041e8e24c2e5e20aa69e86c5c2692f"
+    },
+    {
+      "id": "M165",
+      "category": "flag_clobber",
+      "site": 210,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3131,
+        "expected": 0,
+        "actual": 1
+      },
+      "candidate_sha256": "80a16538a4620d1012a7f55d407aa29fed1943b84ebf21156dbdc0428c97e88e"
+    },
+    {
+      "id": "M166",
+      "category": "dmem_offset",
+      "site": 89,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 58
+      },
+      "candidate_sha256": "eca3983653929c302d786f2ea1758851857d528123a73167410a1582cf332596"
+    },
+    {
+      "id": "M167",
+      "category": "element_selector",
+      "site": 118,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "b131a04b9ffb90de72d5b508c6ab449d2b35b5725055c3b3f83f9cb61dfd4193"
+    },
+    {
+      "id": "M168",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "6c446d5c1e2f62657a68c3d2b85fc325eb5c7d5bdcf5d4b8fc2421a9078237a2"
+    },
+    {
+      "id": "M169",
+      "category": "dmem_offset",
+      "site": 185,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v15:0",
+        "expected": 206,
+        "actual": 118
+      },
+      "candidate_sha256": "a784d92f3bef0356133d4dc1215bd266b74f55aca68f292fcd966c0be04b38ff"
+    },
+    {
+      "id": "M170",
+      "category": "element_selector",
+      "site": 73,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 57
+      },
+      "candidate_sha256": "97d09520cb845fd7e255d2e8b742069060365d93bba5895fe9cd3d8b37e38057"
+    },
+    {
+      "id": "M171",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3116,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "0412aac18406766ad8e64eadf97e1d56c9406720181a95bdd396454ee332d66b"
+    },
+    {
+      "id": "M172",
+      "category": "dmem_offset",
+      "site": 199,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 0,
+        "actual": 49
+      },
+      "candidate_sha256": "0e154f4336ef656313375b6304958b5d59c043f479a82818e82c3ba7b08d8360"
+    },
+    {
+      "id": "M173",
+      "category": "element_selector",
+      "site": 35,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "b9cc3eb9f272a0118d5aa24d30f3eb3b7c729b78512881d81396e4da58cb9728"
+    },
+    {
+      "id": "M174",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "ee944c4518ad9ca327f0721cbec4590af09083e32f27c733e9e0bea1a26c722c"
+    },
+    {
+      "id": "M175",
+      "category": "dmem_offset",
+      "site": 43,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 36
+      },
+      "candidate_sha256": "9dbf09cb81cabe10232d4e9bc3924aa5f465b8414b6e8527ee9e841102163d67"
+    },
+    {
+      "id": "M176",
+      "category": "element_selector",
+      "site": 37,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 19
+      },
+      "candidate_sha256": "ba6696246dbec7b93f75f8844caf0dd4dd2a2877e96883f5c69c31ad396fcfd2"
+    },
+    {
+      "id": "M177",
+      "category": "flag_clobber",
+      "site": 92,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3114,
+        "expected": 31,
+        "actual": 32
+      },
+      "candidate_sha256": "0fde2c839479bf4bcee6740dd5cc80ea3cd0fc5862b6105b32236b3290f8940c"
+    },
+    {
+      "id": "M178",
+      "category": "dmem_offset",
+      "site": 74,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 84
+      },
+      "candidate_sha256": "c1be9ab1721b21bdf5015c97cec1f90a1017de8e180214640c1cafb78b4c55ad"
+    },
+    {
+      "id": "M179",
+      "category": "element_selector",
+      "site": 168,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "7cc837b06ebb948eb5b556315508db2adfc9297d25b2a460fe428f84496b98d2"
+    },
+    {
+      "id": "M180",
+      "category": "flag_clobber",
+      "site": 188,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w0-x-1-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 0,
+        "actual": 255
+      },
+      "candidate_sha256": "5317d214661fa3b367c506822c8c59d035cf913c17a9623108e39a7da81b705c"
+    },
+    {
+      "id": "M181",
+      "category": "dmem_offset",
+      "site": 38,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 47
+      },
+      "candidate_sha256": "8056c7879c719d5603f4734140b047af9a62183ecd052daaedf26a8a53203f32"
+    },
+    {
+      "id": "M182",
+      "category": "element_selector",
+      "site": 39,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 98
+      },
+      "candidate_sha256": "609ad55660beeb98478e97fa956f0bd27a42836eb2f5f334172116c4633c7e4f"
+    },
+    {
+      "id": "M183",
+      "category": "dmem_offset",
+      "site": 122,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 163
+      },
+      "candidate_sha256": "14fd25e08f1e938b1e40f8f1c033a5649004c48d29294f30e6cbaf9501bbb021"
+    },
+    {
+      "id": "M184",
+      "category": "element_selector",
+      "site": 176,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "f34b5ca14da4a4e12f0b8980f9977bc8c12f24401d7915117368e282f29acb9c"
+    },
+    {
+      "id": "M185",
+      "category": "dmem_offset",
+      "site": 211,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3168,
+        "expected": 254,
+        "actual": 61
+      },
+      "candidate_sha256": "e7e8178fb4108daec88c37916753a7ca8379e383147b7792a07cfb7a95469ba5"
+    },
+    {
+      "id": "M186",
+      "category": "element_selector",
+      "site": 76,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "bb2f4aa6b354c903d41a6b6acb1bf46ffb2c1251b7135d31ffdbd90c99f2126a"
+    },
+    {
+      "id": "M187",
+      "category": "dmem_offset",
+      "site": 79,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 100
+      },
+      "candidate_sha256": "d486d3d8455ed9fe1ca14428351d90654d8357efd0f47fec87d583cb2a1f6b44"
+    },
+    {
+      "id": "M188",
+      "category": "element_selector",
+      "site": 177,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 185
+      },
+      "candidate_sha256": "c0bfe92700110620384b15a1249961a983e5135cab637f2e22a58c4b6551eaff"
+    },
+    {
+      "id": "M189",
+      "category": "dmem_offset",
+      "site": 180,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v11:0",
+        "expected": 202,
+        "actual": 206
+      },
+      "candidate_sha256": "1b705c69a9a2f93d189d28f0a8cb9529e3b2caae62845c05717263147ceb5681"
+    },
+    {
+      "id": "M190",
+      "category": "element_selector",
+      "site": 35,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 193
+      },
+      "candidate_sha256": "c66d5ca8a1e101fd1bcc435897792348d4084588d5965d9bd9914c3da637a240"
+    },
+    {
+      "id": "M191",
+      "category": "dmem_offset",
+      "site": 217,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "9b5ef5c4a363521478c86265af836788ce7f6f2546a808496fad3405e1de8c43"
+    },
+    {
+      "id": "M192",
+      "category": "element_selector",
+      "site": 83,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 180
+      },
+      "candidate_sha256": "23c09ec08b410db8aa924ad213cac2b9b4eccfdc6735e1ecd5393c201449fc4e"
+    },
+    {
+      "id": "M193",
+      "category": "dmem_offset",
+      "site": 74,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 111
+      },
+      "candidate_sha256": "3c11b0946e577f33f7c298e9bb327491021040c85f40b450926a733418a5c199"
+    },
+    {
+      "id": "M194",
+      "category": "element_selector",
+      "site": 134,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 121
+      },
+      "candidate_sha256": "184c621ecdab32abece4dcdc6488fa7253dec825c8dc33094ce17d3f8a0bb936"
+    },
+    {
+      "id": "M195",
+      "category": "dmem_offset",
+      "site": 43,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 20
+      },
+      "candidate_sha256": "24055e748439c2eb2440182fd68bd9e7cd96ecebc9737ee12dec0dae525747b8"
+    },
+    {
+      "id": "M196",
+      "category": "element_selector",
+      "site": 131,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 10
+      },
+      "candidate_sha256": "fb24e25fc38b84580d714b3e59710aac72a88dcd6416e2bcb8876bc34ddc572b"
+    },
+    {
+      "id": "M197",
+      "category": "dmem_offset",
+      "site": 217,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3153,
+        "expected": 63,
+        "actual": 0
+      },
+      "candidate_sha256": "a16c5a2d72c332122a6fc89b1a0c8d8796903b700a342771e725feb8f6bcad2f"
+    },
+    {
+      "id": "M198",
+      "category": "element_selector",
+      "site": 166,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "07d2ba2b95a7460f05ad174b87fb20845d45a4ee98b5648adf87db7493604a62"
+    },
+    {
+      "id": "M199",
+      "category": "dmem_offset",
+      "site": 215,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "6a4b21b074a222aa47b42688423d403081df2015c570d7af8735f69df0d3c350"
+    },
+    {
+      "id": "M200",
+      "category": "element_selector",
+      "site": 80,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "128181dd314357c51ad8d10c2729ae2a22a0d8c29bb46ab2b51ed45f61a9f2d2"
+    },
+    {
+      "id": "M201",
+      "category": "dmem_offset",
+      "site": 180,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "v11:0",
+        "expected": 202,
+        "actual": 118
+      },
+      "candidate_sha256": "0083adcdc5a5b914885ac2f7251031adc07c6c1a727d7160f945b98c98af6177"
+    },
+    {
+      "id": "M202",
+      "category": "element_selector",
+      "site": 32,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "984d46f03010eb720ed894d27a7e7946dd88cc166fc44ac2fa490ac36fbbb40f"
+    },
+    {
+      "id": "M203",
+      "category": "dmem_offset",
+      "site": 28,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 201
+      },
+      "candidate_sha256": "0592d01314c516c756f9df384e8a5208494fb7ba6736e76fd597e822c84b0fb6"
+    },
+    {
+      "id": "M204",
+      "category": "element_selector",
+      "site": 120,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 227,
+        "actual": 171
+      },
+      "candidate_sha256": "71a9a0c2ca878f511ce798ccc14c92c2c132c57e3a098792ec0db3467e3d8181"
+    },
+    {
+      "id": "M205",
+      "category": "dmem_offset",
+      "site": 215,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3040,
+        "expected": 83,
+        "actual": 0
+      },
+      "candidate_sha256": "4d95da8602ef41befcf5de164054cc285297649f029924d8d5472fc90f28abd4"
+    },
+    {
+      "id": "M206",
+      "category": "element_selector",
+      "site": 128,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 209
+      },
+      "candidate_sha256": "6635b1702f25357b5c920245ca333666efc58cea8f112651f5ece069a90b32e8"
+    },
+    {
+      "id": "M207",
+      "category": "dmem_offset",
+      "site": 89,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 188
+      },
+      "candidate_sha256": "73e9ba0f5fe021c609e7537110a0bf97a0d7ffb396aa8c56f727a5c1d7f33dba"
+    },
+    {
+      "id": "M208",
+      "category": "element_selector",
+      "site": 77,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 157
+      },
+      "candidate_sha256": "c4db91b781c5380c6ccf800fa60d044bf9c4d914638532ca59a3e907c62ecfed"
+    },
+    {
+      "id": "M209",
+      "category": "dmem_offset",
+      "site": 33,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 81
+      },
+      "candidate_sha256": "300150387a561ee349f8373c6dee68a1ad3e843ed0cd7e5a1780e96f51a9a0f4"
+    },
+    {
+      "id": "M210",
+      "category": "element_selector",
+      "site": 72,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 148
+      },
+      "candidate_sha256": "39c6cfb86c6ee5494b8f7ecedf80ac33ce6f14b8839f9ee167d5eec858e791e2"
+    },
+    {
+      "id": "M211",
+      "category": "dmem_offset",
+      "site": 79,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 16
+      },
+      "candidate_sha256": "1705d4af27f5ec592c241923704bcec1bf6c502947c7819cb9505c8bdf84b534"
+    },
+    {
+      "id": "M212",
+      "category": "element_selector",
+      "site": 124,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "0437bc708594b36898f6a84d856c1c0efa856ca669e23e8d8b2c662d1747e4db"
+    },
+    {
+      "id": "M213",
+      "category": "dmem_offset",
+      "site": 214,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 65
+      },
+      "candidate_sha256": "012ad099821374e755688596b40e1ada3895544bade860f1487b1eed9c772b1b"
+    },
+    {
+      "id": "M214",
+      "category": "element_selector",
+      "site": 177,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "0109f5ead81d39cec667e81597ab8692f033aea49c7a3a055bb8b40c4a5915dd"
+    },
+    {
+      "id": "M215",
+      "category": "dmem_offset",
+      "site": 211,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "g13",
+        "expected": 3200,
+        "actual": 3204
+      },
+      "candidate_sha256": "cc29a50cfcf660586f0d24a70f9a114c10b0cfbab059dda2377211ae01fd718f"
+    },
+    {
+      "id": "M216",
+      "category": "element_selector",
+      "site": 167,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "62cbc98491ba4042ef3f30e5d9cca6ebd16bc8f8fa94147e48f767d7a708de3b"
+    },
+    {
+      "id": "M217",
+      "category": "dmem_offset",
+      "site": 199,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3073,
+        "expected": 254,
+        "actual": 255
+      },
+      "candidate_sha256": "76e92ee3a707437aae26392d221db8aa873c777da1b46b929eb44b52d10a1972"
+    },
+    {
+      "id": "M218",
+      "category": "element_selector",
+      "site": 119,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 105
+      },
+      "candidate_sha256": "3dab66a735d9fbee94f5d16a4478e1c7b3318fa9e21f5e0a10534d3eb4093ea6"
+    },
+    {
+      "id": "M219",
+      "category": "dmem_offset",
+      "site": 33,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 225
+      },
+      "candidate_sha256": "dc8374572debde881b04ba9e41356ace7fb1cf29197cc1e9e2c2a67015a154e8"
+    },
+    {
+      "id": "M220",
+      "category": "element_selector",
+      "site": 176,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "e0b733f764f027b74e184e66e04d40813c82123eb750bc1b8944deef5ef6b257"
+    },
+    {
+      "id": "M221",
+      "category": "dmem_offset",
+      "site": 208,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "live-out mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "resource": "g24",
+        "expected": 2048,
+        "actual": 2052
+      },
+      "candidate_sha256": "b1dbaf83706857748567db2e08479cf524ca1c4d2dad5938a0857ad0f8cfd80f"
+    },
+    {
+      "id": "M222",
+      "category": "element_selector",
+      "site": 81,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "5aee50a80f5364d148fee82a2b5b48977435784d454c76b6e42cebc99dbbef7e"
+    },
+    {
+      "id": "M223",
+      "category": "dmem_offset",
+      "site": 127,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 102
+      },
+      "candidate_sha256": "a78e4d07f9b292890d43625ea465fcbf654be9d935163aa33ae7be93d8b48a92"
+    },
+    {
+      "id": "M224",
+      "category": "element_selector",
+      "site": 125,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "37695896af6b0d5ac55cb4767d20b7e2b8f51f6b64f86c64e019e7fa7b07a3c1"
+    },
+    {
+      "id": "M225",
+      "category": "dmem_offset",
+      "site": 132,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 194
+      },
+      "candidate_sha256": "c5ea70cd8fe5dc231c95f98ebc75443c6e07c6ada808ed27c8ae8be91fb631ec"
+    },
+    {
+      "id": "M226",
+      "category": "element_selector",
+      "site": 82,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "d56ece80495b4925a9684adad558d259ae2a2c72a476a6f63909a1bdd89b1655"
+    },
+    {
+      "id": "M227",
+      "category": "dmem_offset",
+      "site": 33,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 84
+      },
+      "candidate_sha256": "d2ff9bda853847499109874071dd8b6e489262e232db7fc3b357429a2c2117f6"
+    },
+    {
+      "id": "M228",
+      "category": "element_selector",
+      "site": 76,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 34
+      },
+      "candidate_sha256": "3af5edd0b5404e29005280e039cb24c18e523b989ca50d9a8b6460ad2796d3e4"
+    },
+    {
+      "id": "M229",
+      "category": "dmem_offset",
+      "site": 84,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 174
+      },
+      "candidate_sha256": "8688bcfb0fb894643c58fe1f4e516ecca60429d18b658b391dd23114b315aefa"
+    },
+    {
+      "id": "M230",
+      "category": "element_selector",
+      "site": 42,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "9865e2b2f61c7615141b2585a67c5036db0fec3a96fdff96f7698217c3f0147b"
+    },
+    {
+      "id": "M231",
+      "category": "dmem_offset",
+      "site": 214,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3104,
+        "expected": 31,
+        "actual": 0
+      },
+      "candidate_sha256": "a564b227813179e24e15684e1e967ff1dcf604ae2a6e6eabc4f01256b5289411"
+    },
+    {
+      "id": "M232",
+      "category": "element_selector",
+      "site": 183,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 96
+      },
+      "candidate_sha256": "50c5258edb56b731d46dfb36582060f4f2baef8af3c08093fbb020a4b2d11979"
+    },
+    {
+      "id": "M233",
+      "category": "dmem_offset",
+      "site": 33,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 237
+      },
+      "candidate_sha256": "368f292d5ca9f6dc329a16198eb48bffd059abbb99756c36ca4703253217f030"
+    },
+    {
+      "id": "M234",
+      "category": "element_selector",
+      "site": 40,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "a28ae0a8a3decf6b184428296e4df5916967908b2a351deb6897a531aedb095b"
+    },
+    {
+      "id": "M235",
+      "category": "dmem_offset",
+      "site": 132,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3169,
+        "expected": 0,
+        "actual": 32
+      },
+      "candidate_sha256": "3fa0ffcdfc6ed26d4aa9c09ee2838da450ad074a1ce837b89196f9c1cb785e06"
+    },
+    {
+      "id": "M236",
+      "category": "element_selector",
+      "site": 166,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 154
+      },
+      "candidate_sha256": "c4c01c22089f0cc59576b15f5bed8ddaf158a51ed784f5c6c650897787d65f0f"
+    },
+    {
+      "id": "M237",
+      "category": "dmem_offset",
+      "site": 200,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "extreme-w-8-x-8191-s0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3184,
+        "expected": 0,
+        "actual": 168
+      },
+      "candidate_sha256": "7681c95208d894891740c683aafe89a86b36b39739daa5b6f015521ea42ab212"
+    },
+    {
+      "id": "M238",
+      "category": "element_selector",
+      "site": 131,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 29,
+        "actual": 28
+      },
+      "candidate_sha256": "1f95eb9b0ebe4c2abe0a38592c72f54bc532db77e5179350f0f833a5ebbd2e3b"
+    },
+    {
+      "id": "M239",
+      "category": "dmem_offset",
+      "site": 122,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "random-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3072,
+        "expected": 41,
+        "actual": 105
+      },
+      "candidate_sha256": "db61b569dd5d3def8a0b5189ba45b3151ff014b74c3e59defde09aba287b577c"
+    },
+    {
+      "id": "M240",
+      "category": "element_selector",
+      "site": 39,
+      "rejected": true,
+      "valid_wrong_variant": true,
+      "reason": "reference DMEM mismatch",
+      "tile": "alternating-0",
+      "detail": {
+        "static": {
+          "kind": "rewrite",
+          "pass": false,
+          "reason": "instruction multiset changed"
+        },
+        "byte_offset": 3074,
+        "expected": 226,
+        "actual": 227
+      },
+      "candidate_sha256": "fda26dca1a080bb6f157ccbf6bdac01dcd91e11f517de315440a796c4ce9828d"
+    }
+  ]
+}
