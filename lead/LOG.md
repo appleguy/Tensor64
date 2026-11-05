@@ -208,3 +208,12 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Lead rulings: the FO01-04 shared answer-first opener stands; VP01-08 "you get to see" stands; DG01-05 and 06 are resubmitted together.
   - P2 now has 142 active accepted, 5 in repair and 5 dropped.
   - Step 0 passed. Sent round 13 (stem t64w18-2f4e92bd): dispositions, 5 repairs verbatim, a grammatical deletion test for beats, and the last new unit (20 of 20). Later turns are repairs only.
+- {{dt}} W1 round-13 R1 and the round-14 send.
+  - The round-13 reply (stem t64w18) was COMPLETE. All six hashes matched. The last unit is hearing-process-01 (NIDCD "How Do We Hear?"), so the P2 drafting budget is spent at 20 of 20.
+  - Fresh-Sonnet R1 results:
+    - VP v3 final: 1/0/0 (894e0a43). Vision is closed at 8/8.
+    - DG v2: 3/1/0 (7b85226e). DG01-02 goes to the final attempt, because its "You've got" repeated DG01-08's template.
+    - HR v1: 3/5/0 (6c11a4ed). The repairs cover deletable beats, an added causal shape in neutral 05, and added part-whole or route claims. No soundwaves duplicate was found. Rights are PROVISIONAL.
+  - Lead ruling: "You can thank X for Y" stands where accepted (VP01-04, DG01-06); HR01-04 takes a new template.
+  - P2 now has 149 active accepted, 6 in repair and 5 dropped.
+  - Step 0 passed. Sent round 14 (stem t64w19-50efdcc0), repairs only: DG01-02 (final) and HR01-02/04/05/06/08 (first attempt).
