@@ -1,7 +1,7 @@
 """Synthetic trainer bridge for a pinned compact chat snapshot.
 
-All phase records must already be in one immutable snapshot. This is not an
-admitted corpus loader and retains the fixture's in-memory reference ledger.
+Snapshots may extend at a phase boundary. This is not an admitted corpus
+loader and retains the fixture's in-memory reference ledger.
 """
 import hashlib
 import json
@@ -25,27 +25,32 @@ class StoredChatFixtureReplay(MappedFixtureReplay):
         self._chat.set_phase("stable", view, self.train_sha)
         self._chat_lookup = lookup
 
-    def _chat_view(self, packed):
+    def _chat_view(self, packed, store=None):
+        store = self._chat.store if store is None else store
         lookup = {}
         for index, item in enumerate(packed["chat"]):
             rec = item["record"]
-            result = self._chat.store._db.execute(
+            result = store._db.execute(
                 "SELECT rowid, record_sha256 FROM chat WHERE record_id=?", (rec["record_id"],)).fetchone()
             if result is None:
                 raise ValueError("fixture chat record absent from store")
             ordinal = result[0] - 1
             digest = hashlib.sha256(json.dumps(rec, ensure_ascii=False, sort_keys=True,
                                                separators=(",", ":")).encode("utf-8")).digest()
-            row = self._chat.store.get_ordinal(ordinal)
+            row = store.get_ordinal(ordinal)
             if (result[1] != digest or row["source_id"] != rec["source_id"]
                     or row["inputs"] != item["x"] or row["labels"] != item["y"]):
                 raise ValueError("fixture chat store record differs from manifest")
             lookup[rec["record_id"]] = (ordinal, index)
         return np.asarray(sorted(value[0] for value in lookup.values()), dtype=np.uint32), lookup
 
-    def transition(self, phase, train, dev, tokenizer):
-        view, lookup = self._chat_view(self._pack(train, tokenizer))
+    def transition(self, phase, train, dev, tokenizer, *, store=None):
+        if store is not None and not store.extends(self._chat.store):
+            raise ValueError("chat store is not a compatible extension")
+        view, lookup = self._chat_view(self._pack(train, tokenizer), store)
         super().transition(phase, train, dev, tokenizer)
+        if store is not None:
+            self._chat.extend_store(store)
         self._chat.set_phase(phase, view, self.train_sha)
         self._chat_lookup = lookup
 

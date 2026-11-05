@@ -40,11 +40,28 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     payload = (json.dumps(extra) + "\n").encode()
     (tmp_path / "decay-extra.jsonl").write_bytes(payload)
     decay_data = json.loads((tmp_path / "decay.json").read_text())
+    decay_chat = [{"record_id": f"decay-chat-{i}", "role": "TRAIN", "source_family": "family",
+                   "accepted_for_training": True,
+                   "turns": [["user", f"New decay question {i}"], ["assistant", " a" * 49]]}
+                  for i in range(20)]
+    chat_payload = b"".join((json.dumps(row) + "\n").encode() for row in decay_chat)
+    (tmp_path / "decay-chat.jsonl").write_bytes(chat_payload)
+    decay_data["sources"] = [source for source in decay_data["sources"] if source["kind"] != "chat"]
+    decay_data["sources"].append({"source_id": "decay-chat", "path": "decay-chat.jsonl",
+                                   "sha256": digest(chat_payload), "kind": "chat"})
     decay_data["sources"].append({"source_id": "decay-extra-source", "path": "decay-extra.jsonl",
                                   "sha256": digest(payload), "kind": "general"})
     payload = json.dumps(decay_data).encode()
     (tmp_path / "decay.json").write_bytes(payload)
     decay = read_manifest(tmp_path / "decay.json", digest(payload), "TRAIN")
+    decay_catalog = tmp_path / "decay-catalog.sqlite"
+    decay_catalog_receipt = build_catalog(tmp_path / "decay.json", decay["manifest_sha256"],
+                                           tmp_path / "DEV.json", dev["manifest_sha256"], decay_catalog)
+    decay_store = tmp_path / "decay-chat.sqlite"
+    with ChatTokenStore(store, store_receipt["store_sha256"]) as original:
+        decay_store_receipt = build_chat_token_store(decay_catalog, decay_catalog_receipt["catalog_sha256"],
+                                                      TOKENIZER, TOKENIZER_SHA, 64, decay_store,
+                                                      base_store=original)
     arch = {"d_model": 16, "n_heads": 2, "n_kv_heads": 1, "head_dim": 8,
             "n_physical_layers": 1, "loops": 1, "shared_ffn_hidden": 16,
             "num_experts": 2, "expert_ffn_hidden": 8, "top_k": 1,
@@ -160,8 +177,16 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
     branch_resumed = tmp_path / "branch-resumed"
     shutil.copytree(branch, branch_resumed)
+    refused = subprocess.run([*base, "--save-dir", str(branch), *boundary_options,
+                              "--g2b-cpu-fixture-decay", str(tmp_path / "decay.json"),
+                              "--g2b-cpu-fixture-decay-sha", decay["manifest_sha256"],
+                              "--g2b-cpu-fixture-resume-branch"], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "fixture chat record absent from store" in refused.stderr
     decay_options = ("--g2b-cpu-fixture-decay", str(tmp_path / "decay.json"),
-                     "--g2b-cpu-fixture-decay-sha", decay["manifest_sha256"])
+                     "--g2b-cpu-fixture-decay-sha", decay["manifest_sha256"],
+                     "--g2b-cpu-fixture-decay-chat-store", str(decay_store),
+                     "--g2b-cpu-fixture-decay-chat-store-sha", decay_store_receipt["store_sha256"])
     run(branch, (*boundary_options, *decay_options, "--g2b-cpu-fixture-resume-branch"))
     records = [json.loads(line) for line in (branch / "progress.jsonl").read_text().splitlines()]
     assert [r["qat"] for r in records] == [False, False, True, True]
@@ -171,6 +196,9 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     assert final["sampler_state"]["ledger"]["counts"]["stable"] == held["sampler_state"]["ledger"]["counts"]["stable"]
     assert final["sampler_state"]["ledger"]["counts"]["decay"]["chat"] > 0
     assert final["sampler_state"]["mapped_general"]["view_binding"] == decay["manifest_sha256"]
+    assert final["sampler_state"]["stored_chat"]["store_history"] == [store_receipt["store_sha256"],
+                                                                       decay_store_receipt["store_sha256"]]
+    assert any(final["sampler_state"]["stored_chat"]["exposures"][5000:])
     pause.write_text("pause during decay")
     decay_resume_options = (*boundary_options, *decay_options, "--g2b-cpu-fixture-resume-branch",
                             "--pause-file", str(pause))
