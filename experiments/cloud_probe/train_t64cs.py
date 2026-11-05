@@ -166,9 +166,17 @@ class _LightTokenizer:
         from tokenizers import Tokenizer
         f = path / "tokenizer.json" if path.is_dir() else path
         self._t = Tokenizer.from_file(str(f))
-        self.eos_token_id = self._t.token_to_id("<|endoftext|>")
-        if self.eos_token_id is None:
-            raise RuntimeError("tokenizer lacks <|endoftext|>")
+        names = ("bos", "eos", "eot", "pad", "system", "user", "assistant", "think_start", "think_end")
+        ids = [self._t.token_to_id(f"<|t64_{name}|>") for name in names]
+        if any(i is not None for i in ids):
+            if ids != list(range(9)):
+                raise RuntimeError("invalid G2-B control ABI")
+            self.eos_token_id = 1
+            self._t.encode_special_tokens = True
+        else:
+            self.eos_token_id = self._t.token_to_id("<|endoftext|>")
+            if self.eos_token_id is None:
+                raise RuntimeError("tokenizer lacks <|endoftext|>")
 
     def __len__(self) -> int:
         return self._t.get_vocab_size(with_added_tokens=True)
@@ -555,6 +563,8 @@ def main() -> None:
         save.mkdir(parents=True, exist_ok=True)
     tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
+    if isinstance(tokenizer, _LightTokenizer) and tokenizer._t.token_to_id("<|t64_bos|>") is not None:
+        raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
         ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
