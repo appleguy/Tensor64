@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `202f2218`. This is provisional
+Trainer and fixture implementation: Tensor64 `6b57b872`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q -s experiments/g2b_sft_design
 ```
 
-Result: 41 passed. The source-bound synthetic chat sampler consumed one
+Result: 42 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -39,7 +39,15 @@ at step 1. The trainer saved the unique, branch and latest checkpoints with
 both boundary flags set and QAT still off. It refused an unacknowledged resume
 and rejected a modified checkpoint missing the branch-hold flag before another
 optimizer update. The focused trainer test passed after this resume guard was
-added; the 41-test suite passed with the coincident-checkpoint fix.
+added. A subsequent regression also rejects changing the checkpoint's Q15
+scale to FP32 on fixture resume.
+
+An independent numerical schedule test uses the trainer's WSD function with
+22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
+peak at step 19,465 and decreases on the next step; the QAT boundary helper
+switches at zero-based step 19,465. The last scheduled update is one decay
+increment above the 0.0002 endpoint, which is reached at the unscheduled step
+22,900. This is a calculation test, not a 22,900-update trainer run.
 
 An independent accounting test in `55ee4df6` consumed 5,000,250 distinct
 synthetic chat label identities and 5,025,250 total chat labels with repeated
