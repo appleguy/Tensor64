@@ -1,0 +1,6 @@
+sample max absolute error: 0.0017965435981750488
+tokens=1 backend_max_abs_delta=7.62939453e-06 bit_mismatches=9
+tokens=3 backend_max_abs_delta=3.81469727e-06 bit_mismatches=25
+sampled_max_gate_abs_error=0.0003721484533; prior_fixture_q30=571931591
+sample max absolute error: 0.0002146035978080052
+exact rational intervals checked: 21529
