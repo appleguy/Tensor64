@@ -1,8 +1,8 @@
 """Bounded phase-aware chat draws from a pinned provisional token store.
 
-This is a replay component, not corpus admission or a trainer entrypoint. One
-immutable store contains all records to be used by the run. Its phase views
-must be constructed and source-qualified by the caller.
+This is a replay component, not corpus admission or a trainer entrypoint.
+Immutable stores can be extended at phase boundaries. Phase views must be
+constructed and source-qualified by the caller.
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ class CompactChatReplay:
         if not isinstance(store, ChatTokenStore) or store.count > np.iinfo(np.uint32).max:
             raise ValueError("invalid chat store")
         self.store = store
+        self.store_history = [store.sha256]
+        self.pending_extension = False
         self.exposures = np.zeros(store.count, dtype=np.uint8)
         self.active = np.empty(store.count, dtype=np.uint32)
         self.remaining = 0
@@ -32,6 +34,19 @@ class CompactChatReplay:
         self.counts = {p: {"labels": 0, "masked": 0, "eos": 0} for p in ("stable", "decay", "sft")}
         self.blocks = {p: {"labels": 0, "eos": 0, "completed": []} for p in self.counts}
         self.rng = np.random.default_rng(seed)
+
+    def extend_store(self, store):
+        """Bind a checked append-only store before the next phase transition."""
+        if (self.pending_extension or self.phase not in {"stable", "decay"} or not isinstance(store, ChatTokenStore)
+                or store.count > np.iinfo(np.uint32).max or not store.extends(self.store)):
+            raise ValueError("chat store is not a compatible extension")
+        exposures = np.zeros(store.count, dtype=np.uint8)
+        exposures[:len(self.exposures)] = self.exposures
+        active = np.empty(store.count, dtype=np.uint32)
+        active[:self.remaining] = self.active[:self.remaining]
+        self.store, self.exposures, self.active = store, exposures, active
+        self.store_history.append(store.sha256)
+        self.pending_extension = True
 
     def set_phase(self, phase, ordinals, binding):
         """Bind a sorted store-ordinal view; preserve exposures across phases."""
@@ -50,8 +65,11 @@ class CompactChatReplay:
         eligible = self.view[self.exposures[self.view] < 4]
         self.active[:len(eligible)] = eligible
         self.remaining = len(eligible)
+        self.pending_extension = False
 
     def draw(self):
+        if self.pending_extension:
+            raise RuntimeError("chat store extension requires next phase")
         if self.view is None or not self.remaining:
             raise RuntimeError("chat phase exhausted or unbound")
         slot = int(self.rng.integers(self.remaining))
@@ -87,9 +105,9 @@ class CompactChatReplay:
                 raise ValueError(f"{phase} EOS rate below 1% in block {index}")
 
     def state(self):
-        if self.view is None:
+        if self.view is None or self.pending_extension:
             raise ValueError("chat phase not bound")
-        return {"store_sha256": self.store.sha256, "phase": self.phase,
+        return {"store_sha256": self.store.sha256, "store_history": list(self.store_history), "phase": self.phase,
                 "phase_binding": self.phase_binding, "phase_bindings": dict(self.phase_bindings),
                 "view_digest": self.view_digest, "exposures": self.exposures.copy(),
                 "active": self.active[:self.remaining].copy(), "unique_labels": self.unique_labels,
@@ -97,7 +115,8 @@ class CompactChatReplay:
                 "rng": copy.deepcopy(self.rng.bit_generator.state)}
 
     def set_state(self, state):
-        if (self.view is None or state.get("store_sha256") != self.store.sha256
+        if (self.view is None or self.pending_extension or state.get("store_sha256") != self.store.sha256
+                or state.get("store_history") != self.store_history
                 or state.get("phase") != self.phase or state.get("phase_binding") != self.phase_binding
                 or state.get("view_digest") != self.view_digest):
             raise ValueError("chat replay binding changed")

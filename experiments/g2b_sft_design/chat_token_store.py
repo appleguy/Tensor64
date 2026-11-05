@@ -18,12 +18,14 @@ from experiments.g2b_sft_design.templates import IGNORE, chat, load_tokenizer
 
 
 def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_sha,
-                           seq_len, output_path):
+                           seq_len, output_path, *, base_store=None):
     """Publish only after every TRAIN chat record is pinned and audited.
 
     Records are packed independently and streamed to SQLite. The caller must
     separately establish admission, cross-split near-duplicate clearance and
-    phase membership. This store neither samples nor enforces exposure caps.
+    phase membership. When supplied, base_store is copied to a new immutable
+    snapshot; existing record IDs must have identical source and token content.
+    This store neither samples nor enforces exposure caps.
     """
     _check_sha(catalog_sha)
     _check_sha(tokenizer_sha)
@@ -33,6 +35,10 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
     if _sha256(tokenizer_path) != tokenizer_sha:
         raise ValueError("tokenizer hash mismatch")
     tokenizer = load_tokenizer(tokenizer_path)
+    if base_store is not None and (not isinstance(base_store, ChatTokenStore)
+                                   or base_store.seq_len != seq_len
+                                   or base_store.tokenizer_sha != tokenizer_sha):
+        raise ValueError("base chat store configuration differs")
     output = Path(output_path)
     if not output.parent.is_dir():
         raise ValueError("token store output directory does not exist")
@@ -41,17 +47,22 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
     temporary = Path(name)
     try:
         with closing(sqlite3.connect(temporary)) as db:
-            db.executescript("""
+            if base_store is None:
+                db.executescript("""
                 CREATE TABLE metadata(catalog_sha TEXT NOT NULL, tokenizer_sha TEXT NOT NULL,
                                       seq_len INTEGER NOT NULL, role TEXT NOT NULL);
                 CREATE TABLE chat(record_id TEXT PRIMARY KEY, source_id TEXT NOT NULL,
                                   inputs BLOB NOT NULL, labels BLOB NOT NULL,
                                   n_tokens INTEGER NOT NULL, n_labels INTEGER NOT NULL);
             """)
+            else:
+                base_store._db.backup(db)
             db.execute("BEGIN IMMEDIATE")
-            db.execute("INSERT INTO metadata VALUES (?, ?, ?, 'TRAIN')",
-                       (catalog_sha, tokenizer_sha, seq_len))
-            count = labels = 0
+            if base_store is None:
+                db.execute("INSERT INTO metadata VALUES (?, ?, ?, 'TRAIN')",
+                           (catalog_sha, tokenizer_sha, seq_len))
+            else:
+                db.execute("UPDATE metadata SET catalog_sha=?", (catalog_sha,))
             for record in iter_catalog_records(catalog_path, catalog_sha, "TRAIN"):
                 if record["kind"] != "chat":
                     continue
@@ -66,12 +77,17 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
                 if any(v < 0 or v > 65535 for v in x) or any(v != IGNORE and not 0 <= v <= 32767 for v in y):
                     raise ValueError("token out of packed 16-bit range")
                 n_labels = sum(v != IGNORE for v in y)
-                db.execute("INSERT INTO chat VALUES (?, ?, ?, ?, ?, ?)",
-                           (record["record_id"], record["source_id"],
-                            struct.pack(f"<{len(x)}H", *x), struct.pack(f"<{len(y)}h", *y),
-                            len(x), n_labels))
-                count += 1
-                labels += n_labels
+                row = (record["record_id"], record["source_id"],
+                       struct.pack(f"<{len(x)}H", *x), struct.pack(f"<{len(y)}h", *y),
+                       len(x), n_labels)
+                existing = db.execute("SELECT record_id,source_id,inputs,labels,n_tokens,n_labels FROM chat WHERE record_id=?",
+                                      (record["record_id"],)).fetchone()
+                if existing is not None:
+                    if existing != row:
+                        raise ValueError("chat record identity changed across stores")
+                else:
+                    db.execute("INSERT INTO chat VALUES (?, ?, ?, ?, ?, ?)", row)
+            count, labels = db.execute("SELECT count(*), coalesce(sum(n_labels),0) FROM chat").fetchone()
             if not count:
                 raise ValueError("catalog contains no TRAIN chat records")
             db.commit()
@@ -109,7 +125,18 @@ class ChatTokenStore:
             self.close()
             raise ValueError("chat store ordinals are not contiguous")
         self.count = count
-        self.seq_len = self._db.execute("SELECT seq_len FROM metadata WHERE role='TRAIN'").fetchone()[0]
+        self.seq_len, self.tokenizer_sha = self._db.execute(
+            "SELECT seq_len, tokenizer_sha FROM metadata WHERE role='TRAIN'").fetchone()
+
+    def extends(self, previous):
+        """Compare the entire old ordinal prefix, including IDs and token blobs."""
+        if (not isinstance(previous, ChatTokenStore) or self.count < previous.count
+                or self.seq_len != previous.seq_len or self.tokenizer_sha != previous.tokenizer_sha):
+            return False
+        columns = "record_id,source_id,inputs,labels,n_tokens,n_labels"
+        old = previous._db.execute(f"SELECT {columns} FROM chat ORDER BY rowid")
+        new = self._db.execute(f"SELECT {columns} FROM chat WHERE rowid<=? ORDER BY rowid", (previous.count,))
+        return all(a == b for a, b in zip(old, new))
 
     def close(self):
         self._db.close()

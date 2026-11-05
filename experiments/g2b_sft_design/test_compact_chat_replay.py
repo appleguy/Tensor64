@@ -1,4 +1,5 @@
 import copy
+import sqlite3
 
 import numpy as np
 import pytest
@@ -7,6 +8,9 @@ from experiments.g2b_sft_design.chat_token_store import ChatTokenStore, build_ch
 from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.replay_ledger import ReplayLedger
 from experiments.g2b_sft_design.source_catalog import build_catalog
+from experiments.g2b_sft_design.source_catalog import _sha256
+from experiments.g2b_sft_design.test_source_catalog import pair
+from experiments.g2b_sft_design.test_source_manifest import chat, fixture
 from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, inputs
 
 
@@ -103,3 +107,76 @@ def test_replay_rejects_changed_bindings_and_corrupt_exposures(store):
     replay.blocks["stable"]["completed"].append({"labels": 250_000, "eos": 2499})
     with pytest.raises(ValueError, match="EOS rate"):
         replay.require_eos_floor("stable")
+
+
+def test_store_extension_preserves_exposures_and_resume(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    train, dev = pair(tmp_path)
+    first_catalog = tmp_path / "first.sqlite"
+    first = build_catalog(*train, *dev, first_catalog)
+    first_path = tmp_path / "first-tokens.sqlite"
+    first_tokens = build_chat_token_store(first_catalog, first["catalog_sha256"], TOKENIZER, TOKENIZER_SHA, 128, first_path)
+    new_train = fixture(tmp_path, "TRAIN", chat(record_id="new", turns=[["user", "new question"], ["assistant", "new answer"]]), "new")
+    second_catalog = tmp_path / "second.sqlite"
+    second = build_catalog(*new_train, *dev, second_catalog)
+    second_path = tmp_path / "second-tokens.sqlite"
+    with ChatTokenStore(first_path, first_tokens["store_sha256"]) as first_store:
+        same = build_chat_token_store(first_catalog, first["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                      128, tmp_path / "same-tokens.sqlite", base_store=first_store)
+        assert same["records"] == 1
+        with pytest.raises(ValueError, match="configuration differs"):
+            build_chat_token_store(second_catalog, second["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                   64, tmp_path / "wrong-seq.sqlite", base_store=first_store)
+        replay = CompactChatReplay(first_store, seed=7)
+        replay.set_phase("stable", np.array([0], dtype=np.uint32), "a" * 64)
+        for _ in range(4):
+            replay.draw()
+        first_unique = replay.unique_labels
+        second_tokens = build_chat_token_store(second_catalog, second["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                               128, second_path, base_store=first_store)
+        with ChatTokenStore(second_path, second_tokens["store_sha256"]) as second_store:
+            assert second_store.extends(first_store)
+            replay.extend_store(second_store)
+            with pytest.raises(RuntimeError, match="requires next phase"):
+                replay.draw()
+            with pytest.raises(ValueError, match="not a compatible extension"):
+                replay.extend_store(second_store)
+            replay.set_phase("decay", np.array([0, 1], dtype=np.uint32), "b" * 64)
+            assert replay.exposures.tolist() == [4, 0]
+            assert replay.draw()["record_id"] == "new"
+            saved = replay.state()
+            resumed = CompactChatReplay(first_store)
+            resumed.set_phase("stable", np.array([0], dtype=np.uint32), "a" * 64)
+            resumed.extend_store(second_store)
+            resumed.set_phase("decay", np.array([0, 1], dtype=np.uint32), "b" * 64)
+            resumed.set_state(saved)
+            assert [replay.draw() for _ in range(3)] == [resumed.draw() for _ in range(3)]
+            assert replay.exposures.tolist() == [4, 4]
+            assert replay.unique_labels > first_unique
+            with pytest.raises(RuntimeError, match="exhausted"):
+                replay.draw()
+            changed = copy.deepcopy(saved)
+            changed["store_history"][0] = "c" * 64
+            with pytest.raises(ValueError, match="binding changed"):
+                resumed.set_state(changed)
+
+        altered = tmp_path / "altered.sqlite"
+        with sqlite3.connect(second_path) as src, sqlite3.connect(altered) as dst:
+            src.backup(dst)
+        with sqlite3.connect(altered) as db:
+            db.execute("UPDATE chat SET source_id='forged' WHERE rowid=1")
+        with ChatTokenStore(altered, _sha256(altered)) as bad:
+            another = CompactChatReplay(first_store)
+            another.set_phase("stable", np.array([0], dtype=np.uint32), "a" * 64)
+            with pytest.raises(ValueError, match="compatible extension"):
+                another.extend_store(bad)
+
+        changed_train = fixture(tmp_path, "TRAIN", chat(turns=[["user", "changed"], ["assistant", "different"]]), "train")
+        changed_catalog = tmp_path / "changed.sqlite"
+        changed = build_catalog(*changed_train, *dev, changed_catalog)
+        output = tmp_path / "must-not-exist.sqlite"
+        with pytest.raises(ValueError, match="identity changed"):
+            build_chat_token_store(changed_catalog, changed["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                   128, output, base_store=first_store)
+        assert not output.exists()
