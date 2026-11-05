@@ -34,3 +34,7 @@
 ## 2026-11-05T11:10Z SCO-704 closed (run 72380427, blockers resolved)
 - SCO-705, 706 (7e5e7abda) and 707 are done, and the continue-thread live check passed (owner comment 020818d5). Done receipt written.
 - SCO-710's M2-login blocker looks stale (the M2 has been up since 20:00Z on Nov 4). Re-check it on the next SCO-710 wake.
+
+## 2026-11-05T14:48Z T-2 (Vision T1) decomposed (run ad59c991)
+- Slices: SCO-587/588, 589→592 (592 is the Sol oracle), 593/594, 620, 595, 871, plus new T-12 (g1score, codex-burst luna-xhigh, order 22) and T-13 (G1(a) physical run, Engineer, blocked by T-12/620/592/871).
+- Raised SCO-592, 594, 595 and 871 to high. Decomposition comment 1938db43 posted on T-2. T-2 closes when T-13 passes.

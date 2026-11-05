@@ -10,6 +10,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - SCO-340 blocked by SCO-591/592 (chain 589→592).
 - Insights review done: SCO-864 document `insights-review`. plan-30d rev 3, decision-card rev 3.
 - Burst re-rank done (owner direction): SCO-864 document `burst-ranking` rev 1, plan-30d rev 4. Efficiency first: soft-start supply 11 items (adds SCO-853/855/862 and new SCO-889 Tensor64 launch diet); critical tier SCO-857, 863, 643, new SCO-888 wake brake, 858; SCO-587 B01 is now high. Board told on SCO-585 (comment 418122f8). Shim incident: pc repointed to opt/node; root fix SCO-890 (Platform Lead).
+- T-2 (Vision T1) decomposed: closes on T-13 (physical G1(a), Engineer). New burst slice T-12 g1score. G1(b) panel sits with T-10.
 - `next-writes` queue is empty.
 
 ## Live resource ownership
