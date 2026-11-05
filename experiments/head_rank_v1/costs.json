@@ -1,0 +1,192 @@
+{
+  "evidence": "ANALYTIC",
+  "source_commit": "be12d06551eb1f940723521b8369071d15ec0056",
+  "rows": [
+    {
+      "evidence": "ANALYTIC",
+      "rank": 128,
+      "head_payload_bytes": 1089792,
+      "head_live_buffers_bytes": 197760,
+      "resident_head_subtotal_bytes": 1287552,
+      "remaining_stretch_for_everything_else_bytes": 7069676,
+      "cart_head_backing_bytes": 1089792,
+      "cart_separate_input_row_table_bytes": 4456448,
+      "cart_input_plus_head_bytes": 5546240,
+      "macs_per_token": 2162688,
+      "resident_head_compute_ms": 17.924,
+      "small_command_rate_sensitivity_ms": 35.126,
+      "streamed_head_pi_ms": 56.002,
+      "serialized_streamed_head_service_ms": 73.926,
+      "complete_model_rdram_bytes": null,
+      "complete_model_ms_per_token": null,
+      "g3_fit": "UNKNOWN: complete champion layout and schedule not established"
+    },
+    {
+      "evidence": "ANALYTIC",
+      "rank": 192,
+      "head_payload_bytes": 1634688,
+      "head_live_buffers_bytes": 198272,
+      "resident_head_subtotal_bytes": 1832960,
+      "remaining_stretch_for_everything_else_bytes": 6524268,
+      "cart_head_backing_bytes": 1634688,
+      "cart_separate_input_row_table_bytes": 4456448,
+      "cart_input_plus_head_bytes": 6091136,
+      "macs_per_token": 3244032,
+      "resident_head_compute_ms": 26.886,
+      "small_command_rate_sensitivity_ms": 52.689,
+      "streamed_head_pi_ms": 84.002,
+      "serialized_streamed_head_service_ms": 110.88799999999999,
+      "complete_model_rdram_bytes": null,
+      "complete_model_ms_per_token": null,
+      "g3_fit": "UNKNOWN: complete champion layout and schedule not established"
+    },
+    {
+      "evidence": "ANALYTIC",
+      "rank": 256,
+      "head_payload_bytes": 2179584,
+      "head_live_buffers_bytes": 198784,
+      "resident_head_subtotal_bytes": 2378368,
+      "remaining_stretch_for_everything_else_bytes": 5978860,
+      "cart_head_backing_bytes": 2179584,
+      "cart_separate_input_row_table_bytes": 4456448,
+      "cart_input_plus_head_bytes": 6636032,
+      "macs_per_token": 4325376,
+      "resident_head_compute_ms": 35.848,
+      "small_command_rate_sensitivity_ms": 70.25099999999999,
+      "streamed_head_pi_ms": 112.003,
+      "serialized_streamed_head_service_ms": 147.851,
+      "complete_model_rdram_bytes": null,
+      "complete_model_ms_per_token": null,
+      "g3_fit": "UNKNOWN: complete champion layout and schedule not established"
+    }
+  ],
+  "calculator_sha256": "66fc600f888320ed92611daaab2c1976d083ed9ffad056b859ec63861a5218f7",
+  "calculator_source_sha256": "c90236ac0f826eb2c9e6ed09ed01ba3e451479993d6806b704ad88b6e110e341",
+  "receipts": [
+    {
+      "argv": [
+        "macs",
+        "512",
+        "128",
+        "16384",
+        "128",
+        "0",
+        "0"
+      ],
+      "stdout": "2162688 MAC/token (projections only)"
+    },
+    {
+      "argv": [
+        "rsp",
+        "2162688",
+        "120.66"
+      ],
+      "stdout": "0.017924 s"
+    },
+    {
+      "argv": [
+        "rsp",
+        "2162688",
+        "61.57"
+      ],
+      "stdout": "0.035126 s"
+    },
+    {
+      "argv": [
+        "pi",
+        "1089792",
+        "19.46"
+      ],
+      "stdout": "0.056002 s"
+    },
+    {
+      "argv": [
+        "macs",
+        "512",
+        "128",
+        "16384",
+        "192",
+        "0",
+        "0"
+      ],
+      "stdout": "3244032 MAC/token (projections only)"
+    },
+    {
+      "argv": [
+        "rsp",
+        "3244032",
+        "120.66"
+      ],
+      "stdout": "0.026886 s"
+    },
+    {
+      "argv": [
+        "rsp",
+        "3244032",
+        "61.57"
+      ],
+      "stdout": "0.052689 s"
+    },
+    {
+      "argv": [
+        "pi",
+        "1634688",
+        "19.46"
+      ],
+      "stdout": "0.084002 s"
+    },
+    {
+      "argv": [
+        "macs",
+        "512",
+        "128",
+        "16384",
+        "256",
+        "0",
+        "0"
+      ],
+      "stdout": "4325376 MAC/token (projections only)"
+    },
+    {
+      "argv": [
+        "rsp",
+        "4325376",
+        "120.66"
+      ],
+      "stdout": "0.035848 s"
+    },
+    {
+      "argv": [
+        "rsp",
+        "4325376",
+        "61.57"
+      ],
+      "stdout": "0.070251 s"
+    },
+    {
+      "argv": [
+        "pi",
+        "2179584",
+        "19.46"
+      ],
+      "stdout": "0.112003 s"
+    },
+    {
+      "argv": [
+        "consts"
+      ],
+      "stdout": "q6_tile_macs                     16384.0000 MAC     HOST     q6_candidate_contract.json 32x512\nrdram_physical                 8388608.0000 B       PHYS     Expansion Pak capacity\ncount_hz                      46875000.0000 Hz      PHYS     VR4300 93.75 MHz / 2 CP0 Count\npi_fast_mbps                        19.4600 MB/s    PHYS     DOM1 LAT5 PWD4 PGS15, ULTRA_DECISION_LEDGER.md:381\npi_default_mbps                     14.7200 MB/s    PHYS     1 MiB at PWD5, ULTRA_DECISION_LEDGER.md:178\nrsp_gemv_mmacs                     120.6600 MMAC/s  PHYS     SOL5 body GEMV, ULTRA_DECISION_LEDGER.md:60\nrsp_small_cmd_mmacs                 61.5700 MMAC/s  PHYS     Q6 32x512 one-tile sample M=1 12,474 ticks, SCO-157\ncdb3_fast_ms_per_token             835.5000 ms      PHYS     CDB3 g5l2 real Engram fast PI, ULTRA_DECISION_LEDGER.md:385\ncdb3_fast_hwm                  8126704.0000 B       PHYS     same ROM, ULTRA_DECISION_LEDGER.md:385\nl110_trained_ms_per_token          433.4000 ms      PHYS     trained L110+Engram, ULTRA_DECISION_LEDGER.md:47,59\nrdram_strict                   7597480.0000 B       POLICY   SOL5 accepted HWM, ULTRA_DECISION_LEDGER.md:38\nrdram_stretch                  8357228.0000 B       POLICY   owner +10% stretch tier, ULTRA_DECISION_LEDGER.md:231"
+    }
+  ],
+  "constants": "q6_tile_macs                     16384.0000 MAC     HOST     q6_candidate_contract.json 32x512\nrdram_physical                 8388608.0000 B       PHYS     Expansion Pak capacity\ncount_hz                      46875000.0000 Hz      PHYS     VR4300 93.75 MHz / 2 CP0 Count\npi_fast_mbps                        19.4600 MB/s    PHYS     DOM1 LAT5 PWD4 PGS15, ULTRA_DECISION_LEDGER.md:381\npi_default_mbps                     14.7200 MB/s    PHYS     1 MiB at PWD5, ULTRA_DECISION_LEDGER.md:178\nrsp_gemv_mmacs                     120.6600 MMAC/s  PHYS     SOL5 body GEMV, ULTRA_DECISION_LEDGER.md:60\nrsp_small_cmd_mmacs                 61.5700 MMAC/s  PHYS     Q6 32x512 one-tile sample M=1 12,474 ticks, SCO-157\ncdb3_fast_ms_per_token             835.5000 ms      PHYS     CDB3 g5l2 real Engram fast PI, ULTRA_DECISION_LEDGER.md:385\ncdb3_fast_hwm                  8126704.0000 B       PHYS     same ROM, ULTRA_DECISION_LEDGER.md:385\nl110_trained_ms_per_token          433.4000 ms      PHYS     trained L110+Engram, ULTRA_DECISION_LEDGER.md:47,59\nrdram_strict                   7597480.0000 B       POLICY   SOL5 accepted HWM, ULTRA_DECISION_LEDGER.md:38\nrdram_stretch                  8357228.0000 B       POLICY   owner +10% stretch tier, ULTRA_DECISION_LEDGER.md:231",
+  "g3_stretch_bytes": 8357228,
+  "g3_target_ms": 1000,
+  "limits": [
+    "head component arithmetic only; not a full-model live-set or schedule",
+    "cart includes one backing copy plus a separate full input table; excludes all other assets",
+    "RSP and PI anchors are extrapolated to new head shapes; service estimates exclude setup",
+    "serialized stream service assumes no overlap; not measured wall time",
+    "small-command sensitivity is a different measured feature domain, not a confidence bound",
+    "resident component includes distinct state buffers; streamed scratch remains backend dependent"
+  ]
+}

@@ -143,7 +143,7 @@ def prepare(output: Path) -> None:
                   'source_commit': revision(), 'input_pins': pins, 'documents': rows,
                   'split': 'original G1 val_general, seed41, 64 whole documents',
                   'zero_train_hash_overlap': True, 'zero_train_cluster_overlap': True,
-                  'checkpoint_training_binding': 'NOT YET VERIFIED: checkpoint unavailable',
+                  'checkpoint_training_binding': 'NOT CHECKED by preparation; evaluation requires original binding',
                   'wall_seconds': time.monotonic() - started, 'residuals': RESIDUALS})
     print(json.dumps({'prepared_documents': 64, 'bytes': sum(r['bytes'] for r in rows),
                       'wall_seconds': time.monotonic() - started}), flush=True)
