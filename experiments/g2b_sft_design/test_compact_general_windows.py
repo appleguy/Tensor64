@@ -1,0 +1,122 @@
+import numpy as np
+import pytest
+
+from experiments.g2b_sft_design.compact_general_windows import CompactGeneralWindows
+from experiments.g2b_sft_design.replay_ledger import ReplayLedger
+from experiments.t64_quality.document_masked_sampler_v2 import BinarySpanIndex
+
+
+def spans(lengths):
+    lengths = np.asarray(lengths, dtype=np.int64)
+    starts = np.concatenate((np.zeros(1, dtype=np.int64), np.cumsum(lengths[:-1])))
+    return BinarySpanIndex(starts, lengths)
+
+
+def make(index, seq_len=20, binding="a" * 64):
+    return CompactGeneralWindows(index, int(np.sum(index.lengths)), seq_len, binding=binding)
+
+
+def test_disjoint_windows_complete_cap_and_resume():
+    index = spans([1, 41, 40, 22, 20])
+    pool = make(index)
+    # 40, 39 and 19 targets each contribute a 95%-valid window where applicable;
+    # the one-token tail of the 22-token document is dropped.
+    expected = {(1, 0, 20), (1, 20, 40), (2, 0, 20),
+                (2, 20, 39), (3, 0, 20), (4, 0, 19)}
+    assert {pool.locate(i) for i in range(len(pool.exposures))} == expected
+    for _ in range(11):
+        pool.draw()
+    state = pool.state()
+    restored = make(index)
+    restored.set_state(state)
+    draws = []
+    while pool.remaining:
+        draw = pool.draw()
+        assert draw == restored.draw()
+        draws.append(draw)
+    assert np.all(pool.exposures == 4)
+    assert np.array_equal(pool.exposures, restored.exposures)
+    with pytest.raises(RuntimeError, match="exhausted"):
+        pool.draw()
+    assert len(draws) == 4 * len(expected) - 11
+
+
+def test_rejects_bad_span_and_tampered_state():
+    with pytest.raises(ValueError, match="boundaries"):
+        make(BinarySpanIndex(np.array([0, 8], dtype=np.int64), np.array([4, 4], dtype=np.int64)))
+    pool = make(spans([41, 41]))
+    pool.draw()
+    state = pool.state()
+    state["active"][0] = state["active"][1]
+    with pytest.raises(ValueError, match="invalid compact exposure"):
+        pool.set_state(state)
+    state = pool.state()
+    state["binding"] = "b" * 64
+    with pytest.raises(ValueError, match="binding changed"):
+        pool.set_state(state)
+    changed_geometry = make(spans([21, 61]))
+    with pytest.raises(ValueError, match="binding changed"):
+        changed_geometry.set_state(pool.state())
+
+
+def test_mapped_million_window_index_has_compact_resident_arrays(tmp_path):
+    lengths_path = tmp_path / "length.npy"
+    starts_path = tmp_path / "start.npy"
+    lengths = np.lib.format.open_memmap(lengths_path, mode="w+", dtype=np.int64, shape=(1,))
+    starts = np.lib.format.open_memmap(starts_path, mode="w+", dtype=np.int64, shape=(1,))
+    lengths[0], starts[0] = 20_000_001, 0
+    lengths.flush()
+    starts.flush()
+    index = BinarySpanIndex(np.load(starts_path, mmap_mode="r"), np.load(lengths_path, mmap_mode="r"))
+    pool = make(index)
+    assert isinstance(pool.spans.lengths, np.memmap)
+    assert len(pool.exposures) == 1_000_000
+    assert pool.exposures.nbytes + pool.active.nbytes + pool.cumulative.nbytes == 5_000_008
+    assert pool.locate(999_999) == (0, 19_999_980, 20_000_000)
+    for _ in range(100):
+        ordinal, doc, start, stop = pool.draw()
+        assert (doc, start, stop) == pool.locate(ordinal)
+
+
+def test_phase_views_preserve_exposures_and_resume_order():
+    index = spans([81])
+    pool = make(index)
+    pool.set_view(np.array([0, 1], dtype=np.uint32), binding="b" * 64)
+    while pool.remaining:
+        pool.draw()
+    pool.set_view(np.array([1, 2, 3], dtype=np.uint32), binding="c" * 64)
+    assert pool.remaining == 2
+    pool.draw()
+    restored = make(index)
+    restored.set_view(np.array([1, 2, 3], dtype=np.uint32), binding="c" * 64)
+    restored.set_state(pool.state())
+    wrong_view = make(index)
+    wrong_view.set_view(np.array([0, 2, 3], dtype=np.uint32), binding="c" * 64)
+    with pytest.raises(ValueError, match="binding changed"):
+        wrong_view.set_state(pool.state())
+    while pool.remaining:
+        draw = pool.draw()
+        assert draw[0] in {2, 3}
+        assert draw == restored.draw()
+    assert pool.exposures.tolist() == [4, 4, 4, 4]
+    with pytest.raises(ValueError, match="invalid sorted"):
+        pool.set_view(np.array([2, 2], dtype=np.uint32), binding="d" * 64)
+
+
+def test_compact_draws_agree_with_position_ledger_across_phases():
+    index = spans([41, 40])
+    pool = make(index)
+    ledger = ReplayLedger("a" * 64)
+    ledger.bind_phase("stable", "b" * 64)
+    ledger.bind_phase("decay", "c" * 64)
+    for phase, view, sha in (("stable", [0, 1], "b"), ("decay", [0, 1, 2, 3], "c")):
+        pool.set_view(np.array(view, dtype=np.uint32), binding=sha * 64)
+        while pool.remaining:
+            _, doc, start, stop = pool.draw()
+            ledger.consume_general(phase=phase, record_id=f"doc-{doc}", source_id="synthetic",
+                                   role="TRAIN", start=start, stop=stop,
+                                   record_length=int(index.lengths[doc]) - 1,
+                                   content_sha256="d" * 64, slots=20)
+    assert pool.exposures.tolist() == [4, 4, 4, 4]
+    assert ledger.counts["stable"]["general"] == 160
+    assert ledger.counts["decay"]["general"] == 156
