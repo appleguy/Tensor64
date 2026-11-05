@@ -38,3 +38,6 @@
 ## 2026-11-05T14:48Z T-2 (Vision T1) decomposed (run ad59c991)
 - Slices: SCO-587/588, 589→592 (592 is the Sol oracle), 593/594, 620, 595, 871, plus new T-12 (g1score, codex-burst luna-xhigh, order 22) and T-13 (G1(a) physical run, Engineer, blocked by T-12/620/592/871).
 - Raised SCO-592, 594, 595 and 871 to high. Decomposition comment 1938db43 posted on T-2. T-2 closes when T-13 passes.
+
+## 2026-11-05T14:51Z T-3 (Vision T2) decomposed (run a51998c9)
+- Slices: SCO-593 → SCO-870 (now high, plus output buffers and the predicted-vs-measured delta) → new T-14 (v2 multi-tier + liveness design/fixtures, terra, order 85) → new T-15 (v2 checker, luna, order 86; the card proof). T-3 closes when T-15 passes.
