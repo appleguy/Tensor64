@@ -1,0 +1,14 @@
+[
+  {
+    "cell": "CCU2D",
+    "count": 865
+  },
+  {
+    "cell": "LUT4",
+    "count": 1557
+  },
+  {
+    "cell": "TRELLIS_FF",
+    "count": 1611
+  }
+]

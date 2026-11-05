@@ -1,0 +1,3 @@
+FAIL cycle=16 differential trace before rising edge
+FAIL cycle=16 differential trace before rising edge
+FAIL cycle=16 differential trace before rising edge

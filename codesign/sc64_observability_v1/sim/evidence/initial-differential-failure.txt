@@ -1,0 +1,3 @@
+FAIL cycle=0 differential trace before rising edge
+FAIL cycle=0 differential trace before rising edge
+FAIL cycle=0 differential trace before rising edge
