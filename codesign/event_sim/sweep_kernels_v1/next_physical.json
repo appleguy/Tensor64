@@ -1,0 +1,61 @@
+{
+  "blocked_reason": [
+    "The accuracy card has no calibrated rsp_gemv_i4 family threshold.",
+    "The accuracy card has no calibrated engram_read family threshold.",
+    "The available e2e_token thresholds are paired deltas for other workloads, not an absolute G3-A band.",
+    "No two non-tie G3-A variants can be selected for A/B/A without an applicable error band."
+  ],
+  "comparisons": [],
+  "consumer_issue": "T-16",
+  "fixed_rsp_schedule": {
+    "ares_cycles_per_tile": 803,
+    "schedule_file": "codesign/rsp_superopt/search/winners/w1.json",
+    "schedule_file_sha256": "93199124352d2ca207dfeaa4ef0402f7de7a60c92684d55d4a2efcc1903126a4",
+    "schedule_words_sha256": "e244efd2374ca6f9c5df85eeb1d5ee1fa0e38420f5f988a8e998cd41fc632c4d",
+    "scope": "inner body only; dispatch and DMA excluded",
+    "tile_macs": 2048,
+    "winner": "w1"
+  },
+  "resume_condition": "Obtain workload-matched G3-A Tick/PHYS calibration for RSP GEMV, Engram-v2, and whole-token deltas; then rerun the deterministic sweep.",
+  "schema": "hil_manifest_v1",
+  "source_issue": "T-20",
+  "status": "NOT_READY_NO_RANKABLE_NON_TIES",
+  "workload": {
+    "architecture_source": "codesign/event_sim/sweep_models_v1/generate.go:G3-A",
+    "candidate": "G3-A",
+    "capacity_anchor": "codesign/event_sim/sweep_models_v1/fit_checks.jsonl:G3-A",
+    "schema": "tensor64.g3-kernel-sweep-shape.v1",
+    "shape": {
+      "contexts": [
+        128,
+        256
+      ],
+      "engram": "v2",
+      "expert_ffn": 640,
+      "experts_per_layer": 10,
+      "groups": 5,
+      "head": "rank-128 untied",
+      "hidden": 512,
+      "kv_width": 128,
+      "layers_per_group": 2,
+      "loops": 2,
+      "shared_ffn": 704,
+      "top_k": 1,
+      "vocab": 16384
+    },
+    "simulation_scope": {
+      "engine": "codesign.event_sim.resource_dag.schedule_tasks",
+      "known_work_only": true,
+      "notes": [
+        "The calibrated TokenSim traces do not represent this G3-A MoE plus Engram-v2 workload.",
+        "RSP schedule w1 is fixed input; only outer tile batching, transfer chunking, prefetch, overlap, layout, and output buffering vary.",
+        "RDRAM bank policies are labeled hypotheses; the Tick resource DAG has no bank-conflict model."
+      ],
+      "uncalibrated_families": [
+        "rsp_gemv_i4",
+        "engram_read"
+      ],
+      "whole_token_ms": "UNKNOWN"
+    }
+  }
+}

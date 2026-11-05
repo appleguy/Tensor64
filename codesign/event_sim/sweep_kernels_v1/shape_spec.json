@@ -1,0 +1,32 @@
+{
+  "schema": "tensor64.g3-kernel-sweep-shape.v1",
+  "candidate": "G3-A",
+  "shape": {
+    "hidden": 512,
+    "vocab": 16384,
+    "head": "rank-128 untied",
+    "groups": 5,
+    "layers_per_group": 2,
+    "loops": 2,
+    "experts_per_layer": 10,
+    "top_k": 1,
+    "engram": "v2",
+    "contexts": [128, 256],
+    "shared_ffn": 704,
+    "expert_ffn": 640,
+    "kv_width": 128
+  },
+  "architecture_source": "codesign/event_sim/sweep_models_v1/generate.go:G3-A",
+  "capacity_anchor": "codesign/event_sim/sweep_models_v1/fit_checks.jsonl:G3-A",
+  "simulation_scope": {
+    "engine": "codesign.event_sim.resource_dag.schedule_tasks",
+    "whole_token_ms": "UNKNOWN",
+    "uncalibrated_families": ["rsp_gemv_i4", "engram_read"],
+    "known_work_only": true,
+    "notes": [
+      "The calibrated TokenSim traces do not represent this G3-A MoE plus Engram-v2 workload.",
+      "RSP schedule w1 is fixed input; only outer tile batching, transfer chunking, prefetch, overlap, layout, and output buffering vary.",
+      "RDRAM bank policies are labeled hypotheses; the Tick resource DAG has no bank-conflict model."
+    ]
+  }
+}

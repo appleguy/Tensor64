@@ -1,0 +1,73 @@
+{
+  "accuracy_card_thresholds": {
+    "e2e_token": {
+      "applied_to_g3a": false,
+      "evidence_class": "heldout_paired_delta_scoped",
+      "minimum_resolvable_delta": 0.325429333,
+      "unit": "ms/token"
+    },
+    "engram_read": {
+      "applied_to_g3a": false,
+      "evidence_class": "uncalibrated",
+      "minimum_resolvable_delta": null,
+      "unit": "not established"
+    },
+    "pi_stream": {
+      "applied_to_g3a": false,
+      "evidence_class": "heldout_paired_delta_scoped",
+      "minimum_resolvable_delta": 0.441514667,
+      "unit": "ms/token"
+    },
+    "rsp_gemv_i4": {
+      "applied_to_g3a": false,
+      "evidence_class": "uncalibrated",
+      "minimum_resolvable_delta": null,
+      "unit": "not established"
+    }
+  },
+  "calibrated_frontier_count": 0,
+  "candidate": "G3-A",
+  "generator_input_sha256s": {
+    "codesign/event_sim/RESULT.md": "e1ec755d7c464ec4e246ed3f451047d1c91c6fc39245a3f18e7902a378742806",
+    "codesign/event_sim/accuracy_card_v1/card.json": "9081bf15e6141f010a3610606f247601db6317464784abf9fa0e52c206bfe45b",
+    "codesign/event_sim/arm_pricing_v1.py": "cabe144e87ae004720a479394910ebb2fdf9deb50c71fb621909363965c671b0",
+    "codesign/event_sim/freeze_shape.py": "1a65ae59f96463e1b4933e6982ef16c1d77fec0257672ee2499a878fd24f7f27",
+    "codesign/event_sim/resource_dag.py": "eedb5113422cad3bf3f6a79db3cd9f1ae0f1fe3b39bb255f0a9ce94a4397d08f",
+    "codesign/event_sim/rsp_pipe_rank.py": "a68064c17d05fd08127bb4a4dc7d7a9b40ffe0b6fd337354fc4ed57283059f5c",
+    "codesign/event_sim/shape_generator.py": "6119f92e3760248eac0ead88a900aa541b2dd02697cece99e1b7eda6ddb77aa7",
+    "codesign/event_sim/sweep_capacity.py": "6847b2c3d5ea1efa993b03411aece5ba2a6d2cfb66f40c4cc048b6f2ec8fb7ea",
+    "codesign/event_sim/sweep_kernels_v1/generate.py": "c794e3a5df1da7393ad65cbfec79ecf431af69846f0f7a173588a8921e778caf",
+    "codesign/event_sim/sweep_kernels_v1/run_sweep.py": "ca028f64ce06430a5f823575fd8d722e63512e6f9e848085146c0e5a4db5c060",
+    "codesign/event_sim/sweep_kernels_v1/shape_spec.json": "fbf47a8e5a1499726489c80cbd7d64cc0bd897bcf7af2653bd7ed5b8e671ab31",
+    "codesign/event_sim/sweep_models_v1/fit_checks.jsonl": "a113672b3a057a022fb95a73bacd7d6cd16768af7e746aabdba48480d6b9125e",
+    "codesign/event_sim/sweep_models_v1/generate.go": "7397c8d6d8d58c0cac3e28ea8e1ffd1ada18444f9a62819cf6d9327f4821a076",
+    "codesign/rsp_superopt/search/frontier.md": "2abaa432d6cbec7b52af8c89550377743a663093733e2c9f61413f79cb7eadb1",
+    "codesign/rsp_superopt/search/spotcheck.json": "491029d2aedd6e7b1368e6fa3b504306bd94aa05b82b4d0442fc8794b7f07370",
+    "codesign/rsp_superopt/search/winners/w1.json": "93199124352d2ca207dfeaa4ef0402f7de7a60c92684d55d4a2efcc1903126a4",
+    "tools/t64calc/layout.go": "4634703f3b755ab982f3dba907c70f72f04ef9f8c1ea887961d1e9bb8bc757a7",
+    "tools/t64calc/main.go": "930359f0ca9ef048a527776f789a13ca3fa9025dcb99710b721bedff81841d8a"
+  },
+  "ledger_tiers_bytes": {
+    "physical": 8388608,
+    "stretch": 8357228,
+    "strict": 7597480
+  },
+  "rankable_variant_count": 0,
+  "schema": "tensor64.kernel-layout-sweep-run.v1",
+  "simulation_note": "Known-work resource-DAG subtotal only; full G3-A token latency remains UNKNOWN.",
+  "source_anchor_receipt": {
+    "margin_to_tier": {
+      "rdram_physical": 3334704,
+      "rdram_stretch": 3303324,
+      "rdram_strict": 2543576
+    },
+    "rows_without_class": null,
+    "total": 5053904
+  },
+  "stretch_failure_count": 17,
+  "stretch_pass_count": 183,
+  "t64calc_binary_sha256": "fd67a3f07547bec40c18da5294ca9124a98a0c600db8cdf763c96d0827ece253",
+  "t64calc_ledger_invocations": 200,
+  "tick_simulations_executed": 200,
+  "variant_count": 200
+}
