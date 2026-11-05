@@ -187,6 +187,23 @@ a proven calibration-set ROM or separately instrumented, validated new ROM
 that emits both metrics, pin its bytes and simulator configuration, and update
 this manifest. Do not manufacture either metric from stopwatch results.
 
+The replacement control must define a fixed token workload and report completed
+tokens, elapsed console ticks and the tick frequency used for conversion, plus
+completed PI payload bytes and elapsed PI transfer ticks. Compute ms/token as
+`1000 * token_ticks / tick_hz / completed_tokens` and PI rate as
+`pi_bytes * tick_hz / pi_ticks`; reject zero counts or intervals, counter wrap
+that cannot be resolved, missing telemetry, or changed workload/configuration.
+The PI interval must describe the measured transfer window, not whole-token
+time; record overlap separately. A synthetic iteration is not a token unless
+the fixed workload actually performs the declared token operation. Pin the ROM,
+workload, layout and config and retain the raw counters and conversion inputs.
+Before selecting it as known-good, validate the ROM's output and PI byte count
+against independent expected values, verify the clock conversion and ROM
+readback, and preserve repeated physical captures with their residuals. A host
+or emulator run can check parsing and arithmetic but cannot establish physical
+timing. If the SCO-296 control cannot satisfy this contract, the new instrumented
+ROM is a separate follow-on, not a silently re-labelled SCO-296 result.
+
 For a suitable future ROM, use each night's median of three complete
 measurements. Maintain a rolling baseline of the preceding 14 eligible nightly
 medians, never including tonight; minimum seven independent eligible nights
