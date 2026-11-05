@@ -1463,6 +1463,8 @@ def main() -> None:
                 if (fixture_boundaries.branch_step != args.g2b_cpu_fixture_branch_step
                         or fixture_boundaries.unique_target != args.g2b_cpu_fixture_unique_target):
                     raise ValueError("fixture boundary configuration changed on resume")
+                if ck["step"] >= fixture_boundaries.branch_step and not fixture_boundaries.branch_saved:
+                    raise ValueError("fixture checkpoint reached branch without recording the hold")
                 if fixture_boundaries.branch_saved and not args.g2b_cpu_fixture_resume_branch:
                     raise RuntimeError("fixture branch is held; explicitly resume the CPU fixture")
                 if fixture_boundaries.branch_saved and sampler.phase == "stable":
@@ -1789,11 +1791,13 @@ def main() -> None:
         fixture_hold = False
         if fixture:
             boundary_decisions = fixture_boundaries.decisions(done, sampler.ledger.unique_chat_labels)
+            # Both checkpoints can be due on this same optimizer boundary.
+            # Each payload must capture the whole decision, so that resuming
+            # either one cannot pass the branch hold or repeat the milestone.
+            fixture_boundaries.mark_saved(boundary_decisions)
             if "unique_checkpoint" in boundary_decisions:
-                fixture_boundaries.mark_saved(("unique_checkpoint",))
                 atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_unique.pt")
             if "branch_checkpoint" in boundary_decisions:
-                fixture_boundaries.mark_saved(("branch_checkpoint",))
                 atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_branch.pt")
                 save_latest(done)
                 fixture_hold = True

@@ -75,6 +75,28 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     print(f"trainer fixture {train['manifest_sha256'][:8]}: losses {[r['loss'] for r in full_records]}, "
           f"grad norms {[r['grad_norm'] for r in full_records]}, three resumed updates bit-identical")
 
+    coincident = tmp_path / "coincident"
+    coincident_options = ("--g2b-cpu-fixture-branch-step", "1", "--g2b-cpu-fixture-unique-target", "1",
+                          "--qat-scale", "q15")
+    run(coincident, coincident_options)
+    for name in ("g2b_fixture_unique.pt", "g2b_fixture_branch.pt", "latest.pt"):
+        checkpoint = torch.load(coincident / name, map_location="cpu", weights_only=False)
+        assert checkpoint["step"] == 1
+        assert checkpoint["g2b_cpu_fixture_boundaries"]["milestone_saved"]
+        assert checkpoint["g2b_cpu_fixture_boundaries"]["branch_saved"]
+        assert not checkpoint["qat_enabled"]
+    refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
+    # An older or damaged checkpoint missing the hold flag must fail before
+    # another optimizer update, even when branch resume was requested.
+    checkpoint["g2b_cpu_fixture_boundaries"]["branch_saved"] = False
+    torch.save(checkpoint, coincident / "latest.pt")
+    refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options,
+                              "--g2b-cpu-fixture-resume-branch"], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "branch without recording the hold" in refused.stderr
+
     branch = tmp_path / "branch"
     boundary_options = ("--g2b-cpu-fixture-branch-step", "2", "--g2b-cpu-fixture-unique-target", "1",
                         "--qat-scale", "q15")
