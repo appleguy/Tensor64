@@ -65,3 +65,6 @@ The card names no burst issues; SCO-292 stays the physical demo. New slices: T-3
 
 ## 2026-11-05T15:14Z T-11 (Vision T10) decomposed (run fb2bba22)
 Local SC64 RTL (main f4eeadb) plus the official Verilator branch, with yosys xo2 support. T-37 arbitration source map + counter design (terra, low) → T-38 Verilator bench with assertions, behaviour-neutral equivalence, yosys resource delta, feasibility verdict (terra, low). No flashing, no device commands, no upstream contact. Closes when T-38 lands and the Lead reviews it.
+
+## 2026-11-05T15:20Z Incident: self-wake echoes on T-2…T-11
+Each decomposition comment posted with plain `pc issue comment` counted as a board-user comment and re-woke its issue: 10 wasted Lead runs, each re-blocked with "no new direction". Root fix for the Lead: post comments through `pcrc` with the op run env (agent credentials, SCO-653). Recorded in Lead memory.
