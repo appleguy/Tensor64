@@ -1280,7 +1280,7 @@ def main() -> None:
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
     if fixture:
         from experiments.g2b_sft_design.source_manifest import read_manifest
-        from experiments.g2b_sft_design.verified_replay import VerifiedReplay
+        from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
         train_manifest = read_manifest(args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha, "TRAIN")
         dev_manifest = read_manifest(args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha, "DEV")
@@ -1292,9 +1292,9 @@ def main() -> None:
                           if args.g2b_cpu_fixture_decay is not None else None)
         if decay_manifest is not None and not decay_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture decay manifest must be explicitly synthetic")
-        sampler = VerifiedReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
-                                 seed=args.seed, left_len=left_ctx_len,
-                                 tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
+        sampler = MappedFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
+                                      seed=args.seed, left_len=left_ctx_len,
+                                      tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
                                         unique_target=args.g2b_cpu_fixture_unique_target)
     elif args.window_replay is not None:

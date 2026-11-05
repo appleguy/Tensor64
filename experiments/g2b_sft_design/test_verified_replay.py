@@ -91,13 +91,15 @@ def test_source_bound_sampler_masks_caps_and_resume(tmp_path):
 
 
 def test_sampled_chat_250k_label_block(tmp_path):
+    from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
+
     if not TOKENIZER.exists():
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
     tok = load_tokenizer(TOKENIZER)
     train = inputs(tmp_path, "TRAIN", large_chat=True)
     dev = inputs(tmp_path, "DEV")
-    replay = VerifiedReplay(train, dev, tok, seq_len=64, seed=7)
+    replay = MappedFixtureReplay(train, dev, tok, seq_len=64, seed=7)
     for _ in range(5000):
         assert replay._draw("chat") is not None
     block = replay.ledger.blocks["stable"]["completed"]

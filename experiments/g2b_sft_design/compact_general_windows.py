@@ -102,8 +102,8 @@ class CompactGeneralWindows:
                 any(c not in "0123456789abcdef" for c in binding)):
             raise ValueError("view binding must be a lowercase SHA-256")
         if (not isinstance(ordinals, np.ndarray) or ordinals.dtype != np.uint32 or
-                ordinals.ndim != 1 or not len(ordinals) or
-                int(ordinals[-1]) >= len(self.exposures) or
+                ordinals.ndim != 1 or
+                (len(ordinals) > 0 and int(ordinals[-1]) >= len(self.exposures)) or
                 np.any(ordinals[1:] <= ordinals[:-1])):
             raise ValueError("invalid sorted phase view")
         self.view = ordinals.copy()

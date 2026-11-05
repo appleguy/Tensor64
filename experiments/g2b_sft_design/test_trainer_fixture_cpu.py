@@ -8,6 +8,7 @@ import sys
 import pytest
 import torch
 
+from experiments.g2b_sft_design.source_manifest import read_manifest
 from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs, phase_manifest
 
 
@@ -16,7 +17,17 @@ def test_trainer_cpu_fixture_resume(tmp_path):
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
     train, dev = inputs(tmp_path, "TRAIN", large_chat=True), inputs(tmp_path, "DEV")
-    decay = phase_manifest(tmp_path, "decay")
+    phase_manifest(tmp_path, "decay")
+    extra = {"record_id": "decay-extra", "role": "TRAIN", "source_family": "family",
+             "text": "Additional synthetic decay text. " * 150}
+    payload = (json.dumps(extra) + "\n").encode()
+    (tmp_path / "decay-extra.jsonl").write_bytes(payload)
+    decay_data = json.loads((tmp_path / "decay.json").read_text())
+    decay_data["sources"].append({"source_id": "decay-extra-source", "path": "decay-extra.jsonl",
+                                  "sha256": digest(payload), "kind": "general"})
+    payload = json.dumps(decay_data).encode()
+    (tmp_path / "decay.json").write_bytes(payload)
+    decay = read_manifest(tmp_path / "decay.json", digest(payload), "TRAIN")
     arch = {"d_model": 16, "n_heads": 2, "n_kv_heads": 1, "head_dim": 8,
             "n_physical_layers": 1, "loops": 1, "shared_ffn_hidden": 16,
             "num_experts": 2, "expert_ffn_hidden": 8, "top_k": 1,
@@ -52,6 +63,8 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     b = torch.load(resumed / "latest.pt", map_location="cpu", weights_only=False)
     assert a["step"] == b["step"] == 4
     assert a["sampler_state"] == b["sampler_state"]
+    assert any(a["sampler_state"]["mapped_general"]["exposures"])
+    assert max(a["sampler_state"]["mapped_general"]["exposures"]) <= 4
     assert all(torch.equal(a["model_state_dict"][k], b["model_state_dict"][k]) for k in a["model_state_dict"])
     assert a["nonfinite_total"] == b["nonfinite_total"] == 0
     full_records = [json.loads(line) for line in (full / "progress.jsonl").read_text().splitlines()]
@@ -86,6 +99,7 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     assert final["qat_scale"] == "q15"
     assert final["sampler_state"]["ledger"]["counts"]["stable"] == held["sampler_state"]["ledger"]["counts"]["stable"]
     assert final["sampler_state"]["ledger"]["counts"]["decay"]["chat"] > 0
+    assert final["sampler_state"]["mapped_general"]["view_binding"] == decay["manifest_sha256"]
     pause.write_text("pause during decay")
     decay_resume_options = (*boundary_options, *decay_options, "--g2b-cpu-fixture-resume-branch",
                             "--pause-file", str(pause))
