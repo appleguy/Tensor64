@@ -562,9 +562,12 @@ def main() -> None:
     elif not save.exists():
         save.mkdir(parents=True, exist_ok=True)
     tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
+    tokenizer_file = tokenizer_path / "tokenizer.json" if tokenizer_path.is_dir() else tokenizer_path
+    if tokenizer_file.exists():
+        from tokenizers import Tokenizer
+        if Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None:
+            raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
-    if isinstance(tokenizer, _LightTokenizer) and tokenizer._t.token_to_id("<|t64_bos|>") is not None:
-        raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
         ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
