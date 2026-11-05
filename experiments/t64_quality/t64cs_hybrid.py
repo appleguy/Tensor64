@@ -125,6 +125,10 @@ class T64CSConfig:
     # scales the SDPA output before o_proj. W_g stays FP (d x n_heads = 4096 MACs/step on N64). Default False = no
     # parameter, byte-identical state_dict/forward.
     attn_headwise_gate: bool = False
+    # Exclude padding tokens (token id 1, <|pad|>) from MoE dispatch, per-expert capacity, aux/balance loss and the
+    # drop metric when True. The mask is derived from input_ids inside the forward pass (no new mask parameter).
+    # Default False = legacy, byte-identical forward.
+    mask_padding_in_routing: bool = False
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -262,27 +266,42 @@ class StreamedExpertPool(nn.Module):
         capacity: int,
         qat: bool = False,
         collect_stats: bool = True,
+        valid: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
-        """x: (N, d); idx/weights: (N, k).  Returns (N, d) output and dropped fraction."""
+        """x: (N, d); idx/weights: (N, k).  Returns (N, d) output and dropped fraction.
+
+        valid: optional (N,) bool mask; masked positions are never dispatched and the
+        dropped fraction counts only unmasked assignments."""
         n, d = x.shape
         k = idx.shape[1]
         e = self.num_experts
         flat_e = idx.reshape(-1)
         flat_tok = torch.arange(n, device=x.device).repeat_interleave(k)
         flat_w = weights.reshape(-1)
+        flat_valid = valid.repeat_interleave(k) if valid is not None else None
+        if flat_valid is not None:
+            # Masked dispatch: pads take no slot at all, so the first-come rank
+            # counts valid assignments only (identical to the legacy rank when
+            # every position is valid).
+            counts = F.one_hot(flat_e, e) * flat_valid.unsqueeze(1)
+            pos = (counts.cumsum(0) - 1).gather(1, flat_e.unsqueeze(1)).squeeze(1)
+        else:
+            pos = _expert_positions(flat_e, e, static=self.dispatch_mode == "static")
         if self.dispatch_mode == "static":
             # Keep all shapes fixed: overflow assignments share one discarded row.
             # Grouping preserves the legacy token-major, first-come order.
-            pos = _expert_positions(flat_e, e, static=True)
             keep = pos < capacity
+            if flat_valid is not None:
+                keep = keep & flat_valid
             dummy = e * capacity
             slot = torch.where(keep, flat_e * capacity + pos, dummy)
             buf = x.new_zeros(e * capacity + 1, d)
             buf.index_add_(0, slot, x[flat_tok] * keep.unsqueeze(1).to(x.dtype))
             expert_buf = buf[:e * capacity]
         else:
-            pos = _expert_positions(flat_e, e, static=False)
             keep = pos < capacity
+            if flat_valid is not None:
+                keep = keep & flat_valid
             slot = flat_e * capacity + pos
             buf = x.new_zeros(e * capacity, d)
             buf[slot[keep]] = x[flat_tok[keep]]
@@ -310,7 +329,11 @@ class StreamedExpertPool(nn.Module):
         else:
             contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
             y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
-        dropped = (1.0 - keep.float().mean()) if collect_stats else None
+        if collect_stats:
+            dropped = (1.0 - keep[flat_valid].float().mean() if flat_valid is not None
+                       else 1.0 - keep.float().mean())
+        else:
+            dropped = None
         return y, dropped
 
 
@@ -477,20 +500,30 @@ class T64CSHybrid(nn.Module):
                 self.head_b.detach().to(dtype=torch.float16),
             )
 
-    def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
+    def _route(self, router: int, h: torch.Tensor, collect_stats: bool = True,
+               valid: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, Optional[torch.Tensor]]:
         with no_autocast(h.device):
             logits = F.linear(h.float(), self.routers[router].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
-        ptop = w.detach().float().mean() if collect_stats else None
+        if valid is not None:
+            ptop = w.detach().float()[valid].mean() if collect_stats else None
+        else:
+            ptop = w.detach().float().mean() if collect_stats else None
         if self.cfg.top_k > 1 or not self.cfg.moe_top1_raw_gate:
             w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
         elif self.cfg.moe_top1_st_gate:
             w = w / w.detach().clamp_min(1e-9)
         e = self.cfg.num_experts
-        frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
-        balance = e * (frac * probs.mean(0)).sum()
-        z = torch.logsumexp(logits, dim=-1).pow(2).mean()
+        if valid is not None:
+            nv = int(valid.sum())
+            frac = F.one_hot(idx, e)[valid].sum(0).float() / (nv * self.cfg.top_k)
+            balance = e * (frac * probs[valid].mean(0)).sum()
+            z = torch.logsumexp(logits, dim=-1)[valid].pow(2).mean()
+        else:
+            frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
+            balance = e * (frac * probs.mean(0)).sum()
+            z = torch.logsumexp(logits, dim=-1).pow(2).mean()
         return idx, w, balance, z, ptop
 
     def _loops(self) -> int:
@@ -570,7 +603,12 @@ class T64CSHybrid(nn.Module):
 
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
-        capacity = max(1, math.ceil(cfg.capacity_factor * n * cfg.top_k / cfg.num_experts)) if self.training else n
+        valid = input_ids.reshape(n) != 1 if cfg.mask_padding_in_routing else None
+        n_route = int(valid.sum()) if valid is not None else n
+        # Flag off passes no extra kwarg: call signatures stay byte-identical to legacy
+        # (monkeypatch wrappers that forward fixed signatures keep working).
+        extra = {"valid": valid} if valid is not None else {}
+        capacity = max(1, math.ceil(cfg.capacity_factor * n_route * cfg.top_k / cfg.num_experts)) if self.training else n
         stats_enabled = not self.s2_no_sync or self.collect_stats
         drops, balances, zs, reuse, ptops, rmss = [], [], [], [], [], []
         gate_mean = None
@@ -607,11 +645,11 @@ class T64CSHybrid(nn.Module):
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
                             if la is None:
-                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled)
+                                idx, w, balance, z, pt = self._route(ridx, h_attn.reshape(n, -1), collect_stats=stats_enabled, **extra)
                             elif la.mode == "prev_token":
-                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.prev_h, collect_stats=stats_enabled, **extra)
                             elif rctx.source is not None:
-                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled)
+                                idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **extra)
                             else:  # early_layer, step 0: route after the first resident pass below
                                 deferred = True
                             if not deferred:
@@ -638,7 +676,7 @@ class T64CSHybrid(nn.Module):
                     if deferred:
                         la.set_source(rctx, x + ffn)
                         ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled)
+                        idx, w, balance, z, pt = self._route(ridx, rctx.source, collect_stats=stats_enabled, **extra)
                         balances.append(balance)
                         if stats_enabled and pt is not None:
                             ptops.append(pt)
@@ -652,7 +690,7 @@ class T64CSHybrid(nn.Module):
                             and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
                         rctx.tele.append(idx.detach())
                     if cfg.use_moe:
-                        routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat, collect_stats=stats_enabled)
+                        routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat, collect_stats=stats_enabled, **extra)
                         ffn = ffn + routed.view(b, s, -1)
                         if stats_enabled and dropped is not None:
                             drops.append(dropped)
