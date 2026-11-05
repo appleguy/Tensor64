@@ -1,0 +1,1242 @@
+[
+  {
+    "area_turnover_cells_per_sim_minute": 831.304347826087,
+    "boundary_motion_cells_per_sim_minute": 1506.0869565217392,
+    "class": "HOST_REFERENCE",
+    "colonies_mean": 2.236111111111111,
+    "emulator_fine_generations_per_host_second": 0,
+    "emulator_frames_per_host_second": 0,
+    "emulator_macro_updates_per_host_second": 0,
+    "events": [
+      {
+        "wall_ms": 2004,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2000",
+          "after": "b5918b5c",
+          "before": "b5918b5c",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6008,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6000",
+          "after": "60c9db50",
+          "before": "1221b136",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "61",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 12009,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12000",
+          "after": "d3c60c21",
+          "before": "0e1e5949",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "121",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 18010,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18000",
+          "after": "edaea4c3",
+          "before": "70223ffd",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "181",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 24014,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24000",
+          "after": "0a208adc",
+          "before": "9e909223",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "241",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 30004,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30000",
+          "after": "f0cf879d",
+          "before": "21a26e18",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "301",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.07253237123842593,
+    "fine_largest_component_cells_mean": 222.81944444444446,
+    "fine_thin_fraction": 0.5405483314134277,
+    "first": {
+      "wall_ms": 204,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "374",
+        "fine_components": "271",
+        "fine_largest": "6",
+        "fine_thin": "370",
+        "frame": "1",
+        "ms": "0",
+        "phase_hash": "994adeac",
+        "seam_errors": "0",
+        "state_hash": "80c1023b",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71209,
+      "kind": "METRIC",
+      "fields": {
+        "area": "741",
+        "boundary_motion": "119",
+        "colonies": "1",
+        "fine_active": "1990",
+        "fine_components": "6",
+        "fine_largest": "1961",
+        "fine_thin": "100",
+        "frame": "711",
+        "ms": "71000",
+        "phase_hash": "01668ec8",
+        "seam_errors": "0",
+        "state_hash": "bf1c2cce",
+        "steps": "137",
+        "turnover": "63"
+      }
+    },
+    "macro_area_mean": 223.125,
+    "measured_nonreset_simulated_ms": 69000,
+    "name": "v16-default-host",
+    "samples": 72,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 963.4635906296052,
+    "boundary_motion_cells_per_sim_minute": 1720.3618070023883,
+    "class": "EMULATOR",
+    "colonies_mean": 2.128205128205128,
+    "emulator_fine_generations_per_host_second": 5.529940678818173,
+    "emulator_frames_per_host_second": 11.059881357636346,
+    "emulator_macro_updates_per_host_second": 3.6866271192121154,
+    "events": [
+      {
+        "wall_ms": 3794,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2037",
+          "after": "42c637ce",
+          "before": "42c637ce",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6944,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6009",
+          "after": "1488720a",
+          "before": "b1b8ee09",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "58",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 12059,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12010",
+          "after": "25d663b2",
+          "before": "21c2c212",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "115",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 17400,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18007",
+          "after": "c031becd",
+          "before": "15326b89",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "172",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 22628,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24060",
+          "after": "0e476ff6",
+          "before": "ddd8303d",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "230",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 27969,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30069",
+          "after": "a88aef01",
+          "before": "5fb4e504",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "287",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.07816673344017094,
+    "fine_largest_component_cells_mean": 240.12820512820514,
+    "fine_thin_fraction": 0.4963467004522155,
+    "first": {
+      "wall_ms": 2106,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "374",
+        "fine_components": "271",
+        "fine_largest": "6",
+        "fine_thin": "370",
+        "frame": "1",
+        "ms": "27",
+        "phase_hash": "994adeac",
+        "seam_errors": "0",
+        "state_hash": "e4486b2b",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71727,
+      "kind": "METRIC",
+      "fields": {
+        "area": "604",
+        "boundary_motion": "73",
+        "colonies": "1",
+        "fine_active": "0",
+        "fine_components": "0",
+        "fine_largest": "0",
+        "fine_thin": "0",
+        "frame": "771",
+        "ms": "81023",
+        "phase_hash": "a99aa490",
+        "seam_errors": "0",
+        "state_hash": "d202274b",
+        "steps": "162",
+        "turnover": "34"
+      }
+    },
+    "macro_area_mean": 265.29487179487177,
+    "measured_nonreset_simulated_ms": 78716,
+    "name": "v16-default-ares",
+    "samples": 78,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 759.1304347826087,
+    "boundary_motion_cells_per_sim_minute": 1415.6521739130435,
+    "class": "HOST_REFERENCE",
+    "colonies_mean": 2.2083333333333335,
+    "emulator_fine_generations_per_host_second": 0,
+    "emulator_frames_per_host_second": 0,
+    "emulator_macro_updates_per_host_second": 0,
+    "events": [
+      {
+        "wall_ms": 2012,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2000",
+          "after": "faf3efe7",
+          "before": "faf3efe7",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6006,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6000",
+          "after": "79b3c2e9",
+          "before": "cb2610c5",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "61",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 12014,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12000",
+          "after": "a93b0ee3",
+          "before": "684f332d",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "121",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 18012,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18000",
+          "after": "82e4ca38",
+          "before": "4709bee5",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "181",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 24005,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24000",
+          "after": "8bcd5268",
+          "before": "bd078700",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "241",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 30013,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30000",
+          "after": "951f6738",
+          "before": "2505062d",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "301",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.05493616174768518,
+    "fine_largest_component_cells_mean": 168.76388888888889,
+    "fine_thin_fraction": 0.70713396384546,
+    "first": {
+      "wall_ms": 217,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "409",
+        "fine_components": "313",
+        "fine_largest": "7",
+        "fine_thin": "408",
+        "frame": "1",
+        "ms": "0",
+        "phase_hash": "e129e5e2",
+        "seam_errors": "0",
+        "state_hash": "5fa55227",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71207,
+      "kind": "METRIC",
+      "fields": {
+        "area": "689",
+        "boundary_motion": "104",
+        "colonies": "1",
+        "fine_active": "2329",
+        "fine_components": "1",
+        "fine_largest": "2329",
+        "fine_thin": "88",
+        "frame": "711",
+        "ms": "71000",
+        "phase_hash": "67a36865",
+        "seam_errors": "0",
+        "state_hash": "3bb54b60",
+        "steps": "137",
+        "turnover": "51"
+      }
+    },
+    "macro_area_mean": 219.20833333333334,
+    "measured_nonreset_simulated_ms": 69000,
+    "name": "v16-seed17-host",
+    "samples": 72,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 915.5126413416339,
+    "boundary_motion_cells_per_sim_minute": 1680.8537669927582,
+    "class": "EMULATOR",
+    "colonies_mean": 2.1153846153846154,
+    "emulator_fine_generations_per_host_second": 5.545952175165659,
+    "emulator_frames_per_host_second": 11.091904350331317,
+    "emulator_macro_updates_per_host_second": 3.697301450110439,
+    "events": [
+      {
+        "wall_ms": 3778,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2037",
+          "after": "7b3b468b",
+          "before": "7b3b468b",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6929,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6009",
+          "after": "8af980de",
+          "before": "98ddd9ed",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "58",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 11948,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12011",
+          "after": "c4557066",
+          "before": "3cd4cc7c",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "115",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 17324,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18008",
+          "after": "a5bbd426",
+          "before": "53ad6387",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "172",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 22328,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24055",
+          "after": "c02ea472",
+          "before": "1dcd6b0e",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "230",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 27567,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30065",
+          "after": "9495b1b6",
+          "before": "313a40f3",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "287",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.06594718215811966,
+    "fine_largest_component_cells_mean": 202.5897435897436,
+    "fine_thin_fraction": 0.5942719958700804,
+    "first": {
+      "wall_ms": 2114,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "409",
+        "fine_components": "313",
+        "fine_largest": "7",
+        "fine_thin": "408",
+        "frame": "1",
+        "ms": "27",
+        "phase_hash": "e129e5e2",
+        "seam_errors": "0",
+        "state_hash": "436755ef",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71534,
+      "kind": "METRIC",
+      "fields": {
+        "area": "535",
+        "boundary_motion": "123",
+        "colonies": "1",
+        "fine_active": "0",
+        "fine_components": "0",
+        "fine_largest": "0",
+        "fine_thin": "0",
+        "frame": "771",
+        "ms": "81017",
+        "phase_hash": "bd042b03",
+        "seam_errors": "0",
+        "state_hash": "4bdac7da",
+        "steps": "162",
+        "turnover": "67"
+      }
+    },
+    "macro_area_mean": 257.1794871794872,
+    "measured_nonreset_simulated_ms": 78710,
+    "name": "v16-seed17-ares",
+    "samples": 78,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 865.2173913043479,
+    "boundary_motion_cells_per_sim_minute": 1566.0869565217392,
+    "class": "HOST_REFERENCE",
+    "colonies_mean": 2.2083333333333335,
+    "emulator_fine_generations_per_host_second": 0,
+    "emulator_frames_per_host_second": 0,
+    "emulator_macro_updates_per_host_second": 0,
+    "events": [
+      {
+        "wall_ms": 2013,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2000",
+          "after": "345e41ae",
+          "before": "345e41ae",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6014,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6000",
+          "after": "ce31c56f",
+          "before": "ed63a2f6",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "61",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 12007,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12000",
+          "after": "99181a8b",
+          "before": "346d4771",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "121",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 18007,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18000",
+          "after": "a57c421b",
+          "before": "a583c3a9",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "181",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 24009,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24000",
+          "after": "0ec6f7ba",
+          "before": "87ad4d32",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "241",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 30005,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30000",
+          "after": "60691c59",
+          "before": "1f40a9e7",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "301",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.02921187789351852,
+    "fine_largest_component_cells_mean": 448.69444444444446,
+    "fine_thin_fraction": 0.33018145629802786,
+    "first": {
+      "wall_ms": 204,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "1881",
+        "fine_components": "1426",
+        "fine_largest": "6",
+        "fine_thin": "1870",
+        "frame": "1",
+        "ms": "0",
+        "phase_hash": "79a79732",
+        "seam_errors": "0",
+        "state_hash": "d942118c",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71214,
+      "kind": "METRIC",
+      "fields": {
+        "area": "710",
+        "boundary_motion": "123",
+        "colonies": "1",
+        "fine_active": "1830",
+        "fine_components": "46",
+        "fine_largest": "545",
+        "fine_thin": "281",
+        "frame": "711",
+        "ms": "71000",
+        "phase_hash": "23e2eebd",
+        "seam_errors": "0",
+        "state_hash": "ca35daa7",
+        "steps": "137",
+        "turnover": "72"
+      }
+    },
+    "macro_area_mean": 229.56944444444446,
+    "measured_nonreset_simulated_ms": 69000,
+    "name": "v17-default-host",
+    "samples": 72,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 1193.3686033769693,
+    "boundary_motion_cells_per_sim_minute": 2166.1619672672,
+    "class": "EMULATOR",
+    "colonies_mean": 1.925,
+    "emulator_fine_generations_per_host_second": 6.846938037741306,
+    "emulator_frames_per_host_second": 13.693876075482612,
+    "emulator_macro_updates_per_host_second": 4.564625358494204,
+    "events": [
+      {
+        "wall_ms": 3640,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2006",
+          "after": "9e856fd8",
+          "before": "9e856fd8",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "23",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6670,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6110",
+          "after": "5f2a59c6",
+          "before": "84084372",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "67",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 11549,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12187",
+          "after": "12730b91",
+          "before": "dd83666b",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "133",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 16214,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18010",
+          "after": "41f34a88",
+          "before": "a06ab746",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "197",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 21088,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24036",
+          "after": "4ce09450",
+          "before": "9b042d2d",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "262",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 26035,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30117",
+          "after": "40021ff5",
+          "before": "cc4cb35b",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "328",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.03307373046875,
+    "fine_largest_component_cells_mean": 508.0125,
+    "fine_thin_fraction": 0.26730941820458215,
+    "first": {
+      "wall_ms": 2168,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "1881",
+        "fine_components": "1426",
+        "fine_largest": "6",
+        "fine_thin": "1870",
+        "frame": "1",
+        "ms": "93",
+        "phase_hash": "79a79732",
+        "seam_errors": "0",
+        "state_hash": "5fa5d806",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71323,
+      "kind": "METRIC",
+      "fields": {
+        "area": "304",
+        "boundary_motion": "104",
+        "colonies": "1",
+        "fine_active": "1666",
+        "fine_components": "33",
+        "fine_largest": "471",
+        "fine_thin": "216",
+        "frame": "948",
+        "ms": "87203",
+        "phase_hash": "eb500121",
+        "seam_errors": "0",
+        "state_hash": "3fbcaddc",
+        "steps": "207",
+        "turnover": "56"
+      }
+    },
+    "macro_area_mean": 293.65,
+    "measured_nonreset_simulated_ms": 84869,
+    "name": "v17-default-ares",
+    "samples": 80,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 765.2173913043479,
+    "boundary_motion_cells_per_sim_minute": 1413.9130434782608,
+    "class": "HOST_REFERENCE",
+    "colonies_mean": 2.2083333333333335,
+    "emulator_fine_generations_per_host_second": 0,
+    "emulator_frames_per_host_second": 0,
+    "emulator_macro_updates_per_host_second": 0,
+    "events": [
+      {
+        "wall_ms": 2013,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2000",
+          "after": "87ea26a3",
+          "before": "87ea26a3",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "21",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6005,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6000",
+          "after": "19f4b3c0",
+          "before": "7d509f97",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "61",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 12011,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12000",
+          "after": "1a9b618c",
+          "before": "e1ac0540",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "121",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 18013,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18000",
+          "after": "7e888b41",
+          "before": "ed4db798",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "181",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 24010,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24000",
+          "after": "4045217c",
+          "before": "14e3b545",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "241",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 30046,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30000",
+          "after": "4dfcb2ec",
+          "before": "799e9b18",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "301",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.04061234085648148,
+    "fine_largest_component_cells_mean": 623.8055555555555,
+    "fine_thin_fraction": 0.3092246673274628,
+    "first": {
+      "wall_ms": 217,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "1887",
+        "fine_components": "1438",
+        "fine_largest": "7",
+        "fine_thin": "1879",
+        "frame": "1",
+        "ms": "0",
+        "phase_hash": "389b3e9c",
+        "seam_errors": "0",
+        "state_hash": "008948ed",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71212,
+      "kind": "METRIC",
+      "fields": {
+        "area": "682",
+        "boundary_motion": "83",
+        "colonies": "1",
+        "fine_active": "2033",
+        "fine_components": "13",
+        "fine_largest": "630",
+        "fine_thin": "164",
+        "frame": "711",
+        "ms": "71000",
+        "phase_hash": "c04dd5d3",
+        "seam_errors": "0",
+        "state_hash": "6823ecdc",
+        "steps": "137",
+        "turnover": "44"
+      }
+    },
+    "macro_area_mean": 222.45833333333334,
+    "measured_nonreset_simulated_ms": 69000,
+    "name": "v17-seed17-host",
+    "samples": 72,
+    "seam_errors": 0
+  },
+  {
+    "area_turnover_cells_per_sim_minute": 1043.2357043235704,
+    "boundary_motion_cells_per_sim_minute": 1962.3430962343095,
+    "class": "EMULATOR",
+    "colonies_mean": 1.9259259259259258,
+    "emulator_fine_generations_per_host_second": 6.905341378764095,
+    "emulator_frames_per_host_second": 13.81068275752819,
+    "emulator_macro_updates_per_host_second": 4.603560919176063,
+    "events": [
+      {
+        "wall_ms": 3602,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "2009",
+          "after": "17d7d985",
+          "before": "17d7d985",
+          "cursor_after": "17",
+          "cursor_before": "16",
+          "frame": "23",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "DPAD_RIGHT",
+          "target_ms": "2000"
+        }
+      },
+      {
+        "wall_ms": 6660,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "6121",
+          "after": "241c3df3",
+          "before": "3c8d163a",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "67",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "A_NUTRIENT",
+          "target_ms": "6000"
+        }
+      },
+      {
+        "wall_ms": 11537,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "12198",
+          "after": "bf3ddd6d",
+          "before": "46cf70d3",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "133",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "B_DAMAGE",
+          "target_ms": "12000"
+        }
+      },
+      {
+        "wall_ms": 16065,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "18027",
+          "after": "c363c8d4",
+          "before": "0643d556",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "197",
+          "mode_after": "1",
+          "mode_before": "1",
+          "name": "Z_HEAT",
+          "target_ms": "18000"
+        }
+      },
+      {
+        "wall_ms": 20323,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "24058",
+          "after": "9595d09a",
+          "before": "a10dca12",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "262",
+          "mode_after": "2",
+          "mode_before": "1",
+          "name": "R_FAMILY",
+          "target_ms": "24000"
+        }
+      },
+      {
+        "wall_ms": 25921,
+        "kind": "EVENT",
+        "fields": {
+          "actual_ms": "30142",
+          "after": "845de1b6",
+          "before": "67e52d6d",
+          "cursor_after": "17",
+          "cursor_before": "17",
+          "frame": "328",
+          "mode_after": "2",
+          "mode_before": "2",
+          "name": "START",
+          "target_ms": "30000"
+        }
+      }
+    ],
+    "fine_largest_component_area_fraction": 0.04740788966049383,
+    "fine_largest_component_cells_mean": 728.1851851851852,
+    "fine_thin_fraction": 0.23232186176881925,
+    "first": {
+      "wall_ms": 2173,
+      "kind": "METRIC",
+      "fields": {
+        "area": "75",
+        "boundary_motion": "0",
+        "colonies": "1",
+        "fine_active": "1887",
+        "fine_components": "1438",
+        "fine_largest": "7",
+        "fine_thin": "1879",
+        "frame": "1",
+        "ms": "93",
+        "phase_hash": "389b3e9c",
+        "seam_errors": "0",
+        "state_hash": "81b7cf61",
+        "steps": "0",
+        "turnover": "0"
+      }
+    },
+    "last": {
+      "wall_ms": 71612,
+      "kind": "METRIC",
+      "fields": {
+        "area": "421",
+        "boundary_motion": "31",
+        "colonies": "1",
+        "fine_active": "1880",
+        "fine_components": "12",
+        "fine_largest": "919",
+        "fine_thin": "133",
+        "frame": "960",
+        "ms": "88377",
+        "phase_hash": "96fc13a9",
+        "seam_errors": "0",
+        "state_hash": "1318c041",
+        "steps": "211",
+        "turnover": "16"
+      }
+    },
+    "macro_area_mean": 291.30864197530866,
+    "measured_nonreset_simulated_ms": 86040,
+    "name": "v17-seed17-ares",
+    "samples": 81,
+    "seam_errors": 0
+  }
+]

@@ -1,0 +1,325 @@
+{
+  "evidence_root": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16",
+  "files": [
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/neural_life_cells_v16.z64",
+      "sha256": "5cf3adf7b396c4e508a5b9a63b80161e3b3bb36c47458508ba2ea512aad17426"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/neural_life_intrinsic_v17_b2.z64",
+      "sha256": "b664ce15eb4c871c35d13302d00a60f418abfc06f55459be10ec6302f8ad4cd9"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/guard-normalized/neural_life_cells_v16.z64",
+      "sha256": "5cf3adf7b396c4e508a5b9a63b80161e3b3bb36c47458508ba2ea512aad17426"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/guard-after/neural_life_cells_v16.z64",
+      "sha256": "5cf3adf7b396c4e508a5b9a63b80161e3b3bb36c47458508ba2ea512aad17426"
+    },
+    {
+      "bytes": 15960973,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/host-side-by-side.mp4",
+      "sha256": "9c9eec9adc3efc8c05431f7a9e107f1e58d6ff008e052d155d01e84330afde98"
+    },
+    {
+      "bytes": 14689819,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/ares-side-by-side.mp4",
+      "sha256": "a5522414c2b5d67a7af46fa50107d8c73330ea7ee3554248fd45ecf14c471089"
+    },
+    {
+      "bytes": 8261026,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/host-side-by-side-native.mp4",
+      "sha256": "570f1678cc62eb8b45cf17503533e62c7bd4663a7b6ae07252a682de40d256b1"
+    },
+    {
+      "bytes": 7608842,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/ares-side-by-side-native.mp4",
+      "sha256": "905671d2f030e2bc971035468548d6017718847f73ee7c056b1cd2ded6ba95aa"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v16-default.z64",
+      "sha256": "79703b1688f1f8b8ef9c1c14a6ba37ebb4369cc89d4b4157d2d6dcaf66ae2a2b"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v16-seed17.z64",
+      "sha256": "03d240646e29589457051fb34e3c476dbca8fb606ff938797029c02c11765683"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v17-default.z64",
+      "sha256": "1d16bde1e79e0ec86691eafa1409a1d88631afe422aad371a01fbe36f6695817"
+    },
+    {
+      "bytes": 229376,
+      "path": "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v17-seed17.z64",
+      "sha256": "93663a633525dfb990be2ccc1be81c93477fa98ccba1ca258a2ab0c17cb9a8ec"
+    }
+  ],
+  "groups": {
+    "emulator-replay": "Independent CPU-only emulator replay",
+    "experiment": "Primary CPU-only captures, metrics, movies and instrumented ROMs",
+    "guard-after": "Successful after guard",
+    "guard-before*": "Earlier current-source and debug-path investigation, retained",
+    "guard-normalized": "Successful before guard using accepted source and historical debug filenames",
+    "initial-backend-discarded": "Discarded initial Ares Vulkan-backend capture and initial build logs; excluded from primary results",
+    "initial-build-layout": "Archived first failed Makefile output-layout attempt",
+    "unpaced-host-reference": "Initial native reference, retained; guest output equals paced capture exactly"
+  },
+  "host": "Apple M2 Ultra arm64, 24 cores",
+  "native_flags": [
+    "-O3",
+    "-mcpu=apple-m2",
+    "-ffp-contract=off",
+    "GOARM64=v8.5"
+  ],
+  "paced_host_matches_unpaced_logs": true,
+  "runs": [
+    {
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/tmp/t31-pair-687481092/v16-default/experiments/neural_life/host",
+        "paced"
+      ],
+      "captures": 360,
+      "events": 6,
+      "evidence_class": "HOST_REFERENCE",
+      "exit": "\u003cnil\u003e",
+      "gpu_loader_blocked": false,
+      "metrics": 72,
+      "name": "v16-default-host",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 71.914728542
+    },
+    {
+      "argv": [
+        "/Applications/ares.app/Contents/MacOS/ares",
+        "--system",
+        "Nintendo 64",
+        "--no-file-prompt",
+        "--setting",
+        "Audio/Driver=None",
+        "--setting",
+        "Video/Driver=None",
+        "--setting",
+        "Input/Defocus=Allow",
+        "--setting",
+        "Nintendo64/ExpansionPak=true",
+        "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v16-default.z64"
+      ],
+      "captures": 259,
+      "events": 6,
+      "evidence_class": "EMULATOR",
+      "exit": "signal: interrupt",
+      "gpu_loader_blocked": true,
+      "metrics": 78,
+      "name": "v16-default-ares",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 72.057625166
+    },
+    {
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/tmp/t31-pair-687481092/v16-seed17/experiments/neural_life/host",
+        "paced"
+      ],
+      "captures": 360,
+      "events": 6,
+      "evidence_class": "HOST_REFERENCE",
+      "exit": "\u003cnil\u003e",
+      "gpu_loader_blocked": false,
+      "metrics": 72,
+      "name": "v16-seed17-host",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 71.911329833
+    },
+    {
+      "argv": [
+        "/Applications/ares.app/Contents/MacOS/ares",
+        "--system",
+        "Nintendo 64",
+        "--no-file-prompt",
+        "--setting",
+        "Audio/Driver=None",
+        "--setting",
+        "Video/Driver=None",
+        "--setting",
+        "Input/Defocus=Allow",
+        "--setting",
+        "Nintendo64/ExpansionPak=true",
+        "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v16-seed17.z64"
+      ],
+      "captures": 260,
+      "events": 6,
+      "evidence_class": "EMULATOR",
+      "exit": "signal: interrupt",
+      "gpu_loader_blocked": true,
+      "metrics": 78,
+      "name": "v16-seed17-ares",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 72.027799583
+    },
+    {
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/tmp/t31-pair-687481092/v17-default/experiments/neural_life/host",
+        "paced"
+      ],
+      "captures": 360,
+      "events": 6,
+      "evidence_class": "HOST_REFERENCE",
+      "exit": "\u003cnil\u003e",
+      "gpu_loader_blocked": false,
+      "metrics": 72,
+      "name": "v17-default-host",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 71.905705167
+    },
+    {
+      "argv": [
+        "/Applications/ares.app/Contents/MacOS/ares",
+        "--system",
+        "Nintendo 64",
+        "--no-file-prompt",
+        "--setting",
+        "Audio/Driver=None",
+        "--setting",
+        "Video/Driver=None",
+        "--setting",
+        "Input/Defocus=Allow",
+        "--setting",
+        "Nintendo64/ExpansionPak=true",
+        "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v17-default.z64"
+      ],
+      "captures": 321,
+      "events": 6,
+      "evidence_class": "EMULATOR",
+      "exit": "signal: interrupt",
+      "gpu_loader_blocked": true,
+      "metrics": 80,
+      "name": "v17-default-ares",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 72.046052375
+    },
+    {
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/tmp/t31-pair-687481092/v17-seed17/experiments/neural_life/host",
+        "paced"
+      ],
+      "captures": 360,
+      "events": 6,
+      "evidence_class": "HOST_REFERENCE",
+      "exit": "\u003cnil\u003e",
+      "gpu_loader_blocked": false,
+      "metrics": 72,
+      "name": "v17-seed17-host",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 71.90478937500001
+    },
+    {
+      "argv": [
+        "/Applications/ares.app/Contents/MacOS/ares",
+        "--system",
+        "Nintendo 64",
+        "--no-file-prompt",
+        "--setting",
+        "Audio/Driver=None",
+        "--setting",
+        "Video/Driver=None",
+        "--setting",
+        "Input/Defocus=Allow",
+        "--setting",
+        "Nintendo64/ExpansionPak=true",
+        "/Volumes/NVM/Tensor64-Private/working/t31-pair-v17-v16/experiment/v17-seed17.z64"
+      ],
+      "captures": 323,
+      "events": 6,
+      "evidence_class": "EMULATOR",
+      "exit": "signal: interrupt",
+      "gpu_loader_blocked": true,
+      "metrics": 81,
+      "name": "v17-seed17-ares",
+      "wall_budget_seconds": 72,
+      "wall_seconds": 72.035054708
+    }
+  ],
+  "schema": "t31-paired-evidence/v1",
+  "source_revisions": {
+    "v16": "a0c07dfc",
+    "v17": "f7f014d8"
+  },
+  "v16_guard_before_after_exact": true,
+  "videos": [
+    {
+      "format": {
+        "duration": "72.000000",
+        "size": "15960973"
+      },
+      "name": "host-side-by-side.mp4",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "avg_frame_rate": "10/1",
+          "height": 480,
+          "nb_frames": "720",
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "format": {
+        "duration": "72.000000",
+        "size": "14689819"
+      },
+      "name": "ares-side-by-side.mp4",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "avg_frame_rate": "10/1",
+          "height": 480,
+          "nb_frames": "720",
+          "width": 1024
+        }
+      ]
+    },
+    {
+      "format": {
+        "duration": "72.000000",
+        "size": "8261026"
+      },
+      "name": "host-side-by-side-native.mp4",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "avg_frame_rate": "10/1",
+          "height": 240,
+          "nb_frames": "720",
+          "width": 512
+        }
+      ]
+    },
+    {
+      "format": {
+        "duration": "72.000000",
+        "size": "7608842"
+      },
+      "name": "ares-side-by-side-native.mp4",
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "avg_frame_rate": "10/1",
+          "height": 240,
+          "nb_frames": "720",
+          "width": 512
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "neural-life-owner-choice/v1",
+  "status": "prepared_not_run",
+  "run_authorized_by_this_issue": false,
+  "variant": "V17 two-band CPU fine world",
+  "rom": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/neural_life_intrinsic_v17_b2.z64",
+  "rom_sha256": "b664ce15eb4c871c35d13302d00a60f418abfc06f55459be10ec6302f8ad4cd9",
+  "duration_seconds": 150,
+  "display": {"glyph": "V17", "width": 256, "height": 240, "framebuffers": 1, "depth_buffer_bytes": 0},
+  "build_contract": {"LIFE_FINE_WORLD": 1, "LIFE_FINE_BANDS": 2, "LIFE_WAIT_MS": 0, "LIFE_PROFILE": 1, "LIFE_RSP_FINE": 0, "LIFE_FILAMENTS": 0, "LIFE_VERSION_TAG": 17, "LIFE_VERSION_CELLS": 1},
+  "telemetry": ["LIFE,BUILD", "LIFE,FINE", "LIFE,PROFILE", "LIFE,CPU_ART_FRAME", "guest crash telemetry", "host USB receipt times"],
+  "timeline_seconds": [
+    {"at": 0, "action": "observe intrinsic fine and macro motion"},
+    {"at": 20, "action": "D-pad point, then hold A nutrient for 1 second"},
+    {"at": 45, "action": "hold B damage for 1 second; observe repair"},
+    {"at": 70, "action": "hold Z heat for 1 second"},
+    {"at": 95, "action": "press R family"},
+    {"at": 120, "action": "press START; observe restart"},
+    {"at": 150, "action": "park and release console"}
+  ],
+  "execution_requirements": [
+    "A separately authorized physical session and current SC64 ownership/admission",
+    "Use the shared SC64 session lock, ROM readback and private raw capture protocol",
+    "Verify the exact production ROM SHA; never upload the paired instrumentation ROM",
+    "Record actual TV viewer feedback separately from counters",
+    "Stop on crash, timeout or lost communication; park and release at the bound"
+  ],
+  "rollback": {"variant": "owner-accepted V16", "rom": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/neural_life/neural_life_cells_v16.z64", "rom_sha256": "5cf3adf7b396c4e508a5b9a63b80161e3b3bb36c47458508ba2ea512aad17426"}
+}
