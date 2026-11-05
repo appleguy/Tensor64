@@ -36,6 +36,14 @@
 /Tensor64-Private/
 experiments/t64_quality/go/decontam/decontam
 
+# T-62: installed agent bootstrap files and generated probe/claim state.
+/.claude/plugins/shared:openrig-core/
+/.openrig/
+/.mcp.json
+/CLAUDE.md
+/benchmarks/n64/q6_integrated_probe/*.ram
+/missions/*/slices/.nn-*
+
 # Probe build outputs and ROMs stay out of Git (archived under /Volumes/NVM/AI_Agent_Research/research/repository-hygiene/tensor64-cleanup/artifacts, 2026-10-26)
 /benchmarks/n64/pi_dom1_soak_probe/build_*/
 /benchmarks/n64/pi_dom1_soak_probe/*.z64

@@ -1,0 +1,20 @@
+# T-62: installed dependencies, clean tool checkouts and generated build products.
+# Applied to the separate Paperclip workspace via .git/info/exclude. This file
+# is versioned in canonical Tensor64 because that workspace has no remote.
+**/__pycache__/
+/.sco140-venv/
+/sco138/cargo-home/
+/sco138/npm-cache/
+/sco138/tools/node_modules/
+/sco138/manifest-check/target/
+/sco138/tmp/tsx-501/
+/sco138/work/
+/sco138/apply-check/
+/sco127/beta-app/
+/sco127/beta-dl/
+/sco127/cft-dl/
+/sco127/cft-extract/
+/sco127/cft-zip/
+/sco303_memory/build_integration/
+/sco140_context/pytest-release/
+/sco140_context/pytest-final/
