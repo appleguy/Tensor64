@@ -263,6 +263,21 @@ def ddp_checkpoint_contract(args, world_size: int, mix: Dict[str, float],
     }
 
 
+def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_flags) -> Dict[str, Any]:
+    """Settings that determine continuation updates in the synthetic fixture.
+
+    Data, tokenization, phase and replay state are bound by the sampler; the
+    hold and unique-label thresholds are bound separately by Boundaries. Do not
+    bind paths or pause/log options, which may legitimately change on resume.
+    """
+    keys = ("steps", "batch_size", "seq_len", "grad_accum", "seed", "lr", "min_lr_frac",
+            "lr_schedule", "wsd_cooldown_frac", "warmup", "weight_decay", "engram_lr_mult",
+            "aux_coef", "optimizer", "muon_lr_mult", "qat_bits", "qat_scale", "compile",
+            "compile_mode", "compile_fullgraph", "compile_dynamic")
+    return {"version": 1, **{key: getattr(args, key) for key in keys},
+            "arch_config": arch_config, "active_opt_flags": sorted(active_opt_flags)}
+
+
 def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
     """Make each rank/microbatch reproducible and reconstructible from step alone."""
     seed = (args.seed + rank * 1_000_003 + step * 97 + micro) % (2**63 - 1)
@@ -1406,6 +1421,10 @@ def main() -> None:
     nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
+    if fixture and args.no_resume and any((save / name).exists() for name in
+                                           ("latest.pt", "latest.pt.tmp", "latest.prev.pt",
+                                            "g2b_fixture_branch.pt", "g2b_fixture_unique.pt")):
+        raise RuntimeError("fixture checkpoints already exist; use a new save directory for a fresh run")
     ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)
     if not args.no_resume and ck is None and any(
             q.exists() for q in (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest))):
@@ -1430,6 +1449,9 @@ def main() -> None:
             raise ValueError("checkpoint LR schedule differs from requested run")
         if fixture and ck.get("qat_scale") != args.qat_scale:
             raise ValueError("fixture checkpoint QAT scale differs from requested run")
+        if fixture and ck.get("g2b_cpu_fixture_update_contract") != g2b_fixture_update_contract(
+                args, run_meta["arch_config"], active_opt_flags):
+            raise ValueError("fixture checkpoint update contract differs from requested run")
         if args.kd_cache is not None:
             saved_kd_contract = ck.get("kd_lambda_contract")
             expected_kd_contract = kd_lambda_contract(args)
@@ -1505,6 +1527,8 @@ def main() -> None:
         }
         if fixture:
             d["g2b_cpu_fixture_boundaries"] = vars(fixture_boundaries).copy()
+            d["g2b_cpu_fixture_update_contract"] = g2b_fixture_update_contract(
+                args, run_meta["arch_config"], active_opt_flags)
         if args.kd_cache is not None:
             d["kd_lambda_contract"] = kd_lambda_contract(args)
             d.update(kd_evidence)

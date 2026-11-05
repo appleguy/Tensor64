@@ -75,6 +75,21 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     print(f"trainer fixture {train['manifest_sha256'][:8]}: losses {[r['loss'] for r in full_records]}, "
           f"grad norms {[r['grad_norm'] for r in full_records]}, three resumed updates bit-identical")
 
+    # A readable replay checkpoint must not silently continue with different
+    # optimization or batch semantics, even if the model and sampler load.
+    contract_copy = tmp_path / "contract-check"
+    shutil.copytree(full, contract_copy)
+    for changed in (("--lr", "0.001"), ("--batch-size", "2"), ("--steps", "5")):
+        refused = subprocess.run([*base, "--save-dir", str(contract_copy), *changed], env=env,
+                                 capture_output=True, text=True, timeout=90)
+        assert refused.returncode != 0 and "fixture checkpoint update contract differs" in refused.stderr
+    missing_contract = torch.load(contract_copy / "latest.pt", map_location="cpu", weights_only=False)
+    del missing_contract["g2b_cpu_fixture_update_contract"]
+    torch.save(missing_contract, contract_copy / "latest.pt")
+    refused = subprocess.run([*base, "--save-dir", str(contract_copy)], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "fixture checkpoint update contract differs" in refused.stderr
+
     coincident = tmp_path / "coincident"
     coincident_options = ("--g2b-cpu-fixture-branch-step", "1", "--g2b-cpu-fixture-unique-target", "1",
                           "--qat-scale", "q15")
@@ -88,6 +103,9 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options], env=env,
                              capture_output=True, text=True, timeout=90)
     assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
+    refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options, "--no-resume"],
+                             env=env, capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "fixture checkpoints already exist" in refused.stderr
     refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options,
                               "--qat-scale", "fp32", "--g2b-cpu-fixture-resume-branch"], env=env,
                              capture_output=True, text=True, timeout=90)
