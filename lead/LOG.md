@@ -230,3 +230,5 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
 - {{dt}} SCO-1031 done through a read-only close.
   - Op 9521d3ab (recovery restore) used only Read and the receipt Write, and the receipt had no commits key. The gate saw no repo edit and accepted it, so SCO-1031 is now done.
   - The lesson: once a run uses Bash or MCP, the gate takes in every path other agents dirty after dispatch. Close finished work from a read-only run.
+- {{dt}} T-46 receipt refused 1/3 on run timing.
+  - Op 1d051765 was dispatched at 22:40:08Z while the pane was finishing SCO-1031. The cursor-commit Bash call at 22:40:25Z fell inside its window, so the gate counted other agents' dirt. The bridge already held the finish, so the block came back as a duplicate. A comment on T-46 asks Board to settle it from `receipt-1d0517652d64.json.refused-1` or redispatch it.
