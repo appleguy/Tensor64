@@ -615,7 +615,12 @@ def apply_optimizations(
     # 3. QAT fast fake-quantization (Triton on CUDA when qat_fast is set, permutation-free PyTorch fallback)
     fq_2d_fn = M.fake_quantize_tile_int4
     fq_3d_fn = H._fq_stacked
-    if "qat_fast" in flag_set:
+    if getattr(model, "qat_scale", "fp32") == "q15":
+        # The existing Triton quantizer encodes FP32 scales. Use the shared
+        # stored-scale implementation until a Q15 kernel is qualified.
+        fq_2d_fn = model._qat_quantize
+        fq_3d_fn = lambda w: H._fq_stacked(w, fq_2d_fn)
+    elif "qat_fast" in flag_set:
         try:
             from experiments.t64_quality.triton_kernels_v1 import triton_fake_quant_tile_int4, triton_fq_stacked_int4
             fq_2d_fn = triton_fake_quant_tile_int4
@@ -756,6 +761,7 @@ def apply_optimizations(
                 weights: torch.Tensor,
                 capacity: int,
                 qat: bool = False,
+                **kwargs,
             ) -> Tuple[torch.Tensor, torch.Tensor]:
                 cache = getattr(self_pool, "_step_cache", None)
                 if "moe_triton" in flag_set:
@@ -769,7 +775,7 @@ def apply_optimizations(
                 if "moe_fast_compact" in flag_set:
                     return moe_forward_compact(self_pool, x, idx, weights, capacity, qat, fq_3d_fn, cache)
                 # QAT flags alone must retain the selected baseline dispatch.
-                return self_pool._orig_forward(x, idx, weights, capacity, qat=qat)
+                return self_pool._orig_forward(x, idx, weights, capacity, qat=qat, **kwargs)
 
             pool.forward = _pool_fwd.__get__(pool, type(pool))
 
@@ -801,7 +807,7 @@ def apply_optimizations(
         if not hasattr(model, "_orig_forward_impl"):
             model._orig_forward_impl = model._forward_impl
 
-        def _wrapped_forward_impl(self_m, input_ids, left_ctx, rctx):
+        def _wrapped_forward_impl(self_m, input_ids, left_ctx, rctx, **kwargs):
             if use_loop_cache:
                 for blk in self_m.blocks:
                     blk.attn._step_cache = {}
@@ -813,7 +819,7 @@ def apply_optimizations(
             if "defer_telemetry" in flag_set and not getattr(self_m, "collect_stats", True):
                 self_m.cfg.moe_telemetry = False
             try:
-                return self_m._orig_forward_impl(input_ids, left_ctx, rctx)
+                return self_m._orig_forward_impl(input_ids, left_ctx, rctx, **kwargs)
             finally:
                 self_m.cfg.moe_telemetry = saved_moe_tele
                 if use_loop_cache:

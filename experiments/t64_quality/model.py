@@ -41,26 +41,32 @@ class T64Q1Config:
     tie_word_embeddings: bool = True
 
 
-def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int = 64) -> torch.Tensor:
+def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int = 64,
+                            *, scale_mode: str = "fp32", stats=None) -> torch.Tensor:
     """Fake-quantize a 2D weight matrix using INT4 symmetric quantization per 8x64 tile.
 
     Matches the Tensor64 b1_q14 tile format contract:
     - Code range: [-8, 7] (INT4 signed)
     - Scale per 8-row x 64-column tile: scale = max(|tile|) / 7.0
+    - Opt-in q15: keep those codes, dequantize with the stored Q0.15 scale.
     - Straight-Through Estimator (STE) for gradient backpropagation.
     """
+    if scale_mode not in ("fp32", "q15"):
+        raise ValueError("scale_mode must be fp32 or q15")
     rows, cols = w.shape
     assert rows % tile_rows == 0, f"rows {rows} not divisible by tile_rows {tile_rows}"
     if cols % tile_cols:
         # A partial last tile is stored zero-padded to a full tile, so its scale is the max over the real
         # columns; quantize the padded matrix and crop (e.g. 672-wide MoE/shared FFN down_proj, 10.5 tiles).
         pad = tile_cols - cols % tile_cols
-        return fake_quantize_tile_int4(F.pad(w, (0, pad)), tile_rows, tile_cols)[:, :cols]
+        return fake_quantize_tile_int4(F.pad(w, (0, pad)), tile_rows, tile_cols,
+                                       scale_mode=scale_mode, stats=stats)[:, :cols]
 
     # Reshape into tiles: (num_row_tiles, tile_rows, num_col_tiles, tile_cols)
     num_row_tiles = rows // tile_rows
     num_col_tiles = cols // tile_cols
-    w_tiles = w.view(num_row_tiles, tile_rows, num_col_tiles, tile_cols).permute(0, 2, 1, 3)
+    source = w.float() if scale_mode == "q15" else w
+    w_tiles = source.view(num_row_tiles, tile_rows, num_col_tiles, tile_cols).permute(0, 2, 1, 3)
 
     # Compute max absolute value per (tile_rows x tile_cols) tile
     max_val = w_tiles.abs().amax(dim=(-2, -1), keepdim=True)
@@ -68,6 +74,12 @@ def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int 
 
     # Quantize to [-8, 7]
     codes = torch.clamp(torch.round(w_tiles / scales), -8.0, 7.0)
+    if scale_mode == "q15":
+        from experiments.t64_quality.qat_scales import q15_tile_scale
+        w_quant = codes * q15_tile_scale(scales, stats=stats)
+        # Exact deployed values in forward; identity STE without cancellation.
+        w_ste = w_quant.detach() + (w_tiles - w_tiles.detach())
+        return w_ste.permute(0, 2, 1, 3).contiguous().view(rows, cols)
     w_quant = codes * scales
 
     # STE backprop

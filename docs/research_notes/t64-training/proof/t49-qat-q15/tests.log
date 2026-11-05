@@ -1,0 +1,39 @@
+test_both_trainers_record_selected_mode (experiments.t64_quality.test_qat_scales.QATScaleTests.test_both_trainers_record_selected_mode) ... ok
+test_export_metadata_gate (experiments.t64_quality.test_qat_scales.QATScaleTests.test_export_metadata_gate) ... ok
+test_floor_ties_upper_bound_and_clamp_metric (experiments.t64_quality.test_qat_scales.QATScaleTests.test_floor_ties_upper_bound_and_clamp_metric) ... ok
+test_fp32_is_bit_identical_to_legacy_and_identity_gradient (experiments.t64_quality.test_qat_scales.QATScaleTests.test_fp32_is_bit_identical_to_legacy_and_identity_gradient) ... ok
+test_partial_columns_pad_only_in_qat (experiments.t64_quality.test_qat_scales.QATScaleTests.test_partial_columns_pad_only_in_qat) ... ok
+test_per_model_mode_stats_cloud_copy_and_loop_cache (experiments.t64_quality.test_qat_scales.QATScaleTests.test_per_model_mode_stats_cloud_copy_and_loop_cache) ... ok
+test_q15_equals_independent_record_decode_with_identity_gradient (experiments.t64_quality.test_qat_scales.QATScaleTests.test_q15_equals_independent_record_decode_with_identity_gradient) ... ok
+test_stored_engram_rows_match_all_bits_and_floor (experiments.t64_quality.test_qat_scales.QATScaleTests.test_stored_engram_rows_match_all_bits_and_floor) ... ok
+test_exclusion_removes_documents_in_train_and_val (experiments.t64_quality.test_train_t64cs_long_v1.Tests.test_exclusion_removes_documents_in_train_and_val) ... ok
+test_missing_audit_fails_closed (experiments.t64_quality.test_train_t64cs_long_v1.Tests.test_missing_audit_fails_closed) ... ok
+test_qat_bits (experiments.t64_quality.test_train_t64cs_long_v1.Tests.test_qat_bits) ... ok
+test_retention (experiments.t64_quality.test_train_t64cs_long_v1.Tests.test_retention) ... ok
+test_retention_keeps_explicit_extra_checkpoints (experiments.t64_quality.test_train_t64cs_long_v1.Tests.test_retention_keeps_explicit_extra_checkpoints) ... ok
+test_global_quantizer_function_still_original (experiments.t64_quality.test_qat_head_causal_v1.QATHeadCausalTests.test_global_quantizer_function_still_original) ... ok
+test_observed_delta_recorded_without_claiming_additivity (experiments.t64_quality.test_qat_head_causal_v1.QATHeadCausalTests.test_observed_delta_recorded_without_claiming_additivity) ... ok
+test_selective_head_is_identity_only_for_head_matrix (experiments.t64_quality.test_qat_head_causal_v1.QATHeadCausalTests.test_selective_head_is_identity_only_for_head_matrix) ... ok
+test_labels_are_assistant_only (experiments.t64_quality.test_train_sft_v5_from_base_v1.SftV5.test_labels_are_assistant_only) ... ok
+test_q15_metadata_and_eval_loader (experiments.t64_quality.test_train_sft_v5_from_base_v1.SftV5.test_q15_metadata_and_eval_loader) ... ok
+test_resume_matches_uninterrupted (experiments.t64_quality.test_train_sft_v5_from_base_v1.SftV5.test_resume_matches_uninterrupted) ... ok
+test_train_qat_on_resume_and_eval_loadable (experiments.t64_quality.test_train_sft_v5_from_base_v1.SftV5.test_train_qat_on_resume_and_eval_loadable) ... ok
+test_apply_rope_single_parity (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_apply_rope_single_parity) ... ok
+test_chunked_and_bf16_cross_entropy_parity (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_chunked_and_bf16_cross_entropy_parity) ... ok
+test_end_to_end_model_flags_fwd_bwd_parity (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_end_to_end_model_flags_fwd_bwd_parity) ... ok
+test_fast_fake_quant_2d_and_3d_bit_identical (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_fast_fake_quant_2d_and_3d_bit_identical) ... ok
+test_inplace_grad_embedding_multi_microbatch_accumulation (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_inplace_grad_embedding_multi_microbatch_accumulation) ... ok
+test_moe_compact_and_grouped_mm_parity (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_moe_compact_and_grouped_mm_parity) ... ok
+test_vectorized_route_telemetry_exact_parity (experiments.t64_quality.test_kernel_optimizations.TestKernelOptimizationsInc2.test_vectorized_route_telemetry_exact_parity) ... ok
+test_engram_int4_existing_row_abi (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_engram_int4_existing_row_abi) ... ok
+test_engram_rows_sector_tails_and_zero (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_engram_rows_sector_tails_and_zero) ... ok
+test_hash_is_order_and_dtype_bound (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_hash_is_order_and_dtype_bound) ... ok
+test_preserves_training_qat_codes (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_preserves_training_qat_codes) ... ok
+test_tile_order_and_quantization_bound (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_tile_order_and_quantization_bound) ... ok
+test_unsupported_graph_is_explicit (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_unsupported_graph_is_explicit) ... ok
+test_zero_ties_and_scale_limits (scripts.test_export_cdb3_x5v6_v1.QuantizationTests.test_zero_ties_and_scale_limits) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 2.147s
+
+OK

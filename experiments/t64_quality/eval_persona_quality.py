@@ -125,7 +125,9 @@ def load_model_from_checkpoint(path: Path, device: torch.device, vocab_size: int
             model = T64Q1LMHeadModel(cfg)
 
     model.load_state_dict(state_dict, strict=True)
-    meta = {k: ckpt[k] for k in ("step", "tokens_seen", "arch", "qat_enabled") if k in ckpt}
+    if hasattr(model, "set_qat_scale"):
+        model.set_qat_scale(ckpt.get("qat_scale", "fp32"))
+    meta = {k: ckpt[k] for k in ("step", "tokens_seen", "arch", "qat_enabled", "qat_scale") if k in ckpt}
     return model.to(device).eval(), meta
 
 

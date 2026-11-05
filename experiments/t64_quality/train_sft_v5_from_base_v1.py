@@ -103,6 +103,9 @@ def heldout(model, root: Path, seq_len: int, vocab: int, device, n_batches: int,
 
 
 def train(args, device) -> dict:
+    qat_scale = getattr(args, "qat_scale", "fp32")
+    if qat_scale == "q15" and args.qat_bits != 4:
+        raise ValueError("--qat-scale q15 requires --qat-bits 4 (CDB3 INT4 ABI)")
     save: Path = args.save_dir
     base = args.base_checkpoint
     if base.is_symlink() or not base.is_file() or sha256(base) != args.base_sha256.lower():
@@ -113,6 +116,8 @@ def train(args, device) -> dict:
                 "steps": args.steps, "batch_size": args.batch_size, "grad_accum": args.grad_accum,
                 "seq_len": args.seq_len, "lr": args.lr, "warmup": args.warmup, "min_lr_frac": args.min_lr_frac,
                 "weight_decay": args.weight_decay, "qat_bits": args.qat_bits, "seed": args.seed}
+    if qat_scale != "fp32":
+        contract["qat_scale"] = qat_scale
     save.mkdir(parents=True, exist_ok=True)
     cfile = save / "sft_contract.json"
     if cfile.exists():
@@ -136,6 +141,7 @@ def train(args, device) -> dict:
         raise RuntimeError("Base must be a finished QAT checkpoint with matching qat_bits")
     arch_config = ck["arch_config"]
     model = build_model(arch_config)
+    model.set_qat_scale(qat_scale)
     model.load_state_dict(ck["model_state_dict"], strict=True)
     model.to(device)
     model.enable_qat(True)          # fake-quant ON from step 0, never turned off
@@ -163,6 +169,7 @@ def train(args, device) -> dict:
              "arch": "t64cs_hybrid", "arch_config": arch_config, "qat_enabled": model.qat_enabled,
              "model_state_dict": model.state_dict(), "base_checkpoint_sha256": args.base_sha256.lower(),
              "sft_data_manifest_sha256": msha, "sft_schema": SCHEMA}
+        d["qat_scale"] = qat_scale
         if args.qat_bits != 4:
             d["qat_bits"] = args.qat_bits
         if with_opt:
@@ -232,6 +239,7 @@ def train(args, device) -> dict:
                 (x["heldout_assistant_nll"] for x in last if x.get("event") == "BASELINE"), baseline),
             "final_heldout_assistant_nll": vals[-1]["heldout_assistant_nll"] if vals else None,
             "qat_on_throughout": True, "qat_bits": args.qat_bits, "fresh_optimizer": True,
+            "qat_scale": qat_scale,
             "args": {k: str(v) for k, v in vars(args).items()}}
     (save / "sft_receipt.json").write_text(json.dumps(rcpt, indent=2, sort_keys=True) + "\n")
     print("SFT_COMPLETE", json.dumps(rcpt), flush=True)
@@ -253,6 +261,7 @@ def parse(argv=None):
     ap.add_argument("--min-lr-frac", type=float, default=0.1)
     ap.add_argument("--weight-decay", type=float, default=0.01)
     ap.add_argument("--qat-bits", type=int, default=4)
+    ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32")
     ap.add_argument("--log-every", type=int, default=25)
     ap.add_argument("--val-every", type=int, default=250)
     ap.add_argument("--val-batches", type=int, default=16)

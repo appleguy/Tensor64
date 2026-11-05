@@ -488,6 +488,8 @@ def main() -> None:
                     help="Opt-in: write a torch.profiler trace + kernel/module summary for one optimizer step, then continue unchanged")
     ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
+    ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32",
+                    help="QAT dequantization scales: legacy FP32 or deployed Q15/FP16 storage")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
     ap.add_argument("--extra-corpus-root", type=Path, action="append", default=None,
@@ -671,11 +673,14 @@ def main() -> None:
             raise RuntimeError("rank-zero persona corpus build did not complete")
 
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
+    if args.qat_scale == "q15" and args.qat_bits != 4:
+        raise ValueError("--qat-scale q15 requires --qat-bits 4 (CDB3 INT4 ABI)")
     apply_qat_bits(args.qat_bits)
     cfg = T64CSConfig(vocab_size=len(tokenizer), max_seq_len=max(512, args.seq_len), **json.loads(args.arch))
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
+    model.set_qat_scale(args.qat_scale)
     model.moe_dispatch = args.moe_dispatch
     for block in model.blocks:
         if block.experts is not None:
@@ -824,6 +829,7 @@ def main() -> None:
             "arch": T64CSHybrid.arch_name,
             "arch_config": run_meta["arch_config"],
             "qat_enabled": model.qat_enabled,
+            "qat_scale": args.qat_scale,
             "model_state_dict": model.state_dict(),
         }
         if is_distributed:

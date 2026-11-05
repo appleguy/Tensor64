@@ -38,6 +38,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from experiments.t64_quality import moe_lookahead as mla
+from experiments.t64_quality.qat_scales import qat_quantizer, qat_forward, set_qat_scale
 from experiments.t64_quality.model import (
     RMSNorm,
     apply_rotary_pos_emb,
@@ -206,15 +207,15 @@ class SwiGLU(nn.Module):
         self.down_proj = nn.Linear(hidden, d_model, bias=False)
 
     def forward(self, x: torch.Tensor, qat: bool = False) -> torch.Tensor:
-        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        q = qat_quantizer(self, fake_quantize_tile_int4) if qat else (lambda w: w)
         return F.linear(F.silu(F.linear(x, q(self.gate_proj.weight))) * F.linear(x, q(self.up_proj.weight)), q(self.down_proj.weight))
 
 
-def _fq_stacked(w: torch.Tensor) -> torch.Tensor:
+def _fq_stacked(w: torch.Tensor, quantize=None) -> torch.Tensor:
     """INT4 tile fake-quant on stacked (E, in, out) weights using (out, in) tiles per expert."""
     e, din, dout = w.shape
     wt = w.transpose(1, 2).reshape(e * dout, din)
-    return fake_quantize_tile_int4(wt).view(e, dout, din).transpose(1, 2)
+    return (quantize or fake_quantize_tile_int4)(wt).view(e, dout, din).transpose(1, 2)
 
 
 def _expert_positions(flat_e: torch.Tensor, num_experts: int, static: bool) -> torch.Tensor:
@@ -275,8 +276,9 @@ class StreamedExpertPool(nn.Module):
             buf = x.new_zeros(e * capacity, d)
             buf[slot[keep]] = x[flat_tok[keep]]
             expert_buf = buf
-        w_gu = _fq_stacked(self.w_gate_up) if qat else self.w_gate_up
-        w_dn = _fq_stacked(self.w_down) if qat else self.w_down
+        quantize = qat_quantizer(self, fake_quantize_tile_int4)
+        w_gu = _fq_stacked(self.w_gate_up, quantize) if qat else self.w_gate_up
+        w_dn = _fq_stacked(self.w_down, quantize) if qat else self.w_down
         h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
         g, u = h.split(self.hidden, dim=-1)
         out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
@@ -321,7 +323,7 @@ class HashedEngram(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         s2, s3 = ngram_slot_ids(input_ids, self.num_slots, self.sentinel, left_ctx)
         mem = self.mem_norm(torch.cat([self.bigram(s2), self.trigram(s3)], dim=-1))
-        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        q = qat_quantizer(self, fake_quantize_tile_int4) if qat else (lambda w: w)
         k = F.linear(mem, q(self.k_proj.weight))
         v = F.linear(mem, q(self.v_proj.weight))
         gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
@@ -332,7 +334,7 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
               kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
     """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V."""
     b, s, _ = x.shape
-    q_fn = fake_quantize_tile_int4 if qat else (lambda w: w)
+    q_fn = qat_quantizer(attn, fake_quantize_tile_int4) if qat else (lambda w: w)
     q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
     if kv is None:
         k = F.linear(x, q_fn(attn.k_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
@@ -414,6 +416,9 @@ class T64CSHybrid(nn.Module):
     def enable_qat(self, enabled: bool = True) -> None:
         self.qat_enabled = enabled
 
+    def set_qat_scale(self, mode: str) -> None:
+        set_qat_scale(self, mode)
+
     def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
         x = x + step_w
         a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv)
@@ -478,6 +483,9 @@ class T64CSHybrid(nn.Module):
         input_ids: torch.Tensor,
         left_ctx: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        return qat_forward(self, self._forward_qat, input_ids, left_ctx)
+
+    def _forward_qat(self, input_ids, left_ctx=None):
         if self.lookahead is None:
             ctx0 = mla.RouteCtx() if (self.cfg.use_moe and self.cfg.moe_telemetry) else None
             return self._forward_impl(input_ids, left_ctx, ctx0)[:2]
@@ -508,7 +516,8 @@ class T64CSHybrid(nn.Module):
         la = self.lookahead
         b, s = input_ids.shape
         qat = self.qat_enabled
-        emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
+        q_fn = qat_quantizer(self, fake_quantize_tile_int4)
+        emb_w = q_fn(self.embedding.weight) if qat else self.embedding.weight
         x = F.embedding(input_ids, emb_w)
         e0 = x
         cos, sin = self.rope(s, input_ids.device)
@@ -619,8 +628,8 @@ class T64CSHybrid(nn.Module):
                 logits = F.linear(F.linear(x, ha.t()), hb.t()).to(dtype=h_final.dtype)
             else:
                 if qat:
-                    ha = fake_quantize_tile_int4(ha.t()).t()
-                    hb = fake_quantize_tile_int4(hb.t()).t()
+                    ha = q_fn(ha.t()).t()
+                    hb = q_fn(hb.t()).t()
                 logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}

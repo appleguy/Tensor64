@@ -38,6 +38,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from experiments.t64_quality import moe_lookahead as mla
+from experiments.t64_quality.qat_scales import qat_quantizer, qat_forward, set_qat_scale
 from experiments.t64_quality.model import (
     RMSNorm,
     apply_rotary_pos_emb,
@@ -221,15 +222,15 @@ class SwiGLU(nn.Module):
         self.down_proj = nn.Linear(hidden, d_model, bias=False)
 
     def forward(self, x: torch.Tensor, qat: bool = False) -> torch.Tensor:
-        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        q = qat_quantizer(self, fake_quantize_tile_int4) if qat else (lambda w: w)
         return F.linear(F.silu(F.linear(x, q(self.gate_proj.weight))) * F.linear(x, q(self.up_proj.weight)), q(self.down_proj.weight))
 
 
-def _fq_stacked(w: torch.Tensor) -> torch.Tensor:
+def _fq_stacked(w: torch.Tensor, quantize=None) -> torch.Tensor:
     """INT4 tile fake-quant on stacked (E, in, out) weights using (out, in) tiles per expert."""
     e, din, dout = w.shape
     wt = w.transpose(1, 2).reshape(e * dout, din)
-    return fake_quantize_tile_int4(wt).view(e, dout, din).transpose(1, 2)
+    return (quantize or fake_quantize_tile_int4)(wt).view(e, dout, din).transpose(1, 2)
 
 
 def _expert_positions(flat_e: torch.Tensor, num_experts: int, static: bool) -> torch.Tensor:
@@ -311,6 +312,8 @@ class StreamedExpertPool(nn.Module):
             w_gu, w_dn = cache["w_gu"], cache["w_dn"]
         else:
             fq = getattr(self, "_opt_fq_stacked", _fq_stacked)
+            if getattr(self, "qat_scale", "fp32") == "q15":
+                fq = lambda w: _fq_stacked(w, self._qat_quantize)
             w_gu = fq(self.w_gate_up) if qat else self.w_gate_up
             w_dn = fq(self.w_down) if qat else self.w_down
             if cache is not None:
@@ -363,7 +366,7 @@ class HashedEngram(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         s2, s3 = ngram_slot_ids(input_ids, self.num_slots, self.sentinel, left_ctx)
         mem = self.mem_norm(torch.cat([self.bigram(s2), self.trigram(s3)], dim=-1))
-        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        q = qat_quantizer(self, fake_quantize_tile_int4) if qat else (lambda w: w)
         k = F.linear(mem, q(self.k_proj.weight))
         v = F.linear(mem, q(self.v_proj.weight))
         gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
@@ -379,7 +382,7 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
     if fast is not None:
         return fast(attn, x, cos, sin, qat, kv, gate)
     b, s, _ = x.shape
-    q_fn = fake_quantize_tile_int4 if qat else (lambda w: w)
+    q_fn = qat_quantizer(attn, fake_quantize_tile_int4) if qat else (lambda w: w)
     q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
     if kv is None:
         k = F.linear(x, q_fn(attn.k_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
@@ -472,16 +475,20 @@ class T64CSHybrid(nn.Module):
     def enable_qat(self, enabled: bool = True) -> None:
         self.qat_enabled = enabled
 
+    def set_qat_scale(self, mode: str) -> None:
+        set_qat_scale(self, mode)
+
     def _input_embedding(self, input_ids: torch.Tensor, qat: bool):
+        q_fn = qat_quantizer(self, fake_quantize_tile_int4)
         if self.cfg.head_tied_input:
             # Keep canonical A[d,r], B[r,V]; quantization follows the existing
             # deployed output orientations (A^T[r,d], B^T[V,r]).
             ha, hb = self.head_a, self.head_b
             if qat:
-                ha = fake_quantize_tile_int4(ha.t()).t()
-                hb = fake_quantize_tile_int4(hb.t()).t()
+                ha = q_fn(ha.t()).t()
+                hb = q_fn(hb.t()).t()
             return F.embedding(input_ids, hb.t()) @ ha.t(), None, (ha, hb)
-        emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
+        emb_w = q_fn(self.embedding.weight) if qat else self.embedding.weight
         return F.embedding(input_ids, emb_w), emb_w, None
 
     def set_eval_head_fp16(self, enabled: bool = True) -> None:
@@ -551,6 +558,9 @@ class T64CSHybrid(nn.Module):
         left_ctx: Optional[torch.Tensor] = None,
         return_head_features: bool = False,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        return qat_forward(self, self._forward_qat, input_ids, left_ctx, return_head_features)
+
+    def _forward_qat(self, input_ids, left_ctx=None, return_head_features=False):
         if self.lookahead is None:
             ctx0 = mla.RouteCtx() if (self.cfg.use_moe and self.cfg.moe_telemetry) else None
             result = self._forward_impl(input_ids, left_ctx, ctx0, return_head_features=return_head_features)
@@ -597,6 +607,7 @@ class T64CSHybrid(nn.Module):
         la = self.lookahead
         b, s = input_ids.shape
         qat = self.qat_enabled
+        q_fn = qat_quantizer(self, fake_quantize_tile_int4)
         x, emb_w, tied_head_weights = self._input_embedding(input_ids, qat)
         e0 = x
         cos, sin = self.rope(s, input_ids.device)
@@ -713,8 +724,8 @@ class T64CSHybrid(nn.Module):
             else:
                 ha, hb = tied_head_weights or (self.head_a, self.head_b)
                 if qat and tied_head_weights is None:
-                    ha = fake_quantize_tile_int4(ha.t()).t()
-                    hb = fake_quantize_tile_int4(hb.t()).t()
+                    ha = q_fn(ha.t()).t()
+                    hb = q_fn(hb.t()).t()
                 head_weights = (ha, hb)
             logits = h_final
         elif cfg.head_rank is None:
@@ -736,8 +747,8 @@ class T64CSHybrid(nn.Module):
                 logits = F.linear(F.linear(x, ha.t()), hb.t()).to(dtype=h_final.dtype)
             else:
                 if qat and tied_head_weights is None:
-                    ha = fake_quantize_tile_int4(ha.t()).t()
-                    hb = fake_quantize_tile_int4(hb.t()).t()
+                    ha = q_fn(ha.t()).t()
+                    hb = q_fn(hb.t()).t()
                 logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         if stats_enabled:

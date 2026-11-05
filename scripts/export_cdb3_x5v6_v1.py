@@ -34,6 +34,7 @@ import json
 import math
 import struct
 import sys
+import warnings
 from dataclasses import asdict
 from pathlib import Path
 from typing import Mapping
@@ -48,6 +49,7 @@ if str(ROOT) not in sys.path:
 
 from experiments.t64_quality.engram_v2 import hash_multipliers, next_prime
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig
+from experiments.t64_quality.qat_scales import q15_tile_scale, fp16_row_scale
 from scripts import build_heldout_x5_pingpong_v3 as base
 from scripts import x5v6_moe as moe
 from experiments.t64_quality.e2e_decoder_v1.blobfmt import pack_tiles, unpack_tiles
@@ -209,10 +211,7 @@ def quantize_matrix(w: torch.Tensor) -> tuple[bytes, bytes, dict]:
     q = (t / source_scale).round().clamp(-8, 7).numpy().astype(np.float64)
     desired = source_scale.numpy().astype(np.float64)
     tiles = t.numpy().astype(np.float64)
-    scales = np.rint(desired[..., 0, 0] * 32768)
-    if np.any(scales > 32767):
-        raise ValueError("matrix scale exceeds signed Q0.15 range")
-    scales = np.maximum(scales, 1).astype(np.int64)
+    scales = (q15_tile_scale(source_scale, strict=True)[..., 0, 0].numpy() * 32768).astype(np.int64)
     effective = scales[..., None, None] / 32768.0
     error = np.abs(q * effective - tiles)
     bound = desired / 2 + 8 * np.abs(desired - effective)
@@ -256,7 +255,7 @@ def pack_table(w: torch.Tensor, bits: int) -> tuple[bytes, dict]:
         qmax = 2 ** (bits - 1) - 1
         desired = np.maximum(np.abs(a).max(axis=1), 1e-8) / qmax
         with np.errstate(over="ignore"):
-            scale = np.maximum(desired, 2 ** -24).astype(np.float16).astype(np.float32)
+            scale = fp16_row_scale(torch.from_numpy(desired)).numpy()
         if not np.isfinite(scale).all():
             raise ValueError("Engram row scale overflow")
         q = np.clip(np.rint(a / scale[:, None]), -qmax - 1, qmax).astype(np.int16)
@@ -663,12 +662,29 @@ class HostDecoder:
         return F.linear(self.norm(x, self.w["final_norm"]), self.w["emb"]), routes.tolist()
 
 
+def checkpoint_scale_mode(checkpoint, *, allow_scale_gap=False):
+    """Reject a declared FP32-scale QAT checkpoint unless explicitly overridden."""
+    mode = checkpoint.get("qat_scale") if isinstance(checkpoint, dict) else None
+    if mode not in (None, "fp32", "q15"):
+        raise ValueError(f"unknown checkpoint qat_scale {mode!r}")
+    if mode == "fp32":
+        message = "SCALE GAP: checkpoint QAT used FP32 scales; ROM uses Q15/FP16 stored scales"
+        if not allow_scale_gap:
+            raise ValueError(message + "; pass --allow-scale-gap to export intentionally")
+        warnings.warn(message, RuntimeWarning)
+    elif mode is None:
+        warnings.warn("SCALE GAP UNKNOWN: checkpoint has no qat_scale metadata; source/ROM parity is unverified", RuntimeWarning)
+    return mode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--allow-scale-gap", action="store_true",
+                        help="Explicitly allow exporting a checkpoint trained with FP32 QAT scales")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
@@ -677,13 +693,16 @@ def main():
     validate_config(cfg)
     before = file_sha256(args.checkpoint)
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    mode = checkpoint_scale_mode(state, allow_scale_gap=args.allow_scale_gap)
     if isinstance(state, dict):
-        state = state.get("state_dict", state.get("model", state))
+        state = state.get("model_state_dict", state.get("state_dict", state.get("model", state)))
     if not isinstance(state, dict) or not all(isinstance(v, torch.Tensor) for v in state.values()):
         parser.error("checkpoint must contain a tensor state_dict")
     if file_sha256(args.checkpoint) != before:
         raise ValueError("checkpoint changed during load")
     manifest = export_state_dict(state, cfg, args.out, checkpoint_sha256=before)
+    manifest["source_qat_scale"] = mode
+    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(json.dumps(dict(manifest=str(args.out / "manifest.json"), evidence=manifest["evidence"],
         tensors=len(manifest["records"]), source_state_dict_sha256=manifest["source_state_dict_sha256"],
         source_checkpoint_sha256=before, stock_runtime_ready=False)))

@@ -608,14 +608,17 @@ def engram_v2_forward_fast(
     n_tables = len(eng.tables)
 
     gathered = [emb_fn(idx_all[i], eng.tables[i]) for i in range(n_tables)]
-    if qat and eng.table_bits < 16 and not use_fast_ops:
+    stored_scale = getattr(eng, "qat_scale", "fp32") == "q15"
+    if qat and eng.table_bits < 16 and (not use_fast_ops or stored_scale):
         from experiments.t64_quality.engram_v2 import fake_quant_rows
-        gathered = [fake_quant_rows(row, eng.table_bits) for row in gathered]
+        gathered = [fake_quant_rows(row, eng.table_bits, stored_scale=stored_scale) for row in gathered]
+    elif qat and eng.table_bits == 16 and stored_scale:
+        gathered = [row.half().float().detach() + (row - row.detach()) for row in gathered]
     mem = torch.cat(gathered, dim=-1)
-    if qat and eng.table_bits < 16 and use_fast_ops:
+    if qat and eng.table_bits < 16 and use_fast_ops and not stored_scale:
         mem = _BatchFakeQuantRowsFn.apply(mem, eng.table_bits, eng.d_head)
 
-    q = (fq_2d_fn or triton_fake_quant_tile_int4) if qat else (lambda w: w)
+    q = getattr(eng, "_qat_quantize", fq_2d_fn or triton_fake_quant_tile_int4) if qat else (lambda w: w)
     if (use_fast_ops if use_pack_proj is None else use_pack_proj):
         # Pack k_proj and v_proj into a single GEMM over shared input `mem`!
         w_kv = torch.cat([q(eng.k_proj.weight), q(eng.v_proj.weight)], dim=0)

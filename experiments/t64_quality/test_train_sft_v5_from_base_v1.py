@@ -118,6 +118,20 @@ class SftV5(unittest.TestCase):
         with self.assertRaises(ValueError):
             t.train(self._args(save, 6, base, bsha), torch.device("cpu"))
 
+    def test_q15_metadata_and_eval_loader(self):
+        base, bsha = self._base()
+        save = self.d / "q15"
+        args = self._args(save, 1, base, bsha)
+        args.qat_scale = "q15"
+        receipt = t.train(args, torch.device("cpu"))
+        self.assertEqual(receipt["qat_scale"], "q15")
+        ck = torch.load(save / "final.pt", map_location="cpu", weights_only=True)
+        self.assertEqual(ck["qat_scale"], "q15")
+        from experiments.t64_quality.eval_persona_quality import load_model_from_checkpoint
+        model, meta = load_model_from_checkpoint(save / "final.pt", torch.device("cpu"), 8192)
+        self.assertEqual(meta["qat_scale"], "q15")
+        self.assertEqual(model.qat_scale, "q15")
+
     def test_resume_matches_uninterrupted(self):
         base, bsha = self._base()
         t.train(self._args(self.d / "full", 6, base, bsha), torch.device("cpu"))

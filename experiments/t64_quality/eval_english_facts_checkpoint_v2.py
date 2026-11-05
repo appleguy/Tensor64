@@ -115,6 +115,7 @@ def strict_checkpoint_model(checkpoint: Path, device, *, engram_mute: bool = Fal
         raise RuntimeError("Unexpected checkpoint architecture")
     model = build_model(config)
     model.load_state_dict(ck["model_state_dict"], strict=True)
+    model.set_qat_scale(ck.get("qat_scale", "fp32"))
     qat_enabled = bool(ck.get("qat_enabled", False))
     qat_bits = int(ck.get("qat_bits", 4))
     model.enable_qat(qat_enabled)
@@ -133,6 +134,7 @@ def strict_checkpoint_model(checkpoint: Path, device, *, engram_mute: bool = Fal
         "historical_base_checkpoint_sha256": ck.get("base_checkpoint_sha256"),
         "qat_enabled": qat_enabled,
         "qat_bits": qat_bits,
+        "qat_scale": ck.get("qat_scale", "fp32"),
         "engram_muted": bool(engram_mute),
         "output_head_mode": "fp16" if head_fp16 else (f"fake_int{qat_bits}" if qat_enabled else "checkpoint_precision"),
         "architecture": config,

@@ -100,10 +100,15 @@ def engram_v2_indices(input_ids: torch.Tensor, orders: Sequence[int], heads: int
     return out
 
 
-def fake_quant_rows(w: torch.Tensor, bits: int) -> torch.Tensor:
+def fake_quant_rows(w: torch.Tensor, bits: int, *, stored_scale: bool = False) -> torch.Tensor:
     """Symmetric per-row (last dim) fake quant with STE. bits in {4, 8}; scale = absmax/qmax."""
     qmax = float(2 ** (bits - 1) - 1)
     scale = w.detach().abs().amax(dim=-1, keepdim=True).clamp_min(1e-8) / qmax
+    if stored_scale:
+        from experiments.t64_quality.qat_scales import fp16_row_scale
+        scale = fp16_row_scale(scale)
+        q = torch.round(w.float() / scale).clamp(-qmax - 1, qmax) * scale
+        return q.detach() + (w - w.detach())
     q = torch.round(w / scale).clamp(-qmax - 1, qmax) * scale
     return w + (q - w).detach()
 
@@ -161,10 +166,12 @@ class EngramV2(nn.Module):
                 flat.append(idx[o][k])
                 r = F.embedding(idx[o][k], self.tables[o * self.heads + k])
                 if qat and self.table_bits < 16:
-                    r = fake_quant_rows(r, self.table_bits)
+                    r = fake_quant_rows(r, self.table_bits, stored_scale=getattr(self, "qat_scale", "fp32") == "q15")
+                elif qat and self.table_bits == 16 and getattr(self, "qat_scale", "fp32") == "q15":
+                    r = r.half().float().detach() + (r - r.detach())
                 rows.append(r)
         mem = torch.cat(rows, dim=-1)
-        q = _fq4 if qat else (lambda w: w)
+        q = getattr(self, "_qat_quantize", _fq4) if qat else (lambda w: w)
         k = F.linear(mem, q(self.k_proj.weight))
         v = F.linear(mem, q(self.v_proj.weight))
         gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
