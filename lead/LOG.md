@@ -177,3 +177,8 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - P2 now has 120 active R1-accepted, 4 awaiting repair and 4 dropped, at 16 of 20 units.
   - Step 0 passed (scott, backoff 0, session match). Sent the round-10 P2 turn (stem t64w15-a9890c3e): the dispositions, the EQ repairs verbatim, two persona-note additions (no source-phrase beats, no imperative frames), and the next unit (17 of 20), preferring a source first published by a federal agency.
   - Filed T-58 (round 10, Lead, via pcrc). T-45 and T-48 are done (Board reconcile).
+- {{dt}} T-52 done-gate refusal and the restart.
+  - Refused 1/3 at 19:55Z: `dispatch baseline unavailable for repository workspaces/mac-inference`. Five workspace repos are unborn, and each returns rev-parse 128 quickly. The fix b107aa127 was not live (a0f17413b); it went live in the 20:00Z restart (c4462756d).
+  - A dry run of the live compiled gate still fails. `git status` hits E2BIG on 51,520 candidate paths (51,174 dirty in workspaces/tensor64 at dispatch), and commits by other agents since dispatch (master ×4, Tensor64 ×7) are attributed to the run. No honest receipt can pass. Reported on SCO-1003 (9eae204b, plain pc because the run-env.sh vanished). Attempts 2 and 3 are held.
+  - The restart blocked T-52 with no execution run. Its content is final in `receipt-458dc3fbc360.json.refused-1`; Platform Lead and Board are to settle it as with T-45 and T-48.
+  - T-58 run 219fb7f3 started at 20:00:30Z. The round-10 P2 reply is pending; Monitor ba1oh8v6x is on it.
