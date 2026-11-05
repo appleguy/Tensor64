@@ -76,6 +76,8 @@ def test_trainer_cpu_fixture_resume(tmp_path):
             "--g2b-cpu-fixture-dev", str(tmp_path / "DEV.json"),
             "--g2b-cpu-fixture-dev-sha", dev["manifest_sha256"],
             "--g2b-cpu-fixture-tokenizer-sha", TOKENIZER_SHA,
+            "--g2b-cpu-fixture-dev-catalog", str(catalog),
+            "--g2b-cpu-fixture-dev-catalog-sha", catalog_receipt["catalog_sha256"],
             "--g2b-cpu-fixture-chat-store", str(store),
             "--g2b-cpu-fixture-chat-store-sha", store_receipt["store_sha256"],
             "--device", "cpu", "--no-persona-eval", "--mix", "general=1", "--steps", "4",
@@ -116,6 +118,11 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     # optimization or batch semantics, even if the model and sampler load.
     contract_copy = tmp_path / "contract-check"
     shutil.copytree(full, contract_copy)
+    catalog_index = base.index("--g2b-cpu-fixture-dev-catalog")
+    no_catalog = base[:catalog_index] + base[catalog_index + 4:]
+    refused = subprocess.run([*no_catalog, "--save-dir", str(contract_copy)], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "fixture checkpoint update contract differs" in refused.stderr
     for changed in (("--lr", "0.001"), ("--batch-size", "2"), ("--steps", "5")):
         refused = subprocess.run([*base, "--save-dir", str(contract_copy), *changed], env=env,
                                  capture_output=True, text=True, timeout=90)

@@ -274,8 +274,11 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
             "lr_schedule", "wsd_cooldown_frac", "warmup", "weight_decay", "engram_lr_mult",
             "aux_coef", "optimizer", "muon_lr_mult", "qat_bits", "qat_scale", "compile",
             "compile_mode", "compile_fullgraph", "compile_dynamic")
-    return {"version": 1, **{key: getattr(args, key) for key in keys},
-            "arch_config": arch_config, "active_opt_flags": sorted(active_opt_flags)}
+    result = {"version": 1, **{key: getattr(args, key) for key in keys},
+              "arch_config": arch_config, "active_opt_flags": sorted(active_opt_flags)}
+    if args.g2b_cpu_fixture_dev_catalog_sha is not None:
+        result["dev_catalog_sha256"] = args.g2b_cpu_fixture_dev_catalog_sha
+    return result
 
 
 def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
@@ -770,6 +773,8 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-chat-store-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-decay-chat-store", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-decay-chat-store-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-dev-catalog", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-dev-catalog-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
     ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
@@ -1052,7 +1057,9 @@ def main() -> None:
                         or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
                         or args.g2b_cpu_fixture_chat_store_sha is not None
                         or args.g2b_cpu_fixture_decay_chat_store is not None
-                        or args.g2b_cpu_fixture_decay_chat_store_sha is not None):
+                        or args.g2b_cpu_fixture_decay_chat_store_sha is not None
+                        or args.g2b_cpu_fixture_dev_catalog is not None
+                        or args.g2b_cpu_fixture_dev_catalog_sha is not None):
         ap.error("G2-B fixture decay and branch options require fixture manifests")
     if fixture:
         if not all(fixture_options):
@@ -1063,6 +1070,8 @@ def main() -> None:
             ap.error("G2-B CPU fixture chat store and SHA must be supplied together")
         if bool(args.g2b_cpu_fixture_decay_chat_store) != bool(args.g2b_cpu_fixture_decay_chat_store_sha):
             ap.error("G2-B CPU fixture decay chat store and SHA must be supplied together")
+        if bool(args.g2b_cpu_fixture_dev_catalog) != bool(args.g2b_cpu_fixture_dev_catalog_sha):
+            ap.error("G2-B CPU fixture DEV catalog and SHA must be supplied together")
         if args.g2b_cpu_fixture_decay_chat_store and (not args.g2b_cpu_fixture_chat_store
                                                        or not args.g2b_cpu_fixture_decay):
             ap.error("G2-B CPU fixture decay chat store requires the initial store and decay manifest")
@@ -1338,6 +1347,12 @@ def main() -> None:
             sampler = MappedFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
                                           **sampler_options)
             decay_chat_store = None
+        if args.g2b_cpu_fixture_dev_catalog:
+            from experiments.g2b_sft_design.catalog_dev import CatalogDev
+            catalog_dev = CatalogDev(args.g2b_cpu_fixture_dev_catalog, args.g2b_cpu_fixture_dev_catalog_sha,
+                                     dev_manifest["manifest_sha256"], tokenizer._t, args.seq_len, left_ctx_len)
+            sampler.val = catalog_dev.val
+            sampler.val_batches = catalog_dev.val_batches
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
                                         unique_target=args.g2b_cpu_fixture_unique_target)
     elif args.window_replay is not None:
