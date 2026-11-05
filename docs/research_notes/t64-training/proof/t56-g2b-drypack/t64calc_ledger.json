@@ -1,0 +1,9 @@
+{
+  "total": 6723072,
+  "margin_to_tier": {
+    "rdram_physical": 1665536,
+    "rdram_stretch": 1634156,
+    "rdram_strict": 874408
+  },
+  "rows_without_class": null
+}

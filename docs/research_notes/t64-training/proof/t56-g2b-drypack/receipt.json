@@ -1,0 +1,182 @@
+{
+  "status": "G3_BLOCKED / UNCLEAN",
+  "context": 256,
+  "seed": 1996,
+  "qat_scale": "q15",
+  "git_head": "c0c901ca0bd0975758e205434039ed7473e0cf04",
+  "torch_version": "2.14.1",
+  "source_sha256": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/dry_pack_g2b_t56_v1.py": "06a9b474b1ab00c5314dbd40882d164ef3e808ce9f9f16322094beb18c871ebd",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/export_cdb3_x5v6_v1.py": "d5651f9122852781a5dc741f8dcc55a0fe50de3eab70d2f83f61543c74e60f49",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/scripts/emit_deployment_layout_v1.py": "2f580759ef64e2502cfb20d643a7fb14c24d4643f639cf9834a2bb248d3f6de6",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py": "32c1c95bbc936f84ceba9cb22de17f4e661d6e21f9dcacede4967cde6831cd3c",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/engram_v2.py": "d9b6fbd2db1f0f9f35054c852178681b637c4873b46c2bba86b8f1ccc52fb5d5",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/generate_tokenizer_asset.py": "c4e68b8b376f0d3617d52ca7a2a7ccffe767685f1ee98bfc59689398ecc205e2",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/tools/t64calc/main.go": "930359f0ca9ef048a527776f789a13ca3fa9025dcb99710b721bedff81841d8a",
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64/tools/t64calc/layout.go": "4634703f3b755ab982f3dba907c70f72f04ef9f8c1ea887961d1e9bb8bc757a7",
+    "/Volumes/NVM/Tensor64-Private/working/g2b_tokenizer_t50/legacy-prefix-10k-v1/tokenizer.json": "8db1fa4ad2fbf213c84909d55fe36e0815b121234a1e21380de56bd5959fee13"
+  },
+  "stages": [
+    {
+      "stage": "checkpoint",
+      "status": "PASS",
+      "bytes": 3741192197,
+      "sha256": "912bb65f547bd68e8ae9b2b8c28bba3fe72ca5f8878c6b2f52907b794ccb0f38",
+      "path": "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v1/random_seed1996_q15.pt",
+      "reused": true,
+      "parameters": 932138496,
+      "state_tensor_bytes": 3741137072
+    },
+    {
+      "stage": "export",
+      "status": "BLOCKED",
+      "exit_code": 1,
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python",
+        "scripts/export_cdb3_x5v6_v1.py",
+        "--checkpoint",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v1/random_seed1996_q15.pt",
+        "--config",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/arch.json",
+        "--out",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/export"
+      ],
+      "expected_output_exists": false,
+      "output_sha256": null,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "7a26143be00eb34f6efbdd53ff14985c9448ff2ae8ba07f3fc3ca2f910383c0f"
+    },
+    {
+      "stage": "tokenizer_asset",
+      "status": "BLOCKED",
+      "exit_code": 1,
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python",
+        "benchmarks/n64/generate_tokenizer_asset.py",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/tokenizer.json",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/tokenizer.asset"
+      ],
+      "expected_output_exists": false,
+      "output_sha256": null,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "3c02a08a31c831ef4cd67dfd0c2b1fab6b0e00847c969cafdfbc104ca8c7752b"
+    },
+    {
+      "stage": "tokenizer_16k_diagnostic",
+      "status": "HOST_ONLY",
+      "bytes": 198166,
+      "sha256": "869eeccaf62464c1c3bd1dd9019fb09fd59ae4944d08ded1a9980cbd896d6d82",
+      "index_bytes": 98304,
+      "raw_pool_bytes": 99806,
+      "caveat": "existing packer with VOCAB_SIZE=16384; stock CLI and N64 reader not extended"
+    },
+    {
+      "stage": "layout_source_payload",
+      "status": "BLOCKED",
+      "exit_code": 1,
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python",
+        "scripts/emit_deployment_layout_v1.py",
+        "--config",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_source_payload_config.json",
+        "--context",
+        "256",
+        "--output",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_source_payload.json"
+      ],
+      "expected_output_exists": false,
+      "output_sha256": null,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "c59b4d3de8f9bab48eb434fe162dfda08541bb4387b1fe831b6e718e4bcc09ff"
+    },
+    {
+      "stage": "layout_compact_payload",
+      "status": "PASS",
+      "exit_code": 0,
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python",
+        "scripts/emit_deployment_layout_v1.py",
+        "--config",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_compact_payload_config.json",
+        "--context",
+        "256",
+        "--output",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_compact_payload.json"
+      ],
+      "expected_output_exists": true,
+      "output_sha256": "eea4d46aa06849c47263783fc480ce17ca992c1acb239f212adabbbaf8b0e19f",
+      "stdout_sha256": "5e272f855c441c92bbbe27e4ab2385c69ddcbbd96128958a8414d4e4fba47e12",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "stage": "layout_ram_only",
+      "status": "PASS",
+      "exit_code": 0,
+      "argv": [
+        "/Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python",
+        "scripts/emit_deployment_layout_v1.py",
+        "--config",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_ram_only_config.json",
+        "--context",
+        "256",
+        "--output",
+        "/Volumes/NVM/Tensor64-Private/working/g2b_t56_cpu_drypack_v3/layout_ram_only.json"
+      ],
+      "expected_output_exists": true,
+      "output_sha256": "2a302668c056408c4db1106d4d75c3773c257f7a8accf3ee037ffdc3917a657b",
+      "stdout_sha256": "c0cac1837f0b467deccd638633230b165432e06e11dde000dbbc2872213024c9",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "exporter_config_mismatches": [
+    "unsupported CDB3 config vocab_size=16384; expected 8192",
+    "unsupported CDB3 config kv_share_loops=True; expected False",
+    "unsupported CDB3 config head_rank=128; expected None"
+  ],
+  "payload_bytes": {
+    "head": 1089792,
+    "embedding": 4227072,
+    "auxiliary": 296960,
+    "core": 8751360,
+    "experts": 49536000,
+    "engram_sd": 429504512,
+    "engram_projections": 264192
+  },
+  "cart_payload_lower_bound_without_tokenizer_runtime_headers": 64165376,
+  "cart_payload_lower_bound_margin": 2812416,
+  "engram_rows_actual_primes": [
+    1179649,
+    1966123
+  ],
+  "engram_logical_bytes": 427824992,
+  "engram_sector_bytes": 429504512,
+  "tokenizer": {
+    "source_json_bytes": 1137087,
+    "diagnostic_asset_bytes": 198166,
+    "diagnostic_asset_sha256": "869eeccaf62464c1c3bd1dd9019fb09fd59ae4944d08ded1a9980cbd896d6d82",
+    "decoder": {
+      "type": "ByteLevel",
+      "add_prefix_space": true,
+      "trim_offsets": true,
+      "use_regex": true
+    },
+    "vocab_size": 16384
+  },
+  "fallback_8k_payload_saving": 2641920,
+  "rom_build": "BLOCKED: no 16K/r128/shared-loop-KV trained graph runtime; no ROM produced",
+  "ares": "NOT_RUN: no architecture-compatible ROM; synthetic B07 boot would not test G2-B",
+  "elapsed_seconds": 10.998744333017385,
+  "unclean_residuals": [
+    "178 train / 4 validation legacy locked-evaluation hits unresolved",
+    "297 train / 2 selection lexical candidates excluded without independent disposition",
+    "semantic, near-duplicate, source-family and SFT all-turn scans incomplete",
+    "never train on or score lockbox"
+  ],
+  "limitations": [
+    "Payload arithmetic, not exported bytes; containers and ABI missing",
+    "Engram SD placement is required; B07 cannot represent its SD extent",
+    "B07 RDRAM reservations are placeholders, not linked runtime measurements",
+    "No GPU, training, physical console, or target latency evidence"
+  ]
+}

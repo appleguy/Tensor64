@@ -1,0 +1,117 @@
+[
+  {
+    "name": "runtime",
+    "bytes": 524288,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "resident_weights",
+    "bytes": 692224,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "stack",
+    "bytes": 131072,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "heap",
+    "bytes": 131072,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "framebuffer",
+    "bytes": 153600,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "tokenizer_work",
+    "bytes": 16384,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "activations",
+    "bytes": 125952,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "core_stream",
+    "bytes": 2625408,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "expert_bank",
+    "bytes": 990720,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "engram_work",
+    "bytes": 189440,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "pi_input",
+    "bytes": 512,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "head_stream",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "sd_stage",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "journal_metadata",
+    "bytes": 8192,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "other_state",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "logits_f32",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "q6_i32",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "rsp_raw_i32",
+    "bytes": 65536,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "rsp_guards",
+    "bytes": 128,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "factor_intermediates",
+    "bytes": 1024,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "kv_committed",
+    "bytes": 696320,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "journal_stage",
+    "bytes": 21760,
+    "class": "ANALYTIC / PLACEHOLDER"
+  },
+  {
+    "name": "journal_undo",
+    "bytes": 21760,
+    "class": "ANALYTIC / PLACEHOLDER"
+  }
+]

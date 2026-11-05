@@ -1,0 +1,1526 @@
+[
+  {
+    "name": "head_a",
+    "shape": [
+      512,
+      128
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64; missing target ABI",
+    "component": "head"
+  },
+  {
+    "name": "head_b",
+    "shape": [
+      128,
+      16384
+    ],
+    "params": 2097152,
+    "bytes": 1056768,
+    "encoding": "INT4+Q15 8x64; missing target ABI",
+    "component": "head"
+  },
+  {
+    "name": "embedding.weight",
+    "shape": [
+      16384,
+      512
+    ],
+    "params": 8388608,
+    "bytes": 4227072,
+    "encoding": "INT4+Q15 8x64",
+    "component": "embedding"
+  },
+  {
+    "name": "blocks.0.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.0.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.0.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.0.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.0.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.1.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.1.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.1.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.1.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.1.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.2.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.2.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.2.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.2.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.2.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.3.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.3.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.3.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.3.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.3.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.4.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.4.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.4.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.4.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.4.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.5.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.5.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.5.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.5.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.5.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.6.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.6.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.6.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.6.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.6.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.7.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.7.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.7.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.7.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.7.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.8.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.8.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.8.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.8.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.8.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.9.attn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.9.attn.q_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.attn.k_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.attn.v_proj.weight",
+    "shape": [
+      128,
+      512
+    ],
+    "params": 65536,
+    "bytes": 33024,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.attn.o_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.ffn_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "blocks.9.shared_ffn.gate_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.shared_ffn.up_proj.weight",
+    "shape": [
+      704,
+      512
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.shared_ffn.down_proj.weight",
+    "shape": [
+      512,
+      704
+    ],
+    "params": 360448,
+    "bytes": 181632,
+    "encoding": "INT4+Q15 8x64",
+    "component": "core"
+  },
+  {
+    "name": "blocks.9.experts.w_gate_up",
+    "shape": [
+      10,
+      512,
+      1280
+    ],
+    "params": 6553600,
+    "bytes": 3302400,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "blocks.9.experts.w_down",
+    "shape": [
+      10,
+      640,
+      512
+    ],
+    "params": 3276800,
+    "bytes": 1651200,
+    "encoding": "INT4+Q15 8x64",
+    "component": "experts"
+  },
+  {
+    "name": "step_embed.weight",
+    "shape": [
+      20,
+      512
+    ],
+    "params": 10240,
+    "bytes": 40960,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.0.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.1.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.2.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.3.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.4.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.5.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.6.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.7.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.8.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "routers.9.weight",
+    "shape": [
+      10,
+      512
+    ],
+    "params": 5120,
+    "bytes": 20480,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "lookahead.default_h",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "lookahead.early_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "engram.tables.0",
+    "shape": [
+      1179649,
+      64
+    ],
+    "params": 75497536,
+    "bytes": 40265728,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.1",
+    "shape": [
+      1179649,
+      64
+    ],
+    "params": 75497536,
+    "bytes": 40265728,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.2",
+    "shape": [
+      1179649,
+      64
+    ],
+    "params": 75497536,
+    "bytes": 40265728,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.3",
+    "shape": [
+      1179649,
+      64
+    ],
+    "params": 75497536,
+    "bytes": 40265728,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.4",
+    "shape": [
+      1966123,
+      64
+    ],
+    "params": 125831872,
+    "bytes": 67110400,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.5",
+    "shape": [
+      1966123,
+      64
+    ],
+    "params": 125831872,
+    "bytes": 67110400,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.6",
+    "shape": [
+      1966123,
+      64
+    ],
+    "params": 125831872,
+    "bytes": 67110400,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.tables.7",
+    "shape": [
+      1966123,
+      64
+    ],
+    "params": 125831872,
+    "bytes": 67110400,
+    "encoding": "INT4+FP16 row scale; 15 rows/sector",
+    "component": "engram_sd"
+  },
+  {
+    "name": "engram.k_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "engram_projections"
+  },
+  {
+    "name": "engram.v_proj.weight",
+    "shape": [
+      512,
+      512
+    ],
+    "params": 262144,
+    "bytes": 132096,
+    "encoding": "INT4+Q15 8x64",
+    "component": "engram_projections"
+  },
+  {
+    "name": "engram.h_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "engram.k_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  },
+  {
+    "name": "final_norm.weight",
+    "shape": [
+      512
+    ],
+    "params": 512,
+    "bytes": 2048,
+    "encoding": "BE FP32",
+    "component": "auxiliary"
+  }
+]

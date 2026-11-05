@@ -1,0 +1,46 @@
+{
+  "valid": true,
+  "schema_version": "deployment-layout-v1",
+  "context_length": 256,
+  "rdram": {
+    "predicted_bytes": 6723072,
+    "declared_extent_bytes": 6723072,
+    "physical_bytes": 8388608,
+    "margin_to_physical_bytes": 1665536,
+    "strict_limit_bytes": 7597480,
+    "margin_to_strict_bytes": 874408,
+    "stretch_limit_bytes": 8357228,
+    "margin_to_stretch_bytes": 1634156,
+    "measured_or_simulated_high_water_bytes": null,
+    "predicted_minus_measured_bytes": null,
+    "simulator_estimate_delta_bytes": null
+  },
+  "output_buffers": [
+    {
+      "region": "logits_f32",
+      "required_bytes": 65536,
+      "actual_bytes": 65536
+    },
+    {
+      "region": "q6_i32",
+      "required_bytes": 65536,
+      "actual_bytes": 65536
+    },
+    {
+      "region": "rsp_raw_i32",
+      "required_bytes": 65536,
+      "actual_bytes": 65536
+    },
+    {
+      "region": "rsp_guards",
+      "required_bytes": 128,
+      "actual_bytes": 128
+    },
+    {
+      "region": "factor_intermediates",
+      "required_bytes": 1024,
+      "actual_bytes": 1024
+    }
+  ],
+  "errors": []
+}
