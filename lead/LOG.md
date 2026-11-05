@@ -142,3 +142,13 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - P2: dispositions for EC v2 and MC v1, the EC01-02/04/06/08 final repairs (attempt 2 of 2), the MC01-06 repair (attempt 1), and the next unit (6 of 20 left; families with general facts preferred).
   - The persona note is revised: each row gets one warm Ultra beat that asserts no new fact. This replaces the "bare answer" line.
 - Monitor br6gp8zrw watches the `.chatgpt.md` STATUS lines.
+- {{dt}} T-47 review read. Verdict: freeze-ready with 12 required edits. Main risks: data volume (218.6M unique 16K tokens against 3.0B positions) and the cost basis (the T-43 rate is a dense L255 proxy).
+  - Lead calls:
+    - R1: the deployed sampler with 5 seeds is primary and greedy is a hard secondary.
+    - R6: epochs capped at 4.
+    - R7: split at the WSD branch, with the tokenizer owned by T-50.
+    - S2: decay at 15%, so decay and QAT both start at step 19,465.
+    - R9: devices per seed pair.
+    - R12: stretch fit plus a CPU dry-run pack.
+  - Filed T-50 (tokenizer of record, critical, Nov 8) and T-51 (prereg edits, high, Nov 9), both on Terra XHigh, with plain pc because the run env was gone.
+  - T-47 and T-48 both sit blocked by the done gate; noted on SCO-1003 (a5525adf).
