@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `17d8e5db`. This is provisional
+Trainer and fixture implementation: Tensor64 `b9c93b4f`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q -s experiments/g2b_sft_design
 ```
 
-Result: 31 passed. The source-bound synthetic chat sampler consumed one
+Result: 39 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -35,9 +35,12 @@ The trainer fixture now reads its general windows through the compact mapped
 index, and checkpoints its exposure counts and draw order. The decay manifest
 adds a synthetic general document after the branch hold; continuation after a
 second interruption still matches the uninterrupted decay run. The separate
-250,000-label chat audit also uses this mapped fixture. Its manifest reader,
-chat records and audit ledger remain in-memory fixture code; mapping the
-general tokens does not make it a scalable or source-admitted trainer.
+250,000-label chat audit also uses this mapped fixture. The fixture now stages
+its pinned sources in a disk-backed catalog and checks exact TRAIN/DEV overlap
+before reading records. Tests cover wrong roles, altered source hashes, overlap,
+and failure without publishing a catalog. The fixture still materializes its
+manifest records, chat records and audit ledger in memory; the catalog is not
+an admission or near-duplicate receipt and does not make this a scalable trainer.
 
 In a separate 120-draw-per-phase synthetic mix test, stable consumed 7,168
 general and 400 chat valid targets, and decay consumed 5,568 general and 1,650
