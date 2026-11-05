@@ -1,0 +1,31 @@
+T-43 validation: PASS
+go test -race -count=1 -v ./...: PASS (see tests.txt)
+go vet ./...: PASS
+gofmt -l .: empty
+go version go1.27.3 darwin/arm64
+Apple M2 Ultra
+24
+24
+1
+1
+1
+/Volumes/NVM/Tensor64-Private/working/t64pod/bin/mac-m2-ultra/t64pod: Mach-O 64-bit executable arm64
+/Volumes/NVM/Tensor64-Private/working/t64pod/bin/mac-m2-ultra/t64pod: go1.27.3
+	path	tensor64/t64pod
+	mod	tensor64/t64pod	(devel)
+	dep	github.com/appleguy/zkit/go	v0.0.0
+	=>	../../../../zkit/go	(devel)
+
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.5
+	build	vcs=git
+	build	vcs.revision=a2b4c1c77accadd3d16eb1f4d964abce8c2b9df6
+	build	vcs.time=2026-11-05T17:48:18Z
+	build	vcs.modified=true
+golangci-lint run (GOPROXY=off, GOSUMDB=off): 0 issues
+govulncheck: not run; its vulnerability database is outside the Runpod-only network scope

@@ -1,0 +1,32 @@
+=== RUN   TestMoneyFixtures
+--- PASS: TestMoneyFixtures (0.00s)
+=== RUN   TestHardStopFixtures
+--- PASS: TestHardStopFixtures (0.00s)
+=== RUN   TestAppendOnlyLedgerArithmetic
+--- PASS: TestAppendOnlyLedgerArithmetic (0.03s)
+=== RUN   TestTornLedgerRefused
+--- PASS: TestTornLedgerRefused (0.00s)
+=== RUN   TestOrphanFixtures
+--- PASS: TestOrphanFixtures (0.00s)
+=== RUN   TestMeasuredGPUSelection
+--- PASS: TestMeasuredGPUSelection (0.00s)
+=== RUN   TestAlarmAndCampaignCutoff
+--- PASS: TestAlarmAndCampaignCutoff (0.00s)
+=== RUN   TestProviderBillingShapeAndAuth
+--- PASS: TestProviderBillingShapeAndAuth (0.00s)
+=== RUN   TestBadBillingFailsClosed
+--- PASS: TestBadBillingFailsClosed (0.00s)
+=== RUN   TestPaginationAndRedaction
+--- PASS: TestPaginationAndRedaction (0.00s)
+=== RUN   TestCleanupOnlyOwnedAndVerifiesAbsence
+--- PASS: TestCleanupOnlyOwnedAndVerifiesAbsence (1.00s)
+=== RUN   TestWatchdogGate
+--- PASS: TestWatchdogGate (0.03s)
+=== RUN   TestAssetAndShellSafety
+--- PASS: TestAssetAndShellSafety (0.01s)
+=== RUN   TestResultArchiveRejectsTraversal
+--- PASS: TestResultArchiveRejectsTraversal (0.00s)
+=== RUN   TestAmbiguousCreateRetainsReservationWithoutRetry
+--- PASS: TestAmbiguousCreateRetainsReservationWithoutRetry (0.07s)
+PASS
+ok  	tensor64/t64pod	2.175s

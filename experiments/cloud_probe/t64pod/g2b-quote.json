@@ -1,0 +1,26 @@
+{
+  "name": "g2b-16k-cost-proxy",
+  "label": "UNCLEAN",
+  "residuals": [
+    "SCO-869 preregistration and final SFT inputs have not landed; this is a 3B-position cost envelope, not an approved scientific recipe",
+    "L255 8K cloud throughput is a proxy; G2-B 16K throughput is unmeasured",
+    "Training must supply transfer-qualified train/validation assets; never include lockbox"
+  ],
+  "training_positions": 3000000000,
+  "train_seconds": 14400,
+  "setup_seconds": 1800,
+  "transfer_seconds": 900,
+  "teardown_seconds": 300,
+  "disk_gb": 60,
+  "volume_gb": 50,
+  "disk_usd_per_gb_month": "0.10",
+  "volume_usd_per_gb_month": "0.07",
+  "egress_allowance_usd": "0.50",
+  "fees_allowance_usd": "1.00",
+  "cost_terms_evidence": "RUNPOD_RUN_SHEET.md catalog/storage model; rates and fee bounds must be verified for a paid launch",
+  "repo": "/Volumes/NVM/AI_Coding_Projects/Tensor64",
+  "source_sha": "HEAD",
+  "image": "runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404",
+  "assets": [],
+  "trainer_args": ["--steps", "22889", "--batch-size", "64", "--seq-len", "256", "--grad-accum", "8", "--seed", "1996"]
+}

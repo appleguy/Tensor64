@@ -1,0 +1,10 @@
+
+/Volumes/NVM/Tensor64-Private/working/t64pod/bin/mac-m2-ultra/t64pod:	file format mach-o arm64
+
+Disassembly of section __TEXT,__text:
+
+0000000100085500 <_sync/atomic.(*Int32).Add>:
+100085500: b8e10002    	ldaddal	w1, w2, [x0]
+100085504: 8b010042    	add	x2, x2, x1
+100085508: aa0203e0    	mov	x0, x2
+10008550c: d65f03c0    	ret

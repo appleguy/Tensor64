@@ -1,0 +1,25 @@
+{
+  "arm": "g2b-16k-cost-proxy",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "data_center": "EU-RO-1",
+  "gpu_usd_per_hour": "0.890000",
+  "measured_training_positions_per_second": 327900,
+  "measurement_evidence": "docs/research_notes/2026-10-20_cloud_ladder_stage2_review_and_runbook_v1.md:30",
+  "gpu_usd_per_billion_training_positions": "0.753957",
+  "estimated_train_seconds": 9150,
+  "maximum_billed_seconds": 17460,
+  "gpu_max_usd": "4.316500",
+  "storage_max_usd": "0.079167",
+  "egress_fees_max_usd": "1.500000",
+  "quoted_worst_case_usd": "5.895667",
+  "historical_and_protected_spend_usd": "7.860638",
+  "remaining_before_quote_usd": "92.139362",
+  "alarm_at_80": false,
+  "pins_verified": false,
+  "notes": [
+    "Catalog quote is not a capacity reservation or provider-enforced lifetime.",
+    "L255 ladder throughput is a cost proxy, not a measured G2-B throughput result.",
+    "Storage rates, egress and fees are declared bounds; verify account terms before a paid run.",
+    "No pod or volume created by quote."
+  ]
+}

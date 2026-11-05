@@ -1,0 +1,16 @@
+[
+  {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "training_positions_per_second": 327900,
+    "measured": true,
+    "evidence": "docs/research_notes/2026-10-20_cloud_ladder_stage2_review_and_runbook_v1.md:30",
+    "workload": "Cloud-probe stage 1 L255 compiled control; proxy for costing G2-B, not a G2-B throughput claim"
+  },
+  {
+    "gpu": "NVIDIA H100 PCIe",
+    "training_positions_per_second": 0,
+    "measured": false,
+    "evidence": "docs/research_notes/2026-10-21_cloud_gpu_selection_model_v1.md:21",
+    "workload": "Only a projected 1.8–3.0x relative speed exists; ineligible until a matched measurement lands"
+  }
+]
