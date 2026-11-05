@@ -118,6 +118,36 @@ class ReplayLedger:
         self.counts[phase]["general"] += stop - start
         self.counts[phase]["masked"] += slots - (stop - start)
 
+    def consume_indexed_general(self, *, phase: str, record_id: str, source_id: str,
+                                role: str, content_sha256: str, pool, ordinal: int,
+                                document: int) -> None:
+        """Account one just-drawn disjoint window using the compact index's cap.
+
+        Call exactly once after ``pool.draw()``. The pool, including its view,
+        exposures and draw order, must be saved and restored with this ledger.
+        Unlike ``consume_general``, this does not independently retain intervals.
+        """
+        from experiments.g2b_sft_design.compact_general_windows import CompactGeneralWindows
+
+        if (not isinstance(pool, CompactGeneralWindows) or phase not in {"stable", "decay"}
+                or phase not in self.phase_manifests or pool.view_binding != self.phase_manifests[phase]
+                or role != "TRAIN" or not record_id or not source_id):
+            raise ValueError("indexed general text requires a bound TRAIN phase and source")
+        doc, start, stop = pool.locate(ordinal)
+        if (doc != document or not 1 <= int(pool.exposures[ordinal]) <= 4
+                or 20 * (stop - start) < 19 * pool.seq_len):
+            raise ValueError("invalid indexed general draw")
+        if len(content_sha256) != 64 or any(c not in "0123456789abcdef" for c in content_sha256):
+            raise ValueError("invalid general content SHA-256")
+        identity = [source_id, int(pool.spans.lengths[doc]) - 1, content_sha256]
+        old = self.records.get(record_id)
+        if old is not None and (old["kind"] != "general_indexed" or old["identity"] != identity):
+            raise ValueError("record identity changed across phases")
+        if old is None:
+            self.records[record_id] = {"kind": "general_indexed", "identity": identity}
+        self.counts[phase]["general"] += stop - start
+        self.counts[phase]["masked"] += pool.seq_len - (stop - start)
+
     def next_kind(self, phase: str) -> str:
         """Choose the underrepresented class using sampled valid positions."""
         if phase == "sft":

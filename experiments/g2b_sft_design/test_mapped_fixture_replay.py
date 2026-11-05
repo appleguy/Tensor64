@@ -1,3 +1,4 @@
+import copy
 import json
 
 import numpy as np
@@ -61,6 +62,10 @@ def test_mapped_fixture_rejects_non_synthetic_and_inconsistent_state(tmp_path):
     replay = MappedFixtureReplay(train, dev, tok, 32, seed=7)
     replay._draw("general")
     state = replay.state()
+    old_state = copy.deepcopy(state)
+    old_state["ledger"]["records"]["TRAIN-g"]["kind"] = "general"
+    with pytest.raises(ValueError, match="old general interval ledger"):
+        replay.set_state(old_state)
     state["uses"] = {}
     with pytest.raises(ValueError, match="exposures disagree|eligible replay state"):
         replay.set_state(state)

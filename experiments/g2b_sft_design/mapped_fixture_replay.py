@@ -26,6 +26,7 @@ class MappedFixtureReplay(VerifiedReplay):
             raise ValueError("mapped fixture accepts synthetic data only")
         super().__init__(train, dev, tokenizer, seq_len, phase, seed, left_len, tokenizer_sha)
         self._documents = []
+        self._document_hashes = []
         self._by_id = {}
         self._mapped = None
         self._mapped_file = None
@@ -46,6 +47,8 @@ class MappedFixtureReplay(VerifiedReplay):
                 doc = len(self._documents)
                 self._by_id[record["record_id"]] = doc
                 self._documents.append((record, tokens))
+                self._document_hashes.append(hashlib.sha256(
+                    json.dumps([tokens[:-1], tokens[1:]], separators=(",", ":")).encode()).hexdigest())
             else:
                 old_record, old_tokens = self._documents[doc]
                 if identity != (old_record["source_id"], old_record["record_id"], old_tokens):
@@ -96,14 +99,13 @@ class MappedFixtureReplay(VerifiedReplay):
         if not self._compact.remaining:
             return None
         ordinal, doc, start, stop = self._compact.draw()
-        record, tokens = self._documents[doc]
+        record, _ = self._documents[doc]
         x, y, left = self._compact.read_window(ordinal, self._mapped, left_len=self.left_len)
         key = f"general:{record['record_id']}:{start}"
-        content_sha = hashlib.sha256(json.dumps([tokens[:-1], tokens[1:]], separators=(",", ":")).encode()).hexdigest()
-        self.ledger.consume_general(phase=self.phase, record_id=record["record_id"],
-                                    source_id=record["source_id"], role=record["role"],
-                                    start=start, stop=stop, record_length=len(tokens) - 1,
-                                    content_sha256=content_sha, slots=self.seq_len)
+        self.ledger.consume_indexed_general(phase=self.phase, record_id=record["record_id"],
+                                            source_id=record["source_id"], role=record["role"],
+                                            content_sha256=self._document_hashes[doc],
+                                            pool=self._compact, ordinal=ordinal, document=doc)
         self.uses[key] = self.uses.get(key, 0) + 1
         if self.uses[key] == 4:
             index = next(i for i, row in enumerate(self.train["general"]) if row["key"] == key)
@@ -120,6 +122,8 @@ class MappedFixtureReplay(VerifiedReplay):
         return state
 
     def set_state(self, state):
+        if any(record.get("kind") == "general" for record in state["ledger"]["records"].values()):
+            raise ValueError("fixture checkpoint uses the old general interval ledger")
         compact = dict(state["mapped_general"])
         compact["exposures"] = np.frombuffer(compact["exposures"], dtype=np.uint8).copy()
         compact["active"] = np.frombuffer(compact["active"], dtype="<u4").astype(np.uint32, copy=True)

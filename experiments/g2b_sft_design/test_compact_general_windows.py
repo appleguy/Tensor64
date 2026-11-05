@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 
@@ -107,19 +109,31 @@ def test_compact_draws_agree_with_position_ledger_across_phases():
     index = spans([41, 40])
     pool = make(index)
     ledger = ReplayLedger("a" * 64)
+    indexed = ReplayLedger("a" * 64)
     ledger.bind_phase("stable", "b" * 64)
     ledger.bind_phase("decay", "c" * 64)
+    indexed.bind_phase("stable", "b" * 64)
+    indexed.bind_phase("decay", "c" * 64)
     for phase, view, sha in (("stable", [0, 1], "b"), ("decay", [0, 1, 2, 3], "c")):
         pool.set_view(np.array(view, dtype=np.uint32), binding=sha * 64)
         while pool.remaining:
-            _, doc, start, stop = pool.draw()
+            ordinal, doc, start, stop = pool.draw()
             ledger.consume_general(phase=phase, record_id=f"doc-{doc}", source_id="synthetic",
                                    role="TRAIN", start=start, stop=stop,
                                    record_length=int(index.lengths[doc]) - 1,
                                    content_sha256="d" * 64, slots=20)
+            indexed.consume_indexed_general(phase=phase, record_id=f"doc-{doc}", source_id="synthetic",
+                                            role="TRAIN", content_sha256="d" * 64,
+                                            pool=pool, ordinal=ordinal, document=doc)
     assert pool.exposures.tolist() == [4, 4, 4, 4]
     assert ledger.counts["stable"]["general"] == 160
     assert ledger.counts["decay"]["general"] == 156
+    assert indexed.counts == ledger.counts
+    assert all("intervals" not in entry for entry in indexed.records.values())
+    with pytest.raises(ValueError, match="bound TRAIN"):
+        indexed.consume_indexed_general(phase="stable", record_id="doc-0", source_id="synthetic",
+                                        role="TRAIN", content_sha256="d" * 64,
+                                        pool=pool, ordinal=0, document=0)
 
 
 def test_append_after_phase_hold_preserves_counts_and_resume():
@@ -146,6 +160,22 @@ def test_append_after_phase_hold_preserves_counts_and_resume():
     while pool.remaining:
         assert pool.draw() == resumed.draw()
     assert pool.exposures.tolist() == [4, 4, 4, 4]
+
+
+def test_indexed_ledger_retains_no_per_draw_intervals():
+    pool = make(spans([20_001]))
+    pool.set_view(np.arange(1000, dtype=np.uint32), binding="b" * 64)
+    ledger = ReplayLedger("a" * 64)
+    ledger.bind_phase("stable", "b" * 64)
+    for _ in range(2000):
+        ordinal, doc, _, _ = pool.draw()
+        ledger.consume_indexed_general(phase="stable", record_id="one-document", source_id="source",
+                                       role="TRAIN", content_sha256="d" * 64,
+                                       pool=pool, ordinal=ordinal, document=doc)
+    assert ledger.counts["stable"]["general"] == 40_000
+    assert len(ledger.records) == 1
+    assert len(json.dumps(ledger.records)) < 250
+    assert int(pool.exposures.max()) <= 4
 
 
 def test_read_mapped_windows_preserves_shift_padding_and_document_boundary(tmp_path):
