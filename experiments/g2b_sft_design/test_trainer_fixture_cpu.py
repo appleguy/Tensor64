@@ -1,13 +1,14 @@
 """Exercise the actual trainer on a bounded G2-B fixture, not a production run."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 
 import pytest
 import torch
 
-from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs
+from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs, phase_manifest
 
 
 def test_trainer_cpu_fixture_resume(tmp_path):
@@ -15,6 +16,7 @@ def test_trainer_cpu_fixture_resume(tmp_path):
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
     train, dev = inputs(tmp_path, "TRAIN", large_chat=True), inputs(tmp_path, "DEV")
+    decay = phase_manifest(tmp_path, "decay")
     arch = {"d_model": 16, "n_heads": 2, "n_kv_heads": 1, "head_dim": 8,
             "n_physical_layers": 1, "loops": 1, "shared_ffn_hidden": 16,
             "num_experts": 2, "expert_ffn_hidden": 8, "top_k": 1,
@@ -72,7 +74,26 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     refused = subprocess.run([*base, "--save-dir", str(branch), *boundary_options], env=env,
                              capture_output=True, text=True, timeout=90)
     assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
-    run(branch, (*boundary_options, "--g2b-cpu-fixture-resume-branch"))
+    branch_resumed = tmp_path / "branch-resumed"
+    shutil.copytree(branch, branch_resumed)
+    decay_options = ("--g2b-cpu-fixture-decay", str(tmp_path / "decay.json"),
+                     "--g2b-cpu-fixture-decay-sha", decay["manifest_sha256"])
+    run(branch, (*boundary_options, *decay_options, "--g2b-cpu-fixture-resume-branch"))
     records = [json.loads(line) for line in (branch / "progress.jsonl").read_text().splitlines()]
     assert [r["qat"] for r in records] == [False, False, True, True]
-    assert torch.load(branch / "latest.pt", map_location="cpu", weights_only=False)["qat_scale"] == "q15"
+    assert [r["g2b_cpu_fixture"]["phase"] for r in records] == ["stable", "stable", "decay", "decay"]
+    final = torch.load(branch / "latest.pt", map_location="cpu", weights_only=False)
+    assert final["qat_scale"] == "q15"
+    assert final["sampler_state"]["ledger"]["counts"]["stable"] == held["sampler_state"]["ledger"]["counts"]["stable"]
+    assert final["sampler_state"]["ledger"]["counts"]["decay"]["chat"] > 0
+    pause.write_text("pause during decay")
+    decay_resume_options = (*boundary_options, *decay_options, "--g2b-cpu-fixture-resume-branch",
+                            "--pause-file", str(pause))
+    run(branch_resumed, decay_resume_options)
+    assert json.loads((branch_resumed / "PAUSED").read_text())["step"] == 3
+    pause.unlink()
+    run(branch_resumed, decay_resume_options)
+    resumed_final = torch.load(branch_resumed / "latest.pt", map_location="cpu", weights_only=False)
+    assert final["sampler_state"] == resumed_final["sampler_state"]
+    assert all(torch.equal(final["model_state_dict"][k], resumed_final["model_state_dict"][k])
+               for k in final["model_state_dict"])

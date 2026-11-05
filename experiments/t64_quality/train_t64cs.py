@@ -748,6 +748,8 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-dev", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-dev-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-decay", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-decay-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-tokenizer-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
@@ -1027,9 +1029,14 @@ def main() -> None:
                        args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha,
                        args.g2b_cpu_fixture_tokenizer_sha)
     fixture = any(value is not None for value in fixture_options)
+    if not fixture and (args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
+                        or args.g2b_cpu_fixture_resume_branch):
+        ap.error("G2-B fixture decay and branch options require fixture manifests")
     if fixture:
         if not all(fixture_options):
             ap.error("all G2-B CPU fixture manifest and SHA options are required together")
+        if bool(args.g2b_cpu_fixture_decay) != bool(args.g2b_cpu_fixture_decay_sha):
+            ap.error("G2-B CPU fixture decay manifest and SHA must be supplied together")
         if (device.type != "cpu" or is_distributed or args.steps > 100 or args.steps < 1
                 or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
@@ -1279,6 +1286,12 @@ def main() -> None:
         dev_manifest = read_manifest(args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha, "DEV")
         if not train_manifest["synthetic"] or not dev_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture requires explicitly synthetic TRAIN and DEV manifests")
+        if train_manifest["phase"] not in {None, "stable"}:
+            raise ValueError("initial G2-B CPU fixture manifest must be stable")
+        decay_manifest = (read_manifest(args.g2b_cpu_fixture_decay, args.g2b_cpu_fixture_decay_sha, "TRAIN")
+                          if args.g2b_cpu_fixture_decay is not None else None)
+        if decay_manifest is not None and not decay_manifest["synthetic"]:
+            raise ValueError("G2-B CPU fixture decay manifest must be explicitly synthetic")
         sampler = VerifiedReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
                                  seed=args.seed, left_len=left_ctx_len,
                                  tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
@@ -1435,6 +1448,10 @@ def main() -> None:
         elif is_main:
             print("[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
+            if fixture and ck["sampler_state"]["phase"] == "decay":
+                if decay_manifest is None:
+                    raise ValueError("decay resume requires its pinned fixture manifest")
+                sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
             sampler.set_state(ck["sampler_state"])
             if fixture:
                 saved_boundaries = ck.get("g2b_cpu_fixture_boundaries")
@@ -1446,6 +1463,10 @@ def main() -> None:
                     raise ValueError("fixture boundary configuration changed on resume")
                 if fixture_boundaries.branch_saved and not args.g2b_cpu_fixture_resume_branch:
                     raise RuntimeError("fixture branch is held; explicitly resume the CPU fixture")
+                if fixture_boundaries.branch_saved and sampler.phase == "stable":
+                    if decay_manifest is None:
+                        raise ValueError("fixture branch resume requires its pinned decay manifest")
+                    sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
             torch.set_rng_state(ck["torch_rng"].cpu())
             if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
                 random.setstate(ck["python_rng"])
@@ -1674,7 +1695,7 @@ def main() -> None:
             else:
                 x, y, left = sampler.batch(args.batch_size, device)
             if fixture:
-                sampler.ledger.require_eos_floor("stable")
+                sampler.ledger.require_eos_floor(sampler.phase)
             if byte_order_mode and not torch.any(y != -100):
                 continue
             active_microbatches += 1
@@ -1843,14 +1864,15 @@ def main() -> None:
         if is_main and rec is not None:
             rec.update(kd_evidence)
             if fixture:
-                counts = sampler.ledger.counts["stable"]
+                counts = sampler.ledger.counts[sampler.phase]
                 rec["g2b_cpu_fixture"] = {
+                    "phase": sampler.phase,
                     "general_targets": counts["general"], "chat_targets": counts["chat"],
                     "masked_targets": counts["masked"], "chat_eos": counts["eos"],
                     "unique_chat_targets": sampler.ledger.unique_chat_labels,
                     "chat_exposures": sampler.ledger.chat_exposures,
                     "reduced_chat_draws": sampler.reduced_chat_draws,
-                    "complete_chat_eos_blocks": sampler.ledger.blocks["stable"]["completed"],
+                    "complete_chat_eos_blocks": sampler.ledger.blocks[sampler.phase]["completed"],
                 }
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)

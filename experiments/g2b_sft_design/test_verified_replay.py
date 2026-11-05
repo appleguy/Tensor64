@@ -17,7 +17,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def inputs(root, role, large_chat=False):
+def inputs(root, role, large_chat=False, long_general=False):
     sources = []
     records = {
         "general": [{"record_id": f"{role}-g", "role": role, "source_family": "family",
@@ -26,6 +26,8 @@ def inputs(root, role, large_chat=False):
                   "accepted_for_training": True, "turns": [["user", f"{role} question {i}"], ["assistant", "short answer"]]}
                  for i in range(3)],
     }
+    if long_general:
+        records["general"][0]["text"] *= 10
     if large_chat and role == "TRAIN":
         records["chat"] = [{"record_id": f"synthetic-{i}", "role": "TRAIN", "source_family": "family",
                             "accepted_for_training": True,
@@ -41,6 +43,15 @@ def inputs(root, role, large_chat=False):
     path = root / f"{role}.json"
     path.write_bytes(payload)
     return read_manifest(path, digest(payload), role)
+
+
+def phase_manifest(root, phase):
+    manifest = json.loads((root / "TRAIN.json").read_text())
+    manifest["phase"] = phase
+    payload = json.dumps(manifest).encode()
+    path = root / f"{phase}.json"
+    path.write_bytes(payload)
+    return read_manifest(path, digest(payload), "TRAIN")
 
 
 def test_source_bound_sampler_masks_caps_and_resume(tmp_path):
@@ -95,3 +106,84 @@ def test_sampled_chat_250k_label_block(tmp_path):
     assert replay.ledger.counts["stable"]["chat"] == 250000
     assert max(replay.uses.values()) <= 4
     print(f"sampled fixture {train['manifest_sha256'][:8]} chat EOS: 5000 / 250000 labels (2.0%); no optimizer steps in block audit")
+
+
+def test_phase_binding_exposure_caps_and_decay_resume(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
+    tok = load_tokenizer(TOKENIZER)
+    stable, dev = inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV")
+    decay, sft = phase_manifest(tmp_path, "decay"), phase_manifest(tmp_path, "sft")
+    replay = VerifiedReplay(stable, dev, tok, seq_len=32, seed=7)
+    general_key = replay.train["general"][0]["key"]
+    replay.eligible["general"] = [0]
+    for _ in range(4):
+        assert replay._draw("general") is not None
+    for _ in range(6):
+        assert replay._draw("chat") is not None
+    replay.transition("decay", decay, dev, tok)
+    assert general_key not in {replay.train["general"][i]["key"] for i in replay.eligible["general"]}
+    replay.batch(8, torch.device("cpu"))
+    saved = replay.state()
+    expected = replay.batch(8, torch.device("cpu"))
+    resumed = VerifiedReplay(stable, dev, tok, seq_len=32, seed=999)
+    resumed.transition("decay", decay, dev, tok)
+    resumed.set_state(saved)
+    actual = resumed.batch(8, torch.device("cpu"))
+    assert all(torch.equal(a, b) for a, b in zip(expected, actual))
+    assert replay.state() == resumed.state()
+    while replay._draw("chat") is not None:
+        pass
+    assert replay.ledger.chat_exposures == 12
+    replay.transition("sft", sft, dev, tok)
+    assert replay._draw("chat") is None
+    with pytest.raises(RuntimeError, match="exhausted"):
+        replay.batch(1, torch.device("cpu"))
+    with pytest.raises(ValueError, match="phase transition"):
+        replay.transition("stable", stable, dev, tok)
+
+
+def test_phase_rejects_changed_record_content(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    tok = load_tokenizer(TOKENIZER)
+    stable, dev = inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV")
+    replay = VerifiedReplay(stable, dev, tok, seq_len=32, seed=7)
+    source = tmp_path / "TRAIN-chat.jsonl"
+    rows = [json.loads(line) for line in source.read_text().splitlines()]
+    rows[0]["turns"][-1][1] = "different answer"
+    data = b"".join((json.dumps(row) + "\n").encode() for row in rows)
+    source.write_bytes(data)
+    manifest = json.loads((tmp_path / "TRAIN.json").read_text())
+    manifest["phase"] = "decay"
+    for desc in manifest["sources"]:
+        if desc["kind"] == "chat":
+            desc["sha256"] = digest(data)
+    encoded = json.dumps(manifest).encode()
+    path = tmp_path / "changed-decay.json"
+    path.write_bytes(encoded)
+    changed = read_manifest(path, digest(encoded), "TRAIN")
+    with pytest.raises(ValueError, match="identity changed"):
+        replay.transition("decay", changed, dev, tok)
+    assert replay.phase == "stable" and "decay" not in replay.ledger.phase_manifests
+
+
+def test_mix_is_measured_in_valid_targets_across_phases(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
+    tok = load_tokenizer(TOKENIZER)
+    stable, dev = inputs(tmp_path, "TRAIN", large_chat=True, long_general=True), inputs(tmp_path, "DEV")
+    decay = phase_manifest(tmp_path, "decay")
+    replay = VerifiedReplay(stable, dev, tok, seq_len=64, seed=7)
+    for _ in range(30):
+        replay.batch(4, torch.device("cpu"))
+    replay.transition("decay", decay, dev, tok)
+    for _ in range(30):
+        replay.batch(4, torch.device("cpu"))
+    for phase, numerator, denominator in (("stable", 5, 100), ("decay", 225, 1000)):
+        counts = replay.ledger.counts[phase]
+        total = counts["general"] + counts["chat"]
+        assert abs(counts["chat"] * denominator - total * numerator) <= 64 * denominator
+    assert replay.reduced_chat_draws == 0

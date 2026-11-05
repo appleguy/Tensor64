@@ -35,6 +35,8 @@ def read_manifest(path: Path, expected_sha256: str, expected_role: str) -> dict[
     manifest = json.loads(_read_pinned(path, expected_sha256))
     if not isinstance(manifest, dict) or manifest.get("version") != 1 or manifest.get("role") != expected_role:
         raise ValueError("wrong manifest version or role")
+    if manifest.get("phase") not in ({None, "stable", "decay", "sft"} if expected_role == "TRAIN" else {None}):
+        raise ValueError("invalid manifest phase")
     sources = manifest.get("sources")
     if not isinstance(sources, list) or not sources:
         raise ValueError("manifest requires sources")
@@ -84,7 +86,7 @@ def read_manifest(path: Path, expected_sha256: str, expected_role: str) -> dict[
             content = record["text"] if kind == "general" else record["turns"]
             content_hashes.add(hashlib.sha256(json.dumps([kind, content], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest())
             records.append({"source_id": source_id, "kind": kind, **record})
-    return {"role": expected_role, "manifest_sha256": expected_sha256, "records": records,
+    return {"role": expected_role, "phase": manifest.get("phase"), "manifest_sha256": expected_sha256, "records": records,
             "synthetic": manifest.get("synthetic") is True, "source_ids": source_ids,
             "source_hashes": source_hashes, "record_ids": record_ids, "content_hashes": content_hashes}
 

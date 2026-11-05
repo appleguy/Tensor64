@@ -19,11 +19,12 @@ from experiments.g2b_sft_design.templates import IGNORE, PAD, chat, document
 
 class VerifiedReplay:
     def __init__(self, train, dev, tokenizer, seq_len, phase="stable", seed=1996, left_len=2, tokenizer_sha=None):
-        if phase not in {"stable", "decay"} or seq_len < 2 or left_len < 1:
+        if phase != "stable" or seq_len < 2 or left_len < 1:
             raise ValueError("invalid replay configuration")
         verify_train_dev_disjoint(train, dev)
         self.seq_len, self.left_len, self.phase = seq_len, left_len, phase
         self.train_sha, self.dev_sha = train["manifest_sha256"], dev["manifest_sha256"]
+        self.root_train_sha = self.train_sha
         self.tokenizer_sha = tokenizer_sha
         self.ledger = ReplayLedger(self.train_sha)
         self.ledger.bind_phase(phase, self.train_sha)
@@ -32,13 +33,58 @@ class VerifiedReplay:
         self.reduced_chat_draws = 0
         self.train = self._pack(train, tokenizer)
         self.dev = self._pack(dev, tokenizer)
+        self.record_identities = self._identities(self.train)
+        self._reset_eligible()
+        self._bind_packed()
+        if not self.train["general"] or not self.train["chat"] or not any(self.dev.values()):
+            raise ValueError("replay requires usable general and chat TRAIN and DEV data")
+        self.val = {kind: True for kind, rows in self.dev.items() if rows}
+
+    def _bind_packed(self):
         tokenization = [[split, kind, row["key"], row["x"], row["y"], row["left"]]
                         for split, packed in (("train", self.train), ("dev", self.dev))
                         for kind, rows in packed.items() for row in rows]
         self.packed_sha = hashlib.sha256(json.dumps(tokenization, separators=(",", ":")).encode()).hexdigest()
-        if not self.train["general"] or not self.train["chat"] or not any(self.dev.values()):
-            raise ValueError("replay requires usable general and chat TRAIN and DEV data")
-        self.val = {kind: True for kind, rows in self.dev.items() if rows}
+
+    @staticmethod
+    def _identities(packed):
+        result = {}
+        for kind, rows in packed.items():
+            for row in rows:
+                rec = row["record"]
+                identity = ([kind, rec["source_id"], row["record_length"], row["content_sha"]] if kind == "general"
+                            else [kind, rec["source_id"], row["x"], row["y"]])
+                key = rec["record_id"]
+                if key in result and result[key] != identity:
+                    raise ValueError("inconsistent record identity")
+                result[key] = identity
+        return result
+
+    def _reset_eligible(self):
+        self.eligible = {kind: [i for i, row in enumerate(rows) if self.uses.get(row["key"], 0) < 4]
+                         for kind, rows in self.train.items()}
+
+    def transition(self, phase, train, dev, tokenizer):
+        """Bind the next frozen manifest without resetting cross-phase exposures."""
+        if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")}:
+            raise ValueError("invalid replay phase transition")
+        if train.get("phase") != phase:
+            raise ValueError("phase manifest does not declare the requested phase")
+        if dev["manifest_sha256"] != self.dev_sha:
+            raise ValueError("DEV manifest changed across phases")
+        verify_train_dev_disjoint(train, dev)
+        packed = self._pack(train, tokenizer)
+        if not packed["chat"] or (phase == "decay" and not packed["general"]):
+            raise ValueError("phase has no usable required records")
+        identities = self._identities(packed)
+        for key, identity in identities.items():
+            if key in self.record_identities and self.record_identities[key] != identity:
+                raise ValueError("record identity changed across phases")
+        self.ledger.bind_phase(phase, train["manifest_sha256"])
+        self.record_identities.update(identities)
+        self.train, self.train_sha, self.phase = packed, train["manifest_sha256"], phase
+        self._reset_eligible()
+        self._bind_packed()
 
     def _pack(self, manifest, tokenizer):
         packed = {"general": [], "chat": []}
@@ -63,10 +109,11 @@ class VerifiedReplay:
         return packed
 
     def _draw(self, kind):
-        eligible = [row for row in self.train[kind] if self.uses.get(row["key"], 0) < 4]
+        eligible = self.eligible[kind]
         if not eligible:
             return None
-        row = eligible[int(self.rng.integers(len(eligible)))]
+        index = int(self.rng.integers(len(eligible)))
+        row = self.train[kind][eligible[index]]
         record = row["record"]
         common = {"phase": self.phase, "record_id": record["record_id"],
                   "source_id": record["source_id"], "role": record["role"]}
@@ -78,6 +125,9 @@ class VerifiedReplay:
                                         record_length=row["record_length"], content_sha256=row["content_sha"],
                                         slots=self.seq_len)
         self.uses[row["key"]] = self.uses.get(row["key"], 0) + 1
+        if self.uses[row["key"]] == 4:
+            eligible[index] = eligible[-1]
+            eligible.pop()
         return row
 
     def _tensor_batch(self, rows, device):
@@ -96,7 +146,7 @@ class VerifiedReplay:
         for _ in range(batch_size):
             kind = self.ledger.next_kind(self.phase)
             row = self._draw(kind)
-            if row is None and kind == "chat":
+            if row is None and kind == "chat" and self.phase in {"stable", "decay"}:
                 self.reduced_chat_draws += 1
                 row = self._draw("general")
             if row is None:
@@ -112,16 +162,30 @@ class VerifiedReplay:
             yield self._tensor_batch(rows[i:i + batch_size], device)
 
     def state(self):
-        return {"train_sha": self.train_sha, "dev_sha": self.dev_sha, "phase": self.phase, "tokenizer_sha": self.tokenizer_sha,
+        return {"train_sha": self.train_sha, "root_train_sha": self.root_train_sha, "dev_sha": self.dev_sha, "phase": self.phase, "tokenizer_sha": self.tokenizer_sha,
                 "seq_len": self.seq_len, "left_len": self.left_len, "packed_sha": self.packed_sha, "ledger": self.ledger.state(),
                 "rng": self.rng.bit_generator.state, "uses": dict(self.uses),
+                "eligible": {kind: list(indices) for kind, indices in self.eligible.items()},
+                "record_identities": dict(self.record_identities),
                 "reduced_chat_draws": self.reduced_chat_draws}
 
     def set_state(self, state):
-        if (state["train_sha"], state["dev_sha"], state["phase"], state["seq_len"], state["left_len"], state["packed_sha"], state["tokenizer_sha"]) != (
-                self.train_sha, self.dev_sha, self.phase, self.seq_len, self.left_len, self.packed_sha, self.tokenizer_sha):
+        if (state["train_sha"], state["root_train_sha"], state["dev_sha"], state["phase"], state["seq_len"], state["left_len"], state["packed_sha"], state["tokenizer_sha"]) != (
+                self.train_sha, self.root_train_sha, self.dev_sha, self.phase, self.seq_len, self.left_len, self.packed_sha, self.tokenizer_sha):
             raise ValueError("replay configuration changed during resume")
-        self.ledger = ReplayLedger.from_state(state["ledger"], self.train_sha)
+        ledger = ReplayLedger.from_state(state["ledger"], self.root_train_sha)
+        if ledger.phase_manifests.get(self.phase) != self.train_sha:
+            raise ValueError("replay phase manifest changed during resume")
+        uses = dict(state["uses"])
+        for kind, indices in state["eligible"].items():
+            expected = {i for i, row in enumerate(self.train[kind]) if uses.get(row["key"], 0) < 4}
+            if len(indices) != len(set(indices)) or set(indices) != expected:
+                raise ValueError("invalid eligible replay state")
+        if set(state["eligible"]) != set(self.train):
+            raise ValueError("invalid eligible replay kinds")
+        self.ledger = ledger
         self.rng.bit_generator.state = state["rng"]
-        self.uses = dict(state["uses"])
+        self.uses = uses
+        self.eligible = {kind: list(indices) for kind, indices in state["eligible"].items()}
+        self.record_identities = dict(state["record_identities"])
         self.reduced_chat_draws = state["reduced_chat_draws"]
