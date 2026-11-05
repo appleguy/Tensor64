@@ -14,6 +14,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - T-3 (Vision T2) decomposed: closes on T-15 (t64calc v2 checker). T-14 is the design and fixtures. SCO-870 gained output buffers and the high-water delta.
 - T-4 (Vision T3) decomposed: closes on T-18 (physical A/B/A + nightly bench, Runtime). T-16 is the design, T-17 the build.
 - T-5 (Vision T4) decomposed: T-19 accuracy card → T-20 kernel sweep + T-21 model sweep; closes after a physical check of a T-20 prediction via T-18. SCO-619 now high.
+- T-6 (Vision T5) decomposed: T-22 verifier → T-23 dual-issue superoptimizer search → T-24 SC64 spot check (Runtime, closes T-6).
 - `next-writes` queue is empty.
 
 ## Live resource ownership

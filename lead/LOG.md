@@ -47,3 +47,6 @@
 
 ## 2026-11-05T14:56Z T-5 (Vision T4) decomposed (run 163a764c)
 Slices: new T-19 (Tick accuracy card: SIM-vs-PHYS error and min resolvable delta per family from existing captures; luna, order 89) → T-20 (≥200 kernel/layout variants of the G3 champion, frontier + top-2 A/B/A manifest for T-16/T-18; luna, order 90) and T-21 (≥100 dense/recurrent/MoE challengers, ANALYTIC quality/byte, shortlist ≤5; SCO-885 arms as fixed rows; luna, order 91). SCO-619 raised to high (CPU-tail family). T-5 closes when T-20 and T-21 land, the Lead reviews the frontiers, and one T-20 prediction is checked physically via T-18. Comment a738cd97.
+
+## 2026-11-05T14:59Z T-6 (Vision T5) decomposed (run 130e3489)
+Target ScaledGemv_Batch (rsp_scaled_i4.S, 120.662 MMAC/s physical; hand reorders tied at 827 Pipe cycles/tile, about 11% dual). Owner addition (dual issue): search uses rsp_pipe pairing corrected by the SCO-211 physical captures; contradicted classes are non-pairing. Slices: new T-22 (rsp_equiv verifier, sol-xhigh, order 92, mutation gate 100%) → T-23 (dual-issue search, luna, order 93, ≥5% on Ares or a bound proof) → T-24 (Runtime SC64 A/B/A spot check, the card proof). T-20 told to consume T-23's winner (comment 59b87958). T-6 comment 65cadea3.
