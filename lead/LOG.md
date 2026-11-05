@@ -41,3 +41,6 @@
 
 ## 2026-11-05T14:51Z T-3 (Vision T2) decomposed (run a51998c9)
 - Slices: SCO-593 → SCO-870 (now high, plus output buffers and the predicted-vs-measured delta) → new T-14 (v2 multi-tier + liveness design/fixtures, terra, order 85) → new T-15 (v2 checker, luna, order 86; the card proof). T-3 closes when T-15 passes.
+
+## 2026-11-05T14:53Z T-4 (Vision T3) decomposed (run 05c1ad5c)
+- Slices: SCO-871 → new T-16 (HIL service design, terra, order 87) → new T-17 (hilplan run/report on the mock, luna, order 88) → new T-18 (physical A/B/A + 3-night bench, Runtime, the card proof). T-4 closes when T-18 passes.
