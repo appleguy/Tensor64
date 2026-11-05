@@ -79,3 +79,22 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
 - Moved SCO-872 to S3, updated T-35 and T-26, and lowered T-23.
 - Told Board on SCO-585: third Tensor64 lane, and the pacer-held observation.
 - Memory: burst-scales-tensor64.
+
+## {{dt}} SCO-830 W1 round 6 sends (run b6120801)
+- SCO-709 is done. Step 0 passed: the M2 console user is scott and backoff is at level 0.
+- The P2 repair turn had already run through the Web Author at 16:49Z. Its marker shows a NEW thread (6aecb399), not a continue. The dispatcher regex only accepts `chatgpt.com/c/<id>`, so it cannot continue project `/g/g-p-…/c/` threads, and SCO-519/520 have no Continue-Thread header.
+- R1 (fresh Sonnet; the SCO-524 worker is blocked):
+  - simple-machines-01 v3: 2 accepted, 1 rejected. SM01-04 is dropped (receipt 00678efc).
+  - human-skeleton-01 v2: 2 accepted, 2 repaired (HS01-04/06 get their final repair; receipt f42bb7ff).
+- Direct `chatgpt-beta-run send --url` in continue mode on both project threads (markers sco-519/520-t64w11-94f32142):
+  - P1: dispositions, CD01-04 repair, next unit (2 units left).
+  - P2: dispositions, HS final repairs, next science family (8 units left).
+- Waiting on the replies (Monitor on the .chatgpt.md files), then R1 on the new handoffs.
+- {{dt}} SCO-830 complete. Both replies came back STATUS: COMPLETE. R1 on the new handoffs (fresh Sonnet):
+  - P1:
+    - cartridge-disk-access-01 v2: 0 accepted, 1 repaired (CD01-04 final repair due).
+    - licensed-accessories-01 v1: 5 accepted, 3 repaired.
+  - P2:
+    - human-skeleton-01 v3: 1 accepted, 1 rejected (HS01-06 dropped).
+    - electric-circuits-01 v1: 4 accepted, 4 repaired.
+  - Filed T-45 (round 7, Lead) and SCO-983 (dispatcher project-thread continue defect, Claude Worker).

@@ -34,6 +34,11 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - SCO-873 gained the defect: its three validation sets are byte-identical.
 - SCO-872 moved from the errored Argon seat to S3.
 - T-35 now has the booth input, T-26 is retargeted to 20–50M tokens, and T-23 is lowered to medium.
+- W1 curriculum loop: SCO-830 (round 6) is done.
+  - Sends go by direct `chatgpt-beta-run send --url <project thread>` in continue mode. The Web Author cannot continue project threads (SCO-983, Claude Worker).
+  - R1 runs on fresh Sonnet subagents; the SCO-524 worker is blocked.
+  - P1: 13 of 14 units staged. P2: 13 of 20. 3 dropped, all P2.
+  - Round 7 is T-45 (todo, Lead).
 
 ## Live resource ownership
 - None held by the lead. SC64 only with exclusive admission. GPU only via the 4090 lease (Training first).
