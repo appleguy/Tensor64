@@ -44,3 +44,6 @@
 
 ## 2026-11-05T14:53Z T-4 (Vision T3) decomposed (run 05c1ad5c)
 - Slices: SCO-871 → new T-16 (HIL service design, terra, order 87) → new T-17 (hilplan run/report on the mock, luna, order 88) → new T-18 (physical A/B/A + 3-night bench, Runtime, the card proof). T-4 closes when T-18 passes.
+
+## 2026-11-05T14:56Z T-5 (Vision T4) decomposed (run 163a764c)
+Slices: new T-19 (Tick accuracy card: SIM-vs-PHYS error and min resolvable delta per family from existing captures; luna, order 89) → T-20 (≥200 kernel/layout variants of the G3 champion, frontier + top-2 A/B/A manifest for T-16/T-18; luna, order 90) and T-21 (≥100 dense/recurrent/MoE challengers, ANALYTIC quality/byte, shortlist ≤5; SCO-885 arms as fixed rows; luna, order 91). SCO-619 raised to high (CPU-tail family). T-5 closes when T-20 and T-21 land, the Lead reviews the frontiers, and one T-20 prediction is checked physically via T-18. Comment a738cd97.
