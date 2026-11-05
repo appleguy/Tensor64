@@ -37,6 +37,8 @@ What is the most capable model the console can generate at 1.0 tokens per second
 
 ## Findings
 
+- Owner-directed (2026-11-03 16:39Z): the student tokenizer decode table (16,384-ID big-endian offset-index + raw bytes, 163,824-169,634 B per student) is to be stored in SC64 - the cartridge ROM window served from SC64's 64 MiB SDRAM - rather than RDRAM, to save RDRAM. Placement records: `docs/research_notes/2026-11-04_tokenizer_decode_table_sc64_placement_v1.md` (project) and `experiments/teacher_transfer_v1/tokenizer_lab_v1/SC64_DECODE_TABLE_PLACEMENT_20261104.md` (lab). The tables are still decoder-only and unlinked; this is a placement record, not an implementation or a fit result.
+
 Nothing measured in this scaffold yet. Results land in PROGRESS.md as they are captured; evidence goes under proof/
 
 ---
