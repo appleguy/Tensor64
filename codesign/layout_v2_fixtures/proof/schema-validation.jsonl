@@ -1,0 +1,13 @@
+{"id":"fault_cart_alignment","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_dmem_overflow","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_icache_hotset","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_imem_overflow","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_liveness_overlap","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_output_undersized","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_pi_chunk","expected":"PASS","actual":"PASS","match":true}
+{"id":"fault_schema_missing_rank","expected":"FAIL","actual":"FAIL","match":true}
+{"id":"fault_sd_capacity","expected":"PASS","actual":"PASS","match":true}
+{"id":"good_b07_ctx256_v1","expected":"PASS","actual":"PASS","match":true}
+{"id":"good_cdb3","expected":"PASS","actual":"PASS","match":true}
+{"id":"good_l110","expected":"PASS","actual":"PASS","match":true}
+{"id":"historical_estimator_miss","expected":"PASS","actual":"PASS","match":true}

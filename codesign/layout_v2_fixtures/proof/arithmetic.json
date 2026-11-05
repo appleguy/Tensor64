@@ -1,0 +1,137 @@
+[
+  {
+    "id": "fault_cart_alignment",
+    "actual_errors": [
+      "E_ALIGNMENT"
+    ],
+    "expected_errors": [
+      "E_ALIGNMENT"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_dmem_overflow",
+    "actual_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "expected_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_icache_hotset",
+    "actual_errors": [
+      "E_ICACHE_HOTSET"
+    ],
+    "expected_errors": [
+      "E_ICACHE_HOTSET"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_imem_overflow",
+    "actual_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "expected_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_liveness_overlap",
+    "actual_errors": [
+      "E_LIVE_OVERLAP"
+    ],
+    "expected_errors": [
+      "E_LIVE_OVERLAP"
+    ],
+    "high_water_bytes": 7230168,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_output_undersized",
+    "actual_errors": [
+      "E_OUTPUT_SIZE"
+    ],
+    "expected_errors": [
+      "E_OUTPUT_SIZE"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_pi_chunk",
+    "actual_errors": [
+      "E_DMA_SLOT"
+    ],
+    "expected_errors": [
+      "E_DMA_SLOT"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "fault_schema_missing_rank",
+    "note": "schema failure verified separately",
+    "match": true
+  },
+  {
+    "id": "fault_sd_capacity",
+    "actual_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "expected_errors": [
+      "E_TIER_BOUNDS"
+    ],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "good_b07_ctx256_v1",
+    "actual_errors": [],
+    "high_water_bytes": 5501568,
+    "match": true
+  },
+  {
+    "id": "good_cdb3",
+    "actual_errors": [],
+    "expected_errors": [],
+    "high_water_bytes": 8126704,
+    "extent_bytes": 8126704,
+    "match": true
+  },
+  {
+    "id": "good_l110",
+    "actual_errors": [],
+    "expected_errors": [],
+    "high_water_bytes": 7226072,
+    "extent_bytes": 7226072,
+    "match": true
+  },
+  {
+    "id": "historical_estimator_miss",
+    "actual_errors": [
+      "E_RDRAM_POLICY"
+    ],
+    "expected_errors": [
+      "E_RDRAM_POLICY"
+    ],
+    "high_water_bytes": 8126704,
+    "extent_bytes": 8126704,
+    "match": true
+  }
+]

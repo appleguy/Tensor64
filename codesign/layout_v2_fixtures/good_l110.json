@@ -1,0 +1,1207 @@
+{
+  "id": "good_l110",
+  "description": "Known-good accounting projection anchored to L110's 6.89MiB physical total.",
+  "expected": {
+    "schema": "PASS",
+    "mechanical": "PASS",
+    "errors": [],
+    "rdram_high_water_bytes": 7226072
+  },
+  "layout": {
+    "schema_version": "deployment-layout-v2",
+    "label": "L110 total with normalized multi-tier test geometry",
+    "data_status": "UNCLEAN",
+    "unclean_residuals": [
+      "Synthetic accounting fixtures; no training-data cleanliness claim."
+    ],
+    "coverage": "accounting_fixture",
+    "limitations": [
+      "Only the RDRAM total is anchored to a historical result. All offsets, lifetimes and other-tier geometry are ANALYTIC normalized fixture choices, not a reconstructed ELF or physical run.",
+      "Residual RDRAM envelope includes unitemized historical allocations. This is a checker accounting test, not deployment certification."
+    ],
+    "sources": {
+      "historical": {
+        "class": "PHYS",
+        "locator": "docs/research_notes/2026-10-15_engram_e2e_integration_v1.md: Physical Measurements",
+        "notes": "hw_run_engram_v2 accounted7226072B; fixture decomposition is ANALYTIC."
+      },
+      "synthetic": {
+        "class": "ANALYTIC",
+        "locator": "codesign/LAYOUT_V2_DESIGN.md: fixture normalization",
+        "notes": "Chosen test geometry and addresses, not a measurement or a runtime implementation."
+      },
+      "hardware": {
+        "class": "ANALYTIC",
+        "locator": "SGI RSP Programmer's Guide rev1.0 printed pp29-30,96-97; NEC U10504EJ7V0UMJ1 ch11 pp275-277; deployment_layout_v1.schema.json",
+        "notes": "Documented capacities/geometry and inherited conservative alignment policy, not measured timing."
+      },
+      "outputs": {
+        "class": "ANALYTIC",
+        "locator": "missions/headrank-english-tokenizer-20261103/study-v2/MEMORY_AUDIT.md section4",
+        "notes": "4V logits,4V Q6,max(65536,4V) raw,128 guards,8r intermediates. Dense historical path retains r=128 workspace; this does not claim a factorized CDB3 head."
+      },
+      "fast_pi": {
+        "class": "PHYS",
+        "locator": "docs/research_notes/2026-10-24_fast_pi_soak_v1.md Part2 table",
+        "notes": "19.459 MB/s lower reported 64KiB +0 no-load rate, decimal MB/s, DOM1 5/4/15/0. Not SD throughput or a guaranteed production rate."
+      },
+      "storage": {
+        "class": "ANALYTIC",
+        "locator": "scripts/emit_deployment_layout_v1.py ROM_LIMIT,USB_START,USB_END; docs/research_notes/2026-10-15_engram_e2e_integration_v1.md",
+        "notes": "64MiB installed cart SDRAM; active image policy66977792 and reserved USB window inherited from B07. SD capacity is a synthetic 1MiB logical asset extent, not card capacity."
+      },
+      "policy": {
+        "class": "ANALYTIC",
+        "locator": "missions/headrank-english-tokenizer-20261103/study-v2/MEMORY_AUDIT.md section1; deployment_layout_v1.schema.json",
+        "notes": "Explicit fixture policy: strict7597480 or stretch8357228 bytes; hardware remains8388608."
+      }
+    },
+    "model": {
+      "vocab_size": 8192,
+      "head_rank": 128,
+      "context_length": 128,
+      "executed_layers": 12
+    },
+    "kv_cache": {
+      "layers": 3,
+      "rings": 6,
+      "heads": 2,
+      "head_dim": 64,
+      "code_bytes": 1,
+      "scale_bytes": 4,
+      "scale_group_elements": 64,
+      "bytes_per_ring_row": 136,
+      "bytes_per_position": 816,
+      "context_length": 128,
+      "committed_bytes": 104448,
+      "max_staged_steps": 0,
+      "staged_bytes": 0,
+      "undo_bytes": 0,
+      "undo_policy": "copied_payload"
+    },
+    "kv_regions": [
+      {
+        "kind": "committed",
+        "region_id": "kv"
+      }
+    ],
+    "phases": [
+      "boot",
+      "load",
+      "prefill",
+      "decode_embed",
+      "decode_layer_0",
+      "decode_layer_1",
+      "decode_layer_2",
+      "decode_layer_3",
+      "decode_layer_4",
+      "decode_layer_5",
+      "decode_layer_6",
+      "decode_layer_7",
+      "decode_layer_8",
+      "decode_layer_9",
+      "decode_layer_10",
+      "decode_layer_11",
+      "decode_head",
+      "decode_sample",
+      "display",
+      "idle"
+    ],
+    "tiers": [
+      {
+        "id": "rdram",
+        "capacity_bytes": 8388608,
+        "alignment_bytes": 8,
+        "source_ref": "hardware",
+        "excluded_ranges": []
+      },
+      {
+        "id": "rsp_dmem",
+        "capacity_bytes": 4096,
+        "alignment_bytes": 8,
+        "source_ref": "hardware",
+        "excluded_ranges": []
+      },
+      {
+        "id": "rsp_imem",
+        "capacity_bytes": 4096,
+        "alignment_bytes": 8,
+        "source_ref": "hardware",
+        "excluded_ranges": []
+      },
+      {
+        "id": "cart_rom",
+        "capacity_bytes": 67108864,
+        "alignment_bytes": 64,
+        "source_ref": "storage",
+        "excluded_ranges": [
+          {
+            "id": "usb",
+            "offset_bytes": 58720256,
+            "size_bytes": 1048576,
+            "source_ref": "storage"
+          },
+          {
+            "id": "image_save_tail",
+            "offset_bytes": 66977792,
+            "size_bytes": 131072,
+            "source_ref": "storage"
+          }
+        ]
+      },
+      {
+        "id": "sd",
+        "capacity_bytes": 1048576,
+        "alignment_bytes": 512,
+        "source_ref": "storage",
+        "excluded_ranges": []
+      }
+    ],
+    "regions": [
+      {
+        "id": "logits",
+        "tier": "rdram",
+        "offset_bytes": 0,
+        "size_bytes": 32768,
+        "reserved_bytes": 32768,
+        "alignment_bytes": 64,
+        "role": "logits_f32",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "outputs"
+      },
+      {
+        "id": "q6",
+        "tier": "rdram",
+        "offset_bytes": 32768,
+        "size_bytes": 32768,
+        "reserved_bytes": 32768,
+        "alignment_bytes": 64,
+        "role": "q6_i32",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "outputs"
+      },
+      {
+        "id": "raw",
+        "tier": "rdram",
+        "offset_bytes": 65536,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 64,
+        "role": "rsp_raw_i32",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "outputs"
+      },
+      {
+        "id": "guards",
+        "tier": "rdram",
+        "offset_bytes": 131072,
+        "size_bytes": 128,
+        "reserved_bytes": 128,
+        "alignment_bytes": 64,
+        "role": "rsp_guards",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "outputs"
+      },
+      {
+        "id": "mid",
+        "tier": "rdram",
+        "offset_bytes": 131200,
+        "size_bytes": 1024,
+        "reserved_bytes": 1024,
+        "alignment_bytes": 64,
+        "role": "factor_intermediates",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "outputs"
+      },
+      {
+        "id": "pi_stage",
+        "tier": "rdram",
+        "offset_bytes": 132224,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 64,
+        "role": "pi_input_slot",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "sd_stage",
+        "tier": "rdram",
+        "offset_bytes": 197760,
+        "size_bytes": 512,
+        "reserved_bytes": 512,
+        "alignment_bytes": 64,
+        "role": "sd_input_slot",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "ucode_body",
+        "tier": "rdram",
+        "offset_bytes": 198272,
+        "size_bytes": 3072,
+        "reserved_bytes": 3072,
+        "alignment_bytes": 64,
+        "role": "microcode_backing",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "ucode_head",
+        "tier": "rdram",
+        "offset_bytes": 201344,
+        "size_bytes": 3072,
+        "reserved_bytes": 3072,
+        "alignment_bytes": 64,
+        "role": "microcode_backing",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "layer_scratch",
+        "tier": "rdram",
+        "offset_bytes": 204416,
+        "size_bytes": 4096,
+        "reserved_bytes": 4096,
+        "alignment_bytes": 64,
+        "role": "layer_tile_scratch",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_layer_0",
+            "decode_layer_1",
+            "decode_layer_2",
+            "decode_layer_3",
+            "decode_layer_4",
+            "decode_layer_5",
+            "decode_layer_6",
+            "decode_layer_7",
+            "decode_layer_8",
+            "decode_layer_9",
+            "decode_layer_10",
+            "decode_layer_11"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "head_scratch",
+        "tier": "rdram",
+        "offset_bytes": 204416,
+        "size_bytes": 4096,
+        "reserved_bytes": 4096,
+        "alignment_bytes": 64,
+        "role": "head_tile_scratch",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_head"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "kv",
+        "tier": "rdram",
+        "offset_bytes": 208512,
+        "size_bytes": 104448,
+        "reserved_bytes": 104448,
+        "alignment_bytes": 64,
+        "role": "committed_kv",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "historical_residual",
+        "tier": "rdram",
+        "offset_bytes": 312960,
+        "size_bytes": 6913112,
+        "reserved_bytes": 6913112,
+        "alignment_bytes": 8,
+        "role": "unitemized_historical_envelope",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "rspq",
+        "tier": "rsp_dmem",
+        "offset_bytes": 0,
+        "size_bytes": 512,
+        "reserved_bytes": 512,
+        "alignment_bytes": 8,
+        "role": "queue_and_kernel_state",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "dmem_in",
+        "tier": "rsp_dmem",
+        "offset_bytes": 512,
+        "size_bytes": 1024,
+        "reserved_bytes": 1024,
+        "alignment_bytes": 8,
+        "role": "dma_input_slot",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_layer_0",
+            "decode_layer_1",
+            "decode_layer_2",
+            "decode_layer_3",
+            "decode_layer_4",
+            "decode_layer_5",
+            "decode_layer_6",
+            "decode_layer_7",
+            "decode_layer_8",
+            "decode_layer_9",
+            "decode_layer_10",
+            "decode_layer_11",
+            "decode_head"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "dmem_tile",
+        "tier": "rsp_dmem",
+        "offset_bytes": 1536,
+        "size_bytes": 2048,
+        "reserved_bytes": 2048,
+        "alignment_bytes": 16,
+        "role": "tile_and_staging",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_layer_0",
+            "decode_layer_1",
+            "decode_layer_2",
+            "decode_layer_3",
+            "decode_layer_4",
+            "decode_layer_5",
+            "decode_layer_6",
+            "decode_layer_7",
+            "decode_layer_8",
+            "decode_layer_9",
+            "decode_layer_10",
+            "decode_layer_11",
+            "decode_head"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "dmem_out",
+        "tier": "rsp_dmem",
+        "offset_bytes": 3584,
+        "size_bytes": 512,
+        "reserved_bytes": 512,
+        "alignment_bytes": 8,
+        "role": "dma_output_slot",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_layer_0",
+            "decode_layer_1",
+            "decode_layer_2",
+            "decode_layer_3",
+            "decode_layer_4",
+            "decode_layer_5",
+            "decode_layer_6",
+            "decode_layer_7",
+            "decode_layer_8",
+            "decode_layer_9",
+            "decode_layer_10",
+            "decode_layer_11",
+            "decode_head"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "imem_body",
+        "tier": "rsp_imem",
+        "offset_bytes": 0,
+        "size_bytes": 3072,
+        "reserved_bytes": 3072,
+        "alignment_bytes": 8,
+        "role": "body_microcode_overlay",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_layer_0",
+            "decode_layer_1",
+            "decode_layer_2",
+            "decode_layer_3",
+            "decode_layer_4",
+            "decode_layer_5",
+            "decode_layer_6",
+            "decode_layer_7",
+            "decode_layer_8",
+            "decode_layer_9",
+            "decode_layer_10",
+            "decode_layer_11"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "imem_head",
+        "tier": "rsp_imem",
+        "offset_bytes": 0,
+        "size_bytes": 3072,
+        "reserved_bytes": 3072,
+        "alignment_bytes": 8,
+        "role": "head_microcode_overlay",
+        "lifetime": {
+          "kind": "phases",
+          "phases": [
+            "decode_head"
+          ]
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "rom_weights",
+        "tier": "cart_rom",
+        "offset_bytes": 1048576,
+        "size_bytes": 1048576,
+        "reserved_bytes": 1048576,
+        "alignment_bytes": 64,
+        "role": "weight_segment",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "rom_engram",
+        "tier": "cart_rom",
+        "offset_bytes": 2097152,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 64,
+        "role": "engram_segment",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "sd_engram",
+        "tier": "sd",
+        "offset_bytes": 0,
+        "size_bytes": 65536,
+        "reserved_bytes": 65536,
+        "alignment_bytes": 512,
+        "role": "engram_sd_segment",
+        "lifetime": {
+          "kind": "static"
+        },
+        "source_ref": "synthetic"
+      }
+    ],
+    "outputs": [
+      {
+        "kind": "logits_f32",
+        "region_id": "logits"
+      },
+      {
+        "kind": "q6_i32",
+        "region_id": "q6"
+      },
+      {
+        "kind": "rsp_raw_i32",
+        "region_id": "raw"
+      },
+      {
+        "kind": "rsp_guards",
+        "region_id": "guards"
+      },
+      {
+        "kind": "factor_intermediates",
+        "region_id": "mid"
+      }
+    ],
+    "rsp_commands": [
+      {
+        "id": "body_gemv",
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11"
+        ],
+        "imem_region": "imem_body",
+        "dmem_regions": [
+          "rspq",
+          "dmem_in",
+          "dmem_tile",
+          "dmem_out"
+        ],
+        "input_transfer_ids": [
+          "sp_in",
+          "upload_body"
+        ],
+        "output_transfer_ids": [
+          "sp_out"
+        ]
+      },
+      {
+        "id": "head_gemv",
+        "live_phases": [
+          "decode_head"
+        ],
+        "imem_region": "imem_head",
+        "dmem_regions": [
+          "rspq",
+          "dmem_in",
+          "dmem_tile",
+          "dmem_out"
+        ],
+        "input_transfer_ids": [
+          "sp_in",
+          "upload_head"
+        ],
+        "output_transfer_ids": [
+          "sp_out"
+        ]
+      }
+    ],
+    "icache": [
+      {
+        "phase": "decode_embed",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_0",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_1",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_2",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_3",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_4",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_5",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_6",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_7",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_8",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_9",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_10",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_layer_11",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_head",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      },
+      {
+        "phase": "decode_sample",
+        "report": {
+          "schema": "tensor64-icache-hotset-audit-v1",
+          "elf": "synthetic://fixture.elf",
+          "missing_roots": [],
+          "hot_functions": 1,
+          "hot_bytes": 8192,
+          "distinct_lines": 256,
+          "footprint_bytes": 8192,
+          "cache_bytes": 16384,
+          "footprint_fraction": 0.5,
+          "lines_with_conflict": 0,
+          "conflicts": [],
+          "call_edge_conflicts": [],
+          "functions": {
+            "decode_kernel": {
+              "addr": "0x80010000",
+              "size": 8192,
+              "why": "root"
+            }
+          }
+        },
+        "source_ref": "synthetic"
+      }
+    ],
+    "dcache": {
+      "capacity_bytes": 8192,
+      "line_bytes": 16,
+      "pressure_notes": [
+        "Streaming PI/SP buffers and output scans exceed D-cache; direct-map conflicts and cache maintenance need runtime evidence. 64-byte RDRAM alignment is a conservative software choice, not the D-cache line size."
+      ],
+      "source_ref": "hardware"
+    },
+    "transfers": [
+      {
+        "id": "pi_weights",
+        "engine": "PI",
+        "source_region": "rom_weights",
+        "destination_region": "pi_stage",
+        "chunk_bytes": 65536,
+        "transfer_bytes": 1048576,
+        "slot_count": 1,
+        "slot_stride_bytes": 65536,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic",
+        "rate_ref": "fast_pi_rate"
+      },
+      {
+        "id": "pi_engram",
+        "engine": "PI",
+        "source_region": "rom_engram",
+        "destination_region": "pi_stage",
+        "chunk_bytes": 65536,
+        "transfer_bytes": 65536,
+        "slot_count": 1,
+        "slot_stride_bytes": 65536,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic",
+        "rate_ref": "fast_pi_rate"
+      },
+      {
+        "id": "sd_read",
+        "engine": "SD",
+        "source_region": "sd_engram",
+        "destination_region": "sd_stage",
+        "chunk_bytes": 512,
+        "transfer_bytes": 65536,
+        "slot_count": 1,
+        "slot_stride_bytes": 512,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "sp_in",
+        "engine": "SP",
+        "source_region": "pi_stage",
+        "destination_region": "dmem_in",
+        "chunk_bytes": 1024,
+        "transfer_bytes": 1024,
+        "slot_count": 1,
+        "slot_stride_bytes": 1024,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11",
+          "decode_head"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "sp_out",
+        "engine": "SP",
+        "source_region": "dmem_out",
+        "destination_region": "raw",
+        "chunk_bytes": 512,
+        "transfer_bytes": 512,
+        "slot_count": 1,
+        "slot_stride_bytes": 512,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11",
+          "decode_head"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "upload_body",
+        "engine": "SP",
+        "source_region": "ucode_body",
+        "destination_region": "imem_body",
+        "chunk_bytes": 3072,
+        "transfer_bytes": 3072,
+        "slot_count": 1,
+        "slot_stride_bytes": 3072,
+        "live_phases": [
+          "decode_layer_0",
+          "decode_layer_1",
+          "decode_layer_2",
+          "decode_layer_3",
+          "decode_layer_4",
+          "decode_layer_5",
+          "decode_layer_6",
+          "decode_layer_7",
+          "decode_layer_8",
+          "decode_layer_9",
+          "decode_layer_10",
+          "decode_layer_11"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic"
+      },
+      {
+        "id": "upload_head",
+        "engine": "SP",
+        "source_region": "ucode_head",
+        "destination_region": "imem_head",
+        "chunk_bytes": 3072,
+        "transfer_bytes": 3072,
+        "slot_count": 1,
+        "slot_stride_bytes": 3072,
+        "live_phases": [
+          "decode_head"
+        ],
+        "completion": "complete_before_consume_or_reuse",
+        "cache_protocol": "CPU writes: writeback before DMA source; DMA destination: writeback/invalidate before start, wait completion, invalidate before CPU consume; IMEM replacement only after prior command completion",
+        "source_ref": "synthetic"
+      }
+    ],
+    "stream_windows": [
+      {
+        "id": "weight_window",
+        "backing_region": "rom_weights",
+        "staging_region": "pi_stage",
+        "transfer_id": "pi_weights",
+        "purpose": "weights"
+      },
+      {
+        "id": "engram_rom_window",
+        "backing_region": "rom_engram",
+        "staging_region": "pi_stage",
+        "transfer_id": "pi_engram",
+        "purpose": "engram"
+      },
+      {
+        "id": "engram_sd_window",
+        "backing_region": "sd_engram",
+        "staging_region": "sd_stage",
+        "transfer_id": "sd_read",
+        "purpose": "engram"
+      }
+    ],
+    "pi_rate": {
+      "id": "fast_pi_rate",
+      "bytes_per_second": 19459000,
+      "measured_chunk_bytes": 65536,
+      "evidence_class": "PHYS",
+      "source_ref": "fast_pi",
+      "validity_domain": "64KiB aligned cart-to-RDRAM reads, DOM1 5/4/15/0, no simultaneous RDRAM load, one measured console/cart. transfer_bytes/rate is only an ANALYTIC no-contention floor; SD is separate and serialized."
+    },
+    "rdram_policy": {
+      "limit_bytes": 7597480,
+      "source_ref": "policy"
+    }
+  }
+}

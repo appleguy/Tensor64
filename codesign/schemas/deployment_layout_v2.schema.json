@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/deployment_layout_v2.schema.json",
+  "title": "Tensor64 multi-tier deployment layout with phase liveness",
+  "$comment": "Structural validation only. LAYOUT_V2_DESIGN.md specifies arithmetic, reference, lifetime, DMA and completeness checks for the next slice. The unchanged v1 branch is intentionally accepted without implying multi-tier coverage.",
+  "oneOf": [
+    {"$ref": "deployment_layout_v1.schema.json"},
+    {"$ref": "#/$defs/layoutV2"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "positive": {"type": "integer", "minimum": 1},
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+    "notes": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "tierId": {"enum": ["rdram", "rsp_dmem", "rsp_imem", "cart_rom", "sd"]},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["class", "locator", "notes"],
+      "properties": {
+        "class": {"enum": ["PHYS", "SIM", "ANALYTIC"]},
+        "locator": {"type": "string", "minLength": 1},
+        "notes": {"type": "string", "minLength": 1}
+      }
+    },
+    "lifetime": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "static"}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "phases"], "properties": {
+          "kind": {"const": "phases"},
+          "phases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+        }}
+      ]
+    },
+    "tier": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "capacity_bytes", "alignment_bytes", "source_ref", "excluded_ranges"],
+      "properties": {
+        "id": {"$ref": "#/$defs/tierId"},
+        "capacity_bytes": {"$ref": "#/$defs/positive"},
+        "alignment_bytes": {"$ref": "#/$defs/positive"},
+        "source_ref": {"$ref": "#/$defs/id"},
+        "excluded_ranges": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "offset_bytes", "size_bytes", "source_ref"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"}, "offset_bytes": {"$ref": "#/$defs/bytes"},
+            "size_bytes": {"$ref": "#/$defs/positive"}, "source_ref": {"$ref": "#/$defs/id"}
+          }
+        }}
+      },
+      "allOf": [
+        {"if": {"properties": {"id": {"enum": ["rsp_dmem", "rsp_imem"]}}}, "then": {"properties": {"capacity_bytes": {"const": 4096}}}},
+        {"if": {"properties": {"id": {"const": "rdram"}}}, "then": {"properties": {"capacity_bytes": {"const": 8388608}}}}
+      ]
+    },
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tier", "offset_bytes", "size_bytes", "reserved_bytes", "alignment_bytes", "role", "lifetime", "source_ref"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "tier": {"$ref": "#/$defs/tierId"},
+        "offset_bytes": {"$ref": "#/$defs/bytes"}, "size_bytes": {"$ref": "#/$defs/positive"},
+        "reserved_bytes": {"$ref": "#/$defs/positive"}, "alignment_bytes": {"$ref": "#/$defs/positive"},
+        "role": {"type": "string", "minLength": 1}, "lifetime": {"$ref": "#/$defs/lifetime"},
+        "source_ref": {"$ref": "#/$defs/id"},
+        "layout_binding_ids": {"$ref": "#/$defs/ids"}
+      }
+    },
+    "output": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "region_id"],
+      "properties": {
+        "kind": {"enum": ["logits_f32", "q6_i32", "rsp_raw_i32", "rsp_guards", "factor_intermediates"]},
+        "region_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "transfer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "engine", "source_region", "destination_region", "chunk_bytes", "transfer_bytes", "slot_count", "slot_stride_bytes", "live_phases", "completion", "cache_protocol", "source_ref"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "engine": {"enum": ["PI", "SP", "SD"]},
+        "source_region": {"$ref": "#/$defs/id"}, "destination_region": {"$ref": "#/$defs/id"},
+        "chunk_bytes": {"$ref": "#/$defs/positive"}, "transfer_bytes": {"$ref": "#/$defs/positive"},
+        "slot_count": {"$ref": "#/$defs/positive"}, "slot_stride_bytes": {"$ref": "#/$defs/positive"},
+        "live_phases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "completion": {"const": "complete_before_consume_or_reuse"},
+        "cache_protocol": {"type": "string", "minLength": 1}, "source_ref": {"$ref": "#/$defs/id"},
+        "rate_ref": {"$ref": "#/$defs/id"}
+      }
+    },
+    "icacheAudit": {
+      "$comment": "Unmodified scripts/audit_icache_hotset.py output. footprint_bytes is index occupancy, not the unwrapped hot-set size. Extra report fields are preserved.",
+      "type": "object", "additionalProperties": true,
+      "required": ["schema", "elf", "missing_roots", "hot_functions", "hot_bytes", "distinct_lines", "footprint_bytes", "cache_bytes", "footprint_fraction", "lines_with_conflict", "conflicts", "call_edge_conflicts", "functions"],
+      "properties": {
+        "schema": {"const": "tensor64-icache-hotset-audit-v1"}, "elf": {"type": "string"},
+        "missing_roots": {"type": "array", "items": {"type": "string"}},
+        "hot_functions": {"$ref": "#/$defs/bytes"}, "hot_bytes": {"$ref": "#/$defs/bytes"},
+        "distinct_lines": {"$ref": "#/$defs/bytes"}, "footprint_bytes": {"$ref": "#/$defs/bytes"},
+        "cache_bytes": {"const": 16384}, "footprint_fraction": {"type": "number", "minimum": 0},
+        "lines_with_conflict": {"$ref": "#/$defs/bytes"},
+        "conflicts": {"type": "array", "items": {"$ref": "#/$defs/cacheConflict"}},
+        "call_edge_conflicts": {"type": "array", "items": {"$ref": "#/$defs/cacheConflict"}},
+        "functions": {"type": "object", "additionalProperties": {
+          "type": "object", "additionalProperties": false, "required": ["addr", "size", "why"],
+          "properties": {"addr": {"type": "string", "pattern": "^0x[0-9a-fA-F]{8,16}$"}, "size": {"$ref": "#/$defs/positive"}, "why": {"type": "string"}}
+        }}
+      }
+    },
+    "cacheConflict": {
+      "type": "object", "additionalProperties": false, "required": ["a", "b", "shared_lines", "call_edge"],
+      "properties": {"a": {"type": "string"}, "b": {"type": "string"}, "shared_lines": {"$ref": "#/$defs/positive"}, "call_edge": {"type": "boolean"}}
+    },
+    "layoutV2": {
+      "type": "object", "additionalProperties": false,
+      "dependentRequired": {"kv_cache": ["kv_regions"], "kv_regions": ["kv_cache"]},
+      "required": ["schema_version", "label", "data_status", "unclean_residuals", "coverage", "limitations", "sources", "model", "phases", "tiers", "regions", "outputs", "rsp_commands", "icache", "dcache", "transfers", "stream_windows", "pi_rate", "rdram_policy"],
+      "properties": {
+        "schema_version": {"const": "deployment-layout-v2"}, "label": {"type": "string", "minLength": 1},
+        "data_status": {"const": "UNCLEAN"}, "unclean_residuals": {"$ref": "#/$defs/notes"},
+        "coverage": {"enum": ["accounting_fixture", "source_bound"]}, "limitations": {"$ref": "#/$defs/notes"},
+        "sources": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/id"}, "additionalProperties": {"$ref": "#/$defs/source"}},
+        "resource_manifest": {"$ref": "resource_manifest.schema.json"},
+        "layout_overlay": {"$ref": "layout_overlay.schema.json"},
+        "kv_cache": {"$ref": "deployment_layout_v1.schema.json#/properties/kv_cache"},
+        "kv_regions": {"type": "array", "minItems": 1, "items": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "region_id"],
+          "properties": {"kind": {"enum": ["committed", "staged", "undo"]}, "region_id": {"$ref": "#/$defs/id"}}
+        }},
+        "model": {
+          "type": "object", "additionalProperties": false, "required": ["vocab_size", "head_rank", "context_length", "executed_layers"],
+          "properties": {"vocab_size": {"$ref": "#/$defs/positive"}, "head_rank": {"$ref": "#/$defs/positive"}, "context_length": {"$ref": "#/$defs/positive"}, "executed_layers": {"$ref": "#/$defs/positive"}}
+        },
+        "phases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^(boot|load|prefill|decode_embed|decode_layer_[0-9]+|decode_head|decode_sample|display|idle)$"}},
+        "tiers": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/tier"}},
+        "regions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/region"}},
+        "outputs": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/output"}},
+        "rsp_commands": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "live_phases", "imem_region", "dmem_regions", "input_transfer_ids", "output_transfer_ids"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"}, "live_phases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+            "imem_region": {"$ref": "#/$defs/id"}, "dmem_regions": {"$ref": "#/$defs/ids"},
+            "input_transfer_ids": {"$ref": "#/$defs/ids"}, "output_transfer_ids": {"$ref": "#/$defs/ids"}
+          }
+        }},
+        "icache": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["phase", "report", "source_ref"],
+          "properties": {"phase": {"$ref": "#/$defs/id"}, "report": {"$ref": "#/$defs/icacheAudit"}, "source_ref": {"$ref": "#/$defs/id"}}
+        }},
+        "dcache": {
+          "type": "object", "additionalProperties": false,
+          "required": ["capacity_bytes", "line_bytes", "pressure_notes", "source_ref"],
+          "properties": {"capacity_bytes": {"const": 8192}, "line_bytes": {"const": 16}, "pressure_notes": {"$ref": "#/$defs/notes"}, "source_ref": {"$ref": "#/$defs/id"}}
+        },
+        "transfers": {"type": "array", "items": {"$ref": "#/$defs/transfer"}},
+        "stream_windows": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "backing_region", "staging_region", "transfer_id", "purpose"],
+          "properties": {"id": {"$ref": "#/$defs/id"}, "backing_region": {"$ref": "#/$defs/id"}, "staging_region": {"$ref": "#/$defs/id"}, "transfer_id": {"$ref": "#/$defs/id"}, "purpose": {"enum": ["engram", "weights", "microcode"]}}
+        }},
+        "pi_rate": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "bytes_per_second", "measured_chunk_bytes", "evidence_class", "source_ref", "validity_domain"],
+          "properties": {
+            "id": {"$ref": "#/$defs/id"}, "bytes_per_second": {"type": "number", "exclusiveMinimum": 0},
+            "measured_chunk_bytes": {"$ref": "#/$defs/positive"}, "evidence_class": {"const": "PHYS"},
+            "source_ref": {"$ref": "#/$defs/id"}, "validity_domain": {"type": "string", "minLength": 1}
+          }
+        },
+        "rdram_policy": {
+          "type": "object", "additionalProperties": false, "required": ["limit_bytes", "source_ref"],
+          "properties": {"limit_bytes": {"type": "integer", "minimum": 1, "maximum": 8388608}, "source_ref": {"$ref": "#/$defs/id"}}
+        }
+      }
+    }
+  }
+}
