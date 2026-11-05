@@ -134,7 +134,7 @@ func match(c, r Features, begin, span, expected, radius int) (int, float64) {
 func discontinuities(a Audio, start, end float64) []Anomaly {
 	// Independent sample-domain evidence: both-channel silence / held output,
 	// plus exact contiguous repeated blocks. Never reads service/DMA counters.
-	var out []Anomaly
+	out := []Anomaly{}
 	p := max(0, int(start*float64(a.Rate)))
 	q := min(len(a.Samples), int(end*float64(a.Rate)))
 	runZero, runHold := 0, 0
@@ -165,26 +165,50 @@ func discontinuities(a Audio, start, end float64) []Anomaly {
 	if runHold >= holdLimit && q > p && a.Samples[q-1] != [2]float32{} {
 		out = append(out, Anomaly{"held_samples", float64(q-runHold) / float64(a.Rate), float64(runHold) / float64(a.Rate)})
 	}
-	// Locate 2-ms exact matches at 1-ms strides, then confirm >=8 ms equal.
+	out = append(out, squareCadence(a, p, q)...)
+	// Rolling 2-ms keys at every sample phase, then confirm >=8 ms equal.
 	// Natural waveform periodicity can also repeat: these are suspects, not a
 	// diagnosis. Nonzero suspects fail until independently explained.
 	n := max(8, a.Rate/125)
-	stride := max(1, a.Rate/1000)
 	keyN := max(4, a.Rate/500)
+	lookback := a.Rate / 5
+	const base = uint64(1000000007)
+	token := func(i int) uint64 {
+		s := a.Samples[i]
+		return uint64(math.Float32bits(s[0]))<<32 | uint64(math.Float32bits(s[1]))
+	}
+	h, power := uint64(0), uint64(1)
+	for j := 0; j < keyN && p+j < q; j++ {
+		h = h*base + token(p+j)
+		if j < keyN-1 {
+			power *= base
+		}
+	}
 	seen := map[uint64]int{}
-	for i := p; i+n < q; i += stride {
-		h := uint64(14695981039346656037)
-		for j := 0; j < keyN; j++ {
-			for _, v := range a.Samples[i+j] {
-				h ^= uint64(math.Float32bits(v))
-				h *= 1099511628211
+	keys := make([]uint64, lookback+1)
+	lastRepeat := -1.
+	for i := p; i+n <= q; i++ {
+		if i > p {
+			h = (h-token(i-1)*power)*base + token(i+keyN-1)
+		}
+		if i-p > lookback {
+			old := i - lookback - 1
+			key := keys[old%len(keys)]
+			if seen[key] == old {
+				delete(seen, key)
 			}
 		}
-		if prev, ok := seen[h]; ok && i-prev >= n && i-prev <= a.Rate/5 {
+		keys[i%len(keys)] = h
+		// A repeat containing varied samples has an interior transition. Index
+		// those starts only, so constant plateaus cannot overwrite its candidate.
+		if i > p && a.Samples[i] == a.Samples[i-1] {
+			continue
+		}
+		if prev, ok := seen[h]; ok && i-prev >= n && i-prev <= lookback {
 			same := true
 			diverse := map[[2]float32]bool{}
 			for j := 0; j < n; j++ {
-				if len(diverse) < 3 {
+				if len(diverse) < 8 {
 					diverse[a.Samples[i+j]] = true
 				}
 				if a.Samples[i+j] != a.Samples[prev+j] {
@@ -192,19 +216,62 @@ func discontinuities(a Audio, start, end float64) []Anomaly {
 					break
 				}
 			}
-			if same && len(diverse) >= 3 {
-				if len(out) == 0 || float64(i)/float64(a.Rate)-out[len(out)-1].Start > .02 {
+			// Short pieces of mixed square tones can match with only 2-7
+			// levels. Such low-diversity coincidences cannot establish a copied
+			// block; their isolated stretched cycles are screened separately.
+			if same && len(diverse) >= 8 {
+				if float64(i)/float64(a.Rate)-lastRepeat > .02 {
 					out = append(out, Anomaly{"exact_repeat_suspect", float64(i) / float64(a.Rate), float64(n) / float64(a.Rate)})
+					lastRepeat = float64(i) / float64(a.Rate)
 				}
 			}
 		}
 		seen[h] = i
-		if i%(a.Rate*2) < stride {
-			seen = map[uint64]int{}
-		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
 	return out
+}
+
+// A copied square-only segment can contain just two values and evade the varied
+// repeat test. Flag an isolated extended half-cycle bracketed by the same
+// alternating square levels and three matching half-cycle lengths. This is a
+// sample-domain cadence suspect, not proof of its cause. Frequency changes,
+// ordinary +/-1 sample quantization and valid long bass plateaus remain valid.
+func squareCadence(a Audio, p, q int) []Anomaly {
+	type run struct {
+		start, end int
+		value      [2]float32
+	}
+	var recent [5]run
+	count := 0
+	var out []Anomaly
+	for i := p; i < q; {
+		j := i + 1
+		for j < q && a.Samples[j] == a.Samples[i] {
+			j++
+		}
+		copy(recent[:4], recent[1:])
+		recent[4] = run{i, j, a.Samples[i]}
+		count++
+		if count >= 5 {
+			r := recent
+			length := r[1].end - r[1].start
+			long := r[3].end - r[3].start
+			if length >= a.Rate/1000 && r[0].value == r[2].value && r[2].value == r[4].value && r[1].value == r[3].value && r[0].value != r[1].value &&
+				absInt((r[2].end-r[2].start)-length) <= 1 && absInt((r[4].end-r[4].start)-length) <= 1 && long > length+max(2, length/10) {
+				out = append(out, Anomaly{"square_cadence_suspect", float64(r[3].start) / float64(a.Rate), float64(long) / float64(a.Rate)})
+			}
+		}
+		i = j
+	}
+	return out
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 func envelope(a Audio, start, end float64) ([]float64, []float64, float64) {
 	bands := []float64{0, 100, 300, 1000, 3000, 6000, 16000}
@@ -386,7 +453,7 @@ func analyzeIdle(r *Result, a Audio, required bool) {
 }
 
 func analyze(a, ref Audio, rows [][4]byte, duration, musicStart float64) Result {
-	r := Result{Evidence: "SAMPLE_ANALYSIS", Rate: a.Rate, Seconds: float64(len(a.Samples)) / float64(a.Rate), Failures: []string{}, Anomalies: []Anomaly{}, Limits: []string{"not physical acceptance; no attribution from service counters", "exact-repeat detector is digital-only; analog repeats require spectral timing / listening review", "2-ms silence, 16-ms hold and 8-ms varied repeated-block sensitivity; shorter or masked defects may escape", "repeats of low-diversity square-wave-only regions are unidentifiable", "no isolated stems: per-voice timings are proxies", "no silent bars in the fixture: analog noise floor requires a separate connected idle recording"}}
+	r := Result{Evidence: "SAMPLE_ANALYSIS", Rate: a.Rate, Seconds: float64(len(a.Samples)) / float64(a.Rate), Failures: []string{}, Anomalies: []Anomaly{}, Limits: []string{"not physical acceptance; no attribution from service counters", "exact-repeat detector is digital-only; analog repeats require spectral timing / listening review", "2-ms silence, 16-ms hold; 8-ms exact repeats require >=8 distinct stereo values and a source 8-200 ms earlier; shorter or masked defects may escape", "square cadence flags an isolated >10% extended half-cycle bracketed by three matching >=1-ms half-cycles; other low-diversity repeats can escape", "no isolated stems: per-voice timings are proxies", "no silent bars in the fixture: analog noise floor requires a separate connected idle recording"}}
 	if len(ref.Samples) < ref.Rate || len(a.Samples) < a.Rate || len(rows) < 24 {
 		r.Failures = append(r.Failures, "insufficient input")
 		return r

@@ -57,9 +57,15 @@ int main(int argc,char**argv) {
     slot->allocate(); slot->connect(); root->power(false); vulkan.load(root);
     std::vector<u8> hidden(rdram.ram.size/2,0); rdram.hidden.data=hidden.data();
     auto start=std::chrono::steady_clock::now();
-    for(unsigned vi=0;vi<60*(seconds+15)&&(!started||frames<wanted);vi++) {
+    // cpu.main() returns on scheduler events, not one 60-Hz VI frame. Finish
+    // from the recorded DAC-frame count; wall time independently bounds stalls.
+    const auto deadline=start+std::chrono::seconds(2*seconds+120);
+    for(unsigned long long returns=0;(!started||frames<wanted);returns++) {
+        if(std::chrono::steady_clock::now()>=deadline) {
+            std::fprintf(stderr,"capture wall timeout\n"); break;
+        }
         cpu.main();
-        if(vi%3600==0) std::fprintf(stderr,"frames=%llu rate=%u\n",frames,rate);
+        if(returns%7200==0) std::fprintf(stderr,"frames=%llu rate=%u\n",frames,rate);
     }
     root->unload();
     std::rewind(pcm); std::fwrite("RIFF",1,4,pcm); word(36+frames*4,4);

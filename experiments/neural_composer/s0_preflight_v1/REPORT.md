@@ -1,4 +1,76 @@
-# Composer S0/RSP0 recorded preflight — incomplete
+# Composer S0/RSP0 recorded preflight — long rerun pending
+
+## Current continuation
+
+The saved false negative and capture-loop defects are fixed. **Acceptance still
+awaits the new 600-second capture and its controls.** Host/Ares only: no GPU,
+WRX80, SC64, console, physical audio input, network fetch or purchase occurred.
+
+New private evidence root:
+`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume/`.
+The earlier evidence group below is preserved unchanged.
+
+- Reproduced the saved repeat false negative with a real-capture regression.
+  The copied 20-ms segment at 5 s has only two distinct stereo values; the
+  previous three-value prerequisite excluded it. The injection stretches a
+  291-sample square half-cycle to 349 samples at 4.992908 s (10.904 ms).
+- Added a sample-only cadence screen: an isolated half-cycle extended >10%
+  and >2 samples, bracketed by three matching half-cycles of at least 1 ms,
+  allowing ±1-sample quantization. The saved repeat now fails for that suspect.
+  This identifies some low-diversity repeats, not all possible copies.
+- Replaced stride-dependent exact-match keys with bounded rolling keys indexed
+  at every transition sample. Exact matches still require ≥8 ms and a source
+  8–200 ms earlier, now with ≥8 distinct stereo values. Short low-level-count
+  pieces of square tones can coincide naturally: a newly exposed 8-ms candidate
+  near 2.958 s has lag 490 samples (about 65.3 Hz), consistent with the score's
+  unchanged MIDI-36 / 65.4-Hz bass and piecewise square synthesis. Such
+  low-diversity matches alone do not identify a copied block. The restriction
+  and remaining blind spots are explicit in the CLI results and protocol.
+- Removed the false assumption that each `cpu.main()` return is a VI frame.
+  Completion now uses captured DAC frames; an independent `2*seconds+120`-second
+  monotonic wall limit and the existing 30-minute parent limit bound failure.
+- The fresh eight-second capture is 256,048 stereo frames at 32,006 Hz,
+  frontend exit 0, emulator wall **11.920 s**. Its hash prefix `41d4ae8a6371`
+  matches the prior short capture. Baseline exits 0; gap/repeat/hold/delete
+  20-ms controls each exit 1. Receipts and closed-file hashes are in
+  `manifest_8.json`. A reanalysis of the old capture's first 310 s also passes
+  with zero suspects; that partial recording still cannot meet duration.
+- Fresh S0/RSP0 ROM: 229,376 bytes, hash prefix `d97896e9f1b3`; frontend prefix
+  `9503b2111dc3`. Native build tests pass. ROM text/data/BSS remain
+  129,720 / 35,844 / 8,340 bytes. Its first 173,143 bytes match the previous
+  fresh build; remaining bytes differ after moving private staging paths.
+  The historical recorded ROM's exact hash remains unreproduced as below.
+- On the detected M2 Ultra / 24 CPU cores, the frontend uses `-mcpu=apple-m2`
+  and is arm64-only; the analyzer uses Go 1.27.3 / `GOARM64=v8.5`.
+  Unit tests, saved-capture regression, race check and vet pass, including
+  natural bass/mixed-square plateaus and a repeat off the old stride grid.
+
+### Execution cursor
+
+The corrected frontend is recording `ares_600.wav` in the new evidence root.
+Do not hash, overwrite or analyze that WAV until the process exits and its
+RIFF header is finalized. The job writes `capture_600.stdout` and `.stderr`
+when it exits. A valid receipt must show 19,203,600 frames, rate 32,006 and exit 0;
+its target is exactly 600 useful seconds from first music sample.
+
+After completion, from this assigned source directory run:
+
+```sh
+go run verify.go /Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume 600
+```
+
+This must produce `manifest_600.json`, baseline exit 0 and gap/repeat/hold/delete
+exits 1. Read the final metrics and every suspect; update the current report,
+README and protocol qualification, preserve the final closed-file hashes, upload
+the refreshed report/code bundle, commit only this directory, and close T-33 if
+all host/Ares acceptance conditions pass. Do not treat the prior 310-second run
+or the short controls as the final long-run result. No owner decision is needed.
+
+## Initial run — historical findings
+
+The following records the earlier incomplete run; its detector-failure status
+is superseded by the continuation above. Its 310-second duration and raw evidence
+remain valid historical results.
 
 **Acceptance is blocked.** A CPU-only Ares build, host reference, sample analyzer,
 tests, chirp generator and physical capture protocol are implemented. The long

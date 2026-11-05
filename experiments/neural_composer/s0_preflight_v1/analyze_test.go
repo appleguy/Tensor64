@@ -43,6 +43,60 @@ func TestIndependentSampleDetector(t *testing.T) {
 		})
 	}
 }
+
+// Optional real-capture regression; no raw audio enters Git. Point this at the
+// preserved first preflight directory to reproduce the previously missed case.
+func TestSavedAresRepeatRegression(t *testing.T) {
+	dir := os.Getenv("T64_PREFLIGHT_FIXTURE")
+	if dir == "" {
+		t.Skip("set T64_PREFLIGHT_FIXTURE to the preserved first preflight")
+	}
+	for _, name := range []string{"ares_8.wav", "injected_repeat_8.wav"} {
+		a, err := readWAV(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := discontinuities(a, 0, 8)
+		if (len(got) == 0) != (name == "ares_8.wav") {
+			t.Fatalf("%s: %v", name, got)
+		}
+		if name == "injected_repeat_8.wav" {
+			found := false
+			for _, v := range got {
+				if v.Kind == "square_cadence_suspect" && math.Abs(v.Start-5) < .02 {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("missing cadence suspect at injection: %v", got)
+			}
+		}
+	}
+}
+
+func TestRepeatOffStrideAndSquareCadence(t *testing.T) {
+	for _, square := range []bool{false, true} {
+		a := stableFixture()
+		if square {
+			for i := range a.Samples {
+				v := float32(.1)
+				if (i/291)%2 == 0 {
+					v = -v
+				}
+				a.Samples[i] = [2]float32{v, v}
+			}
+		}
+		if got := discontinuities(a, 0, 8); len(got) != 0 {
+			t.Fatalf("baseline square=%v: %v", square, got)
+		}
+		p, n := 4*a.Rate+13, 647
+		copy(a.Samples[p:p+n], a.Samples[p-n:p])
+		if got := discontinuities(a, 0, 8); len(got) == 0 {
+			t.Fatalf("missed repeat square=%v", square)
+		}
+	}
+}
+
 func TestGainAndRateAreNotDiscontinuities(t *testing.T) {
 	a := stableFixture()
 	a.Rate = 48000
@@ -66,6 +120,25 @@ func TestNaturalBassPlateaus(t *testing.T) {
 	}
 	if v := discontinuities(a, 0, 2); len(v) != 0 {
 		t.Fatal(v)
+	}
+}
+
+func TestNaturalMixedSquarePlateaus(t *testing.T) {
+	a := Audio{Rate: 32006, Samples: make([][2]float32, 64012)}
+	for i := range a.Samples {
+		v := float32(0)
+		for k, hz := range []float64{65.4064, 130.8128} {
+			amplitude := float32(.1 - float64(k)*.03)
+			if math.Sin(2*math.Pi*hz*float64(i)/float64(a.Rate)) > 0 {
+				v += amplitude
+			} else {
+				v -= amplitude
+			}
+		}
+		a.Samples[i] = [2]float32{v, v}
+	}
+	if got := discontinuities(a, 0, 2); len(got) > 0 {
+		t.Fatal(got)
 	}
 }
 func TestWaveRoundTrip(t *testing.T) {

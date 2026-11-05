@@ -2,10 +2,11 @@
 
 Host and **CPU-only Ares** evidence. No GPU, WRX80 or console use. See
 `REPORT.md` for the outcome and `physical_protocol.md` for the later analog run.
-The repeat negative control currently fails to reject its injected capture;
-this is an incomplete preflight, not an accepted analyzer.
-The frontend's VI-return bound also truncates the requested 600-second run at
-310.289 seconds. Fix both defects before rerunning the intended recipe below.
+The saved repeat false negative and VI-return bound are fixed. The fresh
+eight-second capture and all four negative controls pass verification. A fresh
+600-second capture is running in the separate private directory
+`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume/`.
+Acceptance remains pending its completed capture and controls; see `REPORT.md`.
 All commands below run from this directory, offline, on the detected M2 Ultra.
 Choose a new private output directory for another capture; retain prior evidence.
 
@@ -16,7 +17,7 @@ python3 -m experiments.neural_composer.cli render \
   --score PRIVATE_OUT/stage/experiments/neural_composer/n64/build/shape0_rsp0/demo.t64s \
   --wav PRIVATE_OUT/host_reference.wav --seconds 32
 GOARM64=v8.5 go build -ldflags=-s -o PRIVATE_OUT/analyze_capture .
-go test ./...
+T64_PREFLIGHT_FIXTURE=PRIOR_PRIVATE_OUT go test ./...
 go vet ./...
 go run verify.go PRIVATE_OUT 8
 go run build.go PRIVATE_OUT capture 600
@@ -32,8 +33,9 @@ sample **before** frontend resampling. The frontend disables GPU acceleration
 and calls the CPU runner directly, without a window or audio device. Existing
 global emulator sessions/settings are untouched. Captures begin at the first
 nonzero audio sample; the requested integer-DAC-rate duration is the target,
-and early truncation exits nonzero. The current long-run bound is defective as
-described above and in the report.
+and early truncation exits nonzero. The corrected loop stops at that DAC-frame
+target and has an independent wall limit of `2*seconds+120` seconds. The build
+wrapper also bounds the child process at 30 minutes.
 The original ROM is not patched to add SRAM or an alignment marker.
 
 The installed Ares build metadata and its local modifications are dependencies,
@@ -52,8 +54,12 @@ full results and a SHA-256 manifest privately. The script does not read the
 ROM's service counters or the frontend's FIFO diagnostic to clear underruns.
 
 Limits: digital repeat detection needs ≥8 ms of varied exact PCM, with at least
-three distinct stereo sample pairs, and looks back at most 200 ms. A square-only
-repeat can be indistinguishable from valid synthesis. Natural bass plateaus are
+eight distinct stereo sample pairs, and looks back 8–200 ms. Rolling keys index
+transitions at every sample phase. A separate square-cadence screen flags an
+isolated half-cycle extended >10% (and >2 samples), bracketed by three matching
+half-cycles of at least 1 ms (±1-sample tolerance). It catches the saved repeat's
+291→349-sample plateau; other square-only repeats can remain indistinguishable
+from valid synthesis. Natural bass plateaus are
 allowed up to 16 ms; both-channel silence starts at 2 ms. Analog conversion
 prevents exact repeat matching. Spectral timing and listening remain necessary.
 The host synthesizer intentionally differs in panning, attack, oscillator phase

@@ -2,10 +2,10 @@
 
 This is a **future physical run**, not a console reservation or an acceptance
 claim. This preflight has no GPU, WRX80, SC64, console, or physical-input actions.
-**Not yet dry-run qualified:** the current repeat detector misses the real
-20-ms repeat control. Fix and rerun that control before using this protocol for
-an acceptance session; see `REPORT.md`. The chain and pass rules below are the
-prepared procedure, not a claim that this implementation has passed it.
+**Long dry run pending:** the saved repeat false negative is fixed, and the
+fresh eight-second Ares capture plus gap/repeat/hold/delete controls pass.
+The new 600-second capture and controls must finish before this protocol is
+dry-run qualified; see `REPORT.md`.
 The existing `../AUDIO_ACCEPTANCE_PROCEDURE.md`, Lane H release, shared
 `sc64_session` policy, ROM readback, private raw evidence, and immediate park
 remain applicable. No purchase, firmware change, voltage change or power cycle
@@ -107,7 +107,7 @@ It fits slow clock drift rather than requiring equal sample rates or waveforms.
 | Check | Rule |
 | --- | --- |
 | Useful duration | At least 600 music seconds after the reviewed onset |
-| Independent discontinuity screen | No unexplained ≥2-ms both-channel silence, ≥16-ms held output or ≥8-ms varied exact repeat within 200 ms; counters cannot clear a suspect |
+| Independent discontinuity screen | No unexplained ≥2-ms both-channel silence, ≥16-ms held output, ≥8-ms exact repeat with ≥8 distinct stereo values and source 8–200 ms earlier, or isolated square half-cycle stretched >10% and >2 samples between three matching ≥1-ms half-cycles (±1 sample); counters cannot clear a suspect |
 | Note sequence / event clock | Median one-second host spectral cosine ≥0.35; every one-second value ≥0.10; absolute fitted drift ≤1,000 ppm and anchor residual p95 ≤60 ms |
 | Voice onsets | Review all four score-conditioned summaries and worst events against the 8-/600-second Ares baseline; these are mixture proxies, **not isolated-stem measurements** |
 | Wraps | Review every 32-second transition, including the first/last; no new gap, repeat, missing event or unbounded timing step |
@@ -120,7 +120,9 @@ It fits slow clock drift rather than requiring equal sample rates or waveforms.
 requires the routing, spectral, onset, wrap and listening reviews above. Exact
 sample repetition does not survive analog conversion; analog repeated audio can
 also hide under a repeated motif. The detector cannot establish zero undetectable
-underruns. Short defects, low-diversity bass-only repeats, masked defects and
+underruns. The square-cadence screen catches some low-diversity repeats, including
+the saved 20-ms control; it cannot identify all of them. Short defects, other
+low-diversity repeats, masked defects and
 non-isolated voices are explicit limits, not evidence cleared by service counters.
 List every suspect with time, duration, raw excerpt path, diagnosis and reviewer.
 If capture-chain loss and player loss cannot be distinguished in this one session,
