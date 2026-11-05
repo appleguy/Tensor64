@@ -30,3 +30,7 @@
 - plan-30d rev 5 (aed97802): new section with the target, G1 split, reasoning rule, G3 tokenizer, tokenizer scope, curriculum and teacher set, and two owner items flagged.
 - decision-card rev 4 (e341f935): target line, G1/G3 rows and a tokenizer-scope section.
 - SCO-885: deadline, context need (ctx128 vs G1a 128 committed tokens), tokenizer costing, G1(b) promotion check. SCO-869: answer shape, persona from the start, 5M/20-shard checkpoint, topic shares, OOV filter. SCO-873: topic tags and English-only exclusion counts.
+
+## 2026-11-05T11:10Z SCO-704 closed (run 72380427, blockers resolved)
+- SCO-705, 706 (7e5e7abda) and 707 are done, and the continue-thread live check passed (owner comment 020818d5). Done receipt written.
+- SCO-710's M2-login blocker looks stale (the M2 has been up since 20:00Z on Nov 4). Re-check it on the next SCO-710 wake.
