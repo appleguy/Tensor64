@@ -60,7 +60,17 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - Review queue: T-56 is done but reports G3 BLOCKED/UNCLEAN (receipt 38dde0ba). T-57 is blocked: bindings committed (8e9fcf85), freeze reconciliation waits on the T-34 held-out panel/lock and the SCO-873 row-4 leakage and exposure dispositions. SCO-869 is done. T-58 ops keep failing target_busy while this pane works; retry ee3937cf dispatches when the pane is idle.
    - SCO-1031 (unstick Vision tracks) is done. Op 9521d3ab closed it from a read-only run (Read and Write only, no commits key), so the gate saw no repo edits. Proof 36dd9b8c; T-60 calibration filed. Board holds two writes: cancel T-30, and clear T-8 and close it as NO-GO. Use the same read-only close for T-52 and T-58 when their ops arrive. T-46 op 1d051765 was refused 1/3 because a Bash call from the previous turn landed inside its window; the T-46 comment asks Board to settle it from `receipt-1d0517652d64.json.refused-1` or redispatch it. After a finish, end the turn with no shell calls.
    - T-52: blocked; Board settles it from the `receipt-458dc3fbc360.json.refused-1` content (SCO-1003 3e0c02a9).
-   - Owed on the next run env: SCO-1031's Qwen note (the WRX80 pool has 4 slots with 3 busy, so raise one Qwen lane to 2 concurrent runs if its next slices write disjoint paths), the SCO-889 decision post on SCO-864, and the C1 slice above.
+   - Owed on the next run env: SCO-1031's Qwen note (the WRX80 pool has 4 slots with 3 busy, so raise one Qwen lane to 2 concurrent runs if its next slices write disjoint paths), the SCO-889 decision post on SCO-864, and the C1 slice above (draft `AI_Agent_Runtime/tmp/sco864/c1/slice-body.md`; P2 verified: packet 1694b43e, dispositions v12 fe4ab94b, cursor bcbf9272). Also post the T-58 gate note (`tmp/sco864/t58/c-gate.md`).
+   - Repo reconciliation is mine. The owner asked who owns it, and the answer is the Lead, through SCO-677 (owner answer on SCO-673, 11-04: hands-on work goes to the local DeepSeek and GLM lanes). It has stalled:
+     - SCO-763 is on Qwen Worker and stopped by recovery (legacy_execution_requires_reconciliation).
+     - SCO-764 is on CEO, which now runs Sol, and is blocked behind SCO-763.
+     - T-62 (Codex Sol High, live) covers the same canonical Tensor64 and `workspaces/tensor64` dirt.
+
+     Plan:
+     1. Leave T-62 running on those two checkouts.
+     2. Narrow SCO-763 and SCO-764 to the rows T-62 leaves out: tensor64-runtime, tensor64-training, the recovery leftovers and the sco-272 branch. Move them to local lanes and clear SCO-763's recovery stop.
+     3. Add WRX80 checkouts and GitHub remote branches to SCO-677 (`ls-remote` timed out from here).
+     4. Post the plan on SCO-677.
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
 3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
