@@ -21,6 +21,19 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - T-10 (Vision T9) decomposed: T-34 G1(b) panel + scripts (high) → T-35 demo ROM shell; T-36 video + explainer. SCO-292 runs the package physically. Use T-34 scorer for G1(b).
 - T-11 (Vision T10) decomposed: T-37 SC64 counter design → T-38 Verilator equivalence + yosys xo2 estimate + verdict (low, no flashing). Closes on the T-38 review.
 - `next-writes` queue is empty.
+- **Plan of record: SCO-864 document `plan-nov30` (plan-30d rev 6),** from the owner planning session on 11-05 (concept map `Vision/chatgpt-paperclip/HIERARCHY.md` Program 1). Owner answers:
+  - Date: soft, drive for Nov 30. Runpod $100 is confirmed. GPU0 is for training only.
+  - Vocab: 16K stays, and 8K is the memory fallback only (research brief `AI_Agent_Runtime/tmp/sco864/plan-nov30/tiny-models-research.md`).
+  - Booth input: controller menu plus host USB keyboard relay. Output is text only.
+  - Authors: a matrix of open-weight models and Codex at several thinking levels. Local Qwen and DeepSeek take jobs.
+  - Burst: Tensor64 gets its own lanes (S1/S3 pinned; a third lane was asked of Board on SCO-585).
+  - Console: use it fully, one device at a time, breakage accepted. Admission still applies.
+  - Persona taste: the owner picks through multi-select selectors (T-42).
+- New burst slices: T-39 author matrix, T-40 retro fact bank, T-41 head-rank, T-42 persona taste, T-43 t64pod Runpod launcher, T-44 source-of-truth repair.
+- SCO-869 is unblocked: the research findings are added, it runs on S9, and the freeze target is Nov 9.
+- SCO-873 gained the defect: its three validation sets are byte-identical.
+- SCO-872 moved from the errored Argon seat to S3.
+- T-35 now has the booth input, T-26 is retargeted to 20–50M tokens, and T-23 is lowered to medium.
 
 ## Live resource ownership
 - None held by the lead. SC64 only with exclusive admission. GPU only via the 4090 lease (Training first).
@@ -30,6 +43,12 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 - Codex burst: Tensor64 issues are fed after the soft start (about 14:06Z). Board paces it.
 
 ## Next safe actions
+0. Drive `plan-nov30` milestones:
+   - Nov 9: G2-B prereg frozen against the fresh EVAL split, sampler picked, first author-matrix table, persona round 1 answered.
+   - Nov 16: long pretrain done, corpus ≥20M tokens.
+   - Nov 20: go/no-go.
+   - When SCO-869 lands, file a cross-family review of the PREREG on S1 before the long run.
+   - When T-43 lands, have Training launch the Runpod arms.
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
 3b. When SCO-889 (C8) lands: review PROPOSAL.md (instruction dedupe, Tensor64 restore map, agent merges) and decide what to apply to Tensor64 agents.

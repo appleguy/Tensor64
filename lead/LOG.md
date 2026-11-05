@@ -68,3 +68,14 @@ Local SC64 RTL (main f4eeadb) plus the official Verilator branch, with yosys xo2
 
 ## 2026-11-05T15:20Z Incident: self-wake echoes on T-2…T-11
 Each decomposition comment posted with plain `pc issue comment` counted as a board-user comment and re-woke its issue: 10 wasted Lead runs, each re-blocked with "no new direction". Root fix for the Lead: post comments through `pcrc` with the op run env (agent credentials, SCO-653). Recorded in Lead memory.
+
+## {{dt}} Owner planning session: path to Nov 30
+- Studied the Vision concept map (HIERARCHY.md Program 1) and the Tensor64 mission hierarchy, then asked the owner 8 questions in two selector rounds.
+- A research agent wrote the tiny-model brief: keep 16K, train on 10–15× more tokens, use EOS chat data and late QAT, and use teacher-written data instead of logit KD.
+- Published SCO-864 document `plan-nov30` (plan-30d rev 6).
+- Filed T-39 to T-44 (codex-burst).
+- Unblocked SCO-869 and added the research findings.
+- Annotated SCO-873 with the byte-identical validation sets.
+- Moved SCO-872 to S3, updated T-35 and T-26, and lowered T-23.
+- Told Board on SCO-585: third Tensor64 lane, and the pacer-held observation.
+- Memory: burst-scales-tensor64.
