@@ -50,3 +50,6 @@ Slices: new T-19 (Tick accuracy card: SIM-vs-PHYS error and min resolvable delta
 
 ## 2026-11-05T14:59Z T-6 (Vision T5) decomposed (run 130e3489)
 Target ScaledGemv_Batch (rsp_scaled_i4.S, 120.662 MMAC/s physical; hand reorders tied at 827 Pipe cycles/tile, about 11% dual). Owner addition (dual issue): search uses rsp_pipe pairing corrected by the SCO-211 physical captures; contradicted classes are non-pairing. Slices: new T-22 (rsp_equiv verifier, sol-xhigh, order 92, mutation gate 100%) → T-23 (dual-issue search, luna, order 93, ≥5% on Ares or a bound proof) → T-24 (Runtime SC64 A/B/A spot check, the card proof). T-20 told to consume T-23's winner (comment 59b87958). T-6 comment 65cadea3.
+
+## 2026-11-05T15:02Z T-7 (Vision T6) decomposed (run e7daec57)
+Reuses convention_curriculum_v1 (contract_v1, deficit matrix, ledger, contract_check). New T-25 (factory v1: Go orchestrator, Luna/Sonnet cross-family author+critic, tokenizer-of-record retarget, 320-draft pilot; luna, order 94) → T-26 (source supply, 10K/50K graded positions, shards to SCO-873/G2-B; luna, order 95) → T-27 (Training, G2-B factory arm vs matched control on a leased 4090; the card proof, blocked also by SCO-869). SCO-869 note 5384260d; T-7 comment c5b227fa.
