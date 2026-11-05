@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `aadd0984`. This is provisional
+Trainer and fixture implementation: Tensor64 `202f2218`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -33,6 +33,13 @@ pinned decay manifest. Another pause during decay produced identical final
 weights and replay state to an uninterrupted decay continuation. This exercises
 boundary mechanics and phase changes on synthetic data; it does not verify the
 production 5M/19,465 schedule.
+
+At a second reduced boundary, the unique milestone and branch hold coincided
+at step 1. The trainer saved the unique, branch and latest checkpoints with
+both boundary flags set and QAT still off. It refused an unacknowledged resume
+and rejected a modified checkpoint missing the branch-hold flag before another
+optimizer update. The focused trainer test passed after this resume guard was
+added; the 41-test suite passed with the coincident-checkpoint fix.
 
 An independent accounting test in `55ee4df6` consumed 5,000,250 distinct
 synthetic chat label identities and 5,025,250 total chat labels with repeated
