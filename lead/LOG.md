@@ -56,3 +56,6 @@ Reuses convention_curriculum_v1 (contract_v1, deficit matrix, ledger, contract_c
 
 ## 2026-11-05T15:05Z T-8 (Vision T7) decomposed (run 22ac592a)
 Native mechanisms: libdragon dlopen DSOs + rspq overlays (no custom loader). New T-28 (resident-byte census + overlay plan, go/no-go at 256 KiB or decode-loop switch; terra, order 96) → T-29 (Ares overlay ROM with coherence/ISR/relocation/rollback tests, identical tokens; terra, order 97, only on go) → T-30 (Runtime SC64 A/B/A + fault boot; pass or reject closes T-8).
+
+## 2026-11-05T15:08Z T-9 (Vision T8) decomposed (run bd07fb2c)
+Three low-priority luna codex-burst slices, in real slack, host/Ares only: T-31 Life v17 vs v16 (v16 SHA byte-identical guard, videos, owner-choice manifest), T-32 Dream cadence matched controls (curve plus recommended cadence), T-33 Composer S0 Ares audio preflight plus physical capture protocol. T-9 closes after all three land and the Lead reviews them.
