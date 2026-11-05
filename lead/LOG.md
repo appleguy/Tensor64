@@ -134,3 +134,11 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Filed SCO-1003 (critical, Platform Lead) with a fix direction: settle shell writes against git from the baseline.
   - The receipt is held, not re-sent, because an identical refusal would burn attempts. Monitor bgwy90nl7 watches SCO-1003; resubmit at the same path once the fix is live.
   - The run touched no canonical repo (`workspaces/tensor64` is outside the gate's repo set), so the receipt needs no `commits`.
+
+## {{dt}} T-46 W1 round 8 sends (worked in the T-48 gate wait)
+- Step 0 ok: the M2 console user is scott, there is no backoff, and both cursors' `author_session` match the threads (6da5c3a7 and b0eb515f).
+- Sent in continue mode with `chatgpt-beta-run send --url`. Stems are `sco-519/520-t64w13-a7819d2b`.
+  - P1: dispositions for CD v3, LA v2 and CAM v1, plus the CAM01-06 repair (attempt 1). There is no new unit; the P1 loop ends after CAM01-06.
+  - P2: dispositions for EC v2 and MC v1, the EC01-02/04/06/08 final repairs (attempt 2 of 2), the MC01-06 repair (attempt 1), and the next unit (6 of 20 left; families with general facts preferred).
+  - The persona note is revised: each row gets one warm Ultra beat that asserts no new fact. This replaces the "bare answer" line.
+- Monitor br6gp8zrw watches the `.chatgpt.md` STATUS lines.

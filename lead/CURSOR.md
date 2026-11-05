@@ -38,7 +38,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
   - Sends go by direct `chatgpt-beta-run send --url <project thread>` in continue mode. The Web Author cannot continue project threads (SCO-983, Claude Worker).
   - R1 runs on fresh Sonnet subagents; the SCO-524 worker is blocked.
   - P1 budget is closed (14 of 14 units); only CAM01-06 repair 1 is left. P2: 14 of 20 units, with the EC01-02/04/06/08 final repairs and MC01-06 repair 1 due. 3 dropped, all P2.
-  - Round 8 is T-46 (todo, Lead). It revises the persona note: the round-7 "bare answer is fine" line caused voiceless persona rows.
+  - Round 8 is T-46. Both turns were sent (stems `t64w13-a7819d2b`) with the persona note revised to one warm beat per row; next is R1 on the returned handoffs (CAM v2, EC v3 final, MC v2, new P2 unit v1).
   - pcrc gap: the op's run-env.sh was missing once T-45 auto-blocked at turn end. T-46 was filed with plain `pc` (attributed to the board user).
 
 ## Live resource ownership
