@@ -4,9 +4,24 @@ from dataclasses import asdict
 from experiments.g2b_sft_design.boundaries import Boundaries
 from experiments.g2b_sft_design.replay_ledger import ReplayLedger
 from experiments.g2b_sft_design.templates import ASSISTANT, BOS, EOS, EOT, IGNORE, USER
+from experiments.t64_quality.lr_schedule import lr_at
 
 
 class BoundariesTest(unittest.TestCase):
+    def test_nominal_wsd_and_qat_boundary(self):
+        total, branch, warmup = 22_900, 19_465, 100
+        peak, floor = 0.002, 0.0002
+        rate = lambda step: lr_at(step, total, warmup, peak, floor, "wsd", 0.15)
+        boundaries = Boundaries()
+        self.assertEqual(branch, int(total * 0.85))
+        self.assertEqual(rate(branch - 1), peak)
+        self.assertEqual(rate(branch), peak)
+        self.assertLess(rate(branch + 1), peak)
+        self.assertAlmostEqual(rate(total - 1), floor + (peak - floor) / 3435)
+        self.assertAlmostEqual(rate(total), floor)  # endpoint is not an optimizer update
+        self.assertFalse(boundaries.qat_enabled(branch - 1))
+        self.assertTrue(boundaries.qat_enabled(branch))
+
     def test_unique_labels_first_boundary_and_resume(self):
         boundaries = Boundaries(branch_step=5, unique_target=10)
         self.assertEqual(boundaries.decisions(1, 9), ())

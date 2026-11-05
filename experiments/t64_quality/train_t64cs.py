@@ -1428,6 +1428,8 @@ def main() -> None:
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
         if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
             raise ValueError("checkpoint LR schedule differs from requested run")
+        if fixture and ck.get("qat_scale") != args.qat_scale:
+            raise ValueError("fixture checkpoint QAT scale differs from requested run")
         if args.kd_cache is not None:
             saved_kd_contract = ck.get("kd_lambda_contract")
             expected_kd_contract = kd_lambda_contract(args)

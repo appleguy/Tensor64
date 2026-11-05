@@ -88,6 +88,10 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options], env=env,
                              capture_output=True, text=True, timeout=90)
     assert refused.returncode != 0 and "fixture branch is held" in refused.stderr
+    refused = subprocess.run([*base, "--save-dir", str(coincident), *coincident_options,
+                              "--qat-scale", "fp32", "--g2b-cpu-fixture-resume-branch"], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "checkpoint QAT scale differs" in refused.stderr
     # An older or damaged checkpoint missing the hold flag must fail before
     # another optimizer update, even when branch resume was requested.
     checkpoint["g2b_cpu_fixture_boundaries"]["branch_saved"] = False
