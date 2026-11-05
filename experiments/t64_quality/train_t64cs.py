@@ -743,6 +743,12 @@ def host_mem_gib() -> Dict[str, float]:
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--g2b-cpu-fixture-train", type=Path, default=None,
+                    help="Experimental small CPU-only G2-B fixture manifest; not a production launch path")
+    ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-dev", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-dev-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-tokenizer-sha", default=None)
     ap.add_argument("--v2-corpus-root", type=Path, default=None,
                     help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
     ap.add_argument("--training-order-file", type=Path, default=None,
@@ -1014,10 +1020,28 @@ def main() -> None:
         save.mkdir(parents=True, exist_ok=True)
     tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
     tokenizer_file = tokenizer_path / "tokenizer.json" if tokenizer_path.is_dir() else tokenizer_path
+    fixture_options = (args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha,
+                       args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha,
+                       args.g2b_cpu_fixture_tokenizer_sha)
+    fixture = any(value is not None for value in fixture_options)
+    if fixture:
+        if not all(fixture_options):
+            ap.error("all G2-B CPU fixture manifest and SHA options are required together")
+        if (device.type != "cpu" or is_distributed or args.steps > 100 or args.steps < 1
+                or not args.no_persona_eval or args.mix != "general=1"
+                or args.v2_corpus_root is not None or args.window_replay is not None
+                or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
+                or args.accum_ramp is not None):
+            ap.error("G2-B fixture is CPU-only, single-process, at most 100 steps, and requires --no-persona-eval --mix general=1 without legacy replay or KD")
+        if hashlib.sha256(tokenizer_file.read_bytes()).hexdigest() != args.g2b_cpu_fixture_tokenizer_sha:
+            raise ValueError("G2-B fixture tokenizer SHA mismatch")
     if tokenizer_file.exists():
         from tokenizers import Tokenizer
-        if Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None:
+        is_g2b_tokenizer = Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None
+        if is_g2b_tokenizer and not fixture:
             raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
+        if fixture and not is_g2b_tokenizer:
+            raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     runtime_vocab_size = len(tokenizer)
     runtime_max_seq_len = max(512, args.seq_len)
@@ -1243,7 +1267,16 @@ def main() -> None:
     adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
-    if args.window_replay is not None:
+    if fixture:
+        from experiments.g2b_sft_design.source_manifest import read_manifest
+        from experiments.g2b_sft_design.verified_replay import VerifiedReplay
+        train_manifest = read_manifest(args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha, "TRAIN")
+        dev_manifest = read_manifest(args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha, "DEV")
+        if not train_manifest["synthetic"] or not dev_manifest["synthetic"]:
+            raise ValueError("G2-B CPU fixture requires explicitly synthetic TRAIN and DEV manifests")
+        sampler = VerifiedReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
+                                 seed=args.seed, left_len=left_ctx_len)
+    elif args.window_replay is not None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
         sampler = ReplaySampler(args.window_replay, args.batch_size)
@@ -1620,6 +1653,8 @@ def main() -> None:
                 x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
             else:
                 x, y, left = sampler.batch(args.batch_size, device)
+            if fixture:
+                sampler.ledger.require_eos_floor("stable")
             if byte_order_mode and not torch.any(y != -100):
                 continue
             active_microbatches += 1
@@ -1683,6 +1718,8 @@ def main() -> None:
                             loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
+                if fixture and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
+                    raise FloatingPointError("non-finite G2-B fixture loss before backward")
                 loss.backward()
         if prefetched is not None:
             prefetched.close()
@@ -1697,6 +1734,8 @@ def main() -> None:
                     if parameter.grad is not None:
                         parameter.grad.mul_(factor)
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        if fixture and not torch.isfinite(gnorm.detach()).item():
+            raise FloatingPointError("non-finite G2-B fixture gradient before optimizer step")
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
         opt.step()
@@ -1772,6 +1811,16 @@ def main() -> None:
                     rec["pruned"] = removed
         if is_main and rec is not None:
             rec.update(kd_evidence)
+            if fixture:
+                counts = sampler.ledger.counts["stable"]
+                rec["g2b_cpu_fixture"] = {
+                    "general_targets": counts["general"], "chat_targets": counts["chat"],
+                    "masked_targets": counts["masked"], "chat_eos": counts["eos"],
+                    "unique_chat_targets": sampler.ledger.unique_chat_labels,
+                    "chat_exposures": sampler.ledger.chat_exposures,
+                    "reduced_chat_draws": sampler.reduced_chat_draws,
+                    "complete_chat_eos_blocks": sampler.ledger.blocks["stable"]["completed"],
+                }
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")

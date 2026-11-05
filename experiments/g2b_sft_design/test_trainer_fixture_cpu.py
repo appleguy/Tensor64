@@ -1,0 +1,61 @@
+"""Exercise the actual trainer on a bounded G2-B fixture, not a production run."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+import torch
+
+from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs
+
+
+def test_trainer_cpu_fixture_resume(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
+    train, dev = inputs(tmp_path, "TRAIN", large_chat=True), inputs(tmp_path, "DEV")
+    arch = {"d_model": 16, "n_heads": 2, "n_kv_heads": 1, "head_dim": 8,
+            "n_physical_layers": 1, "loops": 1, "shared_ffn_hidden": 16,
+            "num_experts": 2, "expert_ffn_hidden": 8, "top_k": 1,
+            "use_moe": False, "use_engram": False}
+    arch_path = tmp_path / "arch.json"
+    arch_path.write_text(json.dumps(arch))
+    pause = tmp_path / "PAUSE"
+    pause.write_text("pause at first optimizer boundary")
+    base = [sys.executable, "-m", "experiments.t64_quality.train_t64cs", "--data-dir", str(tmp_path),
+            "--tokenizer", str(TOKENIZER), "--g2b-cpu-fixture-train", str(tmp_path / "TRAIN.json"),
+            "--g2b-cpu-fixture-train-sha", train["manifest_sha256"],
+            "--g2b-cpu-fixture-dev", str(tmp_path / "DEV.json"),
+            "--g2b-cpu-fixture-dev-sha", dev["manifest_sha256"],
+            "--g2b-cpu-fixture-tokenizer-sha", TOKENIZER_SHA,
+            "--device", "cpu", "--no-persona-eval", "--mix", "general=1", "--steps", "4",
+            "--batch-size", "4", "--seq-len", "64", "--grad-accum", "1", "--warmup", "1",
+            "--arch-file", str(arch_path), "--log-every", "1", "--val-every", "4", "--val-seqs", "2",
+            "--ckpt-every", "1", "--qat-start-frac", "1", "--finite-guard", "abort"]
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+
+    def run(directory, extra=()):
+        result = subprocess.run([*base, "--save-dir", str(directory), *extra], env=env,
+                                capture_output=True, text=True, timeout=90)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    full, resumed = tmp_path / "full", tmp_path / "resumed"
+    run(full)
+    run(resumed, ("--pause-file", str(pause)))
+    assert json.loads((resumed / "PAUSED").read_text())["step"] == 1
+    pause.unlink()
+    run(resumed, ("--pause-file", str(pause)))
+    a = torch.load(full / "latest.pt", map_location="cpu", weights_only=False)
+    b = torch.load(resumed / "latest.pt", map_location="cpu", weights_only=False)
+    assert a["step"] == b["step"] == 4
+    assert a["sampler_state"] == b["sampler_state"]
+    assert all(torch.equal(a["model_state_dict"][k], b["model_state_dict"][k]) for k in a["model_state_dict"])
+    assert a["nonfinite_total"] == b["nonfinite_total"] == 0
+    full_records = [json.loads(line) for line in (full / "progress.jsonl").read_text().splitlines()]
+    resumed_records = [json.loads(line) for line in (resumed / "progress.jsonl").read_text().splitlines()]
+    assert [r["loss"] for r in full_records] == [r["loss"] for r in resumed_records]
+    assert "val_nll_chat" in full_records[-1] and "val_nll_general" in full_records[-1]
+    assert all(torch.isfinite(torch.tensor([r["loss"], r["grad_norm"]])).all() for r in full_records)
+    print(f"trainer fixture {train['manifest_sha256'][:8]}: losses {[r['loss'] for r in full_records]}, "
+          f"grad norms {[r['grad_norm'] for r in full_records]}, three resumed updates bit-identical")
