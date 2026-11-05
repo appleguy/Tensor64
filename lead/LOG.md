@@ -191,3 +191,11 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - P2 now has 123 active accepted, 9 in repair and 4 dropped.
   - Step 0 passed. Sent the round-11 P2 turn (stem t64w16-96226391): the dispositions, 9 repairs verbatim, three persona-note additions (no detachable tags, no words in the kid's mouth, varied cheerful beats), and the next unit (18 of 20), with the original HTML hash and credit line staged for C1.
   - Gate: Platform Lead is deploying 3f92199b6 (whole-repo queries, transcript-scoped commits, fingerprinted dirt) and a005c84d9 (stale checkpoints dispatch fresh). T-58 is now run d198d60e and its op has not arrived yet.
+- {{dt}} W1 round-11 R1 and the round-12 send.
+  - The round-11 P2 reply (stem t64w16) was COMPLETE. All five hashes matched. The new unit is vision-process-01 (NEI "How the Eyes Work"), 18 of 20.
+  - Fresh-Sonnet R1 results:
+    - EQ v3 final: 2/0/0 (35a8b047). Earthquakes is closed at 8/8.
+    - FO v2: 3/4/0 (9760bea2). The neutrals are accepted. The persona rows copied the last round's illustrative beat phrases (fact-free tail clauses), so the final attempt carries vetted model answers.
+    - VP v1: 5/3/0 (88f1c212). Rows 02 and 04 lack a beat (and 04 has an implied iris-alone cleft); 08's beat sits in a nested clause. Rights are PROVISIONAL: site-wide authorship statement, last-updated date only, credit region not staged.
+  - Lead ruling: VP01-06 "retina has photoreceptors" is a faithful paraphrase. P2 now has 133 active accepted, 7 in repair and 4 dropped.
+  - Step 0 passed. Sent round 12 (stem t64w17-930b6f4b): dispositions, 7 repairs verbatim, five persona-note additions, a request to stage the NEI credit region, and the next unit (19 of 20) with a page-level credit preference.
