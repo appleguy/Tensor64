@@ -223,3 +223,7 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Fresh-Sonnet R1: DG v3 final is 1/0/0 (dc14fee3), so digestion is closed at 8/8. HR v2 is 4/1/0 (84ecac0d), with HR01-08 to the final attempt because of reversed step order and a near-copy of HR01-07.
   - P2 is now 154 active accepted, 1 in repair and 5 dropped; 19 of 20 families are closed.
   - Step 0 passed. Sent round 15 (stem t64w20-92fc26db), HR01-08 final only. The first send refused because I had pre-created the marker file; nothing was sent until the retry.
+- {{dt}} SCO-1031 redispatch applied; W1 round 15 closed P2.
+  - SCO-1031 (op 10aea468): s1031/apply.sh ran within the 20-write cap. The three card answers went in as comments (cards are human-only), the moves to todo and done were made, T-60 calibration was filed and T-20 is blocked on it, and T-30's dead blocker was cleared. Proof comment 36dd9b8c. The T-30 cancel and T-8 close (NO-GO) are handed to Board.
+  - Gate dry run (702e5380c4d1) refused because other agents' new dirty paths in Paperclip master (5 tests) and Tensor64 (4 g2b/t64_quality files) count as this run's mutations once Bash runs. notMine exempts only legacy baselines.
+  - W1 round 15 (t64w20) was COMPLETE and all five hashes matched (dispositions v11 6b5aff22, cursor 8e1863c3). Fresh-Sonnet R1 on HR v3 final accepted HR01-08 (eb343128). P2 is editorially complete: 155 accepted, 5 dropped, 20 of 20 families closed.
