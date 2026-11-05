@@ -1,0 +1,57 @@
+{
+  "schema": "tensor64-g2b-evaluation-inventory-v1",
+  "status": "UNCLEAN candidate; not Lead-frozen; leakage review pending",
+  "panel_shares": {
+    "retro_hardware": 7,
+    "science_nature": 5,
+    "english_narrative": 4,
+    "grounded_conversation": 3,
+    "persona": 1
+  },
+  "sets": {
+    "gate_panel.jsonl": {
+      "items": 20,
+      "path": "gate_panel.jsonl"
+    },
+    "reserve_retry_panel.jsonl": {
+      "items": 20,
+      "path": "reserve_retry_panel.jsonl"
+    },
+    "sampler_selection_panel.jsonl": {
+      "items": 20,
+      "path": "sampler_selection_panel.jsonl"
+    },
+    "diagnostic_panel.jsonl": {
+      "items": 20,
+      "path": "diagnostic_panel.jsonl"
+    },
+    "should_terminate_eos.jsonl": {
+      "items": 15,
+      "path": "should_terminate_eos.jsonl"
+    }
+  },
+  "gate_seen_unseen_candidate_counts": {
+    "seen": 10,
+    "unseen": 10
+  },
+  "gate_seen_unseen_binding": "candidate strata only; confirm each fact against admitted training manifests before freeze; do not claim coverage from generic knowledge or prompt novelty",
+  "historical_rubric_v1": {
+    "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco339/UNCLEAN_prompt_rubric_v1.json",
+    "sha256": "807795bdbbc6542f246095fd231d55bb1cbde98a045b1029e4bbee6879ae9412",
+    "status": "preserved unchanged as longitudinal; its topic distribution differs from the required 7/5/4/3/1 panel"
+  },
+  "T34_cross_panel_status": "G1(b) heldout_panel.jsonl and panel.lock.json were absent at authoring time; exact overlap with the future panel remains a pre-freeze check. The current public booth_menu.json was reviewed for exact question overlap.",
+  "T42_persona_status": "Round 1 selector is open without owner answers. Persona evaluation uses only the stated Ultra-is-the-N64, no-senses/no-memory, truth-first and child-safe constraints; style preference remains pending.",
+  "SCO873_leakage_status": "Hand off all five JSONL prompt/reference sets for row-4 13-gram/MinHash check; no result claimed.",
+  "no_training_or_scoring_run": true,
+  "local_structural_check": {
+    "panel_counts_and_gate_reserve_sampler_shares": "pass",
+    "cross_set_normalized_prompt_duplicates": 0,
+    "historical_sco339_exact_prompt_overlap": 0,
+    "current_t34_booth_menu_exact_prompt_overlap": 0,
+    "t34_heldout_panel_file_present": false,
+    "t34_heldout_panel_overlap_check": "pending its panel and lock; exact disjointness must be confirmed before freeze",
+    "panel_reference_answers": "present in all five sets",
+    "sampling_seed_maps": "five distinct 32-bit values per sampled prompt for model seeds 1996 and 1997"
+  }
+}
