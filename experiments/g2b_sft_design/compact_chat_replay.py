@@ -1,0 +1,126 @@
+"""Bounded phase-aware chat draws from a pinned provisional token store.
+
+This is a replay component, not corpus admission or a trainer entrypoint. One
+immutable store contains all records to be used by the run. Its phase views
+must be constructed and source-qualified by the caller.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+
+import numpy as np
+
+from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
+from experiments.g2b_sft_design.source_catalog import _check_sha
+from experiments.g2b_sft_design.templates import EOS, IGNORE
+
+
+class CompactChatReplay:
+    def __init__(self, store: ChatTokenStore, seed=1996):
+        if not isinstance(store, ChatTokenStore) or store.count > np.iinfo(np.uint32).max:
+            raise ValueError("invalid chat store")
+        self.store = store
+        self.exposures = np.zeros(store.count, dtype=np.uint8)
+        self.active = np.empty(store.count, dtype=np.uint32)
+        self.remaining = 0
+        self.view = None
+        self.phase = None
+        self.phase_binding = self.view_digest = None
+        self.phase_bindings = {}
+        self.unique_labels = 0
+        self.counts = {p: {"labels": 0, "masked": 0, "eos": 0} for p in ("stable", "decay", "sft")}
+        self.blocks = {p: {"labels": 0, "eos": 0, "completed": []} for p in self.counts}
+        self.rng = np.random.default_rng(seed)
+
+    def set_phase(self, phase, ordinals, binding):
+        """Bind a sorted store-ordinal view; preserve exposures across phases."""
+        _check_sha(binding)
+        if (phase not in self.counts or (self.phase, phase) not in
+                {(None, "stable"), ("stable", "decay"), ("decay", "sft")}):
+            raise ValueError("invalid chat phase transition")
+        if (not isinstance(ordinals, np.ndarray) or ordinals.dtype != np.uint32 or ordinals.ndim != 1
+                or (len(ordinals) and int(ordinals[-1]) >= self.store.count)
+                or np.any(ordinals[1:] <= ordinals[:-1])):
+            raise ValueError("invalid sorted chat phase view")
+        self.phase, self.phase_binding = phase, binding
+        self.phase_bindings[phase] = binding
+        self.view = ordinals.copy()
+        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes()).hexdigest()
+        eligible = self.view[self.exposures[self.view] < 4]
+        self.active[:len(eligible)] = eligible
+        self.remaining = len(eligible)
+
+    def draw(self):
+        if self.view is None or not self.remaining:
+            raise RuntimeError("chat phase exhausted or unbound")
+        slot = int(self.rng.integers(self.remaining))
+        ordinal = int(self.active[slot])
+        row = self.store.get_ordinal(ordinal)
+        supervised = [v for v in row["labels"] if v != IGNORE]
+        if len(supervised) != row["n_labels"] or supervised.count(EOS) != 1:
+            raise ValueError("stored chat label count or EOS mismatch")
+        if self.exposures[ordinal] == 0:
+            self.unique_labels += len(supervised)
+        self.exposures[ordinal] += 1
+        if self.exposures[ordinal] == 4:
+            self.remaining -= 1
+            self.active[slot] = self.active[self.remaining]
+        counts = self.counts[self.phase]
+        counts["labels"] += len(supervised)
+        counts["masked"] += self.store.seq_len - len(supervised)
+        counts["eos"] += 1
+        block = self.blocks[self.phase]
+        for label in supervised:
+            block["labels"] += 1
+            block["eos"] += int(label == EOS)
+            if block["labels"] == 250_000:
+                block["completed"].append({"labels": block["labels"], "eos": block["eos"]})
+                block["labels"] = block["eos"] = 0
+        return row
+
+    def require_eos_floor(self, phase):
+        if phase not in self.blocks:
+            raise ValueError("unknown phase")
+        for index, block in enumerate(self.blocks[phase]["completed"]):
+            if 100 * block["eos"] < block["labels"]:
+                raise ValueError(f"{phase} EOS rate below 1% in block {index}")
+
+    def state(self):
+        if self.view is None:
+            raise ValueError("chat phase not bound")
+        return {"store_sha256": self.store.sha256, "phase": self.phase,
+                "phase_binding": self.phase_binding, "phase_bindings": dict(self.phase_bindings),
+                "view_digest": self.view_digest, "exposures": self.exposures.copy(),
+                "active": self.active[:self.remaining].copy(), "unique_labels": self.unique_labels,
+                "counts": copy.deepcopy(self.counts), "blocks": copy.deepcopy(self.blocks),
+                "rng": copy.deepcopy(self.rng.bit_generator.state)}
+
+    def set_state(self, state):
+        if (self.view is None or state.get("store_sha256") != self.store.sha256
+                or state.get("phase") != self.phase or state.get("phase_binding") != self.phase_binding
+                or state.get("view_digest") != self.view_digest):
+            raise ValueError("chat replay binding changed")
+        counts, active = state.get("exposures"), state.get("active")
+        if (not isinstance(counts, np.ndarray) or counts.dtype != np.uint8
+                or counts.shape != self.exposures.shape or np.any(counts > 4)
+                or not isinstance(active, np.ndarray) or active.dtype != np.uint32 or active.ndim != 1):
+            raise ValueError("invalid chat exposure state")
+        expected = self.view[counts[self.view] < 4]
+        if not np.array_equal(np.sort(active), expected):
+            raise ValueError("invalid chat exposure state")
+        bindings = state.get("phase_bindings")
+        if not isinstance(bindings, dict) or bindings != self.phase_bindings:
+            raise ValueError("invalid chat phase bindings")
+        unique = state.get("unique_labels")
+        if isinstance(unique, bool) or not isinstance(unique, int) or unique < 0:
+            raise ValueError("invalid unique chat label count")
+        rng = np.random.default_rng()
+        rng.bit_generator.state = copy.deepcopy(state["rng"])
+        self.exposures = counts.copy()
+        self.active[:len(active)] = active
+        self.remaining = len(active)
+        self.phase_bindings = dict(bindings)
+        self.unique_labels = unique
+        self.counts, self.blocks = copy.deepcopy(state["counts"]), copy.deepcopy(state["blocks"])
+        self.rng = rng

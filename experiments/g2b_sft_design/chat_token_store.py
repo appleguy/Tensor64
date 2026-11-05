@@ -103,6 +103,13 @@ class ChatTokenStore:
         if _sha256(path) != expected_sha:
             raise ValueError("token store hash mismatch")
         self._db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+        self.sha256 = expected_sha
+        count, first, last = self._db.execute("SELECT count(*), min(rowid), max(rowid) FROM chat").fetchone()
+        if count < 1 or first != 1 or last != count:
+            self.close()
+            raise ValueError("chat store ordinals are not contiguous")
+        self.count = count
+        self.seq_len = self._db.execute("SELECT seq_len FROM metadata WHERE role='TRAIN'").fetchone()[0]
 
     def close(self):
         self._db.close()
@@ -119,6 +126,14 @@ class ChatTokenStore:
             (record_id,)).fetchone()
         if row is None:
             raise KeyError(record_id)
+        return _unpack(row)
+
+    def get_ordinal(self, ordinal):
+        if isinstance(ordinal, bool) or not isinstance(ordinal, int) or not 0 <= ordinal < self.count:
+            raise ValueError("invalid chat ordinal")
+        row = self._db.execute(
+            "SELECT record_id,source_id,inputs,labels,n_tokens,n_labels FROM chat WHERE rowid=?",
+            (ordinal + 1,)).fetchone()
         return _unpack(row)
 
     def __iter__(self):
