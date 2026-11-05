@@ -1279,16 +1279,18 @@ def main() -> None:
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
     if fixture:
-        from experiments.g2b_sft_design.source_manifest import read_manifest
+        from experiments.g2b_sft_design.source_catalog import load_fixture_manifests
         from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
-        train_manifest = read_manifest(args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha, "TRAIN")
-        dev_manifest = read_manifest(args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha, "DEV")
+        train_manifest, dev_manifest = load_fixture_manifests(
+            args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha,
+            args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha)
         if not train_manifest["synthetic"] or not dev_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture requires explicitly synthetic TRAIN and DEV manifests")
         if train_manifest["phase"] not in {None, "stable"}:
             raise ValueError("initial G2-B CPU fixture manifest must be stable")
-        decay_manifest = (read_manifest(args.g2b_cpu_fixture_decay, args.g2b_cpu_fixture_decay_sha, "TRAIN")
+        decay_manifest = (load_fixture_manifests(args.g2b_cpu_fixture_decay, args.g2b_cpu_fixture_decay_sha,
+                                                 args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha)[0]
                           if args.g2b_cpu_fixture_decay is not None else None)
         if decay_manifest is not None and not decay_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture decay manifest must be explicitly synthetic")
