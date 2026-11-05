@@ -199,3 +199,12 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
     - VP v1: 5/3/0 (88f1c212). Rows 02 and 04 lack a beat (and 04 has an implied iris-alone cleft); 08's beat sits in a nested clause. Rights are PROVISIONAL: site-wide authorship statement, last-updated date only, credit region not staged.
   - Lead ruling: VP01-06 "retina has photoreceptors" is a faithful paraphrase. P2 now has 133 active accepted, 7 in repair and 4 dropped.
   - Step 0 passed. Sent round 12 (stem t64w17-930b6f4b): dispositions, 7 repairs verbatim, five persona-note additions, a request to stage the NEI credit region, and the next unit (19 of 20) with a page-level credit preference.
+- {{dt}} W1 round-12 R1 and the round-13 send.
+  - The round-12 reply (stem t64w17) was COMPLETE. All seven hashes matched, including the NEI credit and footer excerpt (7e9b7afd; the re-fetch matched the pinned page hash). The new unit is digestion-01 (NIDDK "Your Digestive System & How it Works"), 19 of 20.
+  - Fresh-Sonnet R1 results:
+    - FO v3 final: 3/0/1 (9c9cb51c). FO01-08 is dropped: its vetted model beat "you can wonder why" was deletable. Fossils is closed at 7 accepted and 1 dropped.
+    - VP v2: 2/1/0 (f18cdf72). VP01-02 goes to the final attempt ("for you" was a deletable adjunct).
+    - DG v1: 4/4/0 (71448c26). Persona 02, 04 and 06 lack real beats; neutral 05 widened "large, hollow organs". Rights are PROVISIONAL.
+  - Lead rulings: the FO01-04 shared answer-first opener stands; VP01-08 "you get to see" stands; DG01-05 and 06 are resubmitted together.
+  - P2 now has 142 active accepted, 5 in repair and 5 dropped.
+  - Step 0 passed. Sent round 13 (stem t64w18-2f4e92bd): dispositions, 5 repairs verbatim, a grammatical deletion test for beats, and the last new unit (20 of 20). Later turns are repairs only.
