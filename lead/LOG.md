@@ -62,3 +62,6 @@ Three low-priority luna codex-burst slices, in real slack, host/Ares only: T-31 
 
 ## 2026-11-05T15:11Z T-10 (Vision T9) decomposed (run 9cf1b5c9)
 The card names no burst issues; SCO-292 stays the physical demo. New slices: T-34 G1(b) frozen panel + scorer + leakage denylist + booth menu and persona scripts (luna, high, on the Nov 30 path); T-35 demo ROM shell with attract loop, menu and live generation, byte-identical gen path (terra, medium, blocked by T-34); T-36 measured-timing video pipeline + receipt-bound explainer (luna, medium). Heads-up comments on T-26 (denylist) and SCO-292. Closes when all three land, their dry runs pass and the Lead reviews them.
+
+## 2026-11-05T15:14Z T-11 (Vision T10) decomposed (run fb2bba22)
+Local SC64 RTL (main f4eeadb) plus the official Verilator branch, with yosys xo2 support. T-37 arbitration source map + counter design (terra, low) → T-38 Verilator bench with assertions, behaviour-neutral equivalence, yosys resource delta, feasibility verdict (terra, low). No flashing, no device commands, no upstream contact. Closes when T-38 lands and the Lead reviews it.
