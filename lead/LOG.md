@@ -11,3 +11,8 @@
 - SCO-638 accepted; r128/r192 prereg frozen at Tensor64 c49364bd (D1 Lightning16K b6f63c50; D2 fresh EVAL; behind G2-B; σ_seed ≤ 0.010 pilot gate).
 - Flagged to Board: SCO-709's blocker SCO-753 is stale (753 is done); recovery 2a6a2d75 on SCO-414 has no backlog-compatible outcome.
 - Lesson: the INV2 create went out without its blocker, which cost a patch. Build each create body once, with blockers inline. 18 of 20 cross-issue writes used.
+
+## {{dt}} run 9524c428: senior review of the ChatGPT Web insights (owner ask, relayed by Board)
+- Read INSIGHTS-TENSOR64.md in full and verified it against the repo and live state. Eight corrections: gate numbering, G2 now FAIL, the byte-fallback ABI superseded by 98-ASCII, G3 judged at stretch, Tick residual off the critical path, no scored healing v2, a four-teacher policy, and the rights corpus count. SCO-864 document `insights-review`.
+- New: SCO-885, G3 fallback challengers (DeepSeek). Acceptance notes on SCO-873 (rights fail-closed, per-item leakage disposition), 869 (data volume, tokenizer SHA, paired statistics, coherence before reasoning), 870 (output buffers, sim delta), 871 (host timestamp), 303 (ABBA arms, stretch tier). Burst delta sent to Board on SCO-585: no new burst issues.
+- plan-30d rev 3 and decision-card rev 3. 7 of 20 cross-issue writes used.
