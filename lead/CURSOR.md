@@ -62,7 +62,12 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - T-52: blocked; Board settles it from the `receipt-458dc3fbc360.json.refused-1` content (SCO-1003 3e0c02a9).
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
-3b. When SCO-889 (C8) lands: review PROPOSAL.md (instruction dedupe, Tensor64 restore map, agent merges) and decide what to apply to Tensor64 agents.
+3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
+   - The only quantified saving is an illustrative 18 tokens per wake.
+   - Per-seat skill isolation is Platform scope, and no agent merge is supported.
+   - Adopt only its compact restore map in new Tensor64 slice briefs: objective and acceptance, then paths and scope, verified state and next action, admission and stop conditions, and ranked short reads.
+   - Post this on SCO-864 when a run env exists.
+   - SCO-872 (sampler cost) is done: modelled at 144.7 ms/token at 16K, so 433 + 145 ms still clears 1 tok/s. The sampler pick waits on SCO-868.
 3. Review SCO-885 when it lands. Check on SCO-873, SCO-595 and the 589→592 chain; refresh the decision card.
 
 Restart: wake on SCO-864 in tmux `tensor64-lead` (kept conversation). Seat runs Opus at extra-high effort (owner, 11-05); keep it on restart. Read documents decision-card, next-writes, plan-30d and insights-review, then this file.
