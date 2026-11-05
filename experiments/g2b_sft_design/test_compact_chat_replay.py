@@ -6,6 +6,7 @@ import pytest
 
 from experiments.g2b_sft_design.chat_token_store import ChatTokenStore, build_chat_token_store
 from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
+from experiments.g2b_sft_design.stored_chat_fixture_replay import StoredChatFixtureReplay
 from experiments.g2b_sft_design.replay_ledger import ReplayLedger
 from experiments.g2b_sft_design.source_catalog import build_catalog
 from experiments.g2b_sft_design.source_catalog import _sha256
@@ -108,6 +109,15 @@ def test_replay_rejects_changed_bindings_and_corrupt_exposures(store):
     replay.blocks["stable"]["completed"].append({"labels": 250_000, "eos": 2499})
     with pytest.raises(ValueError, match="EOS rate"):
         replay.require_eos_floor("stable")
+
+
+def test_fixture_bridge_rejects_manifest_record_not_matching_store(store, tmp_path):
+    train, dev = inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV")
+    changed = copy.deepcopy(train)
+    next(r for r in changed["records"] if r["kind"] == "chat")["note"] = "changed"
+    with pytest.raises(ValueError, match="store record differs"):
+        StoredChatFixtureReplay(changed, dev, load_tokenizer(TOKENIZER), 32,
+                                store=store, tokenizer_sha=TOKENIZER_SHA)
 
 
 def test_store_extension_preserves_exposures_and_resume(tmp_path):

@@ -766,6 +766,8 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-decay", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-decay-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-tokenizer-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-chat-store", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-chat-store-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
     ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
@@ -1045,13 +1047,16 @@ def main() -> None:
                        args.g2b_cpu_fixture_tokenizer_sha)
     fixture = any(value is not None for value in fixture_options)
     if not fixture and (args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
-                        or args.g2b_cpu_fixture_resume_branch):
+                        or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
+                        or args.g2b_cpu_fixture_chat_store_sha is not None):
         ap.error("G2-B fixture decay and branch options require fixture manifests")
     if fixture:
         if not all(fixture_options):
             ap.error("all G2-B CPU fixture manifest and SHA options are required together")
         if bool(args.g2b_cpu_fixture_decay) != bool(args.g2b_cpu_fixture_decay_sha):
             ap.error("G2-B CPU fixture decay manifest and SHA must be supplied together")
+        if bool(args.g2b_cpu_fixture_chat_store) != bool(args.g2b_cpu_fixture_chat_store_sha):
+            ap.error("G2-B CPU fixture chat store and SHA must be supplied together")
         if (device.type != "cpu" or is_distributed or args.steps > 100 or args.steps < 1
                 or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
@@ -1309,9 +1314,17 @@ def main() -> None:
                           if args.g2b_cpu_fixture_decay is not None else None)
         if decay_manifest is not None and not decay_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture decay manifest must be explicitly synthetic")
-        sampler = MappedFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
-                                      seed=args.seed, left_len=left_ctx_len,
-                                      tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
+        sampler_options = dict(seed=args.seed, left_len=left_ctx_len,
+                               tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
+        if args.g2b_cpu_fixture_chat_store is not None:
+            from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
+            from experiments.g2b_sft_design.stored_chat_fixture_replay import StoredChatFixtureReplay
+            chat_store = ChatTokenStore(args.g2b_cpu_fixture_chat_store, args.g2b_cpu_fixture_chat_store_sha)
+            sampler = StoredChatFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
+                                              store=chat_store, **sampler_options)
+        else:
+            sampler = MappedFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
+                                          **sampler_options)
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
                                         unique_target=args.g2b_cpu_fixture_unique_target)
     elif args.window_replay is not None:
@@ -1474,6 +1487,8 @@ def main() -> None:
         elif is_main:
             print("[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
+            if fixture and ("stored_chat" in ck["sampler_state"]) != (args.g2b_cpu_fixture_chat_store is not None):
+                raise ValueError("fixture checkpoint chat store mode differs")
             if fixture and ck["sampler_state"]["phase"] == "decay":
                 if decay_manifest is None:
                     raise ValueError("decay resume requires its pinned fixture manifest")

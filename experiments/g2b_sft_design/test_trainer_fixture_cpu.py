@@ -7,8 +7,12 @@ import sys
 
 import pytest
 import torch
+import numpy as np
 
 from experiments.g2b_sft_design.source_manifest import read_manifest
+from experiments.g2b_sft_design.source_catalog import build_catalog
+from experiments.g2b_sft_design.chat_token_store import ChatTokenStore, build_chat_token_store
+from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs, phase_manifest
 
 
@@ -17,6 +21,19 @@ def test_trainer_cpu_fixture_resume(tmp_path):
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
     train, dev = inputs(tmp_path, "TRAIN", large_chat=True), inputs(tmp_path, "DEV")
+    catalog = tmp_path / "catalog.sqlite"
+    catalog_receipt = build_catalog(tmp_path / "TRAIN.json", train["manifest_sha256"],
+                                    tmp_path / "DEV.json", dev["manifest_sha256"], catalog)
+    store = tmp_path / "chat.sqlite"
+    store_receipt = build_chat_token_store(catalog, catalog_receipt["catalog_sha256"],
+                                           TOKENIZER, TOKENIZER_SHA, 64, store)
+    with ChatTokenStore(store, store_receipt["store_sha256"]) as token_store:
+        audit = CompactChatReplay(token_store, seed=7)
+        audit.set_phase("stable", np.arange(token_store.count, dtype=np.uint32), train["manifest_sha256"])
+        for _ in range(5000):
+            audit.draw()
+        assert audit.blocks["stable"]["completed"] == [{"labels": 250000, "eos": 5000}]
+        audit.require_eos_floor("stable")
     phase_manifest(tmp_path, "decay")
     extra = {"record_id": "decay-extra", "role": "TRAIN", "source_family": "family",
              "text": "Additional synthetic decay text. " * 150}
@@ -42,6 +59,8 @@ def test_trainer_cpu_fixture_resume(tmp_path):
             "--g2b-cpu-fixture-dev", str(tmp_path / "DEV.json"),
             "--g2b-cpu-fixture-dev-sha", dev["manifest_sha256"],
             "--g2b-cpu-fixture-tokenizer-sha", TOKENIZER_SHA,
+            "--g2b-cpu-fixture-chat-store", str(store),
+            "--g2b-cpu-fixture-chat-store-sha", store_receipt["store_sha256"],
             "--device", "cpu", "--no-persona-eval", "--mix", "general=1", "--steps", "4",
             "--batch-size", "4", "--seq-len", "64", "--grad-accum", "1", "--warmup", "1",
             "--arch-file", str(arch_path), "--log-every", "1", "--val-every", "4", "--val-seqs", "2",
@@ -64,6 +83,7 @@ def test_trainer_cpu_fixture_resume(tmp_path):
     assert a["step"] == b["step"] == 4
     assert a["sampler_state"] == b["sampler_state"]
     assert any(a["sampler_state"]["mapped_general"]["exposures"])
+    assert any(a["sampler_state"]["stored_chat"]["exposures"])
     assert max(a["sampler_state"]["mapped_general"]["exposures"]) <= 4
     assert all(torch.equal(a["model_state_dict"][k], b["model_state_dict"][k]) for k in a["model_state_dict"])
     assert a["nonfinite_total"] == b["nonfinite_total"] == 0
@@ -83,6 +103,13 @@ def test_trainer_cpu_fixture_resume(tmp_path):
         refused = subprocess.run([*base, "--save-dir", str(contract_copy), *changed], env=env,
                                  capture_output=True, text=True, timeout=90)
         assert refused.returncode != 0 and "fixture checkpoint update contract differs" in refused.stderr
+    chat_state = torch.load(contract_copy / "latest.pt", map_location="cpu", weights_only=False)
+    chat_state["sampler_state"]["stored_chat"]["unique_labels"] += 1
+    torch.save(chat_state, contract_copy / "latest.pt")
+    refused = subprocess.run([*base, "--save-dir", str(contract_copy)], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "unique labels disagree" in refused.stderr
+    shutil.copyfile(full / "latest.pt", contract_copy / "latest.pt")
     missing_contract = torch.load(contract_copy / "latest.pt", map_location="cpu", weights_only=False)
     del missing_contract["g2b_cpu_fixture_update_contract"]
     torch.save(missing_contract, contract_copy / "latest.pt")
