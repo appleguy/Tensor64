@@ -9,6 +9,27 @@ paperclip_goal: a58ce6c0-6d8f-49d9-9a8c-8b70ede4b10f
 
 # Mission: Convention education and teacher data
 
+## Current contract
+
+Produce the source-grounded education and supervision for the short, coherent, charming Ultra answers in the root [SPEC.md](../../SPEC.md) and [USER_REQUIREMENTS.md](../../USER_REQUIREMENTS.md), targeting the physical convention demonstration by November 30, 2026. Ultra is the cheerful N64 herself; persona is taught from early education alongside general science and the 35/25/20/15/5 topic mix. Sources: owner reopening November 4 in [T-44 (source-of-truth repair)](https://mac.local/T/issues/T-44); [SCO-864 (Tensor64 major thread), Path to Nov 30](https://mac.local/SCO/issues/SCO-864#document-plan-nov30), workstream A.
+
+Use the tokenizer of record: 16,384 IDs derived per teacher, English-only generation, byte fallback for input, and Markdown/thinking/control representation. Frozen Ultra16K is a rejected deliverable, retained as a research control. Source: [SCO-864 decision card, Tokenizer scope](https://mac.local/SCO/issues/SCO-864#document-decision-card).
+
+The current November plan uses sequence-level supervision; logit KD is shelved pending a larger own 16K model. Preserve existing cache, teacher, tokenizer and matched-run evidence, but do not treat the old exact-Base-only selection or soft-target-cache completion below as the current universal training prerequisite. Current recipe/split work is [SCO-869 (G2-B recipe)](https://mac.local/SCO/issues/SCO-869) and [SCO-873 (evaluation integrity)](https://mac.local/SCO/issues/SCO-873). Source: plan-nov30 workstream A. This reconciles the mission contract; it does not edit slice owners' work or launch compute.
+
+## Readiness and evidence
+
+**`active` means in scope, not runnable.** This applies to this mission and its slices: resolve the actual data/artifact dependencies and obtain fresh resource admission for the specific job. Current assignments and readiness live in SCO-864 and the assigned issues, not the legacy scaffold's order/status fields. Source: [mission-hierarchy synthesis, Source-of-truth gaps](/Volumes/NVM/Vision/linked/tensor64-project_mission_hierarchy_synthesis.md); T-44.
+
+Keep source/split lineage, accepted and rejected examples, measured lengths/coverage and UNCLEAN residuals. Score coherence, factuality, clean stopping and persona separately; never train evaluation/lockbox roles. Preserve historical PROGRESS/PROOF and other agents' dirty files. Sources: root SPEC standing project constraints, plan-nov30 quality workstream and the preserved mission proof contract below.
+
+## Superseded — 2026-11-05
+
+The former mission outcome, teacher/cache selection and dependency snapshot are retained below as evidence. The current contract above and SCO-864 supersede conflicting execution wording. The legacy mission path and slice names remain for reference continuity.
+
+<details>
+<summary>Previous mission contract (retained)</summary>
+
 ## Project investment and outcome
 
 Tensor64 is the long-lived investment in N64-native language capability, hardware execution, data and reusable scientific evidence. This Mission succeeds when a bounded, factually supported, public-safe Ultra education and verified soft targets actually feed student training. A beautiful prompt, a synthetic fixture, or a successful agent exit is not a produced training cache.
@@ -33,3 +54,5 @@ The legacy `lightning-teacher-match` path is retained to preserve references. Th
 | `04-eval-integrity` | Existing producer/reviewer ownership | Preserve actual split/mapping checks and unresolved evidence. Findings constrain claims, not a new general permission gate. |
 
 The authoring implementation is `experiments/convention_curriculum_v1/`; `PROJECT_MISSION_SLICES.md` maps the same native objects. There is no second queue, new standing agent, or task per prompt stage. Native Paperclip comments/documents hold live state. Historical `PROGRESS.md`/`PROOF.md` and original cancelled issues remain provenance; do not revive their execution or overwrite another agent's dirty notes.
+
+</details>

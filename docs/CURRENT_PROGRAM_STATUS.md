@@ -1,3 +1,14 @@
+# Tensor64 program status — historical
+
+**Historical snapshot only.** The current product, tokenizer and acceptance contract is the root [SPEC.md](../SPEC.md), with persona and curriculum requirements in [USER_REQUIREMENTS.md](../USER_REQUIREMENTS.md). The live plan and execution state are in [SCO-864 (Tensor64 major thread)](https://mac.local/SCO/issues/SCO-864), especially its [decision card](https://mac.local/SCO/issues/SCO-864#document-decision-card) and [Path to Nov 30](https://mac.local/SCO/issues/SCO-864#document-plan-nov30). Source: [T-44 (source-of-truth repair)](https://mac.local/T/issues/T-44) and the mission-hierarchy review's Source-of-truth gaps.
+
+## Superseded — 2026-11-05
+
+The October 10 status and its former authority/queue statements are retained verbatim below. Their “active,” “current” and priority wording describes that historical snapshot, not today's assignments or runnable work. No measured numbers have been revised.
+
+<details>
+<summary>Tensor64 current program status — October 10 snapshot</summary>
+
 # Tensor64 current program status
 
 **Status date:** 2026-10-10  
@@ -112,3 +123,5 @@ A task is high priority when it materially improves one of these questions:
 5. What architecture/performance/quality Pareto frontier should determine the next physical prototype?
 
 If a task does not advance one of those questions, it should normally wait.
+
+</details>

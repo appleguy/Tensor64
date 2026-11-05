@@ -10,6 +10,21 @@ depends_on: []
 
 # Mission — Diffusion text model
 
+## Current scope and deferral
+
+**Deferred until after November 30, 2026.** Keep the mission and its evidence in scope, but do not schedule its slices for the November convention target. The current delivery is Ultra's short, coherent, charming answers at ≥1 committed token/s on a physical N64, defined in the root [SPEC.md](../../SPEC.md). Source: [SCO-864 (Tensor64 major thread), Path to Nov 30, Waits until after Nov 30](https://mac.local/SCO/issues/SCO-864#document-plan-nov30); [T-44 (source-of-truth repair)](https://mac.local/T/issues/T-44).
+
+**`active` means in scope, not runnable.** This includes all diffusion slices, regardless of manifest/scaffold status. After the deferral, the actual landscape/cost-model/screen/fit dependencies and fresh resource admission still govern any job. Sources: [mission-hierarchy synthesis, Source-of-truth gaps](/Volumes/NVM/Vision/linked/tensor64-project_mission_hierarchy_synthesis.md); SCO-864 plan-nov30. The earlier “can start at once” wording is historical, not current readiness.
+
+The retained research question is whether block or masked diffusion can improve quality and physical execution cost enough to justify a buildable N64 challenger. Preserve its kill criteria and the distinction between FACT, ANALYTIC, SIM, HOST and PHYS evidence. A negative result remains useful. Source: the original mission contract below; the current deferral changes scheduling, not measured results.
+
+## Superseded — 2026-11-05
+
+The earlier launch, immediate-work status, routing and footer are retained below. They are superseded for current execution by the dated deferral above and the live SCO-864 plan. No new measurement or compute authorization is implied.
+
+<details>
+<summary>Previous diffusion mission contract and launch snapshot (retained)</summary>
+
 ## Intent
 
 Find out by measurement whether a masked or block diffusion language model can beat the autoregressive student at quality per token on the Nintendo 64 at 1 token per second or better, and if it can, name the first buildable variant and its console fit. The project objective stays the root `SPEC.md`: a coherent language model at 1 token per second or better using all the machine resources; this mission serves it and does not replace the Lightning-teacher path.
@@ -48,3 +63,5 @@ Launched 2026-10-27 at the owner's request. Slice 01 and 02 can start at once; n
 > `mission-slice-sop` skill for the operating procedure. Conventions SSOT:
 > `docs/reference/sdlc-conventions.md` (installed:
 > `$OPENRIG_HOME/reference/sdlc-conventions.md`).
+
+</details>
