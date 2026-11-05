@@ -168,3 +168,12 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Unowned binding rows were filed: T-55 (Terra XHigh, critical: trainer readiness and CPU canary, rows 6 and 10), T-56 (Sol High: CPU dry pack, cart and RDRAM accounting, row 8) and T-57 (Luna XHigh: eval bindings, row 5). All are due Nov 8.
   - Critical path to the Nov 9 freeze: SCO-873 admitted splits, which T-50 is blocked on, then T-55; and T-54's GPU0 slot, which T-53 is waiting on.
   - GPU0 tenant is `maya-ds4.exe` (local DeepSeek); the lease file row "free" is stale. T-54 (Training) arranges the 15-minute yield.
+- {{dt}} T-52 round-9 R1 and the round-10 send.
+  - The P2 reply was COMPLETE. The hashes match for MC v3 (a21e78ee), HC v2 (09f1fc6d), earthquakes-01 v1 (d740e2f1), dispositions v5 (bd2300a7) and the cursor (18f22152).
+  - Fresh-Sonnet R1 results:
+    - MC v3 final: MC01-06 accepted (edaed3fd), unit closed at 8 of 8.
+    - HC v2: 5/0/0 (24f1cf27), unit closed at 8 of 8, and the HC01-02 condition is met.
+    - earthquakes-01 v1: 4/4/0 (7c25e6bf). The repairs remove the unsupported "slowly", restore "many faults", add the missing surface objects, and replace a source-phrase beat. Rights are PROVISIONAL for C1 because of the Green Frog News reprint.
+  - P2 now has 120 active R1-accepted, 4 awaiting repair and 4 dropped, at 16 of 20 units.
+  - Step 0 passed (scott, backoff 0, session match). Sent the round-10 P2 turn (stem t64w15-a9890c3e): the dispositions, the EQ repairs verbatim, two persona-note additions (no source-phrase beats, no imperative frames), and the next unit (17 of 20), preferring a source first published by a federal agency.
+  - Filed T-58 (round 10, Lead, via pcrc). T-45 and T-48 are done (Board reconcile).
