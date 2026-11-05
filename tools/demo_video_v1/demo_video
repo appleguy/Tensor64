@@ -1,0 +1,19 @@
+#!/bin/zsh -f
+set -euo pipefail
+tool_dir=${0:A:h}
+runtime_dir=${T64_DEMO_RUNTIME:-/Volumes/NVM/Tensor64-Private/demo-video-v1/runtime}
+export GOCACHE=${T64_DEMO_GOCACHE:-/Volumes/NVM/AI_Agent_Runtime/tmp/t64-demo-go-cache}
+export GOPROXY=off
+export CGO_ENABLED=0
+export TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp
+export GOTMPDIR=$TMPDIR
+# This runtime is dedicated to the actual Mac Pro; never build a fat binary.
+cpu_brand=$(/usr/sbin/sysctl -n machdep.cpu.brand_string)
+case "$cpu_brand" in
+  'Apple M2 Ultra') export GOARM64=v8.5 ;;
+  *) : ${T64_DEMO_GOARM64:?Set T64_DEMO_GOARM64 after detecting this destination CPU}; export GOARM64=$T64_DEMO_GOARM64 ;;
+esac
+mkdir -p "$runtime_dir" "$GOCACHE"
+cd "$tool_dir"
+go build -trimpath -ldflags '-s -w' -o "$runtime_dir/demo_video" .
+exec "$runtime_dir/demo_video" "$@"
