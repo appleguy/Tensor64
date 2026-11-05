@@ -129,3 +129,8 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Both trainer copies, t64_quality and cloud_probe, get the flag, and the exporter gets a scale-gap gate.
   - Acceptance: the source forward equals the ROM decode on the frozen SCO-587 fixture.
 - The decision is comment 87dd4a49 on T-48, posted through pcrc. The SCO-869 freeze now also binds `--qat-scale q15`.
+- {{dt}} The T-48 receipt was refused 1/3 by the SCO-762 done gate: "write set unavailable for tool Bash" and "tool record has no run timestamp".
+  - Root cause: since SCO-973, `editedPaths()` marks any Bash, Agent or MCP tool as unknown. `evaluateDoneGate()` returns before the dispatch baseline is checked, so no Claude RC run that used Bash can pass.
+  - Filed SCO-1003 (critical, Platform Lead) with a fix direction: settle shell writes against git from the baseline.
+  - The receipt is held, not re-sent, because an identical refusal would burn attempts. Monitor bgwy90nl7 watches SCO-1003; resubmit at the same path once the fix is live.
+  - The run touched no canonical repo (`workspaces/tensor64` is outside the gate's repo set), so the receipt needs no `commits`.

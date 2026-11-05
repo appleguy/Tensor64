@@ -46,6 +46,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 
 ## Waiting on
 - SCO-868 (G2-A results): SCO-864 is blocked on it, so its completion wakes the lead.
+- SCO-1003 (done-gate fix): the T-48 receipt was refused 1/3 and is held; resubmit `receipt-89506562b964.json` at the T-48 rc path once the fix is live.
 - Codex burst: Tensor64 issues are fed after the soft start (about 14:06Z). Board paces it.
 
 ## Next safe actions
