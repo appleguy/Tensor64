@@ -17,14 +17,14 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def inputs(root, role, large_chat=False, long_general=False):
+def inputs(root, role, large_chat=False, long_general=False, chat_count=3):
     sources = []
     records = {
         "general": [{"record_id": f"{role}-g", "role": role, "source_family": "family",
                      "text": ("training general text " if role == "TRAIN" else "validation distinct text ") * 350}],
         "chat": [{"record_id": f"{role}-c{i}", "role": role, "source_family": "family",
                   "accepted_for_training": True, "turns": [["user", f"{role} question {i}"], ["assistant", "short answer"]]}
-                 for i in range(3)],
+                 for i in range(chat_count)],
     }
     if long_general:
         records["general"][0]["text"] *= 10
@@ -90,6 +90,25 @@ def test_source_bound_sampler_masks_caps_and_resume(tmp_path):
         resumed.set_state(saved)
 
 
+def test_chat_exhaustion_stops_instead_of_substituting_general(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("provisional tokenizer unavailable")
+    tok = load_tokenizer(TOKENIZER)
+    replay = VerifiedReplay(inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV"), tok, seq_len=32)
+    while replay._draw("chat") is not None:
+        pass
+    before = replay.state()
+    assert replay.eligible["general"]
+    replay.ledger.next_kind = lambda phase: "chat"
+    with pytest.raises(RuntimeError, match="chat replay exhausted"):
+        replay.batch(1, torch.device("cpu"))
+    del replay.ledger.next_kind
+    assert replay.state() == before
+    before["reduced_chat_draws"] = 1
+    with pytest.raises(ValueError, match="substitution"):
+        replay.set_state(before)
+
+
 def test_sampled_chat_250k_label_block(tmp_path):
     from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
 
@@ -115,7 +134,7 @@ def test_phase_binding_exposure_caps_and_decay_resume(tmp_path):
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
     tok = load_tokenizer(TOKENIZER)
-    stable, dev = inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV")
+    stable, dev = inputs(tmp_path, "TRAIN", chat_count=10), inputs(tmp_path, "DEV")
     decay, sft = phase_manifest(tmp_path, "decay"), phase_manifest(tmp_path, "sft")
     replay = VerifiedReplay(stable, dev, tok, seq_len=32, seed=7)
     general_key = replay.train["general"][0]["key"]
@@ -137,7 +156,7 @@ def test_phase_binding_exposure_caps_and_decay_resume(tmp_path):
     assert replay.state() == resumed.state()
     while replay._draw("chat") is not None:
         pass
-    assert replay.ledger.chat_exposures == 12
+    assert replay.ledger.chat_exposures == 40
     replay.transition("sft", sft, dev, tok)
     assert replay._draw("chat") is None
     with pytest.raises(RuntimeError, match="exhausted"):

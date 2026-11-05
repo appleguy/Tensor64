@@ -6,6 +6,8 @@ provisional T-55 format, not the pending SCO-873 admission manifest format.
 from __future__ import annotations
 
 from contextlib import closing
+import hashlib
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -24,7 +26,8 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
     Records are packed independently and streamed to SQLite. The caller must
     separately establish admission, cross-split near-duplicate clearance and
     phase membership. When supplied, base_store is copied to a new immutable
-    snapshot; existing record IDs must have identical source and token content.
+    snapshot; its DEV manifest must match, and existing IDs must have identical
+    canonical source records and token content.
     This store neither samples nor enforces exposure caps.
     """
     _check_sha(catalog_sha)
@@ -35,9 +38,19 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
     if _sha256(tokenizer_path) != tokenizer_sha:
         raise ValueError("tokenizer hash mismatch")
     tokenizer = load_tokenizer(tokenizer_path)
+    catalog_path = Path(catalog_path).resolve(strict=True)
+    if _sha256(catalog_path) != catalog_sha:
+        raise ValueError("catalog hash mismatch")
+    with closing(sqlite3.connect(catalog_path.as_uri() + "?mode=ro", uri=True)) as catalog:
+        dev_row = catalog.execute("SELECT sha256 FROM manifests WHERE role='DEV'").fetchone()
+    if dev_row is None:
+        raise ValueError("catalog lacks DEV manifest")
+    dev_sha = dev_row[0]
+    _check_sha(dev_sha)
     if base_store is not None and (not isinstance(base_store, ChatTokenStore)
                                    or base_store.seq_len != seq_len
-                                   or base_store.tokenizer_sha != tokenizer_sha):
+                                   or base_store.tokenizer_sha != tokenizer_sha
+                                   or base_store.dev_sha != dev_sha):
         raise ValueError("base chat store configuration differs")
     output = Path(output_path)
     if not output.parent.is_dir():
@@ -50,17 +63,18 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
             if base_store is None:
                 db.executescript("""
                 CREATE TABLE metadata(catalog_sha TEXT NOT NULL, tokenizer_sha TEXT NOT NULL,
-                                      seq_len INTEGER NOT NULL, role TEXT NOT NULL);
+                                      seq_len INTEGER NOT NULL, role TEXT NOT NULL, dev_sha256 TEXT NOT NULL);
                 CREATE TABLE chat(record_id TEXT PRIMARY KEY, source_id TEXT NOT NULL,
                                   inputs BLOB NOT NULL, labels BLOB NOT NULL,
-                                  n_tokens INTEGER NOT NULL, n_labels INTEGER NOT NULL);
+                                  n_tokens INTEGER NOT NULL, n_labels INTEGER NOT NULL,
+                                  record_sha256 BLOB NOT NULL);
             """)
             else:
                 base_store._db.backup(db)
             db.execute("BEGIN IMMEDIATE")
             if base_store is None:
-                db.execute("INSERT INTO metadata VALUES (?, ?, ?, 'TRAIN')",
-                           (catalog_sha, tokenizer_sha, seq_len))
+                db.execute("INSERT INTO metadata VALUES (?, ?, ?, 'TRAIN', ?)",
+                           (catalog_sha, tokenizer_sha, seq_len, dev_sha))
             else:
                 db.execute("UPDATE metadata SET catalog_sha=?", (catalog_sha,))
             for record in iter_catalog_records(catalog_path, catalog_sha, "TRAIN"):
@@ -77,16 +91,18 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
                 if any(v < 0 or v > 65535 for v in x) or any(v != IGNORE and not 0 <= v <= 32767 for v in y):
                     raise ValueError("token out of packed 16-bit range")
                 n_labels = sum(v != IGNORE for v in y)
+                record_sha = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True,
+                                                       separators=(",", ":")).encode("utf-8")).digest()
                 row = (record["record_id"], record["source_id"],
                        struct.pack(f"<{len(x)}H", *x), struct.pack(f"<{len(y)}h", *y),
-                       len(x), n_labels)
-                existing = db.execute("SELECT record_id,source_id,inputs,labels,n_tokens,n_labels FROM chat WHERE record_id=?",
+                       len(x), n_labels, record_sha)
+                existing = db.execute("SELECT record_id,source_id,inputs,labels,n_tokens,n_labels,record_sha256 FROM chat WHERE record_id=?",
                                       (record["record_id"],)).fetchone()
                 if existing is not None:
                     if existing != row:
                         raise ValueError("chat record identity changed across stores")
                 else:
-                    db.execute("INSERT INTO chat VALUES (?, ?, ?, ?, ?, ?)", row)
+                    db.execute("INSERT INTO chat VALUES (?, ?, ?, ?, ?, ?, ?)", row)
             count, labels = db.execute("SELECT count(*), coalesce(sum(n_labels),0) FROM chat").fetchone()
             if not count:
                 raise ValueError("catalog contains no TRAIN chat records")
@@ -94,7 +110,8 @@ def build_chat_token_store(catalog_path, catalog_sha, tokenizer_path, tokenizer_
         store_sha = _sha256(temporary)
         os.link(temporary, output)
         return {"store_sha256": store_sha, "catalog_sha256": catalog_sha,
-                "tokenizer_sha256": tokenizer_sha, "records": count, "labels": labels,
+                "tokenizer_sha256": tokenizer_sha, "dev_manifest_sha256": dev_sha,
+                "records": count, "labels": labels,
                 "admission_verified": False}
     finally:
         temporary.unlink(missing_ok=True)
@@ -125,15 +142,22 @@ class ChatTokenStore:
             self.close()
             raise ValueError("chat store ordinals are not contiguous")
         self.count = count
-        self.seq_len, self.tokenizer_sha = self._db.execute(
-            "SELECT seq_len, tokenizer_sha FROM metadata WHERE role='TRAIN'").fetchone()
+        try:
+            self.seq_len, self.tokenizer_sha, self.dev_sha = self._db.execute(
+                "SELECT seq_len, tokenizer_sha, dev_sha256 FROM metadata WHERE role='TRAIN'").fetchone()
+            self._db.execute("SELECT record_sha256 FROM chat LIMIT 1").fetchone()
+            _check_sha(self.dev_sha)
+        except (sqlite3.Error, TypeError, ValueError) as exc:
+            self.close()
+            raise ValueError("unsupported chat store schema") from exc
 
     def extends(self, previous):
         """Compare the entire old ordinal prefix, including IDs and token blobs."""
         if (not isinstance(previous, ChatTokenStore) or self.count < previous.count
-                or self.seq_len != previous.seq_len or self.tokenizer_sha != previous.tokenizer_sha):
+                or self.seq_len != previous.seq_len or self.tokenizer_sha != previous.tokenizer_sha
+                or self.dev_sha != previous.dev_sha):
             return False
-        columns = "record_id,source_id,inputs,labels,n_tokens,n_labels"
+        columns = "record_id,source_id,inputs,labels,n_tokens,n_labels,record_sha256"
         old = previous._db.execute(f"SELECT {columns} FROM chat ORDER BY rowid")
         new = self._db.execute(f"SELECT {columns} FROM chat WHERE rowid<=? ORDER BY rowid", (previous.count,))
         return all(a == b for a, b in zip(old, new))

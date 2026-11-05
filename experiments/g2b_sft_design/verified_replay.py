@@ -146,11 +146,8 @@ class VerifiedReplay:
         for _ in range(batch_size):
             kind = self.ledger.next_kind(self.phase)
             row = self._draw(kind)
-            if row is None and kind == "chat" and self.phase in {"stable", "decay"}:
-                self.reduced_chat_draws += 1
-                row = self._draw("general")
             if row is None:
-                raise RuntimeError("replay exhausted without exceeding repeat caps")
+                raise RuntimeError(f"{kind} replay exhausted without exceeding repeat caps")
             rows.append(row)
         return self._tensor_batch(rows, device)
 
@@ -170,6 +167,8 @@ class VerifiedReplay:
                 "reduced_chat_draws": self.reduced_chat_draws}
 
     def set_state(self, state):
+        if state.get("reduced_chat_draws") != 0:
+            raise ValueError("replay state used exhausted-chat substitution")
         if (state["train_sha"], state["root_train_sha"], state["dev_sha"], state["phase"], state["seq_len"], state["left_len"], state["packed_sha"], state["tokenizer_sha"]) != (
                 self.train_sha, self.root_train_sha, self.dev_sha, self.phase, self.seq_len, self.left_len, self.packed_sha, self.tokenizer_sha):
             raise ValueError("replay configuration changed during resume")

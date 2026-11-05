@@ -11,6 +11,7 @@ from experiments.g2b_sft_design.source_catalog import build_catalog
 from experiments.g2b_sft_design.source_catalog import _sha256
 from experiments.g2b_sft_design.test_source_catalog import pair
 from experiments.g2b_sft_design.test_source_manifest import chat, fixture
+from experiments.g2b_sft_design.templates import chat as encode_chat, load_tokenizer
 from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, inputs
 
 
@@ -180,3 +181,35 @@ def test_store_extension_preserves_exposures_and_resume(tmp_path):
             build_chat_token_store(changed_catalog, changed["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
                                    128, output, base_store=first_store)
         assert not output.exists()
+
+        # The extra source field changes canonical record identity while the
+        # actual chat token sequence remains identical.
+        original = chat()
+        changed_meta = chat(note="different provenance")
+        tokenizer = load_tokenizer(TOKENIZER)
+        assert encode_chat(tokenizer, original["turns"], max_tokens=128) == encode_chat(
+            tokenizer, changed_meta["turns"], max_tokens=128)
+        metadata_train = fixture(tmp_path, "TRAIN", changed_meta, "train")
+        metadata_catalog = tmp_path / "metadata.sqlite"
+        metadata = build_catalog(*metadata_train, *dev, metadata_catalog)
+        with pytest.raises(ValueError, match="identity changed"):
+            build_chat_token_store(metadata_catalog, metadata["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                   128, tmp_path / "metadata-tokens.sqlite", base_store=first_store)
+
+        other_dev = fixture(tmp_path, "DEV", chat("DEV", turns=[["user", "third"], ["assistant", "distinct"]]), "dev2")
+        other_catalog = tmp_path / "other-dev.sqlite"
+        other = build_catalog(*new_train, *other_dev, other_catalog)
+        with pytest.raises(ValueError, match="configuration differs"):
+            build_chat_token_store(other_catalog, other["catalog_sha256"], TOKENIZER, TOKENIZER_SHA,
+                                   128, tmp_path / "other-dev-tokens.sqlite", base_store=first_store)
+
+
+def test_legacy_store_without_content_and_dev_binding_is_rejected(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE metadata(seq_len INTEGER, tokenizer_sha TEXT, role TEXT)")
+        db.execute("INSERT INTO metadata VALUES (128, ?, 'TRAIN')", (TOKENIZER_SHA,))
+        db.execute("CREATE TABLE chat(record_id TEXT)")
+        db.execute("INSERT INTO chat VALUES ('old')")
+    with pytest.raises(ValueError, match="unsupported chat store schema"):
+        ChatTokenStore(path, _sha256(path))

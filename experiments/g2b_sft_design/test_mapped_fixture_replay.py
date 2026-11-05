@@ -15,7 +15,7 @@ def test_mapped_replay_adds_decay_document_and_resumes(tmp_path):
     if not TOKENIZER.exists():
         pytest.skip("provisional tokenizer unavailable")
     tok = load_tokenizer(TOKENIZER)
-    train, dev = inputs(tmp_path, "TRAIN"), inputs(tmp_path, "DEV")
+    train, dev = inputs(tmp_path, "TRAIN", chat_count=10), inputs(tmp_path, "DEV")
     replay = MappedFixtureReplay(train, dev, tok, 32, seed=7)
     assert isinstance(replay._mapped, np.memmap)
     replay.batch(8, torch.device("cpu"))
