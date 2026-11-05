@@ -182,3 +182,12 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - A dry run of the live compiled gate still fails. `git status` hits E2BIG on 51,520 candidate paths (51,174 dirty in workspaces/tensor64 at dispatch), and commits by other agents since dispatch (master ×4, Tensor64 ×7) are attributed to the run. No honest receipt can pass. Reported on SCO-1003 (9eae204b, plain pc because the run-env.sh vanished). Attempts 2 and 3 are held.
   - The restart blocked T-52 with no execution run. Its content is final in `receipt-458dc3fbc360.json.refused-1`; Platform Lead and Board are to settle it as with T-45 and T-48.
   - T-58 run 219fb7f3 started at 20:00:30Z. The round-10 P2 reply is pending; Monitor ba1oh8v6x is on it.
+- {{dt}} T-58 round-10 R1 and the round-11 send.
+  - The P2 reply (stem t64w15) was COMPLETE. The hashes match for EQ v2 (4716fd08), fossils-01 v1 (40fbc834), dispositions v6 (7a74ba8e) and the cursor (d2884b10). The new unit is fossils-01 (NPS "How Fossils Form"), 17 of 20.
+  - Fresh-Sonnet R1 results:
+    - EQ v2: 2/2/0 (af2b1f39). EQ01-03 and 06 are accepted. EQ01-04 (words in the kid's mouth, detachable beat) and EQ01-08 (magnitude-is-size claim dropped) go to the final attempt.
+    - fossils-01 v1: 1/7/0 (222140fc). The neutrals have unstated connectives and added examples; the persona beats all use one detachable "you're asking about" tag. Rights stay PROVISIONAL for C1.
+  - Lead rulings: "blocks of rock" in accepted EQ01-05/06 paraphrases "blocks of the earth" (no change). "slowly" stays. The FO01-07/08 why-question stays, answered side by side.
+  - P2 now has 123 active accepted, 9 in repair and 4 dropped.
+  - Step 0 passed. Sent the round-11 P2 turn (stem t64w16-96226391): the dispositions, 9 repairs verbatim, three persona-note additions (no detachable tags, no words in the kid's mouth, varied cheerful beats), and the next unit (18 of 20), with the original HTML hash and credit line staged for C1.
+  - Gate: Platform Lead is deploying 3f92199b6 (whole-repo queries, transcript-scoped commits, fingerprinted dirt) and a005c84d9 (stale checkpoints dispatch fresh). T-58 is now run d198d60e and its op has not arrived yet.
