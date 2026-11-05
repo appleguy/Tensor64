@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `b04f9324`. This is provisional
+Trainer and fixture implementation: Tensor64 `4e273a01`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -86,9 +86,11 @@ actual CPU fixture trainer can opt into a pinned compact chat snapshot, with
 per-phase manifest records checked against the snapshot and compact state saved
 alongside the independent fixture ledger. A changed record or inconsistent
 unique-label checkpoint is rejected. The trainer test covers stable-to-decay
-resume and a separate 250,000-label compact-sampler audit. This bridge requires
-one prebuilt snapshot containing all phase records, still materializes fixture
-manifests and a reference ledger in memory, and is not production replay.
+resume and a separate 250,000-label compact-sampler audit. In `4e273a01`, a
+decay snapshot can append new records at the branch; the trainer test resumes
+again during decay and checks identical sampler state and weights. Omitting the
+new snapshot is rejected. The bridge still materializes fixture manifests and a
+reference ledger in memory, and is not production replay.
 
 In `5f847c59`, the fixture replay stopped silently substituting general
 text when the scheduled chat source is exhausted. It now stops, as the prereg
