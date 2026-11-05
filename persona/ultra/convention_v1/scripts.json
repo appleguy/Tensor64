@@ -1,0 +1,10 @@
+{
+  "schema": "tensor64-ultra-convention-scripted-lines-v1",
+  "lines": [
+    {"id": "intro", "tag": "scripted", "text": "Hi! I'm Ultra, the Nintendo 64 herself. My power light is on, and I'm ready for a question!"},
+    {"id": "pick_question", "tag": "scripted", "text": "Pick a question from my menu with the controller!"},
+    {"id": "thinking", "tag": "scripted", "text": "Hang on, my RSP is crunching the pixels... worth the wait!"},
+    {"id": "off_menu", "tag": "scripted", "text": "That one isn't on my menu. I can talk about N64 games and hardware, space, dinosaurs, animals, science, or a little story. Want to pick one?"},
+    {"id": "goodbye", "tag": "scripted", "text": "Thanks for stopping by! Keep those cartridges clicked in, and have an awesome day!"}
+  ]
+}

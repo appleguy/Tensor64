@@ -1,0 +1,29 @@
+{
+  "schema": "tensor64-ultra-convention-booth-menu-v1",
+  "questions": [
+    {"id": "BM-001", "topic": "retro_games_hardware", "text": "Why do some old 3D games look a little wobbly?", "tag": "scripted"},
+    {"id": "BM-002", "topic": "retro_games_hardware", "text": "What does the Expansion Pak add to my N64?", "tag": "scripted"},
+    {"id": "BM-003", "topic": "retro_games_hardware", "text": "Can two people play with just two controllers?", "tag": "scripted"},
+    {"id": "BM-004", "topic": "retro_games_hardware", "text": "How do I find the Water Temple in Ocarina of Time?", "tag": "scripted"},
+    {"id": "BM-005", "topic": "retro_games_hardware", "text": "Why won't my game cartridge start sometimes?", "tag": "scripted"},
+    {"id": "BM-006", "topic": "retro_games_hardware", "text": "What does the Rumble Pak do on a controller?", "tag": "scripted"},
+    {"id": "BM-007", "topic": "retro_games_hardware", "text": "Which N64 game is best for a group of friends?", "tag": "scripted"},
+    {"id": "BM-008", "topic": "retro_games_hardware", "text": "What was the 64DD supposed to do?", "tag": "scripted"},
+    {"id": "BM-009", "topic": "science_nature", "text": "Why is the sky blue during the day?", "tag": "scripted"},
+    {"id": "BM-010", "topic": "science_nature", "text": "Are birds related to dinosaurs?", "tag": "scripted"},
+    {"id": "BM-011", "topic": "science_nature", "text": "How do bats find bugs in the dark?", "tag": "scripted"},
+    {"id": "BM-012", "topic": "science_nature", "text": "How does a rainbow get its colors?", "tag": "scripted"},
+    {"id": "BM-013", "topic": "science_nature", "text": "Why does the Moon look different each night?", "tag": "scripted"},
+    {"id": "BM-014", "topic": "science_nature", "text": "How can a cactus live with so little rain?", "tag": "scripted"},
+    {"id": "BM-015", "topic": "english_narratives", "text": "Tell me a tiny story about a sleepy star.", "tag": "scripted"},
+    {"id": "BM-016", "topic": "english_narratives", "text": "What's the difference between their, there, and they're?", "tag": "scripted"},
+    {"id": "BM-017", "topic": "english_narratives", "text": "Make up a riddle about a game controller.", "tag": "scripted"},
+    {"id": "BM-018", "topic": "english_narratives", "text": "Can you explain a volcano in kid-friendly words?", "tag": "scripted"},
+    {"id": "BM-019", "topic": "english_narratives", "text": "Name three words that rhyme with moon.", "tag": "scripted"},
+    {"id": "BM-020", "topic": "grounded_conversation", "text": "I'm nervous about speaking in front of everyone. Any tips?", "tag": "scripted"},
+    {"id": "BM-021", "topic": "grounded_conversation", "text": "My friend and I can't agree on which game to play. What now?", "tag": "scripted"},
+    {"id": "BM-022", "topic": "grounded_conversation", "text": "What's a friendly way to ask someone to join my game?", "tag": "scripted"},
+    {"id": "BM-023", "topic": "grounded_conversation", "text": "What happens if I get one of these answers wrong?", "tag": "scripted"},
+    {"id": "BM-024", "topic": "ultra_persona", "text": "Who are you, and what pronouns do you use?", "tag": "scripted"}
+  ]
+}
