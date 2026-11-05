@@ -42,6 +42,16 @@ optimizer update. The focused trainer test passed after this resume guard was
 added. A subsequent regression also rejects changing the checkpoint's Q15
 scale to FP32 on fixture resume.
 
+In `25556f57`, synthetic fixture checkpoints also bind their update settings,
+including batch size, accumulation, learning-rate schedule, optimizer, model
+configuration and active optimization flags. Trainer regressions reject a
+changed learning rate, batch size, total steps or missing contract; the same
+settings still reproduce three resumed updates. A fresh run using `--no-resume`
+cannot overwrite fixture checkpoints in the same directory. The full focused
+CPU suite passed 42 tests, including the 5,000 / 250,000 chat EOS audit above.
+This binding is specific to the synthetic fixture and is not a production
+launch contract.
+
 An independent numerical schedule test uses the trainer's WSD function with
 22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
 peak at step 19,465 and decreases on the next step; the QAT boundary helper
