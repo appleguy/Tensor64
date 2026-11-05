@@ -1,0 +1,83 @@
+{
+  "schema": "rsp-superopt-physical-spotcheck-draft/v1",
+  "status": "DRAFT_NOT_EXECUTED",
+  "source_issue": "T-23",
+  "physical_owner_issue": "T-24",
+  "consumer_issue": "T-20",
+  "authorization": "No physical access used or granted by this manifest; T-24 applies its existing console admission and preservation rules.",
+  "source_sha256": "65d5f29013b29c46f344e3f7387c479282bf34ce0a5f18811549dfd2b8960d61",
+  "tile": {
+    "rows": 32,
+    "columns": 64,
+    "MACs": 2048,
+    "seed": 1996
+  },
+  "conditions": [
+    "Same linked overlay except selected schedule; pin ROM/ELF/toolchain and final word readback.",
+    "Exclusive SC64 admission; private raw capture; fixed console/cache/workload/calibration.",
+    "Verify all output and guard bytes before timing; Ares ratio is not physical throughput."
+  ],
+  "comparisons": [
+    {
+      "winner": "w1",
+      "order": [
+        "baseline",
+        "w1",
+        "baseline"
+      ],
+      "build_define": "T64_RSP_SUPEROPT=1",
+      "repeat_tiles": [
+        64,
+        256
+      ],
+      "ares_cycles_per_tile": 803,
+      "expected": "All 32 signed32 results and all DMEM guards byte-identical to baseline and C oracle.",
+      "record": [
+        "raw trials",
+        "DP_CLOCK/Count with empty control",
+        "output bytes",
+        "ROM readback",
+        "errors"
+      ],
+      "stop_on": [
+        "output/guard mismatch",
+        "unexplained reset or timing anomaly",
+        "readback mismatch"
+      ]
+    },
+    {
+      "winner": "w2",
+      "order": [
+        "baseline",
+        "w2",
+        "baseline"
+      ],
+      "build_define": "T64_RSP_SUPEROPT=2",
+      "repeat_tiles": [
+        64,
+        256
+      ],
+      "ares_cycles_per_tile": 803,
+      "expected": "All 32 signed32 results and all DMEM guards byte-identical to baseline and C oracle.",
+      "record": [
+        "raw trials",
+        "DP_CLOCK/Count with empty control",
+        "output bytes",
+        "ROM readback",
+        "errors"
+      ],
+      "stop_on": [
+        "output/guard mismatch",
+        "unexplained reset or timing anomaly",
+        "readback mismatch"
+      ]
+    }
+  ],
+  "handoff": {
+    "schedule": "winners/w1.json",
+    "assembler_patch": "winners/w1.patch",
+    "pipe_cycles_per_tile": 803,
+    "ares_cycles_per_tile": 803,
+    "scope": "2048-MAC Batch inner body only; dispatch/DMA excluded"
+  }
+}

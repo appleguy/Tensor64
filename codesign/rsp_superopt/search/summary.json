@@ -1,0 +1,264 @@
+{
+  "schema": "rsp-search-frontier/v1",
+  "evidence_class": "HOST + EMULATOR + SIM; UNCLEAN; no physical timing",
+  "baseline": {
+    "cycles": 823,
+    "dual_issue_slots": 92,
+    "stall_cycles": 43,
+    "stalls_by_cause": {
+      "su_load_raw": 0,
+      "vu_raw": 36,
+      "load_store_2": 4,
+      "branch": 3
+    },
+    "loop_entry": 112,
+    "image_bytes": 988
+  },
+  "search": {
+    "attempts": 80000,
+    "unique_per_lane_sum": 61930,
+    "static_passes": 61930,
+    "static_acceptance_rate": 1.0,
+    "finalists_full_corpus_passed": 5,
+    "note": "Topological generation; per-lane distinct, not globally deduplicated. Full-corpus acceptance is 5/5 finalists, not every screened schedule.",
+    "deterministic_word_replay": true
+  },
+  "winners": [
+    {
+      "schema": "rsp-equiv/v1",
+      "target": "batch",
+      "seed": 1996,
+      "requested_random_tiles": 10000,
+      "tiles_checked": 10059,
+      "pass": true,
+      "dynamic_pass": true,
+      "evidence_class": "HOST + EMULATOR (Ares); no hardware timing",
+      "reason": "bit-exact on seeded corpus; legal permutation",
+      "winner": "w1",
+      "unroll": 1,
+      "profiled_tiles": 10059,
+      "ares": {
+        "cycles": 803,
+        "dual_issue_slots": 120,
+        "stall_cycles": 51,
+        "stalls_by_cause": {
+          "su_load_raw": 0,
+          "vu_raw": 48,
+          "load_store_2": 0,
+          "branch": 3
+        },
+        "loop_entry": 112,
+        "image_bytes": 988
+      },
+      "corrected": {
+        "cycles": 803,
+        "dual_issue_slots": 108,
+        "stalls_by_cause": {
+          "taken_branch": 3,
+          "vu_raw": 36
+        },
+        "instructions": 872
+      },
+      "overlay_imem_bytes": 3664,
+      "elf_exact_word_match": true,
+      "wall_seconds": 80.706
+    },
+    {
+      "schema": "rsp-equiv/v1",
+      "target": "batch",
+      "seed": 1996,
+      "requested_random_tiles": 10000,
+      "tiles_checked": 10059,
+      "pass": true,
+      "dynamic_pass": true,
+      "evidence_class": "HOST + EMULATOR (Ares); no hardware timing",
+      "reason": "bit-exact on seeded corpus; legal permutation",
+      "winner": "w2",
+      "unroll": 1,
+      "profiled_tiles": 10059,
+      "ares": {
+        "cycles": 803,
+        "dual_issue_slots": 120,
+        "stall_cycles": 51,
+        "stalls_by_cause": {
+          "su_load_raw": 0,
+          "vu_raw": 48,
+          "load_store_2": 0,
+          "branch": 3
+        },
+        "loop_entry": 112,
+        "image_bytes": 988
+      },
+      "corrected": {
+        "cycles": 803,
+        "dual_issue_slots": 112,
+        "stalls_by_cause": {
+          "taken_branch": 3,
+          "vu_raw": 40
+        },
+        "instructions": 872
+      },
+      "overlay_imem_bytes": 3664,
+      "elf_exact_word_match": true,
+      "wall_seconds": 81.406
+    },
+    {
+      "schema": "rsp-equiv/v1",
+      "target": "batch",
+      "seed": 1996,
+      "requested_random_tiles": 10000,
+      "tiles_checked": 10059,
+      "pass": true,
+      "dynamic_pass": true,
+      "evidence_class": "HOST + EMULATOR (Ares); no hardware timing",
+      "reason": "bit-exact on seeded corpus; legal permutation",
+      "winner": "w3",
+      "unroll": 1,
+      "profiled_tiles": 10059,
+      "ares": {
+        "cycles": 803,
+        "dual_issue_slots": 120,
+        "stall_cycles": 51,
+        "stalls_by_cause": {
+          "su_load_raw": 0,
+          "vu_raw": 48,
+          "load_store_2": 0,
+          "branch": 3
+        },
+        "loop_entry": 112,
+        "image_bytes": 988
+      },
+      "corrected": {
+        "cycles": 803,
+        "dual_issue_slots": 108,
+        "stalls_by_cause": {
+          "taken_branch": 3,
+          "vu_raw": 36
+        },
+        "instructions": 872
+      },
+      "overlay_imem_bytes": 3664,
+      "elf_exact_word_match": true,
+      "wall_seconds": 80.619
+    },
+    {
+      "schema": "rsp-equiv/v1",
+      "target": "batch",
+      "seed": 1996,
+      "requested_random_tiles": 10000,
+      "tiles_checked": 10059,
+      "pass": true,
+      "dynamic_pass": true,
+      "evidence_class": "HOST + EMULATOR (Ares); no hardware timing",
+      "reason": "bit-exact on seeded corpus; legal permutation",
+      "winner": "w4",
+      "unroll": 1,
+      "profiled_tiles": 10059,
+      "ares": {
+        "cycles": 803,
+        "dual_issue_slots": 120,
+        "stall_cycles": 51,
+        "stalls_by_cause": {
+          "su_load_raw": 0,
+          "vu_raw": 48,
+          "load_store_2": 0,
+          "branch": 3
+        },
+        "loop_entry": 112,
+        "image_bytes": 988
+      },
+      "corrected": {
+        "cycles": 803,
+        "dual_issue_slots": 108,
+        "stalls_by_cause": {
+          "taken_branch": 3,
+          "vu_raw": 36
+        },
+        "instructions": 872
+      },
+      "overlay_imem_bytes": 3664,
+      "elf_exact_word_match": true,
+      "wall_seconds": 80.622
+    },
+    {
+      "schema": "rsp-equiv/v1",
+      "target": "batch",
+      "seed": 1996,
+      "requested_random_tiles": 10000,
+      "tiles_checked": 10059,
+      "pass": true,
+      "dynamic_pass": true,
+      "evidence_class": "HOST + EMULATOR (Ares); no hardware timing",
+      "reason": "bit-exact on seeded corpus; legal permutation",
+      "winner": "w5",
+      "unroll": 1,
+      "profiled_tiles": 10059,
+      "ares": {
+        "cycles": 803,
+        "dual_issue_slots": 120,
+        "stall_cycles": 51,
+        "stalls_by_cause": {
+          "su_load_raw": 0,
+          "vu_raw": 48,
+          "load_store_2": 0,
+          "branch": 3
+        },
+        "loop_entry": 112,
+        "image_bytes": 988
+      },
+      "corrected": {
+        "cycles": 803,
+        "dual_issue_slots": 108,
+        "stalls_by_cause": {
+          "taken_branch": 3,
+          "vu_raw": 36
+        },
+        "instructions": 872
+      },
+      "overlay_imem_bytes": 3664,
+      "elf_exact_word_match": true,
+      "wall_seconds": 80.659
+    }
+  ],
+  "lower_bounds": {
+    "1": {
+      "critical_path_cycles_per_group": 198,
+      "groups_per_tile": 4,
+      "critical_path_cycles_per_tile": 795,
+      "SU_issue_bound": 136,
+      "VU_issue_bound": 736,
+      "unit_latency_path_instructions": 708,
+      "whole_overlay_link_pass": true,
+      "imem_bytes": 3664,
+      "max_ares_cycle_reduction_pct": 3.402187120291616
+    },
+    "2": {
+      "critical_path_cycles_per_group": 391,
+      "groups_per_tile": 2,
+      "critical_path_cycles_per_tile": 783,
+      "SU_issue_bound": 134,
+      "VU_issue_bound": 736,
+      "unit_latency_path_instructions": 704,
+      "whole_overlay_link_pass": false,
+      "imem_bytes": null,
+      "max_ares_cycle_reduction_pct": 4.860267314702309
+    },
+    "4": {
+      "critical_path_cycles_per_group": 777,
+      "groups_per_tile": 1,
+      "critical_path_cycles_per_tile": 777,
+      "SU_issue_bound": 133,
+      "VU_issue_bound": 736,
+      "unit_latency_path_instructions": 702,
+      "whole_overlay_link_pass": false,
+      "imem_bytes": null,
+      "max_ares_cycle_reduction_pct": 5.589307411907655
+    }
+  },
+  "acceptance_scope": "Dependency-preserving permutations and global bijective register renames admitted by rsp_equiv; fixed two-command overlay; bounded unroll 1/2/4.",
+  "libraries_sha256": {
+    "profile": "71d4f4b72187fd722384d3c839ff078f7dfd2065e966557898cafd8d1f66f0af",
+    "ares_equiv": "b9b956ff5eaef4b541d2eebcdd639992e48179c3f86759df6a7c0055ac2fcec1",
+    "references": "5ba108b034861a5f84268bf1a378e10dd89c3837670939703552c29db29b1654"
+  }
+}
