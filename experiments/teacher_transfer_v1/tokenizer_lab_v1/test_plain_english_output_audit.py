@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Off-console surface-only plain-English target contract."""
+"""Off-console advisory English-first style observation, not a tokenizer veto."""
+import json
+from pathlib import Path
+import tempfile
 import unittest
-from plain_english_output_audit import violations
+from plain_english_output_audit import violations, style_flags, audit_jsonl
 
 class PlainEnglishOutputTests(unittest.TestCase):
     def test_plain_paragraph(self):
@@ -32,6 +35,22 @@ class PlainEnglishOutputTests(unittest.TestCase):
         self.assertIn("json_object", violations('{"status":"ok"}'))
     def test_no_semantic_english_claim(self):
         self.assertEqual(violations("xyzxyz a1 baz???"), [])
+    def test_markup_is_only_an_advisory_style_signal(self):
+        self.assertIn("markdown", style_flags("# Markdown heading"))
+        self.assertIn("html", style_flags("<think>private channel</think>"))
+        # Neither observation is a rejection of vocabulary representability.
+        self.assertEqual(violations("<|im_start|>"), [])
+    def test_audit_never_claims_tokenizer_rejection_or_coverage(self):
+        with tempfile.TemporaryDirectory() as root:
+            source=Path(root)/"source.jsonl"
+            target=Path(root)/"receipt.json"
+            source.write_text(json.dumps({"illustrative_reference":"# Hello"})+"\n",encoding="utf8")
+            result=audit_jsonl(source,"illustrative_reference",target)
+            self.assertEqual(result["advisory_style_flagged_records"],1)
+            self.assertIsNone(result["tokenizer_representation_rejections"])
+            self.assertFalse(result["tokenizer_coverage_was_tested"])
+            self.assertTrue(result["markdown_thinking_and_control_tokens_are_permitted"])
+            self.assertEqual(json.loads(target.read_text())["schema"],"t64-english-first-style-observation-v2")
 
 if __name__ == "__main__":
     unittest.main()
