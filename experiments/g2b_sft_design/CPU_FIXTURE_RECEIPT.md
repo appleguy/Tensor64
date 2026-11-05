@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `73dccb51`. This is provisional
+Trainer and fixture implementation: Tensor64 `62a2a399`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 52 passed. The compact synthetic chat sampler consumed one
+Result: 53 passed. The previously recorded compact synthetic chat sampler audit consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -68,6 +68,12 @@ bytes. The index still holds per-window exposures and other fixture state remain
 in memory. This path relies on one accounting call per indexed draw and saves
 the index with the ledger; old interval-ledger fixture checkpoints are rejected.
 This is not production replay or source qualification.
+
+In `62a2a399`, extending the compact general index marks its view pending.
+The sampler refuses draws, checkpoint creation and checkpoint restoration until
+the caller binds a view. A regression starts with an unexhausted old view,
+checks those refusals, and verifies deterministic resume after rebinding while
+preserving exposure counts. View membership remains the caller's responsibility.
 
 Tensor64 `cc6680a7` adds a separate disk-backed TRAIN chat token store built
 from the provisional pinned catalog and tokenizer. It streams complete records,
