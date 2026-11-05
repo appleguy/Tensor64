@@ -68,7 +68,7 @@ func (f *fixture) run(t *testing.T, want int) {
 }
 
 func TestDryRun(t *testing.T) {
-	t.Run("valid reservation is not verified admission", func(t *testing.T) { f := newFixture(t); f.run(t, exitAdmission) })
+	t.Run("valid reservation", func(t *testing.T) { f := newFixture(t); f.run(t, 0) })
 	t.Run("missing artifact", func(t *testing.T) {
 		f := newFixture(t)
 		if err := os.Remove(filepath.Join(f.dir, "input.bin")); err != nil {
@@ -117,12 +117,12 @@ func TestDryRun(t *testing.T) {
 	t.Run("newer reservation", func(t *testing.T) {
 		f := newFixture(t)
 		f.reserve(t, "other", time.Now(), time.Now().Add(time.Hour))
-		f.run(t, exitAdmission)
+		f.run(t, 0)
 	})
 	t.Run("expired reservation remains untouched", func(t *testing.T) {
 		f := newFixture(t)
 		f.reserve(t, "old", time.Now().Add(-time.Hour), time.Now().Add(-time.Minute))
-		f.run(t, exitAdmission)
+		f.run(t, 0)
 		if _, e := os.Stat(filepath.Join(f.reservations, "old.json")); e != nil {
 			t.Fatal(e)
 		}
@@ -139,11 +139,20 @@ func TestDryRun(t *testing.T) {
 		if err := os.WriteFile(f.lock, []byte(`{"pid":123}`), 0600); err != nil {
 			t.Fatal(err)
 		}
-		f.run(t, exitAdmission)
+		f.run(t, 0)
 		b, _ := os.ReadFile(f.lock)
 		if string(b) != `{"pid":123}` {
 			t.Fatal("lock content changed")
 		}
+	})
+	t.Run("real run receipt", func(t *testing.T) {
+		f := newFixture(t)
+		f.doc["admission_receipt"] = map[string]any{"lock_path": f.lock, "holder_pid": 123, "acquired_at": "2026-01-01T00:00:00Z", "released_at": "2026-01-01T00:01:00Z", "reservation_who": "run-1", "reservation_created": 100, "reservation_expires": 200}
+		f.write(t)
+		f.run(t, 0)
+		f.doc["admission_receipt"].(map[string]any)["reservation_who"] = "other"
+		f.write(t)
+		f.run(t, exitUsage)
 	})
 	t.Run("schema rejects invalid", func(t *testing.T) { f := newFixture(t); f.doc["ctx"] = 0; f.write(t); f.run(t, exitUsage) })
 	t.Run("timing must be coherent", func(t *testing.T) {

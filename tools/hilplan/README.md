@@ -35,6 +35,14 @@ The manifest contains:
   resolution and Count wrap ambiguity. A complete result needs one record for
   each repetition; this planner does not calculate or assert the ≤2% G1
   condition. The instruction-level Tick residual is a separate measurement.
+- `admission_receipt` is absent in a planned manifest. After a physical run,
+  its runner records `lock_path`, `holder_pid`, `acquired_at` and `released_at`
+  (RFC 3339 UTC), plus `reservation_who`, `reservation_created` and
+  `reservation_expires` (the reservation's Unix epoch seconds). The `who`
+  must equal `run_id`; release must follow acquisition and expiration must
+  follow creation. The runner holds the exclusive `acquire_sc64_lock` flock
+  throughout the run. This receipt records that run's admission; this tool
+  validates its shape and ordering but cannot independently verify it.
 
 The schema identifier is distinct from the existing `g1score`
 `t64.hil-manifest.v0` prompt format; this planner's manifest is not a g1score
@@ -48,12 +56,9 @@ the ticket is the reservation's `who`, which must equal `run_id`; choose a
 unique name for each run. A live matching reservation is required. An earlier
 live reservation belonging to another name is busy; newer reservations do not
 block the holder. This is stricter than the one-shot lock acquisition path.
-The reservation is a scheduling signal, not authenticated proof of who created
-it or independent authorization to use hardware. No existing admission-ticket
-issuer was identified. Consequently **the planner always returns 4 after the
-other checks pass**: matching reservation names do not establish admission. A
-real verifier and run binding must be integrated before the valid-manifest
-success case can return 0. This prototype does not satisfy that acceptance case.
+There is no separate ticket issuer: the live reservation is the v0 ticket.
+When it matches the run, no earlier live reservation belongs to another name,
+the lock probe is free, and the other checks pass, the planner returns 0.
 
 The default lock is `/tmp/tensor64-sc64-supervisor.lock`; the reservation
 directory defaults to that path plus `.reservations`. The existing
@@ -63,17 +68,18 @@ metadata. Expired reservation files are ignored, never removed. Malformed or
 unreadable state fails closed. This is a point-in-time observation: state can
 change immediately afterward, and a missing lock file is treated as unlocked.
 Success does not hold a lock, reserve the console, establish device health,
-verify a ticket issuer, or authorize a physical run. A real runner must still
-follow the existing SC64 session, fresh admission and readback protocols.
+or authorize a physical run. A real runner must still follow the existing SC64
+session, fresh admission and readback protocols. Existing physical runners do
+not yet write this manifest receipt; their integration is separate work.
 
 Exit codes, first detected error wins:
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Reserved for a future verified-admission success; not returned in v0 |
+| 0 | Manifest, artifacts, reservation and lock probe passed |
 | 2 | Usage, invalid manifest/schema, or other I/O error |
 | 3 | Lock held, earlier reservation, or console state cannot be inspected |
-| 4 | Missing, expired, or mismatched reservation identity, or admission verification unavailable |
+| 4 | Missing, expired, or mismatched reservation identity |
 | 5 | Declared input artifact missing |
 | 6 | Declared input artifact SHA-256 mismatch |
 

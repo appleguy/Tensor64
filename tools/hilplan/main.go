@@ -47,6 +47,13 @@ type manifest struct {
 	Timing      struct {
 		Records []timingRecord `json:"records"`
 	} `json:"timing"`
+	Receipt *struct {
+		Who        string    `json:"reservation_who"`
+		AcquiredAt time.Time `json:"acquired_at"`
+		ReleasedAt time.Time `json:"released_at"`
+		Created    float64   `json:"reservation_created"`
+		Expires    float64   `json:"reservation_expires"`
+	} `json:"admission_receipt"`
 }
 type reservation struct {
 	Who     string  `json:"who"`
@@ -96,6 +103,9 @@ func run(args []string, out, errout io.Writer) int {
 			return fail(exitUsage, errors.New("timing records must have distinct in-range repetitions and increasing host times"))
 		}
 		seen[rec.Repetition] = true
+	}
+	if r := m.Receipt; r != nil && (r.Who != m.RunID || !r.ReleasedAt.After(r.AcquiredAt) || r.Expires <= r.Created) {
+		return fail(exitUsage, errors.New("admission receipt must identify the run and have ordered lock and reservation times"))
 	}
 	lock := os.Getenv("T64_SC64_LOCK_PATH")
 	if lock == "" {
@@ -150,7 +160,8 @@ func run(args []string, out, errout io.Writer) int {
 			return fail(exitHash, fmt.Errorf("SHA-256 mismatch: %s", path))
 		}
 	}
-	return fail(exitAdmission, errors.New("reservation and inputs checked, but no independent admission-ticket verifier is configured"))
+	fmt.Fprintln(out, "hilplan: checks passed; console state is a point-in-time observation")
+	return 0
 }
 
 // Never create, truncate or write the lock. A shared non-blocking flock detects

@@ -8,6 +8,19 @@
     "schema": {"const": "t64.hilplan-manifest.v0"},
     "run_id": {"$ref": "#/$defs/identity"},
     "admission_ticket_id": {"$ref": "#/$defs/identity"},
+    "admission_receipt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["lock_path", "holder_pid", "acquired_at", "released_at", "reservation_who", "reservation_created", "reservation_expires"],
+      "properties": {
+        "lock_path": {"type": "string", "minLength": 1},
+        "holder_pid": {"type": "integer", "minimum": 1},
+        "acquired_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "released_at": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "reservation_who": {"$ref": "#/$defs/identity"},
+        "reservation_created": {"type": "number", "exclusiveMinimum": 0},
+        "reservation_expires": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
     "rom": {"$ref": "#/$defs/artifact"},
     "layout": {"$ref": "#/$defs/artifact"},
     "layout_format": {"const": "deployment_layout_v1"},
