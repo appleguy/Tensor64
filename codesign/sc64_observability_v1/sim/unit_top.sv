@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Small widths accelerate real carry, wrap and age saturation boundary tests.
-module unit_top(
+module unit_top #(parameter WIDTH=4, AGE_WIDTH=4)(
     input clk,reset,arm,freeze,
     input [11:0] raw,owned,done,
     input [5:0] bytes_done,
@@ -15,7 +15,7 @@ module unit_top(
     output [15:0] sequence_id,
     output [31:0] data
 );
-    sc64_observe #(.TARGETS(7),.WIDTH(4),.AGE_WIDTH(4)) obs(
+    sc64_observe #(.TARGETS(7),.WIDTH(WIDTH),.AGE_WIDTH(AGE_WIDTH)) obs(
         .clk(clk),.reset(reset),.arm(arm),.freeze(freeze),.raw(raw),.owned(owned),.done(done),
         .sd_bytes(bytes_done),.pi_pending(pending),
         .pi_busy(flags[0]),.sd_busy(flags[1]),.pi_sdram(flags[2]),.pi_flash(flags[3]),

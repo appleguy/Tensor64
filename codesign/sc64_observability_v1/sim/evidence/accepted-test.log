@@ -1,0 +1,19 @@
+verilator --cc --exe --build --assert -Wno-fatal --timescale 10ns/1ns -j 8 -CFLAGS '-O3 -mcpu=apple-m2 -std=c++17' -Iwork/on/fw/rtl -Iwork/on/fw/rtl/memory -Iwork/on/fw/rtl/n64 -Iwork/on/fw/rtl/fifo -Iwork/on/fw/rtl/usb -Iwork/on/fw/rtl/vendor -Iwork/base/fw/tests/mocks -Iwork/base/fw/tests/mocks/vendor --top-module observed_path --Mdir build/path work/on/fw/rtl/memory/mem_bus.sv work/on/fw/rtl/memory/dma_scb.sv work/on/fw/rtl/n64/n64_scb.sv work/on/fw/rtl/n64/n64_reg_bus.sv work/on/fw/rtl/fifo/fifo_bus.sv work/on/fw/rtl/memory/memory_arbiter.sv work/on/fw/rtl/memory/memory_dma.sv work/on/fw/rtl/memory/memory_sdram.sv work/on/fw/rtl/n64/n64_pi.sv work/on/fw/rtl/n64/n64_pi_fifo.sv work/base/fw/tests/mocks/dma_controller_mock.sv work/base/fw/tests/mocks/fifo_mock.sv work/base/fw/tests/mocks/fifo_bus_fifo_mock.sv work/base/fw/tests/mocks/memory_sdram_mock.sv work/on/fw/rtl/sc64_observe.sv path.sv /Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/sc64_observability_v1/sim/bench.cpp > build/path-build.log 2> build/path-build.err
+build/unit/Vunit_top > build/unit.log
+cat build/unit.log
+PASS counter unit cycles=10667 width=4 age=4 freeze/arm/censor/error/indexed-read
+build/production/Vunit_top > build/production.log
+cat build/production.log
+PASS counter unit cycles=76205 width=32 age=16 freeze/arm/censor/error/indexed-read
+build/path/Vobserved_path 1 1000000 > build/seed1.log
+cat build/seed1.log
+PASS seed=1 cycles=1000000 compared_phases=3000000 pi_output_phases=10882 pi_sdram_transactions=11558 sd_sdram_transactions=14285 usb_sdram_transactions=13775 overlap=166488 gated=83370 pi_words_checked=10840 pi_data_phases_checked=168196 counters_checked=77 ages_checked=6
+TOTAL 59473 0 7 791 2835 2835 41316 109739 106344 51381 101801 95991 17188 0 4 2516 585 588 85528 18117 17561 138471 103335 88282 11558 0 1 253 405 405 13775 15677 15192 14285 14543 13713 20633 23318 20118 56 6741 6426 0 5630 0 0 3 0 999943 351309 439389 166488 83370 0 0 0 5527 66 0 0 0 2 5581 43 41 0 0 0 410 570 52 0 0 0 0 140 65
+build/path/Vobserved_path 27 1000000 > build/seed27.log
+cat build/seed27.log
+PASS seed=27 cycles=1000000 compared_phases=3000000 pi_output_phases=11424 pi_sdram_transactions=12116 sd_sdram_transactions=12491 usb_sdram_transactions=13489 overlap=167630 gated=83418 pi_words_checked=11351 pi_data_phases_checked=178856 counters_checked=77 ages_checked=6
+TOTAL 62483 0 0 515 2835 2835 48995 109739 100590 34022 100191 96747 17746 0 0 2786 585 585 99799 18117 16610 135900 101009 83846 12116 0 0 161 405 405 13489 15677 14370 12491 14313 13821 19619 22809 20376 50 6806 7240 5627 3 0 0 0 0 999943 372429 425619 167630 83418 0 0 0 5437 71 0 0 0 1 5581 74 72 0 0 0 523 604 57 0 0 0 0 136 62
+build/path/Vobserved_path 1996 1000000 > build/seed1996.log
+cat build/seed1996.log
+PASS seed=1996 cycles=1000000 compared_phases=3000000 pi_output_phases=11125 pi_sdram_transactions=11752 sd_sdram_transactions=14099 usb_sdram_transactions=13623 overlap=179716 gated=85929 pi_words_checked=10986 pi_data_phases_checked=175039 counters_checked=77 ages_checked=6
+TOTAL 60694 0 0 623 2835 2835 47815 109739 109564 40901 97160 105525 21478 0 0 2682 588 585 89904 18117 18092 135973 94328 107892 11752 0 0 163 405 405 13623 15677 15652 14099 13880 15075 20914 22042 21615 48 7437 8510 9723 3 0 0 0 0 999943 366460 429801 179716 85929 0 0 0 5909 93 0 0 0 1 1763 67 66 0 0 0 529 609 69 0 0 0 0 138 70

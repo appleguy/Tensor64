@@ -1,0 +1,18 @@
+
+-- Running command `read_verilog -sv -defer -noautowire work/on/fw/rtl/memory/mem_bus.sv work/on/fw/rtl/memory/memory_sdram.sv; hierarchy -check -top memory_sdram; write_json build/frontend-probe.json' --
+
+1. Executing Verilog-2005 frontend: work/on/fw/rtl/memory/mem_bus.sv
+Parsing SystemVerilog input from `work/on/fw/rtl/memory/mem_bus.sv' to AST representation.
+Storing AST representation for module `$abstract\mem_bus'.
+Successfully finished Verilog frontend.
+
+2. Executing Verilog-2005 frontend: work/on/fw/rtl/memory/memory_sdram.sv
+Parsing SystemVerilog input from `work/on/fw/rtl/memory/memory_sdram.sv' to AST representation.
+work/on/fw/rtl/memory/memory_sdram.sv:113: Warning: Yosys has only limited support for tri-state logic at the moment.
+Storing AST representation for module `$abstract\memory_sdram'.
+Successfully finished Verilog frontend.
+
+3. Executing HIERARCHY pass (managing design hierarchy).
+
+4. Executing AST frontend in derive mode using pre-parsed AST for module `\memory_sdram'.
+Generating RTLIL representation for module `\memory_sdram'.

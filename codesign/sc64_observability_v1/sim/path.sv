@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Port of the official Verilator test path onto upstream a1e7996.
 // SDRAM and FIFO mocks are reused verbatim from b37d687 (see prepare.sh).
-module observed_path #(parameter OBSERVE=0) (
+module path_core #(parameter OBSERVE=0) (
     input clk, reset, arm, freeze,
     input aleh, alel, rd, wr,
     input [15:0] ad_in,
@@ -25,7 +25,8 @@ module observed_path #(parameter OBSERVE=0) (
     output [31:0] data,
     output [15:0] pi_data,
     output pi_oe,
-    output trace_equal
+    output fifo_flush, fifo_push, fifo_pop, pi_take,
+    output [15:0] fifo_word, fifo_head
 );
     n64_scb scb();
     n64_reg_bus regs();
@@ -114,6 +115,12 @@ module observed_path #(parameter OBSERVE=0) (
         scb.pi_flash_active,scb.pi_sdram_active,sd_busy,pi_busy};
     assign pi_data=pi.n64_pi_ad_out;
     assign pi_oe=pi.n64_pi_ad_oe;
+    assign fifo_flush=reset || !pi.pi_reset || pi.alel_op;
+    assign fifo_push=pi.read_fifo_write;
+    assign fifo_pop=pi.read_fifo_read;
+    assign fifo_word=pi.read_fifo_wdata;
+    assign fifo_head=pi.read_fifo_rdata;
+    assign pi_take=pi.read_port==1 && !pi.read_fifo_empty && (pi.read_op || pi.read_fifo_wait);
     // Every interface output of arbiter, SDRAM controller and PI, even when idle.
     assign trace_bus={
         n64.request,n64.write,n64.wmask,n64.address,n64.wdata,n64.ack,n64.rdata,
@@ -126,17 +133,12 @@ module observed_path #(parameter OBSERVE=0) (
         sdram.memory_sdram_inst.sdram_dq_output_enable,
         sdram.memory_sdram_inst.sdram_dq_output,
         pi.n64_pi_ad_oe,pi.n64_pi_ad_out,ad,
+        regs.flashram_select,regs.dd_select,regs.cfg_select,
         regs.read,regs.write,regs.address,regs.wdata,
         scb.n64_reset,scb.n64_nmi,scb.sram_done,scb.pi_sdram_active,scb.pi_flash_active,
         scb.pi_debug_address,scb.pi_debug_rw_count,scb.pi_debug_direction,scb.pi_debug_fifo_flags,
         sd_ctl.busy,usb_ctl.busy};
     if(OBSERVE) begin
-        wire [1023:0] baseline_trace;
-        observed_path #(.OBSERVE(0)) baseline(.*,.trace_bus(baseline_trace),
-            .raw(),.owned(),.done(),.bytes_done(),.pending(),.flags(),.bank(),.ages(),
-            .overflow(),.clipped(),.active(),.valid(),.partial(),.sequence_id(),.data(),
-            .pi_data(),.pi_oe(),.trace_equal());
-        assign trace_equal=trace_bus==baseline_trace;
         sc64_observe #(.TARGETS(7)) obs(.clk(clk),.reset(reset),.arm(arm),.freeze(freeze),
             .raw(raw),.owned(owned),.done(done),.sd_bytes(bytes_done),.pi_pending(pending),
             .pi_busy(flags[0]),.sd_busy(flags[1]),.pi_sdram(flags[2]),.pi_flash(flags[3]),
@@ -147,10 +149,47 @@ module observed_path #(parameter OBSERVE=0) (
             .index(index),.data(data),.active(active),.valid(valid),.sequence_id(sequence_id),
             .overflow(overflow),.clipped(clipped),.partial(partial),.bank(bank),.ages(ages));
     end else begin
-        assign trace_equal=1;
         assign bank=0; assign ages=0; assign overflow=0; assign clipped=0;
         assign partial=0; assign sequence_id=0; assign active=0; assign valid=0; assign data=0;
     end
+endmodule
+
+// Sibling instances avoid recursive specialization of the simulation top.
+module observed_path (
+    input clk, reset, arm, freeze,
+    input aleh, alel, rd, wr,
+    input [15:0] ad_in,
+    input sd_start, usb_start, stop_dma, direction, swap_bytes,
+    input [26:0] dma_address, dma_length,
+    input sd_fill, usb_fill,
+    input cfg_request, cfg_write,
+    input [26:0] cfg_address,
+    input [6:0] index,
+    output [1023:0] trace_bus, baseline_trace, trace_diff,
+    output [11:0] raw, owned, done,
+    output [5:0] bytes_done,
+    output [2:0] pending,
+    output [31:0] flags,
+    output [2463:0] bank,
+    output [95:0] ages,
+    output [76:0] overflow,
+    output [2:0] clipped,
+    output active, valid, partial,
+    output [15:0] sequence_id,
+    output [31:0] data,
+    output [15:0] pi_data,
+    output pi_oe, trace_equal,
+    output fifo_flush, fifo_push, fifo_pop, pi_take,
+    output [15:0] fifo_word, fifo_head
+);
+    path_core #(.OBSERVE(1)) candidate(.*);
+    path_core #(.OBSERVE(0)) baseline(.*,.trace_bus(baseline_trace),
+        .raw(),.owned(),.done(),.bytes_done(),.pending(),.flags(),.bank(),.ages(),
+        .overflow(),.clipped(),.active(),.valid(),.partial(),.sequence_id(),.data(),
+        .pi_data(),.pi_oe(),.fifo_flush(),.fifo_push(),.fifo_pop(),.pi_take(),
+        .fifo_word(),.fifo_head());
+    assign trace_diff=trace_bus ^ baseline_trace;
+    assign trace_equal=trace_bus==baseline_trace;
 endmodule
 
 module target_mock(input clk,reset,mem_bus.memory bus);

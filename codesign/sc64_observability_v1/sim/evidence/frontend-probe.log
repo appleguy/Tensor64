@@ -1,0 +1,130 @@
+
+-- Running command `read_verilog -sv work/on/fw/rtl/memory/mem_bus.sv work/on/fw/rtl/memory/memory_sdram.sv; hierarchy -check -top memory_sdram; stat' --
+
+1. Executing Verilog-2005 frontend: work/on/fw/rtl/memory/mem_bus.sv
+Parsing SystemVerilog input from `work/on/fw/rtl/memory/mem_bus.sv' to AST representation.
+Generating RTLIL representation for module `\mem_bus'.
+Successfully finished Verilog frontend.
+
+2. Executing Verilog-2005 frontend: work/on/fw/rtl/memory/memory_sdram.sv
+Parsing SystemVerilog input from `work/on/fw/rtl/memory/memory_sdram.sv' to AST representation.
+work/on/fw/rtl/memory/memory_sdram.sv:113: Warning: Yosys has only limited support for tri-state logic at the moment.
+Generating RTLIL representation for module `\memory_sdram'.
+Warning: wire '\mem_bus.rdata' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:116.9-116.39.
+Warning: wire '\mem_bus.ack' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:193.9-193.28.
+Warning: wire '\mem_bus.ack' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:198.13-198.32.
+work/on/fw/rtl/memory/memory_sdram.sv:73: Warning: Identifier `\mem_bus.wdata' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:78: Warning: Identifier `\mem_bus.address' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:78: Warning: Range select [10:1] out of bounds on signal `\mem_bus.address': Setting all 10 result bits to undef.
+work/on/fw/rtl/memory/memory_sdram.sv:78: Warning: Range select [25:24] out of bounds on signal `\mem_bus.address': Setting all 2 result bits to undef.
+work/on/fw/rtl/memory/memory_sdram.sv:79: Warning: Identifier `\mem_bus.wmask' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:84: Warning: Range select [25:11] out of bounds on signal `\mem_bus.address': Setting all 15 result bits to undef.
+work/on/fw/rtl/memory/memory_sdram.sv:85: Warning: Range select [25:11] out of bounds on signal `\mem_bus.address': Setting all 15 result bits to undef.
+work/on/fw/rtl/memory/memory_sdram.sv:116: Warning: Identifier `\mem_bus.rdata' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:117: Warning: Range select [25:11] out of bounds on signal `\mem_bus.address': Setting all 15 result bits to undef.
+work/on/fw/rtl/memory/memory_sdram.sv:193: Warning: Identifier `\mem_bus.ack' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:233: Warning: Identifier `\mem_bus.request' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:252: Warning: Identifier `\mem_bus.write' is implicitly declared.
+work/on/fw/rtl/memory/memory_sdram.sv:34: Warning: converting real value 1.000000e+04 to binary 10000.
+work/on/fw/rtl/memory/memory_sdram.sv:35: Warning: converting real value 2.000000e+00 to binary 2.
+work/on/fw/rtl/memory/memory_sdram.sv:36: Warning: converting real value 4.000000e+00 to binary 4.
+work/on/fw/rtl/memory/memory_sdram.sv:37: Warning: converting real value 6.000000e+00 to binary 6.
+work/on/fw/rtl/memory/memory_sdram.sv:38: Warning: converting real value 2.000000e+00 to binary 2.
+work/on/fw/rtl/memory/memory_sdram.sv:39: Warning: converting real value 7.820000e+02 to binary 782.
+work/on/fw/rtl/memory/memory_sdram.sv:40: Warning: converting real value 2.000000e+00 to binary 2.
+Successfully finished Verilog frontend.
+
+3. Executing HIERARCHY pass (managing design hierarchy).
+
+3.1. Analyzing design hierarchy..
+Top module:  \memory_sdram
+Generating RTLIL representation for module `\memory_sdram'.
+Warning: wire '\mem_bus.rdata' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:116.9-116.39.
+Warning: wire '\mem_bus.ack' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:193.9-193.28.
+Warning: wire '\mem_bus.ack' is assigned in a block at work/on/fw/rtl/memory/memory_sdram.sv:198.13-198.32.
+work/on/fw/rtl/memory/memory_sdram.sv:34: Warning: converting real value 1.000000e+04 to binary 10000.
+work/on/fw/rtl/memory/memory_sdram.sv:35: Warning: converting real value 2.000000e+00 to binary 2.
+work/on/fw/rtl/memory/memory_sdram.sv:36: Warning: converting real value 4.000000e+00 to binary 4.
+work/on/fw/rtl/memory/memory_sdram.sv:37: Warning: converting real value 6.000000e+00 to binary 6.
+work/on/fw/rtl/memory/memory_sdram.sv:38: Warning: converting real value 2.000000e+00 to binary 2.
+work/on/fw/rtl/memory/memory_sdram.sv:39: Warning: converting real value 7.820000e+02 to binary 782.
+work/on/fw/rtl/memory/memory_sdram.sv:40: Warning: converting real value 2.000000e+00 to binary 2.
+
+3.2. Analyzing design hierarchy..
+Top module:  \memory_sdram
+Used module:     \mem_bus
+
+3.3. Analyzing design hierarchy..
+Top module:  \memory_sdram
+Used module:     \mem_bus
+
+3.4. Analyzing design hierarchy..
+Top module:  \memory_sdram
+Used module:     \mem_bus
+Removed 0 unused modules.
+
+4. Printing statistics.
+
+=== memory_sdram ===
+
+        +----------Local Count, excluding submodules.
+        | 
+      142 wires
+      667 wire bits
+       44 public wires
+      266 public wire bits
+       17 ports
+      103 port bits
+       18 processes
+       39 cells
+        7   $add
+       17   $eq
+        1   $ge
+        2   $logic_and
+        2   $logic_or
+        3   $mux
+        1   $ne
+        1   $not
+        5   $sub
+        1 submodules
+        1   mem_bus
+
+=== mem_bus ===
+
+        +----------Local Count, excluding submodules.
+        | 
+        7 wires
+       64 wire bits
+        7 public wires
+       64 public wire bits
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        | 
+       39 memory_sdram
+
+        +----------Count including submodules.
+        | 
+      149 wires
+      731 wire bits
+       51 public wires
+      330 public wire bits
+       17 ports
+      103 port bits
+        - memories
+        - memory bits
+       18 processes
+       39 cells
+        7   $add
+       17   $eq
+        1   $ge
+        2   $logic_and
+        2   $logic_or
+        3   $mux
+        1   $ne
+        1   $not
+        5   $sub
+        1 submodules
+        1   mem_bus
+

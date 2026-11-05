@@ -1,158 +1,174 @@
-# SC64 observability simulation — incomplete prototype
+# SC64 observability simulation
 
-T-38 / T64-T10B. **Verdict: not feasible in the current prototype.** The
-mandatory behaviour-neutral check fails before stimulus begins. This is a
-failure of the current simulation prototype's acceptance criteria, **not a
-finding that MachXO2 instrumentation is inherently infeasible**. Gateware fit,
-timing and hardware feasibility remain unresolved. T-38 must remain blocked.
+T-38 / T64-T10B. **Verdict: feasible with limits for the passive counter core
+and simulated PI/arbiter/SDRAM subsystem. Integrated-cart feasibility remains
+unresolved. T-38 remains blocked on the requested whole-design resource delta.**
 
-No device commands, flashing, GPU/WRX actions, network source acquisition,
-upstream issue or PR were performed. Paperclip control-plane access was used.
-The research corpus was read only; local working copies are under `work/`.
+Default `make` passes both counter suites and three seeds of one million
+post-reset cycles. This establishes behaviour neutrality in the tested model;
+it does not establish full-top equivalence, capacity fit, routed timing or a
+usable cart API. No device commands, flashing, GPU/WRX actions, network source
+acquisition, upstream issue or PR were performed. Only Paperclip control-plane
+networking was used. The research corpus was read only.
 
-## Provenance and implementation
+## Provenance and scope
 
-The design is [T-37's DESIGN.md](../design/DESIGN.md). Upstream SC64 is
-`a1e7996d2cbe`, recorded by corpus source `sc64-repo-a1e7996`; the corpus
-revision `f4eeadbfd629` is a separate identity. The official harness/mocks are
-from branch `b37d687ed345`, documented by
+Design: [T-37 DESIGN.md](../design/DESIGN.md). Upstream SC64 revision:
+`a1e7996d2cbe`, corpus source ID `sc64-repo-a1e7996`. Corpus revision
+`f4eeadbfd629` is a separate identity. Official mocks/harness source:
+`b37d687ed345`, documented in
 `/Volumes/NVM/n64-research/n64-reference/flashcarts/sc64/SC64_VERILATOR_TESTS.md`.
-The source paths below are relative to that corpus SC64 directory.
+These are source/simulation results, not evidence of deployed gateware.
 
-`prepare.sh` copies the pinned main RTL and the official branch test tree.
-`counters.patch` adds `fw/rtl/sc64_observe.sv` against the pinned upstream tree.
-`observe.sv` is its editable source; rerunning preparation regenerates the patch.
-The copied trees are ignored rather than committed. The upstream repository is
-GPL-3.0; new prototype files carry GPL-3.0-or-later identifiers.
+`prepare.sh` copies the pinned RTL and official test tree under ignored `work/`.
+`counters.patch` adds `fw/rtl/sc64_observe.sv`; `observe.sv` is its editable
+source. The module was unchanged in this continuation. It implements the
+77-accumulator logical schema, six ages/maxima, sticky carries/clipping,
+arm/freeze/reset control and indexed readout. `TARGETS=1` is the SDRAM profile;
+`TARGETS=7` enables all three target banks. GPL licensing is preserved.
 
-The passive observer implements the logical 77-accumulator T-37 schema, six
-16-bit ages/maxima, wrapping accumulators with sticky carry flags, clipping,
-freeze/arm/reset priority, a sequence and indexed read interface. `TARGETS=1`
-is the recommended SDRAM bank; `TARGETS=7` retains all three target banks.
-The test adapter instantiates the full profile next to an uninstrumented
-instance. **The patch does not yet wire a production N64 cfg register extension,
-modify the real top-level gateware, or establish a usable cart telemetry API.**
+The patch remains a **counter-core patch**, integrated in `path.sv` only.
+Production top-level taps, cfg register allocation/exposure, legacy-register
+compatibility and a cart retrieval API have not been implemented or verified.
 
-`path.sv` combines the real main-snapshot PI, memory arbiter, two DMA engines
-and SDRAM controller with the official DMA-controller/FIFO/SDRAM mocks. The
-SDRAM mock supplies synthetic sequential read data, not an addressed memory
-array. Flash and BRAM use new fixed-delay target mocks. The SD DAT/CRC engine
-and USB FT1248 protocol are outside this adapter. Their event accounting is
-exercised with synthetic inputs only; the legacy USB bench was copied but has
-not been ported into the new default target.
+The adapter uses real PI, arbiter, DMA and SDRAM controller RTL, official
+FIFO/DMA/SDRAM mocks, and fixed-delay flash/BRAM targets. The SDRAM mock returns
+a synthetic sequence rather than stored addressed contents. SD DAT/CRC and
+USB FT1248 are outside this path; their observer events receive synthetic unit
+stimulus. No SD-card timing or end-to-end SDRAM write/read integrity is claimed.
 
-Verilator 5.054 cannot parse the unused complex slave modports in
-`rtl/n64/n64_reg_bus.sv:42–64`. Preparation removes those three **unused slave
-modports** from both copied variants; the controller modport used by PI remains
-unchanged. This is a simulator compatibility edit outside `counters.patch`,
-explicitly recorded in `prepare.sh`. No functional RTL was intentionally changed.
+Preparation removes three unused complex slave modports from both copies of
+`n64_reg_bus.sv` for Verilator compatibility. The PI controller modport remains
+unchanged. The production top would need those slave semantics preserved.
 
-## Results and failed checks
+## Startup diagnosis and passing checks
 
-| Check | Recorded result |
+The old testbench recursively instantiated its own top as the baseline while
+building with `-GOBSERVE=1`. Inspection of its generated model found a baseline
+trace declaration/read sites but no baseline datapath or trace driver. The
+initial and post-reset failures therefore did not establish a functional
+counter-induced divergence. This continuation replaces recursion with sibling
+`path_core` instances, explicitly selecting `OBSERVE=0` and `OBSERVE=1`.
+The generated model now contains both datapaths. Field-group and XOR diagnostics
+remain enabled, with **no idle-value masking**. Register selects were added to
+the trace to complete PI output coverage.
+
+| Check | Result |
 | --- | --- |
-| Native compilation | Verilator and Apple Clang 21 compiled both benches for the actual Apple M2 Ultra host with `-mcpu=apple-m2 -std=c++17`. The requested `-O3` is followed by Verilator's `-Os`, so effective optimization is `-Os`; the build log records this. Output is arm64 Mach-O. |
-| Independent counter model | PASS: 10,340 event-level cycles using 4-bit accumulators and 4-bit ages; all 77 values, six ages/maxima, overflow/clipping and capture metadata compared after every edge. |
-| Carry/control boundaries | PASS within that unit test: +1/+2 wraps, age clipping, frozen stability, freeze over arm, arm-crossing request censoring, synthetic SD stop/error accounting. |
-| Initial differential suite | FAIL at cycle 0 for seeds 1, 27, 1996, before reset completed. Preserved in `evidence/initial-differential-failure.txt`. |
-| Retry with comparison after 16 reset cycles | FAIL at cycle 16 for those seeds. Preserved in `evidence/post-reset-differential-failure.txt`. Cause remains undiagnosed. |
-| Three million-cycle equivalence runs | **NOT PASSED.** Each intended run exited at its first comparison. No million-cycle, data-integrity or PI/SD/USB coverage claim is justified. |
-| Final `make` | Not rerun after repeated failures. Expected to fail on the unresolved differential check. |
+| Default `make` | PASS; binary failures propagate directly |
+| Reduced-width independent model | PASS, 10,667 cycles; 4-bit +1/+2 wraps, clipping, capture priority, censoring, errors and indexed reads |
+| Production-width independent model | PASS, 76,205 cycles; all 77 counters and six ages/maxima checked each edge, all eight latency bins, 16-bit clipping, freeze/censor/control and indexed reads |
+| Seed 1 | PASS, 1,000,000 post-reset cycles / 3,000,000 phase comparisons; 10,840 PI words and 168,196 PI output phases checked |
+| Seed 27 | PASS, 1,000,000 post-reset cycles / 3,000,000 phase comparisons; 11,351 PI words and 178,856 PI output phases checked |
+| Seed 1996 | PASS, 1,000,000 post-reset cycles / 3,000,000 phase comparisons; 10,986 PI words and 175,039 PI output phases checked |
+| Depth analyzer | Go race tests and vet pass; tests reject cycles/undriven inputs and verify FF boundaries |
 
-The original recipe used `binary | tee log`; local make/bash did not propagate
-the binary's failure, so it launched every seed despite the first failure.
-The recipe now uses a standalone binary command redirected to a file, followed
-by `cat` only on success. The repeated-failure rule stopped further bench
-attempts. This recipe correction has not been verified by another bench run.
-The counter unit source's inaccurate mention of a future `unit16` suite was
-also corrected; a production-width histogram boundary suite is still missing.
+Each seed checks the full observer bank against an independent software model,
+including SD/USB transfers to all three targets, PI SDRAM completions, overlap,
+gating and odd-byte totals. The trace contains every arbiter, SDRAM and PI
+interface output at pre-rise, post-rise and post-fall phases. The extra 16 reset
+cycles are excluded from the million-cycle denominator.
 
-The checker compares a packed trace containing arbiter downstream request,
-write/mask/address/data and upstream ack/data, SDRAM command/address/mask/data
-and output-enable, and PI memory/register/pin/debug outputs at three phases per
-cycle. A mismatch fails immediately. Next work must diagnose the baseline /
-candidate startup mismatch before changing what the comparison includes. It
-must not suppress or mask genuine functional divergences. The current driver
-uses HIGH→LOW→VALID pin phases and active-low read strobes, but successful
-handshake, output-data correctness and randomized coverage remain unverified.
+PI data checks use an independent four-word queue of data entering the read
+FIFO, enforce ordering/occupancy, and check forwarding through the output
+pipeline while output-enable is asserted. This verifies delivery of mock data
+through PI; it does not create an addressed memory model. Production 32-bit
+accumulator wrap was not forced; reduced-width instances exercise the same
+parameterized carry expressions.
 
-## Preliminary yosys estimate — observer only
+Native target was rechecked as Apple M2 Ultra, 24 cores, arm64 macOS, Apple
+Clang 21, NEON and ARM SHA-512 available. Verilator 5.054's effective compilation
+uses `-mcpu=apple-m2 -std=c++17` and ends with `-Os`, overriding earlier `-O3`;
+no O3 claim is made. Binaries are arm64 Mach-O. The depth tool records
+`GOARM64=v8.5`, `CGO_ENABLED=0`, Go 1.27.3.
 
-Command: `make observer-estimate`, using Yosys 0.70 and
-`synth_lattice -family xo2`. The completed synthesis reported zero check
-problems. Raw log and netlist are retained with private evidence.
+## Yosys estimates — observer only, not a whole-design delta
 
-| Standalone SDRAM-profile cell | Count |
-| --- | ---: |
-| LUT4 | 1,557 |
-| CCU2D | 865 |
-| TRELLIS_FF | 1,611 |
-| EBR | 0 |
+Yosys 0.70, `synth_lattice -family xo2`; both standalone mappings complete
+with zero check problems. SDRAM mapping is the preserved prior result for the
+unchanged observer; the full profile was synthesized in this continuation.
 
-**This is not the requested patched-minus-baseline whole-design delta.** There
-is no unpatched baseline synthesis yet. Carry cells also occupy logic resources;
-the LUT4 count alone must not be quoted as total logic occupancy. Therefore no
-7000HC fit or spare-capacity percentage is claimed. The indexed read mux and
-observer state are present; production tap decoding and register integration
-are absent. The full-profile synthesis has not been run.
+| Profile | LUT4 | CCU2D | TRELLIS_FF | EBR |
+| --- | ---: | ---: | ---: | ---: |
+| SDRAM, TARGETS=1 | 1,557 | 865 | 1,611 | 0 |
+| Full, TARGETS=7 | 2,463 | 1,409 | 2,667 | 0 |
 
-The native Yosys frontend accepted interface syntax during a probe but produced
-implicit one-bit members instead of correctly lowering the SC64 interfaces.
-Such a result is unsuitable for a baseline estimate. The optional Slang plugin
-was not installed. No tools or licenses were installed and no network was used
-to work around that limitation.
+**These are not patched-minus-baseline whole-cart resources.** Carry cells also
+consume logic; LUT4 alone is not occupancy. No remaining 7000HC capacity or
+capacity fraction can be established from these results.
 
-## Logic-level timing estimate — not completed
+The native SV frontend silently creates one-bit interface members under
+permissive parsing. Strict probes with `-defer -noautowire` reject the
+unbound-controller case and explicit bound-interface wrapper in
+`frontend_probe.sv`, before synthesis, on unresolved interface members.
+The bound probe fails at `bus.request`; the controller probe at `mem_bus.wdata`.
+Further attempts were stopped under the repeated-failure rule. No baseline
+netlist from that frontend was accepted. `read_slang` is unavailable; neither
+Slang nor sv2v is installed. No tools, licenses or source were downloaded.
 
-The relevant constraint is 100 MHz / 10 ns, from
-`source/fw/project/lcmxo2/sc64.lpf:217`. No per-path mapped depth analysis has
-been completed. Source-level risks are 32-bit increment/+2 carry with overflow
-capture, 16-bit saturating ages and maximum comparators, histogram decode,
-read-index muxing, and capture-control fanout. No Fmax or slack is asserted.
-Standalone mapping demonstrates that Yosys can lower this observer; it does
-not demonstrate that an integrated design meets the clock constraint.
+`make frontend-check` is an opt-in reproduction of the known frontend failure,
+outside default `make`. Do not remove strict checking to manufacture a resource
+delta. The unblock action is a validated offline SV frontend or independently
+behaviour-verified interface lowering, followed by actual baseline and
+instrumented production-top synthesis.
 
-An authoritative fit/timing check needs a correctly integrated top-level
-design, the exact LCMXO2-7000HC-6TG144C part and existing LPF constraints,
-Lattice Diamond synthesis/place-and-route, and a timing report covering all
-counter paths and functional paths loaded by the new taps. Check setup/hold,
-fanout/routing and remaining resources. Installing/licensing Diamond is an
-owner choice; no license or installation is requested by this prototype.
+## Logic-level estimate — not routed timing
+
+`go/main.go` traverses mapped observer nets from top inputs/FF Q to FF DI/CE/LSR
+and outputs, with FFs as boundaries. Each LUT4 or CCU2D is one mapped-cell level.
+All cell-input/output arcs are conservatively included; this can overestimate
+paths and is not a vendor delay model. Unrecognized cells, undriven inputs and
+combinational cycles fail analysis.
+
+| Sink group | SDRAM profile levels | Full profile levels |
+| --- | ---: | ---: |
+| Accumulators, per enabled counter | 16–30 | 16–30 |
+| Sticky overflow | 32 | 32 |
+| Running ages | 10 | 10 |
+| PI maximum | 13 | 13 |
+| Read/write wait maxima | 12 | 13 |
+| Clipping flags | 3 | 3 |
+| Capture sequence | 8 | 8 |
+| Indexed data output | 9 | 10 |
+
+The longest overflow witness has six LUT4 and 26 CCU2D levels. Per-counter and
+control results are in `evidence/observer-*-depth.json`. This covers observer
+logic only; it excludes production tap decode/loading, register exposure,
+placement and routing. The source LPF requests **100 MHz / 10 ns**
+(`source/fw/project/lcmxo2/sc64.lpf:217`); levels cannot be converted to
+nanoseconds or slack here. No Fmax, fit or timing closure is asserted.
+
+An authoritative check needs integrated RTL, exact
+`LCMXO2-7000HC-6TG144C`, existing LPF constraints, Diamond synthesis,
+place-and-route, and setup/hold/resource reports for observer paths and functional
+paths loaded by the taps. Diamond installation/licensing remains an owner choice.
 
 ## What working counters would explain
 
-The physical engram-streaming study in
+The attributed physical engram-streaming study
 [`2026-10-21_sd_pi_overlap_physical_results_v1.md`](../../../docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md)
 reports an eight-read token at 77.61 ms serialized versus 72.18 ms overlapped
-(50 paired trials), with a 64 KiB weight DMA at 4.432 ms. Its C6 SDRAM-targeted
-reads were hidden in 0/20 trials. These are attributed physical results from
-that pinned historical experiment, not measurements made by this prototype.
-The study distinguishes SD reads into SC64 BRAM from SDRAM-targeted reads
-during a PI weight stream. T-37's
-source study independently identifies the relevant mechanism:
-`source/fw/rtl/memory/memory_arbiter.sv:39–52,54–99,148–193` masks non-N64
-SDRAM requests while PI is active and does not apply that mask to BRAM.
-Per-target SD bytes during PI-busy time, overlap denominators, gated cycles,
-behind-DMA counts and overlap-tagged PI latency would distinguish productive
-SD→BRAM overlap from SD→SDRAM suppression and residual accepted-DMA service.
-They would not measure the MCU command round trip or prove an end-to-end token
-speedup. This failed bench supplies no retrospective counter values.
+(50 paired trials), a 64 KiB weight DMA at 4.432 ms, and SDRAM-targeted reads
+hidden in 0/20 trials. These are historical physical observations, not results
+of this simulation.
 
-## Continuation and owner choice
+SD bytes by target during PI activity, overlap/gating cycles, behind-DMA counts
+and overlap-tagged PI latency would separate productive SD→BRAM overlap from
+SD→SDRAM suppression and residual already-accepted DMA service, following
+T-37's pinned arbiter analysis. Counters would not measure the MCU command
+round trip or prove token speedup; no retrospective values are invented.
 
-1. Diagnose the post-reset differential mismatch; preserve both failed logs.
-   Add diagnostic XOR/field reporting before another attempt. Keep immediate
-   failure propagation and stop after two identical failures.
-2. Verify the PI handshake and data checks; run all three seeds for at least
-   one million **post-reset compared** cycles each. Independently verify every
-   production-width counter and boundary, not only reduced-width arithmetic.
-3. Integrate passive taps/readout in the real gateware, test legacy register
-   behavior and coherent frozen reads, and produce a baseline/patch XO2 delta
-   with a correct SV frontend and per-path logic-depth estimate.
-4. Only after simulation acceptance, the owner-choice next step is Diamond
-   place-and-route/timing review, then an explicitly authorized flash on a
-   spare cart. Nothing in this prototype authorizes that step.
+## Evidence and continuation
 
-The useful next action is software diagnosis, not hardware access. Source and
-evidence stay under the T-38 write boundary; unrelated shared-main changes are
-preserved.
+`evidence/` holds passing logs, per-path depth/cell summaries and frontend
+failures. Prior failed differential logs remain preserved. Larger netlists and
+compiler/synthesis logs are under
+`/Volumes/NVM/Tensor64-Private/working/sc64_observability_v1/T-38/resume/`,
+with hashes in `evidence/resume-private.sha256`.
+
+The startup blocker is resolved. Remaining acceptance gap: faithful
+baseline/instrumented production-top synthesis and its 7000HC capacity fraction;
+production exposure/compatibility also remains unimplemented. Do not repeat the
+strict native frontend failures without changing the frontend/lowering method.
+After simulation/integration acceptance, the owner-choice next step remains
+Diamond place-and-route, then an explicitly authorized flash on a spare cart.

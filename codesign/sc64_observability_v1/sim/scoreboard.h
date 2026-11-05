@@ -103,5 +103,15 @@ struct Scoreboard {
         }
         require(d.clipped==clip,"clipping",tick);
         require(d.active==active&&d.valid==valid&&d.partial==partial&&d.sequence_id==seq,"capture metadata",tick);
+        uint32_t indexed=0;
+        if(d.index<77)indexed=value[d.index];
+        else if(d.index<80)indexed=runlen[d.index-77]|(maxage[d.index-77]<<16);
+        else if(d.index<83) {
+            for(unsigned b=0;b<32&&32*(d.index-80)+b<77;++b)
+                indexed|=uint32_t(overflow[32*(d.index-80)+b])<<b;
+        } else if(d.index==83)indexed=seq|(active<<17)|(valid<<18)|(partial<<19)|(clip<<20);
+        else if(d.index==84)indexed=7;
+        else if(d.index==85)indexed=100000000;
+        require(d.data==indexed,"indexed readout",tick);
     }
 };

@@ -1,0 +1,380 @@
+{
+  "method": "Conservative mapped-cell levels from input/FF-Q to FF DI/CE/LSR or output; LUT4 and CCU2D each one level; no ns, placement, routing or timing closure",
+  "cells": {
+    "CCU2D": 865,
+    "LUT4": 1557,
+    "TRELLIS_FF": 1611
+  },
+  "paths": {
+    "active": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "age[0]": {
+      "cell_levels": 10,
+      "lut4_levels": 2,
+      "ccu2d_levels": 8
+    },
+    "age[1]": {
+      "cell_levels": 10,
+      "lut4_levels": 2,
+      "ccu2d_levels": 8
+    },
+    "age[2]": {
+      "cell_levels": 10,
+      "lut4_levels": 2,
+      "ccu2d_levels": 8
+    },
+    "censored": {
+      "cell_levels": 3,
+      "lut4_levels": 3,
+      "ccu2d_levels": 0
+    },
+    "censored_read": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "censored_write": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "clipped": {
+      "cell_levels": 3,
+      "lut4_levels": 3,
+      "ccu2d_levels": 0
+    },
+    "count[0]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[12]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[15]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[18]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[21]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[24]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[27]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[30]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[33]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[36]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[39]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[3]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[42]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[43]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[48]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[49]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[50]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[51]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[52]": {
+      "cell_levels": 18,
+      "lut4_levels": 2,
+      "ccu2d_levels": 16
+    },
+    "count[53]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[54]": {
+      "cell_levels": 29,
+      "lut4_levels": 4,
+      "ccu2d_levels": 25
+    },
+    "count[55]": {
+      "cell_levels": 29,
+      "lut4_levels": 4,
+      "ccu2d_levels": 25
+    },
+    "count[56]": {
+      "cell_levels": 29,
+      "lut4_levels": 4,
+      "ccu2d_levels": 25
+    },
+    "count[57]": {
+      "cell_levels": 30,
+      "lut4_levels": 5,
+      "ccu2d_levels": 25
+    },
+    "count[58]": {
+      "cell_levels": 30,
+      "lut4_levels": 5,
+      "ccu2d_levels": 25
+    },
+    "count[59]": {
+      "cell_levels": 30,
+      "lut4_levels": 6,
+      "ccu2d_levels": 24
+    },
+    "count[60]": {
+      "cell_levels": 30,
+      "lut4_levels": 6,
+      "ccu2d_levels": 24
+    },
+    "count[61]": {
+      "cell_levels": 30,
+      "lut4_levels": 6,
+      "ccu2d_levels": 24
+    },
+    "count[62]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[63]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[64]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[65]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[66]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[67]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[68]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[69]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[6]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[70]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[71]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[72]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[73]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[74]": {
+      "cell_levels": 17,
+      "lut4_levels": 1,
+      "ccu2d_levels": 16
+    },
+    "count[75]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "count[76]": {
+      "cell_levels": 18,
+      "lut4_levels": 2,
+      "ccu2d_levels": 16
+    },
+    "count[9]": {
+      "cell_levels": 16,
+      "lut4_levels": 0,
+      "ccu2d_levels": 16
+    },
+    "incomplete": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "maximum[0]": {
+      "cell_levels": 13,
+      "lut4_levels": 5,
+      "ccu2d_levels": 8
+    },
+    "maximum[1]": {
+      "cell_levels": 12,
+      "lut4_levels": 4,
+      "ccu2d_levels": 8
+    },
+    "maximum[2]": {
+      "cell_levels": 12,
+      "lut4_levels": 4,
+      "ccu2d_levels": 8
+    },
+    "operation": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "output:active": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:ages": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:bank": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:clipped": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:data": {
+      "cell_levels": 9,
+      "lut4_levels": 5,
+      "ccu2d_levels": 4
+    },
+    "output:overflow": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:partial": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:sequence_id": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "output:valid": {
+      "cell_levels": 0,
+      "lut4_levels": 0,
+      "ccu2d_levels": 0
+    },
+    "overflow": {
+      "cell_levels": 32,
+      "lut4_levels": 6,
+      "ccu2d_levels": 26
+    },
+    "overlap_seen": {
+      "cell_levels": 3,
+      "lut4_levels": 3,
+      "ccu2d_levels": 0
+    },
+    "partial": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "previous_busy": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "previous_error": {
+      "cell_levels": 2,
+      "lut4_levels": 2,
+      "ccu2d_levels": 0
+    },
+    "sequence_id": {
+      "cell_levels": 8,
+      "lut4_levels": 0,
+      "ccu2d_levels": 8
+    },
+    "valid": {
+      "cell_levels": 1,
+      "lut4_levels": 1,
+      "ccu2d_levels": 0
+    }
+  }
+}

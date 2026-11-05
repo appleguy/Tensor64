@@ -1,0 +1,1 @@
+work/on/fw/rtl/memory/memory_sdram.sv:73: ERROR:Identifier `\mem_bus.wdata' is implicitly declared and `default_nettype is set to none.
