@@ -7,9 +7,17 @@ SHA = "a" * 64
 
 
 class ReplayLedgerTest(unittest.TestCase):
-    def test_chat_exposures_unique_labels_and_resume(self):
+    def ledger(self):
         ledger = ReplayLedger(SHA)
+        for phase in ("stable", "decay", "sft"):
+            ledger.bind_phase(phase, SHA)
+        return ledger
+
+    def test_chat_exposures_unique_labels_and_resume(self):
+        ledger = self.ledger()
         kw = dict(record_id="r1", source_id="source", role="TRAIN", inputs=[0, 6, 20, 21], labels=[IGNORE, 20, 21, EOS])
+        with self.assertRaises(ValueError):
+            ReplayLedger(SHA).consume_chat(phase="stable", **kw)
         ledger.consume_chat(phase="stable", **kw)
         saved = ledger.state()
         resumed = ReplayLedger.from_state(saved, SHA)
@@ -23,6 +31,8 @@ class ReplayLedgerTest(unittest.TestCase):
             ledger.consume_chat(phase="sft", **kw)
         with self.assertRaisesRegex(ValueError, "changed"):
             ReplayLedger.from_state(saved, "b" * 64)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            resumed.bind_phase("stable", "b" * 64)
         with self.assertRaises(ValueError):
             ledger.consume_chat(phase="decay", **{**kw, "record_id": "bad", "role": "DEV"})
         with self.assertRaises(ValueError):
@@ -31,7 +41,7 @@ class ReplayLedgerTest(unittest.TestCase):
             ledger.consume_chat(phase="decay", **{**kw, "record_id": "bad", "inputs": [0, 6, 22, 21]})
 
     def test_general_overlap_cap_and_qualification(self):
-        ledger = ReplayLedger(SHA)
+        ledger = self.ledger()
         kw = dict(phase="stable", record_id="g", source_id="s", role="TRAIN",
                   record_length=30, content_sha256=SHA, slots=20)
         for _ in range(4):
@@ -45,7 +55,7 @@ class ReplayLedgerTest(unittest.TestCase):
             ledger.consume_general(start=0, stop=20, **{**kw, "source_id": "other"})
 
     def test_mix_uses_valid_positions_and_eos_blocks_are_phase_specific(self):
-        ledger = ReplayLedger(SHA)
+        ledger = self.ledger()
         self.assertEqual(ledger.next_kind("stable"), "general")
         ledger.consume_general(phase="stable", record_id="g", source_id="s", role="TRAIN",
                                start=0, stop=100, record_length=100, content_sha256=SHA, slots=100)

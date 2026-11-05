@@ -21,15 +21,25 @@ class ReplayLedger:
         if len(manifest_sha256) != 64 or any(c not in "0123456789abcdef" for c in manifest_sha256):
             raise ValueError("manifest SHA-256 must be lower-case hexadecimal")
         self.manifest_sha256 = manifest_sha256
+        self.phase_manifests: dict[str, str] = {}
         self.records: dict[str, dict[str, Any]] = {}
         self.counts = {phase: {"general": 0, "chat": 0, "masked": 0, "eos": 0} for phase in PHASES}
         self.unique_chat_labels = 0
         self.chat_exposures = 0
         self.blocks = {phase: {"labels": 0, "eos": 0, "completed": []} for phase in PHASES}
 
+    def bind_phase(self, phase: str, manifest_sha256: str) -> None:
+        """Bind a phase as its manifest freezes, without resetting cross-phase counts."""
+        if phase not in PHASES or len(manifest_sha256) != 64 or any(c not in "0123456789abcdef" for c in manifest_sha256):
+            raise ValueError("invalid phase manifest binding")
+        old = self.phase_manifests.get(phase)
+        if old is not None and old != manifest_sha256:
+            raise ValueError("phase manifest changed during the run")
+        self.phase_manifests[phase] = manifest_sha256
+
     def consume_chat(self, *, phase: str, record_id: str, source_id: str,
                      role: str, inputs: list[int], labels: list[int]) -> None:
-        if phase not in PHASES or role != "TRAIN" or not record_id or not source_id:
+        if phase not in self.phase_manifests or role != "TRAIN" or not record_id or not source_id:
             raise ValueError("chat requires a phase, source and TRAIN record identity")
         supervised = [label for label in labels if label != IGNORE]
         if len(inputs) != len(labels) or not supervised or supervised[-1] != EOS or supervised.count(EOS) != 1:
@@ -64,7 +74,7 @@ class ReplayLedger:
     def consume_general(self, *, phase: str, record_id: str, source_id: str,
                         role: str, start: int, stop: int, record_length: int,
                         content_sha256: str, slots: int) -> None:
-        if phase not in {"stable", "decay"} or role != "TRAIN" or not record_id or not source_id:
+        if phase not in {"stable", "decay"} or phase not in self.phase_manifests or role != "TRAIN" or not record_id or not source_id:
             raise ValueError("general text requires a main phase and TRAIN source identity")
         if not (0 <= start < stop <= record_length) or slots < stop - start or 20 * (stop - start) < 19 * slots:
             raise ValueError("invalid general interval or less than 95% valid positions")

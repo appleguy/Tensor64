@@ -34,6 +34,7 @@ class MaskedModelTest(unittest.TestCase):
             model = T64CSHybrid(cfg)
             opt = torch.optim.AdamW(model.parameters(), lr=0.001)
             ledger = ReplayLedger(TOKENIZER_SHA)
+            ledger.bind_phase("stable", TOKENIZER_SHA)
 
             def update(i, net, optimizer, counts):
                 x, y = examples[i]
