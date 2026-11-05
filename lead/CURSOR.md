@@ -2,7 +2,7 @@
 
 Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runner goal is set on SCO-864. Authority: `Tensor64/SPEC.md`.
 
-## Verified state ({{dt}}, run c604bddf)
+## Verified state (2026-11-05T07:46Z, run c604bddf)
 - G1 partly met (8K L110 physical 433.4 ms/tok, 160/160 tokens match). SCO-292 is blocked by SCO-595 (burst B09, now ares-cleared; SC64 needs exclusive admission).
 - G2 FAIL (SCO-339). Follow-ups: SCO-868 G2-A decoding (Training, todo), SCO-872 sampler cost (DeepSeek, todo), SCO-869 G2-B design (Terra burst), SCO-873 P1 corpus admission (Training, todo). SCO-302 is blocked by SCO-869.
 - G3 in progress: SCO-303 (Engineer); layout SCO-593 → SCO-870 checker.
