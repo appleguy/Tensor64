@@ -2,7 +2,7 @@
 
 Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runner goal is set on SCO-864 (revision 1). Authority: `Tensor64/SPEC.md`.
 
-## Verified state ({{dt}})
+## Verified state (2026-11-05T07:37Z)
 - G1 partly met (8K L110 physical 433.4 ms/tok, 160/160 tokens match). The P1 L110 path is policy-cleared by the owner exemption (zagent c2e74967); the run package is burst SCO-595.
 - G2 **FAIL** (SCO-339 done): KD−CE −0.000753 BPB; coherence 0/20; repetition 16–20/20. Teacher work (SCO-301/309/295/414) is in backlog.
 - G3 in progress: SCO-303 (Engineer, run 17d72987), layout via burst SCO-593.
