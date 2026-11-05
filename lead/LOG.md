@@ -118,3 +118,4 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
     - P2 is at 14 of 20 units.
   - Dropped stays at 3.
   - Filed T-46 (round 8, Lead). It went in with plain pc because the op's run-env.sh was missing and the paperclip MCP returned "Invalid URL".
+- {{dt}} Owner asked to advance. Filed T-47 (G2-B prereg cross-family review, Claude Worker 4). The T-42 round-1 selector is waiting on the owner. T-43 is done, so the Runpod arms launch after the freeze.

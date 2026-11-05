@@ -53,8 +53,9 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - Nov 9: G2-B prereg frozen against the fresh EVAL split, sampler picked, first author-matrix table, persona round 1 answered.
    - Nov 16: long pretrain done, corpus ≥20M tokens.
    - Nov 20: go/no-go.
-   - When SCO-869 lands, file a cross-family review of the PREREG on S1 before the long run.
-   - When T-43 lands, have Training launch the Runpod arms.
+   - SCO-869 design is done (Codex Terra). Its cross-family review is T-47 (Claude Worker 4), not S1, because Sol is the same family. Freeze binds the SCO-873 splits, the byte-fallback tokenizer, the runner, the sampler result and the Runpod throughput.
+   - T-43 t64pod is done: no-spend quote, $92.14 left. After the T-47 verdict and the freeze, have Training launch GPU0 plus the Runpod arms.
+   - T-42 round-1 selector is waiting on the owner in Paperclip (human_only).
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
 3b. When SCO-889 (C8) lands: review PROPOSAL.md (instruction dedupe, Tensor64 restore map, agent merges) and decide what to apply to Tensor64 agents.
