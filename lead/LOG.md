@@ -152,3 +152,5 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
     - R12: stretch fit plus a CPU dry-run pack.
   - Filed T-50 (tokenizer of record, critical, Nov 8) and T-51 (prereg edits, high, Nov 9), both on Terra XHigh, with plain pc because the run env was gone.
   - T-47 and T-48 both sit blocked by the done gate; noted on SCO-1003 (a5525adf).
+
+- {{dt}} T-46 P1 R1: CAM v2 (878cb5ee) got repair from a fresh Sonnet (receipt a42fe341): the facts and parity are clean, but the closer "if you ask me" is a self-referential tag. Round-9 P1 final-repair prompt drafted at `tmp/sco864/w1r9/p1.draft.txt`. The reviewer noted that accepted CAM rows 02/04/08 open with "running on me"-style tags; these are editorial only and carried to T-42, not reopened. T-45 is stuck: run e648c7bf failed `adapter_failed` at 18:16Z and the issue is blocked with `legacy_execution_requires_reconciliation`, receipt unconsumed; noted on SCO-1003 (290b5871, plain pc).
