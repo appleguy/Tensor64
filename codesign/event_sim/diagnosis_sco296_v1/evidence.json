@@ -1,0 +1,71 @@
+{
+  "evidence": "HOST post-hoc diagnosis / SIM vs historical PHYS / UNCLEAN; not a new holdout",
+  "original_score_replay_equal": true,
+  "empty_diagnostic_aggregates": [
+    {
+      "tiles": 64,
+      "n": 4,
+      "physical_median": 3660.0,
+      "physical_min": 3637,
+      "physical_max": 4195,
+      "first_fixture": 4195,
+      "later_fixture_median": 3644,
+      "sim_body_count_ticks": 2832.75,
+      "median_phys_minus_sim": 827.25
+    },
+    {
+      "tiles": 256,
+      "n": 4,
+      "physical_median": 11945.5,
+      "physical_min": 11945,
+      "physical_max": 12015,
+      "first_fixture": 11946,
+      "later_fixture_median": 11945,
+      "sim_body_count_ticks": 11328.75,
+      "median_phys_minus_sim": 616.75
+    },
+    {
+      "tiles": 1024,
+      "n": 4,
+      "physical_median": 45994.5,
+      "physical_min": 45930,
+      "physical_max": 46024,
+      "first_fixture": 45994,
+      "later_fixture_median": 45995,
+      "sim_body_count_ticks": 45312.75,
+      "median_phys_minus_sim": 681.75
+    }
+  ],
+  "additive_offset_required_for_original_2pct": [
+    {
+      "case": "baseline_tiles64_fixture0",
+      "low": -340.5400000000009,
+      "high": 1352.0400000000009
+    },
+    {
+      "case": "early_tiles64_fixture0",
+      "low": -147.55999999999767,
+      "high": 1545.0599999999977
+    },
+    {
+      "case": "hoist_tiles64_fixture0",
+      "low": -571.25,
+      "high": 1119.75
+    },
+    {
+      "case": "empty_tiles64_fixture0",
+      "low": 1278.3500000000004,
+      "high": 1446.1499999999996
+    },
+    {
+      "case": "baseline_tiles256_fixture0",
+      "low": -3266.5,
+      "high": 3426.0
+    }
+  ],
+  "common_offset_intersection": {
+    "low": 1278.3500000000004,
+    "high": 1119.75,
+    "empty": true
+  }
+}
