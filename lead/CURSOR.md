@@ -2,7 +2,8 @@
 
 Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runner goal is set on SCO-864. Authority: `Tensor64/SPEC.md`.
 
-## Verified state (2026-11-05T09:34Z, owner direction: burst re-rank)
+## Verified state (2026-11-05, owner direction: Nov 30 target folded in)
+- **Target of record: Nov 30, 2026** (owner via Board, comment e9c610b4). Ultra gives short, coherent, charming answers to convention visitors at ≥1 committed tok/s on a physical N64. Folded into plan-30d rev 5 and decision-card rev 4: G1 split into (a) throughput 5×128 and (b) convention-panel quality with 24–64-tok answers; displayed reasoning counts as committed; G3 names the tokenizer of record (not Ultra16K); tokenizer = English-only gen + byte fallback + markdown/thinking/control. SCO-885, 869 and 873 descriptions gained owner-direction sections (backups in `AI_Agent_Runtime/tmp/sco864/nov30/`). Flagged for Board, not asked: the $100 Runpod confirmation and the hardware-event safety policy.
 - G1 partly met (8K L110 physical 433.4 ms/tok, 160/160 tokens match). SCO-292 is blocked by SCO-595 (burst B09: ares cleared; SC64 needs exclusive admission).
 - G2 FAIL (SCO-339). Follow-ups: SCO-868 G2-A decoding (Training, todo), SCO-872 sampler cost (DeepSeek, todo), SCO-869 G2-B design (Terra burst, with the review notes), SCO-873 P1 corpus admission (Training, todo; rights fail-closed and leakage disposition added).
 - G3 in progress: SCO-303 (Engineer; ABBA arms, stretch tier); layout SCO-593 → SCO-870. Fallback design: SCO-885 (DeepSeek, todo).
@@ -21,7 +22,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 ## Next safe actions
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
-4. When SCO-889 (C8) lands: review PROPOSAL.md (instruction dedupe, Tensor64 restore map, agent merges) and decide what to apply to Tensor64 agents.
+3b. When SCO-889 (C8) lands: review PROPOSAL.md (instruction dedupe, Tensor64 restore map, agent merges) and decide what to apply to Tensor64 agents.
 3. Review SCO-885 when it lands. Check on SCO-873, SCO-595 and the 589→592 chain; refresh the decision card.
 
 Restart: wake on SCO-864 in tmux `tensor64-lead` (kept conversation). Read documents decision-card, next-writes, plan-30d and insights-review, then this file.

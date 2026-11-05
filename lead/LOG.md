@@ -24,3 +24,9 @@
 - Dry-runs at 10:10Z and 14:30Z confirm the order.
 - Incident: the brew upgrade broke the paperclipai shim (pinned Cellar node 26.12.1_1). Repointed it to /opt/homebrew/opt/node/bin (backup: tmp/sco864/shim-backup). Root fix is SCO-890 (Platform Lead).
 - Documents: burst-ranking rev 1, plan-30d rev 4. SCO-585 comment 418122f8, with three Board recommendations (shedOrder, src vs master write paths, shim).
+
+## 2026-11-05T09:42Z owner direction: Nov 30 target and curriculum input (comment e9c610b4, op a98d5fe1)
+- Read OWNER-CURRICULUM-INPUT.md §1–3 and the Board edits (OWNER_VISION horizons, v1 supersession note).
+- plan-30d rev 5 (aed97802): new section with the target, G1 split, reasoning rule, G3 tokenizer, tokenizer scope, curriculum and teacher set, and two owner items flagged.
+- decision-card rev 4 (e341f935): target line, G1/G3 rows and a tokenizer-scope section.
+- SCO-885: deadline, context need (ctx128 vs G1a 128 committed tokens), tokenizer costing, G1(b) promotion check. SCO-869: answer shape, persona from the start, 5M/20-shard checkpoint, topic shares, OOV filter. SCO-873: topic tags and English-only exclusion counts.
