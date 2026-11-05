@@ -1,0 +1,397 @@
+{
+  "baseline_headroom_bytes": 1131156,
+  "calculator": {
+    "path": "/Volumes/NVM/AI_Agent_Runtime/tmp/T21-t64calc/t64calc",
+    "sha256": "66fc600f888320ed92611daaab2c1976d083ed9ffad056b859ec63861a5218f7",
+    "bytes": 2512098
+  },
+  "class": "ANALYTIC",
+  "limits": "alternatives, not simultaneous allocations; memory arithmetic only, no quality, executable geometry, transient-fit or throughput claim; cart/SD rows and streamed experts do not consume one full resident RDRAM row/expert",
+  "receipts": [
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "baseline_head_rank.json"
+      ],
+      "kind": "head_rank",
+      "ledger": "baseline_head_rank.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 37672,
+          "rdram_stretch": 6292,
+          "rdram_strict": -753456
+        },
+        "rows_without_class": null,
+        "total": 8350936
+      },
+      "saved_bytes": 0,
+      "scenario": "baseline",
+      "unit_bytes": 281216,
+      "unit_definition": "64 additional head ranks at V8192 D512, tiled INT4+Q15 plus FP32/int32 head workspace",
+      "units_that_fit_stretch": 4
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "baseline_kv_context.json"
+      ],
+      "kind": "kv_context",
+      "ledger": "baseline_kv_context.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31980,
+          "rdram_stretch": 600,
+          "rdram_strict": -759148
+        },
+        "rows_without_class": null,
+        "total": 8356628
+      },
+      "saved_bytes": 0,
+      "scenario": "baseline",
+      "unit_bytes": 1252,
+      "unit_definition": "1 added position: 816B KV + 48B attention workspace + 4B token history + 384B FP16/FP32 RoPE copies",
+      "units_that_fit_stretch": 903
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "baseline_engram_rows.json"
+      ],
+      "kind": "engram_rows",
+      "ledger": "baseline_engram_rows.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31428,
+          "rdram_stretch": 48,
+          "rdram_strict": -759700
+        },
+        "rows_without_class": null,
+        "total": 8357180
+      },
+      "saved_bytes": 0,
+      "scenario": "baseline",
+      "unit_bytes": 66,
+      "unit_definition": "one 66-byte INT8+FP16 Engram row, hypothetical RDRAM row-cache slot",
+      "units_that_fit_stretch": 17138
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "baseline_expert.json"
+      ],
+      "kind": "expert",
+      "ledger": "baseline_expert.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 369960,
+          "rdram_stretch": 338580,
+          "rdram_strict": -421168
+        },
+        "rows_without_class": null,
+        "total": 8018648
+      },
+      "saved_bytes": 0,
+      "scenario": "baseline",
+      "unit_bytes": 792576,
+      "unit_definition": "one 1024-wide gated FFN expert at D512, tiled INT4+Q15 weights only; excludes new router metadata",
+      "units_that_fit_stretch": 1
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "shared_phase_region_head_rank.json"
+      ],
+      "kind": "head_rank",
+      "ledger": "shared_phase_region_head_rank.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 39296,
+          "rdram_stretch": 7916,
+          "rdram_strict": -751832
+        },
+        "rows_without_class": null,
+        "total": 8349312
+      },
+      "saved_bytes": 1624,
+      "scenario": "shared_phase_region",
+      "unit_bytes": 281216,
+      "unit_definition": "64 additional head ranks at V8192 D512, tiled INT4+Q15 plus FP32/int32 head workspace",
+      "units_that_fit_stretch": 4
+    },
+    {
+      "additional_units_from_saving": 1,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "shared_phase_region_kv_context.json"
+      ],
+      "kind": "kv_context",
+      "ledger": "shared_phase_region_kv_context.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 32352,
+          "rdram_stretch": 972,
+          "rdram_strict": -758776
+        },
+        "rows_without_class": null,
+        "total": 8356256
+      },
+      "saved_bytes": 1624,
+      "scenario": "shared_phase_region",
+      "unit_bytes": 1252,
+      "unit_definition": "1 added position: 816B KV + 48B attention workspace + 4B token history + 384B FP16/FP32 RoPE copies",
+      "units_that_fit_stretch": 904
+    },
+    {
+      "additional_units_from_saving": 25,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "shared_phase_region_engram_rows.json"
+      ],
+      "kind": "engram_rows",
+      "ledger": "shared_phase_region_engram_rows.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31402,
+          "rdram_stretch": 22,
+          "rdram_strict": -759726
+        },
+        "rows_without_class": null,
+        "total": 8357206
+      },
+      "saved_bytes": 1624,
+      "scenario": "shared_phase_region",
+      "unit_bytes": 66,
+      "unit_definition": "one 66-byte INT8+FP16 Engram row, hypothetical RDRAM row-cache slot",
+      "units_that_fit_stretch": 17163
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "shared_phase_region_expert.json"
+      ],
+      "kind": "expert",
+      "ledger": "shared_phase_region_expert.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 371584,
+          "rdram_stretch": 340204,
+          "rdram_strict": -419544
+        },
+        "rows_without_class": null,
+        "total": 8017024
+      },
+      "saved_bytes": 1624,
+      "scenario": "shared_phase_region",
+      "unit_bytes": 792576,
+      "unit_definition": "one 1024-wide gated FFN expert at D512, tiled INT4+Q15 weights only; excludes new router metadata",
+      "units_that_fit_stretch": 1
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "all_phase_modules_closed_head_rank.json"
+      ],
+      "kind": "head_rank",
+      "ledger": "all_phase_modules_closed_head_rank.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 78976,
+          "rdram_stretch": 47596,
+          "rdram_strict": -712152
+        },
+        "rows_without_class": null,
+        "total": 8309632
+      },
+      "saved_bytes": 41304,
+      "scenario": "all_phase_modules_closed",
+      "unit_bytes": 281216,
+      "unit_definition": "64 additional head ranks at V8192 D512, tiled INT4+Q15 plus FP32/int32 head workspace",
+      "units_that_fit_stretch": 4
+    },
+    {
+      "additional_units_from_saving": 33,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "all_phase_modules_closed_kv_context.json"
+      ],
+      "kind": "kv_context",
+      "ledger": "all_phase_modules_closed_kv_context.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31968,
+          "rdram_stretch": 588,
+          "rdram_strict": -759160
+        },
+        "rows_without_class": null,
+        "total": 8356640
+      },
+      "saved_bytes": 41304,
+      "scenario": "all_phase_modules_closed",
+      "unit_bytes": 1252,
+      "unit_definition": "1 added position: 816B KV + 48B attention workspace + 4B token history + 384B FP16/FP32 RoPE copies",
+      "units_that_fit_stretch": 936
+    },
+    {
+      "additional_units_from_saving": 626,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "all_phase_modules_closed_engram_rows.json"
+      ],
+      "kind": "engram_rows",
+      "ledger": "all_phase_modules_closed_engram_rows.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31416,
+          "rdram_stretch": 36,
+          "rdram_strict": -759712
+        },
+        "rows_without_class": null,
+        "total": 8357192
+      },
+      "saved_bytes": 41304,
+      "scenario": "all_phase_modules_closed",
+      "unit_bytes": 66,
+      "unit_definition": "one 66-byte INT8+FP16 Engram row, hypothetical RDRAM row-cache slot",
+      "units_that_fit_stretch": 17764
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "all_phase_modules_closed_expert.json"
+      ],
+      "kind": "expert",
+      "ledger": "all_phase_modules_closed_expert.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 411264,
+          "rdram_stretch": 379884,
+          "rdram_strict": -379864
+        },
+        "rows_without_class": null,
+        "total": 7977344
+      },
+      "saved_bytes": 41304,
+      "scenario": "all_phase_modules_closed",
+      "unit_bytes": 792576,
+      "unit_definition": "one 1024-wide gated FFN expert at D512, tiled INT4+Q15 weights only; excludes new router metadata",
+      "units_that_fit_stretch": 1
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "generous_bound_head_rank.json"
+      ],
+      "kind": "head_rank",
+      "ledger": "generous_bound_head_rank.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 274575,
+          "rdram_stretch": 243195,
+          "rdram_strict": -516553
+        },
+        "rows_without_class": null,
+        "total": 8114033
+      },
+      "saved_bytes": 236903,
+      "scenario": "generous_bound",
+      "unit_bytes": 281216,
+      "unit_definition": "64 additional head ranks at V8192 D512, tiled INT4+Q15 plus FP32/int32 head workspace",
+      "units_that_fit_stretch": 4
+    },
+    {
+      "additional_units_from_saving": 189,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "generous_bound_kv_context.json"
+      ],
+      "kind": "kv_context",
+      "ledger": "generous_bound_kv_context.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 32255,
+          "rdram_stretch": 875,
+          "rdram_strict": -758873
+        },
+        "rows_without_class": null,
+        "total": 8356353
+      },
+      "saved_bytes": 236903,
+      "scenario": "generous_bound",
+      "unit_bytes": 1252,
+      "unit_definition": "1 added position: 816B KV + 48B attention workspace + 4B token history + 384B FP16/FP32 RoPE copies",
+      "units_that_fit_stretch": 1092
+    },
+    {
+      "additional_units_from_saving": 3590,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "generous_bound_engram_rows.json"
+      ],
+      "kind": "engram_rows",
+      "ledger": "generous_bound_engram_rows.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 31391,
+          "rdram_stretch": 11,
+          "rdram_strict": -759737
+        },
+        "rows_without_class": null,
+        "total": 8357217
+      },
+      "saved_bytes": 236903,
+      "scenario": "generous_bound",
+      "unit_bytes": 66,
+      "unit_definition": "one 66-byte INT8+FP16 Engram row, hypothetical RDRAM row-cache slot",
+      "units_that_fit_stretch": 20728
+    },
+    {
+      "additional_units_from_saving": 0,
+      "calculator_argv": [
+        "t64calc",
+        "ledger",
+        "generous_bound_expert.json"
+      ],
+      "kind": "expert",
+      "ledger": "generous_bound_expert.json",
+      "result": {
+        "margin_to_tier": {
+          "rdram_physical": 606863,
+          "rdram_stretch": 575483,
+          "rdram_strict": -184265
+        },
+        "rows_without_class": null,
+        "total": 7781745
+      },
+      "saved_bytes": 236903,
+      "scenario": "generous_bound",
+      "unit_bytes": 792576,
+      "unit_definition": "one 1024-wide gated FFN expert at D512, tiled INT4+Q15 weights only; excludes new router metadata",
+      "units_that_fit_stretch": 1
+    }
+  ],
+  "stretch_bytes": 8357228
+}
