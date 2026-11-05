@@ -186,4 +186,5 @@ def test_mix_is_measured_in_valid_targets_across_phases(tmp_path):
         counts = replay.ledger.counts[phase]
         total = counts["general"] + counts["chat"]
         assert abs(counts["chat"] * denominator - total * numerator) <= 64 * denominator
+        print(f"{phase} fixture mix: {counts['general']} general / {counts['chat']} chat targets")
     assert replay.reduced_chat_draws == 0
