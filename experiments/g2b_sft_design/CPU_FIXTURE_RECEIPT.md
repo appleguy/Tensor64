@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `222f5abf`. This is provisional
+Trainer and fixture implementation: Tensor64 `b04f9324`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -12,14 +12,14 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 50 passed. The source-bound synthetic chat sampler consumed one
+Result: 51 passed. The compact synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
 alphabet checks passed. The actual trainer completed four CPU fixture updates
-with losses 9.6973, 9.7545, 9.7293, 9.7073 and gradient norms 2.923, 3.639,
-3.716, 3.681. A pause after update 1 and continuation for three updates matched
-the uninterrupted run in logged losses, replay state and final weights.
+with finite losses and gradient norms. A pause after update 1 and continuation
+for three updates matched the uninterrupted run in logged losses, replay state
+and final weights.
 Validation used the separate synthetic DEV manifest, never `val.npz`.
 The ledger independently checks speaker-aware masks on complete records;
 tests reject supervised user or system text, omitted assistant targets and
@@ -81,10 +81,16 @@ content or metadata is rejected even when its tokens match. They bind the same
 DEV manifest across phases; the catalog builder checks exact TRAIN/DEV overlaps
 for each phase. This relies on immutable catalogs and stores and does not prove
 near-duplicate clearance, rights, admission or source qualification. Older store
-schemas are rejected. Phase views remain caller-qualified. Neither the sampler
-nor the store is connected to the trainer, and production replay remains open.
+schemas are rejected. Phase views remain caller-qualified. In `b04f9324`, the
+actual CPU fixture trainer can opt into a pinned compact chat snapshot, with
+per-phase manifest records checked against the snapshot and compact state saved
+alongside the independent fixture ledger. A changed record or inconsistent
+unique-label checkpoint is rejected. The trainer test covers stable-to-decay
+resume and a separate 250,000-label compact-sampler audit. This bridge requires
+one prebuilt snapshot containing all phase records, still materializes fixture
+manifests and a reference ledger in memory, and is not production replay.
 
-The same commit removes the fixture replay's silent substitution of general
+In `5f847c59`, the fixture replay stopped silently substituting general
 text when the scheduled chat source is exhausted. It now stops, as the prereg
 requires, and rejects resuming fixture state that used the substitution. Two
 phase-resume tests now provide enough synthetic chat records to avoid exhaustion.
@@ -111,7 +117,7 @@ The trainer fixture now reads its general windows through the compact mapped
 index, and checkpoints its exposure counts and draw order. The decay manifest
 adds a synthetic general document after the branch hold; continuation after a
 second interruption still matches the uninterrupted decay run. The separate
-250,000-label chat audit also uses this mapped fixture. The fixture now stages
+250,000-label chat audit uses the compact chat sampler separately. The fixture stages
 its pinned sources in a disk-backed catalog and checks exact TRAIN/DEV overlap
 before reading records. Tests cover wrong roles, altered source hashes, overlap,
 and failure without publishing a catalog. The fixture still materializes its
