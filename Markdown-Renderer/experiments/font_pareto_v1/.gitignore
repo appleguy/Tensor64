@@ -1,0 +1,4 @@
+build/
+fonts/*.ttf
+output/raw/
+output/packed/
