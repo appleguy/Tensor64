@@ -1,6 +1,6 @@
 # G2-B synthetic CPU fixture receipt
 
-Trainer and fixture implementation: Tensor64 `6b57b872`. This is provisional
+Trainer and fixture implementation: Tensor64 `222f5abf`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
@@ -9,10 +9,10 @@ The tokenizer is the provisional T-50 candidate `8db1fa4a`.
 Run from Tensor64 main:
 
 ```sh
-env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q -s experiments/g2b_sft_design
+env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 42 passed. The source-bound synthetic chat sampler consumed one
+Result: 43 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -51,6 +51,16 @@ cannot overwrite fixture checkpoints in the same directory. The full focused
 CPU suite passed 42 tests, including the 5,000 / 250,000 chat EOS audit above.
 This binding is specific to the synthetic fixture and is not a production
 launch contract.
+
+In `222f5abf`, mapped fixture accounting uses the compact index's disjoint
+windows and exposure counts instead of retaining and rescanning every general
+interval. It hashes each synthetic document once when bound. A regression
+compares the result with the independent interval ledger across phases; 2,000
+draws covering 40,000 targets retain one document metadata record under 250 JSON
+bytes. The index still holds per-window exposures and other fixture state remains
+in memory. This path relies on one accounting call per indexed draw and saves
+the index with the ledger; old interval-ledger fixture checkpoints are rejected.
+This is not production replay or source qualification.
 
 An independent numerical schedule test uses the trainer's WSD function with
 22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
