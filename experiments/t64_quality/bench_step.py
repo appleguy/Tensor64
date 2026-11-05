@@ -16,6 +16,7 @@ import json
 import math
 from pathlib import Path
 import random
+import statistics
 import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -278,6 +279,7 @@ def main() -> None:
     ap.add_argument("--preset", choices=tuple(PRESET_ARCHS), default="a2_moe",
                     help="Model/batch preset: a2_moe (B=32,S=256,accum=16) or cdb3_dense (B=64,S=256,accum=8)")
     ap.add_argument("--arch", type=str, default=None, help="Optional JSON overrides on top of --preset")
+    ap.add_argument("--arch-file", type=Path, help="Architecture JSON file (overrides --preset before --arch)")
     ap.add_argument("--batch-size", type=int, default=None)
     ap.add_argument("--seq-len", type=int, default=None)
     ap.add_argument("--grad-accum", type=int, default=None)
@@ -286,6 +288,7 @@ def main() -> None:
     ap.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--qat", action="store_true", default=True, help="Enable INT4 tile QAT (default True)")
     ap.add_argument("--no-qat", dest="qat", action="store_false", help="Disable INT4 tile QAT")
+    ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32")
     ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="static")
     ap.add_argument("--device-telemetry", action="store_true", default=True)
     ap.add_argument("--defer-stats", action="store_true", default=False)
@@ -301,12 +304,16 @@ def main() -> None:
     ap.add_argument("--analytic-only", action="store_true",
                     help="Print analytic launch-count and HBM byte-traffic report without running steps")
     ap.add_argument("--seed", type=int, default=1997)
+    ap.add_argument("--out", type=Path, help="Save the full JSON measurement receipt")
+    ap.add_argument("--samples-jsonl", type=Path, help="Append per-step progress, including warmup")
     args = ap.parse_args()
 
     opt_flags = parse_flags_arg(args.flags)
     arch_dict = json.loads(json.dumps(PRESET_ARCHS[args.preset]))
     if args.tiny_tables and arch_dict.get("engram_v2") is not None:
         arch_dict["engram_v2"]["rows"] = [4099, 4099]
+    if args.arch_file:
+        arch_dict.update(json.loads(args.arch_file.read_text(encoding="utf-8")))
     if args.arch:
         arch_dict.update(json.loads(args.arch))
 
@@ -332,6 +339,7 @@ def main() -> None:
 
     model = T64CSHybrid(cfg).to(device)
     model.enable_qat(args.qat)
+    model.set_qat_scale(args.qat_scale)
     model.device_telemetry = bool(args.device_telemetry)
     if model.engram is not None and hasattr(model.engram, "device_telemetry"):
         model.engram.device_telemetry = bool(args.device_telemetry)
@@ -427,6 +435,11 @@ def main() -> None:
         sync_device(device)
         elapsed_ms = (time.perf_counter() - t_s) * 1e3
 
+        if args.samples_jsonl:
+            with args.samples_jsonl.open("a", encoding="utf-8") as samples:
+                samples.write(json.dumps({"step": step, "warmup": step < args.warmup,
+                                          "elapsed_ms": elapsed_ms}) + "\n")
+
         if step >= args.warmup:
             step_times_ms.append(elapsed_ms)
             last_loss = float(nll.detach().item())
@@ -457,7 +470,7 @@ def main() -> None:
 
     tokens_per_step = batch_size * seq_len * grad_accum
     mean_step_ms = sum(step_times_ms) / max(1, len(step_times_ms))
-    median_step_ms = sorted(step_times_ms)[len(step_times_ms) // 2] if step_times_ms else 0.0
+    median_step_ms = statistics.median(step_times_ms) if step_times_ms else 0.0
     tok_s_mean = round(tokens_per_step / (mean_step_ms / 1e3), 1) if mean_step_ms > 0 else 0.0
     tok_s_median = round(tokens_per_step / (median_step_ms / 1e3), 1) if median_step_ms > 0 else 0.0
 
@@ -469,6 +482,13 @@ def main() -> None:
         "grad_accum": grad_accum,
         "tokens_per_step": tokens_per_step,
         "qat": args.qat,
+        "qat_scale": args.qat_scale,
+        "seed": args.seed,
+        "arch_config": arch_dict,
+        "torch_version": torch.__version__,
+        "cuda_version": torch.version.cuda,
+        "gpu_name": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
+        "gpu_capability": list(torch.cuda.get_device_capability(device)) if device.type == "cuda" else None,
         "moe_dispatch": args.moe_dispatch,
         "compile": args.compile,
         "compile_mode": compile_mode,
@@ -489,6 +509,8 @@ def main() -> None:
     }
     if top20_kernels:
         report["top20_kernels"] = top20_kernels
+    if args.out:
+        args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 
