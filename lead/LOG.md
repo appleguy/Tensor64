@@ -16,3 +16,11 @@
 - Read INSIGHTS-TENSOR64.md in full and verified it against the repo and live state. Eight corrections: gate numbering, G2 now FAIL, the byte-fallback ABI superseded by 98-ASCII, G3 judged at stretch, Tick residual off the critical path, no scored healing v2, a four-teacher policy, and the rights corpus count. SCO-864 document `insights-review`.
 - New: SCO-885, G3 fallback challengers (DeepSeek). Acceptance notes on SCO-873 (rights fail-closed, per-item leakage disposition), 869 (data volume, tokenizer SHA, paired statistics, coherence before reasoning), 870 (output buffers, sim delta), 871 (host timestamp), 303 (ABBA arms, stretch tier). Burst delta sent to Board on SCO-585: no new burst issues.
 - plan-30d rev 3 and decision-card rev 3. 7 of 20 cross-issue writes used.
+
+## 2026-11-05T09:34Z owner direction: curate the codex burst, agentic efficiency first
+- Read the live queue (74 open codex-burst issues) and the burstq selection code (priority, then Burst-Order; seats own tier and repo first; soft start feeds only Burst-Focus context).
+- Re-ranked: SCO-857 at 17, SCO-863 at 18, SCO-643 at 19 and SCO-858 at 21, all critical. SCO-853/855/862 are critical with Burst-Focus context at 16.2/16.4/16.6. SCO-587 is now high. Backups of the descriptions: AI_Agent_Runtime/tmp/sco864/rerank/.
+- Filed SCO-888 (wake brake implementing C4; blocked by SCO-881; sol-high) and SCO-889 (C8, Tensor64 agent launch diet, Luna, context focus).
+- Dry-runs at 10:10Z and 14:30Z confirm the order.
+- Incident: the brew upgrade broke the paperclipai shim (pinned Cellar node 26.12.1_1). Repointed it to /opt/homebrew/opt/node/bin (backup: tmp/sco864/shim-backup). Root fix is SCO-890 (Platform Lead).
+- Documents: burst-ranking rev 1, plan-30d rev 4. SCO-585 comment 418122f8, with three Board recommendations (shedOrder, src vs master write paths, shim).
