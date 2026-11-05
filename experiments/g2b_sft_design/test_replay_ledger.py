@@ -1,7 +1,7 @@
 import unittest
 
 from experiments.g2b_sft_design.replay_ledger import ReplayLedger
-from experiments.g2b_sft_design.templates import EOS, IGNORE
+from experiments.g2b_sft_design.templates import ASSISTANT, BOS, EOS, EOT, IGNORE, SYSTEM, USER
 
 SHA = "a" * 64
 
@@ -54,6 +54,20 @@ class ReplayLedgerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed"):
             ledger.consume_general(start=0, stop=20, **{**kw, "source_id": "other"})
 
+    def test_mask_audit_rejects_aligned_user_or_missing_assistant_labels(self):
+        ledger = self.ledger()
+        inputs = [BOS, SYSTEM, 30, EOT, USER, 31, EOT, ASSISTANT, 40, 41]
+        labels = [IGNORE, IGNORE, IGNORE, IGNORE, IGNORE, IGNORE, IGNORE, 40, 41, EOS]
+        kw = dict(phase="stable", source_id="s", role="TRAIN", inputs=inputs)
+        ledger.consume_chat(record_id="good", labels=labels, **kw)
+        for index, value in ((1, 30), (4, 31), (7, IGNORE), (8, IGNORE)):
+            bad = labels.copy()
+            bad[index] = value
+            with self.assertRaisesRegex(ValueError, "mask"):
+                ledger.consume_chat(record_id=f"bad-{index}", labels=bad, **kw)
+        with self.assertRaisesRegex(ValueError, "final EOS"):
+            ledger.consume_chat(record_id="early-eos", labels=labels[:-2] + [EOS, IGNORE], **kw)
+
     def test_mix_uses_valid_positions_and_eos_blocks_are_phase_specific(self):
         ledger = self.ledger()
         self.assertEqual(ledger.next_kind("stable"), "general")
@@ -62,7 +76,8 @@ class ReplayLedgerTest(unittest.TestCase):
         self.assertEqual(ledger.next_kind("stable"), "chat")
         labels = [IGNORE] * 7 + [9] * 99 + [EOS]
         for i in range(2500):
-            ledger.consume_chat(phase="stable", record_id=f"r{i}", source_id="s", role="TRAIN", inputs=[9] * len(labels), labels=labels)
+            inputs = [BOS, USER] + [9] * 5 + [ASSISTANT] + [9] * 99
+            ledger.consume_chat(phase="stable", record_id=f"r{i}", source_id="s", role="TRAIN", inputs=inputs, labels=labels)
         self.assertEqual(ledger.blocks["stable"]["completed"], [{"labels": 250000, "eos": 2500}])
         self.assertEqual(ledger.blocks["decay"]["completed"], [])
         self.assertEqual(ledger.unique_chat_labels, 250000)

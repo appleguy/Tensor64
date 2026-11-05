@@ -10,7 +10,7 @@ import hashlib
 import json
 from typing import Any
 
-from experiments.g2b_sft_design.templates import EOS, IGNORE
+from experiments.g2b_sft_design.templates import ASSISTANT, BOS, EOS, EOT, IGNORE, PAD, SYSTEM, USER
 
 BLOCK_LABELS = 250_000
 PHASES = {"stable", "decay", "sft"}
@@ -42,11 +42,27 @@ class ReplayLedger:
         if phase not in self.phase_manifests or role != "TRAIN" or not record_id or not source_id:
             raise ValueError("chat requires a phase, source and TRAIN record identity")
         supervised = [label for label in labels if label != IGNORE]
-        if len(inputs) != len(labels) or not supervised or supervised[-1] != EOS or supervised.count(EOS) != 1:
+        if (len(inputs) != len(labels) or not inputs or inputs[0] != BOS or not supervised
+                or labels[-1] != EOS or supervised.count(EOS) != 1):
             raise ValueError("complete chat requires one supervised final EOS")
         if any(label != IGNORE and label != inputs[i + 1]
                for i, label in enumerate(labels[:-1])):
             raise ValueError("chat labels are not aligned with next-token inputs")
+        # Audit the mask independently from the template producer. A merely
+        # aligned label could otherwise train on user/system text or silently
+        # omit assistant targets. Inputs here are unpadded complete records.
+        speaker = None
+        for i, token in enumerate(inputs):
+            if token in (SYSTEM, USER, ASSISTANT):
+                speaker = token
+            elif token == EOT:
+                speaker = None
+            elif token in (EOS, PAD) or (token == BOS and i != 0):
+                raise ValueError("unexpected control in complete chat inputs")
+            target = inputs[i + 1] if i + 1 < len(inputs) else EOS
+            should_supervise = speaker == ASSISTANT and target not in (SYSTEM, USER, ASSISTANT, EOT)
+            if (labels[i] != IGNORE) != should_supervise:
+                raise ValueError("chat mask must supervise assistant text and final EOS only")
         digest = hashlib.sha256(json.dumps([source_id, inputs, labels], separators=(",", ":")).encode()).hexdigest()
         old = self.records.get(record_id)
         if old is not None and (old["kind"] != "chat" or old["digest"] != digest):
