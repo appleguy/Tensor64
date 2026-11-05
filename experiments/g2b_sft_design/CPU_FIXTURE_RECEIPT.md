@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 43 passed. The source-bound synthetic chat sampler consumed one
+Result: 45 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -61,6 +61,13 @@ bytes. The index still holds per-window exposures and other fixture state remain
 in memory. This path relies on one accounting call per indexed draw and saves
 the index with the ledger; old interval-ledger fixture checkpoints are rejected.
 This is not production replay or source qualification.
+
+Tensor64 `cc6680a7` adds a separate disk-backed TRAIN chat token store built
+from the provisional pinned catalog and tokenizer. It streams complete records,
+audits assistant masks and EOS, and permits keyed reads after a store hash check.
+Tests compare its tokens to the template and check hash and overlength failures
+leave no published store. The trainer fixture does not use this store; it has
+no phase sampler or exposure accounting, and it is not SCO-873 admission.
 
 An independent numerical schedule test uses the trainer's WSD function with
 22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
