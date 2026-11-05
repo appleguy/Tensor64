@@ -219,6 +219,19 @@ def patch_gr(header: str, core: str) -> tuple[str, str]:
     return header, core
 
 
+def patch_ctx_vocab(header: str) -> str:
+    """Fixed-default X5V6_CTX/X5V6_VOCAB knobs: the enum literals become the knob names and the actual
+    values arrive via -DX5V6_CTX/-DX5V6_VOCAB (host cc or the Makefile). Called only for non-default
+    ctx/vocab, so default 8K/128 builds never see this patch (byte-frozen)."""
+    old = "#ifndef E_LOOPS_CFG\n#define E_LOOPS_CFG 4\n#endif\n"
+    cnt(header, old)
+    header = header.replace(old, old + "#ifndef X5V6_CTX\n#define X5V6_CTX 128\n#endif\n#ifndef X5V6_VOCAB\n#define X5V6_VOCAB 8192\n#endif\n")
+    for old, new in (("E_CTX = 128,", "E_CTX = X5V6_CTX,"), ("E_VOCAB = 8192,", "E_VOCAB = X5V6_VOCAB,")):
+        cnt(header, old)
+        header = header.replace(old, new)
+    return header
+
+
 def extend_sections(x5: dict[str, bytes], seed: int, groups: int, loops: int) -> dict[str, bytes]:
     """v5's 6-layer / 12-step section set extended to 2G layers and 2GR step rows. Layers 0-5 and rows 0-11 are untouched."""
     layers, steps = 2 * groups, 2 * groups * loops
@@ -284,7 +297,7 @@ MOE_GAPS: dict[int, int] = {}
 
 def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0,
                     moe_shared: int = 672, moe_expert: int = 672, overlap: bool = False, wcheck: bool = False,
-                    ffn_data_pad: int = 0) -> dict[str, Any]:
+                    ffn_data_pad: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, Any]:
     validate_ffn_data_pad(ffn_data_pad)
     if ffn_data_pad and moe_e:
         raise ValueError("--ffn-data-pad is supported for dense FFN builds only")
@@ -293,7 +306,7 @@ def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_
     legacy_moe = bool(moe_e and moe_shared == 672 and moe_expert == 672)
     if moe_e:
         set_ffn_width(704 if legacy_moe else moe_shared)
-    v5 = base.generate_inputs(seed, prompts_path)            # uses base.MAT_SHAPE: set_ffn_width() first
+    v5 = base.generate_inputs(seed, prompts_path, vocab=vocab, ctx=ctx)            # uses base.MAT_SHAPE: set_ffn_width() first
     x5 = extend_sections(v5["sections"]["x5"], seed, groups, loops)
     layers = 2 * groups
     experts = None
@@ -346,7 +359,7 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
 
 
 def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text_pad: int = 0, overlap: bool = False,
-                  wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0) -> dict[str, str]:
+                  wcheck: bool = False, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     if wcheck:  # check kernel = production SOL5 text + lane-sum signature + 48 B signature DMA out; staged only for --wcheck
         kernel = source / CORE / "rsp_scaled_i4.S"
@@ -373,6 +386,8 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
     if moe_e: header, core = x5v6_moe_core_patch.patch(header, core, a2=moe_e == 10, router_defer=router_defer)
+    if vocab != 8192 or ctx != 128:
+        header = patch_ctx_vocab(header)
     if ffn_state_gap_after_gate_bytes:
         header = patch_ffn_state_gap_after_gate(header, ffn_state_gap_after_gate_bytes)
         hashes["x5v6_ffn_state_gap_after_gate_bytes"] = str(ffn_state_gap_after_gate_bytes)
@@ -418,20 +433,24 @@ def staged_source(source: Path, moe_e: int = 0, router_defer: bool = False, text
 
 
 def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0,
-                   moe_expert: int = 672, moe_router_gemv: bool = False) -> Path:
+                   moe_expert: int = 672, moe_router_gemv: bool = False, vocab: int = 8192, ctx: int = 128) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}",
-                    "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
-                   check=True, cwd=ROOT)
+    cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}", f"-DX5V6_MOE_EXPERT={moe_expert}", f"-DX5V6_MOE_ROUTER_GEMV={int(moe_router_gemv)}", f"-DX5V6_A2={int(moe_e == 10)}"]
+    if vocab != 8192:
+        cmd.append(f"-DX5V6_VOCAB={vocab}")
+    if ctx != 128:
+        cmd.append(f"-DX5V6_CTX={ctx}")
+    cmd.extend(["-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)])
+    subprocess.run(cmd, check=True, cwd=ROOT)
     return out
 
 
 def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int,
-                   engram_rows12: bool = False) -> Path:
+                   engram_rows12: bool = False, vocab: int = 8192, ctx: int = 128) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
@@ -440,6 +459,10 @@ def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int,
     cmd = [cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}"]
     if engram_rows12:
         cmd.append("-DX5V6_ENGRAM_ROWS12=1")
+    if vocab != 8192:
+        cmd.append(f"-DX5V6_VOCAB={vocab}")
+    if ctx != 128:
+        cmd.append(f"-DX5V6_CTX={ctx}")
     cmd.extend(["-I" + str(cdir), str(cdir / "host_engram_replay.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)])
     subprocess.run(cmd, check=True, cwd=ROOT)
     return out
@@ -516,10 +539,10 @@ def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int
                          f"(loop {loops - 1}) ends"}
 
 
-def extra_state_bytes(groups: int, loops: int) -> int:
+def extra_state_bytes(groups: int, loops: int, ctx: int = 128) -> int:
     """Static-state growth over v5's 6 layers / 12 step rows (the 512000 B allowance is calibrated on v5)."""
     layers, steps = 2 * groups, 2 * groups * loops
-    kv = (layers - V5_LAYERS) * (2 * 2 * 128 * 64 + 2 * 2 * 2 * 128 * 4)       # kc+vc int8, ks+vs float32 per layer
+    kv = (layers - V5_LAYERS) * (2 * 2 * ctx * 64 + 2 * 2 * 2 * ctx * 4)       # kc+vc int8, ks+vs float32 per layer
     model = (layers - V5_LAYERS) * (7 * 24 + 2 * 512 * 4) + max(steps - V5_STEPS, 0) * 512 * 4
     return kv + model
 
@@ -634,7 +657,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
               text_pad: int = 0, emu: bool = False, pi_fast: bool = False, overlap: bool = False,
               engram_rows12: bool = False, wcheck: bool = False, wcheck_inject: str = "",
-              ffn_data_pad: int = 0, ffn_state_gap_after_gate_bytes: int = 0) -> dict[str, Any]:
+              ffn_data_pad: int = 0, ffn_state_gap_after_gate_bytes: int = 0, vocab: int = 8192, ctx: int = 128) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     validate_ffn_data_pad(ffn_data_pad)
     validate_ffn_state_gap_after_gate_bytes(ffn_state_gap_after_gate_bytes)
@@ -674,12 +697,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
     hashes.update(staged_source(source, moe_e, router_defer, text_pad, overlap, wcheck,
-                                ffn_state_gap_after_gate_bytes))
+                                ffn_state_gap_after_gate_bytes, vocab=vocab, ctx=ctx))
     cdir = source / CORE
     (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
                                                       router_defer=router_defer, emu=emu, pi_fast=pi_fast, overlap=overlap, wcheck=wcheck))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
-    oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
+    oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv, vocab=vocab, ctx=ctx)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full_control"] if overlap else inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
     expected = {}
     for case in cases:
@@ -707,7 +730,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         if host_run.returncode:
             raise RuntimeError(f"host overlap is not bit-exact ({host_run.returncode}):\n"
                                + host_run.stdout + host_run.stderr)
-    replay_exe = compile_replay(source, work, f, groups, loops, engram_rows12=engram_rows12) if real else None
+    replay_exe = compile_replay(source, work, f, groups, loops, engram_rows12=engram_rows12, vocab=vocab, ctx=ctx) if real else None
     for name, data in assets.items():
         hashes[f"asset:{name}"] = w7.sha256(data)
     hashes["source_prompts.json"] = w7.sha256(prompts_src.read_bytes())
@@ -780,6 +803,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, "X5V6_PI_FAST=1")
     if engram_rows12:
         cmd.insert(-1, "X5V6_ENGRAM_ROWS12=1")
+    if ctx != 128:
+        cmd.insert(-1, f"X5V6_CTX={ctx}")
+    if vocab != 8192:
+        cmd.insert(-1, f"X5V6_VOCAB={vocab}")
     if overlap:
         cmd.insert(-1, "X5V6_OVERLAP=1")
     if wcheck:
@@ -836,7 +863,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     trace_bytes = (main_cap + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
-                + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
+                + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops, ctx))
     estimate += ffn_state_gap_after_gate_bytes
     if moe_e and moe_router_gemv:
         estimate += 2 * groups * moe_e * 512 * 4
@@ -893,7 +920,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
                           "kv_asset": "engram_kv_fused.bin", "kv_sha256": w7.sha256(assets["engram_kv_fused.bin"]),
                           "norms_asset": "engram_norms.bin", "norms_sha256": w7.sha256(assets["engram_norms.bin"]),
                           "gemv": "1024x512 fused K/V INT4 (K = Q6[0..511], V = Q6[512..1023])"},
-        "repetitions_per_case": 1, "context_tokens": 128, "plan": plan,
+        "repetitions_per_case": 1, "context_tokens": ctx, "prompt_tokens": 128, "vocab_size": vocab, "plan": plan,
         "geometry": geometry, "rdram_limit_bytes": cfg["limit"], "rdram_strict_bytes": RDRAM_STRICT,
         "rdram_estimate_kind": "conservative input-asset bytes + engram projection + trace buffers + 512000 B state allowance + explicit FFN state gap + KV/model growth over v5's 6 layers; physical high-water is emitted by the ROM",
         "rdram_estimated_bytes": estimate, "asset_layout": layout, "estimated_session_seconds": 0,
@@ -905,6 +932,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "alias_check": f"scripts/check_icache_alias.py --pair {' --pair '.join(ICACHE_PAIRS)} (icache_alias_check.txt)",
         "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
     }
+    if ctx != 128:
+        manifest["build_flags"].append(f"-DX5V6_CTX={ctx}")
+    if vocab != 8192:
+        manifest["build_flags"].append(f"-DX5V6_VOCAB={vocab}")
     if stage_check:
         manifest["sd_stage_check"] = {"enabled": True, "scope": "main-thread STAGE_BEG, sched policy only",
                                       "fail_closed": "sticky sd_stage_failed checked at prepare/token_end/e_step",
@@ -982,6 +1013,10 @@ def main() -> None:
                     help="dense layer-record zero padding before WU and WD (multiple of 64; 0 = none; not with --wcheck)")
     ap.add_argument("--ffn-state-gap-after-gate", type=int, default=0, metavar="BYTES",
                     help="dense e_state unused gap after gate[E_F] and before up[E_F] (multiple of 64; 0 = none)")
+    ap.add_argument("--vocab", type=int, choices=(8192, 16384), default=8192,
+                    help="embedding/logit rows (8192 default; 16384 = champion 16K vocab)")
+    ap.add_argument("--ctx", type=int, choices=(128, 256), default=128,
+                    help="KV/rope context tokens (128 default; 256 = champion 256-ctx experiment; prompts stay 128 tokens)")
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
@@ -1072,12 +1107,12 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert, a.overlap, a.wcheck,
-                                 a.ffn_data_pad)
+                                 a.ffn_data_pad, vocab=a.vocab, ctx=a.ctx)
         results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e,
                                a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv,
                                a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast, a.overlap,
                                a.engram_rows12, a.wcheck, a.wcheck_inject, a.ffn_data_pad,
-                               a.ffn_state_gap_after_gate)
+                               a.ffn_state_gap_after_gate, vocab=a.vocab, ctx=a.ctx)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

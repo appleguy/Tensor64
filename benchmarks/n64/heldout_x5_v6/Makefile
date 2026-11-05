@@ -12,6 +12,8 @@ X5V6_MOE_EXPERT ?= 672
 X5V6_MOE_ROUTER_GEMV ?= 0
 X5V6_A2 ?= 0
 X5V6_SD_BRAM ?= 0
+X5V6_CTX ?= 128
+X5V6_VOCAB ?= 8192
 X5V6_FFN_DATA_PAD ?= 0
 # Opt-in dense data-layout probe. The default has no added compiler flag.
 ifneq ($(X5V6_FFN_DATA_PAD),0)
@@ -54,6 +56,13 @@ CFLAGS += -DX5V6_A2_ROUTER_DEFER=1
 ifneq ($(X5V6_ROUTER_CHUNK),)
 CFLAGS += -DX5V6_ROUTER_CHUNK=$(X5V6_ROUTER_CHUNK)u
 endif
+endif
+# Opt-in non-default context/vocab knobs; absent flags preserve the 8K/128 default build.
+ifneq ($(X5V6_CTX),128)
+CFLAGS += -DX5V6_CTX=$(X5V6_CTX)
+endif
+ifneq ($(X5V6_VOCAB),8192)
+CFLAGS += -DX5V6_VOCAB=$(X5V6_VOCAB)
 endif
 # Extra compiler flags appended last (e.g. -O3 for the compiler-flag A/B); empty = the -O2 default build.
 X5V6_OPT ?=

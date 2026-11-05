@@ -62,7 +62,10 @@ def f32be(values: np.ndarray) -> bytes:
     return np.ascontiguousarray(values, dtype=np.float32).astype(">f4").tobytes()
 
 
-def sections_for_seed(seed: int, layers: int, loops_by_group: list[int], *, shared: dict[str, bytes] | None = None) -> dict[str, bytes]:
+def sections_for_seed(seed: int, layers: int, loops_by_group: list[int], *, shared: dict[str, bytes] | None = None,
+                            vocab: int = 8192, ctx: int = 128) -> dict[str, bytes]:
+    if vocab not in (8192, 16384) or ctx not in (128, 256):
+        raise ValueError("vocab/ctx knobs are frozen at 8192/16384 and 128/256")
     rng = np.random.default_rng(seed)
     sections: dict[str, bytes] = {}
     for layer in range(layers):
@@ -78,9 +81,13 @@ def sections_for_seed(seed: int, layers: int, loops_by_group: list[int], *, shar
         sections["rope_sin"] = shared["rope_sin"]
     else:
         code, scale = rand_mat(rng, 8192, 512, 0.1)
+        if vocab != 8192:
+            extra_rng = np.random.default_rng(seed + 101)
+            ecode, escale = rand_mat(extra_rng, vocab - 8192, 512, 0.1)
+            code, scale = code + ecode, scale + escale
         sections["emb.codes"], sections["emb.scales"] = code, scale
         sections["final_norm"] = f32be(1.0 + 0.1 * rng.normal(size=512))
-        pos = np.arange(128, dtype=np.float64)[:, None]
+        pos = np.arange(ctx, dtype=np.float64)[:, None]
         inv = 10000.0 ** (-np.arange(32, dtype=np.float64) / 32.0)[None, :]
         sections["rope_cos"], sections["rope_sin"] = f32be(np.cos(pos * inv)), f32be(np.sin(pos * inv))
     sections["attn_norm"] = f32be(1.0 + 0.1 * rng.normal(size=(layers, 512)))
@@ -152,14 +159,14 @@ def make_group_blob(sections: dict[str, bytes], group: int) -> bytes:
     return bytes(header + body)
 
 
-def repeated_prompt(prompts_path: Path) -> tuple[bytes, list[int]]:
+def repeated_prompt(prompts_path: Path, vocab: int = 8192) -> tuple[bytes, list[int]]:
     data = json.loads(prompts_path.read_text())
     prompts = data.get("prompts", [])
     if not prompts or not prompts[0].get("ids"):
         raise ValueError("base prompt file has no first prompt")
     src = [int(x) for x in prompts[0]["ids"]]
     ids = (src * ((128 + len(src) - 1) // len(src)))[:128]
-    if any(x < 0 or x >= 8192 for x in ids):
+    if any(x < 0 or x >= vocab for x in ids):
         raise ValueError("base prompt token is outside vocab")
     body = b"".join(struct.pack(">H", token) for token in ids)
     return b"T64PRM01" + struct.pack(">II", 1, 1) + struct.pack(">I", 128) + body, ids
@@ -241,9 +248,9 @@ def c_string(value: str) -> str:
     return json.dumps(value)
 
 
-def generate_inputs(seed: int, prompts_path: Path) -> dict[str, Any]:
+def generate_inputs(seed: int, prompts_path: Path, vocab: int = 8192, ctx: int = 128) -> dict[str, Any]:
     # Group A is exactly the control's three-layer core; group B is independent and distinct.
-    a = sections_for_seed(seed, 3, [4])
+    a = sections_for_seed(seed, 3, [4], vocab=vocab, ctx=ctx)
     rng = np.random.default_rng(seed + 1)
     b_layers: dict[str, bytes] = {}
     for layer in range(3):
@@ -265,7 +272,7 @@ def generate_inputs(seed: int, prompts_path: Path) -> dict[str, Any]:
     # Control reuses the first half of group A's recurrence embeddings, then gets two more deterministic loops.
     ctrl_extra = 0.1 * rng.normal(size=(6, 512))
     ctrl = dict(a); ctrl["step_embed"] = f32be(np.concatenate([group_a_steps.astype(np.float32), ctrl_extra.astype(np.float32)], axis=0))
-    prompt_blob, ids = repeated_prompt(prompts_path)
+    prompt_blob, ids = repeated_prompt(prompts_path, vocab=vocab)
     return {
         "control": make_t64_blob(ctrl, 3),
         "x5_full": make_t64_blob(x5, 6),
