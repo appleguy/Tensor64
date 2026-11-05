@@ -1,0 +1,718 @@
+{
+  "error_convention": "SIM minus PHYS. Delta rows compare like-for-like variant effects; CPU row compares the reported held-out residual-correction prediction with PHYS.",
+  "families": [
+    {
+      "anchors": [],
+      "comparison_kind": "no matched production i4 GEMV Tick/PHYS pair",
+      "evidence_class": "uncalibrated",
+      "exclusion_reason": "SCO-296 is a scalar control-op RSP launch-to-HALT capture; it is not a production GEMV i4 anchor, and Tick's current GEMV body omits launch/poll overhead.",
+      "family": "rsp_gemv_i4",
+      "max_abs_error": null,
+      "minimum_resolvable_delta": null,
+      "n_anchors": 0,
+      "rankable": false,
+      "related_evidence": [
+        {
+          "path": "/Volumes/NVM/Tensor64-Private/working/physical-sc64/sco-296-tick-holdout-launch-halt-v1-upload-first-sourcefix/parsed_capture.json",
+          "raw_usb_sha256": "158c582d48060c436d68b779c29d8c8272b72bb525006567180e2e0b9afc5317",
+          "sha256": "425e1ff53044a571d9a2047d4761e774229cd1ca07f1e4845b8e83a984431007"
+        }
+      ],
+      "signed_mean_error": null,
+      "unit": "not established"
+    },
+    {
+      "anchors": [
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "all",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192136",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192136",
+              "sha256": "f601a1becf90c978218e5e8cf2f18d8022d1330e500f66f9f79acb7713f494e6"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": 10.9795,
+          "name": "sp-dma:run_20261024_192136:all",
+          "phys_value": 164.066,
+          "sim_value": 175.0455,
+          "unit": "RSP clk / 2,048-MAC tile"
+        },
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "pfout",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192136",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192136",
+              "sha256": "f601a1becf90c978218e5e8cf2f18d8022d1330e500f66f9f79acb7713f494e6"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": -0.185,
+          "name": "sp-dma:run_20261024_192136:pfout",
+          "phys_value": 46.157,
+          "sim_value": 45.972,
+          "unit": "RSP clk / 2,048-MAC tile"
+        },
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "prod",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192136",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192136",
+              "sha256": "f601a1becf90c978218e5e8cf2f18d8022d1330e500f66f9f79acb7713f494e6"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": -2.261,
+          "name": "sp-dma:run_20261024_192136:prod",
+          "phys_value": 118.032,
+          "sim_value": 115.771,
+          "unit": "RSP clk / 2,048-MAC tile"
+        },
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "all",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192215",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192215",
+              "sha256": "9ef058c7812a66bcf1818f45de5e4e9a023a803449e2d57bc9f3797009990cd4"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": 10.8425,
+          "name": "sp-dma:run_20261024_192215:all",
+          "phys_value": 164.203,
+          "sim_value": 175.0455,
+          "unit": "RSP clk / 2,048-MAC tile"
+        },
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "pfout",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192215",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192215",
+              "sha256": "9ef058c7812a66bcf1818f45de5e4e9a023a803449e2d57bc9f3797009990cd4"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": -0.214,
+          "name": "sp-dma:run_20261024_192215:pfout",
+          "phys_value": 46.186,
+          "sim_value": 45.972,
+          "unit": "RSP clk / 2,048-MAC tile"
+        },
+        {
+          "capture_refs": [
+            {
+              "heldout_arm": "prod",
+              "path": "/Volumes/NVM/Tensor64-Private/working/rsp_dma_hide_probe/run_20261024_192215",
+              "rom_sha256": "c842454fb36819531dcb865bb924608f27ba6dd4f9161b83d787b59492cf9779",
+              "session": "run_20261024_192215",
+              "sha256": "9ef058c7812a66bcf1818f45de5e4e9a023a803449e2d57bc9f3797009990cd4"
+            }
+          ],
+          "comparison": "held-out arm composition against pooled five-arm fit",
+          "error_sim_minus_phys": -2.375,
+          "name": "sp-dma:run_20261024_192215:prod",
+          "phys_value": 118.146,
+          "sim_value": 115.771,
+          "unit": "RSP clk / 2,048-MAC tile"
+        }
+      ],
+      "comparison_kind": "absolute per-configuration component composition",
+      "evidence_class": "heldout_composition_scoped",
+      "family": "sp_dma",
+      "max_abs_error": 10.9795,
+      "minimum_resolvable_delta": 21.959,
+      "n_anchors": 6,
+      "rankable": true,
+      "scope": "Two PHYS sessions on the hide ROM; all/pfout/prod were withheld arms, but component fit and held-out comparisons share those sessions. Additivity and output-direction symmetry are tested assumptions.",
+      "signed_mean_error": 2.797833333,
+      "unit": "RSP clk / 2,048-MAC tile"
+    },
+    {
+      "anchors": [
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T213744Z_cv3_r1",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T212932Z_fv3_r1",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_hold_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.325568,
+          "name": "pifast:p5_sd8_hold_steady:r1",
+          "phys_value": -115.22704,
+          "sim_value": -114.901472,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T214607Z_cv3_r2",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T215411Z_fv3_r2",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_hold_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.194325333,
+          "name": "pifast:p5_sd8_hold_steady:r2",
+          "phys_value": -115.095797333,
+          "sim_value": -114.901472,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T221038Z_cv3_r3",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T220227Z_fv3_r3",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_hold_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.286357333,
+          "name": "pifast:p5_sd8_hold_steady:r3",
+          "phys_value": -115.187829333,
+          "sim_value": -114.901472,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T213744Z_cv3_r1",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T212932Z_fv3_r1",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_sched_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.441514667,
+          "name": "pifast:p5_sd8_sched_steady:r1",
+          "phys_value": -114.885845333,
+          "sim_value": -114.444330667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T214607Z_cv3_r2",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T215411Z_fv3_r2",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_sched_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.156469333,
+          "name": "pifast:p5_sd8_sched_steady:r2",
+          "phys_value": -114.6008,
+          "sim_value": -114.444330667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T221038Z_cv3_r3",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T220227Z_fv3_r3",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_sd8_sched_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.275456,
+          "name": "pifast:p5_sd8_sched_steady:r3",
+          "phys_value": -114.719786667,
+          "sim_value": -114.444330667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T213744Z_cv3_r1",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r1",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T212932Z_fv3_r1",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.225248,
+          "name": "pifast:p5_steady:r1",
+          "phys_value": -111.163018667,
+          "sim_value": -110.937770667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T214607Z_cv3_r2",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r2",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T215411Z_fv3_r2",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.248704,
+          "name": "pifast:p5_steady:r2",
+          "phys_value": -111.186474667,
+          "sim_value": -110.937770667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "label": "cv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T221038Z_cv3_r3",
+              "role": "control"
+            },
+            {
+              "label": "fv3_r3",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/20261022T220227Z_fv3_r3",
+              "role": "fast"
+            }
+          ],
+          "comparison": "p5_steady:paired fast/control effect",
+          "error_sim_minus_phys": 0.327904,
+          "name": "pifast:p5_steady:r3",
+          "phys_value": -111.265674667,
+          "sim_value": -110.937770667,
+          "unit": "ms/token"
+        }
+      ],
+      "calibration_context": "Fast PI physical rate was about 19.459 MB/s in the existing soak; this is context, not an independent error anchor. See docs/research_notes/2026-10-24_fast_pi_soak_v1.md.",
+      "comparison_kind": "paired fast/control delta error",
+      "evidence_class": "heldout_paired_delta_scoped",
+      "family": "pi_stream",
+      "max_abs_error": 0.441514667,
+      "minimum_resolvable_delta": 0.441514667,
+      "n_anchors": 9,
+      "rankable": true,
+      "scope": "Three strict-passed round pairs per case across hold, sched, and steady PI workloads.",
+      "signed_mean_error": 0.275727407,
+      "unit": "ms/token"
+    },
+    {
+      "anchors": [
+        {
+          "capture_refs": [
+            {
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_aprime/captures/20261025T190748Z_f960_r1",
+              "session": "20261025T190748Z_f960_r1"
+            },
+            {
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_aprime/captures/20261025T191409Z_f960_r2",
+              "session": "20261025T191409Z_f960_r2"
+            }
+          ],
+          "comparison": "held-out exclusive residual-correction prediction; epilogue plus head only",
+          "error_sim_minus_phys": 0.576417,
+          "name": "cpu-tail-sample:width-960:epilogue+head",
+          "phys_value": -3.651763,
+          "sim_value": -3.075346,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_aprime/captures/20261025T183228Z_ap_r1",
+              "session": "20261025T183228Z_ap_r1"
+            },
+            {
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_aprime/captures/20261025T183929Z_ap_r2",
+              "session": "20261025T183929Z_ap_r2"
+            }
+          ],
+          "comparison": "held-out exclusive residual-correction prediction; epilogue plus head only",
+          "error_sim_minus_phys": -1.390323,
+          "name": "cpu-tail-sample:width-1152:epilogue+head",
+          "phys_value": -0.151099,
+          "sim_value": -1.541422,
+          "unit": "ms/token"
+        }
+      ],
+      "comparison_kind": "absolute held-out correction prediction error",
+      "evidence_class": "heldout_correction_scoped",
+      "family": "cpu_tail_sample",
+      "max_abs_error": 1.390323,
+      "minimum_resolvable_delta": 2.780646,
+      "n_anchors": 2,
+      "rankable": true,
+      "scope": "Only the exclusive epilogue+head correction at widths 960 and 1152; not a universal CPU curve, CPU-busy metric, ten-stage sum, or base Tick CPU timing.",
+      "signed_mean_error": -0.406953,
+      "unit": "ms/token"
+    },
+    {
+      "anchors": [],
+      "comparison_kind": "no matched Tick read-path prediction and physical microbench pair",
+      "evidence_class": "uncalibrated",
+      "exclusion_reason": "The physical read microbench has no same-scope prediction from the current Tick event simulator; other Engram model reports use a different simulator.",
+      "family": "engram_read",
+      "max_abs_error": null,
+      "minimum_resolvable_delta": null,
+      "n_anchors": 0,
+      "rankable": false,
+      "related_evidence": [
+        {
+          "engram_e2e_step_p50_us": 492,
+          "path": "/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/engram_microbench_20261014_223256/capture/telemetry.sav",
+          "pi_fetch_coalesced_528b_p50_us": 103,
+          "sha256": "07c285f710a380058a59fdd0b75cc04c198186c9ddcf3baea887ffbdf476e411",
+          "trials": 50
+        },
+        {
+          "path": "/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/engram_microbench_20261014_223256/capture/acceptance.json",
+          "sha256": "ec30cba4d46c932d9bb25bcff961d7a623441ecac0813dbde736da755cff92e2"
+        }
+      ],
+      "signed_mean_error": null,
+      "unit": "not established"
+    },
+    {
+      "anchors": [
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_hold_steady.csv",
+              "sha256": "1ea36a3590b1434b29380f272ac506f51ae08ab0e402145c16368ee61e7be9a8"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T155408Z_g5l2_stage_s1/trace/p5_sd8_sched_steady.csv",
+              "sha256": "ea0a21150184f320a2f1f98d2e69199a0eb926bf350626bdd38c31fb638c2e89"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": -0.055616,
+          "name": "heldout-A:20261022T155408Z_g5l2_stage_s1",
+          "phys_value": -7.940704,
+          "sim_value": -7.99632,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_hold_steady.csv",
+              "sha256": "3f568ea8585bdc7a03170c13e36577308b528c7abc95c50d4b2fb71259fdab53"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T160240Z_g5l2_stage_s2_attempt1/trace/p5_sd8_sched_steady.csv",
+              "sha256": "c6259854770e14122306f0d2974498047b4e7c28d5e00a141f5dea1489ffd378"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": -0.011029333,
+          "name": "heldout-A:20261022T160240Z_g5l2_stage_s2_attempt1",
+          "phys_value": -7.985290667,
+          "sim_value": -7.99632,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_hold_steady.csv",
+              "sha256": "b1683f455b1662fa09fa38d2c0e26ed9cbfd1124170f738fdf33ffa03933d5f0"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1/trace/p5_sd8_sched_steady.csv",
+              "sha256": "846cd24b9acd74d7f3d412e1fc96c1fb6f5895c0b50e69376aabfb4a5fa16653"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": -0.019882667,
+          "name": "heldout-A:20261022T161111Z_g5l2_stage_s3_attempt1",
+          "phys_value": -7.976437333,
+          "sim_value": -7.99632,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_hold_steady.csv",
+              "sha256": "fff2982995db91157687f9e1c4a926b9100857a0a65908154fa388703587349e"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T104303Z_g5l2_real_s1/trace/p5_sd8_sched_steady.csv",
+              "sha256": "829da7df9a7da1b9efdf55444e4dd4fa272841ae34f2baa3e6c306ba9c24d788"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": -0.018944,
+          "name": "heldout-B:20261022T104303Z_g5l2_real_s1",
+          "phys_value": -0.438197333,
+          "sim_value": -0.457141333,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_hold_steady.csv",
+              "sha256": "2409a3279ea5fd998935986c90e616e07b56c126133e1153dcec875b89123519"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T105934Z_g5l2_real_s3/trace/p5_sd8_sched_steady.csv",
+              "sha256": "58bfd87625ac1eb02856bc0fd00a0c03df8a819cc6b011eaa1619bbeb7c06334"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": 0.028352,
+          "name": "heldout-B:20261022T105934Z_g5l2_real_s3",
+          "phys_value": -0.485493333,
+          "sim_value": -0.457141333,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "arm": "hold",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_hold_steady.csv",
+              "sha256": "a10c91a9bfcc1883317420b6086cbd6263466473872dc5c5815cac2b033b66ed"
+            },
+            {
+              "arm": "sched",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_sol10/captures_g5l2_real/20261022T110609Z_g5l2_real_s4/trace/p5_sd8_sched_steady.csv",
+              "sha256": "5ca80cf98efdb43951fde6ed3c07c2db1e49cfc9e752bb11425ed2941d2ac483"
+            }
+          ],
+          "comparison": "sched_minus_hold",
+          "error_sim_minus_phys": 0.127626667,
+          "name": "heldout-B:20261022T110609Z_g5l2_real_s4",
+          "phys_value": -0.584768,
+          "sim_value": -0.457141333,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T162608Z_P1gap_r1",
+              "sha256": "82fbed95b379c40d7fb9ea3a9f01da9f43160e2c62285c61b247040a51d71fa2"
+            },
+            {
+              "case": "P2G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T161845Z_P2gap_r1/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T161845Z_P2gap_r1",
+              "sha256": "60352207736b9502622cf1a724df0be8feb13a569046ada23e292ff1eec21635"
+            }
+          ],
+          "comparison": "P2G_vs_P1G",
+          "error_sim_minus_phys": 0.280864,
+          "name": "heldout-C:P2G:r1",
+          "phys_value": 13.218954667,
+          "sim_value": 13.499818667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T164259Z_P1gap_r2",
+              "sha256": "69d49e856df65df341bbaccf0b026a4f6d75a4f5d31df1b03ebf948e439f55ea"
+            },
+            {
+              "case": "P2G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T163536Z_P2gap_r2/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T163536Z_P2gap_r2",
+              "sha256": "3bfaf843fdfe2ae38558517ad3969bb5c8e7e6e49d7c6b6ab0d72c833a7a12b3"
+            }
+          ],
+          "comparison": "P2G_vs_P1G",
+          "error_sim_minus_phys": 0.325429333,
+          "name": "heldout-C:P2G:r2",
+          "phys_value": 13.174389333,
+          "sim_value": 13.499818667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T165018Z_P1gap_r3",
+              "sha256": "1f383422b0fd7c026c9a0bdbe956d34ffa6ca9b782fdcc50ebf0b7a83876e971"
+            },
+            {
+              "case": "P2G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165736Z_P2gap_r3/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T165736Z_P2gap_r3",
+              "sha256": "d906a62cc5a7b24946920879c40b76efe7ee8d0d10ec74424e27c49e7458b2fa"
+            }
+          ],
+          "comparison": "P2G_vs_P1G",
+          "error_sim_minus_phys": 0.260032,
+          "name": "heldout-C:P2G:r3",
+          "phys_value": 13.239786667,
+          "sim_value": 13.499818667,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T162608Z_P1gap_r1/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T162608Z_P1gap_r1",
+              "sha256": "82fbed95b379c40d7fb9ea3a9f01da9f43160e2c62285c61b247040a51d71fa2"
+            },
+            {
+              "case": "P3p",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T173854Z_P3p_r1/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T173854Z_P3p_r1",
+              "sha256": "cc2b3934589eab8ef99395f0d2542825945121c4969228358c912870bd362a4b"
+            }
+          ],
+          "comparison": "P3p_vs_P1G",
+          "error_sim_minus_phys": -0.128938667,
+          "name": "heldout-C:P3p:r1",
+          "phys_value": 0.128938667,
+          "sim_value": 0.0,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T164259Z_P1gap_r2/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T164259Z_P1gap_r2",
+              "sha256": "69d49e856df65df341bbaccf0b026a4f6d75a4f5d31df1b03ebf948e439f55ea"
+            },
+            {
+              "case": "P3p",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T174612Z_P3p_r2/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T174612Z_P3p_r2",
+              "sha256": "9b93a4e5b3734f82b10285409780f799aa37898c35fd0132c791d29cb5e93954"
+            }
+          ],
+          "comparison": "P3p_vs_P1G",
+          "error_sim_minus_phys": -0.107946667,
+          "name": "heldout-C:P3p:r2",
+          "phys_value": 0.107946667,
+          "sim_value": 0.0,
+          "unit": "ms/token"
+        },
+        {
+          "capture_refs": [
+            {
+              "case": "P1G",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T165018Z_P1gap_r3/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T165018Z_P1gap_r3",
+              "sha256": "1f383422b0fd7c026c9a0bdbe956d34ffa6ca9b782fdcc50ebf0b7a83876e971"
+            },
+            {
+              "case": "P3p",
+              "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_a2moe/captures/20261022T175331Z_P3p_r3/trace/p5_sd8_hold_steady.csv",
+              "session": "20261022T175331Z_P3p_r3",
+              "sha256": "ee7df4c4f5ae2d0b306ab36629f2c20eb7a3bb3a10acfaf561c5aeeee5a4b54e"
+            }
+          ],
+          "comparison": "P3p_vs_P1G",
+          "error_sim_minus_phys": -0.048821333,
+          "name": "heldout-C:P3p:r3",
+          "phys_value": 0.048821333,
+          "sim_value": 0.0,
+          "unit": "ms/token"
+        }
+      ],
+      "comparison_kind": "paired variant-delta error",
+      "evidence_class": "heldout_paired_delta_scoped",
+      "excluded_physical_context": "The 433.4 ms/token L110 figure is from an older simulator path with no matching current Tick prediction; it is not an error anchor.",
+      "family": "e2e_token",
+      "max_abs_error": 0.325429333,
+      "minimum_resolvable_delta": 0.325429333,
+      "n_anchors": 12,
+      "rankable": true,
+      "scope": "Held-out A schedule delta, B schedule delta, C P2G-vs-P1G, and C P3p-vs-P1G only. This does not calibrate absolute e2e token latency.",
+      "signed_mean_error": 0.052593778,
+      "unit": "ms/token"
+    }
+  ],
+  "minimum_resolvable_delta_rule": "For paired-delta errors, use max_abs_error. For absolute per-variant prediction errors, use 2 * max_abs_error as a conservative difference between two variants. No threshold is defined for uncalibrated families.",
+  "schema_version": "accuracy_card_v1",
+  "source_manifest": [
+    {
+      "name": "heldout_a",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/results/heldout_a_stage_sched_score.json",
+      "sha256": "93eceb7c822973436ecc58a0cbd374806b78c74dc7eecd1f98de8b6535e60b22"
+    },
+    {
+      "name": "heldout_b",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/results/heldout_b_g5l2_sched_score.json",
+      "sha256": "3c569ede5bdae53ad60c01741c3c9b318ded770d2ec6f724571b0d4d6c09cbec"
+    },
+    {
+      "name": "heldout_c",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/results/heldout_c_a2_router_score.json",
+      "sha256": "2bf6f8576553191973a91eda3decb631192436bf2111cfdf13bd6998b965b187"
+    },
+    {
+      "name": "pifast",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/results/heldout_pifast_v2_g5l2_score.json",
+      "sha256": "183ed4267f6467667a3e250395de9379fcb2260d8bb16a2cbbe318e230ee39a4"
+    },
+    {
+      "name": "sp_dma",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/sp_dma_phys_v1.json",
+      "sha256": "c831f8e6218b1d4bb97170d25ad5f508c656a1c0348c3427a4ff83e0d012adee"
+    },
+    {
+      "name": "cpu_report",
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-26_tick_cpu_stage_residual_refit_v1.md",
+      "sha256": "7b7c0c5955f97dcb6157e82d482b4ba8fa925dc1ff7906a655b8c78055e4fd26"
+    },
+    {
+      "name": "pi_index",
+      "path": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_pifast/captures/pifast_batch_v1.jsonl",
+      "sha256": "45dff08f32689049e3ed9bb9535a6ee9d704be50daf27ba9dbe083af42cd1a95"
+    }
+  ]
+}
