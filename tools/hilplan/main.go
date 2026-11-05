@@ -65,6 +65,9 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, out, errout io.Writer) int {
 	fail := func(code int, err error) int { fmt.Fprintf(errout, "hilplan: %v\n", err); return code }
+	if len(args) > 0 && (args[0] == "run" || args[0] == "report") {
+		return serviceCLI(args, out, errout)
+	}
 	if len(args) != 2 || args[0] != "dry-run" {
 		return fail(exitUsage, errors.New("usage: hilplan dry-run MANIFEST.json"))
 	}

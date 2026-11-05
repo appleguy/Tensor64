@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/hil_manifest_v1.schema.json",
+  "title": "Tensor64 HIL manifest v0 or v1",
+  "description": "v0 is accepted unchanged; v1 is a planned service contract, not implemented by hilplan v0.",
+  "oneOf": [
+    {"$ref": "hil_manifest_v0.schema.json"},
+    {"$ref": "#/$defs/v1"}
+  ],
+  "$defs": {
+    "identity": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,40}$"},
+    "hash": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "artifact": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}}},
+    "arm": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "rom", "layout", "config", "repetitions", "warmup_discards"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identity"}, "rom": {"$ref": "#/$defs/artifact"},
+        "layout": {"$ref": "#/$defs/artifact"}, "config": {"$ref": "#/$defs/artifact"},
+        "repetitions": {"type": "integer", "minimum": 1}, "warmup_discards": {"type": "integer", "minimum": 0}
+      }
+    },
+    "v1": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "run_id", "admission_ticket_id", "arms", "sequence", "primary_metric", "capture_plan"],
+      "properties": {
+        "schema": {"const": "t64.hilplan-manifest.v1"}, "run_id": {"$ref": "#/$defs/identity"},
+        "admission_ticket_id": {"$ref": "#/$defs/identity"},
+        "arms": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/arm"}},
+        "sequence": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "blocks", "order", "seed"],
+          "properties": {"kind": {"enum": ["ABA", "ABBA", "interleaved", "single"]},
+            "blocks": {"type": "integer", "minimum": 1},
+            "order": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/identity"}},
+            "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295}}
+        },
+        "primary_metric": {"type": "object", "additionalProperties": false, "required": ["name", "unit", "direction"], "properties": {"name": {"type": "string", "minLength": 1}, "unit": {"type": "string", "minLength": 1}, "direction": {"enum": ["lower", "higher"]}}},
+        "capture_plan": {"type": "object", "additionalProperties": false, "required": ["sram_regions", "sim_pre", "sim_post"], "properties": {"sram_regions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["offset", "length"], "properties": {"offset": {"type": "integer", "minimum": 0}, "length": {"type": "integer", "minimum": 1}}}}, "sim_pre": {"const": true}, "sim_post": {"const": true}}}
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "t64.hilplan-manifest.v1", "run_id": "example-aba", "admission_ticket_id": "example-aba",
+      "arms": [
+        {"id": "A", "rom": {"path": "example-a.z64", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "layout": {"path": "example-layout.json", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}, "config": {"path": "example-a.json", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}, "repetitions": 4, "warmup_discards": 0},
+        {"id": "B", "rom": {"path": "example-b.z64", "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, "layout": {"path": "example-layout.json", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}, "config": {"path": "example-b.json", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}, "repetitions": 2, "warmup_discards": 0}
+      ],
+      "sequence": {"kind": "ABA", "blocks": 2, "order": ["A", "B", "A"], "seed": 17},
+      "primary_metric": {"name": "wall_ms", "unit": "ms", "direction": "lower"}, "capture_plan": {"sram_regions": [], "sim_pre": true, "sim_post": true}
+    },
+    {
+      "schema": "t64.hilplan-manifest.v1", "run_id": "example-nightly", "admission_ticket_id": "example-nightly",
+      "arms": [{"id": "cal", "rom": {"path": "benchmarks/n64/rsp_stopwatch_probe/rsp_stopwatch_probe.z64", "sha256": "030cfcfb690b900835e65b0f7361a6240f57b8391633e12b220163a3f2dd5817"}, "layout": {"path": "example-cal-layout.json", "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}, "config": {"path": "example-cal-config.json", "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}, "repetitions": 3, "warmup_discards": 0}],
+      "sequence": {"kind": "single", "blocks": 3, "order": ["cal"], "seed": 0},
+      "primary_metric": {"name": "rsp_launch_to_halt_count_ticks", "unit": "count_ticks", "direction": "lower"}, "capture_plan": {"sram_regions": [], "sim_pre": true, "sim_post": true}
+    }
+  ]
+}

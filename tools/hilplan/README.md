@@ -1,4 +1,64 @@
-# hilplan dry-run
+# hilplan
+
+`run` and `report` currently support **synthetic mock execution only**. The
+physical SC64 transport, human-session signal, readback, live admission hook,
+heartbeat and real nightly control are not implemented or enabled. T-18 must
+validate a suitable ms/token and PI-rate ROM before live service work. Nothing
+in a mock bundle measures console performance or constitutes G1 evidence.
+
+For a v1 manifest with locally available SHA-pinned inputs and a matching,
+unexpired **fixture** reservation, provide isolated fixture paths explicitly:
+
+```sh
+export T64_SC64_LOCK_PATH=/path/to/fixture/console.lock
+export T64_SC64_RESERVATION_DIR=/path/to/fixture/reservations
+hilplan run MANIFEST.json --mock MOCK.json --out NEW_RUN_DIR --issue T-17
+hilplan report NEW_RUN_DIR
+hilplan report NEW_RUN_DIR --post
+```
+
+The output directory must not already exist; absent `--out`, it is created
+under `/Volumes/NVM/Tensor64-Private/working/hil/<run-id>`. Flags follow the
+positional argument. `--mock` is mandatory and the default live lock is
+rejected. The fixture has `{"values":[...],"fail_at":0}`: one synthetic
+metric per ordered execution; optional `fail_at` is the 1-based execution on
+which to inject failure. The schema examples use placeholder pins and need
+real fixture files and matching hashes. `run` checks the ticket and hashes,
+freezes the order, simulates pre, checks admission before and after a held
+fixture flock, captures in order, releases, and simulates post. It does not
+create or delete reservation files. Stale lock metadata is reported and left
+untouched; a held kernel lock is never stolen. A killed process loses its flock
+through OS closure; its unfinished bundle remains partial.
+
+`report` verifies capture hashes and simulation outputs, writes `verdict.json`
+and `index.md`, and prints a shell-quoted `pc issue document:put` command for a
+per-run document key. `--post` executes it; the caller must have separately
+authorized publication. Existing document updates, read-back, and retry
+coordination are not implemented. Publication failure returns 8 without
+rerunning the experiment. A/B/A and ABBA report adjacent B-minus-A contrasts,
+block means and a 95% Student-t interval over independent complete blocks.
+Warmup-affected blocks are excluded. Since v1 declares no acceptance
+threshold, the paired result is **unscored**, not passed, even with a CI.
+The first declared arm is A/reference; the second is B. Two-arm interleaved
+sequences are frozen with the Go PRNG; n-way is rejected because the v1 schema
+has no reference-arm field.
+
+To exercise nightly logic on synthetic data, add `nightly` to the mock fixture:
+`ms_per_token` and `pi_bytes_per_second` each hold three positive synthetic
+samples, and `baseline_ms_per_token` and `baseline_pi_bytes_per_second` each
+hold 7–14 preceding synthetic nightly medians. The mock values are injected,
+not derived from stopwatch captures. Drift is >5% slower or >5% less PI
+throughput. A healthy mock night prints/posts no report; a drift posts one
+exception comment when `--post` is used, with a local receipt preventing an
+ordinary repeated post. This receipt is not an atomic distributed deduplicator.
+There is no persistent rolling baseline or scheduler in this slice.
+
+Service report exits: 0 synthetic healthy; 1 drift/failure; 2 invalid input or
+I/O; 3 busy/skipped; 4 missing/expired ticket; 5 missing pinned input; 6 digest
+mismatch; 7 partial; 8 publication failed; 9 unscored or insufficient baseline.
+`run` returns 0 when mock collection completes; run `report` for its verdict.
+
+## Existing v0 dry-run
 
 `hilplan dry-run MANIFEST.json` validates the manifest against the published
 `codesign/schemas/hil_manifest_v0.schema.json`, verifies every declared input's
