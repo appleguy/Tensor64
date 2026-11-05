@@ -53,7 +53,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - Nov 9: G2-B prereg frozen against the fresh EVAL split, sampler picked, first author-matrix table, persona round 1 answered.
    - Nov 16: long pretrain done, corpus ≥20M tokens.
    - Nov 20: go/no-go.
-   - SCO-869 design is done (Codex Terra). Its cross-family review is T-47 (Claude Worker 4), not S1, because Sol is the same family. Freeze binds the SCO-873 splits, the byte-fallback tokenizer, the runner, the sampler result and the Runpod throughput.
+   - SCO-869 design is done (Codex Terra). Its cross-family review is T-47 (Claude Worker 4), not S1, because Sol is the same family. Freeze binds the SCO-873 splits, the byte-fallback tokenizer, the runner, the sampler result, the Runpod throughput and `--qat-scale q15` (T-48 chose A, so QAT trains on the Q15 scales the ROM stores; the implementation is T-49, Sol XHigh, which blocks the freeze, and the Lead reviews it when it lands).
    - T-43 t64pod is done: no-spend quote, $92.14 left. After the T-47 verdict and the freeze, have Training launch GPU0 plus the Runpod arms.
    - T-42 round-1 selector is waiting on the owner in Paperclip (human_only).
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.

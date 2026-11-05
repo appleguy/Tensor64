@@ -119,3 +119,13 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Dropped stays at 3.
   - Filed T-46 (round 8, Lead). It went in with plain pc because the op's run-env.sh was missing and the paperclip MCP returned "Invalid URL".
 - {{dt}} Owner asked to advance. Filed T-47 (G2-B prereg cross-family review, Claude Worker 4). The T-42 round-1 selector is waiting on the owner. T-43 is done, so the Runpod arms launch after the freeze.
+
+## {{dt}} T-48 QAT vs Q15 scale contract (run 89506562)
+- Decided A, train what you deploy. No live run uses the QAT forward: the WRX80 GPUs run only Maya inference, SCO-868 runs on CPU, and the G2-B QAT turns on at step 19,465 of a run that has not started.
+  - B, Q31 scales, would change the ABI, the runtime and the ROM size.
+  - C would leave the known divergence at step 5, so its A2 measurement is folded into T-49 as an informational check.
+- Filed T-49 (Sol XHigh, high priority) as a child of SCO-864.
+  - It adds an opt-in `--qat-scale q15` mode (default `fp32`) in one helper that both `fake_quantize_tile_int4` and the exporter call.
+  - Both trainer copies, t64_quality and cloud_probe, get the flag, and the exporter gets a scale-gap gate.
+  - Acceptance: the source forward equals the ROM decode on the frozen SCO-587 fixture.
+- The decision is comment 87dd4a49 on T-48, posted through pcrc. The SCO-869 freeze now also binds `--qat-scale q15`.
