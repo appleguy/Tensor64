@@ -38,7 +38,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
   - Sends go by direct `chatgpt-beta-run send --url <project thread>` in continue mode. The Web Author cannot continue project threads (SCO-983, Claude Worker).
   - R1 runs on fresh Sonnet subagents; the SCO-524 worker is blocked.
   - P1 budget is closed (14 of 14 units); only CAM01-06 repair 1 is left. P2: 14 of 20 units, with the EC01-02/04/06/08 final repairs and MC01-06 repair 1 due. 3 dropped, all P2.
-  - Round 8 is T-46. Both turns were sent (stems `t64w13-a7819d2b`) with the persona note revised to one warm beat per row; P1 R1 is done: CAM v2 got repair (receipt a42fe341; the closer was a self-referential tag), so CAM01-06 v3 is the final attempt in round 9 (draft prompt `AI_Agent_Runtime/tmp/sco864/w1r9/p1.draft.txt`). The P2 reply is pending (Monitor br6gp8zrw); then R1 on EC v3 final, MC v2 and the new P2 unit v1.
+  - Round 8 is T-46. Both turns were sent (stems `t64w13-a7819d2b`) with the persona note revised to one warm beat per row; Round-8 R1 is done: CAM v2 repair (a42fe341); EC v3 final 3 accepted and EC01-04 dropped (09366f90); MC v2 repair (f7b51957); heart-circulation-01 v1 3/5/0 (037c3c9d). P2 has 4 drops. Round 9 is T-52: both turns were sent (stems `t64w14-0f743dd2`, Monitor bwm7wo2te). Next: R1 on CAM v3 (final, the last P1 turn), MC v3 (final), HC v2 and the new P2 unit v1 (16 of 20). T-46 closes from its own op once the dispatch wedge clears.
   - pcrc gap: the op's run-env.sh was missing once T-45 auto-blocked at turn end. T-46 was filed with plain `pc` (attributed to the board user).
 
 ## Live resource ownership
@@ -46,7 +46,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 
 ## Waiting on
 - SCO-868 (G2-A results): SCO-864 is blocked on it, so its completion wakes the lead.
-- SCO-1003 (done-gate fix): the T-48 receipt was refused 1/3 and is held; resubmit `receipt-89506562b964.json` at the T-48 rc path once the fix is live. T-45 is also stuck: run e648c7bf failed `adapter_failed` mid-work, so its receipt `receipt-e648c7bfd62b.json` was never consumed. Asked Platform Lead to reconcile it on SCO-1003 (comment 290b5871).
+- SCO-1003 (done-gate fix, 83db0d0db and 2184a8fba live since the 19:23Z restart): the T-48 receipt was resubmitted at its path, but run 89506562 had already failed, so it is blocked with `legacy_execution_requires_reconciliation`. T-45 is in the same state. T-47 is now done. The stale `active.json` op makes Lead dispatches `target_busy` (T-46 run a0325e70 is retrying). Platform Lead was asked on SCO-1003 (290b5871, ee4bbf89) to settle T-45 and T-48 from their receipts and release the op. Monitor b64rs3rxv.
 - Codex burst: Tensor64 issues are fed after the soft start (about 14:06Z). Board paces it.
 
 ## Next safe actions
