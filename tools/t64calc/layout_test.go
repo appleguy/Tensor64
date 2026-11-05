@@ -14,7 +14,7 @@ const b07FixturePath = "../../codesign/layout_v2_fixtures/good_b07_ctx256_v1.jso
 
 func b07LayoutForContext(t *testing.T, context int64) DeploymentLayoutV1 {
 	t.Helper()
-	data, err := os.ReadFile(b07FixturePath)
+	data, err := os.ReadFile(fmt.Sprintf("../../codesign/layout_v2_fixtures/good_b07_ctx%d_v1.json", context))
 	if err != nil {
 		t.Fatalf("read saved B07 fixture: %v", err)
 	}
@@ -48,8 +48,6 @@ func b07LayoutForContext(t *testing.T, context int64) DeploymentLayoutV1 {
 			}
 		}
 	}
-	repackRegions(t, &layout)
-	appendOutputRegions(t, &layout)
 	return layout
 }
 

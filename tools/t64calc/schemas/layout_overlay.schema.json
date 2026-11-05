@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/layout_overlay.schema.json",
+  "title": "Tensor64 physical tensor-layout overlay",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "model_id", "model_revision", "bindings"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "model_id": {"type": "string", "minLength": 1},
+    "model_revision": {"type": "string", "minLength": 1},
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/binding"}
+    }
+  },
+  "$defs": {
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "layout_id",
+        "semantic_op_id",
+        "tensor_id",
+        "pack",
+        "byte_range",
+        "quantization",
+        "packing"
+      ],
+      "properties": {
+        "layout_id": {"type": "string", "minLength": 1},
+        "semantic_op_id": {"type": "string", "minLength": 1},
+        "tensor_id": {"type": "string", "minLength": 1},
+        "pack": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["format", "sha256"],
+          "properties": {
+            "format": {"type": "string", "minLength": 1},
+            "artifact": {"type": "string"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}
+          }
+        },
+        "byte_range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offset", "length"],
+          "properties": {
+            "offset": {"type": "integer", "minimum": 0},
+            "length": {"type": "integer", "minimum": 1}
+          }
+        },
+        "quantization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["representation", "group_size"],
+          "properties": {
+            "representation": {"type": "string", "minLength": 1},
+            "group_size": {"type": "integer", "minimum": 1},
+            "metadata": {"type": "string"}
+          }
+        },
+        "packing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "slab_rows",
+            "slab_count",
+            "slab_bytes",
+            "code_bytes_per_slab",
+            "order"
+          ],
+          "properties": {
+            "slab_rows": {"type": "integer", "minimum": 1},
+            "slab_count": {"type": "integer", "minimum": 1},
+            "slab_bytes": {"type": "integer", "minimum": 1},
+            "code_bytes_per_slab": {"type": "integer", "minimum": 1},
+            "order": {"type": "string", "minLength": 1},
+            "alignment_bytes": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    }
+  }
+}

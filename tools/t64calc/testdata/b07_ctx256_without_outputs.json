@@ -1,0 +1,531 @@
+{
+  "id": "good_b07_ctx256_v1",
+  "description": "Unchanged B07 v1 output regenerated from example_config at context256. Legacy-only coverage; deployment_fit remains false.",
+  "expected": {
+    "schema": "PASS",
+    "mechanical": "PASS_LEGACY_ONLY",
+    "errors": [],
+    "rdram_high_water_bytes": 5501568
+  },
+  "layout": {
+    "config_sha256": "7877a506f4d557f77cd0e460850ca2a74f9fd3f2ed482ebe190bba22c5ede028",
+    "context_length": 256,
+    "data_status": "UNCLEAN",
+    "deployment_fit": false,
+    "dma": {
+      "address_rule": "source=rom.base_address+segment.offset_bytes+i*chunk_bytes; destination=rdram.base_address+region.offset_bytes+(i%buffer_count)*buffer_stride_bytes",
+      "alignment_bytes": 8,
+      "cache_protocol": "writeback_invalidate_destination_before_read; wait_complete; invalidate_before_cpu_read",
+      "engine": "PI",
+      "execution": "serial_complete_before_reuse",
+      "max_chunk_bytes": 65536,
+      "plans": [
+        {
+          "buffer_count": 1,
+          "buffer_stride_bytes": 512,
+          "chunk_bytes": 512,
+          "chunk_count": 8704,
+          "destination_region": "pi_input",
+          "last_chunk_bytes": 512,
+          "segment_id": "embedding_0"
+        },
+        {
+          "buffer_count": 1,
+          "buffer_stride_bytes": 65536,
+          "chunk_bytes": 65536,
+          "chunk_count": 17,
+          "destination_region": "head_stream",
+          "last_chunk_bytes": 41216,
+          "segment_id": "head_0"
+        },
+        {
+          "buffer_count": 2,
+          "buffer_stride_bytes": 1312704,
+          "chunk_bytes": 65536,
+          "chunk_count": 796,
+          "destination_region": "core_stream",
+          "last_chunk_bytes": 24320,
+          "segment_id": "opaque_weights_0"
+        },
+        {
+          "buffer_count": 2,
+          "buffer_stride_bytes": 1312704,
+          "chunk_bytes": 65536,
+          "chunk_count": 101,
+          "destination_region": "core_stream",
+          "last_chunk_bytes": 20992,
+          "segment_id": "opaque_weights_1"
+        },
+        {
+          "buffer_count": 1,
+          "buffer_stride_bytes": 512,
+          "chunk_bytes": 512,
+          "chunk_count": 332,
+          "destination_region": "pi_input",
+          "last_chunk_bytes": 168,
+          "segment_id": "decode_table_0"
+        }
+      ],
+      "tail_rule": "last chunk includes zero padding; consume only segment.size_bytes"
+    },
+    "evidence_class": "HOST_SYNTHETIC",
+    "kv_cache": {
+      "bytes_per_position": 2720,
+      "bytes_per_ring_row": 136,
+      "code_bytes": 1,
+      "committed_bytes": 696320,
+      "context_length": 256,
+      "head_dim": 64,
+      "heads": 2,
+      "layers": 10,
+      "max_staged_steps": 8,
+      "rings": 20,
+      "scale_bytes": 4,
+      "scale_group_elements": 64,
+      "staged_bytes": 21760,
+      "undo_bytes": 21760,
+      "undo_policy": "copied_payload"
+    },
+    "limitations": [
+      "Synthetic placeholders; actual decoder, trained assets and full state inventory absent",
+      "Stack/heap/runtime high-water and journal metadata sufficiency unmeasured",
+      "No physical run, DMA completion trace, inference, throughput or quality evidence",
+      "Synthetic reservations do not reconcile or supersede the SCO-303 A2-anchored warning"
+    ],
+    "model": {
+      "d_model": 512,
+      "head_dim": 64,
+      "head_rank": 128,
+      "kv_share_loops": true,
+      "loops": 2,
+      "max_seq_len": 512,
+      "model_id": "sco303_synthetic",
+      "n_groups": 5,
+      "n_kv_heads": 2,
+      "n_physical_layers": 2,
+      "vocab_size": 16384
+    },
+    "rdram": {
+      "base_address": 2147483648,
+      "extent_bytes": 5501568,
+      "physical_bytes": 8388608,
+      "regions": [
+        {
+          "alignment_bytes": 64,
+          "basis": "Synthetic ELF must link inside this reservation",
+          "buffer_count": 1,
+          "id": "runtime",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 0,
+          "reserved_bytes": 524288,
+          "role": "runtime",
+          "size_bytes": 524288
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "resident_weights",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 524288,
+          "reserved_bytes": 163840,
+          "role": "placeholder",
+          "size_bytes": 163840
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "stack",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 688128,
+          "reserved_bytes": 131072,
+          "role": "placeholder",
+          "size_bytes": 131072
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "heap",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 819200,
+          "reserved_bytes": 131072,
+          "role": "placeholder",
+          "size_bytes": 131072
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "framebuffer",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 950272,
+          "reserved_bytes": 153600,
+          "role": "placeholder",
+          "size_bytes": 153600
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "tokenizer_work",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 1103872,
+          "reserved_bytes": 16384,
+          "role": "placeholder",
+          "size_bytes": 16384
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "activations",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 1120256,
+          "reserved_bytes": 125952,
+          "role": "placeholder",
+          "size_bytes": 125952
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 2,
+          "id": "core_stream",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 1246208,
+          "reserved_bytes": 2625408,
+          "role": "placeholder",
+          "size_bytes": 2625408
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "expert_bank",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 3871616,
+          "reserved_bytes": 495360,
+          "role": "placeholder",
+          "size_bytes": 495360
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "engram_work",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4366976,
+          "reserved_bytes": 189440,
+          "role": "placeholder",
+          "size_bytes": 189440
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "pi_input",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4556416,
+          "reserved_bytes": 512,
+          "role": "placeholder",
+          "size_bytes": 512
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "head_stream",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4556928,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "sd_stage",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4622464,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "journal_metadata",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4688000,
+          "reserved_bytes": 8192,
+          "role": "placeholder",
+          "size_bytes": 8192
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "SCO-303 explicit placeholder; sufficiency unproven",
+          "buffer_count": 1,
+          "id": "other_state",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4696192,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "Derived KV codes and per-head group scales",
+          "buffer_count": 1,
+          "id": "kv_committed",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 4761728,
+          "reserved_bytes": 696320,
+          "role": "kv",
+          "size_bytes": 696320
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "Derived staged K/V payload only",
+          "buffer_count": 1,
+          "id": "journal_stage",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5458048,
+          "reserved_bytes": 21760,
+          "role": "journal",
+          "size_bytes": 21760
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "Derived copied undo K/V payload only",
+          "buffer_count": 1,
+          "id": "journal_undo",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5479808,
+          "reserved_bytes": 21760,
+          "role": "journal",
+          "size_bytes": 21760
+        }
+      ],
+      "safety_limit_bytes": 7597480
+    },
+    "rom": {
+      "assets": [
+        {
+          "destination_region": "pi_input",
+          "id": "embedding",
+          "size_bytes": 4456448
+        },
+        {
+          "destination_region": "head_stream",
+          "id": "head",
+          "size_bytes": 1089792
+        },
+        {
+          "destination_region": "core_stream",
+          "id": "opaque_weights",
+          "size_bytes": 58700032
+        },
+        {
+          "destination_region": "pi_input",
+          "id": "decode_table",
+          "size_bytes": 169634
+        }
+      ],
+      "base_address": 268435456,
+      "excluded_windows": [
+        {
+          "id": "usb",
+          "offset_bytes": 58720256,
+          "size_bytes": 1048576
+        }
+      ],
+      "image_bytes": 66513088,
+      "image_plus_save_limit_bytes": 66977792,
+      "prefix_bytes": 1048576,
+      "save_reserved_bytes": 131072,
+      "segments": [
+        {
+          "alignment_bytes": 64,
+          "asset_id": "embedding",
+          "asset_offset_bytes": 0,
+          "id": "embedding_0",
+          "offset_bytes": 1048576,
+          "size_bytes": 4456448,
+          "stored_bytes": 4456448
+        },
+        {
+          "alignment_bytes": 64,
+          "asset_id": "head",
+          "asset_offset_bytes": 0,
+          "id": "head_0",
+          "offset_bytes": 5505024,
+          "size_bytes": 1089792,
+          "stored_bytes": 1089792
+        },
+        {
+          "alignment_bytes": 64,
+          "asset_id": "opaque_weights",
+          "asset_offset_bytes": 0,
+          "id": "opaque_weights_0",
+          "offset_bytes": 6594816,
+          "size_bytes": 52125440,
+          "stored_bytes": 52125440
+        },
+        {
+          "alignment_bytes": 64,
+          "asset_id": "opaque_weights",
+          "asset_offset_bytes": 52125440,
+          "id": "opaque_weights_1",
+          "offset_bytes": 59768832,
+          "size_bytes": 6574592,
+          "stored_bytes": 6574592
+        },
+        {
+          "alignment_bytes": 64,
+          "asset_id": "decode_table",
+          "asset_offset_bytes": 0,
+          "id": "decode_table_0",
+          "offset_bytes": 66343424,
+          "size_bytes": 169634,
+          "stored_bytes": 169640
+        }
+      ]
+    },
+    "schema_version": "deployment-layout-v1",
+    "unclean_residuals": [
+      "178 train / 4 validation legacy locked-evaluation hits unresolved",
+      "297 train / 2 selection lexical candidates excluded without independent disposition",
+      "semantic, near-duplicate, source-family and SFT all-turn scans incomplete",
+      "never train on or score lockbox"
+    ]
+  }
+}

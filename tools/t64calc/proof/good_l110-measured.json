@@ -1,0 +1,287 @@
+{
+  "schema_version": "deployment-layout-v2",
+  "valid": true,
+  "verdict": "PASS",
+  "coverage": "accounting_fixture",
+  "deployment_verified": false,
+  "tiers": [
+    {
+      "tier": "rdram",
+      "capacity_bytes": 8388608,
+      "high_water_bytes": 7226072,
+      "extent_bytes": 7226072,
+      "peak_phases": [
+        "decode_layer_0",
+        "decode_layer_1",
+        "decode_layer_2",
+        "decode_layer_3",
+        "decode_layer_4",
+        "decode_layer_5",
+        "decode_layer_6",
+        "decode_layer_7",
+        "decode_layer_8",
+        "decode_layer_9",
+        "decode_layer_10",
+        "decode_layer_11",
+        "decode_head"
+      ],
+      "physical_margin_bytes": 1162536,
+      "extent_margin_bytes": 1162536,
+      "policy_margin_bytes": 371408,
+      "policy_extent_margin_bytes": 371408
+    },
+    {
+      "tier": "rsp_dmem",
+      "capacity_bytes": 4096,
+      "high_water_bytes": 4096,
+      "extent_bytes": 4096,
+      "peak_phases": [
+        "decode_layer_0",
+        "decode_layer_1",
+        "decode_layer_2",
+        "decode_layer_3",
+        "decode_layer_4",
+        "decode_layer_5",
+        "decode_layer_6",
+        "decode_layer_7",
+        "decode_layer_8",
+        "decode_layer_9",
+        "decode_layer_10",
+        "decode_layer_11",
+        "decode_head"
+      ],
+      "physical_margin_bytes": 0,
+      "extent_margin_bytes": 0
+    },
+    {
+      "tier": "rsp_imem",
+      "capacity_bytes": 4096,
+      "high_water_bytes": 3072,
+      "extent_bytes": 3072,
+      "peak_phases": [
+        "decode_layer_0",
+        "decode_layer_1",
+        "decode_layer_2",
+        "decode_layer_3",
+        "decode_layer_4",
+        "decode_layer_5",
+        "decode_layer_6",
+        "decode_layer_7",
+        "decode_layer_8",
+        "decode_layer_9",
+        "decode_layer_10",
+        "decode_layer_11",
+        "decode_head"
+      ],
+      "physical_margin_bytes": 1024,
+      "extent_margin_bytes": 1024
+    },
+    {
+      "tier": "cart_rom",
+      "capacity_bytes": 67108864,
+      "high_water_bytes": 1114112,
+      "extent_bytes": 2162688,
+      "peak_phases": [
+        "boot",
+        "load",
+        "prefill",
+        "decode_embed",
+        "decode_layer_0",
+        "decode_layer_1",
+        "decode_layer_2",
+        "decode_layer_3",
+        "decode_layer_4",
+        "decode_layer_5",
+        "decode_layer_6",
+        "decode_layer_7",
+        "decode_layer_8",
+        "decode_layer_9",
+        "decode_layer_10",
+        "decode_layer_11",
+        "decode_head",
+        "decode_sample",
+        "display",
+        "idle"
+      ],
+      "physical_margin_bytes": 65994752,
+      "extent_margin_bytes": 64946176
+    },
+    {
+      "tier": "sd",
+      "capacity_bytes": 1048576,
+      "high_water_bytes": 65536,
+      "extent_bytes": 65536,
+      "peak_phases": [
+        "boot",
+        "load",
+        "prefill",
+        "decode_embed",
+        "decode_layer_0",
+        "decode_layer_1",
+        "decode_layer_2",
+        "decode_layer_3",
+        "decode_layer_4",
+        "decode_layer_5",
+        "decode_layer_6",
+        "decode_layer_7",
+        "decode_layer_8",
+        "decode_layer_9",
+        "decode_layer_10",
+        "decode_layer_11",
+        "decode_head",
+        "decode_sample",
+        "display",
+        "idle"
+      ],
+      "physical_margin_bytes": 983040,
+      "extent_margin_bytes": 983040
+    }
+  ],
+  "icache": [
+    {
+      "phase": "decode_embed",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_0",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_1",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_2",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_3",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_4",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_5",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_6",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_7",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_8",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_9",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_10",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_layer_11",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_head",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    },
+    {
+      "phase": "decode_sample",
+      "unwrapped_hot_bytes": 8192,
+      "wrapped_footprint_bytes": 8192,
+      "lines_with_conflict": 0,
+      "call_edge_conflicts": 0
+    }
+  ],
+  "transfers": [
+    {
+      "id": "pi_weights",
+      "analytic_chunk_seconds": 0.003367901742124467,
+      "in_measured_chunk_domain": true
+    },
+    {
+      "id": "pi_engram",
+      "analytic_chunk_seconds": 0.003367901742124467,
+      "in_measured_chunk_domain": true
+    },
+    {
+      "id": "sd_read",
+      "in_measured_chunk_domain": false
+    },
+    {
+      "id": "sp_in",
+      "in_measured_chunk_domain": false
+    },
+    {
+      "id": "sp_out",
+      "in_measured_chunk_domain": false
+    },
+    {
+      "id": "upload_body",
+      "in_measured_chunk_domain": false
+    },
+    {
+      "id": "upload_head",
+      "in_measured_chunk_domain": false
+    }
+  ],
+  "warnings": [
+    "Accounting consistency only; normalized placements and opaque historical remainder do not verify deployment."
+  ],
+  "errors": [],
+  "measured_high_water_bytes": 7226072,
+  "predicted_minus_measured_bytes": 0,
+  "absolute_delta_bytes": 0,
+  "tolerance_bytes": 0
+}

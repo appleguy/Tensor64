@@ -185,6 +185,7 @@ type RDRAMLayoutReport struct {
 
 type LayoutReport struct {
 	Valid         bool                 `json:"valid"`
+	Verdict       string               `json:"verdict"`
 	SchemaVersion string               `json:"schema_version,omitempty"`
 	ContextLength int64                `json:"context_length,omitempty"`
 	RDRAM         RDRAMLayoutReport    `json:"rdram"`
@@ -434,6 +435,10 @@ func CheckLayoutV1(layout DeploymentLayoutV1) LayoutReport {
 	checkOutputBuffers(layout, regions, &report, add)
 	checkROMAndDMA(layout, regions, add)
 	report.Valid = len(report.Errors) == 0
+	report.Verdict = "FAIL"
+	if report.Valid {
+		report.Verdict = "PASS_LEGACY_ONLY"
+	}
 	if report.Errors == nil {
 		report.Errors = []LayoutIssue{}
 	}
@@ -747,6 +752,11 @@ func checkROMAndDMA(layout DeploymentLayoutV1, regions map[string]LayoutRegion, 
 }
 
 func runLayout(args []string, stdout, stderr io.Writer) int {
+	hasTolerance := containsArg(args, "--tolerance")
+	args, tolerance, toleranceIssue := parseLayoutTolerance(args)
+	if toleranceIssue != nil {
+		return writeLayoutFailure(stdout, stderr, containsArg(args, "--json"), *toleranceIssue, 2)
+	}
 	jsonOutput, file, measured, parseIssue := parseLayoutArgs(args)
 	if parseIssue != nil {
 		return writeLayoutFailure(stdout, stderr, jsonOutput, *parseIssue, 2)
@@ -755,6 +765,17 @@ func runLayout(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return writeLayoutFailure(stdout, stderr, jsonOutput, LayoutIssue{Code: "input_read", Message: err.Error()}, 1)
 	}
+	payload, version, err := layoutPayload(data)
+	if err != nil {
+		return writeLayoutFailure(stdout, stderr, jsonOutput, LayoutIssue{Code: "E_SCHEMA", Message: err.Error()}, 1)
+	}
+	if version == "deployment-layout-v2" {
+		return runLayoutV2(payload, measured, tolerance, jsonOutput, stdout, stderr)
+	}
+	if hasTolerance {
+		return writeLayoutFailure(stdout, stderr, jsonOutput, LayoutIssue{Code: "argument_invalid", Message: "--tolerance is supported for v2 layouts only"}, 2)
+	}
+	data = payload
 	layout, issues := DecodeLayoutV1(data)
 	report := LayoutReport{}
 	if len(issues) == 0 {
@@ -840,7 +861,7 @@ func writeLayoutFailure(stdout, stderr io.Writer, jsonOutput bool, issue LayoutI
 func writeLayoutText(w io.Writer, report LayoutReport) {
 	state := "INVALID"
 	if report.Valid {
-		state = "VALID"
+		state = "PASS_LEGACY_ONLY"
 	}
 	fmt.Fprintf(w, "%s %s\n", state, report.SchemaVersion)
 	fmt.Fprintf(w, "RDRAM predicted: %d B\n", report.RDRAM.PredictedBytes)

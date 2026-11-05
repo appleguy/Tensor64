@@ -1,0 +1,19 @@
+/Volumes/NVM/AI_Agent_Runtime/tmp/t15-layout-emitter/t64calc: go1.27.3
+	path	tensor64/t64calc
+	mod	tensor64/t64calc	(devel)	
+	dep	github.com/santhosh-tekuri/jsonschema/v6	v6.0.2	h1:KRzFb2m7YtdldCEkzs6KqmJw4nqEVZGK7IN2kJkjTuQ=
+	dep	golang.org/x/text	v0.14.0	h1:ScX5w1eTa3QqT8oi6+ziP7dTV1S2+ALU0bI+0zXKWiQ=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=1
+	build	GOARCH=arm64
+	build	GOOS=darwin
+	build	GOARM64=v8.5
+	build	vcs=git
+	build	vcs.revision=dcc3f01328007d276d9a21b10e05effe9bef2118
+	build	vcs.time=2026-11-05T22:46:48Z
+	build	vcs.modified=true
+/Volumes/NVM/AI_Agent_Runtime/tmp/t15-layout-emitter/t64calc: Mach-O 64-bit executable arm64
+14:  mutex.go:63		0x100081dc0		88fbfc43		?						
+90:  mutex.go:65		0x100082c60		b8e20001		?						

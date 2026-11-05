@@ -1,0 +1,14 @@
+{"fixture":"fault_cart_alignment","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_ALIGNMENT"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_dmem_overflow","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_TIER_BOUNDS"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_icache_hotset","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_ICACHE_HOTSET"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_imem_overflow","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_TIER_BOUNDS"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_liveness_overlap","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_LIVE_OVERLAP"],"rdram_high_water_bytes":7230168}
+{"fixture":"fault_output_undersized","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_OUTPUT_SIZE"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_pi_chunk","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_DMA_SLOT"],"rdram_high_water_bytes":7226072}
+{"fixture":"fault_schema_missing_rank","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_SCHEMA"],"rdram_high_water_bytes":null}
+{"fixture":"fault_sd_capacity","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_TIER_BOUNDS"],"rdram_high_water_bytes":7226072}
+{"fixture":"good_b07_ctx128_v1","exit_code":0,"valid":true,"verdict":"PASS_LEGACY_ONLY","errors":[],"rdram_high_water_bytes":5351168}
+{"fixture":"good_b07_ctx256_v1","exit_code":0,"valid":true,"verdict":"PASS_LEGACY_ONLY","errors":[],"rdram_high_water_bytes":5699328}
+{"fixture":"good_cdb3","exit_code":0,"valid":true,"verdict":"PASS","errors":[],"rdram_high_water_bytes":8126704}
+{"fixture":"good_l110","exit_code":0,"valid":true,"verdict":"PASS","errors":[],"rdram_high_water_bytes":7226072}
+{"fixture":"historical_estimator_miss","exit_code":1,"valid":false,"verdict":"FAIL","errors":["E_RDRAM_POLICY"],"rdram_high_water_bytes":8126704}

@@ -1,14 +1,14 @@
 {
-  "id": "good_b07_ctx256_v1",
-  "description": "Unchanged B07 v1 output regenerated from example_config at context256. Legacy-only coverage; deployment_fit remains false.",
+  "description": "Go B07 example with explicit output regions; HOST_SYNTHETIC, UNCLEAN, legacy-only coverage, deployment_fit false.",
   "expected": {
-    "schema": "PASS",
-    "mechanical": "PASS_LEGACY_ONLY",
     "errors": [],
-    "rdram_high_water_bytes": 5501568
+    "mechanical": "PASS_LEGACY_ONLY",
+    "rdram_high_water_bytes": 5699328,
+    "schema": "PASS"
   },
+  "id": "good_b07_ctx256_v1",
   "layout": {
-    "config_sha256": "7877a506f4d557f77cd0e460850ca2a74f9fd3f2ed482ebe190bba22c5ede028",
+    "config_sha256": "5947b7bd341413e90bf0575cca485e4a79c84f4b7db700dbf62ac3c40b9ed926",
     "context_length": 256,
     "data_status": "UNCLEAN",
     "deployment_fit": false,
@@ -107,7 +107,7 @@
     },
     "rdram": {
       "base_address": 2147483648,
-      "extent_bytes": 5501568,
+      "extent_bytes": 5699328,
       "physical_bytes": 8388608,
       "regions": [
         {
@@ -433,6 +433,96 @@
           "reserved_bytes": 21760,
           "role": "journal",
           "size_bytes": 21760
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "study-v2 MEMORY_AUDIT section 4 output contract",
+          "buffer_count": 1,
+          "id": "logits_f32",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5501568,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "study-v2 MEMORY_AUDIT section 4 output contract",
+          "buffer_count": 1,
+          "id": "q6_i32",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5567104,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "study-v2 MEMORY_AUDIT section 4 output contract",
+          "buffer_count": 1,
+          "id": "rsp_raw_i32",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5632640,
+          "reserved_bytes": 65536,
+          "role": "placeholder",
+          "size_bytes": 65536
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "study-v2 MEMORY_AUDIT section 4 output contract",
+          "buffer_count": 1,
+          "id": "rsp_guards",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5698176,
+          "reserved_bytes": 128,
+          "role": "placeholder",
+          "size_bytes": 128
+        },
+        {
+          "alignment_bytes": 64,
+          "basis": "study-v2 MEMORY_AUDIT section 4 output contract",
+          "buffer_count": 1,
+          "id": "factor_intermediates",
+          "live_phases": [
+            "fetch",
+            "compute",
+            "engram",
+            "head",
+            "commit",
+            "abort"
+          ],
+          "offset_bytes": 5698304,
+          "reserved_bytes": 1024,
+          "role": "placeholder",
+          "size_bytes": 1024
         }
       ],
       "safety_limit_bytes": 7597480

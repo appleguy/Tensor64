@@ -116,7 +116,7 @@ func num(s string) float64 {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: t64calc pi|rate|ledger|layout|macs|rsp|tiles|union|consts ... (see source header)")
+	fmt.Fprintln(os.Stderr, "usage: t64calc pi|rate|ledger|layout|emit-b07|macs|rsp|tiles|union|consts ... (see source header)")
 	os.Exit(2)
 }
 
@@ -183,6 +183,8 @@ func main() {
 		if code != 0 {
 			os.Exit(code)
 		}
+	case "emit-b07":
+		os.Exit(runEmitB07(a[1:], os.Stdout, os.Stderr))
 	case "consts":
 		cs := append([]Constant(nil), Constants...)
 		sort.SliceStable(cs, func(i, j int) bool { return cs[i].Class < cs[j].Class })

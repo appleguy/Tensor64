@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/deployment_layout_v1.schema.json",
+  "title": "Tensor64 deployment-layout-v1 synthetic contract",
+  "$comment": "Structural contract. scripts/emit_deployment_layout_v1.py validate_layout additionally checks arithmetic, alignment, bounds, references, asset coverage and DMA tails. HOST build evidence does not certify deployment fit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evidence_class", "data_status", "deployment_fit", "limitations", "unclean_residuals", "config_sha256", "model", "context_length", "kv_cache", "rdram", "rom", "dma"],
+  "properties": {
+    "schema_version": {"const": "deployment-layout-v1"},
+    "evidence_class": {"const": "HOST_SYNTHETIC"},
+    "data_status": {"const": "UNCLEAN"},
+    "deployment_fit": {"const": false},
+    "limitations": {"$ref": "#/$defs/notes"},
+    "unclean_residuals": {"$ref": "#/$defs/notes"},
+    "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "model": {
+      "type": "object",
+      "required": ["model_id", "n_groups", "n_physical_layers", "loops", "kv_share_loops", "n_kv_heads", "head_dim", "max_seq_len"],
+      "properties": {
+        "model_id": {"type": "string", "minLength": 1},
+        "n_groups": {"type": "integer", "minimum": 1, "maximum": 1024},
+        "n_physical_layers": {"type": "integer", "minimum": 1, "maximum": 1024},
+        "loops": {"type": "integer", "minimum": 1, "maximum": 1024},
+        "loops_per_group": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1, "maximum": 1024}},
+        "kv_share_loops": {"type": "boolean"},
+        "n_kv_heads": {"type": "integer", "minimum": 1, "maximum": 1024},
+        "head_dim": {"type": "integer", "minimum": 1, "maximum": 65536},
+        "max_seq_len": {"type": "integer", "minimum": 1, "maximum": 65536}
+      },
+      "additionalProperties": true
+    },
+    "context_length": {"type": "integer", "minimum": 1, "maximum": 65536},
+    "kv_cache": {
+      "type": "object", "additionalProperties": false,
+      "required": ["layers", "rings", "heads", "head_dim", "code_bytes", "scale_bytes", "scale_group_elements", "bytes_per_ring_row", "bytes_per_position", "context_length", "committed_bytes", "max_staged_steps", "staged_bytes", "undo_bytes", "undo_policy"],
+      "properties": {
+        "layers": {"$ref": "#/$defs/positive"}, "rings": {"$ref": "#/$defs/positive"},
+        "heads": {"$ref": "#/$defs/positive"}, "head_dim": {"$ref": "#/$defs/positive"},
+        "code_bytes": {"type": "integer", "minimum": 1, "maximum": 4},
+        "scale_bytes": {"type": "integer", "minimum": 0, "maximum": 8},
+        "scale_group_elements": {"$ref": "#/$defs/positive"},
+        "bytes_per_ring_row": {"$ref": "#/$defs/positive"},
+        "bytes_per_position": {"$ref": "#/$defs/positive"},
+        "context_length": {"$ref": "#/$defs/positive"},
+        "committed_bytes": {"$ref": "#/$defs/positive"},
+        "max_staged_steps": {"$ref": "#/$defs/nonnegative"},
+        "staged_bytes": {"$ref": "#/$defs/nonnegative"},
+        "undo_bytes": {"$ref": "#/$defs/nonnegative"},
+        "undo_policy": {"const": "copied_payload"}
+      }
+    },
+    "rdram": {
+      "type": "object", "additionalProperties": false,
+      "required": ["base_address", "physical_bytes", "safety_limit_bytes", "extent_bytes", "regions"],
+      "properties": {
+        "base_address": {"const": 2147483648},
+        "physical_bytes": {"const": 8388608}, "safety_limit_bytes": {"const": 7597480},
+        "extent_bytes": {"type": "integer", "minimum": 1, "maximum": 7597480},
+        "regions": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/region"}}
+      }
+    },
+    "rom": {
+      "type": "object", "additionalProperties": false,
+      "required": ["base_address", "prefix_bytes", "image_bytes", "save_reserved_bytes", "image_plus_save_limit_bytes", "excluded_windows", "assets", "segments"],
+      "properties": {
+        "base_address": {"const": 268435456},
+        "prefix_bytes": {"type": "integer", "minimum": 4096, "maximum": 58720256, "multipleOf": 64},
+        "image_bytes": {"type": "integer", "minimum": 4096, "maximum": 66977792, "multipleOf": 64},
+        "save_reserved_bytes": {"$ref": "#/$defs/nonnegative"},
+        "image_plus_save_limit_bytes": {"const": 66977792},
+        "excluded_windows": {"const": [{"id": "usb", "offset_bytes": 58720256, "size_bytes": 1048576}]},
+        "assets": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/asset"}},
+        "segments": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/segment"}}
+      }
+    },
+    "dma": {
+      "type": "object", "additionalProperties": false,
+      "required": ["engine", "alignment_bytes", "max_chunk_bytes", "execution", "cache_protocol", "address_rule", "tail_rule", "plans"],
+      "properties": {
+        "engine": {"const": "PI"}, "alignment_bytes": {"const": 8},
+        "max_chunk_bytes": {"type": "integer", "minimum": 64, "maximum": 66977792, "multipleOf": 64},
+        "execution": {"const": "serial_complete_before_reuse"},
+        "cache_protocol": {"const": "writeback_invalidate_destination_before_read; wait_complete; invalidate_before_cpu_read"},
+        "address_rule": {"const": "source=rom.base_address+segment.offset_bytes+i*chunk_bytes; destination=rdram.base_address+region.offset_bytes+(i%buffer_count)*buffer_stride_bytes"},
+        "tail_rule": {"const": "last chunk includes zero padding; consume only segment.size_bytes"},
+        "plans": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/plan"}}
+      }
+    }
+  },
+  "$defs": {
+    "positive": {"type": "integer", "minimum": 1, "maximum": 66977792},
+    "nonnegative": {"type": "integer", "minimum": 0, "maximum": 66977792},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$"},
+    "notes": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "offset_bytes", "size_bytes", "reserved_bytes", "alignment_bytes", "buffer_count", "role", "basis", "live_phases"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "offset_bytes": {"type": "integer", "minimum": 0, "maximum": 7597480, "multipleOf": 64},
+        "size_bytes": {"$ref": "#/$defs/positive"},
+        "reserved_bytes": {"type": "integer", "minimum": 64, "maximum": 7597480, "multipleOf": 64},
+        "alignment_bytes": {"const": 64}, "buffer_count": {"type": "integer", "minimum": 1, "maximum": 16},
+        "role": {"enum": ["placeholder", "runtime", "kv", "journal"]},
+        "basis": {"type": "string", "minLength": 1},
+        "live_phases": {"const": ["fetch", "compute", "engram", "head", "commit", "abort"]}
+      }
+    },
+    "asset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "size_bytes", "destination_region"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "size_bytes": {"$ref": "#/$defs/positive"}, "destination_region": {"$ref": "#/$defs/id"}}
+    },
+    "segment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "asset_id", "asset_offset_bytes", "offset_bytes", "size_bytes", "stored_bytes", "alignment_bytes"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}_[0-9]+$"},
+        "asset_id": {"$ref": "#/$defs/id"}, "asset_offset_bytes": {"$ref": "#/$defs/nonnegative"},
+        "offset_bytes": {"type": "integer", "minimum": 4096, "maximum": 66977792, "multipleOf": 64},
+        "size_bytes": {"$ref": "#/$defs/positive"}, "stored_bytes": {"type": "integer", "minimum": 8, "maximum": 66977792, "multipleOf": 8},
+        "alignment_bytes": {"const": 64}
+      }
+    },
+    "plan": {
+      "type": "object", "additionalProperties": false,
+      "required": ["segment_id", "destination_region", "chunk_bytes", "chunk_count", "last_chunk_bytes", "buffer_count", "buffer_stride_bytes"],
+      "properties": {
+        "segment_id": {"type": "string", "minLength": 1}, "destination_region": {"$ref": "#/$defs/id"},
+        "chunk_bytes": {"type": "integer", "minimum": 64, "maximum": 66977792, "multipleOf": 64},
+        "chunk_count": {"$ref": "#/$defs/positive"},
+        "last_chunk_bytes": {"type": "integer", "minimum": 8, "maximum": 66977792, "multipleOf": 8},
+        "buffer_count": {"type": "integer", "minimum": 1, "maximum": 16},
+        "buffer_stride_bytes": {"type": "integer", "minimum": 64, "maximum": 7597480, "multipleOf": 64}
+      }
+    }
+  }
+}
