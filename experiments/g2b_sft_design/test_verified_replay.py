@@ -71,6 +71,9 @@ def test_source_bound_sampler_masks_caps_and_resume(tmp_path):
             break
     assert replay._draw("chat") is None
     assert replay.ledger.chat_exposures == 12
+    changed_tokenizer = {**saved, "tokenizer_sha": "0" * 64}
+    with pytest.raises(ValueError, match="changed"):
+        resumed.set_state(changed_tokenizer)
     saved["dev_sha"] = "0" * 64
     with pytest.raises(ValueError, match="changed"):
         resumed.set_state(saved)

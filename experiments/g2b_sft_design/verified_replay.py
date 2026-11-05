@@ -18,12 +18,13 @@ from experiments.g2b_sft_design.templates import IGNORE, PAD, chat, document
 
 
 class VerifiedReplay:
-    def __init__(self, train, dev, tokenizer, seq_len, phase="stable", seed=1996, left_len=2):
+    def __init__(self, train, dev, tokenizer, seq_len, phase="stable", seed=1996, left_len=2, tokenizer_sha=None):
         if phase not in {"stable", "decay"} or seq_len < 2 or left_len < 1:
             raise ValueError("invalid replay configuration")
         verify_train_dev_disjoint(train, dev)
         self.seq_len, self.left_len, self.phase = seq_len, left_len, phase
         self.train_sha, self.dev_sha = train["manifest_sha256"], dev["manifest_sha256"]
+        self.tokenizer_sha = tokenizer_sha
         self.ledger = ReplayLedger(self.train_sha)
         self.ledger.bind_phase(phase, self.train_sha)
         self.rng = np.random.default_rng(seed)
@@ -111,14 +112,14 @@ class VerifiedReplay:
             yield self._tensor_batch(rows[i:i + batch_size], device)
 
     def state(self):
-        return {"train_sha": self.train_sha, "dev_sha": self.dev_sha, "phase": self.phase,
+        return {"train_sha": self.train_sha, "dev_sha": self.dev_sha, "phase": self.phase, "tokenizer_sha": self.tokenizer_sha,
                 "seq_len": self.seq_len, "left_len": self.left_len, "packed_sha": self.packed_sha, "ledger": self.ledger.state(),
                 "rng": self.rng.bit_generator.state, "uses": dict(self.uses),
                 "reduced_chat_draws": self.reduced_chat_draws}
 
     def set_state(self, state):
-        if (state["train_sha"], state["dev_sha"], state["phase"], state["seq_len"], state["left_len"], state["packed_sha"]) != (
-                self.train_sha, self.dev_sha, self.phase, self.seq_len, self.left_len, self.packed_sha):
+        if (state["train_sha"], state["dev_sha"], state["phase"], state["seq_len"], state["left_len"], state["packed_sha"], state["tokenizer_sha"]) != (
+                self.train_sha, self.dev_sha, self.phase, self.seq_len, self.left_len, self.packed_sha, self.tokenizer_sha):
             raise ValueError("replay configuration changed during resume")
         self.ledger = ReplayLedger.from_state(state["ledger"], self.train_sha)
         self.rng.bit_generator.state = state["rng"]

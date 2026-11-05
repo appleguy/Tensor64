@@ -749,6 +749,9 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-dev", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-dev-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-tokenizer-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
+    ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
+    ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
     ap.add_argument("--v2-corpus-root", type=Path, default=None,
                     help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
     ap.add_argument("--training-order-file", type=Path, default=None,
@@ -1031,7 +1034,8 @@ def main() -> None:
                 or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
                 or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
-                or args.accum_ramp is not None):
+                or args.accum_ramp is not None or args.reset_optimizer
+                or args.g2b_cpu_fixture_branch_step < 1 or args.g2b_cpu_fixture_unique_target < 1):
             ap.error("G2-B fixture is CPU-only, single-process, at most 100 steps, and requires --no-persona-eval --mix general=1 without legacy replay or KD")
         if hashlib.sha256(tokenizer_file.read_bytes()).hexdigest() != args.g2b_cpu_fixture_tokenizer_sha:
             raise ValueError("G2-B fixture tokenizer SHA mismatch")
@@ -1270,12 +1274,16 @@ def main() -> None:
     if fixture:
         from experiments.g2b_sft_design.source_manifest import read_manifest
         from experiments.g2b_sft_design.verified_replay import VerifiedReplay
+        from experiments.g2b_sft_design.boundaries import Boundaries
         train_manifest = read_manifest(args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha, "TRAIN")
         dev_manifest = read_manifest(args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha, "DEV")
         if not train_manifest["synthetic"] or not dev_manifest["synthetic"]:
             raise ValueError("G2-B CPU fixture requires explicitly synthetic TRAIN and DEV manifests")
         sampler = VerifiedReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
-                                 seed=args.seed, left_len=left_ctx_len)
+                                 seed=args.seed, left_len=left_ctx_len,
+                                 tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
+        fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
+                                        unique_target=args.g2b_cpu_fixture_unique_target)
     elif args.window_replay is not None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
@@ -1428,6 +1436,16 @@ def main() -> None:
             print("[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
             sampler.set_state(ck["sampler_state"])
+            if fixture:
+                saved_boundaries = ck.get("g2b_cpu_fixture_boundaries")
+                if not isinstance(saved_boundaries, dict):
+                    raise ValueError("fixture checkpoint lacks boundary state")
+                fixture_boundaries = Boundaries(**saved_boundaries)
+                if (fixture_boundaries.branch_step != args.g2b_cpu_fixture_branch_step
+                        or fixture_boundaries.unique_target != args.g2b_cpu_fixture_unique_target):
+                    raise ValueError("fixture boundary configuration changed on resume")
+                if fixture_boundaries.branch_saved and not args.g2b_cpu_fixture_resume_branch:
+                    raise RuntimeError("fixture branch is held; explicitly resume the CPU fixture")
             torch.set_rng_state(ck["torch_rng"].cpu())
             if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
                 random.setstate(ck["python_rng"])
@@ -1458,6 +1476,8 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if fixture:
+            d["g2b_cpu_fixture_boundaries"] = vars(fixture_boundaries).copy()
         if args.kd_cache is not None:
             d["kd_lambda_contract"] = kd_lambda_contract(args)
             d.update(kd_evidence)
@@ -1587,7 +1607,7 @@ def main() -> None:
             raise ValueError("sharded KD resume requires a checkpoint with a pinned cache cursor")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
-    qat_step = int(args.steps * args.qat_start_frac)
+    qat_step = fixture_boundaries.branch_step if fixture else int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
     last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
@@ -1743,6 +1763,17 @@ def main() -> None:
             prof.stop(step)
         tokens_seen += tok_per_step
         done = step + 1
+        fixture_hold = False
+        if fixture:
+            boundary_decisions = fixture_boundaries.decisions(done, sampler.ledger.unique_chat_labels)
+            if "unique_checkpoint" in boundary_decisions:
+                fixture_boundaries.mark_saved(("unique_checkpoint",))
+                atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_unique.pt")
+            if "branch_checkpoint" in boundary_decisions:
+                fixture_boundaries.mark_saved(("branch_checkpoint",))
+                atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_branch.pt")
+                save_latest(done)
+                fixture_hold = True
         while pending_token_checkpoints and tokens_seen >= pending_token_checkpoints[0]:
             threshold = pending_token_checkpoints.pop(0)
             if is_main:
@@ -1828,6 +1859,10 @@ def main() -> None:
             snap = dict(rec, total_steps=args.steps, eta_h=round((args.steps - done) * tok_per_step / max(1, rec.get("tok_s", 1) or 1) / 3600, 2))
             (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
             print(line, flush=True)
+        if fixture_hold:
+            print(f"[hold] G2-B CPU fixture branch checkpoint at step {done}", flush=True)
+            paused = True
+            break
         if is_main and done < args.steps and last_latest_step != done:
             if args.ckpt_every_minutes > 0 and time.monotonic() - last_latest_t >= args.ckpt_every_minutes * 60:
                 save_latest(done)
