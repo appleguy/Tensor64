@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 48 passed. The source-bound synthetic chat sampler consumed one
+Result: 50 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -75,10 +75,19 @@ can be appended by publishing a new immutable store. Existing IDs, source IDs
 and token payloads must match the old store prefix, and exposure counts and
 the pinned store history survive a phase transition and resume. A changed
 prefix or a changed existing token record is rejected. Tests also reject
-sampling between extension and the next phase binding. These checks do not
-establish raw-content identity, cross-phase TRAIN/DEV separation or admission;
-phase views remain caller-qualified. Neither the sampler nor the store is
-connected to the trainer, and production replay remains open.
+sampling between extension and the next phase binding. In `5f847c59`, snapshots
+also bind a canonical hash of each complete catalog record, so changed source
+content or metadata is rejected even when its tokens match. They bind the same
+DEV manifest across phases; the catalog builder checks exact TRAIN/DEV overlaps
+for each phase. This relies on immutable catalogs and stores and does not prove
+near-duplicate clearance, rights, admission or source qualification. Older store
+schemas are rejected. Phase views remain caller-qualified. Neither the sampler
+nor the store is connected to the trainer, and production replay remains open.
+
+The same commit removes the fixture replay's silent substitution of general
+text when the scheduled chat source is exhausted. It now stops, as the prereg
+requires, and rejects resuming fixture state that used the substitution. Two
+phase-resume tests now provide enough synthetic chat records to avoid exhaustion.
 
 An independent numerical schedule test uses the trainer's WSD function with
 22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
