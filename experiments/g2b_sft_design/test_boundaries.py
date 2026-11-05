@@ -2,6 +2,8 @@ import unittest
 from dataclasses import asdict
 
 from experiments.g2b_sft_design.boundaries import Boundaries
+from experiments.g2b_sft_design.replay_ledger import ReplayLedger
+from experiments.g2b_sft_design.templates import ASSISTANT, BOS, EOS, EOT, IGNORE, USER
 
 
 class BoundariesTest(unittest.TestCase):
@@ -24,6 +26,46 @@ class BoundariesTest(unittest.TestCase):
             boundaries.decisions(19_466, 5_000_002)
         boundaries.mark_saved(decision)
         self.assertEqual(boundaries.decisions(19_466, 5_000_002), ())
+
+    def test_actual_unique_milestone_counts_labels_not_exposures(self):
+        """Count 5M real synthetic labels; updates here are accounting only."""
+        sha = "a" * 64
+        ledger = ReplayLedger(sha)
+        ledger.bind_phase("stable", sha)
+        boundaries = Boundaries()
+        # Each complete answer has 249 assistant tokens and one final EOS.
+        inputs = [BOS, USER, 10, EOT, ASSISTANT] + [11] * 249
+        labels = [IGNORE] * 4 + [11] * 249 + [EOS]
+        def consume(record_id):
+            ledger.consume_chat(phase="stable", record_id=record_id, source_id="synthetic",
+                                role="TRAIN", inputs=inputs, labels=labels)
+
+        # Repeats add supervised exposure but not new accepted label identities.
+        for index in range(20_001):
+            consume(f"r{index}")
+            if index < 100:
+                consume(f"r{index}")
+            if index == 19_999:
+                self.assertEqual(ledger.unique_chat_labels, 5_000_000)
+                self.assertFalse(boundaries.milestone_saved)  # still inside update 20
+            if ((index + 1) % 1000 == 0 and index < 19_000) or index == 20_000:
+                step = 20 if index == 20_000 else (index + 1) // 1000
+                decisions = boundaries.decisions(step, ledger.unique_chat_labels)
+                if step < 20:
+                    self.assertEqual(decisions, ())
+                else:
+                    self.assertEqual(decisions, ("unique_checkpoint",))
+                    self.assertEqual(ledger.unique_chat_labels, 5_000_250)
+                    self.assertEqual(ledger.counts["stable"]["chat"], 5_025_250)
+                    boundaries.mark_saved(decisions)
+        resumed = ReplayLedger.from_state(ledger.state(), sha)
+        restored = Boundaries(**asdict(boundaries))
+        self.assertEqual(resumed.unique_chat_labels, 5_000_250)
+        self.assertEqual(restored.decisions(21, resumed.unique_chat_labels), ())
+        self.assertEqual(restored.decisions(19_465, resumed.unique_chat_labels),
+                         ("branch_checkpoint", "hold"))
+        self.assertFalse(restored.qat_enabled(19_464))
+        self.assertTrue(restored.qat_enabled(19_465))
 
 
 if __name__ == "__main__":
