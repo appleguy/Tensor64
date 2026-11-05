@@ -34,6 +34,9 @@ class ReplayLedger:
         supervised = [label for label in labels if label != IGNORE]
         if len(inputs) != len(labels) or not supervised or supervised[-1] != EOS or supervised.count(EOS) != 1:
             raise ValueError("complete chat requires one supervised final EOS")
+        if any(label != IGNORE and label != inputs[i + 1]
+               for i, label in enumerate(labels[:-1])):
+            raise ValueError("chat labels are not aligned with next-token inputs")
         digest = hashlib.sha256(json.dumps([source_id, inputs, labels], separators=(",", ":")).encode()).hexdigest()
         old = self.records.get(record_id)
         if old is not None and (old["kind"] != "chat" or old["digest"] != digest):

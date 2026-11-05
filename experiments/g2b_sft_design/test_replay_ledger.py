@@ -27,6 +27,8 @@ class ReplayLedgerTest(unittest.TestCase):
             ledger.consume_chat(phase="decay", **{**kw, "record_id": "bad", "role": "DEV"})
         with self.assertRaises(ValueError):
             ledger.consume_chat(phase="decay", **{**kw, "record_id": "bad", "labels": [20, IGNORE]})
+        with self.assertRaisesRegex(ValueError, "aligned"):
+            ledger.consume_chat(phase="decay", **{**kw, "record_id": "bad", "inputs": [0, 6, 22, 21]})
 
     def test_general_overlap_cap_and_qualification(self):
         ledger = ReplayLedger(SHA)
