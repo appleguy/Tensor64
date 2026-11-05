@@ -217,3 +217,9 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - Lead ruling: "You can thank X for Y" stands where accepted (VP01-04, DG01-06); HR01-04 takes a new template.
   - P2 now has 149 active accepted, 6 in repair and 5 dropped.
   - Step 0 passed. Sent round 14 (stem t64w19-50efdcc0), repairs only: DG01-02 (final) and HR01-02/04/05/06/08 (first attempt).
+- {{dt}} SCO-1031 op blocked; W1 round-14 R1 and the round-15 send.
+  - SCO-1031: run 23f90d4b failed at 21:56Z (adapter_failed, op not hook-observed; it arrived during compaction). The run's run-env.sh was removed and Paperclip MCP gives "Invalid URL", so there was no Lead-scoped write path. I did not post as the board user. I staged every decision in s1031/apply.sh (3 cards, 9 status moves, T-42 routed to Board, a T-5 calibration slice with T-20 blocked on it) and the proof table in p-sco1031.md, then blocked op 23f90d4b asking for a redispatch.
+  - The round-14 reply (t64w19) was COMPLETE and all hashes matched (dispositions v10 8fb56354, cursor 237f7a55).
+  - Fresh-Sonnet R1: DG v3 final is 1/0/0 (dc14fee3), so digestion is closed at 8/8. HR v2 is 4/1/0 (84ecac0d), with HR01-08 to the final attempt because of reversed step order and a near-copy of HR01-07.
+  - P2 is now 154 active accepted, 1 in repair and 5 dropped; 19 of 20 families are closed.
+  - Step 0 passed. Sent round 15 (stem t64w20-92fc26db), HR01-08 final only. The first send refused because I had pre-created the marker file; nothing was sent until the retry.
