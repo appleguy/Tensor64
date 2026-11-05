@@ -12,7 +12,7 @@ Run from Tensor64 main:
 env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 /Volumes/NVM/AI_Agent_Runtime/venvs/t64-training-cpu-20261027/bin/python -m pytest -q experiments/g2b_sft_design
 ```
 
-Result: 47 passed. The source-bound synthetic chat sampler consumed one
+Result: 48 passed. The source-bound synthetic chat sampler consumed one
 250,000-label block with 5,000 EOS labels (2.0%). This was a separate chat
 sampling audit using the same synthetic manifest as the optimizer test; it was
 not 250,000 labels passed through the model. Document/chat mask and 256-byte
@@ -70,10 +70,15 @@ leave no published store. Tensor64 `ac88b353` adds a separate compact sampler
 with phase views, four-exposure caps across phases, unique-label and EOS-block
 accounting, and resumable draw state. Synthetic tests compare accounting to
 the reference ledger and reproduce draws after a stable-to-decay resume; a
-changed earlier phase binding is rejected. The sampler requires one immutable
-store containing all phase records in advance and caller-qualified phase
-views. Neither it nor the store is connected to the trainer or establishes
-SCO-873 admission; adding later records and production replay remain open.
+changed earlier phase binding is rejected. In `4ce0aa46`, later phase records
+can be appended by publishing a new immutable store. Existing IDs, source IDs
+and token payloads must match the old store prefix, and exposure counts and
+the pinned store history survive a phase transition and resume. A changed
+prefix or a changed existing token record is rejected. Tests also reject
+sampling between extension and the next phase binding. These checks do not
+establish raw-content identity, cross-phase TRAIN/DEV separation or admission;
+phase views remain caller-qualified. Neither the sampler nor the store is
+connected to the trainer, and production replay remains open.
 
 An independent numerical schedule test uses the trainer's WSD function with
 22,900 total updates, 100 warmup updates and 15% cooldown. The rate is at the
