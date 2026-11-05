@@ -120,3 +120,49 @@ def test_compact_draws_agree_with_position_ledger_across_phases():
     assert pool.exposures.tolist() == [4, 4, 4, 4]
     assert ledger.counts["stable"]["general"] == 160
     assert ledger.counts["decay"]["general"] == 156
+
+
+def test_append_after_phase_hold_preserves_counts_and_resume():
+    original = spans([41])
+    extended = spans([41, 41])
+    pool = make(original)
+    pool.set_view(np.array([0, 1], dtype=np.uint32), binding="b" * 64)
+    while pool.remaining:
+        pool.draw()
+    with pytest.raises(ValueError, match="changed prior"):
+        pool.extend(spans([21, 61]), 82, binding="c" * 64)
+    pool.extend(extended, 82, binding="c" * 64)
+    assert pool.exposures.tolist() == [4, 4, 0, 0]
+    assert pool.remaining == 0
+    at_hold = make(extended, binding="c" * 64)
+    at_hold.set_view(np.array([0, 1], dtype=np.uint32), binding="b" * 64)
+    at_hold.set_state(pool.state())
+    assert at_hold.exposures.tolist() == [4, 4, 0, 0]
+    pool.set_view(np.array([1, 2, 3], dtype=np.uint32), binding="d" * 64)
+    pool.draw()
+    resumed = make(extended, binding="c" * 64)
+    resumed.set_view(np.array([1, 2, 3], dtype=np.uint32), binding="d" * 64)
+    resumed.set_state(pool.state())
+    while pool.remaining:
+        assert pool.draw() == resumed.draw()
+    assert pool.exposures.tolist() == [4, 4, 4, 4]
+
+
+def test_read_mapped_windows_preserves_shift_padding_and_document_boundary(tmp_path):
+    token_path = tmp_path / "tokens.bin"
+    tokens = np.memmap(token_path, mode="w+", dtype=np.uint16, shape=(61,))
+    tokens[:41] = np.arange(41, dtype=np.uint16)
+    tokens[41:] = np.arange(100, 120, dtype=np.uint16)
+    tokens.flush()
+    tokens = np.memmap(token_path, mode="r", dtype=np.uint16)
+    pool = make(spans([41, 20]))
+    inputs, labels, left = pool.read_window(1, tokens, left_len=2)
+    assert inputs.tolist() == list(range(20, 40))
+    assert labels.tolist() == list(range(21, 41))
+    assert left.tolist() == [18, 19]
+    inputs, labels, left = pool.read_window(2, tokens, left_len=2)
+    assert inputs.tolist() == list(range(100, 119)) + [3]
+    assert labels.tolist() == list(range(101, 120)) + [-100]
+    assert left.tolist() == [3, 3]
+    with pytest.raises(ValueError, match="invalid token"):
+        pool.read_window(2, tokens[:-1], left_len=2)

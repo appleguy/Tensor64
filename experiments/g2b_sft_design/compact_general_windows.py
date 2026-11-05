@@ -33,25 +33,11 @@ class CompactGeneralWindows:
             raise ValueError("invalid span index or sequence length")
         if not isinstance(binding, str) or len(binding) != 64 or any(c not in "0123456789abcdef" for c in binding):
             raise ValueError("binding must be a lowercase SHA-256")
-        _validate_binary_spans(spans.starts, spans.lengths, token_count)
+        cumulative, digest = self._index(spans, token_count, seq_len)
         self.spans, self.seq_len, self.binding = spans, seq_len, binding
-        digest = hashlib.sha256()
-        for first in range(0, len(spans), 262144):
-            end = min(len(spans), first + 262144)
-            digest.update(np.ascontiguousarray(spans.starts[first:end], dtype="<i8").tobytes())
-            digest.update(np.ascontiguousarray(spans.lengths[first:end], dtype="<i8").tobytes())
-        self.index_digest = digest.hexdigest()
-        self.cumulative = np.empty(len(spans), dtype=np.int64)
-        total = 0
-        for first in range(0, len(spans), 262144):
-            end = min(len(spans), first + 262144)
-            targets = spans.lengths[first:end] - 1
-            full, tail = np.divmod(targets, seq_len)
-            windows = full + ((tail > 0) & (tail * 20 >= seq_len * 19))
-            self.cumulative[first:end] = total + np.cumsum(windows, dtype=np.int64)
-            total = int(self.cumulative[end - 1])
-        if total <= 0 or total > np.iinfo(np.uint32).max:
-            raise ValueError("no windows or too many windows for compact ordinals")
+        self.index_digest = digest
+        self.cumulative = cumulative
+        total = int(cumulative[-1])
         self.exposures = np.zeros(total, dtype=np.uint8)
         self.active = np.arange(total, dtype=np.uint32)
         self.remaining = total
@@ -59,6 +45,52 @@ class CompactGeneralWindows:
         self.view_binding = binding
         self.view_digest = None
         self.rng = np.random.default_rng(seed)
+
+    @staticmethod
+    def _index(spans: BinarySpanIndex, token_count: int, seq_len: int):
+        _validate_binary_spans(spans.starts, spans.lengths, token_count)
+        digest = hashlib.sha256()
+        for first in range(0, len(spans), 262144):
+            end = min(len(spans), first + 262144)
+            digest.update(np.ascontiguousarray(spans.starts[first:end], dtype="<i8").tobytes())
+            digest.update(np.ascontiguousarray(spans.lengths[first:end], dtype="<i8").tobytes())
+        cumulative = np.empty(len(spans), dtype=np.int64)
+        total = 0
+        for first in range(0, len(spans), 262144):
+            end = min(len(spans), first + 262144)
+            targets = spans.lengths[first:end] - 1
+            full, tail = np.divmod(targets, seq_len)
+            windows = full + ((tail > 0) & (tail * 20 >= seq_len * 19))
+            cumulative[first:end] = total + np.cumsum(windows, dtype=np.int64)
+            total = int(cumulative[end - 1])
+        if total <= 0 or total > np.iinfo(np.uint32).max:
+            raise ValueError("no windows or too many windows for compact ordinals")
+        return cumulative, digest.hexdigest()
+
+    def extend(self, spans: BinarySpanIndex, token_count: int, *, binding: str) -> None:
+        """Append documents after a phase hold, preserving all prior counters.
+
+        Prior document order and spans must remain unchanged. The caller is
+        responsible for verifying that their contents and sources also match.
+        A new explicit view is required before appended windows may be drawn.
+        """
+        if (not isinstance(spans, BinarySpanIndex) or self.view is None or
+                not isinstance(binding, str) or len(binding) != 64 or
+                any(c not in "0123456789abcdef" for c in binding)):
+            raise ValueError("extension requires an explicit view and SHA-256 binding")
+        old_docs = len(self.spans)
+        if (len(spans) <= old_docs or not np.array_equal(spans.starts[:old_docs], self.spans.starts)
+                or not np.array_equal(spans.lengths[:old_docs], self.spans.lengths)):
+            raise ValueError("extension changed prior document spans")
+        cumulative, digest = self._index(spans, token_count, self.seq_len)
+        total = int(cumulative[-1])
+        new_counts = np.zeros(total, dtype=np.uint8)
+        new_counts[:len(self.exposures)] = self.exposures
+        new_active = np.empty(total, dtype=np.uint32)
+        new_active[:self.remaining] = self.active[:self.remaining]
+        self.spans, self.binding = spans, binding
+        self.cumulative, self.index_digest = cumulative, digest
+        self.exposures, self.active = new_counts, new_active
 
     def set_view(self, ordinals: np.ndarray, *, binding: str) -> None:
         """Switch to a sorted, immutable phase view without resetting counts.
@@ -101,6 +133,26 @@ class CompactGeneralWindows:
             self.remaining -= 1
             self.active[slot] = self.active[self.remaining]
         return (ordinal, *self.locate(ordinal))
+
+    def read_window(self, ordinal: int, tokens: np.ndarray, *, left_len: int,
+                    pad_id: int = 3, ignore_id: int = -100) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Read next-token targets and left context without crossing a document."""
+        if (not isinstance(tokens, np.ndarray) or tokens.ndim != 1 or tokens.dtype != np.uint16
+                or len(tokens) != int(self.spans.starts[-1] + self.spans.lengths[-1])
+                or isinstance(left_len, bool) or not isinstance(left_len, int) or left_len < 1):
+            raise ValueError("invalid token store or left context")
+        doc, start, stop = self.locate(ordinal)
+        first = int(self.spans.starts[doc])
+        count = stop - start
+        inputs = np.full(self.seq_len, pad_id, dtype=np.int64)
+        labels = np.full(self.seq_len, ignore_id, dtype=np.int64)
+        left = np.full(left_len, pad_id, dtype=np.int64)
+        inputs[:count] = tokens[first + start:first + stop]
+        labels[:count] = tokens[first + start + 1:first + stop + 1]
+        available = min(start, left_len)
+        if available:
+            left[-available:] = tokens[first + start - available:first + start]
+        return inputs, labels, left
 
     def state(self) -> dict:
         return {"binding": self.binding, "seq_len": self.seq_len,
