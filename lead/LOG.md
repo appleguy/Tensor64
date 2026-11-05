@@ -53,3 +53,6 @@ Target ScaledGemv_Batch (rsp_scaled_i4.S, 120.662 MMAC/s physical; hand reorders
 
 ## 2026-11-05T15:02Z T-7 (Vision T6) decomposed (run e7daec57)
 Reuses convention_curriculum_v1 (contract_v1, deficit matrix, ledger, contract_check). New T-25 (factory v1: Go orchestrator, Luna/Sonnet cross-family author+critic, tokenizer-of-record retarget, 320-draft pilot; luna, order 94) → T-26 (source supply, 10K/50K graded positions, shards to SCO-873/G2-B; luna, order 95) → T-27 (Training, G2-B factory arm vs matched control on a leased 4090; the card proof, blocked also by SCO-869). SCO-869 note 5384260d; T-7 comment c5b227fa.
+
+## 2026-11-05T15:05Z T-8 (Vision T7) decomposed (run 22ac592a)
+Native mechanisms: libdragon dlopen DSOs + rspq overlays (no custom loader). New T-28 (resident-byte census + overlay plan, go/no-go at 256 KiB or decode-loop switch; terra, order 96) → T-29 (Ares overlay ROM with coherence/ISR/relocation/rollback tests, identical tokens; terra, order 97, only on go) → T-30 (Runtime SC64 A/B/A + fault boot; pass or reject closes T-8).
