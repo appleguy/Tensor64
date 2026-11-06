@@ -91,6 +91,12 @@ def test_trainer_cpu_fixture_resume(tmp_path):
                                 capture_output=True, text=True, timeout=90)
         assert result.returncode == 0, result.stdout + result.stderr
 
+    # Rewarming starts only after a restart and would silently alter the
+    # resumed optimizer trajectory even with an otherwise identical command.
+    refused = subprocess.run([*base, "--save-dir", str(tmp_path / "rewarm"), "--rewarm-steps", "2"],
+                             env=env, capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "without legacy replay, KD, or resume rewarming" in refused.stderr
+
     full, resumed = tmp_path / "full", tmp_path / "resumed"
     run(full)
     run(resumed, ("--pause-file", str(pause)))

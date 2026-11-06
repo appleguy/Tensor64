@@ -1079,9 +1079,9 @@ def main() -> None:
                 or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
                 or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
-                or args.accum_ramp is not None or args.reset_optimizer
+                or args.accum_ramp is not None or args.reset_optimizer or args.rewarm_steps != 0
                 or args.g2b_cpu_fixture_branch_step < 1 or args.g2b_cpu_fixture_unique_target < 1):
-            ap.error("G2-B fixture is CPU-only, single-process, at most 100 steps, and requires --no-persona-eval --mix general=1 without legacy replay or KD")
+            ap.error("G2-B fixture is CPU-only, single-process, at most 100 steps, and requires --no-persona-eval --mix general=1 without legacy replay, KD, or resume rewarming")
         if hashlib.sha256(tokenizer_file.read_bytes()).hexdigest() != args.g2b_cpu_fixture_tokenizer_sha:
             raise ValueError("G2-B fixture tokenizer SHA mismatch")
     if tokenizer_file.exists():
