@@ -275,4 +275,29 @@ and a ledger/exposure mismatch are rejected on resume. Eleven focused tests
 passed after integration. This remains a four-document trainer check, not a
 production-scale throughput result. It does not bind source-qualified phases
 or approved chat, prove production replay or lift the launch refusal. P2
-remains UNCLEAN; the full P2 store is being built separately.
+remains UNCLEAN. The full-store follow-up is recorded below.
+
+## Full P2 store with bounded CPU trainer
+
+The published P2 TRAIN token store contains 789,952 documents and
+851,765,788 content tokens. Its SHA-256 prefix is `d2ae56fd`; the full
+digest in the build receipt matched an independent calculation. The store is
+UNCLEAN and not production-qualified. Its receipt-bound source is described
+in the preregistration; it must remain immutable during use.
+
+On the actual CPU trainer, the supplied full store, synthetic chat, and two
+original P1 DEV sequences completed four stable-phase updates. Losses were
+9.6697, 9.7025, 9.6531, 9.6645; gradient norms were 0.688, 0.567, 0.608,
+0.627; DEV general NLL was 9.6827. Three resumed updates matched losses,
+sampler state and weights. The fixture counted 832 general targets, 63 chat
+targets, 129 masked positions and 3 chat EOS targets. Changed P2/DEV bindings
+and a mismatched ledger were rejected. One focused test passed in 776.47 s.
+
+This is a bounded sample from the full store, with synthetic chat; it is not
+an admitted-chat EOS audit, full-corpus validation, a production throughput
+measurement, or a production replay and schedule test. The original 90 s
+canary timed out before its first update while initializing the full replay
+index; its failure receipt is preserved. The successful retry used the longer
+timeout in `422e65ee`. Receipts and logs are in
+`/Volumes/NVM/Tensor64-Private/working/g2b_p2_canary_t55_published_retry/`.
+Production G2-B launch remains refused.
