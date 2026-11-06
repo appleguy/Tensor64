@@ -1,6 +1,6 @@
 # QAT GPU execution attempt and continuation
 
-HOST / UNCLEAN. No GPU timing result exists yet.
+HOST / UNCLEAN. Short fit/time probes exist; the full 50-update A/B is pending.
 
 Training granted the first task-owned GPU0 lease through T-54. Revalidation
 found the exact RTX 4090 idle, no compute process on its UUID, approximately
@@ -155,7 +155,86 @@ file group and added to `SHA256SUMS`. Training was sent the verified root cause;
 T-54 is reopened for a fresh token because the previous token was released.
 Use the fixed launcher with the next usable grant. Recipe and GPU-time budget
 are unchanged. Both acceptance medians remain unmeasured with zero samples;
-the B8 memory-fit question has not yet been exercised.
+no B8 memory-fit question was exercised in that admission attempt.
+
+## B8 fit/time probes completed; full pair requires a longer grant
+
+The replacement grant passed the fixed exact-expiry comparison and fresh
+per-process GPU0/host admission. Each B8/S256/accum64 arm completed one warmup
+optimizer update followed by one observed update, with full G2-B tables,
+seed 1996, BF16, static MoE, AdamW, QAT on, `qat_fast`, `compile=off` and
+`expandable_segments:False` in both arms. The saved receipts identify RTX 4090,
+compute capability 8.9, torch 2.14.1+cu126 and CUDA 12.6. No source or arithmetic
+change was introduced for these probes.
+
+| Planning probe only | Observed optimizer update | Observations after one warmup | Peak torch allocated memory |
+| --- | ---: | ---: | ---: |
+| A: FP32 + Triton qat_fast | 8.36657 s | 1 | 17.853 GB |
+| B: Q15 shared helper | 9.40399 s | 1 | 17.870 GB |
+
+Memory units are decimal GB (`max_memory_allocated / 1e9`), not GiB, and do not
+include allocator reservation or all driver allocations. These short probes
+are fit/planning evidence only. They do not establish steady-state medians,
+satisfy the >=50-update acceptance criterion, or justify Q15 Triton work.
+Full-pair acceptance samples remain 0/0. This is a separately labelled B8
+comparison; the B32 memory-fit/runtime obstacle remains unresolved.
+
+The next per-process idle/clear check rejected admission before either full
+arm launched. Its exact failed metric was not saved, so neither contention nor
+rolling utilization is established as the cause. Both owned processes had
+exited; the matching token was released after verifying no GPU0 compute app.
+A separate final snapshot showed GPU0 at 0 MiB and 0% utilization. Total launcher
+elapsed was 65.58 seconds. The archived failure message is
+`GPU0 is not idle and clear`, not a projection failure.
+
+Independently, the recorded probe values project
+`53 * (8366.57 + 9403.99) / 1000 + 90 = 1031.83968` seconds (17.2 minutes),
+including the planned process-start reserve. This exceeds the 895-second
+launcher cap even before accounting for the completed probes. Repeating that
+15-minute grant is not an adequate plan for the full measurement.
+
+Raw run: `E:\Tensor64\runs\t53-qat-benchmark\ab-20261106T132956Z`.
+Private group: `/Volumes/NVM/Tensor64-Private/t53-qat-benchmark/b8-probe-attempt-receipts.tar`,
+individual probe JSON receipts, `b8-probe-summary.json` and the extended
+`SHA256SUMS`. The summary's projection is computed after the run from the saved
+probe values; it was not used as the observed failure reason.
+
+### Full-pair continuation
+
+T-54 is reopened to coordinate an explicit 20-minute maximum for the full
+matched pair, rather than silently extending the existing cap. No longer grant
+has been used. If the cap must remain 15 minutes, that is a concrete budget
+blocker. Training owns slot admission and the new grant; this assignee retains
+execution and release ownership.
+
+`run-full-ab-b8.ps1` is prepared alongside this receipt. It requires a new
+grant with `recipe=B8-S256-A64`, `executionMode=full-ab` and
+`maxCombinedSeconds=1200`, plus the matching canonical holder/token/expiry.
+It does not repeat the short probes. Fresh A/B processes each use three
+warmups and 50 timed updates. The combined hard stop is 1195 seconds, also
+bounded by actual lease expiry; the saved probe projection must fit before A
+can launch. It saves the raw GPU readiness values before rejecting admission.
+A fixed three-second pause precedes each fresh check; idle/clear requirements
+are unchanged. Failure stops only the owned benchmark process and retains the
+same clear/holder/token checks for release.
+
+The long pair is prepared for supervised background execution, without keeping
+an SSH session open. `launch-full-b8.ps1` invokes `launch-detached-b8.ps1`, which
+discovers the actual native PS7 executable and starts
+`supervise-full-b8.ps1` through native CIM process creation. The supervisor
+requires the authenticated launcher's Windows SID, keeps stdout/stderr
+separate, writes durable running/completed/failed state on local E:, and calls
+the bounded full-pair launcher. A harmless detached smoke process completed
+after SSH exit under the same owner; no GPU operation was performed. Native
+PowerShell syntax checks passed. The full background benchmark is not yet run.
+
+After a usable longer grant: execute the prepared `launch-full-b8.ps1` through
+`wrxps`, verify the actual supervisor is running, and schedule a bounded
+Paperclip completion check for the expected finish. Do not claim a monitor
+exists until its API response confirms a non-null next check. On continuation,
+inspect supervisor state, active receipt, release and the two 50-update JSON
+receipts before computing the median ratio. Only the full measured B/A >1.10
+can trigger Q15 kernel implementation and another coordinated GPU slot.
 
 Inherited UNCLEAN residuals: 178 train / 4 validation legacy locked-evaluation
 hits unresolved; 297 train / 2 selection lexical candidates excluded without
