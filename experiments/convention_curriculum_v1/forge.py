@@ -182,7 +182,7 @@ def make_packet(rows, source_ids, stage, count, purpose='training', batch_label=
         'source_group':chosen[0]['source_group'],'fact_cluster':chosen[0]['fact_cluster'],
         'sources':chosen,'persona':persona,'persona_sha256':text_sha(persona),
         'instructions_sha256':text_sha(instructions),'limits':LIMITS,
-        'parent_candidates':parents or [],'system_prompt_for_student':SYSTEM_PROMPT},'packet_sha256')
+        'parent_candidates':parents or [],'system_prompt_for_student':SYSTEM_PROMPT if stage=='persona' else None},'packet_sha256')
     packet['packet_id']='p-'+packet['packet_sha256'][:16]
     # packet_id is part of the final seal, but generated deterministically from pre-ID inputs.
     packet=seal(packet,'packet_sha256')
@@ -372,7 +372,8 @@ def exports(bundles,role,counter=None,tokenizer_sha=None,allow_fixtures=False):
             rejected.append({'id':c['candidate_id'],'reason':'duplicate_messages'});continue
         seen.add(signature)
         answers=[m['content'] for m in c['messages'] if m['role']=='assistant']
-        messages=c['messages'] if c['format']=='prose' else [{'role':'system','content':SYSTEM_PROMPT}]+c['messages']
+        messages=([{'role':'system','content':SYSTEM_PROMPT}]+c['messages']
+                  if c['format']=='persona_dialogue' else c['messages'])
         token_counts=[counter(x) for x in answers] if counter else None
         context_tokens=counter('\n'.join(m['content'] for m in messages)) if counter else None
         if counter and (max(token_counts)>LIMITS['max_answer_tokens'] or context_tokens>LIMITS['max_raw_context_tokens']):
@@ -389,7 +390,9 @@ def exports(bundles,role,counter=None,tokenizer_sha=None,allow_fixtures=False):
             'fact_check_status':'model_source_supported_not_independently_verified',
             'evidence_class':'UNCLEAN_AUTHORED_MODEL_REVIEWED','fixture_only':c['fixture_only'],
             'student_tokenizer_sha256':tokenizer_sha,'assistant_tokens':token_counts,'raw_context_tokens':context_tokens,
-            'template_sha256':text_sha(SYSTEM_PROMPT),'loss_role_mask_sha256':digest({'messages':messages,'loss_roles':['assistant']}),
+            'template_sha256':text_sha(SYSTEM_PROMPT) if c['format']=='persona_dialogue' else None,
+            'system_prompt_policy':'forge_persona_only' if c['format']=='persona_dialogue' else 'none',
+            'loss_role_mask_sha256':digest({'messages':messages,'loss_roles':['assistant']}),
             'teacher_scoring_candidate':eligible,'native_teacher_cache_ready':False,
             'release_state':'AUTHORING_READY_NEEDS_NATIVE_SCORER_BINDING' if eligible else 'FIXTURE_ONLY' if c['fixture_only'] else 'EVALUATION_ONLY' if role!='train' else 'TOKENIZER_CHECK_REQUIRED',
             'downstream_checks':['native serialization/context length','assistant token-span alignment and EOS','exact Base teacher/tokenizer/projection pins','source-overlap residuals','fresh GPU admission and matching lease']})

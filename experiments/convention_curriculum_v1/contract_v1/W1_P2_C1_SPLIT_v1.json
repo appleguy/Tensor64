@@ -1,0 +1,428 @@
+{
+  "schema": "tensor64.w1.p2.c1.split.v1",
+  "issue": "T-64",
+  "label": "UNCLEAN / metadata-only registered-partition check",
+  "baseline_registry": {
+    "revision": 2,
+    "sha256": "59935ee17da4388ba0b4cf895fc5571ac3bb971f7e3f8079b1ab2e883fe95501"
+  },
+  "registered_revision": 3,
+  "canonical_registry": "SOURCE_FAMILY_REGISTRY_v1.json",
+  "input_partitions": {
+    "path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-518/preflight/v1/W1_SOURCE_PARTITIONS.json",
+    "sha256": "b0605211db42999c58605322fca64b9312eb2e7ca8c728585029dcfb19956114"
+  },
+  "registration": [
+    {
+      "unit_id": "animal-adaptations-01",
+      "proposed_family_id": "fam-marine-cave-animal-adaptations",
+      "canonical_family_id": "fam-marine-cave-animal-adaptations",
+      "proposed_macro_family": "life_science_animal_adaptations",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [
+        "animal_adapt"
+      ],
+      "proposed_concept_id": "animal_adaptation_survival",
+      "fact_cluster": "marine_cave_morphological_sensory_behavioral_physiological_survival",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "digestion-01",
+      "proposed_family_id": "fam-human-digestion-organs-peristalsis-nutrient-absorption",
+      "canonical_family_id": "fam-human-digestion-organs-peristalsis-nutrient-absorption",
+      "proposed_macro_family": "life_science_human_digestion",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "human_digestion_nutrient_absorption",
+      "fact_cluster": "digestive_GI_organs_nutrients_energy_growth_peristalsis_intestinal_absorption_water_stool",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "earthquakes-01",
+      "proposed_family_id": "fam-earthquake-fault-slip-seismic-waves",
+      "canonical_family_id": "fam-earthquakes",
+      "proposed_macro_family": "earth_science_seismology",
+      "macro_family": "earth_geoscience",
+      "canonical_concept_ids": [
+        "earthquakes"
+      ],
+      "proposed_concept_id": "earthquake_fault_slip_and_seismic_waves",
+      "fact_cluster": "fault_slip_earthquake_hypocenter_epicenter_tectonic_plate_boundaries_seismic_waves_seismograph_magnitude_intensity",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [
+        "OV-004"
+      ],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "electric-circuits-01",
+      "proposed_family_id": "fam-electric-circuits-voltage-current-conduction-power",
+      "canonical_family_id": "fam-electric-circuits-voltage-current-conduction-power",
+      "proposed_macro_family": "physical_science_electricity",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "electric_circuits_voltage_power",
+      "fact_cluster": "closed_current_voltage_resistance_metal_conduction_watt_kilowatt_hours_ac_dc",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "floating-sinking-01",
+      "proposed_family_id": "fam-buoyancy-displacement-hull-design",
+      "canonical_family_id": "fam-buoyancy-displacement-hull-design",
+      "proposed_macro_family": "physical_science_fluids",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [
+        "floating"
+      ],
+      "proposed_concept_id": "buoyancy_floating_sinking",
+      "fact_cluster": "displacement_upward_buoyancy_density_saltwater_boat_hull_friction",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": [
+        "earth_water_overlap_review",
+        "weather_clouds",
+        "groundwater_excluded"
+      ]
+    },
+    {
+      "unit_id": "fossils-01",
+      "proposed_family_id": "fam-fossil-evidence-body-trace-preservation",
+      "canonical_family_id": "fam-fossil-evidence-body-trace-preservation",
+      "proposed_macro_family": "earth_science_paleontology",
+      "macro_family": "earth_geoscience",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "fossil_evidence_preservation",
+      "fact_cluster": "fossil_evidence_body_and_trace_fossils_rapid_burial_hard_parts_preservation_methods_incomplete_record",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [
+        "OV-004"
+      ],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "hearing-process-01",
+      "proposed_family_id": "fam-nidcd-ear-hearing-vibration-cochlea-nerve",
+      "canonical_family_id": "fam-nidcd-ear-hearing-vibration-cochlea-nerve",
+      "proposed_macro_family": "life_science_hearing_auditory_pathway",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "human_hearing_ear_vibration_to_brain",
+      "fact_cluster": "outer_ear_canal_eardrum_middle_ear_bones_amplify_cochlea_hair_cells_stereocilia_electrical_auditory_nerve",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "heart-circulation-01",
+      "proposed_family_id": "fam-human-heart-circulation-flow-oxygen",
+      "canonical_family_id": "fam-human-heart-circulation-flow-oxygen",
+      "proposed_macro_family": "life_science_human_circulation",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "heart_circulatory_system",
+      "fact_cluster": "heart_fist_size_blood_pumping_vessel_network_oxygen_nutrients_carbon_dioxide_valves_heartbeat_rhythm",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "heat-matter-01",
+      "proposed_family_id": "fam-material-states-thermal-changes",
+      "canonical_family_id": "fam-material-states-thermal-changes",
+      "proposed_macro_family": "physical_science_thermodynamics",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "thermal_phase_changes",
+      "fact_cluster": "solid_liquid_gas_phase_changes_heat_material_properties",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": [
+        "weather_clouds"
+      ]
+    },
+    {
+      "unit_id": "human-skeleton-01",
+      "proposed_family_id": "fam-human-skeleton-bone-functions-structure-remodeling",
+      "canonical_family_id": "fam-human-skeleton-bone-functions-structure-remodeling",
+      "proposed_macro_family": "life_science_human_anatomy",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "skeleton_bones_living_structure",
+      "fact_cluster": "living_bone_skeleton_support_movement_organ_protection_marrow_cells_collagen_calcium_layers_growth_remodeling",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "landforms-01",
+      "proposed_family_id": "fam-landforms-water-ice-erosion",
+      "canonical_family_id": "fam-landforms-water-ice-erosion",
+      "proposed_macro_family": "earth_surface_geology",
+      "macro_family": "earth_geoscience",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "landforms_erosion_weathering",
+      "fact_cluster": "landforms_mountains_valleys_canyons_plains_river_erosion_freezing_ice_glaciers",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [
+        "OV-004"
+      ],
+      "additional_holds": [
+        "earth_water_overlap_review",
+        "weather_clouds",
+        "groundwater_excluded"
+      ]
+    },
+    {
+      "unit_id": "leafcolor-01",
+      "proposed_family_id": "fam-deciduous-leaf-pigments",
+      "canonical_family_id": "fam-deciduous-leaf-pigments",
+      "proposed_macro_family": "life_science",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [
+        "plant_light"
+      ],
+      "proposed_concept_id": "plant_light",
+      "fact_cluster": "deciduous_leaf_pigment_seasonal_change",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": [
+        "weather_clouds"
+      ]
+    },
+    {
+      "unit_id": "magnets-01",
+      "proposed_family_id": "fam-magnetic-forces-poles-iron-filings",
+      "canonical_family_id": "fam-magnetic-forces-poles-iron-filings",
+      "proposed_macro_family": "physical_science_magnetism",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "magnets_force_poles",
+      "fact_cluster": "magnet_force_iron_filings_north_south_poles_attract_repel_field_patterns",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "map-scales-01",
+      "proposed_family_id": "fam-cartography-map-scale-symbol-direction",
+      "canonical_family_id": "fam-cartography-map-scale-symbol-direction",
+      "proposed_macro_family": "geography_cartography",
+      "macro_family": "geography_maps",
+      "canonical_concept_ids": [
+        "maps_scale"
+      ],
+      "proposed_concept_id": "map_reading_basics",
+      "fact_cluster": "map_representation_scale_ratios_legend_symbols_cardinal_direction",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "mosquito-life-cycle-01",
+      "proposed_family_id": "fam-anopheles-mosquito-egg-larva-pupa-adult",
+      "canonical_family_id": "fam-anopheles-mosquito-egg-larva-pupa-adult",
+      "proposed_macro_family": "life_science_insect_development",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "anopheles_mosquito_life_cycle",
+      "fact_cluster": "anopheles_egg_larva_pupa_adult_habitat_molting_feeding_egg_production",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "plant-parts-01",
+      "proposed_family_id": "fam-flowering-plant-parts-functions",
+      "canonical_family_id": "fam-flowering-plant-parts-functions",
+      "proposed_macro_family": "life_science_plant_anatomy",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "plant_anatomy_functions",
+      "fact_cluster": "flowering_plant_roots_stems_leaves_flowers_seeds_function",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "shadows-01",
+      "proposed_family_id": "fam-shadow-formation-solar-position-reflection",
+      "canonical_family_id": "fam-shadow-formation-solar-position-reflection",
+      "proposed_macro_family": "physical_science_optics",
+      "macro_family": "space_astronomy",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "shadows_reflection",
+      "fact_cluster": "light_blocking_opaque_shadows_solar_apparent_motion_mirror_reflection",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [
+        "OV-001"
+      ],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "simple-machines-01",
+      "proposed_family_id": "fam-simple-machines-mechanical-advantage",
+      "canonical_family_id": "fam-simple-machines-mechanical-advantage",
+      "proposed_macro_family": "physical_science_mechanics",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "simple_machines_mechanical_advantage",
+      "fact_cluster": "six_simple_machine_types_mechanical_advantage_inclined_plane_wheel_axle_screw_lever_pulley",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "soundwaves-01",
+      "proposed_family_id": "fam-sound-waves-underwater",
+      "canonical_family_id": "fam-sound-waves-underwater",
+      "proposed_macro_family": "acoustics",
+      "macro_family": "physics_everyday",
+      "canonical_concept_ids": [
+        "sound_travel"
+      ],
+      "proposed_concept_id": "sound_vibration",
+      "fact_cluster": "sound_vibration_frequency_underwater_propagation",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    },
+    {
+      "unit_id": "vision-process-01",
+      "proposed_family_id": "fam-nei-visual-pathway-cornea-retina-brain",
+      "canonical_family_id": "fam-nei-visual-pathway-cornea-retina-brain",
+      "proposed_macro_family": "life_science_vision_sensory_pathway",
+      "macro_family": "life_science",
+      "canonical_concept_ids": [],
+      "proposed_concept_id": "eye_vision_pathway",
+      "fact_cluster": "cornea_bends_light_pupil_iris_regulates_lens_focus_retina_photoreceptor_signals_optic_nerve_brain_tears",
+      "role": "train",
+      "assignment": "canonical C1 partition, independent of rights admission",
+      "overlap_edges": [],
+      "additional_holds": []
+    }
+  ],
+  "checks": {
+    "existing_family_role_changes": [],
+    "existing_source_role_changes": [],
+    "eval_asset_receipts_unchanged": true,
+    "protected_edge_status_changes": [],
+    "w1_sources_registered": 20,
+    "w1_source_role_count": {
+      "train": 20
+    },
+    "clear_family_nontrain_id_collisions": [],
+    "clear_macro_nontrain_collisions": [],
+    "clear_source_group_nontrain_collisions": [],
+    "clear_fact_cluster_nontrain_collisions": [],
+    "clear_selected_text_hash_nontrain_collisions": [],
+    "clear_families_touching_open_edges": [],
+    "registered_nontrain_families": [
+      {
+        "family_id": "fam-meteors",
+        "macro_family": "space_astronomy",
+        "role": "inner_dev"
+      },
+      {
+        "family_id": "fam-planets",
+        "macro_family": "space_astronomy",
+        "role": "inner_dev"
+      },
+      {
+        "family_id": "fam-sun",
+        "macro_family": "space_astronomy",
+        "role": "inner_dev"
+      },
+      {
+        "family_id": "fam-stars",
+        "macro_family": "space_astronomy",
+        "role": "inner_dev"
+      },
+      {
+        "family_id": "fam-volcanoes",
+        "macro_family": "earth_geoscience",
+        "role": "inner_dev"
+      },
+      {
+        "family_id": "fam-groundwater",
+        "macro_family": "earth_water",
+        "role": "inner_dev"
+      }
+    ],
+    "hidden_answers_read": false,
+    "lockbox_opened": false
+  },
+  "semantic_scope": [
+    {
+      "edge": "OV-001",
+      "ruling": "Keep original roles and open astronomy quarantine. Classify solar-position shadows in space_astronomy and drop all of its rows; do not use the narrower optics proposal label to evade the edge."
+    },
+    {
+      "edge": "OV-004",
+      "ruling": "Volcano remains excluded from every artifact/panel. Alias the W1 earthquake family to existing fam-earthquakes; register fossils and landforms in broad earth_geoscience, retain them on hold and extend edge membership."
+    },
+    {
+      "edge": "OV-005",
+      "ruling": "Groundwater remains excluded from every artifact/panel. Cleared magnets and cartography contain no hydrology facts. Landforms and floating/sinking remain held under an additional open OV-W1-WATER boundary review; primary macro labels alone do not prove semantic disjointness."
+    },
+    {
+      "edge": "weather_clouds",
+      "ruling": "No weather/cloud source or row is admitted. Leafcolor and thermal-glossary weather claims remain outside clearance; both entire sources are held."
+    }
+  ],
+  "staged_neighbor_review": {
+    "basis": "Packet neighbor map plus selected prose and accepted-row questions; no hidden evaluation content",
+    "result": "All W1 neighbors are reserved in TRAIN, including held/drop sources; there is no neutral/persona or question-level random split. Magnets concerns pole/iron-filing behavior; maps concerns cartographic orientation/scale/legend. Shared compass vocabulary is acknowledged as same-role neighborhood, not a new dev distinction.",
+    "clusters": [
+      "sound/hearing/vision",
+      "magnets/maps/electric circuits",
+      "leafcolor/plant parts",
+      "landforms/earthquakes/fossils/buoyancy",
+      "heat/buoyancy",
+      "animal adaptation/mosquito/fossils",
+      "skeleton/heart/digestion",
+      "shadows/vision"
+    ]
+  },
+  "reservations": {
+    "status": "P0 eight development slots are reservation_only_not_qualified; no source ids or fact/macro families assigned",
+    "ruling": "No disjointness claim is made for empty future slots. Any later dev source must be registered against this revised TRAIN registry before questions. No W1 source becomes dev/eval after authoring."
+  },
+  "conclusion": "The 16 cleared rows are disjoint from the registered non-TRAIN family/macro/source-group/fact-cluster metadata and avoid the named excluded topics. This check does not certify global semantic novelty against hidden selection/confirmation answers or a lockbox with no readable family inventory. Historical contamination residuals remain open.",
+  "exclusions": [
+    "astronomy/NASA-space OV-001",
+    "volcanoes",
+    "groundwater"
+  ],
+  "holds": [
+    "weather",
+    "clouds",
+    "earth_water_overlap_review"
+  ],
+  "no_new_evaluation_panel": true,
+  "no_training_credit": true
+}

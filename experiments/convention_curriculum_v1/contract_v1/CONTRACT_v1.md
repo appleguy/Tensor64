@@ -52,6 +52,7 @@ python3 -m unittest -v test_contract_check   # from contract_v1/
 ## Amendments
 
 - Revision 2 (2026-11-01): batch `C2-curated-20261101` accepted by the C1 owner after `audit-batch` passed on the private export (manifest `cff97d4a…`); ledger and registry revision hashes are in each file's `revision_history`. The spec is unchanged. Revision 1 files are in git at `997dfc5d`.
+- Registry revision 3, T-64 `W1-P2-C1`: [source rights, canonical split and mix disposition](W1_P2_C1_v1.md) clear 16 rows, hold 131 and drop 8; five permanent R1 rejects remain rejected. No export or credit is added. The explicit W1 neutral-no-system instruction supersedes v1's descriptive grounded-dialogue messages string for W1 and Forge defaults; only persona dialogue receives the persona prompt. Other frozen weights, axes, DAG edges and pins are unchanged. Source-level holds cannot inherit clearance from an existing family.
 - The untracked top-level `CURRICULUM_SPEC_v1.json` / `SOURCE_FAMILY_REGISTRY_v1.json` are not canonical.
 
 ## Not claimed

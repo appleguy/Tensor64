@@ -1,0 +1,692 @@
+{
+  "schema": "tensor64.w1.p2.c1.evidence.v1",
+  "issue": "T-64",
+  "label": "Public primary-source retrieval evidence; restricted packet content remains private",
+  "root_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1",
+  "input_check": {
+    "expected_files": 233,
+    "verified_files": 233,
+    "failed_files": 0,
+    "expected_hashes": "proof/input-hashes.sha256",
+    "receipt": "proof/input-hash-check.txt",
+    "scope": "All unique packet-referenced proposal, selected-text, R1 receipt, author-pair and native-count files. Original PDFs/DOCX hashes additionally matched for the two certified sources."
+  },
+  "retrieval_requests": [
+    {
+      "id": "animal-adaptations-01",
+      "url": "https://oceanexplorer.noaa.gov/ocean-fact/cave-adapt/",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/animal-adaptations-01.snapshot"
+    },
+    {
+      "id": "digestion-01",
+      "url": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/digestion-01.snapshot"
+    },
+    {
+      "id": "earthquakes-01",
+      "url": "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/earthquakes-01.snapshot"
+    },
+    {
+      "id": "electric-circuits-01",
+      "url": "https://www.energy.gov/sites/default/files/2015/12/f28/united-states-electricity-industry-primer.pdf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/electric-circuits-01.snapshot"
+    },
+    {
+      "id": "floating-sinking-01",
+      "url": "https://oceanservice.noaa.gov/education/dyw-boat-building.html",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/floating-sinking-01.snapshot"
+    },
+    {
+      "id": "fossils-01",
+      "url": "https://www.nps.gov/subjects/fossils/how-fossils-form.htm",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/fossils-01.snapshot"
+    },
+    {
+      "id": "hearing-process-01",
+      "url": "https://www.nidcd.nih.gov/health/how-do-we-hear",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/hearing-process-01.snapshot"
+    },
+    {
+      "id": "heart-circulation-01",
+      "url": "https://www.nhlbi.nih.gov/health/heart",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heart-circulation-01.snapshot"
+    },
+    {
+      "id": "heat-matter-01",
+      "url": "https://science.nasa.gov/eclips/resources/glossary/",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heat-matter-01.snapshot"
+    },
+    {
+      "id": "human-skeleton-01",
+      "url": "https://www.niams.nih.gov/health-topics/educational-resources/health-lesson-learning-about-bones",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/human-skeleton-01.snapshot"
+    },
+    {
+      "id": "landforms-01",
+      "url": "https://www.nps.gov/teachers/classrooms/moving-rocks.htm",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/landforms-01.snapshot"
+    },
+    {
+      "id": "leafcolor-01",
+      "url": "https://www.nps.gov/yose/learn/nature/fall-color.htm",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/leafcolor-01.snapshot"
+    },
+    {
+      "id": "magnets-01",
+      "url": "https://pubs.usgs.gov/of/1995/0479/report.pdf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/magnets-01.snapshot"
+    },
+    {
+      "id": "map-scales-01",
+      "url": "https://www.usgs.gov/media/files/understanding-maps-complete-lesson",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/map-scales-01.snapshot"
+    },
+    {
+      "id": "mosquito-life-cycle-01",
+      "url": "https://www.cdc.gov/mosquitoes/about/life-cycle-of-anopheles-mosquitoes.html",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/mosquito-life-cycle-01.snapshot"
+    },
+    {
+      "id": "plant-parts-01",
+      "url": "https://www.blm.gov/sites/blm.gov/files/tablerocks_basic_plantparts.pdf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/plant-parts-01.snapshot"
+    },
+    {
+      "id": "shadows-01",
+      "url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/s/Sun_as_a_Star-_Afterschool_Learning_Activities.pdf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/shadows-01.snapshot"
+    },
+    {
+      "id": "simple-machines-01",
+      "url": "https://www.nps.gov/common/uploads/teachers/lessonplans/FOPU%20Simple%20Machines%20Teacher-led%20Field%20Trip%20Lesson.pdf",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/simple-machines-01.snapshot"
+    },
+    {
+      "id": "soundwaves-01",
+      "url": "https://www.nps.gov/teachers/classrooms/the-world-of-underwater-sound.htm",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/soundwaves-01.snapshot"
+    },
+    {
+      "id": "vision-process-01",
+      "url": "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/vision-process-01.snapshot"
+    },
+    {
+      "id": "usgs-policy",
+      "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-policy.snapshot"
+    },
+    {
+      "id": "usgs-magnets-catalog",
+      "url": "https://pubs.usgs.gov/publication/ofr95479",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-magnets-catalog.snapshot"
+    },
+    {
+      "id": "nps-policy",
+      "url": "https://www.nps.gov/aboutus/disclaimer.htm",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nps-policy.snapshot"
+    },
+    {
+      "id": "noaa-policy",
+      "url": "https://oceanexplorer.noaa.gov/disclaimer/",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-policy.snapshot"
+    },
+    {
+      "id": "noaa-nos-policy",
+      "url": "https://oceanservice.noaa.gov/about/faq.html",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-nos-policy.snapshot"
+    },
+    {
+      "id": "niddk-policy",
+      "url": "https://www.niddk.nih.gov/copyright",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niddk-policy.snapshot"
+    },
+    {
+      "id": "nidcd-policy",
+      "url": "https://www.nidcd.nih.gov/policies",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nidcd-policy.snapshot"
+    },
+    {
+      "id": "niams-policy",
+      "url": "https://www.niams.nih.gov/disclaimer",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niams-policy.snapshot"
+    },
+    {
+      "id": "nei-policy",
+      "url": "https://www.nei.nih.gov/web-policies/copyright-policy",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nei-policy.snapshot"
+    },
+    {
+      "id": "cdc-policy",
+      "url": "https://www.cdc.gov/other/agencymaterials.html",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/cdc-policy.snapshot"
+    },
+    {
+      "id": "eclips-partner",
+      "url": "https://science.nasa.gov/science-research/eclips-interns-article/",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/eclips-partner.snapshot"
+    },
+    {
+      "id": "blm-partner",
+      "url": "https://www.blm.gov/blog/2016-10-18/30-years-environmental-education-table-rocks",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/blm-partner.snapshot"
+    },
+    {
+      "id": "nasa-policy",
+      "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nasa-policy.snapshot"
+    }
+  ],
+  "http_receipts": [
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/earthquakes-01.snapshot",
+      "http_status": 403,
+      "effective_url": "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/digestion-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/fossils-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/subjects/fossils/how-fossils-form.htm"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/electric-circuits-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.energy.gov/sites/default/files/2015/12/f28/united-states-electricity-industry-primer.pdf"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heart-circulation-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nhlbi.nih.gov/health/heart"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heat-matter-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://science.nasa.gov/eclips/resources/glossary/"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/landforms-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/teachers/classrooms/moving-rocks.htm"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/leafcolor-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/yose/learn/nature/fall-color.htm"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/human-skeleton-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.niams.nih.gov/health-topics/educational-resources/health-lesson-learning-about-bones"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/map-scales-01.snapshot",
+      "http_status": 403,
+      "effective_url": "https://www.usgs.gov/media/files/understanding-maps-complete-lesson"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/mosquito-life-cycle-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.cdc.gov/mosquitoes/about/life-cycle-of-anopheles-mosquitoes.html"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/floating-sinking-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://oceanservice.noaa.gov/education/dyw-boat-building.html"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/shadows-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/s/Sun_as_a_Star-_Afterschool_Learning_Activities.pdf"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/plant-parts-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.blm.gov/sites/blm.gov/files/tablerocks_basic_plantparts.pdf"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/simple-machines-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/common/uploads/teachers/lessonplans/FOPU%20Simple%20Machines%20Teacher-led%20Field%20Trip%20Lesson.pdf"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/soundwaves-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/teachers/classrooms/the-world-of-underwater-sound.htm"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-policy.snapshot",
+      "http_status": 403,
+      "effective_url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/hearing-process-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nidcd.nih.gov/health/how-do-we-hear"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nps-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nps.gov/aboutus/disclaimer.htm"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-magnets-catalog.snapshot",
+      "http_status": 200,
+      "effective_url": "https://pubs.usgs.gov/publication/ofr95479"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/animal-adaptations-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://oceanexplorer.noaa.gov/ocean-fact/cave-adapt/"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-nos-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://oceanservice.noaa.gov/about/faq.html"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/vision-process-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nidcd-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nidcd.nih.gov/policies"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niams-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.niams.nih.gov/disclaimer"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nei-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nei.nih.gov/web-policies/copyright-policy"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://oceanexplorer.noaa.gov/disclaimer/"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niddk-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.niddk.nih.gov/copyright"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nasa-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/magnets-01.snapshot",
+      "http_status": 200,
+      "effective_url": "https://pubs.usgs.gov/of/1995/0479/report.pdf"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/cdc-policy.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.cdc.gov/other/agencymaterials.html"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/eclips-partner.snapshot",
+      "http_status": 200,
+      "effective_url": "https://science.nasa.gov/science-research/eclips-interns-article/"
+    },
+    {
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/blm-partner.snapshot",
+      "http_status": 200,
+      "effective_url": "https://www.blm.gov/blog/2016-10-18/30-years-environmental-education-table-rocks"
+    }
+  ],
+  "browser_only_evidence": [
+    {
+      "url": "https://www.usgs.gov/media/files/understanding-maps-complete-lesson",
+      "claims": [
+        "USGS Educational Resources byline",
+        "release March 1, 2019",
+        "source-specific public-domain designation for linked complete lesson"
+      ],
+      "direct_curl_status": 403,
+      "method": "web browser text extraction; designation transcribed/paraphrased in rights ledger"
+    },
+    {
+      "url": "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes",
+      "claims": [
+        "Lisa Wald/USGS byline",
+        "original venue The Green Frog News"
+      ],
+      "direct_curl_status": 403,
+      "method": "web browser text extraction"
+    },
+    {
+      "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+      "claims": [
+        "USGS-produced government content generally public domain; separately credited content may differ"
+      ],
+      "direct_curl_status": 403,
+      "method": "web browser text extraction"
+    },
+    {
+      "url": "https://www.usgs.gov/news/volcano-watch-jason-kilauea",
+      "claims": [
+        "March 3, 1995 identifies Leslie Gordon as a USGS on-site coordinator"
+      ],
+      "method": "web browser text extraction; rights corroboration only, no volcano content admitted"
+    },
+    {
+      "url": "https://www.usgs.gov/staff-profiles/victoria-langenheim?items_per_page=6&page=24",
+      "claims": [
+        "USGS staff profile lists the 1995 teacher guide with both named authors"
+      ],
+      "method": "web browser text extraction/search; employment/authorship corroboration only"
+    }
+  ],
+  "file_group_notes": [
+    "HTTP 403 bodies and headers are retained as failed retrieval receipts, never treated as source content",
+    "Successful live snapshots supplement the immutable author-selected evidence; they do not replace packet pins",
+    "Only magnets original PDF and maps original DOCX are asserted identical to their recorded original-document pins",
+    "Rendered PDF credit pages were visually inspected; no images enter student data",
+    "Preserve text, requests, HTTP receipts and scripts as dated-wave provenance; no deletion timer"
+  ],
+  "files": [
+    {
+      "sha256": "09b152b089249f830804fb97e05d7bf309b31475990bd97a65047f4f375b8476",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/animal-adaptations-01.snapshot"
+    },
+    {
+      "sha256": "50126fd724637698f415883d82d5df2b24e2624520a7e1766d8aa5573bea744e",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/animal-adaptations-01.snapshot.headers"
+    },
+    {
+      "sha256": "1f437bae59a58cea5e8335c7dc4f692ee18408e7c4b971a3626cd1297c848a30",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/blm-partner.snapshot"
+    },
+    {
+      "sha256": "8feba1d9e98ee2548c87525facd1eca9569e77e26e980ec9d9142fc1f1af996c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/blm-partner.snapshot.headers"
+    },
+    {
+      "sha256": "421e5a7aba5b8dbe41aa1d89c5499e24484adf0239a1879d3e0fccc1751fd838",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/cdc-policy.snapshot"
+    },
+    {
+      "sha256": "3d06545863a6a2b38e8103cd784010c46724e4e0f66230b217066c8743e0f607",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/cdc-policy.snapshot.headers"
+    },
+    {
+      "sha256": "ca4a87f8a9e8b6e5395757154044f4a3f1b6f50adc16b7f3f90ed455fa57eda0",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/curl.conf"
+    },
+    {
+      "sha256": "e4c7623905ed0fa2ea44e45bffbbd97fd0c0e20b769fb7080250ba72057bf1b6",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/digestion-01.snapshot"
+    },
+    {
+      "sha256": "000316a9d3bd7cb6f95c191be9b0c09b9860368267ef0220491c6946b3379cad",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/digestion-01.snapshot.headers"
+    },
+    {
+      "sha256": "a2ee71e5ffe6ecac03020281e68421e340cd7fe9f0f115eda94e0cf0bc693b82",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/earthquakes-01.snapshot"
+    },
+    {
+      "sha256": "ce1c24920fda538828659863c81e922b168fc920f17ba2500b448b5719bb9728",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/earthquakes-01.snapshot.headers"
+    },
+    {
+      "sha256": "c44207a29bdb8ef52d91c2967fbf79d7bd9b097481d5d13dd245fefd8d73a400",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/eclips-partner.snapshot"
+    },
+    {
+      "sha256": "c54fe4efce81d16a1f384ea94150bffe0212dd3a4c33c178386eea83c2d5913f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/eclips-partner.snapshot.headers"
+    },
+    {
+      "sha256": "e1a1e45cf095ae26dd311229c8d803cc7e7139de66e1b7967526869732df59bc",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/electric-circuits-01.snapshot"
+    },
+    {
+      "sha256": "c22c851683f73620bb8ba199a9135f0ef9d74e73778609464c0e12f6bc5a6248",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/electric-circuits-01.snapshot.headers"
+    },
+    {
+      "sha256": "e24b6050928457fd6df2a6fb56a20c195efd5057b46cfa1ce226b40f08e8951c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/floating-sinking-01.snapshot"
+    },
+    {
+      "sha256": "406c10ea13c0481a119a83400c8f7f3e7ff45a2367ad3a233f0fa728b96fb8ed",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/floating-sinking-01.snapshot.headers"
+    },
+    {
+      "sha256": "7e71c319d5cb471fefd307351610163498e4aff1064206ff303411b55d03af10",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/fossils-01.snapshot"
+    },
+    {
+      "sha256": "3ee7d44589c483d1a2d7924936b1413115bc303ed007b6b6742568bdbd484f4d",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/fossils-01.snapshot.headers"
+    },
+    {
+      "sha256": "49db7e4a0df3939bb3d9029c4795e6d74f2e731d580e0d278f859da1ffbae831",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/hearing-process-01.snapshot"
+    },
+    {
+      "sha256": "0494f2b1b32069ebb4f5ccc4b5ca58bc9569f4def98419b4d27e546d05e29a91",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/hearing-process-01.snapshot.headers"
+    },
+    {
+      "sha256": "b1d78690e99b8d2702665d52cb95365428cde7e875ff5a2571fc83e80a10f865",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heart-circulation-01.snapshot"
+    },
+    {
+      "sha256": "d93c29d4c546b53a3d54608f5db824d6f99f9b45896ea7f59fb303a979231757",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heart-circulation-01.snapshot.headers"
+    },
+    {
+      "sha256": "2d9a5295e240e08a06868559f7e5aa988cc8e691c707fc1aa126365914c1a91f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heat-matter-01.snapshot"
+    },
+    {
+      "sha256": "1732c3f1e4d5be5a3a7c05e4c77d7d70e5920c4a5d76cb8984a6255971184186",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/heat-matter-01.snapshot.headers"
+    },
+    {
+      "sha256": "e9a1eb462184c99283ad40ea35475588bf61f5c73e1efacead5157b4bfb8db45",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/http-receipts.tsv"
+    },
+    {
+      "sha256": "8ed553eda9a8b5f9c029ddf60d98aae85eae58fdbca3dcc85d2944c9e22d9246",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/human-skeleton-01.snapshot"
+    },
+    {
+      "sha256": "75643885cf123183e4d534b1023a952cd98dae4b7bd29d76b344dc2ccae3e246",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/human-skeleton-01.snapshot.headers"
+    },
+    {
+      "sha256": "3b0825798aa3509e8bf173dd8d3206681a81d9c10e476f8a9577448cd23f3a10",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/landforms-01.snapshot"
+    },
+    {
+      "sha256": "0c101974a74dfc40ebb68b6f6c61f6798e8b23fe7cde1fdaf0bf4dccd48e5e46",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/landforms-01.snapshot.headers"
+    },
+    {
+      "sha256": "6e8575524188f318046ffbcc3e43a6020cd17980e329daaf7bdd9221f97b83e1",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/leafcolor-01.snapshot"
+    },
+    {
+      "sha256": "0943b4b6d04f7491aaf605f4edc8e4e83921429b43ef3a73359435e9a4636bfe",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/leafcolor-01.snapshot.headers"
+    },
+    {
+      "sha256": "d0fc153e439f9de5b1e341b28716f4349501fea4092695195a81cc101aa9ebd2",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/magnets-01.snapshot"
+    },
+    {
+      "sha256": "e9375949530c171c034f75244eca376f85e55ecfc4af9e26ed745c5484953607",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/magnets-01.snapshot.headers"
+    },
+    {
+      "sha256": "a4f6d21cda0f4574b38937f970529627fc17d98c22db8849620db76709ef81f0",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/magnets-credits.png"
+    },
+    {
+      "sha256": "09d5e39370ec47bda1aeceb1b40a94cd66421cc5c184b15b15109c8cc4d34b03",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/map-original.docx"
+    },
+    {
+      "sha256": "675d271d707dca220fb8c42e5b33ae218ec3f060dad1d8bc266bd53835f01d54",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/map-scales-01.snapshot"
+    },
+    {
+      "sha256": "8872392db04dd1a988e24b95794b516ee0c24a39e6455c7c6c8730885df0a2c9",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/map-scales-01.snapshot.headers"
+    },
+    {
+      "sha256": "159f6a2fa90a3f9f94e4ede52b9242876cebc76cd91d20f488c4d4dee3b3387e",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/mosquito-life-cycle-01.snapshot"
+    },
+    {
+      "sha256": "7ef90f5ffa48c5adc5f082d70fb2198f855de8f7409ae947b44453854dad0b7b",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/mosquito-life-cycle-01.snapshot.headers"
+    },
+    {
+      "sha256": "902f6ca4032fab75244770b3783aecd8a108c086594411516a02c1f165c2fe40",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nasa-policy.snapshot"
+    },
+    {
+      "sha256": "ef41ba84434989ce2f6414a95e19732aec3b54db03cee76ff1836e7b4028d75c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nasa-policy.snapshot.headers"
+    },
+    {
+      "sha256": "71622424ca22f229ace7e053a9aeb10f31a358fe51f3109a9b59ca8b47b6481a",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nei-policy.snapshot"
+    },
+    {
+      "sha256": "aa036325087c19d3ab678340784632ad1c533889cc755be234fd4eb7d044b86c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nei-policy.snapshot.headers"
+    },
+    {
+      "sha256": "49298fceab1c30cb9990b423e57985b445980ddba6dfdfe1477db4fbea35d719",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niams-policy.snapshot"
+    },
+    {
+      "sha256": "87b1dad86beb318bc596c938ff556dbf2609ddabe5c3800c6e0e7e7f72c80f84",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niams-policy.snapshot.headers"
+    },
+    {
+      "sha256": "8dcd6996210dcb89c9ef7d4f86d7e66db7bcec71818ac84ad7bbf78c5a225c3f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nidcd-policy.snapshot"
+    },
+    {
+      "sha256": "d87467ca286d4e90982e417b3703cae0aca452bc20c131a9e3abfb02bf680c1f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nidcd-policy.snapshot.headers"
+    },
+    {
+      "sha256": "977bc7ff58fd3f8dc5059eaa6d2b535a44f6a296df9cd68d19202916a71c2126",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niddk-policy.snapshot"
+    },
+    {
+      "sha256": "2e2642dcaf6aa96b79aa8d5c604eb079f3e63134944603eb06239274b723ac04",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/niddk-policy.snapshot.headers"
+    },
+    {
+      "sha256": "fc463ed03a8393ca60d56aa269b1c5139eb946cc6e1aea30b38fb909f6c641cd",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-nos-policy.snapshot"
+    },
+    {
+      "sha256": "8fc9ccaf50b8604ab7de1d926e72db31e53778dfde3063a4acab8fb76d87cd50",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-nos-policy.snapshot.headers"
+    },
+    {
+      "sha256": "8ddcf83a1edffd07c58100071b00f0bf1a3c8af1aaf06b22ce26fb0a30f09da0",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-policy.snapshot"
+    },
+    {
+      "sha256": "2e3fb06ea9f0e6781430a2ab33b456f4b649676073bb90a5c863c1378390190a",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/noaa-policy.snapshot.headers"
+    },
+    {
+      "sha256": "580872bf9e5105f3ccd03902bd778212d7cef3fb9b50fa63abeebae94f444ceb",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nps-policy.snapshot"
+    },
+    {
+      "sha256": "b7d984d6a074ccc7f2b79fd41b553366d00643d1d46ee64401d85373529bde2c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/nps-policy.snapshot.headers"
+    },
+    {
+      "sha256": "2c4879c44c361896560848a0c24e2b3d18e0d4769abe94d32f67f2ecd2d49203",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/plant-parts-01.snapshot"
+    },
+    {
+      "sha256": "333bead70c0178c2a9913844331b46685ef09864176ba041b04bfbea8e05fc9d",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/plant-parts-01.snapshot.headers"
+    },
+    {
+      "sha256": "691a34152e140844fed512ccba63b9d729c2f643b28e226d39444efd8cdc666f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/requests.json"
+    },
+    {
+      "sha256": "c9c682fe6ddfd6a61c65646c8615400fd79539b3a45080044e9b750d22786077",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/requests.tsv"
+    },
+    {
+      "sha256": "2e3934730c473167b5a6670c485a6c58ecabb8955643bc1d1756946e58da5feb",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/shadows-01.snapshot"
+    },
+    {
+      "sha256": "777bcde4809ed04c1948e63904035f7624815d0f813b4929f71309b2e3737eef",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/shadows-01.snapshot.headers"
+    },
+    {
+      "sha256": "f68b81b0c2a871787ab87ec714817024076d7d9436fb972585118b0183ffb84c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/shadows-credits.png"
+    },
+    {
+      "sha256": "75a30b91c506f5470ecaf70777637608046e0d3fae80d9ff74a3a5fc73bfebef",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/simple-machines-01.snapshot"
+    },
+    {
+      "sha256": "def9acd687a4b9c2e39edaf9064450e9168fbe4589cc6193327c42917a49f524",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/simple-machines-01.snapshot.headers"
+    },
+    {
+      "sha256": "20157c4a06bb4af0655c169cfd73bdf3412f0bdb0f69c82fcb94b520bdc0d193",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/soundwaves-01.snapshot"
+    },
+    {
+      "sha256": "efc1091dc4083088dc02bc735d216893bba83760c7cfe99f58c3f3750a28085c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/soundwaves-01.snapshot.headers"
+    },
+    {
+      "sha256": "46643fb190198403297184f79c2ad48136ab3ba93f6a00b85ce1d0e057f669ed",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-magnets-catalog.snapshot"
+    },
+    {
+      "sha256": "3302a799c1b4aac2afd7d27dba4e95717b5b1ed860f0b7d2becdd54d132ac898",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-magnets-catalog.snapshot.headers"
+    },
+    {
+      "sha256": "a25c84cf129301c3e4f22dc012c6471f99e2421d8c1dcc7f484f32ba5524167c",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-policy.snapshot"
+    },
+    {
+      "sha256": "0e2f652c5e7b716c60538d6040d0786bb34398bd8499e000a8eb26ad2decc509",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/usgs-policy.snapshot.headers"
+    },
+    {
+      "sha256": "611d7fbd2cddc670e98caf0a46054781a01e5d63799dabfdd5f4614e2d9d0d1f",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/vision-process-01.snapshot"
+    },
+    {
+      "sha256": "27979080b6c951813ff24d99a57af21141289b1e7463bee6e97f6d6d2dfb2b7a",
+      "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence/vision-process-01.snapshot.headers"
+    }
+  ]
+}

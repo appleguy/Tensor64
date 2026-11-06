@@ -108,8 +108,23 @@ class ForgeTests(unittest.TestCase):
         b,_=self.review();rows,_=f.exports([b],'train',lambda x:10,'a'*64,True)
         text=json.dumps(rows[0]['messages'])
         self.assertNotIn('BOUND SOURCE',text);self.assertNotIn('evidence',text)
-        self.assertEqual(rows[0]['messages'][0]['content'],f.SYSTEM_PROMPT)
+        self.assertEqual(rows[0]['messages'][0]['role'],'user')
         self.assertEqual(rows[0]['loss_roles'],['assistant'])
+    def test_system_prompt_only_for_persona_dialogue(self):
+        b,_=self.review();seen=[]
+        rows,_=f.exports([b],'train',lambda text:seen.append(text) or 10,'a'*64,True)
+        self.assertIsNone(self.packet['system_prompt_for_student'])
+        self.assertEqual([m['role'] for m in rows[0]['messages']],['user','assistant'])
+        self.assertEqual(rows[1]['messages'][0],{'role':'system','content':f.SYSTEM_PROMPT})
+        self.assertIsNone(rows[0]['template_sha256'])
+        self.assertEqual(rows[0]['system_prompt_policy'],'none')
+        self.assertEqual(rows[1]['template_sha256'],f.text_sha(f.SYSTEM_PROMPT))
+        self.assertEqual(rows[1]['system_prompt_policy'],'forge_persona_only')
+        self.assertNotIn(f.SYSTEM_PROMPT,seen[1])
+        self.assertIn(f.SYSTEM_PROMPT,seen[3])
+        parents=self.normalize()['candidates']
+        persona,_=f.make_packet(self.sources,['fixture-ultra'],'persona',2,parents=parents)
+        self.assertEqual(persona['system_prompt_for_student'],f.SYSTEM_PROMPT)
     def test_no_fake_cache_claim(self):
         b,_=self.review();rows,r=f.exports([b],'train',lambda x:10,'a'*64,True)
         self.assertTrue(r['output_is_not_logits']);self.assertFalse(r['gpu_launch_authorized'])

@@ -5,7 +5,7 @@
  "label": "HOST / ANALYTIC / UNCLEAN. Derived from the three input files; regenerate with contract_check.py matrix --write. Not a corpus, cache or training-quality result.",
  "inputs_sha256": {
   "spec": "1ffcaceda0e827a939e61105cce4fdbc5233e7a83960724234ef053d3c0110db",
-  "registry": "59935ee17da4388ba0b4cf895fc5571ac3bb971f7e3f8079b1ab2e883fe95501",
+  "registry": "aac0ea2fe1321e1ad86cf8b48f6d130bb942b41ccdc67eead92f1c2da422b6e8",
   "ledger": "e9bcf5a39d8b4e53df6c474f3149e284fdff9ee51e9aa96c8f073ca03d0956c8"
  },
  "unit": "native 16K supervised assistant/EOS position",
@@ -27,11 +27,15 @@
   ],
   "dev_pilot_exploratory_positions": 518,
   "open_overlap_edges": [
-   "OV-001"
+   "OV-001",
+   "OV-W1-WATER"
   ],
   "families_blocked_by_open_edges": [
+   "fam-buoyancy-displacement-hull-design",
+   "fam-landforms-water-ice-erosion",
    "fam-moon-phases",
-   "fam-seasons"
+   "fam-seasons",
+   "fam-shadow-formation-solar-position-reflection"
   ],
   "unclassified_difficulty_positions": 467,
   "estimated_rows_for_full_round_at_planning_positions_per_row": 321199,
@@ -69,8 +73,8 @@
    "supply_basis": "own_families",
    "credited_fact_clusters": 4,
    "train_families_credited": 4,
-   "train_families_candidate": 0,
-   "families_held": 4,
+   "train_families_candidate": 2,
+   "families_held": 21,
    "dev_source_groups_exploratory": 4,
    "dev_source_groups_required": 3,
    "dev_source_groups_credited": 0,
@@ -761,7 +765,7 @@
    "credited_positions": 0,
    "status": "ready",
    "blocked_by": [],
-   "creditable_families": 0
+   "creditable_families": 1
   },
   {
    "concept": "moon_reflection",

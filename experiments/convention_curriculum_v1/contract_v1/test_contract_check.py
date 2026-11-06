@@ -253,6 +253,14 @@ class BatchAuditTests(unittest.TestCase):
     def test_source_hash_mismatch_is_rejected(self):
         self.assertRejects(lambda s: s['rows'][0].update(source_sha256={'ocean-tides': '0' * 64}), 'differs from the registry')
 
+    def test_source_hold_cannot_inherit_a_cleared_family(self):
+        for decision in ('hold', 'drop'):
+            with self.subTest(decision=decision):
+                reg = copy.deepcopy(self.reg)
+                source = next(s for s in reg['sources'] if s['source_id'] == 'ocean-tides')
+                source['c1_rights_decision'] = decision
+                self.assertRejects(None, 'lacks creditable source rights', reg)
+
     def test_persona_hard_rule_in_answer_is_rejected(self):
         def mutate(s):
             s['rows'][0]['student_visible_messages'][1]['content'] = 'As an AI, I cannot say.'

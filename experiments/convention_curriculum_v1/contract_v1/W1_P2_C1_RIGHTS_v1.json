@@ -1,0 +1,613 @@
+{
+  "schema": "tensor64.w1.p2.c1.rights.v1",
+  "issue": "T-64",
+  "label": "UNCLEAN / source-specific model review; not independent human legal certification",
+  "scope": "Only the hash-pinned selected prose and the 155 immutable R1-accepted paraphrases. No media, worksheets, source-document redistribution, new authoring or new training credit.",
+  "decision_rule": "Certify when source-specific official-work evidence or an explicit publisher public-domain designation covers the selected prose. Agency hosting, a review/update date, a media credit or grant funding alone is insufficient. Hold records missing evidence, not a finding of infringement. Drop removes the entire source from this packet.",
+  "evidence_root_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/evidence",
+  "evidence_index": "W1_P2_C1_EVIDENCE_v1.json",
+  "sources": [
+    {
+      "unit_id": "animal-adaptations-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "Unestablished for this prose. NOAA publication identifies no writer; the site disclaimer expressly describes multiple authors.",
+      "publication_chain": "Page records publication May 19, 2015 and update September 29, 2020. These identify the hosted version, not its original writer or prior-publication chain.",
+      "third_party": "Tom Iliffe photograph and all captions/media are excluded. No license for unidentified contributed prose was established.",
+      "partners": "A NOAA host and a photo credit do not identify the writer's employment or contribution agreement.",
+      "reason": "NOAA multi-author prose lacks page-level official-duty or independently usable rights evidence.",
+      "unblock": "Identify the selected passage's writer, official-duty status and original venue, or document an applicable prose license.",
+      "evidence_urls": [
+        "https://oceanexplorer.noaa.gov/ocean-fact/cave-adapt/",
+        "https://oceanexplorer.noaa.gov/disclaimer/"
+      ],
+      "source_id": "noaa-ocean-exploration-cave-adapt-20261104",
+      "title": "How have animals living only in caves adapted?",
+      "original_url": "https://oceanexplorer.noaa.gov/ocean-fact/cave-adapt/",
+      "original_recorded_sha256": "1b26f6faeb6e5c3a7e64138a6aa0870b58c91fea2cc1c8375b7f0cdf0f2844b0",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/animal-adaptations-01/source/v1/NOAA_OCEAN_CAVE_FACT_TEXT.txt",
+        "hash_field": "isolated_primary_text_sha256",
+        "recorded_sha256": "fb8579b8e58025c8e7b105869915f210cd766004cdfd8580b9cb36ddabf2f191",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "animal-adaptations-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "b5d8b68c43802dfa0afab919d1b2e0fe410b280b14eb8d032dac9b32944b7bbf",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "digestion-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NIDDK says it produces this content and scientists/other experts review it; that is not identification of the employee who wrote the selected prose within official duties.",
+      "publication_chain": "The December 2017 review date does not establish first publication or whether earlier text was adapted.",
+      "third_party": "Figures, videos and external material are excluded. The agency policy permits much text but retains sponsored/third-party exceptions.",
+      "partners": "Expert review is disclosed; the authorship and rights of any nonemployee contributors remain unspecified.",
+      "reason": "Page-specific authorship and first-publication chain remain open under the requested C1 standard.",
+      "unblock": "Obtain a page-specific authorship/publication record or permission covering this exact prose.",
+      "evidence_urls": [
+        "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+        "https://www.niddk.nih.gov/copyright"
+      ],
+      "source_id": "niddk-nih-your-digestive-system-how-it-works",
+      "title": "Your Digestive System & How it Works",
+      "original_url": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+      "original_recorded_sha256": "2fdeba79e81a5972c11ef45a814597c263198a523f37913621969d809436ad13",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/digestion-01/source/v1/NIDDK_DIGESTION_FACTS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "113511668894d86ae7da863b3732e553be498d4754cde80d861c654c709a411a",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "digestion-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "fcd3df99047301e451c94a08a3f30b19126d3dd79f1e4d2e334638438f7e1890",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "earthquakes-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "Lisa Wald is identified with USGS. The page does not say that the original magazine contribution was commissioned or written within federal duties.",
+      "publication_chain": "The page expressly identifies The Green Frog News as the original venue. Do not relabel the USGS republication as first publication; original issue/date and rights chain are missing.",
+      "third_party": "Media and credits are excluded. Publication in a nongovernment venue does not itself make the prose copyrighted, but the government-work inference is not yet supported.",
+      "partners": "The original periodical's editorial/adaptation rights are unrecorded.",
+      "reason": "Original-publication and official-duty relationship for the Green Frog News contribution are unresolved.",
+      "unblock": "Document the original article's issue/date and official-duty or permission basis, including any republication edits.",
+      "evidence_urls": [
+        "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+      ],
+      "source_id": "usgs-earthquake-hazards-science-of-earthquakes",
+      "title": "The Science of Earthquakes",
+      "original_url": "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes",
+      "original_recorded_sha256": "3e0aa0d9adea1c9fa3144f028c1a9c32df0a8afe7138bec7bc3938cd0c0b659a",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/earthquakes-01/source/v1/USGS_EARTHQUAKES_FACTS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "089ac92b0780c059613f05fbfdabe65c5ba35e2c0ff267050c43512a33282d2a",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "earthquakes-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "6c34d0e57f840465b3e3ccc8f2162070894f2f3fa4459393f391af381605f4a0",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "electric-circuits-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "DOE/OE-0017 is an official July 2015 primer, but its acknowledgments name Matthew Gilstrap, Shravan Amin and Kevin DeCorla-Souza without establishing federal-employee authorship for the selected passages.",
+      "publication_chain": "The primer's July 2015 issue is established; selected prose's prior/adapted origin is not established by its cover.",
+      "third_party": "Appendix B Figure 32 credits BBC and is excluded, as are every figure, table and caption. That exclusion does not settle the remaining prose's origin.",
+      "partners": "Named contributors' employment and any contractor rights agreements remain unresolved.",
+      "reason": "Government publication is established; selected prose's employee/contractor authorship is not.",
+      "unblock": "Resolve named contributors and the selected prose's provenance/rights; retain the BBC and media exclusions.",
+      "evidence_urls": [
+        "https://www.energy.gov/sites/default/files/2015/12/f28/united-states-electricity-industry-primer.pdf"
+      ],
+      "source_id": "doe-oe0017-primer-circuit-basics",
+      "title": "United States Electricity Industry Primer, DOE/OE-0017",
+      "original_url": "https://www.energy.gov/sites/default/files/2015/12/f28/united-states-electricity-industry-primer.pdf",
+      "original_recorded_sha256": "e1a1e45cf095ae26dd311229c8d803cc7e7139de66e1b7967526869732df59bc",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/electric-circuits-01/source/v1/DOE_CIRCUIT_BASICS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "6ef10f869ca49838dd184f6b14fdadedce56f81c11152d6f8b7956e42e6e5749",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "electric-circuits-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "707afe67ef7643f516a50313cf5ccd9ee9eb231239802a4e3d72baf1476df74d",
+      "accepted_rows": 7
+    },
+    {
+      "unit_id": "floating-sinking-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NOAA National Ocean Service presents the Boat Building activity without a passage-specific writer or employment statement.",
+      "publication_chain": "Discover Your World hosting does not establish the lesson's first publication or adaptation chain.",
+      "third_party": "Boat illustrations, activity sheets and all media are excluded; no specific prose license was located.",
+      "partners": "Education-partner/contractor authorship was neither established nor ruled out.",
+      "reason": "Prose authorship/publication evidence is incomplete; broader earth-water overlap remains held.",
+      "unblock": "Supply passage-specific duty/license and publication evidence and resolve the earth-water boundary without groundwater or weather/cloud content.",
+      "evidence_urls": [
+        "https://oceanservice.noaa.gov/education/dyw-boat-building.html",
+        "https://oceanservice.noaa.gov/about/faq.html"
+      ],
+      "source_id": "noaa-nos-discover-boat-building-buoyancy",
+      "title": "Discover Your World with NOAA: Boat Building Challenge",
+      "original_url": "https://oceanservice.noaa.gov/education/dyw-boat-building.html",
+      "original_recorded_sha256": "f439b36c5c43907dcee077a2a36f9e87fd28204bf0963a82428aac0aa56d278d",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/floating-sinking-01/source/v1/NOAA_BOAT_BUOYANCY_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "f439b36c5c43907dcee077a2a36f9e87fd28204bf0963a82428aac0aa56d278d",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "floating-sinking-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "9b2b2cd6d74a123ec66ceae8f264758b554e22abd47bc4418c28680b58a86445",
+      "accepted_rows": 7
+    },
+    {
+      "unit_id": "fossils-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "An NPS Fossils program page is not a prose byline. Patrick Wilson is a photo credit, not proof of text authorship.",
+      "publication_chain": "The page's update date is not its first-publication record; earlier educational/adapted provenance remains unspecified.",
+      "third_party": "All fossil photographs, diagrams, captions and linked materials are excluded.",
+      "partners": "The exact selected prose's employee, partner or contractor contribution chain is unrecorded.",
+      "reason": "NPS page-level official-duty and original-publication evidence is missing.",
+      "unblock": "Identify the prose writer and initial publication or a source-specific reusable license.",
+      "evidence_urls": [
+        "https://www.nps.gov/subjects/fossils/how-fossils-form.htm",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "source_id": "nps-subjects-fossils-how-fossils-form",
+      "title": "How Fossils Form",
+      "original_url": "https://www.nps.gov/subjects/fossils/how-fossils-form.htm",
+      "original_recorded_sha256": "7e71c319d5cb471fefd307351610163498e4aff1064206ff303411b55d03af10",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/fossils-01/source/v1/NPS_FOSSIL_PRESERVATION_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "a8f894396bb52f9e237ff1bba5036e51499a883eb9e79d809cdd46c78e56f5f4",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "fossils-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "4234c6806394458a040415b80ad93a84d0aea42792cb56ac54a1f38ca6fde2fe",
+      "accepted_rows": 7
+    },
+    {
+      "unit_id": "hearing-process-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "The NIH/NIDCD credit adjacent to the ear illustration identifies media, not the writer of the six-step explanation.",
+      "publication_chain": "May 2015 identifies the fact-sheet version; the March 2022 update does not establish first publication or an adaptation chain.",
+      "third_party": "Illustration, video and media are excluded. The broad NIDCD default public-domain policy allows exceptions and does not resolve this assignment's page-specific provenance questions.",
+      "partners": "No page-specific employee/contractor writing record was established.",
+      "reason": "Exact prose authorship and first-publication evidence are insufficient for the requested C1 ruling.",
+      "unblock": "Obtain the fact sheet's original writing/publication record or an explicit designation covering this text.",
+      "evidence_urls": [
+        "https://www.nidcd.nih.gov/health/how-do-we-hear",
+        "https://www.nidcd.nih.gov/policies"
+      ],
+      "source_id": "nidcd-how-do-we-hear-2015-factsheet",
+      "title": "How Do We Hear?",
+      "original_url": "https://www.nidcd.nih.gov/health/how-do-we-hear",
+      "original_recorded_sha256": "1ef9ac4399201ed08a932ae8cbe8c06b6a810080f20ad21975c34c70e288478b",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/hearing-process-01/source/v1/NIDCD_HEARING_STEPS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "e5d93f18cc26d64d30ce4f42fb51749f5571e0067bd47a4188f8d0c3e54b145b",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "hearing-process-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "bcfd56bf3318e62c0eeb16e40901be28c63b5eee32bcb3e6dc4c41bbb1e5c02a",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "heart-circulation-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NHLBI attribution identifies the publishing institute, not an employee prose author acting within duties.",
+      "publication_chain": "March 24, 2022 is an update date, not evidence of first publication.",
+      "third_party": "Heart images, video, captions and linked resources are excluded; unidentified adapted prose cannot be ruled out from the page alone.",
+      "partners": "Any external writing contribution and its agreement are unrecorded.",
+      "reason": "Institute hosting does not resolve the page-level duty and first-publication questions.",
+      "unblock": "Document the original prose writer/publication or independently usable permission.",
+      "evidence_urls": [
+        "https://www.nhlbi.nih.gov/health/heart"
+      ],
+      "source_id": "nhlbi-nih-how-the-heart-works-overview",
+      "title": "How the Heart Works - The Heart",
+      "original_url": "https://www.nhlbi.nih.gov/health/heart",
+      "original_recorded_sha256": "15277a6b0ce51f0e2ff839d7a4ef95c934f3da90c5e12bc3b45704c64fda00a7",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/heart-circulation-01/source/v1/NHLBI_HEART_OVERVIEW_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "50fcf0db5b9c8da658ffeadf8eae7e3d934a076ea9d3e482c7ba15d7bbbba4f1",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "heart-circulation-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "1536d5d5eb58d798547d82a20db137528af0e8cc7085d17d64317fc806a95644",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "heat-matter-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NASA eClips is led by the National Institute of Aerospace under a NASA cooperative agreement; funded partner writing is not automatically federal employee work.",
+      "publication_chain": "The glossary's exact writer, initial version and subsequent adaptation chain are unspecified.",
+      "third_party": "Only selected glossary facts were proposed. All partner videos, graphics and media remain excluded.",
+      "partners": "NASA documents NIA leadership and cooperative agreement NNX16AB91A. This does not itself establish the precise glossary writer or a reusable license.",
+      "reason": "Documented partner production prevents a NASA-hosting public-domain presumption.",
+      "unblock": "Identify glossary writing ownership and obtain applicable permission/license or an official-duty provenance record. Weather/cloud material remains held.",
+      "evidence_urls": [
+        "https://science.nasa.gov/eclips/resources/glossary/",
+        "https://science.nasa.gov/science-research/eclips-interns-article/",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      ],
+      "source_id": "nasa-eclips-phase-changes-20261104",
+      "title": "NASA eClips Glossary",
+      "original_url": "https://science.nasa.gov/eclips/resources/glossary/",
+      "original_recorded_sha256": "3181980af784009f3bc267d9c8fcf8ae0d2d0f25d920f461d3c394e0e69a4491",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/heat-matter-01/source/v1/NASA_ECLIPS_PHASE_CHANGE_ENTRIES.txt",
+        "hash_field": "isolated_primary_text_sha256",
+        "recorded_sha256": "d407a6ec61b338200aa7e8bd0020cf25743a3d5534f230a4fd3ced2156672471",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "heat-matter-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "d587ce47d5eca61c13c8114cc0d05e791667eb31b47d42ba596f789cdc6070c2",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "human-skeleton-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NIAMS has a broad public-domain text policy, but the lesson has no passage-specific official-duty byline.",
+      "publication_chain": "The lesson's first publication and any adaptation of earlier teaching material are unrecorded.",
+      "third_party": "Photos and external Lawrence Hall of Science activities, quiz and linked resources are excluded. The policy alone does not supply the requested publication history.",
+      "partners": "External educational links are identified; their authorship must not be inferred to cover or clear the selected prose.",
+      "reason": "Hold under this packet's page-level authorship/publication standard, despite the broad permission policy.",
+      "unblock": "Supply a page-specific official-duty/original-publication record or explicit source-level permission covering any adaptation.",
+      "evidence_urls": [
+        "https://www.niams.nih.gov/health-topics/educational-resources/health-lesson-learning-about-bones",
+        "https://www.niams.nih.gov/disclaimer"
+      ],
+      "source_id": "niams-health-lesson-learning-about-bones",
+      "title": "Health Lesson: Learning About Bones",
+      "original_url": "https://www.niams.nih.gov/health-topics/educational-resources/health-lesson-learning-about-bones",
+      "original_recorded_sha256": "2f6af4d99cf2d759ac9bdda9be37577f78432ec4ab5208de093dc719bd37063b",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/human-skeleton-01/source/v1/NIAMS_BONES_FACTS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "5a8b5bc4594d7df048166ba5e9a0b14e509b571073258b1a9c3b9b1393a0b876",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "human-skeleton-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "6d87a2b2e54effa8f3b6ae9d7970dd21dbb9794003c76158ad4b1792c364d8bd",
+      "accepted_rows": 7
+    },
+    {
+      "unit_id": "landforms-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "The NPS Arches Moving Rocks lesson has no prose-writer duty statement; curricular standards are not authorship credits.",
+      "publication_chain": "No first-publication or earlier teaching-material adaptation record was established.",
+      "third_party": "All lesson media, images and activity worksheets are excluded.",
+      "partners": "Partner/contractor writing is unresolved.",
+      "reason": "NPS authorship/publication evidence is incomplete; water/ice erosion also retains the broader earth-water hold.",
+      "unblock": "Resolve source rights and the earth-water boundary; preserve volcano, groundwater and weather/cloud exclusions.",
+      "evidence_urls": [
+        "https://www.nps.gov/teachers/classrooms/moving-rocks.htm",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "source_id": "nps-arches-moving-rocks-20261104",
+      "title": "Moving Rocks",
+      "original_url": "https://www.nps.gov/teachers/classrooms/moving-rocks.htm",
+      "original_recorded_sha256": "3b0825798aa3509e8bf173dd8d3206681a81d9c10e476f8a9577448cd23f3a10",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/landforms-01/source/v1/NPS_MOVING_ROCKS_LANDFORMS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "c56cf772850d6bfcf40c37158cf425acf76f0508a430760c10a855d90a67dc2d",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "landforms-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "09b07f9f6f21e768cd35530a37b04bfe0fb31fd2bb9c32843713c901cdf7c863",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "leafcolor-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NPS Yosemite hosting and Christine Loberg photo credits do not establish the prose writer's official-duty status.",
+      "publication_chain": "The page's update is not evidence of first publication or of the origin of any adapted text.",
+      "third_party": "All photos, captions and external media are excluded; weather-dependent source sections are outside clearance.",
+      "partners": "No exact prose writer/partner chain was established.",
+      "reason": "Page-level authorship and first-publication evidence remain open; weather/cloud hold is preserved.",
+      "unblock": "Establish the selected leaf-pigment prose's writer and publication chain; do not import weather claims.",
+      "evidence_urls": [
+        "https://www.nps.gov/yose/learn/nature/fall-color.htm",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "source_id": "nps-yosemite-fall-color-20261104",
+      "title": "Fall Color",
+      "original_url": "https://www.nps.gov/yose/learn/nature/fall-color.htm",
+      "original_recorded_sha256": "6e8575524188f318046ffbcc3e43a6020cd17980e329daaf7bdd9221f97b83e1",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/leafcolor-01/source/v1/NPS_YOSEMITE_FALL_COLOR.html",
+        "hash_field": "snapshot_sha256",
+        "recorded_sha256": "6e8575524188f318046ffbcc3e43a6020cd17980e329daaf7bdd9221f97b83e1",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "leafcolor-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "005b708388fd8ef8462c4906d2959747cfdda293166bdf48eaa796a8431465a3",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "magnets-01",
+      "decision": "certify",
+      "rights_class": "RC1_us_federal_work",
+      "official_duty": "C1 infers official-duty authorship from the named USGS authors, the agency's numbered Open-File Report, the staff publication record, contemporary identification of Gordon as USGS staff, and the report's USGS production/review/funding acknowledgments. This is stronger than hosting alone, not an individual employment affidavit.",
+      "publication_chain": "OFR 95-479 is an original USGS teacher guide issued in 1995, cataloged as USGS Numbered Series, DOI 10.3133/ofr95479. No reprint/adaptation notice attaches to the selected magnet prose in the report; no evidence of an earlier nonfederal version was found.",
+      "third_party": "Checked title, acknowledgments, selected sections and references. Clearance is limited to original factual paraphrases grounded in the magnet definition, Box 3.1 and iron-filings exercise. No media, figures, maps, reference-book excerpts or geophysical/astronomy content is cleared.",
+      "partners": "Acknowledged technical reviewers, production support and cover imagery are USGS. No external partner or contractor is credited for the selected prose.",
+      "reason": "Source-specific original federal-work evidence supports text-only RC1 clearance.",
+      "conditions": [
+        "Eight immutable accepted rows only",
+        "No quoted source passages beyond short binding anchors in evidence",
+        "No figures or media in student context",
+        "No astronomy, volcano, groundwater or geophysical-map material"
+      ],
+      "evidence_urls": [
+        "https://pubs.usgs.gov/of/1995/0479/report.pdf",
+        "https://pubs.usgs.gov/publication/ofr95479",
+        "https://www.usgs.gov/staff-profiles/victoria-langenheim?items_per_page=6&page=24",
+        "https://www.usgs.gov/news/volcano-watch-jason-kilauea",
+        "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+      ],
+      "pdf_review_locations": [
+        "PDF page 1: title and authors",
+        "PDF page 4 / printed page 1: USGS production and acknowledgments",
+        "printed page 16: magnet definition and Box 3.1",
+        "printed page 24: iron-filings experiment"
+      ],
+      "source_id": "usgs-ofr95479-magnetism-1995",
+      "title": "A Teacher's Guide to the San Francisco Bay Area Geophysics Maps (U.S. Geological Survey GP-1006 and GP-1007)",
+      "original_url": "https://pubs.usgs.gov/of/1995/0479/report.pdf",
+      "original_recorded_sha256": "d0fc153e439f9de5b1e341b28716f4349501fea4092695195a81cc101aa9ebd2",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/magnets-01/source/v1/USGS_MAGNETS_FACTS_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "9b54956c43ad868f1b25221a18240b92f3677acc1d106e505a3aeb678c7b6760",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "magnets-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "adbcb88381fe74ccac0d56b0c1f61d3b96b3804581aad08774506a5ac0b8b3cb",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "map-scales-01",
+      "decision": "certify",
+      "rights_class": "RC1_us_federal_work",
+      "official_duty": "USGS Educational Resources is the identified publisher. An individual employee writing record is not established; clearance relies on the source-specific publisher public-domain designation, not a claim that every government-hosted lesson is federal work.",
+      "publication_chain": "The exact attachment's USGS landing page records March 1, 2019 and explicitly designates it public domain. Absolute first publication and individual writer remain unknown; this independent source-specific rights basis resolves reuse without inventing them.",
+      "third_party": "The downloaded DOCX matches the packet's original hash. Clearance covers accepted original paraphrases of scale, orientation, legend, title and representation facts. No figures, external maps, classroom worksheets, glossary quotations or dictionary-style definition are licensed for student reproduction by this ruling.",
+      "partners": "No selected-prose partner license is identified. The explicit designation for this attachment supplies the independent rights basis; no inference from linked agencies or embedded media is needed.",
+      "reason": "The publisher explicitly marks this exact educational attachment public domain; selected factual paraphrases are cleared.",
+      "conditions": [
+        "Eight immutable accepted rows only",
+        "Text-only original paraphrase; no source-quote student blocks",
+        "Exclude all figures, media, remote-sensing/earthquake lessons and external resources"
+      ],
+      "evidence_urls": [
+        "https://www.usgs.gov/media/files/understanding-maps-complete-lesson",
+        "https://d9-wret.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/atoms/files/Understanding%20Maps_completeLessonsl_v1.docx"
+      ],
+      "browser_evidence": "USGS landing page: Educational Resources byline and release date; Sources/Usage designates the linked complete lesson Public Domain. Direct curl returned 403; browser text retrieval succeeded. Error bodies are not evidence of the designation.",
+      "source_id": "usgs-understanding-maps-complete-lesson-20190301",
+      "title": "Understanding Maps Complete Lesson",
+      "original_url": "https://www.usgs.gov/media/files/understanding-maps-complete-lesson",
+      "original_recorded_sha256": "09d5e39370ec47bda1aeceb1b40a94cd66421cc5c184b15b15109c8cc4d34b03",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/map-scales-01/source/v1/USGS_UNDERSTANDING_MAPS_CORE_TEXT.txt",
+        "hash_field": "primary_text_sha256",
+        "recorded_sha256": "f18d283818f4ea6d53d186684ed86e42dba18a443b47eea576464361aa61e48a",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "map-scales-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "952903004d5a20d7196ee94ea13d494c35834ee4663c6476978dc0a57ae87844",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "mosquito-life-cycle-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "CDC's NCEZID content-source attribution identifies an office, not this page's employee writer.",
+      "publication_chain": "May 14, 2024 identifies the hosted page version; the original publication/adaptation chain is not established.",
+      "third_party": "All life-cycle art and photos are excluded. CDC policy distinguishes most public-domain content from contractor/grantee material and has reuse conditions; a generic CDC-host presumption is insufficient.",
+      "partners": "Any contractor/grantee writing and the applicable agreement are unknown.",
+      "reason": "Page-specific prose authorship/publication and reuse-conditions handling remain unresolved.",
+      "unblock": "Establish exact prose ownership/publication and record applicable attribution, modification and source-availability conditions.",
+      "evidence_urls": [
+        "https://www.cdc.gov/mosquitoes/about/life-cycle-of-anopheles-mosquitoes.html",
+        "https://www.cdc.gov/other/agencymaterials.html"
+      ],
+      "source_id": "cdc-ncezid-anopheles-lifecycle-2024",
+      "title": "Life Cycle of Anopheles Mosquitoes",
+      "original_url": "https://www.cdc.gov/mosquitoes/about/life-cycle-of-anopheles-mosquitoes.html",
+      "original_recorded_sha256": "159f6a2fa90a3f9f94e4ede52b9242876cebc76cd91d20f488c4d4dee3b3387e",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/mosquito-life-cycle-01/source/v1/CDC_ANOPHELES_LIFECYCLE_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "7cea1c929afa0d7c3316b7f4e1b9ad27c32b69a82079223675ee31e5941a2356",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "mosquito-life-cycle-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "20f058fe337bd954d09e9fa68f211a8dcb1ace06ce7e3135ca848f761aed65c3",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "plant-parts-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "Medford District document metadata does not identify the selected worksheet writer or federal employment.",
+      "publication_chain": "PDF creation metadata in 2010 is not a first-publication or adaptation record.",
+      "third_party": "The plant diagram and worksheet imagery are excluded. Educational text may also have a partner origin.",
+      "partners": "BLM documents a Table Rocks education partnership with The Nature Conservancy beginning in 1986. This establishes partner involvement in the program, not who wrote this specific PDF.",
+      "reason": "Program partnership plus unidentified exact writer precludes a BLM-hosted public-domain presumption.",
+      "unblock": "Identify the plant-parts writer and original publication; document federal-duty status or the partner's usable license.",
+      "evidence_urls": [
+        "https://www.blm.gov/sites/blm.gov/files/tablerocks_basic_plantparts.pdf",
+        "https://www.blm.gov/blog/2016-10-18/30-years-environmental-education-table-rocks"
+      ],
+      "source_id": "blm-medford-basic-plant-flower-parts-20100302",
+      "title": "Basic Plant and Flower Parts",
+      "original_url": "https://www.blm.gov/sites/blm.gov/files/tablerocks_basic_plantparts.pdf",
+      "original_recorded_sha256": "2c4879c44c361896560848a0c24e2b3d18e0d4769abe94d32f67f2ecd2d49203",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/plant-parts-01/source/v1/BLM_BASIC_PLANT_AND_FLOWER_PARTS_TEXT.txt",
+        "hash_field": "primary_text_sha256",
+        "recorded_sha256": "8b5f5cf8f33459e372b5a0a469672c915fb4f3492ad5514642da8bdfef8c4039",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "plant-parts-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "6ebaa76b30ebdfc9ea57602afa9683ea612f2b77c42b67b09f3f74cddb9cb57c",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "shadows-01",
+      "decision": "drop",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "The guide credits production to AMNH's Education Department and names Patricia McGlashan as writer. This is not established federal-employee authorship.",
+      "publication_chain": "Credits identify earlier activity sources and adaptation by AMNH under NASA grant NAG5-13028. The NASA host is a republication/distribution venue, not evidence that NASA first authored it.",
+      "third_party": "AMNH adaptation and named nonfederal creative contributors are explicit. No license covering the selected adapted prose was established; all media is also excluded.",
+      "partners": "AMNH produced/adapted the guide with NASA grant support. Funding does not convert partner writing into a federal work.",
+      "reason": "Drop all eight rows from this packet: explicit AMNH authorship/adaptation without a usable rights basis, plus solar-position material inside the astronomy exclusion.",
+      "reentry": "Requires a separate licensed-source proposal and split review; these dropped rows do not silently return after a generic NASA-policy citation.",
+      "evidence_urls": [
+        "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/s/Sun_as_a_Star-_Afterschool_Learning_Activities.pdf",
+        "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+      ],
+      "pdf_review_locations": [
+        "PDF page 2: credits, original activity sources, named writer, AMNH adaptation and NASA grant",
+        "PDF page 3: AMNH program origin"
+      ],
+      "source_id": "nasa-sun-as-a-star-activities4-6-20261104",
+      "title": "Sun As A Star: Science Learning Activities for Afterschool, Activities 4, 5 and 6",
+      "original_url": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/s/Sun_as_a_Star-_Afterschool_Learning_Activities.pdf",
+      "original_recorded_sha256": "2e3934730c473167b5a6670c485a6c58ecabb8955643bc1d1756946e58da5feb",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/shadows-01/source/v1/NASA_SUN_AS_A_STAR_ACTIVITIES_4_TO_6.txt",
+        "hash_field": "snapshot_sha256",
+        "recorded_sha256": "806a2b40ffee855d2ae5184901498d59254cda9776ac19b229c195d08c37e820",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "shadows-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "4b3fb323c92825c67520d82eb43c9a89907192cdd156304e4d7d475929f17856",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "simple-machines-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "An NPS Fort Pulaski cover and teacher-guide title do not identify its prose writer's official-duty status.",
+      "publication_chain": "No first-publication date or earlier/adapted lesson chain was established from the guide.",
+      "third_party": "All diagrams, worksheet art and media are excluded; absence of a selected-prose copyright notice is not authorship proof.",
+      "partners": "Employee, partner and contractor writing roles are unrecorded.",
+      "reason": "Missing passage-specific NPS authorship and original-publication evidence.",
+      "unblock": "Document this guide's original writer/publication or source-specific reusable license.",
+      "evidence_urls": [
+        "https://www.nps.gov/common/uploads/teachers/lessonplans/FOPU%20Simple%20Machines%20Teacher-led%20Field%20Trip%20Lesson.pdf",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "source_id": "nps-fopu-simple-machines-teacher-guide",
+      "title": "Simple Machines for a Complex Job: Teacher Guide",
+      "original_url": "https://www.nps.gov/common/uploads/teachers/lessonplans/FOPU%20Simple%20Machines%20Teacher-led%20Field%20Trip%20Lesson.pdf",
+      "original_recorded_sha256": "75a30b91c506f5470ecaf70777637608046e0d3fae80d9ff74a3a5fc73bfebef",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/simple-machines-01/source/v1/NPS_SIMPLE_MACHINES_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "05ccc71aef855aa3fd1f6267df37dec13f8c631ae96ab470695f3b9048afe2d8",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "simple-machines-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "36d7fb3eec4d190229b394bd58ae1dafb7c23b1125b9e700d2b49c5b87ec0890",
+      "accepted_rows": 7
+    },
+    {
+      "unit_id": "soundwaves-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "The NPS Glacier Bay lesson is agency-hosted without a page-specific prose duty byline.",
+      "publication_chain": "No original release or external adaptation record was established for the selected passage.",
+      "third_party": "DOSITS links, recordings, videos, photos and media are excluded; their rights do not transfer through the lesson page.",
+      "partners": "The page's external resources do not identify who wrote the selected prose or their contract status.",
+      "reason": "Page-level NPS official-duty and first-publication evidence remains incomplete.",
+      "unblock": "Supply selected-prose authorship/publication or specific permission, retaining the DOSITS/media exclusions.",
+      "evidence_urls": [
+        "https://www.nps.gov/teachers/classrooms/the-world-of-underwater-sound.htm",
+        "https://www.nps.gov/aboutus/disclaimer.htm"
+      ],
+      "source_id": "nps-glba-underwater-sound-20261104",
+      "title": "The World of Underwater Sound",
+      "original_url": "https://www.nps.gov/teachers/classrooms/the-world-of-underwater-sound.htm",
+      "original_recorded_sha256": "20157c4a06bb4af0655c169cfd73bdf3412f0bdb0f69c82fcb94b520bdc0d193",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/soundwaves-01/source/v1/NPS_UNDERWATER_SOUND.html",
+        "hash_field": "snapshot_sha256",
+        "recorded_sha256": "20157c4a06bb4af0655c169cfd73bdf3412f0bdb0f69c82fcb94b520bdc0d193",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "soundwaves-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "20719248dcbb376089360669fab535a7e897bff285985fbf46da51f78cdd48e4",
+      "accepted_rows": 8
+    },
+    {
+      "unit_id": "vision-process-01",
+      "decision": "hold",
+      "rights_class": "RC9_unreviewed",
+      "official_duty": "NEI says most site text is employee-written, with exceptions; that does not identify the writer of this exact visual-pathway prose.",
+      "publication_chain": "April 20, 2022 is an update date, not this explanation's first-publication record.",
+      "third_party": "Eye illustrations, video and media are excluded. The policy recognizes protected/licensed exceptions.",
+      "partners": "No passage-specific employee/contractor record or adaptation agreement was established.",
+      "reason": "The broad MOST-text policy leaves the page-specific provenance questions unresolved.",
+      "unblock": "Identify original prose authorship/publication or an explicit designation/permission covering this text.",
+      "evidence_urls": [
+        "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work",
+        "https://www.nei.nih.gov/web-policies/copyright-policy"
+      ],
+      "source_id": "nei-nih-how-the-eyes-work",
+      "title": "How the Eyes Work",
+      "original_url": "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work",
+      "original_recorded_sha256": "2a500d459157108349e00ea349dd32f7bbb71f10b96b3a0f62fdc8c7973c176f",
+      "selected_text": {
+        "path": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/vision-process-01/source/v1/NEI_EYES_WORK_TEXT.txt",
+        "hash_field": "isolated_text_sha256",
+        "recorded_sha256": "99011a92e5936c518d98333935f24ad679dbce37a0f731a48df4e8517014f7a2",
+        "exists": true,
+        "sha_verified": true
+      },
+      "proposal_path": "vision-process-01/source/v1/SOURCE_PROPOSAL.json",
+      "proposal_sha256": "2d8e46141e4e0bd468fe740cd1246dc92001a03670bbbe7c1978d9e9862fb65b",
+      "accepted_rows": 8
+    }
+  ]
+}

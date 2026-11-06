@@ -162,7 +162,8 @@
    "source_ids": [
     "usgs-quake-20261030",
     "earthquake-education",
-    "earthquake-dialogue"
+    "earthquake-dialogue",
+    "usgs-earthquake-hazards-science-of-earthquakes"
    ],
    "overlap_unit": "macro_family"
   },
@@ -305,6 +306,339 @@
     "groundwater-dialogue"
    ],
    "overlap_unit": "macro_family"
+  },
+  {
+   "family_id": "fam-marine-cave-animal-adaptations",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [
+    "animal_adapt"
+   ],
+   "proposed_concept_id": "animal_adaptation_survival",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "noaa-ocean-exploration-cave-adapt-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "NOAA multi-author prose lacks page-level official-duty or independently usable rights evidence. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-human-digestion-organs-peristalsis-nutrient-absorption",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "human_digestion_nutrient_absorption",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "niddk-nih-your-digestive-system-how-it-works"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Page-specific authorship and first-publication chain remain open under the requested C1 standard. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-electric-circuits-voltage-current-conduction-power",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [],
+   "proposed_concept_id": "electric_circuits_voltage_power",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "doe-oe0017-primer-circuit-basics"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Government publication is established; selected prose's employee/contractor authorship is not. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-buoyancy-displacement-hull-design",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [
+    "floating"
+   ],
+   "proposed_concept_id": "buoyancy_floating_sinking",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "noaa-nos-discover-boat-building-buoyancy"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Prose authorship/publication evidence is incomplete; broader earth-water overlap remains held. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-fossil-evidence-body-trace-preservation",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_geoscience",
+   "concept_ids": [],
+   "proposed_concept_id": "fossil_evidence_preservation",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nps-subjects-fossils-how-fossils-form"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "NPS page-level official-duty and original-publication evidence is missing. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-nidcd-ear-hearing-vibration-cochlea-nerve",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "human_hearing_ear_vibration_to_brain",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nidcd-how-do-we-hear-2015-factsheet"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Exact prose authorship and first-publication evidence are insufficient for the requested C1 ruling. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-human-heart-circulation-flow-oxygen",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "heart_circulatory_system",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nhlbi-nih-how-the-heart-works-overview"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Institute hosting does not resolve the page-level duty and first-publication questions. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-material-states-thermal-changes",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [],
+   "proposed_concept_id": "thermal_phase_changes",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nasa-eclips-phase-changes-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Documented partner production prevents a NASA-hosting public-domain presumption. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-human-skeleton-bone-functions-structure-remodeling",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "skeleton_bones_living_structure",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "niams-health-lesson-learning-about-bones"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Hold under this packet's page-level authorship/publication standard, despite the broad permission policy. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-landforms-water-ice-erosion",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "earth_geoscience",
+   "concept_ids": [],
+   "proposed_concept_id": "landforms_erosion_weathering",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nps-arches-moving-rocks-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "NPS authorship/publication evidence is incomplete; water/ice erosion also retains the broader earth-water hold. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-deciduous-leaf-pigments",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [
+    "plant_light"
+   ],
+   "proposed_concept_id": "plant_light",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nps-yosemite-fall-color-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Page-level authorship and first-publication evidence remain open; weather/cloud hold is preserved. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-magnetic-forces-poles-iron-filings",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [],
+   "proposed_concept_id": "magnets_force_poles",
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "candidate",
+   "source_ids": [
+    "usgs-ofr95479-magnetism-1995"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "certify",
+   "notes": "Source-specific original federal-work evidence supports text-only RC1 clearance. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-cartography-map-scale-symbol-direction",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "geography_maps",
+   "concept_ids": [
+    "maps_scale"
+   ],
+   "proposed_concept_id": "map_reading_basics",
+   "rights_class": "RC1_us_federal_work",
+   "role": "train",
+   "credit_state": "candidate",
+   "source_ids": [
+    "usgs-understanding-maps-complete-lesson-20190301"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "certify",
+   "notes": "The publisher explicitly marks this exact educational attachment public domain; selected factual paraphrases are cleared. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-anopheles-mosquito-egg-larva-pupa-adult",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "anopheles_mosquito_life_cycle",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "cdc-ncezid-anopheles-lifecycle-2024"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Page-specific prose authorship/publication and reuse-conditions handling remain unresolved. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-flowering-plant-parts-functions",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "plant_anatomy_functions",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "blm-medford-basic-plant-flower-parts-20100302"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Program partnership plus unidentified exact writer precludes a BLM-hosted public-domain presumption. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-shadow-formation-solar-position-reflection",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "space_astronomy",
+   "concept_ids": [],
+   "proposed_concept_id": "shadows_reflection",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_overlap",
+   "source_ids": [
+    "nasa-sun-as-a-star-activities4-6-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "drop",
+   "notes": "Drop all eight rows from this packet: explicit AMNH authorship/adaptation without a usable rights basis, plus solar-position material inside the astronomy exclusion. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-simple-machines-mechanical-advantage",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [],
+   "proposed_concept_id": "simple_machines_mechanical_advantage",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nps-fopu-simple-machines-teacher-guide"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Missing passage-specific NPS authorship and original-publication evidence. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-sound-waves-underwater",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "physics_everyday",
+   "concept_ids": [
+    "sound_travel"
+   ],
+   "proposed_concept_id": "sound_vibration",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nps-glba-underwater-sound-20261104"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "Page-level NPS official-duty and first-publication evidence remains incomplete. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
+  },
+  {
+   "family_id": "fam-nei-visual-pathway-cornea-retina-brain",
+   "kind": "reference",
+   "topic": "science_nature_world",
+   "macro_family": "life_science",
+   "concept_ids": [],
+   "proposed_concept_id": "eye_vision_pathway",
+   "rights_class": "RC9_unreviewed",
+   "role": "train",
+   "credit_state": "held_out_of_panel",
+   "source_ids": [
+    "nei-nih-how-the-eyes-work"
+   ],
+   "overlap_unit": "macro_family",
+   "c1_rights_decision": "hold",
+   "notes": "The broad MOST-text policy leaves the page-specific provenance questions unresolved. Eligibility is source-specific; no export or training credit in T-64. Proposed concept ids do not add frozen concepts or DAG edges."
   }
  ],
  "sources": [
@@ -689,6 +1023,426 @@
    "source_evidence_sha256": "c6e0ac6205ffe077af5fec9e776e1ce9ac42218552b577f0c9771ace0fdede6f",
    "locator": "https://pubs.usgs.gov/gip/gw/how_b.html",
    "fixture_only": false
+  },
+  {
+   "source_id": "noaa-ocean-exploration-cave-adapt-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "animal-adaptations-01",
+   "family_id": "fam-marine-cave-animal-adaptations",
+   "source_group": "fam-marine-cave-animal-adaptations",
+   "fact_cluster": "marine_cave_morphological_sensory_behavioral_physiological_survival",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "fb8579b8e58025c8e7b105869915f210cd766004cdfd8580b9cb36ddabf2f191",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/animal-adaptations-01/source/v1/NOAA_OCEAN_CAVE_FACT_TEXT.txt",
+   "original_document_sha256": "1b26f6faeb6e5c3a7e64138a6aa0870b58c91fea2cc1c8375b7f0cdf0f2844b0",
+   "locator": "https://oceanexplorer.noaa.gov/ocean-fact/cave-adapt/",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "niddk-nih-your-digestive-system-how-it-works",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "digestion-01",
+   "family_id": "fam-human-digestion-organs-peristalsis-nutrient-absorption",
+   "source_group": "fam-human-digestion-organs-peristalsis-nutrient-absorption",
+   "fact_cluster": "digestive_GI_organs_nutrients_energy_growth_peristalsis_intestinal_absorption_water_stool",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "113511668894d86ae7da863b3732e553be498d4754cde80d861c654c709a411a",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/digestion-01/source/v1/NIDDK_DIGESTION_FACTS_TEXT.txt",
+   "original_document_sha256": "2fdeba79e81a5972c11ef45a814597c263198a523f37913621969d809436ad13",
+   "locator": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "usgs-earthquake-hazards-science-of-earthquakes",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "earthquakes-01",
+   "family_id": "fam-earthquakes",
+   "source_group": "fam-earthquakes",
+   "fact_cluster": "fault_slip_earthquake_hypocenter_epicenter_tectonic_plate_boundaries_seismic_waves_seismograph_magnitude_intensity",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "089ac92b0780c059613f05fbfdabe65c5ba35e2c0ff267050c43512a33282d2a",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/earthquakes-01/source/v1/USGS_EARTHQUAKES_FACTS_TEXT.txt",
+   "original_document_sha256": "3e0aa0d9adea1c9fa3144f028c1a9c32df0a8afe7138bec7bc3938cd0c0b659a",
+   "locator": "https://www.usgs.gov/programs/earthquake-hazards/science-earthquakes",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "doe-oe0017-primer-circuit-basics",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "electric-circuits-01",
+   "family_id": "fam-electric-circuits-voltage-current-conduction-power",
+   "source_group": "fam-electric-circuits-voltage-current-conduction-power",
+   "fact_cluster": "closed_current_voltage_resistance_metal_conduction_watt_kilowatt_hours_ac_dc",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "6ef10f869ca49838dd184f6b14fdadedce56f81c11152d6f8b7956e42e6e5749",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/electric-circuits-01/source/v1/DOE_CIRCUIT_BASICS_TEXT.txt",
+   "original_document_sha256": "e1a1e45cf095ae26dd311229c8d803cc7e7139de66e1b7967526869732df59bc",
+   "locator": "https://www.energy.gov/sites/default/files/2015/12/f28/united-states-electricity-industry-primer.pdf",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "noaa-nos-discover-boat-building-buoyancy",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "floating-sinking-01",
+   "family_id": "fam-buoyancy-displacement-hull-design",
+   "source_group": "fam-buoyancy-displacement-hull-design",
+   "fact_cluster": "displacement_upward_buoyancy_density_saltwater_boat_hull_friction",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "f439b36c5c43907dcee077a2a36f9e87fd28204bf0963a82428aac0aa56d278d",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/floating-sinking-01/source/v1/NOAA_BOAT_BUOYANCY_TEXT.txt",
+   "original_document_sha256": "f439b36c5c43907dcee077a2a36f9e87fd28204bf0963a82428aac0aa56d278d",
+   "locator": "https://oceanservice.noaa.gov/education/dyw-boat-building.html",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nps-subjects-fossils-how-fossils-form",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "fossils-01",
+   "family_id": "fam-fossil-evidence-body-trace-preservation",
+   "source_group": "fam-fossil-evidence-body-trace-preservation",
+   "fact_cluster": "fossil_evidence_body_and_trace_fossils_rapid_burial_hard_parts_preservation_methods_incomplete_record",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "a8f894396bb52f9e237ff1bba5036e51499a883eb9e79d809cdd46c78e56f5f4",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/fossils-01/source/v1/NPS_FOSSIL_PRESERVATION_TEXT.txt",
+   "original_document_sha256": "7e71c319d5cb471fefd307351610163498e4aff1064206ff303411b55d03af10",
+   "locator": "https://www.nps.gov/subjects/fossils/how-fossils-form.htm",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nidcd-how-do-we-hear-2015-factsheet",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "hearing-process-01",
+   "family_id": "fam-nidcd-ear-hearing-vibration-cochlea-nerve",
+   "source_group": "fam-nidcd-ear-hearing-vibration-cochlea-nerve",
+   "fact_cluster": "outer_ear_canal_eardrum_middle_ear_bones_amplify_cochlea_hair_cells_stereocilia_electrical_auditory_nerve",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "e5d93f18cc26d64d30ce4f42fb51749f5571e0067bd47a4188f8d0c3e54b145b",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/hearing-process-01/source/v1/NIDCD_HEARING_STEPS_TEXT.txt",
+   "original_document_sha256": "1ef9ac4399201ed08a932ae8cbe8c06b6a810080f20ad21975c34c70e288478b",
+   "locator": "https://www.nidcd.nih.gov/health/how-do-we-hear",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nhlbi-nih-how-the-heart-works-overview",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "heart-circulation-01",
+   "family_id": "fam-human-heart-circulation-flow-oxygen",
+   "source_group": "fam-human-heart-circulation-flow-oxygen",
+   "fact_cluster": "heart_fist_size_blood_pumping_vessel_network_oxygen_nutrients_carbon_dioxide_valves_heartbeat_rhythm",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "50fcf0db5b9c8da658ffeadf8eae7e3d934a076ea9d3e482c7ba15d7bbbba4f1",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/heart-circulation-01/source/v1/NHLBI_HEART_OVERVIEW_TEXT.txt",
+   "original_document_sha256": "15277a6b0ce51f0e2ff839d7a4ef95c934f3da90c5e12bc3b45704c64fda00a7",
+   "locator": "https://www.nhlbi.nih.gov/health/heart",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nasa-eclips-phase-changes-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "heat-matter-01",
+   "family_id": "fam-material-states-thermal-changes",
+   "source_group": "fam-material-states-thermal-changes",
+   "fact_cluster": "solid_liquid_gas_phase_changes_heat_material_properties",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "d407a6ec61b338200aa7e8bd0020cf25743a3d5534f230a4fd3ced2156672471",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/heat-matter-01/source/v1/NASA_ECLIPS_PHASE_CHANGE_ENTRIES.txt",
+   "original_document_sha256": "3181980af784009f3bc267d9c8fcf8ae0d2d0f25d920f461d3c394e0e69a4491",
+   "locator": "https://science.nasa.gov/eclips/resources/glossary/",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "niams-health-lesson-learning-about-bones",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "human-skeleton-01",
+   "family_id": "fam-human-skeleton-bone-functions-structure-remodeling",
+   "source_group": "fam-human-skeleton-bone-functions-structure-remodeling",
+   "fact_cluster": "living_bone_skeleton_support_movement_organ_protection_marrow_cells_collagen_calcium_layers_growth_remodeling",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "5a8b5bc4594d7df048166ba5e9a0b14e509b571073258b1a9c3b9b1393a0b876",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/human-skeleton-01/source/v1/NIAMS_BONES_FACTS_TEXT.txt",
+   "original_document_sha256": "2f6af4d99cf2d759ac9bdda9be37577f78432ec4ab5208de093dc719bd37063b",
+   "locator": "https://www.niams.nih.gov/health-topics/educational-resources/health-lesson-learning-about-bones",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nps-arches-moving-rocks-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "landforms-01",
+   "family_id": "fam-landforms-water-ice-erosion",
+   "source_group": "fam-landforms-water-ice-erosion",
+   "fact_cluster": "landforms_mountains_valleys_canyons_plains_river_erosion_freezing_ice_glaciers",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "c56cf772850d6bfcf40c37158cf425acf76f0508a430760c10a855d90a67dc2d",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/landforms-01/source/v1/NPS_MOVING_ROCKS_LANDFORMS_TEXT.txt",
+   "original_document_sha256": "3b0825798aa3509e8bf173dd8d3206681a81d9c10e476f8a9577448cd23f3a10",
+   "locator": "https://www.nps.gov/teachers/classrooms/moving-rocks.htm",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nps-yosemite-fall-color-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "leafcolor-01",
+   "family_id": "fam-deciduous-leaf-pigments",
+   "source_group": "fam-deciduous-leaf-pigments",
+   "fact_cluster": "deciduous_leaf_pigment_seasonal_change",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "6e8575524188f318046ffbcc3e43a6020cd17980e329daaf7bdd9221f97b83e1",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/leafcolor-01/source/v1/NPS_YOSEMITE_FALL_COLOR.html",
+   "original_document_sha256": "6e8575524188f318046ffbcc3e43a6020cd17980e329daaf7bdd9221f97b83e1",
+   "locator": "https://www.nps.gov/yose/learn/nature/fall-color.htm",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "usgs-ofr95479-magnetism-1995",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "magnets-01",
+   "family_id": "fam-magnetic-forces-poles-iron-filings",
+   "source_group": "fam-magnetic-forces-poles-iron-filings",
+   "fact_cluster": "magnet_force_iron_filings_north_south_poles_attract_repel_field_patterns",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "candidate",
+   "source_sha256": "9b54956c43ad868f1b25221a18240b92f3677acc1d106e505a3aeb678c7b6760",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/magnets-01/source/v1/USGS_MAGNETS_FACTS_TEXT.txt",
+   "original_document_sha256": "d0fc153e439f9de5b1e341b28716f4349501fea4092695195a81cc101aa9ebd2",
+   "locator": "https://pubs.usgs.gov/of/1995/0479/report.pdf",
+   "c1_rights_decision": "certify",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "usgs-understanding-maps-complete-lesson-20190301",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "map-scales-01",
+   "family_id": "fam-cartography-map-scale-symbol-direction",
+   "source_group": "fam-cartography-map-scale-symbol-direction",
+   "fact_cluster": "map_representation_scale_ratios_legend_symbols_cardinal_direction",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC1_us_federal_work",
+   "state": "candidate",
+   "source_sha256": "f18d283818f4ea6d53d186684ed86e42dba18a443b47eea576464361aa61e48a",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/map-scales-01/source/v1/USGS_UNDERSTANDING_MAPS_CORE_TEXT.txt",
+   "original_document_sha256": "09d5e39370ec47bda1aeceb1b40a94cd66421cc5c184b15b15109c8cc4d34b03",
+   "locator": "https://www.usgs.gov/media/files/understanding-maps-complete-lesson",
+   "c1_rights_decision": "certify",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "cdc-ncezid-anopheles-lifecycle-2024",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "mosquito-life-cycle-01",
+   "family_id": "fam-anopheles-mosquito-egg-larva-pupa-adult",
+   "source_group": "fam-anopheles-mosquito-egg-larva-pupa-adult",
+   "fact_cluster": "anopheles_egg_larva_pupa_adult_habitat_molting_feeding_egg_production",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "7cea1c929afa0d7c3316b7f4e1b9ad27c32b69a82079223675ee31e5941a2356",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/mosquito-life-cycle-01/source/v1/CDC_ANOPHELES_LIFECYCLE_TEXT.txt",
+   "original_document_sha256": "159f6a2fa90a3f9f94e4ede52b9242876cebc76cd91d20f488c4d4dee3b3387e",
+   "locator": "https://www.cdc.gov/mosquitoes/about/life-cycle-of-anopheles-mosquitoes.html",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "blm-medford-basic-plant-flower-parts-20100302",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "plant-parts-01",
+   "family_id": "fam-flowering-plant-parts-functions",
+   "source_group": "fam-flowering-plant-parts-functions",
+   "fact_cluster": "flowering_plant_roots_stems_leaves_flowers_seeds_function",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "8b5f5cf8f33459e372b5a0a469672c915fb4f3492ad5514642da8bdfef8c4039",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/plant-parts-01/source/v1/BLM_BASIC_PLANT_AND_FLOWER_PARTS_TEXT.txt",
+   "original_document_sha256": "2c4879c44c361896560848a0c24e2b3d18e0d4769abe94d32f67f2ecd2d49203",
+   "locator": "https://www.blm.gov/sites/blm.gov/files/tablerocks_basic_plantparts.pdf",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nasa-sun-as-a-star-activities4-6-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "shadows-01",
+   "family_id": "fam-shadow-formation-solar-position-reflection",
+   "source_group": "fam-shadow-formation-solar-position-reflection",
+   "fact_cluster": "light_blocking_opaque_shadows_solar_apparent_motion_mirror_reflection",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "drop",
+   "source_sha256": "806a2b40ffee855d2ae5184901498d59254cda9776ac19b229c195d08c37e820",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/shadows-01/source/v1/NASA_SUN_AS_A_STAR_ACTIVITIES_4_TO_6.txt",
+   "original_document_sha256": "2e3934730c473167b5a6670c485a6c58ecabb8955643bc1d1756946e58da5feb",
+   "locator": "https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/s/Sun_as_a_Star-_Afterschool_Learning_Activities.pdf",
+   "c1_rights_decision": "drop",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nps-fopu-simple-machines-teacher-guide",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "simple-machines-01",
+   "family_id": "fam-simple-machines-mechanical-advantage",
+   "source_group": "fam-simple-machines-mechanical-advantage",
+   "fact_cluster": "six_simple_machine_types_mechanical_advantage_inclined_plane_wheel_axle_screw_lever_pulley",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "05ccc71aef855aa3fd1f6267df37dec13f8c631ae96ab470695f3b9048afe2d8",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/simple-machines-01/source/v1/NPS_SIMPLE_MACHINES_TEXT.txt",
+   "original_document_sha256": "75a30b91c506f5470ecaf70777637608046e0d3fae80d9ff74a3a5fc73bfebef",
+   "locator": "https://www.nps.gov/common/uploads/teachers/lessonplans/FOPU%20Simple%20Machines%20Teacher-led%20Field%20Trip%20Lesson.pdf",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nps-glba-underwater-sound-20261104",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "soundwaves-01",
+   "family_id": "fam-sound-waves-underwater",
+   "source_group": "fam-sound-waves-underwater",
+   "fact_cluster": "sound_vibration_frequency_underwater_propagation",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "20157c4a06bb4af0655c169cfd73bdf3412f0bdb0f69c82fcb94b520bdc0d193",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/soundwaves-01/source/v1/NPS_UNDERWATER_SOUND.html",
+   "original_document_sha256": "20157c4a06bb4af0655c169cfd73bdf3412f0bdb0f69c82fcb94b520bdc0d193",
+   "locator": "https://www.nps.gov/teachers/classrooms/the-world-of-underwater-sound.htm",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
+  },
+  {
+   "source_id": "nei-nih-how-the-eyes-work",
+   "origin": "W1_P2_C1_LEDGER_v1.json",
+   "unit_id": "vision-process-01",
+   "family_id": "fam-nei-visual-pathway-cornea-retina-brain",
+   "source_group": "fam-nei-visual-pathway-cornea-retina-brain",
+   "fact_cluster": "cornea_bends_light_pupil_iris_regulates_lens_focus_retina_photoreceptor_signals_optic_nerve_brain_tears",
+   "topic": "science_nature_world",
+   "kind": "reference",
+   "role": "train",
+   "rights_class": "RC9_unreviewed",
+   "state": "hold",
+   "source_sha256": "99011a92e5936c518d98333935f24ad679dbce37a0f731a48df4e8517014f7a2",
+   "source_text_path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/SCO-520/vision-process-01/source/v1/NEI_EYES_WORK_TEXT.txt",
+   "original_document_sha256": "2a500d459157108349e00ea349dd32f7bbb71f10b96b3a0f62fdc8c7973c176f",
+   "locator": "https://www.nei.nih.gov/eye-health-information/healthy-vision/how-eyes-work",
+   "c1_rights_decision": "hold",
+   "c1_evidence": "W1_P2_C1_RIGHTS_v1.json",
+   "fixture_only": false,
+   "credit_state": "not_exported_not_credited"
   }
  ],
  "overlap_edges": [
@@ -696,7 +1450,8 @@
    "id": "OV-001",
    "a": [
     "fam-moon-phases",
-    "fam-seasons"
+    "fam-seasons",
+    "fam-shadow-formation-solar-position-reflection"
    ],
    "b": [
     "fam-meteors",
@@ -707,7 +1462,7 @@
    "macro_family": "space_astronomy",
    "cross_role": true,
    "status": "open",
-   "relation": "Same macro family across TRAIN (starter Moon and seasons) and INNER_DEV (four NASA pilot groups); global semantic novelty of the dev panel is not established.",
+   "relation": "Same macro family across TRAIN (starter Moon and seasons) and INNER_DEV (four NASA pilot groups); global semantic novelty of the dev panel is not established. W1 shadows also contains solar-position material; the optics proposal label does not escape this quarantine. Its source is dropped for AMNH rights.",
    "consequence": [
     "fam-moon-phases and fam-seasons are held and not credited",
     "the four NASA dev groups are exploratory only and cannot gate a finalist or an SCO-302 comparison",
@@ -760,12 +1515,14 @@
     "fam-volcanoes"
    ],
    "b": [
-    "fam-earthquakes"
+    "fam-earthquakes",
+    "fam-fossil-evidence-body-trace-preservation",
+    "fam-landforms-water-ice-erosion"
    ],
    "macro_family": "earth_geoscience",
    "cross_role": true,
    "status": "mitigated",
-   "relation": "Volcano staging is INNER_DEV; earthquakes are TRAIN in the same macro family.",
+   "relation": "Volcano staging is INNER_DEV; earthquakes are TRAIN in the same macro family. W1 fossils and landforms are registered under the existing coarse earth_geoscience macro; both remain held. The W1 earthquake proposal aliases fam-earthquakes.",
    "consequence": [
     "volcano rows excluded from every panel and native artifact",
     "fam-volcanoes cannot be credited or used as dev until its macro family is single-role"
@@ -837,6 +1594,24 @@
    "status": "resolved",
    "relation": "LFM v3 and Qwen v5 candidate drafts were authored from these starter packets.",
    "disposition": "candidates inherit the starter family and do not count as new distinct facts"
+  },
+  {
+   "id": "OV-W1-WATER",
+   "a": [
+    "fam-landforms-water-ice-erosion",
+    "fam-buoyancy-displacement-hull-design"
+   ],
+   "b": [
+    "fam-groundwater"
+   ],
+   "macro_family": "earth_water_scope_review",
+   "cross_role": true,
+   "status": "open",
+   "relation": "W1 water/ice erosion and buoyancy are not assumed disjoint merely because their primary macros differ from groundwater.",
+   "consequence": [
+    "Both W1 families remain held and cannot be exported or credited until this boundary and rights are resolved",
+    "OV-005 groundwater exclusion remains unchanged; no hidden answers accessed"
+   ]
   }
  ],
  "scans": [
@@ -863,6 +1638,13 @@
    "path_private": "UNCLEAN_native_panel_readback_20261030_v1.json",
    "sha256": "fa1ee214761a95233cc01a3befb0ddd99b7f2f04bbc2c65d6132936205e71e2c",
    "scope": "structural readback of scoped native files"
+  },
+  {
+   "id": "W1_P2_C1_metadata_split",
+   "file": "W1_P2_C1_SPLIT_v1.json",
+   "scope": "Registry family/source-group/fact-cluster metadata only, qualified clear families versus registered non-TRAIN families; not a new hidden-answer or global semantic contamination scan.",
+   "path_private": "/Volumes/NVM/Tensor64-Private/working/convention_curriculum_w1_20261103/T-64/c1/v1/proof/W1_P2_C1_SPLIT_v1.json",
+   "sha256": "0843638ecbcb947ed4ab6ff1998b0151086b3f5fa4855b8d0192c46751f55649"
   }
  ],
  "candidate_batches": [
@@ -913,6 +1695,26 @@
    "role": "inner_dev",
    "state": "dev_only_policy_shared_not_credited",
    "note": "Style and identity probes authored from the same persona policy family that supplies TRAIN rows: question-disjoint, policy-shared. Usable for development; cannot serve as ultra_convention_persona_eval_v1."
+  },
+  {
+   "id": "W1-P2-C1",
+   "file": "W1_P2_C1_LEDGER_v1.json",
+   "rights_file": "W1_P2_C1_RIGHTS_v1.json",
+   "split_file": "W1_P2_C1_SPLIT_v1.json",
+   "handoff_sha256": "1694b43ee382f22a17bcb695c347378d6f7ea4ef3d3fdcd46191caaeee5de539",
+   "disposition": {
+    "cleared_for_export": 16,
+    "held": 131,
+    "dropped": 8,
+    "prior_permanent_rejects": 5
+   },
+   "role": "train",
+   "state": "eligibility_registered_not_exported_not_credited",
+   "training_credited_positions": 0,
+   "family_aliases": {
+    "fam-earthquake-fault-slip-seismic-waves": "fam-earthquakes"
+   },
+   "note": "No existing source role changes. Held/drop sources stay reserved TRAIN and are excluded from all panels. Only magnets and maps have source-specific clearance. Frozen v1 spec unchanged; explicit neutral-no-system prompt amendment is recorded in W1 ledger."
   }
  ],
  "eval_assets": [
@@ -955,7 +1757,12 @@
    "revision": 1,
    "sha256": "9d012d0eb4b16833d187e594596edf6014e1274a34e12fef93685ee9719e39a0",
    "superseded_by_batch": "C2-curated-20261101"
+  },
+  {
+   "revision": 2,
+   "sha256": "59935ee17da4388ba0b4cf895fc5571ac3bb971f7e3f8079b1ab2e883fe95501",
+   "superseded_by_batch": "W1-P2-C1"
   }
  ],
- "revision": 2
+ "revision": 3
 }

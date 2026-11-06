@@ -559,6 +559,8 @@ def audit_batch(spec: dict, reg: dict, export_dir: Path, batch_id: str, director
         for sid, digest in r['source_sha256'].items():
             if sid not in src or src[sid]['family_id'] != f['family_id'] or src[sid].get('source_sha256') != digest:
                 errs.append(f'{rid} source {sid} differs from the registry')
+            elif src[sid].get('c1_rights_decision') in ('hold', 'drop') or not creditable(spec, src[sid]['rights_class']):
+                errs.append(f'{rid} source {sid} is held, dropped or lacks creditable source rights')
         if r['topic_id'] != f['topic'] or r['format'] not in FORMATS or not joint[r['topic_id']][r['format']] or str(r['difficulty']) not in DIFFICULTIES:
             errs.append(f'{rid} sits in a zero-weight, mismatched or unclassified cell')
         if (r['persona_treatment'] == 'ultra') != (r['format'] == 'persona_dialogue'):
