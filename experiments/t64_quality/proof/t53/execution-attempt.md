@@ -358,3 +358,54 @@ prove release and publish its receipt. If qualification fails, correct that
 specific numerical defect and coordinate renewal; do not claim qualification
 or silently keep an expired/released token. No new GPU or spend occurred in
 the CPU preparation phase. HOST / UNCLEAN residuals remain as above.
+
+### Grant 7: partial CUDA pass; frozen-fixture bundle repaired
+
+Fresh exact GPU0, holder/token/expiry, process and host checks passed. The
+bounded CUDA suite completed both boundary and random-layout groups: 23 cases
+passed exact output bits, telemetry and identity gradients. The frozen-fixture
+group then errored before weight comparison because the execution archive did
+not contain its `scripts` dependencies. This is an incomplete qualification,
+not a numerical failure or permission to wire the candidate. Arm C did not
+launch. The owned Python process exited; the matching lease was released after
+GPU0-clear verification. Independent final snapshot: 0 MiB / 0%, holder free.
+The slot elapsed 9.490 seconds. Raw receipt is
+`E:\Tensor64\runs\t53-qat-benchmark\q15-qualification-20261106T145138Z`.
+Private `grant7-qualification-receipts.tar` and
+`SHA256SUMS-grant7-qualification` preserve the original overlay, admission,
+partial test receipt, stderr and release state.
+
+The repaired bundle includes the four fixture/export helper scripts and the
+accepted fixture JSON from the pinned 2700813f baseline. A CPU-only execution
+of that exact archive on Windows exposed a second portability issue: seed1996
+regeneration produced state prefix `45b512f7dbcc`, whereas the accepted source
+state prefix is `2a1db4fbcc52`. No GPU was used for this check and no numerical
+contract was relaxed. Regenerating with a seed is not a portable frozen input.
+
+Commit 210b73b7 adds `package-q15.zsh`, which builds from an explicit committed
+candidate, includes the frozen-fixture dependencies, and verifies the exact
+staged tree on CPU. It saves the matching source state once on the Mac. The
+test CLI accepts that plain state dictionary with `weights_only=True` and
+checks the accepted source-state hash after strict loading. CUDA qualification
+now requires this frozen input instead of regenerating it. The launcher
+checks the transferred file hash, copies it to local E: storage, checks the
+fixture dependencies before GPU use and records a specific child failure.
+Kernel arithmetic and model wiring are unchanged.
+
+All three groups / 116 cases pass from the repaired execution archive on both
+Mac and WRX80 CPU; WRX verification explicitly hides CUDA. Both receipts bind
+the accepted frozen state hash. Native PS7 syntax validation also passes.
+The candidate remains CUDA-incomplete and unwired. Fixed overlay, frozen
+state, both CPU receipts, manifest, launcher and per-file hashes are preserved
+in the private `fixture-bundle-fix` group.
+
+Next: T-54 (GPU0 benchmark slot) must issue a fresh qualification/C grant;
+Grant 7 is released and cannot be reused. Run the fixed qualifier on the
+hash-pinned overlay and transferred frozen state. Only after all 116 CUDA
+cases pass: integrate the model-local Q15 path, preserve telemetry/static
+dispatch, then measure C with the same B8/S256/accum64, seed1996, BF16, AdamW,
+qat_fast, eager, allocator False, 3-warmup/50-update recipe. Count qualification
+and integration elapsed time against the coordinated combined cap and lease
+expiry; release if they cannot fit. A/B remain 8.263990 s and 9.384435 s over
+50 updates each (+13.56%). No other GPU, console action, service/model change,
+kernel wiring or spend occurred. HOST / UNCLEAN residuals remain unchanged.

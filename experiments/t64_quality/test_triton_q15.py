@@ -1,7 +1,7 @@
 """Numerical qualification; CUDA runs require an externally admitted lease.
 
 CPU: python -m unittest experiments.t64_quality.test_triton_q15
-GPU: python -m experiments.t64_quality.test_triton_q15 --device cuda:0 --out receipt.json
+GPU: python -m experiments.t64_quality.test_triton_q15 --device cuda:0 --fixture-state frozen.pt --out receipt.json
 """
 import argparse
 import json
