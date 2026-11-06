@@ -1,261 +1,149 @@
-# Composer S0/RSP0 recorded preflight — long rerun pending
+# Composer S0/RSP0 recorded preflight — qualified in Ares
 
-## Current continuation
+The host/Ares preflight meets its acceptance conditions. The completed capture
+contains **19,203,600 stereo frames at 32,006 Hz: exactly 600 seconds**, with
+zero independently detected sample-discontinuity suspects. The baseline CLI
+exits 0; 20-ms gap, repeat, hold and delete controls each exit 1. This qualifies
+the analysis dry run and the future physical protocol, within the detector's
+stated sensitivity. It is not physical-console acceptance or proof that every
+possible underrun is detectable.
 
-**Acceptance remains pending.** The prior heartbeat's 600-second recording did
-not survive its handoff: no `ares_audio` process remains, both completion logs
-are absent, and its 38,797,312-byte WAV has an all-zero 44-byte header. Its
-remaining bytes represent about 303 seconds of PCM, not a completed WAV. The
-record establishes interruption before finalization; the exact terminating
-signal is unknown. Preserve that file unchanged and do not run the verifier on
-it or repair its header to claim acceptance.
+## Completed evidence
 
-A replacement job now runs independently under the single-use launchd label
-`com.tensor64.t33.audio-preflight`. Its evidence root is
+Private root:
 `/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_complete/`.
-`capture_job.zsh` uses the existing native frontend and analyzer, writes stdout
-and stderr directly to disk, records child exit codes, then runs the full
-600-second verifier automatically. It neither rebuilds nor changes the ROM.
-The copied binaries/reference/build metadata come from the prior evidence root;
-`stage` links to that preserved build. The frontend retains its 22-minute
-monotonic capture bound. A single Paperclip monitor is scheduled 25 minutes
-after submission, with one attempt and a 45-minute timeout. No external network,
-GPU, WRX80, SC64, console or physical input is involved.
 
-### Execution cursor
-
-1. Inspect `job_result.json`, `capture_result.json`, `capture_600.stdout`,
-   `capture_600.stderr`, and `verify_600.stdout`/`.stderr` in the **complete**
-   evidence root. If necessary inspect `launchctl list
-   com.tensor64.t33.audio-preflight`; do not restart or overwrite a live job.
-2. Require capture exit 0, 19,203,600 frames at 32,006 Hz, verifier exit 0,
-   `manifest_600.json` baseline pass and gap/repeat/hold/delete exits 1. Review
-   every reported anomaly and the actual timing, spectral, wrap and noise-floor
-   limits. A failed receipt is evidence to diagnose, not a reason to recapture
-   automatically. Stop after two identical failures.
-3. Only after qualification, update this report, README and physical protocol,
-   upload refreshed deliverables, commit only the assigned directory and close
-   the issue. Retain raw WAVs and binaries privately. Remove the exited
-   single-use launchd registration with `launchctl remove
-   com.tensor64.t33.audio-preflight` after saving its final status. The future
-   physical session still requires an independent input and SC64 admission.
-
-## Prior continuation — detector and capture-loop fixes
-
-The saved false negative and capture-loop defects are fixed. **Acceptance still
-awaits the new 600-second capture and its controls.** Host/Ares only: no GPU,
-WRX80, SC64, console, physical audio input, network fetch or purchase occurred.
-
-New private evidence root:
-`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume/`.
-The earlier evidence group below is preserved unchanged.
-
-- Reproduced the saved repeat false negative with a real-capture regression.
-  The copied 20-ms segment at 5 s has only two distinct stereo values; the
-  previous three-value prerequisite excluded it. The injection stretches a
-  291-sample square half-cycle to 349 samples at 4.992908 s (10.904 ms).
-- Added a sample-only cadence screen: an isolated half-cycle extended >10%
-  and >2 samples, bracketed by three matching half-cycles of at least 1 ms,
-  allowing ±1-sample quantization. The saved repeat now fails for that suspect.
-  This identifies some low-diversity repeats, not all possible copies.
-- Replaced stride-dependent exact-match keys with bounded rolling keys indexed
-  at every transition sample. Exact matches still require ≥8 ms and a source
-  8–200 ms earlier, now with ≥8 distinct stereo values. Short low-level-count
-  pieces of square tones can coincide naturally: a newly exposed 8-ms candidate
-  near 2.958 s has lag 490 samples (about 65.3 Hz), consistent with the score's
-  unchanged MIDI-36 / 65.4-Hz bass and piecewise square synthesis. Such
-  low-diversity matches alone do not identify a copied block. The restriction
-  and remaining blind spots are explicit in the CLI results and protocol.
-- Removed the false assumption that each `cpu.main()` return is a VI frame.
-  Completion now uses captured DAC frames; an independent `2*seconds+120`-second
-  monotonic wall limit and the existing 30-minute parent limit bound failure.
-- The fresh eight-second capture is 256,048 stereo frames at 32,006 Hz,
-  frontend exit 0, emulator wall **11.920 s**. Its hash prefix `41d4ae8a6371`
-  matches the prior short capture. Baseline exits 0; gap/repeat/hold/delete
-  20-ms controls each exit 1. Receipts and closed-file hashes are in
-  `manifest_8.json`. A reanalysis of the old capture's first 310 s also passes
-  with zero suspects; that partial recording still cannot meet duration.
-- Fresh S0/RSP0 ROM: 229,376 bytes, hash prefix `d97896e9f1b3`; frontend prefix
-  `9503b2111dc3`. Native build tests pass. ROM text/data/BSS remain
-  129,720 / 35,844 / 8,340 bytes. Its first 173,143 bytes match the previous
-  fresh build; remaining bytes differ after moving private staging paths.
-  The historical recorded ROM's exact hash remains unreproduced as below.
-- On the detected M2 Ultra / 24 CPU cores, the frontend uses `-mcpu=apple-m2`
-  and is arm64-only; the analyzer uses Go 1.27.3 / `GOARM64=v8.5`.
-  Unit tests, saved-capture regression, race check and vet pass, including
-  natural bass/mixed-square plateaus and a repeat off the old stride grid.
-
-### Superseded execution cursor
-
-At that handoff, the corrected frontend was recording `ares_600.wav` in the
-resume evidence root; this job is now interrupted as documented above.
-Do not hash, overwrite or analyze that WAV until the process exits and its
-RIFF header is finalized. The job writes `capture_600.stdout` and `.stderr`
-when it exits. A valid receipt must show 19,203,600 frames, rate 32,006 and exit 0;
-its target is exactly 600 useful seconds from first music sample.
-
-After completion, from this assigned source directory run:
-
-```sh
-go run verify.go /Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume 600
-```
-
-This must produce `manifest_600.json`, baseline exit 0 and gap/repeat/hold/delete
-exits 1. Read the final metrics and every suspect; update the current report,
-README and protocol qualification, preserve the final closed-file hashes, upload
-the refreshed report/code bundle, commit only this directory, and close T-33 if
-all host/Ares acceptance conditions pass. Do not treat the prior 310-second run
-or the short controls as the final long-run result. No owner decision is needed.
-
-## Initial run — historical findings
-
-The following records the earlier incomplete run; its detector-failure status
-is superseded by the continuation above. Its 310-second duration and raw evidence
-remain valid historical results.
-
-**Acceptance is blocked.** A CPU-only Ares build, host reference, sample analyzer,
-tests, chirp generator and physical capture protocol are implemented. The long
-run produced **310.289 seconds, not 600**, and the current detector **misses a
-20-ms repeated segment in the actual capture**. No physical acceptance, zero-
-underrun certification, GPU run, WRX80 action or console access occurred.
-
-The issue's stop-after-two-identical-failures rule ended repeat-control retries.
-The platform then interrupted the run; the retry heartbeat preserved these
-results and completed the evidence/commit handoff without restarting tests that
-had already failed twice.
-
-## Build and source identity
-
-The recorded S0/RSP0 artifact is 229,376 bytes, SHA-256 prefix `62fa8efc1c6e`.
-The fresh private build is also 229,376 bytes, prefix `a688cca7852c`.
-It uses S0/RSP0, the original algorithmic 768-row / 32-second T64S score, and
-first-executable-statement crash recovery. Native parser, sample clock, synthetic
-GRU geometry, RSP packing/reference, fixed-point arithmetic and SHA tests pass.
-
-The shared crash-recovery source changed in `80422a0b`: it adds a pre-crash cleanup
-hook. Compared with the older ELF, this rebuild adds **96 bytes of text and
-8 bytes of BSS**. Rebuilding with historical crash source from `41c2b927` restores
-the older section sizes and symbol addresses, but yields prefix `ff0c90a1762b`
-rather than the recorded hash. Its first byte difference is at ROM byte 173,047,
-after the preceding identical payload; embedded symbol/debug metadata also
-differs. The remaining historical hash difference is **not fully attributed**.
-Do not equate either rebuild with the recorded ROM. The capture uses only the
-fresh `a688cca7852c` ROM, without an SRAM header or chirp patch.
-
-Installed MIPS GCC is 16.2.0; SDK flags select VR4300 / o64. The host is Apple M2
-Ultra / arm64. The CPU-only Ares frontend compiles with `-mcpu=apple-m2`, and the
-Go analyzer has verified `GOARM64=v8.5` build metadata and arm64 disassembly.
-Existing Ares static archives are reused from the local `t64-rsp-profiler`
-checkout, whose inspected HEAD is `58368258`; their actual byte hashes and
-selected AI source hashes are in `build.json`. The reused archives' exact build
-revision is not established by that checkout label alone.
-
-## What was recorded
-
-The frontend disables GPU acceleration and uses no window, host audio device,
-SC64 transport or global emulator settings. A private AI translation-unit copy
-adds a tap immediately before `stream->frame` in `AI::main`, after `sample()`.
-It records **every DAC output sample**, including decay output when DMA is empty,
-before frontend resampling. Acceptance analysis reads only the PCM sample stream;
-the separately retained FIFO diagnostic cannot clear an underrun.
-
-| Run | Result |
+| Receipt | Result |
 | --- | --- |
-| Short boot | 256,048 stereo frames, 32,006 Hz, exactly 8 s; emulator wall 12.708 s |
-| Requested 600 s | 9,931,124 stereo frames, 32,006 Hz, **310.2894457 s**, 39,724,540-byte WAV; emulator wall 489.512 s; frontend exit 7 |
-| Duration failure | `requested_600_analysis.json` exits 1: capture shorter than required music duration |
-| Partial descriptive analysis | `partial_310_analysis.json` passes the current automated screens for the first 310 s; this cannot establish acceptance because the repeat control fails |
+| `capture_600.stdout` | ARES_EMULATOR; 19,203,600 frames; 32,006 Hz; GPU disabled |
+| `capture_result.json` | Capture exit 0; 976 s wrapper wall |
+| `job_result.json` | Capture exit 0; verifier exit 0; 999 s total job wall |
+| `manifest_600.json` | Baseline pass; four negative-control exits 1; closed-file sizes and full hashes |
+| Independent hash check | `zhash -c manifest_600_checksums.txt`: all 14 files match |
 
-The long-run guard uses `60*(seconds+15)` calls to `cpu.main()`. Its assumption
-that each return represents one 60-Hz frame is false in this execution: the DAC
-sample count reaches only about half the target before the guard fires. This is
-a **capture-harness truncation**, not an observed player underrun. Replace that
-guard with a DAC-frame target and an independent bounded wall timeout before
-another long run. Preserve the current failed WAV instead of overwriting it.
+The frontend reports 934.354 s of emulator-loop wall; `/usr/bin/time` reports
+976.87 s including initialization/teardown. Verification took 21.913 s.
+The WAV is 76,814,444 bytes, SHA-256 prefix **`67bce98acf15`**. Full hashes are
+in the private manifest and final `SHA256SUMS`. Audio, ROMs, ELF and native
+binaries remain private; source and small receipts form the issue deliverables.
 
-The host reference is the existing `audio.py` renderer applied to the same
-32-second procedural T64S score. It intentionally differs in phase, attack,
-panning and noise: the ROM repeats a 32-sample noise table; the host advances a
-pseudorandom generator. Bit-identical waveform comparison is inappropriate.
+The recording starts at the first nonzero music sample, excluding 8,551 prelude
+frames. It taps every DAC output sample immediately before Ares `stream->frame`,
+including decay output if DMA is empty, before frontend resampling. Analysis
+uses PCM only. The separately saved FIFO diagnostic is not acceptance evidence.
+No GPU, WRX80, SC64, console, physical input, purchase or external fetch occurred.
 
-## Partial measurements and their limits
+## Timing, score, wraps and spectrum
 
-For the first 310 seconds, the current sample detector reports no suspects.
-This is **not reliable evidence of zero repeats**, because an injected repeat
-escaped it. Median one-second host spectral cosine is **0.95490**, minimum
-**0.94241**. The fitted spectral alignment drift is **−343.3 ppm**, with p95
-anchor residual **11.60 ms**; this is an emulator/analysis alignment estimate,
-not a physical DAC-clock measurement. Nine complete 32-second wraps are covered.
+The host reference is the existing renderer's same procedural 768-row,
+32-second T64S score. Phase, attack, panning and noise synthesis differ, so
+waveform identity is neither expected nor required.
+
+- All 599 one-second spectral anchors pass: median cosine **0.95467**, minimum
+  **0.94241**. Fitted alignment drift is **−343.76 ppm**, with anchor residual
+  p95 **12.01 ms** and maximum **17.76 ms**. This is emulator/analysis alignment,
+  not a measured physical DAC clock.
+- The recording covers **18 complete 32-second wraps**. The 19 loop anchors
+  include time zero; signed lag median is −80 ms, p95 +20 ms and maximum +30 ms.
+  These accumulated offsets include drift and are not isolated wrap errors.
+  The full sample screen finds no gap, held output, repeat or cadence suspect,
+  including around wraps. Aggregate anchors cannot prove every note onset.
 
 | Voice | Expected changes | Flux candidates | Median / p95 absolute offset |
 | --- | ---: | ---: | ---: |
-| P1 | 2,479 | 2,452 | 20 / 40 ms |
-| P2 | 77 | 77 | 30 / 50 ms |
-| TR | 1,239 | 1,239 | 20 / 50 ms |
-| NO | 2,479 | 2,479 | 30 / 50 ms |
+| P1 | 4,799 | 4,731 | 30 / 50 ms |
+| P2 | 149 | 149 | 30 / 50 ms |
+| TR | 2,399 | 2,397 | 20 / 50 ms |
+| NO | 4,799 | 4,798 | 30 / 50 ms |
 
-These are score-conditioned **mixture spectral-flux proxies**, found within a
-bounded −30/+50-ms search. They do not isolate voices or prove every expected
-onset; the missing P1 candidates remain unexplained. The 64-ms analysis window
-and buffer-boundary sequencing limit timing interpretation.
+These are score-conditioned mixture spectral-flux proxies, searched within
+−30/+50 ms using 64-ms windows and 10-ms hops. Their p95 hits the search bound;
+68 P1, two TR and one NO changes lack a positive candidate. These are unresolved
+proxy observations, not diagnosed dropped notes. Simultaneous voices are not
+isolated stems. The counts and bounded timing do not establish sample-accurate
+per-voice onset alignment; the physical protocol retains review.
 
-Capture-minus-host normalized spectral-band differences are **+0.30, −0.60,
-+0.82, +2.29, +3.23, −6.84 dB** for 0–100, 100–300, 300–1,000, 1–3k, 3–6k,
-6–16k Hz. Stereo RMS is **−27.51 / −28.20 dBFS**; no sampled clipping is found.
-There are no silent bars, so neither the music nor its host reference identifies
-an independent idle noise floor. The physical protocol requires a separate
-five-second, connected, same-gain idle recording, supported by `--idle` and
-`--require-idle`.
+Capture-minus-host normalized band differences are **+0.64, −0.34, +0.91,
++1.56, +2.08, −7.70 dB**, for 0–100 / 100–300 / 300–1,000 / 1–3k / 3–6k /
+6–16k Hz. The largest difference is consistent with differing noise generation
+(ROM periodic 32-sample table versus host pseudonoise), oscillator and attack
+behavior; its individual causes are not experimentally isolated. Keep Ares's
+band fractions as the physical comparison baseline. Stereo RMS is
+**−27.74 / −28.51 dBFS**, with zero clipped samples.
 
-## Negative controls and verification
+There are no silent bars. **Idle noise floor is unidentifiable from this music**;
+the future physical run requires a separate five-second connected idle capture
+at the same gain. No physical noise-floor or listening result is claimed here.
 
-The original oversensitive detector rejected legitimate square-wave bass
-plateaus. The fixture's lowest bass can legitimately hold a value for about
-11.5 ms; the current held-sample threshold is 16 ms, while both-channel silence
-starts at 2 ms. A synthetic natural-bass regression now passes.
+## Independent controls and limits
 
-The current repeat detector hashes a short prefix and confirms an eight-ms exact
-match, looking back no more than 200 ms and requiring varied stereo samples.
-Despite passing its generated noisy-fixture unit test, it **passes** the actual
-eight-second Ares recording after a **20-ms repeat at 5 s**. Two consecutive
-actual-capture control attempts returned exit 0 instead of the required exit 1.
-The latest failing pair is retained as `injected_repeat_8.wav` and
-`negative_repeat_8.json`. A short-prefix collision/overwrite or low-diversity
-match selection is a plausible cause, not a confirmed diagnosis.
+Controls inject 20 ms at 301.123 s into copies of the complete recording.
 
-The actual eight-second gap control exits 1. Earlier hold/delete controls also
-exit 1, but their retained receipts predate the last detector changes and are
-not presented as final-version validation. An early `manifest_8.json` similarly
-belongs to the superseded detector and included a then-live capture: **do not
-use it as the final hash manifest**. The final `SHA256SUMS` hashes closed files.
-The verifier now selects only its own closed capture/control files for hashing.
+| Control | Exit | Rejection evidence |
+| --- | ---: | --- |
+| Baseline | 0 | No sample suspects or automated failures |
+| Gap | 1 | Both-channel silence at 301.12298 s, 19.996 ms |
+| Repeat | 1 | Exact-repeat suspect at 301.12316 s, 7.999-ms detection window |
+| Hold | 1 | Held samples at 301.12298 s, 19.996 ms |
+| Delete | 1 | Useful recording shorter than 600 s; no sample suspect |
 
-`go test ./...`, `go test -race ./...` and `go vet ./...` pass. Tests cover WAV
-16-/24-bit decoding, malformed inputs, FFT numerics, synthetic gap/repeat/hold,
-trailing silence, gain/rate changes, natural bass plateaus and idle-noise rules.
-Those unit checks do not override the failed real-capture negative control.
+Delete rejection establishes duration sensitivity, not splice detection. Repeat
+matching requires at least 8 ms, eight distinct stereo sample pairs, and a source
+8–200 ms earlier. A separate cadence screen detects some low-diversity square
+repeats: an isolated half-cycle extended >10% and >2 samples between three
+matching ≥1-ms half-cycles, allowing ±1 sample. Silence starts at 2 ms and hold
+at 16 ms; valid bass plateaus can approach 11.5 ms. Short, masked or other
+low-diversity faults may escape. Exact PCM repeats do not survive analog
+conversion; physical acceptance additionally requires spectral, wrap, onset and
+full-recording listening review. Counters cannot clear a sample suspect.
 
-## Evidence, handoff and next action
+## Source identity and prior repairs
 
-Private evidence root:
-`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1/`.
-The eight-second WAV hash prefix is `41d4ae8a6371`; the truncated long WAV is
-`7c89ac9c0dc9`; the host-reference WAV is `f2f447f72e71`. Full hashes are retained
-in `SHA256SUMS`.
-Retain this entire group: raw WAVs, injected WAVs, host reference, chirp, ROM/ELF,
-private source snapshots, compiler argv/stdout/stderr, Ares hook and executable,
-analysis JSON, `build.json`, `SHA256SUMS`, and issue/closeout receipts. No deletion
-timer is set. Raw audio and binaries are not committed.
+The completed capture reuses the native binaries and S0/RSP0 ROM from the
+corrected short run; no rebuild was needed for finalization. ROM: 229,376 bytes,
+SHA-256 prefix **`d97896e9f1b3`**; frontend **`9503b2111dc3`**; analyzer
+**`60093a7af6f6`**. Full identities are in `build.json` / `manifest_600.json`.
+ROM text/data/BSS are 129,720 / 35,844 / 8,340 bytes. The build uses the
+original procedural score and first-statement crash recovery, SDK VR4300/o64,
+MIPS GCC 16.2.0. The detected host is M2 Ultra; frontend is arm64 with
+`-mcpu=apple-m2`, analyzer Go 1.27.3 with `GOARM64=v8.5`.
 
-The initial execution's measured wall time was **1,069.606 seconds** before the
-platform interruption; the final issue comment includes the retry/closeout
-wall contribution. The long emulator run itself took **489.512 seconds**.
+The historical recorded 229,376-byte ROM has prefix `62fa8efc1c6e`; the rebuilt
+ROM does **not** match it. Shared crash recovery changed in `80422a0b`, adding
+96 text and eight BSS bytes. Restoring older crash source restored section
+sizes but not the old hash: metadata after the payload also differs, and the
+remaining historical difference is not fully attributed. Fresh build prefixes
+also differ after moving staging paths. Do not substitute the historical ROM
+or claim byte-identical reproduction. Reused Ares archives have pinned byte
+hashes; inspected checkout `58368258` alone does not establish their exact
+build revision.
 
-The next assigned seat should first reproduce the saved repeat false negative
-without a new capture, replace the fragile matching logic with a failing
-regression for that case, and qualify gap/repeat/hold/delete controls. Then fix
-the frontend's VI-return guard and record a new, separately stored **600-second**
-capture. Re-run the same analyzer and update this report with every anomaly's
-diagnosis, actual hashes, onset uncertainties, wraps and noise-floor limits.
-Only then is `physical_protocol.md` dry-run qualified. No procurement, owner
-question, console reservation or physical action is needed to unblock this work.
+Earlier work saved a real 20-ms square-repeat false negative, then added the
+cadence regression and phase-independent rolling repeat keys. It also replaced
+the incorrect VI-return guard with DAC-frame completion and an independent
+`2*seconds+120` wall bound. The corrected eight-second capture and four controls,
+unit tests, saved-capture regression, race check, vet and native ROM checks
+passed in the prior run. Analysis code is unchanged here; those checks were
+not repeated. Finalization checked completed receipts and all 14 manifest hashes.
+
+## Preservation and closed execution cursor
+
+Initial truncated evidence remains in `composer_s0_preflight_v1/`; the later
+interrupted recording remains in `composer_s0_preflight_v1_resume/`, with its
+38,797,312-byte file and zero WAV header untouched. Neither establishes the
+ten-minute result. The complete root preserves the pre-finalization report as
+`REPORT_before_finalization.md`; Git preserves earlier source. Retain all three
+evidence groups with no deletion timer.
+
+The replacement launchd job completed successfully, then launchd restarted its
+wrapper repeatedly. The overwrite guard exited 2 without replacing any capture
+or receipt; thus final launchd status 512 is a later refusal, not the recorded
+capture/verifier exit. `launchd_final_status.txt` preserves that status and
+`job.stderr` the refusals. The registration was removed; subsequent lookup
+exits 113 (service absent). Future launches should use a one-shot plist with
+`RunAtLoad=true` and `KeepAlive=false`, rather than restart-oriented submission.
+
+**No recapture or further host work is needed for this issue.** The protocol is
+dry-run qualified. A separate physical session still needs a verified independent
+stereo input/marker route and Lane H release with SC64 exclusive admission,
+ROM readback and immediate park. This result does not reserve or authorize it.

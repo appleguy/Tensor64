@@ -2,12 +2,12 @@
 
 Host and **CPU-only Ares** evidence. No GPU, WRX80 or console use. See
 `REPORT.md` for the outcome and `physical_protocol.md` for the later analog run.
-The saved repeat false negative and VI-return bound are fixed. The fresh
-eight-second capture and all four negative controls pass verification. A fresh
-600-second capture was interrupted before WAV finalization. Its replacement
-and automatic verification run under launchd in the separate private directory
+The saved repeat false negative and VI-return bound are fixed. The completed
+600-second capture and all four negative controls pass verification. Final
+evidence is retained in the private directory
 `/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_complete/`.
-Acceptance remains pending its completed capture and controls; see `REPORT.md`.
+The WAV hash prefix is `67bce98acf15`; all 14 manifest hashes were verified.
+The physical protocol is dry-run qualified; physical acceptance remains separate.
 All commands below run from this directory, offline, on the detected M2 Ultra.
 Choose a new private output directory for another capture; retain prior evidence.
 
@@ -55,10 +55,13 @@ full results and a SHA-256 manifest privately. The script does not read the
 ROM's service counters or the frontend's FIFO diagnostic to clear underruns.
 For capture across heartbeat boundaries, `capture_job.zsh PRIVATE_OUT SOURCE_DIR`
 runs those two steps with direct-to-disk logs and exit receipts. Submit it as a
-single-use launchd job; an ephemeral tool session alone did not preserve the
+one-shot launchd plist with `RunAtLoad=true` and `KeepAlive=false`;
+restart-oriented submission repeatedly relaunched the completed wrapper, whose
+overwrite guard safely refused. An ephemeral tool session alone did not preserve the
 previous recording. Prepare a fresh private directory with the existing native
 binaries, reference, build metadata and staged ROM first. See the report's
-execution cursor for the active job and the finalization procedure.
+closed execution cursor and preserved launchd status. The completed registration
+has been removed; do not restart or overwrite this evidence group.
 
 Limits: digital repeat detection needs ≥8 ms of varied exact PCM, with at least
 eight distinct stereo sample pairs, and looks back 8–200 ms. Rolling keys index

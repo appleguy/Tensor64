@@ -2,12 +2,11 @@
 
 This is a **future physical run**, not a console reservation or an acceptance
 claim. This preflight has no GPU, WRX80, SC64, console, or physical-input actions.
-**Long dry run pending:** the saved repeat false negative is fixed, and the
-fresh eight-second Ares capture plus gap/repeat/hold/delete controls pass.
-The prior long capture was interrupted before finalization; its replacement
-runs independently under launchd with automatic verification. That 600-second
-capture and controls must finish before this protocol is
-dry-run qualified; see `REPORT.md`.
+**Dry-run qualified:** the completed Ares capture contains exactly 600 seconds
+at 32,006 Hz, with no sample-discontinuity suspects. Baseline exit 0 and
+gap/repeat/hold/delete control exits 1 are verified; see `REPORT.md` for hashes,
+metrics and detector limits. Delete fails duration, not a detected splice.
+The recording provides no physical idle-noise or listening result.
 The existing `../AUDIO_ACCEPTANCE_PROCEDURE.md`, Lane H release, shared
 `sc64_session` policy, ROM readback, private raw evidence, and immediate park
 remain applicable. No purchase, firmware change, voltage change or power cycle
