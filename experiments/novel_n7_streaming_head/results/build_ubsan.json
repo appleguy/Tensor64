@@ -1,0 +1,28 @@
+{
+  "label": "HOST; UNCLEAN",
+  "command": [
+    "clang",
+    "-std=c11",
+    "-O2",
+    "-fno-fast-math",
+    "-ffp-contract=off",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-dynamiclib",
+    "-o",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/libn7_ubsan.dylib",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/skip.c",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/vendor/head_argmax.c",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/vendor/gemv_i4.c",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n7_streaming_head/vendor/norm_quant.c"
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin\n",
+  "residuals": [
+    "HOST native build only; no ROM, execution parity or physical timing claim",
+    "Model ABI and workload limitations are in ABI_AND_BOUNDS.md"
+  ],
+  "binary_sha256": "41b6890a74750163dc2344ce68017287279981bb66b21d38e23d40f53f84f7ff"
+}
