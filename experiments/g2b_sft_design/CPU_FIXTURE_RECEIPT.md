@@ -1,5 +1,40 @@
 # G2-B synthetic CPU fixture receipt
 
+## Bounded admitted-document check
+
+Tensor64 `b2c3dfd3` adds a separate model-level CPU check over four admitted
+TRAIN documents and two DEV documents from the now-completed SCO-873 P1
+admission. It pins the admission receipt and each full role manifest, verifies
+the selected original-byte spans and their role, exclusion and rights fields,
+and uses T-50's current tokenizer candidate. It does not open EVAL. The reader
+rejects a changed manifest, a changed original span and a wrong-role row (one
+test passed).
+
+The P1 receipt SHA is `6889757488bd2401f390389a3efab136ff4e4a1859d4c3726b38476024a937e0`;
+the tokenizer SHA is `21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`.
+Four document updates had finite losses 9.70417, 9.71465, 9.71156 and
+9.69879, with gradient norms 0.87889, 0.80761, 0.99932 and 0.92956. Two DEV
+losses were 9.68925 and 9.68921; all 256 byte alphabet entries round-tripped.
+Three resumed model/optimizer updates matched losses, gradient norms and final
+weights exactly. This is a tiny model-level document test, **not** the actual
+trainer, a production replay, or a full admitted-data row-10 canary. No
+admitted Q&A phase is bound, so this check does not test chat masks or a
+250K-label EOS block. P1 is UNCLEAN and its all-DCLM coverage does not meet
+the planned curriculum shares; the P1 report retains further residuals.
+
+Reproduce on CPU from the Tensor64 root using Python with PyTorch, tokenizers
+and NumPy:
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m experiments.g2b_sft_design.admitted_cpu_canary \
+  --corpus /Volumes/NVM/Tensor64-Private/working/corpus_admission_p1_v1 \
+  --receipt-sha 6889757488bd2401f390389a3efab136ff4e4a1859d4c3726b38476024a937e0 \
+  --tokenizer experiments/g2b_tokenizer/p1_v1/tokenizer.json \
+  --tokenizer-sha 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c
+```
+
+## Earlier synthetic fixture
+
 Trainer and fixture implementation: Tensor64 `62a2a399`. This is provisional
 CPU evidence, not a freeze, a production launch command, or an admission
 receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
@@ -162,4 +197,5 @@ The fixture is single-process, CPU-only and bounded to 100 updates. It does not
 implement production-scale phase transition, actual 5M/19,465 boundary
 verification, large-corpus replay, or admission and near-duplicate qualification. The
 production G2-B launch guard remains in place; the cloud trainer has no fixture
-path. Run the admitted-data canary after SCO-873 supplies admitted TRAIN and DEV.
+path. The admitted-document check above does not replace an admitted-chat and
+trainer canary once the appropriate phase manifests are available.
