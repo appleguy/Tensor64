@@ -280,3 +280,81 @@ group. On the monitor wake, inspect `full-b8-supervisor-state.json`,
 `active-run.json`, the exact canonical lease row and both per-arm receipts.
 Require 50 valid timed samples per arm before reporting medians or deciding
 whether B/A exceeds 1.10. No Q15 kernel is authorized by the short probes.
+
+### Full B8 A/B completed; conditional kernel work triggered
+
+Both fresh processes completed three warmups followed by 50 timed optimizer
+updates. Each sample is positive and finite; recomputing the middle-pair median
+reconciles the display receipts (B's display rounds to 9384.43 ms).
+
+| Arm | Median optimizer update | Timed updates | Peak torch allocated |
+| --- | ---: | ---: | ---: |
+| A: FP32 + Triton qat_fast | 8.263990 s | 50 | 17.853 GB |
+| B: Q15 shared helper | 9.384435 s | 50 | 17.871 GB |
+| C: Q15 Triton | pending qualification and measurement | 0 | pending |
+
+`B/A = 1.1355816016`: the helper is 13.56% slower. This measured full-pair
+result, rather than the earlier single observations, triggers the conditional
+Q15 Triton implementation. Both arms used the same complete G2-B architecture,
+B8/S256/accum64, 131072 tokens/update, seed1996, BF16 autocast, static MoE,
+AdamW, QAT on, `qat_fast`, compile off, `expandable_segments:False`, pinned
+2700813f plus only 8e8341df, and PyTorch 2.14.1+cu126 on the GPU0 RTX4090.
+Peak memory is allocated bytes divided by 1e9, excluding reservation/driver
+allocations. This labelled B8 result does not resolve original B32 fit or
+measure candidate compiled training throughput.
+
+Source review corrects an earlier preparation note: these invocations omit
+stats deferral, so `collect_stats=True` remains enabled on every microbatch.
+Both arms include their normal telemetry at that cadence. The kernel must
+preserve Q15 clamp/evaluation counts, rather than obtain speed by dropping
+telemetry. The benchmark-preparation note is corrected accordingly.
+
+The supervisor completed without a failure in 972.365 seconds, inside the
+coordinated 1200-second cap and before expiry. Both child processes exited.
+The final active receipt records canonical release, the exact token's row is
+free, and an independent completion snapshot shows GPU0 at 0 MiB / 0% with no
+compute application on its UUID. The completed-run Paperclip monitor is cleared.
+Raw run remains `full-ab-b8-20261106T140221Z` under the WRX result root.
+Private `full-b8-attempt-receipts.tar`, both full JSON receipts,
+`full-b8-completion.json` and `SHA256SUMS-full-b8-results` retain all samples,
+launches, admissions, supervisor output and release evidence. The A/B table is
+posted on this issue and SCO-869 (G2-B run design).
+
+### Q15 candidate: CPU-checked, CUDA qualification pending
+
+`triton_q15.py` adds isolated 2D and stacked-expert kernels. It computes codes
+against the FP32 source scale and dequantizes with the rounded, bounded Q15
+scale, returns FP32 like the shared helper, and has an identity STE. Enabled
+telemetry records the same rounded-scale evaluations and upper clamp counts;
+disabled telemetry adds no count buffer. The legacy FP32 kernels and arithmetic
+are unchanged. This candidate is not wired into `qat_fast` before CUDA parity.
+
+The new numerical suite passed three CPU test groups: 116 individual cases and
+120530688 elements, including all eligible tile-quantized matrices from the
+regenerated frozen-fixture source (state hash `2a1db4fbcc52`, matching the
+accepted frozen fixture), random FP32/FP16/BF16 weights, strided/partial-column
+and stacked layouts, near-zero values, scale/code ties, clamp edges, exact
+output bits, telemetry counts and identity gradients. CPU fallback parity does
+not prove the Triton CUDA implementation. Receipt:
+`/Volumes/NVM/Tensor64-Private/t53-qat-benchmark/q15-cpu-qualification.json`.
+
+`qualify-q15.ps1` is prepared for a fresh task-owned grant with
+`executionMode=q15-qualification-c`, `recipe=B8-S256-A64` and a coordinated
+1200-second combined maximum. Its native PS7 syntax check passed. It verifies
+the candidate overlay hash, exact GPU0/holder/token/expiry and current device,
+process and host readiness before running the CUDA numerical suite, bounded
+to 180 seconds. On failure it stops only its own process and releases only
+after GPU0-clear and matching ownership checks. On success it retains the
+same live grant for immediate integration and arm C, recording slot start
+time for the remaining combined budget. It has not run on GPU.
+
+Next: Training coordinates the new slot through T-54 (GPU0 benchmark slot).
+This assignee executes the prepared CUDA qualification. Only after its actual
+bit-exact PASS: wire both Q15 quantizers into the model-local `qat_fast` path,
+preserve telemetry and static expert dispatch, run focused integration checks,
+and measure a fresh arm C with the identical B8 recipe, three warmups and 50
+timed updates. Bound C by the remaining combined cap and lease expiry, then
+prove release and publish its receipt. If qualification fails, correct that
+specific numerical defect and coordinate renewal; do not claim qualification
+or silently keep an expired/released token. No new GPU or spend occurred in
+the CPU preparation phase. HOST / UNCLEAN residuals remain as above.

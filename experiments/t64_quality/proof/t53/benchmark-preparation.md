@@ -34,9 +34,12 @@ python experiments/t64_quality/bench_step.py
 ```
 
 For B change only the scale to `q15` and the output paths to `B-q15-helper`.
-The existing benchmark collects model telemetry on the final microbatch of each
-optimizer update in both arms. Record that cadence with results; the candidate
-trainer logs less often. Verify CUDA visibility resolves to physical GPU0 and
+Correction from execution-source review: the invocation above does not enable
+stats deferral. The model's default `collect_stats=True` therefore collects
+telemetry on every microbatch in both arms. Final-microbatch-only collection
+requires the optional deferral/device-telemetry path, absent from these arms.
+Record that cadence with results; the candidate trainer can log less often.
+Verify CUDA visibility resolves to physical GPU0 and
 that Triton is installed before launch. Take fresh admission and the shared
 exclusive lease from Tensor64 Training; a stale free lease row is insufficient.
 Keep the combined measurement within approximately 15 minutes of GPU0 time.
