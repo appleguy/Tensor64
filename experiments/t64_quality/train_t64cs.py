@@ -762,7 +762,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--g2b-cpu-fixture-train", type=Path, default=None,
-                    help="Experimental small CPU-only G2-B fixture manifest; not a production launch path")
+                    help="Experimental small CPU-only G2-B fixture manifest (synthetic or labelled mixed canary); not a production launch path")
     ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-dev", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-dev-sha", default=None)
@@ -1323,15 +1323,15 @@ def main() -> None:
         train_manifest, dev_manifest = load_fixture_manifests(
             args.g2b_cpu_fixture_train, args.g2b_cpu_fixture_train_sha,
             args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha)
-        if not train_manifest["synthetic"] or not dev_manifest["synthetic"]:
-            raise ValueError("G2-B CPU fixture requires explicitly synthetic TRAIN and DEV manifests")
+        if train_manifest.get("fixture_kind") != dev_manifest.get("fixture_kind"):
+            raise ValueError("G2-B CPU fixture TRAIN and DEV kinds differ")
         if train_manifest["phase"] not in {None, "stable"}:
             raise ValueError("initial G2-B CPU fixture manifest must be stable")
         decay_manifest = (load_fixture_manifests(args.g2b_cpu_fixture_decay, args.g2b_cpu_fixture_decay_sha,
                                                  args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha)[0]
                           if args.g2b_cpu_fixture_decay is not None else None)
-        if decay_manifest is not None and not decay_manifest["synthetic"]:
-            raise ValueError("G2-B CPU fixture decay manifest must be explicitly synthetic")
+        if decay_manifest is not None and decay_manifest.get("fixture_kind") != train_manifest.get("fixture_kind"):
+            raise ValueError("G2-B CPU fixture decay manifest kind differs")
         sampler_options = dict(seed=args.seed, left_len=left_ctx_len,
                                tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
         if args.g2b_cpu_fixture_chat_store is not None:

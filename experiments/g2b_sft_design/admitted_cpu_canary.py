@@ -26,6 +26,8 @@ def sha(path):
 
 
 def read_role(root, role, receipt, count):
+    if role not in {"TRAIN", "DEV"} or not isinstance(count, int) or count < 1:
+        raise ValueError("only bounded TRAIN and DEV reads are permitted")
     manifest = root / f"{role}.jsonl"
     if sha(manifest) != receipt["output_files"][manifest.name]["sha256"]:
         raise ValueError(f"{role} manifest hash mismatch")

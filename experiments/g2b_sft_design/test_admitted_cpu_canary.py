@@ -7,6 +7,10 @@ from experiments.g2b_sft_design.admitted_cpu_canary import read_role
 
 
 def test_role_reader_requires_pinned_manifest_and_original_bytes(tmp_path):
+    with pytest.raises(ValueError, match="only bounded TRAIN and DEV"):
+        read_role(tmp_path, "EVAL", {}, 1)
+    with pytest.raises(ValueError, match="only bounded TRAIN and DEV"):
+        read_role(tmp_path, "TRAIN", {}, 0)
     raw = b"original document"
     binary = tmp_path / "TRAIN.utf8.bin"
     binary.write_bytes(raw)

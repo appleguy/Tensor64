@@ -36,8 +36,8 @@ class CatalogDev:
             raise ValueError("DEV catalog hash mismatch")
         with closing(self._connect()) as db:
             row = db.execute("SELECT sha256,phase,synthetic FROM manifests WHERE role='DEV'").fetchone()
-            if row != (self.dev_sha, None, 1):
-                raise ValueError("DEV catalog binding differs or is not synthetic")
+            if row not in ((self.dev_sha, None, 1), (self.dev_sha, None, 2)):
+                raise ValueError("DEV catalog binding differs or is not a CPU fixture")
 
     def val_batches(self, name, n_seqs, batch_size, device):
         if name not in self.val or n_seqs <= 0 or batch_size <= 0:

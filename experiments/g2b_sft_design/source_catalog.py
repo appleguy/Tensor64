@@ -43,8 +43,9 @@ def _ingest(connection, path, expected_sha, role):
             any(not isinstance(v, str) or not v for v in families) or len(set(families)) != len(families)):
         raise ValueError("manifest requires unique TRAIN source families")
     family_set = set(families)
+    mode = 1 if manifest.get("synthetic") is True else 2 if manifest.get("fixture_kind") == "admitted_documents_synthetic_chat" else 0
     connection.execute("INSERT INTO manifests VALUES (?, ?, ?, ?)",
-                       (role, expected_sha, manifest.get("phase"), int(manifest.get("synthetic") is True)))
+                       (role, expected_sha, manifest.get("phase"), mode))
     record_count = 0
     for source in sources:
         if not isinstance(source, dict) or set(source) != {"source_id", "path", "sha256", "kind"}:
@@ -170,8 +171,8 @@ def iter_catalog_records(path, expected_sha, role):
 def load_fixture_manifests(train_path, train_sha, dev_path, dev_sha):
     """Verify into an ephemeral catalog, then materialize the CPU fixture API.
 
-    Materialization is deliberately synthetic-only and remains bounded by the
-    fixture's own memory needs. This does not create an admitted-data path.
+    Materialization is bounded to CPU fixtures, including explicitly labelled
+    mixed canaries. It does not qualify admission or create a production path.
     """
     with tempfile.TemporaryDirectory(prefix="t55-catalog-fixture-") as directory:
         path = Path(directory) / "sources.sqlite"
@@ -182,8 +183,8 @@ def load_fixture_manifests(train_path, train_sha, dev_path, dev_sha):
             manifests = {}
             for role in ("TRAIN", "DEV"):
                 metadata = db.execute("SELECT sha256,phase,synthetic FROM manifests WHERE role=?", (role,)).fetchone()
-                if metadata is None or metadata[2] != 1:
-                    raise ValueError("catalog fixture requires explicitly synthetic TRAIN and DEV")
+                if metadata is None or metadata[2] not in (1, 2):
+                    raise ValueError("catalog fixture requires explicitly synthetic TRAIN and DEV or a labelled mixed canary")
                 rows = db.execute("SELECT record_id,content_sha256,body FROM records WHERE role=? ORDER BY rowid", (role,))
                 records, record_ids, content_hashes = [], set(), set()
                 for record_id, content_sha, body in rows:
@@ -192,7 +193,11 @@ def load_fixture_manifests(train_path, train_sha, dev_path, dev_sha):
                     content_hashes.add(content_sha.hex())
                 sources = list(db.execute("SELECT source_id,sha256 FROM sources WHERE role=?", (role,)))
                 manifests[role] = {"role": role, "phase": metadata[1], "manifest_sha256": metadata[0],
-                                   "records": records, "synthetic": True,
+                                   "records": records, "synthetic": metadata[2] == 1,
                                    "source_ids": {x[0] for x in sources}, "source_hashes": {x[1] for x in sources},
                                    "record_ids": record_ids, "content_hashes": content_hashes}
+                if metadata[2] == 2:
+                    manifests[role]["fixture_kind"] = "admitted_documents_synthetic_chat"
+            if manifests["TRAIN"].get("fixture_kind") != manifests["DEV"].get("fixture_kind"):
+                raise ValueError("fixture TRAIN and DEV kinds differ")
             return manifests["TRAIN"], manifests["DEV"]

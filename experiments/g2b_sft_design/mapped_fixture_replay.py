@@ -1,7 +1,8 @@
-"""Synthetic-only bridge from the trainer fixture to compact mapped windows.
+"""CPU-fixture bridge to compact mapped windows.
 
-This deliberately retains the fixture's in-memory manifest, chat records and
-audit ledger. It is not a production corpus loader or an admission check.
+This retains the fixture's in-memory manifest, chat records and audit ledger.
+Mixed-canary labels are self-declared and are not admission checks. It is not a
+production corpus loader.
 """
 from __future__ import annotations
 
@@ -22,8 +23,9 @@ class MappedFixtureReplay(VerifiedReplay):
 
     def __init__(self, train, dev, tokenizer, seq_len, phase="stable", seed=1996,
                  left_len=2, tokenizer_sha=None):
-        if not train.get("synthetic") or not dev.get("synthetic"):
-            raise ValueError("mapped fixture accepts synthetic data only")
+        if (train.get("fixture_kind") != "admitted_documents_synthetic_chat" or
+                dev.get("fixture_kind") != "admitted_documents_synthetic_chat") and not (train.get("synthetic") and dev.get("synthetic")):
+            raise ValueError("mapped fixture requires synthetic data or a labelled mixed canary")
         super().__init__(train, dev, tokenizer, seq_len, phase, seed, left_len, tokenizer_sha)
         self._documents = []
         self._document_hashes = []
@@ -88,8 +90,8 @@ class MappedFixtureReplay(VerifiedReplay):
         self._compact.set_view(np.asarray(ordinals, dtype=np.uint32), binding=manifest["manifest_sha256"])
 
     def transition(self, phase, train, dev, tokenizer):
-        if not train.get("synthetic"):
-            raise ValueError("mapped fixture accepts synthetic data only")
+        if not train.get("synthetic") and train.get("fixture_kind") != "admitted_documents_synthetic_chat":
+            raise ValueError("mapped fixture requires synthetic data or a labelled mixed canary")
         super().transition(phase, train, dev, tokenizer)
         self._bind_general(train, tokenizer)
 
