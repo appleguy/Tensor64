@@ -17,13 +17,14 @@ import (
 )
 
 type inventory struct {
-	Schema string `json:"schema"`
-	Status string `json:"status"`
-	ELF    string `json:"elf_sha256"`
-	Map    string `json:"map_sha256"`
-	ROM    string `json:"rom_sha256"`
-	Log    string `json:"guest_log_sha256"`
-	State  struct {
+	Schema  string `json:"schema"`
+	Status  string `json:"status"`
+	Context int    `json:"context_length"`
+	ELF     string `json:"elf_sha256"`
+	Map     string `json:"map_sha256"`
+	ROM     string `json:"rom_sha256"`
+	Log     string `json:"guest_log_sha256"`
+	State   struct {
 		Offset uint64 `json:"offset_bytes"`
 		Size   uint64 `json:"size_bytes"`
 	} `json:"state_symbol_inside_bss_not_additional_allocation"`
@@ -42,6 +43,14 @@ type inventory struct {
 type contract struct {
 	Layout   map[string]any   `json:"layout"`
 	Bindings []events.Binding `json:"bindings"`
+}
+
+func parseInventory(data []byte, context int) (inventory, error) {
+	var inv inventory
+	if json.Unmarshal(data, &inv) != nil || inv.Schema != "g3-linked-evidence-inventory-v1" || inv.Status != "INCOMPLETE_NOT_A_DEPLOYMENT_LAYOUT" || inv.Context != context || inv.ELF == "" || inv.Map == "" || inv.ROM == "" || inv.Log == "" {
+		return inv, fmt.Errorf("invalid inventory or context mismatch")
+	}
+	return inv, nil
 }
 
 func run() error {
@@ -63,9 +72,9 @@ func run() error {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	var inv inventory
-	if json.Unmarshal(stdout.Bytes(), &inv) != nil || inv.Schema != "g3-linked-evidence-inventory-v1" || inv.Status != "INCOMPLETE_NOT_A_DEPLOYMENT_LAYOUT" || inv.ELF == "" || inv.Map == "" || inv.ROM == "" || inv.Log == "" {
-		return fmt.Errorf("inventory failed: %v: %s", err, stderr.String())
+	inv, parseErr := parseInventory(stdout.Bytes(), *ctx)
+	if parseErr != nil {
+		return fmt.Errorf("inventory failed: %v: %v: %s", parseErr, err, stderr.String())
 	}
 	log, err := os.ReadFile(*logPath)
 	if err != nil {
