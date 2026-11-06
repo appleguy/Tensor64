@@ -64,6 +64,7 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - Owed writes, all posted through plain `pc`: C1 slice T-64 (W1 C1 certify, Codex Sol XHigh); SCO-889 decision on SCO-864 (comment 2d48191f). The T-58 gate note is moot. The SCO-1031 Qwen-lane raise is dropped: the 13 issues Board restored fill all four WRX80 slots.
    - 11-06: SCO-595 (critical-path row 1) moved to Terra Worker 2 in todo, and T-50 to Terra Worker 4 (still blocked on SCO-873), both off the paused Codex Terra XHigh seat, which is held for the outside Platform Lead. SCO-537 closed done (superseded by W1 production). Decision-card rev 6.
    - 11-06: all four WRX80 local-model slots are on platform studies (SCO-1062/1071/1072/1058), so the Tensor64 local lanes are starved. Moved the CPU-only work to Codex burst: SCO-868 to Sol High, SCO-873 to Sol XHigh, both with Burst-Writes in the description. T-61 stays Qwen-family by design; Board got a notice asking for the next Qwen slot (cross-session, no reply needed). SCO-885 (G3 fallback, row 8) moved to Codex Luna XHigh. Still on local lanes: SCO-303 and T-18/T-24/T-60 (SC64 work, admission needed), SCO-299 (Runpod, held until the G2-B freeze). SCO-302 waits on SCO-309 and the 16K eval slice; SCO-827 and SCO-633/634/828 are medium CPU studies left on their lanes. The next-writes queue is empty. Decision-card rev 7.
+   - 11-06: T-50 tokenizer `21e89114` (bound in the PREREG at f2b40a12) and SCO-873 P1 admission (receipt 68897574) landed. P1 TRAIN is only about 43.6M unique tokens, so the 4-epoch cap would cut the G2-B main run to about 174M positions. Filed T-65 (P2 admission, Codex Sol XHigh, critical) to extend TRAIN to ≥750M from g2_root_a with DEV/EVAL fixed; it copies the one quarantined input out first. T-55 told the manifests landed (comment 76d68c15). SCO-595 scope call: ares may use the Mac Pro's Metal display driver through `run_ares_mac.sh`, with SRAM, ares-log or RDRAM-dump output, and an instrumentation-only variant as the fallback; back to todo. The Lead worked SCO-827 (closed), SCO-633, SCO-634 and SCO-828 (commits e765d5cc, 1b2ed366, b313f593, 09d82313). The last three are held by queued Lead runs (409 on update): close each from its op with a done receipt whose report is `AI_Agent_Runtime/tmp/sco864/batch/{633,634,828}-done.md`. Decision-card rev 8 (5455ee49).
    - Repo reconciliation is mine (SCO-677). On 11-05 the owner said to manage it directly, outside Paperclip, using minimal helper agents. It is done; the record is `AI_Agent_Runtime/archive/tensor64-reconciliation-20261105/README.md`.
      - Canonical: 258 workspace-only files ported and pushed, f20b1269..09d69811, 17 commits, one per issue.
        - `experiments/novel_n2..n8_*`;
@@ -84,13 +85,13 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
        - SCO-272 finding filed as T-63 (Platform Lead): 9 tag commits have no patch-id match on Paperclip master.
        - SCO-763, SCO-764 and SCO-677 are closed done, with the archive README as evidence.
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
-2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
+2. Review T-65 (P2 admission). Then freeze the G2-B PREREG (Nov 9): bind the SCO-873/T-65 rows at PREREG lines 38/100/104 (they still say "SCO-873 is currently pending") and the T-55/T-57 results, then admit the run on a leased 4090 plus the Runpod arms (Training).
 3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
    - The only quantified saving is an illustrative 18 tokens per wake.
    - Per-seat skill isolation is Platform scope, and no agent merge is supported.
    - Adopt only its compact restore map in new Tensor64 slice briefs: objective and acceptance, then paths and scope, verified state and next action, admission and stop conditions, and ranked short reads.
    - Posted on SCO-864 (comment 2d48191f).
    - SCO-872 (sampler cost) is done: modelled at 144.7 ms/token at 16K, so 433 + 145 ms still clears 1 tok/s. The sampler pick waits on SCO-868.
-3. Review SCO-885 when it lands. Check on SCO-873, SCO-595 and the 589→592 chain; refresh the decision card.
+3. Review SCO-885 when it lands. Check on SCO-595 and the 591→592 chain (assign SCO-592 once SCO-591 lands); refresh the decision card.
 
 Restart: wake on SCO-864 in tmux `tensor64-lead` (kept conversation). Seat runs Opus at extra-high effort (owner, 11-05); keep it on restart. Read documents decision-card, next-writes, plan-30d and insights-review, then this file.
