@@ -191,6 +191,26 @@ def test_trainer_cpu_fixture_resume(tmp_path):
                              capture_output=True, text=True, timeout=90)
     assert refused.returncode != 0 and "unique milestone without recording it" in refused.stderr
     assert not (missing_milestone / "progress.jsonl").exists()
+    premature_branch = tmp_path / "premature-branch"
+    premature_branch.mkdir()
+    milestone = torch.load(branch / "g2b_fixture_unique.pt", map_location="cpu", weights_only=False)
+    milestone["g2b_cpu_fixture_boundaries"]["branch_saved"] = True
+    torch.save(milestone, premature_branch / "latest.pt")
+    refused = subprocess.run([*base, "--save-dir", str(premature_branch), *boundary_options,
+                              "--g2b-cpu-fixture-resume-branch"], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "branch hold before reaching it" in refused.stderr
+    assert not (premature_branch / "progress.jsonl").exists()
+    premature_unique = tmp_path / "premature-unique"
+    premature_unique.mkdir()
+    milestone = torch.load(branch / "g2b_fixture_unique.pt", map_location="cpu", weights_only=False)
+    milestone["g2b_cpu_fixture_boundaries"]["unique_target"] = 10000
+    torch.save(milestone, premature_unique / "latest.pt")
+    refused = subprocess.run([*base, "--save-dir", str(premature_unique), *boundary_options,
+                              "--g2b-cpu-fixture-unique-target", "10000"], env=env,
+                             capture_output=True, text=True, timeout=90)
+    assert refused.returncode != 0 and "unique milestone before reaching it" in refused.stderr
+    assert not (premature_unique / "progress.jsonl").exists()
     assert held["step"] == 2 and not held["qat_enabled"] and held["qat_scale"] == "q15"
     assert held["g2b_cpu_fixture_boundaries"]["branch_saved"]
     refused = subprocess.run([*base, "--save-dir", str(branch), *boundary_options], env=env,

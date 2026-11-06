@@ -306,3 +306,5 @@ The fixture resume path also rejects a checkpoint whose unique-label count
 has reached its configured milestone but whose saved milestone flag is absent.
 The trainer regression corrupts that flag and confirms refusal before a new
 update. This is fixture-only coverage, not an actual 5M-label trainer run.
+It also rejects prematurely recorded milestone and branch-hold flags before
+the restored count or step reaches the corresponding boundary.

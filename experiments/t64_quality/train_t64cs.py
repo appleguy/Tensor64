@@ -1600,8 +1600,13 @@ def main() -> None:
                 if (sampler.ledger.unique_chat_labels >= fixture_boundaries.unique_target
                         and not fixture_boundaries.milestone_saved):
                     raise ValueError("fixture checkpoint reached unique milestone without recording it")
+                if (sampler.ledger.unique_chat_labels < fixture_boundaries.unique_target
+                        and fixture_boundaries.milestone_saved):
+                    raise ValueError("fixture checkpoint recorded unique milestone before reaching it")
                 if ck["step"] >= fixture_boundaries.branch_step and not fixture_boundaries.branch_saved:
                     raise ValueError("fixture checkpoint reached branch without recording the hold")
+                if ck["step"] < fixture_boundaries.branch_step and fixture_boundaries.branch_saved:
+                    raise ValueError("fixture checkpoint recorded branch hold before reaching it")
                 if fixture_boundaries.branch_saved and not args.g2b_cpu_fixture_resume_branch:
                     raise RuntimeError("fixture branch is held; explicitly resume the CPU fixture")
                 if fixture_boundaries.branch_saved and sampler.phase == "stable":
