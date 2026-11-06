@@ -1,0 +1,179 @@
+{
+  "label": "HOST source hashing / UNCLEAN; working bytes may be dirty; HEAD is not byte identity",
+  "git_heads_at_packaging": {
+    "/Volumes/NVM/AI_Coding_Projects/Tensor64": "db814282266b233d2be553df93524e6dc88dc3b4",
+    "/Volumes/NVM/n64-research": "517789256283888eba23d05c610a43febe0dcae2",
+    "/Volumes/NVM/Paperclip/workspaces/tensor64": "686a8e9812869776be81ae8451b78ea87327f86d"
+  },
+  "files": [
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json",
+      "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92",
+      "bytes": 1117,
+      "line_count": 49
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/t64cs_hybrid.py",
+      "sha256": "032408a4bd8c3080d944a03b0bab28977e138af982e093495ea5bdf3631d58d8",
+      "bytes": 44430,
+      "line_count": 869
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/moe_lookahead.py",
+      "sha256": "8d2e0dfb47524121bb67c68bbdd2bc0bbb7e4c26c4623b2dd6ee6d3c88126ab0",
+      "bytes": 7835,
+      "line_count": 145
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/engram_v2.py",
+      "sha256": "74531b29ebaf1cb5ddcd54aa5267cfe23c7538b2993a262e7fbaa1be58828ced",
+      "bytes": 11584,
+      "line_count": 262
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/export_tile_bits_v1.py",
+      "sha256": "a1b2a89afa53dd91e096dd8afbd5c6a2a89e99f92d55660049b9dda6bb6e3347",
+      "bytes": 23836,
+      "line_count": 461
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/t64_quality/qat_bits_v1.py",
+      "sha256": "12cb47290cc2e02a5156c57df7bebf3b9404013199b57e2afa92cdd4c7ee49ef",
+      "bytes": 1470,
+      "line_count": 34
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/codesign/event_sim/multi_position_v1.py",
+      "sha256": "286cb526c6a2a33a7ba9fe7a48b80d9723388683a75c09a6b600b4304340f914",
+      "bytes": 26123,
+      "line_count": 539
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_multipos_i4_probe/rsp_multipos_q6.S",
+      "sha256": "da5d1078da80c339e2b7e3604e3680e09e0b207d71bdba40de2a74438742f913",
+      "bytes": 7948,
+      "line_count": 354
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_multipos_i4_probe/main_q6.c",
+      "sha256": "14e0e68ee9f15e54691599460d8829292990d37f519a4c28c070f02d23e9de64",
+      "bytes": 16558,
+      "line_count": 374
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_multipos_i4_probe/q6_candidate_contract.json",
+      "sha256": "d5291e41191b88f8ead0b44f47b4dd926674128cbf16491599b51a60b380067f",
+      "bytes": 7131,
+      "line_count": 114
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/rsp_multipos_i4_probe/RESULT.md",
+      "sha256": "d5f8b20705186a3587bb5707ff503a4ccb23f4d2ebee43aea61a1a8a63fe1b9b",
+      "bytes": 30114,
+      "line_count": 122
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-29_tick_m_q6_score_v1.json",
+      "sha256": "7e467ab9e75a072c0d4241632ace60f472c58f422d47d997c239c03e396a8f45",
+      "bytes": 5758,
+      "line_count": 181
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-29_rdram_stock_baseline_v1.md",
+      "sha256": "228d42d098d478249024a341940a7719c8cb1d58f58f4269294418bd5d49dba8",
+      "bytes": 6612,
+      "line_count": 57
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-29_rdram_geometry_expansion_v1.md",
+      "sha256": "42e61af32cd8e499de5d505b81b08f059e62eac802f7b2b64b63e6a2df927957",
+      "bytes": 7913,
+      "line_count": 56
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-24_fast_pi_headroom_v1.md",
+      "sha256": "e60558970b7751951d6f422b39f072b4e93957c7fdf92cc9180f0aebd9e266ed",
+      "bytes": 6489,
+      "line_count": 29
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-24_fast_pi_soak_v1.md",
+      "sha256": "128ea67b13d1f1f40dc4f20bc734b5da9dbad0785288a02a48e61d8accbd701d",
+      "bytes": 7607,
+      "line_count": 47
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_lightning_teacher_match_plan_v1.md",
+      "sha256": "9665c4936d0bb612429d8d0ac7e8f65d58145714616e365dfea222df4c428162",
+      "bytes": 26549,
+      "line_count": 83
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/docs/research_notes/2026-10-27_spec_decode_acceptance_replay_host_v1.md",
+      "sha256": "c76d0adda36f069dff33675f33aa8805b09b116d71065caa63c7af0154229d95",
+      "bytes": 9482,
+      "line_count": 102
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/e2e_decoder_v1/e2e_core.h",
+      "sha256": "da37be05aecafa022bddf75e59088b96774661171371b3ff0b4d935dc99ff82b",
+      "bytes": 4913,
+      "line_count": 97
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco133/retained_exporter_manifest.json",
+      "sha256": "8aa1c650469f462c2f576e4ec30217dd8f6bed8fca72a7478dce50a7a10ca3a5",
+      "bytes": 3747,
+      "line_count": 95
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance/README.md",
+      "sha256": "ccc11765cee11243c19c024b2e4b0ed1cf13660ba7dd496405a24e0a42c70add",
+      "bytes": 12168,
+      "line_count": 60
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance/results_source_geometry/tables.md",
+      "sha256": "9b570da051cef09a8eb834ec88cd9921c9ce761c9946e3f6596c1a64c5b0d82b",
+      "bytes": 14270,
+      "line_count": 103
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance/results_source_geometry/summary.json",
+      "sha256": "1264d34fbad39887068e3f31cf38042f54269046a25fd98a69d6a6c6b3179dd1",
+      "bytes": 366239,
+      "line_count": 10577
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/workspaces/tensor64/sco157_audit/q6-new-capture-summary.json",
+      "sha256": "e37f0477ff5b62f9b4fb4a84a29d24f47e78b23641b342dee631f089f30f52af",
+      "bytes": 1343,
+      "line_count": 60
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/n64-reference/flashcarts/sc64/source/docs/01_memory_map.md",
+      "sha256": "f1520373c05a7becaf571aff059f0e668a75f9a3e4b8c8c58bac2d0fb8c12e9b",
+      "bytes": 15746,
+      "line_count": 239
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/n64-reference/manuals/sgi/RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md",
+      "sha256": "55ead3eb11b95a69deb22f6c4904d1f85afcf387402c9d1c5994f53245bc55ba",
+      "bytes": 2715,
+      "line_count": 29
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/skills/n64-summercart64/references/cart_sdram_map.md",
+      "sha256": "42a7afda93c200bf40c360c826e57618a69a00f0b934340487b9e46dba48d4bd",
+      "bytes": 2218,
+      "line_count": 21
+    }
+  ],
+  "locators": {
+    "t64cs_hybrid.py": "attention: source lines 351-373; model init 391-420; loop/KV/routing/injection 570-657; head 660-689",
+    "moe_lookahead.py": "routing meanings lines 1-24; shifted early state 74-81; byte-only footprint 139-146",
+    "rsp_multipos_q6.S": "DMEM layout lines 5-32; relocated activation load in dot_and_accumulate; group DMA/commands",
+    "SC64 map": "upstream a1e7996d2cbece686820a5c785029c68514f17b0 docs/01_memory_map.md:39-65",
+    "SGI RSP guide": "Version 1.1 cover / revision 1.0 internal; printed pp23-31,96-97; private original SHA in source note"
+  }
+}

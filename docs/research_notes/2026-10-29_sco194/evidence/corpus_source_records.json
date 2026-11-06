@@ -1,0 +1,82 @@
+[
+  {
+    "id": "sgi-n64-rsp-programmers-guide-v1.1-1996",
+    "local_path": "manuals/private/rights-unclear/sgi-rsp/SGI_Nintendo_64_RSP_Programmers_Guide.pdf",
+    "title": "Nintendo Ultra64 RSP Programmer\u2019s Guide",
+    "project": "SGI / Nintendo 64 RSP",
+    "original_url": "https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf",
+    "canonical_repository_url": null,
+    "not_applicable_fields": {
+      "canonical_repository_url": "Standalone vendor manual hosted by an archival mirror; no source repository applies."
+    },
+    "revision": "Cover says Version 1.1; running page footers say Revision 1.0. The artifact is preserved as served; version conflict is unresolved.",
+    "retrieval_date": "2026-10-05",
+    "document_date": "1996 copyright; publication date not stated",
+    "file_type": "pdf",
+    "file_bytes": 1330528,
+    "sha256": "6ec646ba9bd836af9aa30ae90099af55dbaf291fbd8b39ff8be5664ada3bd668",
+    "license": "Copyright 1996 Silicon Graphics Computer Systems, Inc.; all rights reserved. No redistribution license or permission established.",
+    "redistribution_status": "private local copy in ignored rights-unclear storage; do not redistribute",
+    "source_class": "primary-vendor-documentation",
+    "tags": [
+      "nintendo-64",
+      "sgi",
+      "rsp",
+      "rsp-dma",
+      "cop0",
+      "vector-unit",
+      "imem",
+      "dmem",
+      "programmers-guide"
+    ],
+    "relevance": "Primary SGI RSP programmer guide with RSP ISA, COP0/status and DMA programming sections; useful for workload design and RSP/PI contention questions. DMA rate statements are documentation claims, not physical measurements.",
+    "machine_searchable": true,
+    "ocr_required": false,
+    "superseded_by": null,
+    "not_committed": true,
+    "document_author": "Silicon Graphics Computer Systems, Inc.",
+    "document_identifier": "Nintendo Ultra64 RSP Programmer\u2019s Guide",
+    "page_count": 331,
+    "document_date_basis": "Cover copyright is 1996; cover lists Version 1.1 while internal page footers list Revision 1.0.",
+    "rights_notice": "Copyright notice says \u00a91996 Silicon Graphics Computer Systems, Inc. All Rights Reserved; no redistribution license is stated.",
+    "text_extraction_path": "manuals/private/rights-unclear/sgi-rsp/SGI_Nintendo_64_RSP_Programmers_Guide.txt",
+    "text_extraction_sha256": "79b6349a43bc6b5f48cfb557d8caefbf184bce31b6598cffdb553b5d4674b03b",
+    "text_extraction_tool": "Poppler pdftotext 26.09.0 -layout"
+  },
+  {
+    "id": "sgi-n64-rsp-programmers-guide-v1.1-1996-text-private",
+    "local_path": "manuals/private/rights-unclear/sgi-rsp/SGI_Nintendo_64_RSP_Programmers_Guide.txt",
+    "title": "Searchable text extraction of Nintendo Ultra64 RSP Programmer\u2019s Guide",
+    "project": "SGI / Nintendo 64 RSP",
+    "original_url": "https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf",
+    "canonical_repository_url": null,
+    "not_applicable_fields": {
+      "canonical_repository_url": "Derived from a standalone vendor manual hosted by an archival mirror; no source repository applies."
+    },
+    "revision": "Derived from cover Version 1.1 / internal Revision 1.0 PDF; parent PDF SHA-256 6ec646ba9bd836af9aa30ae90099af55dbaf291fbd8b39ff8be5664ada3bd668.",
+    "retrieval_date": "2026-10-05",
+    "document_date": "1996 copyright; publication date not stated",
+    "file_type": "pdftotext-layout-extraction",
+    "file_bytes": 493565,
+    "sha256": "79b6349a43bc6b5f48cfb557d8caefbf184bce31b6598cffdb553b5d4674b03b",
+    "license": "Derived from SGI copyrighted material; redistribution permission not established.",
+    "redistribution_status": "private local derivative in ignored rights-unclear storage; do not redistribute",
+    "source_class": "primary-vendor-documentation-extraction",
+    "tags": [
+      "nintendo-64",
+      "sgi",
+      "rsp",
+      "rsp-dma",
+      "cop0",
+      "searchable-text"
+    ],
+    "relevance": "Offline searchable text extraction for the RSP Programmer\u2019s Guide; original PDF remains necessary for layout inspection.",
+    "machine_searchable": true,
+    "ocr_required": false,
+    "superseded_by": null,
+    "not_committed": true,
+    "extraction_tool": "Poppler pdftotext 26.09.0 with -layout",
+    "line_count": 12018,
+    "parent_pdf_sha256": "6ec646ba9bd836af9aa30ae90099af55dbaf291fbd8b39ff8be5664ada3bd668"
+  }
+]

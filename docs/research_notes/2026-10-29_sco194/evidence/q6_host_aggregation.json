@@ -1,0 +1,60 @@
+{
+  "label": "HOST aggregation of PHYS diagnostic bytes, not independent review or strict-verifier acceptance",
+  "run": "2026-10-29T09:04:32.732Z",
+  "sample_count": 128,
+  "nonzero_error_sample_count": 0,
+  "unstable_fixture_M_schedule_count": 0,
+  "A_S_differing_fixture_M_count": 0,
+  "DONE_ok_1_and_128_samples": true,
+  "median_raw_Count_ticks": {
+    "1": {
+      "A": 12474.0,
+      "S": 12226.0,
+      "N": 1931.0
+    },
+    "2": {
+      "A": 20859.5,
+      "S": 22422.0,
+      "N": 2004.0
+    },
+    "4": {
+      "A": 38007.5,
+      "S": 42740.0,
+      "N": 2087.5
+    },
+    "8": {
+      "A": 72560.0,
+      "S": 83519.5,
+      "N": 2331.5
+    }
+  },
+  "timer_boundary": "first RSPQ write through RSPQ wait after output DMA; no full decoder or tokens/s claim",
+  "boot_1_oracle_hash_mismatches": 0,
+  "boot_2_sample_count": 128,
+  "boot_2_nonzero_errors": 0,
+  "boot_2_oracle_hash_mismatches": 0,
+  "cross_boot_sample_hash_maps_equal": true,
+  "boot_2_DONE_ok_1_and_128_samples": true,
+  "boot_2_median_raw_Count_ticks": {
+    "1": {
+      "A": 12402.0,
+      "S": 12245.0,
+      "N": 1927.0
+    },
+    "2": {
+      "A": 20863.0,
+      "S": 22433.5,
+      "N": 2042.0
+    },
+    "4": {
+      "A": 38094.0,
+      "S": 42766.0,
+      "N": 2094.0
+    },
+    "8": {
+      "A": 72470.0,
+      "S": 83486.5,
+      "N": 2340.5
+    }
+  }
+}
