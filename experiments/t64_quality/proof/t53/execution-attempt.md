@@ -1,6 +1,8 @@
 # QAT GPU execution attempt and continuation
 
-HOST / UNCLEAN. Short fit/time probes exist; the full 50-update A/B is pending.
+HOST / UNCLEAN. A/B/C each completed 50 timed updates after three warmups;
+full CUDA bit parity passed, the Q15 integration is landed, and GPU0 is released.
+The entries below preserve the preceding failed attempts.
 
 Training granted the first task-owned GPU0 lease through T-54. Revalidation
 found the exact RTX 4090 idle, no compute process on its UUID, approximately
@@ -447,3 +449,101 @@ released Grant 8 cannot be reused. On a usable explicit grant: revalidate and
 run the fixed qualifier, then integrate/measure C only after full CUDA parity,
 within the remaining cap and expiry. No other GPU, console/service/model
 action, kernel wiring or spend occurred. HOST / UNCLEAN residuals remain.
+
+### Grant 9: full CUDA parity and model-local integration
+
+The replacement grant provides a 60-minute wall-clock handoff window while
+retaining the coordinated 1200-second combined cap and 1195-second hard stop.
+Exact GPU0 UUID, current holder/token/expiry, compute processes and host reserves
+passed admission. Qualification began at the saved slot's UTC instant, which
+also anchors integration and arm C's remaining budget.
+
+All three CUDA groups passed: 116 cases and 120,530,688 compared elements,
+including the transferred accepted frozen source weights, random FP32/FP16/BF16
+tiles, strided and stacked layouts, partial columns, near-zero, scale/code ties
+and clamp edges. The test compares exact FP32 output bits, telemetry tile/clamp
+counts and identity STE gradients. Supported CUDA calls prohibit the helper
+fallback. Disabled telemetry preserves output and records no counts.
+The accepted fixture-state hash prefix is `2a1db4fbcc52`. The qualified kernel
+arithmetic is unchanged from candidate 210b73b7. Stack: torch 2.14.1+cu126.
+
+Commit 07e663ba wires the qualified 2D and stacked quantizers only for a model
+configured with Q15 plus `qat_fast`. It keeps that model's shared telemetry
+object and the existing cache/static expert dispatch. The pool recognizes its
+Q15 optimized stacked quantizer instead of replacing it with the helper.
+The default FP32 branch retains its arithmetic. Focused CPU checks passed for
+model logits, all parameter gradients, enabled clamp telemetry, actual 2D and
+stacked dispatch, per-model isolation, legacy FP32 identity and the benchmark
+receipt path (four test methods).
+
+Arm C uses an immutable extraction of the A/B baseline 2700813f plus harness
+8e8341df, the exact qualified candidate overlay and an integration-only overlay
+from 07e663ba. The two integration source files were unchanged between the A/B
+baseline and the preceding main commit. Each archive is hash-verified before
+execution. No moving checkout or unrelated change enters arm C.
+`run-c-b8.ps1` repeats native process/device/host/lease admission and uses the
+same B8/S256/accum64, seed1996, BF16, AdamW, QAT, `qat_fast`, static MoE,
+compile=off, allocator False, three warmups and 50 timed optimizer updates.
+Its timeout uses the qualification-start clock, remaining lease time and a
+bounded foreground wait. Its finally block kills only an owned process if
+needed, proves GPU0 has no compute app, releases only the matching canonical
+holder/token and verifies the release readback. Native PS7 syntax passed.
+
+Qualification raw receipt:
+`E:\Tensor64\runs\t53-qat-benchmark\q15-qualification-20261106T155207Z`.
+Arm C raw receipt directory:
+`E:\Tensor64\runs\t53-qat-benchmark\C-q15-triton-b8-20261106T155741Z`.
+At launch, the foreground process owned completion and release. Its terminal
+result is recorded below.
+Resume triage applied the scoped grant wake; unrelated next-message prediction
+receipt captures do not change the assignment. No other GPU, console,
+service/model restart or spend occurred. HOST / UNCLEAN residuals remain.
+
+### Final matched B8 result and release
+
+| Arm | Median optimizer update | Timed updates | Peak torch allocated, decimal GB |
+| --- | ---: | ---: | ---: |
+| A: FP32 + Triton `qat_fast` | 8.263988 s | 50 | 17.853 |
+| B: Q15 shared PyTorch helper | 9.384435 s | 50 | 17.871 |
+| C: qualified Q15 Triton | 8.367698 s | 50 | 17.852 |
+
+These are conventional middle-pair medians recomputed from the full-precision
+per-update JSONL samples, excluding each arm's three warmups. The receipt JSON
+also contains rounded sample values; its display medians differ only at the
+sub-millisecond rounding scale. All raw streams have exactly 53 consecutive
+updates, exactly three warmups and 50 positive finite timed samples. Complete
+recipe metadata, architecture, device/stack, flags and warmup/timing settings
+match across all three arms. Mode is FP32 in A and Q15 in B/C.
+
+B/A is 1.135582: the helper costs 13.56% more optimizer-update time, triggering
+the conditional kernel work. C/A is 1.012550: qualified Q15 Triton is 1.25%
+above A and takes 10.83% less time than B. B and C also report the same final
+loss and gradient norm at their saved four-decimal precision; numerical
+qualification rests on the separate exact-bit suite, not those rounded scalars.
+
+The C process exited successfully. Qualification, integration and C consumed
+793.563 seconds from the saved qualification-start instant, below the unchanged
+1195-second hard stop and the lease expiry. Canonical release matched the
+holder/token and read back `free`. A separate final device/process/lease
+snapshot confirms GPU0 at 0 MiB and 0% utilization, no compute application on
+its exact UUID, and holder free. No extra slot is held or requested.
+
+The full G2-B architecture is unchanged, but this is the explicitly labelled
+B8/S256/accum64 eager alternative. B32/S256/accum16 memory fit/runtime remains
+unresolved. This does not establish the compiled candidate recipe, Runpod cost,
+quality, or physical N64 throughput. The synthetic benchmark reads no
+TRAIN/DEV/EVAL/lockbox data. All inherited UNCLEAN residuals remain.
+
+Durable private group:
+`/Volumes/NVM/Tensor64-Private/t53-qat-benchmark/grant9-qualified-c`.
+It contains all CUDA qualification cases, exact admission, C raw JSON/JSONL,
+stdout/stderr, completion, independent release, source integration archive,
+grant, manifests and replay/validation scripts. `NOTE.md` explains the group
+and its historical slot receipt. The parent contains
+`grant9-qualified-c-receipts.tar`, `SHA256SUMS-grant9-qualified-c` and
+`t53-qat-abc-summary.json`; the original A/B raw archive remains
+`full-b8-attempt-receipts.tar` with its existing hash manifest. Small sanitized
+summary: `abc-summary.json` beside this receipt. The integration is 07e663ba;
+kernel arithmetic remains the qualified 210b73b7 candidate. Default FP32
+arithmetic is unchanged. Task completion requires publishing this table on
+T-53 (Q15 QAT cost benchmark) and SCO-869 (G2-B run design).

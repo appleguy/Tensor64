@@ -1,0 +1,56 @@
+{
+  "evidence_class": "HOST / UNCLEAN",
+  "recipe": "B8-S256-A64",
+  "warmups": 3,
+  "timed_updates_per_arm": 50,
+  "A_median_ms": 8263.988200007589,
+  "B_median_ms": 9384.434899999178,
+  "C_median_ms": 8367.697549998411,
+  "B_over_A": 1.1355818368654689,
+  "C_over_A": 1.0125495520420427,
+  "C_over_B": 0.891657051187935,
+  "B_slowdown_percent": 13.558183686546887,
+  "C_vs_A_percent": 1.2549552042042666,
+  "C_time_reduction_vs_B_percent": 10.834294881206496,
+  "peak_torch_allocated_decimal_GB": {
+    "A": 17.853,
+    "B": 17.871,
+    "C": 17.852
+  },
+  "last_loss": {
+    "A": 9.0484,
+    "B": 9.0797,
+    "C": 9.0797
+  },
+  "last_grad_norm": {
+    "A": 0.7667,
+    "B": 0.7758,
+    "C": 0.7758
+  },
+  "qualification": {
+    "device": "cuda:0",
+    "cases": 116,
+    "elements": 120530688,
+    "bit_exact": true,
+    "identity_STE": true,
+    "telemetry_parity": true
+  },
+  "source": {
+    "baseline": "2700813f",
+    "harness": "8e8341df",
+    "candidate": "210b73b7",
+    "integration": "07e663ba"
+  },
+  "release": {
+    "canonical_holder": "free",
+    "GPU0_used_MiB": 0,
+    "GPU0_utilization_percent": 0,
+    "combined_qualification_integration_C_seconds": 793.5626459,
+    "hard_stop_seconds": 1195
+  },
+  "limits": [
+    "B8 eager synthetic benchmark only",
+    "B32 memory fit unresolved",
+    "No compiled, Runpod, data-quality or N64 throughput claim"
+  ]
+}
