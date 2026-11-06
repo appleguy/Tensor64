@@ -98,7 +98,7 @@ QAT on, `qat_fast` and `compile=off`. Both explicitly use
 `expandable_segments:False`; no allocator-fit claim follows. This is not a B32
 result or a compiled training-throughput result. No smaller shape has run yet.
 
-Training owns a new bounded slot through T-54. The private `run-ab-b8.ps1`
+Training coordinates each new bounded slot through T-54. The `run-ab-b8.ps1`
 first runs separate A/B fit/time probes (one warmup and one observed update
 each). Probe values cannot satisfy the >=50-update requirement or trigger
 kernel work. It projects the full pair as 53 times the sum of probe update
@@ -108,8 +108,8 @@ processes with three warmups and 50 timed updates each. Fit failure or an
 excessive projection stops the attempt and releases the lease with a concrete
 receipt. This is a conservative launch heuristic, not a runtime guarantee.
 
-The launcher has passed a native PowerShell 7 syntax check; it has not been
-executed on a GPU. On a newly verified grant, populate
+The launcher has passed a native PowerShell 7 syntax check. The first B8
+admission attempt and its expiry-parser fix are recorded below. On a newly verified grant, populate
 `/Volumes/NVM/AI_Agent_Runtime/tmp/t53-wake-triage/execution-grant.json` with
 its GPU UUID, holder, token, expiry, source comment and `recipe=B8-S256-A64`,
 then execute `run-ab-b8.ps1` through `wrxps`. Revalidate before each process
@@ -120,6 +120,42 @@ Only a measured median B/A greater than 1.10 from the full matched pair justifie
 Q15 Triton work; coordinate any additional slot first. Publish actual medians
 and sample counts on T-53 and SCO-869. No Q15 kernel, alternate GPU, console
 action, model/service restart or paid resource has been used.
+
+## B8 admission attempt: expiry-parser failure before Python
+
+The B8 grant was recorded with an explicit lease-row expiry and a matching
+execution-grant file. The launcher rejected their parsed expiry comparison
+before Python start, completing in 0.127 seconds. There was no Python PID,
+fit probe, warmup, timed update or GPU compute. GPU0 was verified clear and
+the matching holder/token was released. The raw directory contains only
+`failure.txt`; the root `active-run.json` records release and failure.
+
+Read-only reproduction on native PowerShell isolated the launcher defect:
+`ConvertFrom-Json` turns an ISO UTC timestamp into `System.DateTime`.
+`[DateTimeOffset]::Parse($expectedGrant.expiresUtc)` coerces that object through
+culture-dependent text. For the recorded grant it produced `13:29:21-08:00`
+instead of `13:29:21.636207+00:00`, losing UTC kind and fractional ticks.
+The grant writer was not shown to be defective. A direct cast,
+`[DateTimeOffset]$expectedGrant.expiresUtc`, exactly matched parsing the original
+JSON timestamp with `ConvertFrom-Json -DateKind String`. This was verified
+without a GPU operation, followed by a passing PowerShell 7 syntax check.
+
+The fixed launcher is versioned alongside this receipt as `run-ab-b8.ps1`.
+It also saves the raw grant and row before validation, requires explicit
+lease-row expiry and includes both parsed expiry values in a mismatch error.
+Holder, token, UUID and expiry checks remain required. The earlier common
+allocator GPU attempt completed and released within its genuine grant window;
+this new attempt performed no GPU compute. No expired grant was used for GPU work.
+
+Raw admission-failure receipt:
+`E:\Tensor64\runs\t53-qat-benchmark\ab-20261106T130251Z`.
+NVM archive: `/Volumes/NVM/Tensor64-Private/t53-qat-benchmark/b8-admission-attempt-receipts.tar`.
+The preserving-cast reproduction and fixed launcher are retained with that
+file group and added to `SHA256SUMS`. Training was sent the verified root cause;
+T-54 is reopened for a fresh token because the previous token was released.
+Use the fixed launcher with the next usable grant. Recipe and GPU-time budget
+are unchanged. Both acceptance medians remain unmeasured with zero samples;
+the B8 memory-fit question has not yet been exercised.
 
 Inherited UNCLEAN residuals: 178 train / 4 validation legacy locked-evaluation
 hits unresolved; 297 train / 2 selection lexical candidates excluded without
