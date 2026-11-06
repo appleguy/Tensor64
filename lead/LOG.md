@@ -244,3 +244,5 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
     All hashes match.
   - Quarantined until 11-12: the sco138 checkout (4.2 GB) and sco272-prp-journal (3.5 GB). The workspace's git status was unchanged by the move.
   - Finding: none of the 9 commits on Paperclip tag `archive/codex/sco-162-runner-repairs` has a patch-id match on master; SCO-272's journal fix is among them.
+- {{dt}} T-3 (Vision T2 layout compiler) closed from op 2b271210. All 4 slices are done (SCO-593, SCO-870, T-14, T-15). The T-15 checker accepts L110, CDB3 and B07 ctx-128/256; for L110 and CDB3 the predicted high-water equals the measured value (delta 0 B). It rejects the fits-on-paper miss and 9 injected faults (7 codes). The Lead re-ran `go test` and it passes.
+- {{dt}} The gate fix RUNTIME_ONLY_TOOLS is live in install 1870264. Sent Board a cross-session ask to redispatch or settle T-46, T-58 and T-52 from their refused receipts. Each is blocked with no descriptor, so the goal gate counts them as workable until Board acts.
