@@ -1,0 +1,149 @@
+{
+ "arms_summary": {
+  "challenger:seed1996": {
+   "final_running": {
+    "chat": 0.07625,
+    "general": 0.92375
+   },
+   "milestone": {
+    "cumulative_positions_at_crossing": 999107412,
+    "distinct_at_save": 13042,
+    "milestone": 13042,
+    "overshoot": 0,
+    "reached": true,
+    "save_boundary": 999161856,
+    "total_chat_exposures_at_save": 13042
+   },
+   "n_entries": 4001,
+   "span_shares": {
+    "decay": {
+     "chat": 0.224168627,
+     "general": 0.775831373
+    },
+    "phase1": {
+     "chat": 0.024932336,
+     "general": 0.975067664
+    },
+    "phase2": {
+     "chat": 0.075361089,
+     "general": 0.924638911
+    }
+   }
+  },
+  "challenger:seed1997": {
+   "final_running": {
+    "chat": 0.07625,
+    "general": 0.92375
+   },
+   "milestone": {
+    "cumulative_positions_at_crossing": 999105465,
+    "distinct_at_save": 13042,
+    "milestone": 13042,
+    "overshoot": 0,
+    "reached": true,
+    "save_boundary": 999161856,
+    "total_chat_exposures_at_save": 13042
+   },
+   "n_entries": 4001,
+   "span_shares": {
+    "decay": {
+     "chat": 0.22404252,
+     "general": 0.77595748
+    },
+    "phase1": {
+     "chat": 0.024932939,
+     "general": 0.975067061
+    },
+    "phase2": {
+     "chat": 0.075404995,
+     "general": 0.924595005
+    }
+   }
+  },
+  "control:seed1996": {
+   "final_running": {
+    "chat": 0.07625,
+    "general": 0.92375
+   },
+   "milestone": {
+    "cumulative_positions_at_crossing": 999103591,
+    "distinct_at_save": 13042,
+    "milestone": 13042,
+    "overshoot": 0,
+    "reached": true,
+    "save_boundary": 999161856,
+    "total_chat_exposures_at_save": 13042
+   },
+   "n_entries": 4001,
+   "span_shares": {
+    "decay": {
+     "chat": 0.22404252,
+     "general": 0.77595748
+    },
+    "stable": {
+     "chat": 0.050168967,
+     "general": 0.949831033
+    }
+   }
+  },
+  "control:seed1997": {
+   "final_running": {
+    "chat": 0.07625,
+    "general": 0.92375
+   },
+   "milestone": {
+    "cumulative_positions_at_crossing": 999103964,
+    "distinct_at_save": 13042,
+    "milestone": 13042,
+    "overshoot": 0,
+    "reached": true,
+    "save_boundary": 999161856,
+    "total_chat_exposures_at_save": 13042
+   },
+   "n_entries": 4001,
+   "span_shares": {
+    "decay": {
+     "chat": 0.22404252,
+     "general": 0.77595748
+    },
+    "stable": {
+     "chat": 0.050168967,
+     "general": 0.949831033
+    }
+   }
+  }
+ },
+ "clean": false,
+ "date": "2026-11-06",
+ "feasibility": {
+  "actual_mix": {
+   "chat": 0.07625,
+   "general": 0.92375
+  },
+  "distinct_label_upper_bound": 13042,
+  "endpoint_target": {
+   "chat": 0.07625,
+   "general": 0.92375
+  },
+  "endpoint_within_tolerance": true,
+  "feasible": true,
+  "milestone": 13042,
+  "milestone_reachable": true
+ },
+ "kind": "ANALYTIC/HOST",
+ "label": "UNCLEAN",
+ "manifest_blob_path": "/Volumes/NVM/Tensor64-Private/sco302/g2b_rebind_dryrun_manifest_20261106.json",
+ "manifest_blob_sha256": "a1ae02e59f1c2f1bcd9157ac2bb7f8bc96adc88cf5f4193ff66cac36aa4b8908",
+ "manifest_sha256": "50cdd52bdd69f95b84e40e0e76e0a4309d6018f06e478d75857bcbb50d6dbeb2",
+ "milestone_default": 5000000,
+ "milestone_used": 13042,
+ "notes": [
+  "dry-run only; no GPU, no corpus, no launch",
+  "milestone scaled to reachable value for synthetic pool",
+  "production milestone remains 5,000,000"
+ ],
+ "nothing_launched": true,
+ "schema": "g2b-staged-integrated-rebind-v1-receipt",
+ "stride": 131072,
+ "total_positions": 1000000000
+}
