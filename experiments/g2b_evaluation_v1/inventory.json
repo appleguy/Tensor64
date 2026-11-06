@@ -1,6 +1,21 @@
 {
   "schema": "tensor64-g2b-evaluation-inventory-v1",
   "status": "UNCLEAN candidate; panel overlap and leakage reconciled; phase binding and Lead freeze pending",
+  "primary_decode_binding": {
+    "sampler": "T-75 deterministic multiplicative rep1.3 followed by greedy argmax",
+    "numerical_contract": "exact rational 13/10 fixed-width ranks: unseen 130*q; seen positive 100*q; seen nonpositive 169*q; zero unchanged; lowest token ID wins ties",
+    "trajectory_rule": "one primary trajectory per prompt, DEV-selected post-SFT checkpoint, and model-training seed; no stochastic replicas",
+    "training_seeds": [1996, 1997],
+    "post_sft_checkpoints": ["sft_update_0320", "sft_update_0640", "sft_update_0960", "sft_update_1280"],
+    "c_implementation_receipt": "T-75 C implementation version/commit and independent oracle fixture are required at freeze; no implementation receipt is claimed here",
+    "context_tokens": 256,
+    "answer_caps": "Use panel row caps: 64 tokens for short/convention answers and 96 for stories; G1(a)'s 128-token convention cap is separate",
+    "eos_binding": "read EOS from the actual frozen G2-B tokenizer/config; current T-50 candidate maps EOS=1; never assume legacy EOS0",
+    "cap_and_eot": "neither cap termination nor EOT counts as EOS success",
+    "seen_state": "initialize from complete prompt, observe each emitted token, reset only for a new response, never evict when context advances",
+    "greedy_secondary": "separate unpenalized greedy trajectory; severe at >=50% repeated case-folded four-word windows; pass <=2/20 per seed"
+  },
+  "stochastic_seed_binding": "Original five-value arrays remain unchanged in the JSONL panels for optional stochastic diagnostics only. They are inapplicable to primary gate/EOS scoring and must never be counted as independent replicas.",
   "panel_shares": {
     "retro_hardware": 7,
     "science_nature": 5,
@@ -45,6 +60,7 @@
   "SCO873_leakage_status": "Row-4 check complete: 33 candidate document/item/field pairs across gate/reserve/sampler/diagnostic/EOS excluded (32 documents); zero remaining matches per set against TRAIN 43,778, DEV 240, EVAL 240. Receipt method: exact 13-word matches, normalized 3-12-word units, aligned five-word Jaccard >=0.8, and 128-permutation MinHash with exact verification. Panel file bindings match MANIFEST.sha256; corpus remains UNCLEAN and full freeze is held on phase bindings and seen/unseen confirmation.",
   "scoring_alignment": "G2-B human axes follow T-34's factuality, coherence, EOS/length, persona-honesty, and child-safety constructs. G2-B uses its preregistered semantic coherence agreement and >=50% severe four-gram repetition thresholds, separate from T-34's lexical screening thresholds.",
   "no_training_or_scoring_run": true,
+  "no_generation_or_grading_run": true,
   "local_structural_check": {
     "panel_counts_and_gate_reserve_sampler_shares": "pass",
     "cross_set_normalized_prompt_duplicates": 0,
@@ -57,6 +73,6 @@
     "SCO873_panel_leakage_candidate_documents_excluded": 32,
     "SCO873_panel_leakage_full_freeze_verdict": "HOLD_PHASE_BINDINGS_AND_SEEN_UNSEEN_UNCONFIRMED",
     "panel_reference_answers": "present in all five sets",
-    "sampling_seed_maps": "five distinct 32-bit values per sampled prompt for model seeds 1996 and 1997"
+    "sampling_seed_maps": "original five-value 32-bit arrays for model seeds 1996 and 1997 preserved unchanged for diagnostics; not applicable to deterministic primary scoring"
   }
 }
