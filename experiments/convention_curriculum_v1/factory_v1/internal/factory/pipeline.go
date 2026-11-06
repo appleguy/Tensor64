@@ -1,0 +1,929 @@
+package factory
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"time"
+
+	"github.com/appleguy/zkit/go/atomicfile"
+)
+
+const draftsPerStyle = DraftsPerUnit / 2
+
+var safePathPart = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
+
+type CallReceipt struct {
+	Schema         string `json:"schema"`
+	Family         string `json:"family"`
+	Role           string `json:"role"`
+	PromptSHA256   string `json:"prompt_sha256"`
+	SchemaSHA256   string `json:"output_schema_sha256"`
+	ResponseSHA256 string `json:"response_sha256"`
+	Usage          Usage  `json:"usage"`
+	WallNanos      int64  `json:"wall_nanos"`
+}
+
+type BundleResult struct {
+	Stage            string `json:"stage"`
+	DraftCount       int    `json:"draft_count"`
+	DraftsPath       string `json:"drafts_path"`
+	ReviewedPath     string `json:"reviewed_path"`
+	ReviewBundleHash string `json:"review_bundle_sha256"`
+	Accepted         int    `json:"accepted"`
+	RepairRounds     int    `json:"repair_rounds"`
+	Held             bool   `json:"held"`
+}
+
+type UnitResult struct {
+	UnitID        string         `json:"unit_id"`
+	Route         string         `json:"route"`
+	AuthorFamily  string         `json:"author_family"`
+	CriticFamily  string         `json:"critic_family"`
+	Outcome       string         `json:"outcome"`
+	Drafts        int            `json:"drafts"`
+	Accepted      int            `json:"critic_accepts"`
+	Bundles       []BundleResult `json:"bundles"`
+	CallReceipts  []CallReceipt  `json:"call_receipts"`
+	Disagreements []string       `json:"disagreements,omitempty"`
+}
+
+type PipelineOptions struct {
+	RepoRoot        string
+	OutputRoot      string
+	CursorPath      string
+	PacerPath       string
+	PacerConfigPath string
+	PacerStatePath  string
+	PacerLogPath    string
+	PacerLane       string
+	Config          Config
+	Timeout         time.Duration
+	Invoker         ModelInvoker
+}
+
+// RunUnit executes the existing Forge author/critic/repair contract for one
+// source-bound concept unit. It stores every prompt, raw model reply and Forge
+// bundle under the private output root. A recorded in-flight NAR call without a
+// completion receipt is treated as an unknown effect and is never repeated.
+func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Unit) (UnitResult, error) {
+	if err := opts.Config.Validate(); err != nil {
+		return UnitResult{}, err
+	}
+	if opts.Invoker == nil {
+		return UnitResult{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	if unit.DraftCount != DraftsPerUnit || unit.NeutralDraftCount != draftsPerStyle || unit.UltraDraftCount != draftsPerStyle {
+		return UnitResult{}, errors.New("unit must contain four neutral and four Ultra drafts")
+	}
+	if unit.AuthorFamily == unit.CriticFamily {
+		return UnitResult{}, errors.New("self-critique pairing prohibited")
+	}
+	wantCritic, err := CriticFor(unit.AuthorFamily)
+	if err != nil || wantCritic != unit.CriticFamily {
+		return UnitResult{}, errors.New("unit critic is not the other model family")
+	}
+	if err := RequirePrivateOutput(opts.OutputRoot); err != nil {
+		return UnitResult{}, err
+	}
+	root := filepath.Join(filepath.Clean(opts.OutputRoot), "units", safePart(unit.UnitID))
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return UnitResult{}, err
+	}
+	if err := writeNewOrVerify(filepath.Join(root, "plan.sha256"), []byte(planSHA+"\n")); err != nil {
+		return UnitResult{}, err
+	}
+	result := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, Outcome: "held", Drafts: DraftsPerUnit}
+	result.Drafts = 0
+	sourcePath := filepath.Join(root, "source.jsonl")
+	if err := writeOrVerifySource(sourcePath, unit.Source); err != nil {
+		return result, err
+	}
+	neutral, err := runReviewedBundle(ctx, opts, unit, planSHA, "neutral", "qa", draftsPerStyle, "", sourcePath)
+	result.Bundles = append(result.Bundles, neutral.bundle)
+	result.Drafts += neutral.bundle.DraftCount
+	result.CallReceipts = append(result.CallReceipts, neutral.calls...)
+	result.Disagreements = append(result.Disagreements, neutral.disagreements...)
+	result.Accepted += neutral.bundle.Accepted
+	if err != nil {
+		return result, err
+	}
+	if neutral.bundle.Held {
+		return result, nil
+	}
+	persona, err := runReviewedBundle(ctx, opts, unit, planSHA, "ultra", "persona", draftsPerStyle, neutral.bundle.DraftsPath, sourcePath)
+	result.Bundles = append(result.Bundles, persona.bundle)
+	result.Drafts += persona.bundle.DraftCount
+	result.CallReceipts = append(result.CallReceipts, persona.calls...)
+	result.Disagreements = append(result.Disagreements, persona.disagreements...)
+	result.Accepted += persona.bundle.Accepted
+	if err != nil {
+		return result, err
+	}
+	if persona.bundle.Held {
+		return result, nil
+	}
+	if result.Accepted != DraftsPerUnit {
+		return result, fmt.Errorf("unit %s has %d accepted of %d paired drafts", unit.UnitID, result.Accepted, DraftsPerUnit)
+	}
+	result.Outcome = "critic_accepted_unclean"
+	return result, nil
+}
+
+type bundleRun struct {
+	bundle        BundleResult
+	calls         []CallReceipt
+	disagreements []string
+}
+
+func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, planSHA, label, stage string, count int, parentsPath, sourcePath string) (bundleRun, error) {
+	base := filepath.Join(filepath.Clean(opts.OutputRoot), "units", safePart(unit.UnitID), label)
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return bundleRun{}, err
+	}
+	if err := ensureCursorBundle(opts, unit, planSHA, label); err != nil {
+		return bundleRun{}, err
+	}
+	packetDir := filepath.Join(base, "packet")
+	packetPath := filepath.Join(packetDir, "packet.json")
+	promptPath := filepath.Join(packetDir, "prompt.txt")
+	if _, err := os.Stat(packetPath); errors.Is(err, os.ErrNotExist) {
+		if _, dirErr := os.Stat(packetDir); dirErr == nil {
+			return bundleRun{}, errors.New("incomplete Forge packet directory; refusing to overwrite or regenerate it")
+		} else if !errors.Is(dirErr, os.ErrNotExist) {
+			return bundleRun{}, dirErr
+		}
+		args := []string{"prepare", "--sources", sourcePath, "--source-id", unit.Source.SourceID, "--stage", stage,
+			"--count", fmt.Sprint(count), "--purpose", "training", "--batch-label", safePart(unit.UnitID + "-" + label), "--out-dir", packetDir}
+		if parentsPath != "" {
+			args = append(args, "--parents", parentsPath)
+		}
+		if _, err := RunForge(ctx, opts.RepoRoot, args...); err != nil {
+			return bundleRun{}, err
+		}
+	} else if err != nil {
+		return bundleRun{}, err
+	}
+	if err := requireFiles(packetPath, promptPath); err != nil {
+		return bundleRun{}, err
+	}
+	packet, err := os.ReadFile(packetPath)
+	if err != nil {
+		return bundleRun{}, err
+	}
+	prompt, err := os.ReadFile(promptPath)
+	if err != nil {
+		return bundleRun{}, err
+	}
+	if len(packet) == 0 || len(prompt) == 0 {
+		return bundleRun{}, errors.New("Forge packet is empty")
+	}
+	budgetPrompt := string(prompt) + "\nPILOT LENGTH GATE: each ordinary assistant answer must encode to 24–64 tokens under the explicitly selected student tokenizer. Do not pad an answer to meet the minimum. Stories may use up to 96 tokens. Never type an EOS marker into answer text; the native compiler appends the configured EOS token. Any record outside the applicable token limit will be dropped.\n"
+	packetDoc := filepath.Join(base, "packet.sha256")
+	if err := writeNewOrVerify(packetDoc, []byte(shaText(string(packet)))); err != nil {
+		return bundleRun{}, err
+	}
+	var calls []CallReceipt
+	var disagreements []string
+	currentDrafts := filepath.Join(base, "drafts-v0.json")
+	if _, err := os.Stat(currentDrafts); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return bundleRun{}, err
+	}
+	responsePath, call, err := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", budgetPrompt, outputSchema(stage), filepath.Join(base, "calls", "author-v0"))
+	if err != nil {
+		return bundleRun{}, err
+	}
+	calls = append(calls, call)
+	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
+		"--generator", generatorName(unit.AuthorFamily)); err != nil {
+		return bundleRun{}, err
+	}
+	if _, err := os.Stat(currentDrafts); err != nil {
+		return bundleRun{}, fmt.Errorf("normalized %s drafts unavailable: %w", label, err)
+	}
+
+	for repair := 0; repair <= opts.Config.MaxRepairRounds; repair++ {
+		reviewedPath := filepath.Join(base, fmt.Sprintf("reviewed-v%d.json", repair))
+		if _, err := os.Stat(reviewedPath); errors.Is(err, os.ErrNotExist) {
+			reviewPath := filepath.Join(base, fmt.Sprintf("critic-v%d.json", repair))
+			if _, err := os.Stat(reviewPath); errors.Is(err, os.ErrNotExist) {
+				criticPromptPath := filepath.Join(base, fmt.Sprintf("critic-prompt-v%d.txt", repair))
+				if _, err := runForgeFile(ctx, opts.RepoRoot, criticPromptPath, "critic", "--drafts", currentDrafts); err != nil {
+					return bundleRun{}, err
+				}
+				criticPrompt, err := os.ReadFile(criticPromptPath)
+				if err != nil {
+					return bundleRun{}, err
+				}
+				criticPrompt = append(criticPrompt, []byte("\nPILOT LENGTH GATE: accept only ordinary assistant answers within 24–64 tokens under the selected student tokenizer; stories may use up to 96. Do not accept padded or EOS-marked text.\n")...)
+				responsePath, call, err := invokeRecorded(ctx, opts, unit.CriticFamily, "critic", string(criticPrompt), outputSchema("critic"), filepath.Join(base, "calls", fmt.Sprintf("critic-v%d", repair)))
+				if err != nil {
+					return bundleRun{}, err
+				}
+				calls = append(calls, call)
+				if err := copyExclusive(responsePath, reviewPath); err != nil {
+					return bundleRun{}, err
+				}
+			} else if err != nil {
+				return bundleRun{}, err
+			}
+			reviewer := reviewerName(unit.CriticFamily)
+			if _, err := RunForge(ctx, opts.RepoRoot, "bind-review", "--drafts", currentDrafts, "--reviews", reviewPath,
+				"--reviewer", reviewer, "--out", reviewedPath); err != nil {
+				return bundleRun{}, err
+			}
+		} else if err != nil {
+			return bundleRun{}, err
+		}
+		bundle, err := readReviewBundle(reviewedPath)
+		if err != nil {
+			return bundleRun{}, err
+		}
+		if err := saveReviewCursor(opts, unit, planSHA, label, bundle.Hash, repair); err != nil {
+			return bundleRun{}, err
+		}
+		accepted, repairable, defects := reviewDisposition(bundle)
+		for _, defect := range defects {
+			disagreements = append(disagreements, label+":"+defect)
+		}
+		if accepted == count {
+			return bundleRun{bundle: BundleResult{Stage: stage, DraftCount: count, DraftsPath: currentDrafts, ReviewedPath: reviewedPath,
+				ReviewBundleHash: bundle.Hash, Accepted: accepted, RepairRounds: repair, Held: false}, calls: calls, disagreements: disagreements}, nil
+		}
+		if !repairable || repair == opts.Config.MaxRepairRounds {
+			return bundleRun{bundle: BundleResult{Stage: stage, DraftCount: count, DraftsPath: currentDrafts, ReviewedPath: reviewedPath,
+				ReviewBundleHash: bundle.Hash, Accepted: accepted, RepairRounds: repair, Held: true}, calls: calls, disagreements: disagreements}, nil
+		}
+		if err := beginCursorRepair(opts, unit, planSHA, label, repair); err != nil {
+			return bundleRun{}, err
+		}
+		repairPromptPath := filepath.Join(base, fmt.Sprintf("repair-prompt-v%d.txt", repair+1))
+		if _, err := runForgeFile(ctx, opts.RepoRoot, repairPromptPath, "repair", "--reviewed", reviewedPath); err != nil {
+			return bundleRun{}, err
+		}
+		repairPrompt, err := os.ReadFile(repairPromptPath)
+		if err != nil {
+			return bundleRun{}, err
+		}
+		repairPrompt = append(repairPrompt, []byte("\nCreate a complete replacement batch of the same count and format. Preserve each question and its candidate ID, revise only as needed, and return the exact OUTPUT_CONTRACT shape. The previous review is invalid for every changed candidate hash.\n")...)
+		nextDrafts := filepath.Join(base, fmt.Sprintf("drafts-v%d.json", repair+1))
+		responsePath, call, err := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", string(repairPrompt), outputSchema(stage), repairCallDir(base, repair))
+		if err != nil {
+			return bundleRun{}, err
+		}
+		calls = append(calls, call)
+		currentDrafts = nextDrafts
+		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
+			"--generator", generatorName(unit.AuthorFamily)); err != nil {
+			return bundleRun{}, err
+		}
+	}
+	return bundleRun{}, errors.New("unreachable review state")
+}
+
+// runForgeFile makes Forge's write-once file commands restartable. If an output
+// already exists, regenerate into a private sibling directory and require an
+// exact deterministic match instead of overwriting the saved artifact.
+func runForgeFile(ctx context.Context, repoRoot, outputPath string, args ...string) ([]byte, error) {
+	if err := RequirePrivateOutput(outputPath); err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(outputPath)
+	if err == nil {
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, fmt.Errorf("saved Forge output is empty or not a regular file: %s", outputPath)
+		}
+		verifyDir, err := os.MkdirTemp(filepath.Dir(outputPath), ".factory-resume-check-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(verifyDir)
+		verifyPath := filepath.Join(verifyDir, filepath.Base(outputPath))
+		verifyArgs := append(append([]string(nil), args...), "--out", verifyPath)
+		stdout, err := RunForge(ctx, repoRoot, verifyArgs...)
+		if err != nil {
+			return stdout, err
+		}
+		got, err := os.ReadFile(outputPath)
+		if err != nil {
+			return stdout, err
+		}
+		want, err := os.ReadFile(verifyPath)
+		if err != nil {
+			return stdout, err
+		}
+		if !bytes.Equal(got, want) {
+			return stdout, fmt.Errorf("saved Forge output differs from deterministic regeneration: %s", outputPath)
+		}
+		return stdout, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return RunForge(ctx, repoRoot, append(append([]string(nil), args...), "--out", outputPath)...)
+}
+
+func repairCallDir(bundleDir string, repair int) string {
+	return filepath.Join(bundleDir, "calls", fmt.Sprintf("author-repair-v%d", repair+1))
+}
+
+func ensureCursorBundle(opts PipelineOptions, unit Unit, planSHA, label string) error {
+	if opts.CursorPath == "" {
+		return nil
+	}
+	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	if err != nil {
+		return err
+	}
+	if cursor.CurrentUnit != unit.UnitID {
+		return fmt.Errorf("cursor unit %q differs from active unit %q", cursor.CurrentUnit, unit.UnitID)
+	}
+	if cursor.Stage != label {
+		cursor.Stage = label
+		cursor.RepairRounds = 0
+		cursor.ApprovalSHA256 = ""
+		return SaveCursor(opts.CursorPath, cursor)
+	}
+	return nil
+}
+
+func saveReviewCursor(opts PipelineOptions, unit Unit, planSHA, label, approvalSHA string, repairRounds int) error {
+	if opts.CursorPath == "" {
+		return nil
+	}
+	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	if err != nil {
+		return err
+	}
+	if cursor.CurrentUnit != unit.UnitID || cursor.Stage != label {
+		return errors.New("cursor no longer matches the active unit and review bundle")
+	}
+	cursor.ApprovalSHA256 = approvalSHA
+	cursor.RepairRounds = repairRounds
+	return SaveCursor(opts.CursorPath, cursor)
+}
+
+func beginCursorRepair(opts PipelineOptions, unit Unit, planSHA, label string, repair int) error {
+	if opts.CursorPath == "" {
+		return nil
+	}
+	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	if err != nil {
+		return err
+	}
+	if cursor.CurrentUnit != unit.UnitID || cursor.Stage != label {
+		return errors.New("cursor no longer matches the active unit and repair stage")
+	}
+	if cursor.RepairRounds == repair {
+		if err := BeginRepair(&cursor); err != nil {
+			return err
+		}
+		cursor.Stage = label
+	} else if cursor.RepairRounds != repair+1 {
+		return fmt.Errorf("cursor repair round %d does not match stage %d", cursor.RepairRounds, repair)
+	}
+	cursor.ApprovalSHA256 = ""
+	return SaveCursor(opts.CursorPath, cursor)
+}
+
+type reviewBundle struct {
+	Hash    string `json:"review_bundle_sha256"`
+	Reviews []struct {
+		CandidateID string   `json:"candidate_id"`
+		Verdict     string   `json:"verdict"`
+		Defects     []string `json:"defects"`
+	} `json:"reviews"`
+}
+
+func readReviewBundle(path string) (reviewBundle, error) {
+	var bundle reviewBundle
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return bundle, err
+	}
+	if err := json.Unmarshal(data, &bundle); err != nil {
+		return bundle, err
+	}
+	if bundle.Hash == "" || len(bundle.Reviews) == 0 {
+		return bundle, errors.New("review bundle is missing its hash or dispositions")
+	}
+	return bundle, nil
+}
+
+func reviewDisposition(bundle reviewBundle) (accepted int, repairable bool, disagreements []string) {
+	repairable = true
+	for _, review := range bundle.Reviews {
+		switch review.Verdict {
+		case "accept":
+			accepted++
+		case "repair":
+		case "reject":
+			repairable = false
+		default:
+			repairable = false
+		}
+		if review.Verdict != "accept" {
+			for _, defect := range review.Defects {
+				disagreements = append(disagreements, review.CandidateID+":"+defect)
+			}
+		}
+	}
+	return accepted, repairable, disagreements
+}
+
+func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, prompt string, schema []byte, dir string) (string, CallReceipt, error) {
+	if opts.Invoker == nil {
+		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	if len(prompt) == 0 || len(schema) == 0 {
+		return "", CallReceipt{}, errors.New("model prompt and output schema must be nonempty")
+	}
+	if err := RequirePrivateOutput(dir); err != nil {
+		return "", CallReceipt{}, err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", CallReceipt{}, err
+	}
+	promptHash := shaText(prompt)
+	schemaPath := filepath.Join(dir, "output-schema.json")
+	if err := writeNewOrVerify(schemaPath, schema); err != nil {
+		return "", CallReceipt{}, err
+	}
+	if err := writeNewOrVerify(filepath.Join(dir, "prompt.txt"), []byte(prompt)); err != nil {
+		return "", CallReceipt{}, err
+	}
+	schemaHash := shaText(string(schema))
+	responsePath := filepath.Join(dir, "response.json")
+	intentPath := filepath.Join(dir, "intent.json")
+	receiptPath := filepath.Join(dir, "receipt.json")
+	if _, err := os.Stat(receiptPath); err == nil {
+		var receipt CallReceipt
+		if err := readJSON(receiptPath, &receipt); err != nil {
+			return "", CallReceipt{}, err
+		}
+		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Role != role {
+			return "", CallReceipt{}, errors.New("saved model receipt does not match this request")
+		}
+		body, err := os.ReadFile(responsePath)
+		if err != nil {
+			return "", CallReceipt{}, err
+		}
+		if shaText(string(body)) != receipt.ResponseSHA256 {
+			return "", CallReceipt{}, errors.New("saved model response hash differs from its receipt")
+		}
+		return responsePath, receipt, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", CallReceipt{}, err
+	}
+	if _, err := os.Stat(intentPath); err == nil {
+		return "", CallReceipt{}, errors.New("model call has an intent but no completion receipt; refusing to repeat an unknown effect")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", CallReceipt{}, err
+	}
+	authorFamily := family
+	if role == "critic" {
+		authorFamily, _ = CriticFor(family)
+	}
+	req := ModelRequest{Family: family, Role: role, AuthorFamily: authorFamily, Prompt: prompt,
+		WorkingDirectory: scratchDir(dir), SchemaPath: schemaPath, ResponsePath: responsePath,
+		FreshContext: true, ToolsDisabled: true}
+	if err := ValidateModelRequest(req); err != nil {
+		return "", CallReceipt{}, err
+	}
+	if opts.Invoker == nil {
+		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
+	intentBytes, err := json.MarshalIndent(intent, "", "  ")
+	if err != nil {
+		return "", CallReceipt{}, err
+	}
+	if err := writeNew(intentPath, append(intentBytes, '\n')); err != nil {
+		return "", CallReceipt{}, err
+	}
+	callCtx := ctx
+	if opts.Timeout > 0 {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
+		defer cancel()
+	}
+	model, err := opts.Invoker.Invoke(callCtx, req)
+	if err != nil {
+		return "", CallReceipt{}, err
+	}
+	if model.Family != family || model.Role != role || model.Response == "" {
+		return "", CallReceipt{}, errors.New("NAR model result does not match the requested family, role, or nonempty response")
+	}
+	if err := writeNew(responsePath, []byte(model.Response)); err != nil {
+		return "", CallReceipt{}, err
+	}
+	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Role: role, PromptSHA256: promptHash,
+		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos}
+	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
+	if err != nil {
+		return "", CallReceipt{}, err
+	}
+	if err := writeNew(receiptPath, append(receiptBytes, '\n')); err != nil {
+		return "", CallReceipt{}, err
+	}
+	return responsePath, receipt, nil
+}
+
+func outputSchema(stage string) []byte {
+	root := `{"type":"object","additionalProperties":false,"required":["records"],"properties":{"records":{"type":"array","items":{"type":"object"}}}}`
+	if stage == "questions" {
+		root = `{"type":"object","additionalProperties":false,"required":["questions"],"properties":{"questions":{"type":"array","items":{"type":"object"}}}}`
+	}
+	if stage == "critic" {
+		root = `{"type":"object","additionalProperties":false,"required":["reviews"],"properties":{"reviews":{"type":"array","items":{"type":"object"}}}}`
+	}
+	return []byte(root)
+}
+
+func writeOrVerifySource(path string, source Source) error {
+	data, err := json.Marshal(source)
+	if err != nil {
+		return err
+	}
+	return writeNewOrVerify(path, append(data, '\n'))
+}
+
+func requireFiles(paths ...string) error {
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil {
+			return fmt.Errorf("required artifact %s: %w", path, err)
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("required artifact %s is empty or not a regular file", path)
+		}
+	}
+	return nil
+}
+
+func writeNewOrVerify(path string, data []byte) error {
+	if _, err := os.Stat(path); err == nil {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if string(got) != string(data) {
+			return fmt.Errorf("existing artifact differs; refusing overwrite: %s", path)
+		}
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return writeNew(path, data)
+}
+
+func writeNew(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+func copyExclusive(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return writeNew(dst, data)
+}
+
+func safePart(value string) string {
+	clean := safePathPart.ReplaceAllString(value, "-")
+	if clean == "" || clean == "." || clean == ".." {
+		return "unit-" + shaText(value)[:10]
+	}
+	return clean
+}
+
+func scratchDir(callDir string) string {
+	root := "/Volumes/NVM/AI_Agent_Runtime/tmp/t64-factory"
+	key := shaText(callDir)[:16]
+	return filepath.Join(root, key)
+}
+
+func generatorName(family string) string {
+	if family == "luna" {
+		return "codex-cli-luna"
+	}
+	return "claude-code-sonnet"
+}
+
+func reviewerName(family string) string {
+	if family == "luna" {
+		return "codex-cli-luna"
+	}
+	return "claude-code-sonnet"
+}
+
+func shaText(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+type RouteStats struct {
+	ConceptUnits  int   `json:"concept_units"`
+	Drafts        int   `json:"drafts"`
+	CriticAccepts int   `json:"critic_accepts"`
+	HeldUnits     int   `json:"held_units"`
+	CallWallNanos int64 `json:"call_wall_nanos"`
+	Usage         Usage `json:"usage"`
+}
+
+type PlanRunReport struct {
+	Schema              string                `json:"schema"`
+	PlanSHA256          string                `json:"plan_sha256"`
+	RequestedUnits      int                   `json:"requested_units"`
+	AvailableUnits      int                   `json:"available_units"`
+	AllowPartial        bool                  `json:"allow_partial"`
+	StartedAtUTC        time.Time             `json:"started_at_utc"`
+	WallNanos           int64                 `json:"wall_nanos"`
+	StoppedByPacer      bool                  `json:"stopped_by_pacer"`
+	PacerStopReason     string                `json:"pacer_stop_reason,omitempty"`
+	UnitResults         []UnitResult          `json:"unit_results"`
+	Routes              map[string]RouteStats `json:"routes"`
+	NativeCompileStatus string                `json:"native_compile_status"`
+	AdmissionStatus     string                `json:"admission_status"`
+}
+
+// RunPlan executes only a complete plan unless allowPartial is explicitly set.
+// It resumes from per-route cursors and completed stage artifacts. Native token
+// compilation and ledger admission are intentionally separate downstream gates.
+func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPartial bool) (PlanRunReport, error) {
+	var plan Plan
+	planData, err := os.ReadFile(planPath)
+	if err != nil {
+		return PlanRunReport{}, err
+	}
+	if err := json.Unmarshal(planData, &plan); err != nil {
+		return PlanRunReport{}, err
+	}
+	if plan.Schema != "t64-factory-plan-v1" || len(plan.Units) == 0 {
+		return PlanRunReport{}, errors.New("plan schema invalid or has no units")
+	}
+	if !plan.Ready && !allowPartial {
+		return PlanRunReport{}, errors.New("plan is below requested source capacity; explicit --allow-partial is required for a smoke run")
+	}
+	if err := opts.Config.Validate(); err != nil {
+		return PlanRunReport{}, err
+	}
+	if opts.Invoker == nil {
+		return PlanRunReport{Schema: "t64-factory-run-v1", PlanSHA256: shaText(string(planData)),
+				RequestedUnits: plan.RequestedUnits, AvailableUnits: len(plan.Units), AllowPartial: allowPartial,
+				UnitResults: []UnitResult{}, Routes: map[string]RouteStats{}},
+			errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	if err := RequirePrivateOutput(opts.OutputRoot); err != nil {
+		return PlanRunReport{}, err
+	}
+	if err := os.MkdirAll(filepath.Clean(opts.OutputRoot), 0o700); err != nil {
+		return PlanRunReport{}, err
+	}
+	planSHA := shaText(string(planData))
+	start := time.Now()
+	reportPath := filepath.Join(filepath.Clean(opts.OutputRoot), "run-report.json")
+	report := PlanRunReport{Schema: "t64-factory-run-v1", PlanSHA256: planSHA, RequestedUnits: plan.RequestedUnits,
+		AvailableUnits: len(plan.Units), AllowPartial: allowPartial, StartedAtUTC: start.UTC(),
+		UnitResults: []UnitResult{}, Routes: map[string]RouteStats{},
+		NativeCompileStatus: "not_run: tokenizer/compiler retarget must be qualified separately",
+		AdmissionStatus:     "not_admitted: native export and contract audit not run"}
+	if data, readErr := os.ReadFile(reportPath); readErr == nil {
+		var saved PlanRunReport
+		if err := json.Unmarshal(data, &saved); err != nil {
+			return report, fmt.Errorf("read saved run report: %w", err)
+		}
+		if saved.Schema != report.Schema || saved.PlanSHA256 != planSHA {
+			return report, errors.New("saved run report belongs to another plan or schema")
+		}
+		report = saved
+		if report.UnitResults == nil {
+			report.UnitResults = []UnitResult{}
+		}
+		if report.Routes == nil {
+			report.Routes = map[string]RouteStats{}
+		}
+		report.StoppedByPacer = false
+		report.PacerStopReason = ""
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return report, readErr
+	}
+	wallBeforeSession := report.WallNanos
+	if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+		return report, err
+	}
+	for _, unit := range plan.Units {
+		cursorPath := filepath.Join(filepath.Clean(opts.OutputRoot), "cursors", unit.Route+".json")
+		cursor, err := loadOrNewCursor(cursorPath, unit.Route, planSHA)
+		if err != nil {
+			return report, err
+		}
+		if contains(cursor.CompletedUnits, unit.UnitID) {
+			continue
+		}
+		allowed, reason, err := mayStartUnit(opts, unit)
+		if err != nil {
+			return report, err
+		}
+		if !allowed {
+			report.StoppedByPacer = true
+			report.PacerStopReason = reason
+			report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
+			if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+				return report, err
+			}
+			break
+		}
+		if cursor.CurrentUnit != unit.UnitID {
+			cursor.CurrentUnit, cursor.Stage = unit.UnitID, "author_critic"
+			cursor.RepairRounds = 0
+			cursor.ApprovalSHA256 = ""
+		} else if cursor.Stage == "" {
+			cursor.Stage = "author_critic"
+		}
+		if err := SaveCursor(cursorPath, cursor); err != nil {
+			return report, err
+		}
+		unitOpts := opts
+		unitOpts.CursorPath = cursorPath
+		unitResult, runErr := RunUnit(ctx, unitOpts, planSHA, unit)
+		cursor, err = LoadCursor(cursorPath, unit.Route, planSHA)
+		if err != nil {
+			return report, err
+		}
+		unitResult.CallReceipts, err = collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
+		if err != nil {
+			return report, err
+		}
+		replaceUnitResult(&report, unitResult)
+		rebuildRouteStats(&report)
+		if runErr == nil {
+			cursor.CompletedUnits = append(cursor.CompletedUnits, unit.UnitID)
+			cursor.CurrentUnit, cursor.Stage, cursor.RepairRounds = "", "complete", 0
+			cursor.ApprovalSHA256 = ""
+		}
+		if err := SaveCursor(cursorPath, cursor); err != nil {
+			return report, err
+		}
+		report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
+		if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+			return report, err
+		}
+		if runErr != nil {
+			return report, runErr
+		}
+	}
+	report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
+	if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+		return report, err
+	}
+	return report, nil
+}
+
+func mayStartUnit(opts PipelineOptions, unit Unit) (bool, string, error) {
+	if opts.PacerConfigPath != "" || opts.PacerStatePath != "" || opts.PacerLogPath != "" {
+		lane := opts.PacerLane
+		if lane == "" {
+			return false, "pacer lane is required for live burstq state", errors.New("pacer lane is required")
+		}
+		return MayStartBurstLane(opts.PacerConfigPath, opts.PacerStatePath, opts.PacerLogPath, lane, time.Now())
+	}
+	allowed, err := MayStartNext(opts.PacerPath, unit.Route)
+	if !allowed {
+		return false, "legacy pacer snapshot shed route " + unit.Route, err
+	}
+	return allowed, "", err
+}
+
+func replaceUnitResult(report *PlanRunReport, result UnitResult) {
+	for i := range report.UnitResults {
+		if report.UnitResults[i].UnitID == result.UnitID {
+			report.UnitResults[i] = result
+			return
+		}
+	}
+	report.UnitResults = append(report.UnitResults, result)
+}
+
+func rebuildRouteStats(report *PlanRunReport) {
+	report.Routes = map[string]RouteStats{}
+	for _, row := range report.UnitResults {
+		stats := report.Routes[row.Route]
+		stats.ConceptUnits++
+		stats.Drafts += row.Drafts
+		stats.CriticAccepts += row.Accepted
+		if row.Outcome == "held" {
+			stats.HeldUnits++
+		}
+		for _, call := range row.CallReceipts {
+			stats.CallWallNanos += call.WallNanos
+			if call.Usage.Known {
+				stats.Usage.InputTokens += call.Usage.InputTokens
+				stats.Usage.OutputTokens += call.Usage.OutputTokens
+				stats.Usage.TotalTokens += call.Usage.TotalTokens
+			} else {
+				stats.Usage.Known = false
+			}
+		}
+		report.Routes[row.Route] = stats
+	}
+	for route, stats := range report.Routes {
+		known := true
+		for _, row := range report.UnitResults {
+			if row.Route != route {
+				continue
+			}
+			for _, call := range row.CallReceipts {
+				known = known && call.Usage.Known
+			}
+		}
+		stats.Usage.Known = known && stats.ConceptUnits > 0
+		report.Routes[route] = stats
+	}
+}
+
+func collectUnitCallReceipts(outputRoot, unitID string) ([]CallReceipt, error) {
+	root := filepath.Join(filepath.Clean(outputRoot), "units", safePart(unitID))
+	if _, err := os.Stat(root); errors.Is(err, os.ErrNotExist) {
+		return []CallReceipt{}, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var receipts []CallReceipt
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() || entry.Name() != "receipt.json" {
+			return nil
+		}
+		var receipt CallReceipt
+		if err := readJSON(path, &receipt); err != nil {
+			return err
+		}
+		if receipt.Schema != "t64-model-call-receipt-v1" {
+			return nil
+		}
+		receipts = append(receipts, receipt)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(receipts, func(i, j int) bool {
+		if receipts[i].Role != receipts[j].Role {
+			return receipts[i].Role < receipts[j].Role
+		}
+		return receipts[i].PromptSHA256 < receipts[j].PromptSHA256
+	})
+	return receipts, nil
+}
+
+func loadOrNewCursor(path, lane, planSHA string) (Cursor, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return NewCursor(lane, planSHA)
+	} else if err != nil {
+		return Cursor{}, err
+	}
+	return LoadCursor(path, lane, planSHA)
+}
+
+func contains(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func savePlanRunReport(root string, report PlanRunReport) error {
+	data, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(filepath.Clean(root), "run-report.json"), append(data, '\n'), 0o600)
+}

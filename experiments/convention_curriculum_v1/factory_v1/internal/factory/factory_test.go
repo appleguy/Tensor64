@@ -1,10 +1,15 @@
 package factory
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestRoutesAlternateAndNeverSelfCritique(t *testing.T) {
@@ -22,24 +27,93 @@ func TestRoutesAlternateAndNeverSelfCritique(t *testing.T) {
 	}
 }
 
-func TestModelArgsEnforceCrossFamilyAndFreshContexts(t *testing.T) {
-	_, _, err := BuildModelArgs(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "luna", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json"})
+func TestModelRequestEnforcesCrossFamilyWithoutDirectRunner(t *testing.T) {
+	err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "luna", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json"})
 	if err == nil {
 		t.Fatal("same-family critic pairing must fail")
 	}
-	args, binary, err := BuildModelArgs(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "sonnet", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json"})
+	if err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "sonnet", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json", FreshContext: true, ToolsDisabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "sonnet", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json", FreshContext: true}); err == nil {
+		t.Fatal("model request must disable tools")
+	}
+}
+
+func TestRunUnitRequiresNARInvokerBeforeWritingArtifacts(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "pilot-output")
+	_, err := RunUnit(t.Context(), PipelineOptions{OutputRoot: root, Config: DefaultConfig()}, "plan-hash", Unit{})
+	if err == nil || !strings.Contains(err.Error(), "Paperclip NAR ModelInvoker") {
+		t.Fatalf("expected fail-closed NAR requirement, got %v", err)
+	}
+	if _, statErr := os.Stat(root); !os.IsNotExist(statErr) {
+		t.Fatalf("missing NAR invoker should not create output, stat error = %v", statErr)
+	}
+}
+
+func TestCollectUnitCallReceiptsMissingUnitReturnsEmpty(t *testing.T) {
+	receipts, err := collectUnitCallReceipts(t.TempDir(), "unit-a")
+	if err != nil || len(receipts) != 0 {
+		t.Fatalf("missing unit should have no receipts: %#v, %v", receipts, err)
+	}
+}
+
+func TestMayStartBurstLaneRequiresFreshOpenTickAndHonorsShedOrder(t *testing.T) {
+	dir := t.TempDir()
+	config := filepath.Join(dir, "config.json")
+	state := filepath.Join(dir, "state.json")
+	log := filepath.Join(dir, "events.jsonl")
+	write(t, config, `{"pacer":{"enabled":true,"shedOrder":["sonnet","luna"],"maxMeterAge":"10m"},"seats":[{"lane":"luna","minSlots":1},{"lane":"sonnet","minSlots":1}]}`)
+	write(t, state, `{"unloaded":false,"paceActive":2}`)
+	write(t, log, `{"kind":"tick","gateOpen":true,"reason":"","ts":"2026-11-05T00:00:00Z"}`)
+	now := time.Date(2026, 11, 5, 0, 1, 0, 0, time.UTC)
+	if allowed, reason, err := MayStartBurstLane(config, state, log, "luna", now); err != nil || !allowed {
+		t.Fatalf("fresh open lane should run: %v, %q, %v", allowed, reason, err)
+	}
+	write(t, state, `{"unloaded":false,"paceActive":0}`)
+	if allowed, reason, err := MayStartBurstLane(config, state, log, "luna", now); err != nil || allowed || !strings.Contains(reason, "shed order") {
+		t.Fatalf("shed lane should stop: %v, %q, %v", allowed, reason, err)
+	}
+	write(t, state, `{"unloaded":false,"paceActive":2}`)
+	if allowed, reason, err := MayStartBurstLane(config, state, log, "luna", now.Add(11*time.Minute)); err != nil || allowed || !strings.Contains(reason, "stale") {
+		t.Fatalf("stale tick should stop: %v, %q, %v", allowed, reason, err)
+	}
+}
+
+func TestTokenizerProfileValidatesRequestedProvisionalCandidate(t *testing.T) {
+	var tok tokenizerJSON
+	tok.Model.Type = "BPE"
+	tok.Model.Vocab = make(map[string]int, 16_384)
+	tok.PreTokenizer.Type = "ByteLevel"
+	for id, token := range byteLevelAlphabet() {
+		tok.Model.Vocab[token] = id
+	}
+	for id := len(tok.Model.Vocab); id < 16_384; id++ {
+		tok.Model.Vocab[fmt.Sprintf("extra-%05d", id)] = id
+	}
+	tok.AddedTokens = append(tok.AddedTokens, struct {
+		Content string `json:"content"`
+		ID      int    `json:"id"`
+		Special bool   `json:"special"`
+	}{Content: "<|t64_eos|>", ID: 1, Special: true})
+	data, err := json.Marshal(tok)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if binary != "codex" || !hasArg(args, "--ephemeral") || !hasArg(args, "--sandbox") {
-		t.Fatalf("Codex must use a fresh read-only context: %v", args)
+	path := filepath.Join(t.TempDir(), "tokenizer.json")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	args, binary, err = BuildModelArgs(ModelRequest{Family: "sonnet", Role: "critic", AuthorFamily: "luna", Prompt: "p", WorkingDirectory: "/tmp/x", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json"})
+	sum := sha256.Sum256(data)
+	profile, err := ValidateTokenizerProfile(path, hex.EncodeToString(sum[:]), 1, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if binary != "claude" || !hasArg(args, "--no-session-persistence") || !hasArg(args, "--tools") {
-		t.Fatalf("Claude must use a fresh no-tools context: %v", args)
+	if profile.VocabularySize != 16_384 || !profile.ExpressiveByteCoverage || !profile.EncodeSpecialTokens {
+		t.Fatalf("unexpected provisional profile: %+v", profile)
+	}
+	if _, err := ValidateTokenizerProfile(path, hex.EncodeToString(sum[:]), 1, false); err == nil {
+		t.Fatal("special-token policy must be explicitly enabled")
 	}
 }
 
@@ -81,6 +155,43 @@ func TestConfigDefaultsAndRepairBound(t *testing.T) {
 	}
 	if err := BeginRepair(&cur); err == nil {
 		t.Fatal("third repair must be rejected")
+	}
+}
+
+func TestRepairCursorInvalidatesApprovalAndResumesRoundOnce(t *testing.T) {
+	planSHA := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	cursor, err := NewCursor(RouteLunaSonnet, planSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor.CurrentUnit = "unit-a"
+	cursor.Stage = "neutral"
+	cursor.ApprovalSHA256 = "previous-review-hash"
+	path := filepath.Join(t.TempDir(), "cursor.json")
+	if err := SaveCursor(path, cursor); err != nil {
+		t.Fatal(err)
+	}
+	opts := PipelineOptions{CursorPath: path}
+	unit := Unit{UnitID: "unit-a", Route: RouteLunaSonnet}
+	if err := beginCursorRepair(opts, unit, planSHA, "neutral", 0); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := LoadCursor(path, RouteLunaSonnet, planSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumed.RepairRounds != 1 || resumed.ApprovalSHA256 != "" {
+		t.Fatalf("repair must clear approval and advance once: %+v", resumed)
+	}
+	if err := beginCursorRepair(opts, unit, planSHA, "neutral", 0); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err = LoadCursor(path, RouteLunaSonnet, planSHA)
+	if err != nil || resumed.RepairRounds != 1 || resumed.ApprovalSHA256 != "" {
+		t.Fatalf("resuming a begun repair must not advance it twice: %+v, %v", resumed, err)
+	}
+	if repairCallDir("/private/unit/neutral", 0) == filepath.Join("/private/unit/neutral", "calls", "author-v0") {
+		t.Fatal("first repair call must not reuse the original author receipt directory")
 	}
 }
 

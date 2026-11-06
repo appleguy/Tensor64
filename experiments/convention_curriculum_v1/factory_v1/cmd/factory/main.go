@@ -1,19 +1,26 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"tensor64/curriculum-factory-v1/internal/factory"
 )
 
 const (
-	defaultRepo  = "/Volumes/NVM/AI_Coding_Projects/Tensor64"
-	defaultPanel = "/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl"
+	defaultRepo         = "/Volumes/NVM/AI_Coding_Projects/Tensor64"
+	defaultPanel        = "/Volumes/NVM/Tensor64-Private/working/training_panel/convention_sco309_20261030/ASSISTANT_REVIEWED_PANEL_v1/sources.jsonl"
+	defaultPacerConfig  = "/Volumes/NVM/Research/quota-burst-20261105/burstq.json"
+	defaultPacerState   = "/Volumes/NVM/Research/quota-burst-20261105/burstq.state.json"
+	defaultPacerLog     = "/Volumes/NVM/Research/quota-burst-20261105/burstq.log.jsonl"
+	defaultTokenizer    = "/Volumes/NVM/Tensor64-Private/working/g2b_tokenizer_t50/legacy-prefix-10k-v1/tokenizer.json"
+	defaultTokenizerSHA = "8db1fa4ad2fbf213c84909d55fe36e0815b121234a1e21380de56bd5959fee13"
 )
 
 func main() {
@@ -25,7 +32,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: factory inspect|plan")
+		return errors.New("usage: factory inspect|plan|run")
 	}
 	cmd := args[0]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
@@ -33,14 +40,51 @@ func run(args []string) error {
 	panel := fs.String("source-panel", defaultPanel, "reviewed source metadata JSONL")
 	units := fs.Int("units", 40, "required distinct concept units")
 	out := fs.String("out", "", "private JSON output path (plan only)")
+	planPath := fs.String("plan-file", "", "saved private factory plan (run only)")
+	outRoot := fs.String("out-root", "", "private run output directory (run only)")
+	tokenizer := fs.String("tokenizer", defaultTokenizer, "explicit tokenizer artifact for provisional text export")
+	tokenizerSHA := fs.String("tokenizer-sha256", defaultTokenizerSHA, "SHA-256 of the explicit tokenizer artifact")
+	eosID := fs.Int("eos-id", 1, "terminal EOS id")
+	encodeSpecial := fs.Bool("encode-special-tokens", true, "request special-token encoding policy for provisional output")
+	label := fs.String("label", factory.ProvisionalTokenizerLabel, "smoke output label")
+	allowPartial := fs.Bool("allow-partial", false, "allow a plan below requested capacity")
+	pacerConfig := fs.String("pacer-config", defaultPacerConfig, "live burstq config")
+	pacerState := fs.String("pacer-state", defaultPacerState, "live burstq state")
+	pacerLog := fs.String("pacer-log", defaultPacerLog, "live burstq event log")
+	pacerLane := fs.String("pacer-lane", "luna", "burstq lane controlling this run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 {
 		return errors.New("unexpected positional arguments")
 	}
-	if cmd != "inspect" && cmd != "plan" {
+	if cmd != "inspect" && cmd != "plan" && cmd != "run" {
 		return fmt.Errorf("unknown command %q", cmd)
+	}
+	if cmd == "run" {
+		if *planPath == "" || *outRoot == "" {
+			return errors.New("run requires --plan-file and --out-root under Tensor64-Private")
+		}
+		if err := factory.RequirePrivateOutput(*outRoot); err != nil {
+			return err
+		}
+		ctx := context.Background()
+		config := factory.DefaultConfig()
+		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
+			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
+			Config: config, Timeout: 10 * time.Minute}
+		report, err := factory.RunSmoke(ctx, pipeline, factory.SmokeOptions{PlanPath: *planPath,
+			TokenizerPath: *tokenizer, TokenizerSHA256: *tokenizerSHA, EOSID: *eosID,
+			EncodeSpecialTokens: *encodeSpecial, Label: *label, AllowPartial: *allowPartial})
+		data, marshalErr := json.MarshalIndent(report, "", "  ")
+		if marshalErr != nil {
+			return marshalErr
+		}
+		if err != nil {
+			return printThenError(data, err)
+		}
+		_, err = os.Stdout.Write(append(data, '\n'))
+		return err
 	}
 
 	base := filepath.Join(*repo, "experiments", "convention_curriculum_v1")

@@ -4,14 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
-	"time"
 )
 
 type ModelRequest struct {
@@ -22,6 +18,8 @@ type ModelRequest struct {
 	WorkingDirectory string
 	SchemaPath       string
 	ResponsePath     string
+	FreshContext     bool
+	ToolsDisabled    bool
 }
 
 type Usage struct {
@@ -39,146 +37,36 @@ type ModelResult struct {
 	WallNanos int64  `json:"wall_nanos"`
 }
 
-func BuildModelArgs(r ModelRequest) ([]string, string, error) {
+// ModelInvoker is supplied by the authorized Paperclip NAR host runtime. It
+// must honor FreshContext and ToolsDisabled for each request. This module
+// intentionally contains no model CLI launcher.
+type ModelInvoker interface {
+	Invoke(context.Context, ModelRequest) (ModelResult, error)
+}
+
+func ValidateModelRequest(r ModelRequest) error {
 	if r.Family != "luna" && r.Family != "sonnet" {
-		return nil, "", fmt.Errorf("unknown model family %q", r.Family)
+		return fmt.Errorf("unknown model family %q", r.Family)
 	}
 	if r.Role != "author" && r.Role != "critic" {
-		return nil, "", fmt.Errorf("role must be author or critic")
+		return errors.New("role must be author or critic")
 	}
 	if r.AuthorFamily != "luna" && r.AuthorFamily != "sonnet" {
-		return nil, "", fmt.Errorf("unknown author family %q", r.AuthorFamily)
+		return fmt.Errorf("unknown author family %q", r.AuthorFamily)
 	}
 	if r.Role == "author" && r.Family != r.AuthorFamily {
-		return nil, "", errors.New("author must run in the assigned author family")
+		return errors.New("author must run in the assigned author family")
 	}
 	if r.Role == "critic" && r.Family == r.AuthorFamily {
-		return nil, "", errors.New("self-critique pairing prohibited")
+		return errors.New("self-critique pairing prohibited")
 	}
-	if r.Prompt == "" || r.WorkingDirectory == "" || r.ResponsePath == "" {
-		return nil, "", errors.New("prompt, isolated working directory and response path are required")
+	if r.Prompt == "" || r.WorkingDirectory == "" || r.SchemaPath == "" || r.ResponsePath == "" {
+		return errors.New("prompt, isolated working directory, output schema and response path are required")
 	}
-	switch r.Family {
-	case "luna":
-		if r.SchemaPath == "" {
-			return nil, "", errors.New("Codex requires an output schema")
-		}
-		return []string{"exec", "--ephemeral", "--sandbox", "read-only", "--skip-git-repo-check", "--json", "--output-schema", r.SchemaPath, "--output-last-message", r.ResponsePath, "-C", r.WorkingDirectory, "-"}, "codex", nil
-	case "sonnet":
-		return []string{"-p", "--model", "sonnet", "--no-session-persistence", "--tools", "", "--output-format", "json"}, "claude", nil
-	default:
-		return nil, "", fmt.Errorf("unknown model family %q", r.Family)
+	if !r.FreshContext || !r.ToolsDisabled {
+		return errors.New("model requests require a fresh context with tools disabled")
 	}
-}
-
-func RunModel(ctx context.Context, r ModelRequest, lookup func(string) (string, error)) (ModelResult, error) {
-	args, binary, err := BuildModelArgs(r)
-	if err != nil {
-		return ModelResult{}, err
-	}
-	const scratchRoot = "/Volumes/NVM/AI_Agent_Runtime/tmp/"
-	cleanWorkdir := filepath.Clean(r.WorkingDirectory)
-	if !filepath.IsAbs(cleanWorkdir) || !strings.HasPrefix(cleanWorkdir+string(os.PathSeparator), scratchRoot) {
-		return ModelResult{}, fmt.Errorf("model working directory must be under %s", scratchRoot)
-	}
-	if err := os.MkdirAll(cleanWorkdir, 0o700); err != nil {
-		return ModelResult{}, err
-	}
-	if err := RequirePrivateOutput(r.ResponsePath); err != nil {
-		return ModelResult{}, err
-	}
-	if err := os.MkdirAll(filepath.Dir(r.ResponsePath), 0o700); err != nil {
-		return ModelResult{}, err
-	}
-	path, err := lookup(binary)
-	if err != nil {
-		return ModelResult{}, err
-	}
-	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, path, args...)
-	cmd.Dir = r.WorkingDirectory
-	cmd.Stdin = bytes.NewBufferString(r.Prompt)
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	start := time.Now()
-	if err := cmd.Run(); err != nil {
-		return ModelResult{}, fmt.Errorf("%s %s failed: %w; stderr=%q", binary, r.Role, err, stderr.String())
-	}
-	text, usage, err := decodeModelResponse(r.Family, stdout.Bytes(), r.ResponsePath)
-	if err != nil {
-		return ModelResult{}, err
-	}
-	if err := os.WriteFile(r.ResponsePath, []byte(text), 0o600); err != nil {
-		return ModelResult{}, err
-	}
-	return ModelResult{Family: r.Family, Role: r.Role, Response: text, Usage: usage, WallNanos: time.Since(start).Nanoseconds()}, nil
-}
-
-func decodeModelResponse(family string, stdout []byte, responsePath string) (string, Usage, error) {
-	if family == "luna" {
-		body, err := os.ReadFile(responsePath)
-		if err != nil {
-			return "", Usage{}, fmt.Errorf("read Codex final response: %w", err)
-		}
-		return string(body), findUsage(stdout), nil
-	}
-	var envelope struct {
-		Result string         `json:"result"`
-		Usage  map[string]any `json:"usage"`
-	}
-	if err := json.Unmarshal(stdout, &envelope); err != nil {
-		return "", Usage{}, fmt.Errorf("decode Claude JSON envelope: %w", err)
-	}
-	if envelope.Result == "" {
-		return "", Usage{}, errors.New("Claude returned no result field")
-	}
-	usage := Usage{}
-	usage.InputTokens = number(envelope.Usage["input_tokens"])
-	usage.OutputTokens = number(envelope.Usage["output_tokens"])
-	usage.TotalTokens = number(envelope.Usage["total_tokens"])
-	usage.Known = usage.InputTokens > 0 || usage.OutputTokens > 0 || usage.TotalTokens > 0
-	return envelope.Result, usage, nil
-}
-
-func findUsage(lines []byte) Usage {
-	var result Usage
-	dec := json.NewDecoder(bytes.NewReader(lines))
-	for {
-		var value any
-		if err := dec.Decode(&value); err != nil {
-			break
-		}
-		walkUsage(value, &result)
-	}
-	result.Known = result.InputTokens > 0 || result.OutputTokens > 0 || result.TotalTokens > 0
-	return result
-}
-
-func walkUsage(value any, usage *Usage) {
-	switch v := value.(type) {
-	case map[string]any:
-		for k, child := range v {
-			switch k {
-			case "input_tokens", "inputTokens":
-				usage.InputTokens = max(usage.InputTokens, number(child))
-			case "output_tokens", "outputTokens":
-				usage.OutputTokens = max(usage.OutputTokens, number(child))
-			case "total_tokens", "totalTokens":
-				usage.TotalTokens = max(usage.TotalTokens, number(child))
-			}
-			walkUsage(child, usage)
-		}
-	case []any:
-		for _, child := range v {
-			walkUsage(child, usage)
-		}
-	}
-}
-
-func number(v any) int64 {
-	if n, ok := v.(float64); ok && n >= 0 {
-		return int64(n)
-	}
-	return 0
+	return nil
 }
 
 func RunForge(ctx context.Context, repoRoot string, args ...string) ([]byte, error) {
