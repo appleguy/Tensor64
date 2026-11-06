@@ -25,7 +25,7 @@ def sha(path):
     return h.hexdigest()
 
 
-def iter_role(root, role, receipt):
+def iter_role(root, role, receipt, *, with_metadata=False):
     """Stream verified original bytes; never open the EVAL role."""
     if role not in {"TRAIN", "DEV"}:
         raise ValueError("only TRAIN and DEV reads are permitted")
@@ -50,7 +50,8 @@ def iter_role(root, role, receipt):
             raw = data.read(span["length"])
             if len(raw) != span["length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
                 raise ValueError(f"{role} original bytes mismatch")
-            yield (row["doc_id"], row["sha256"], raw.decode("utf-8", errors="strict"))
+            text = raw.decode("utf-8", errors="strict")
+            yield (row, text) if with_metadata else (row["doc_id"], row["sha256"], text)
 
 
 def read_role(root, role, receipt, count):

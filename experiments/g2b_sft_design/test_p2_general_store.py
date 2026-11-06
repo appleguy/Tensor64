@@ -1,0 +1,80 @@
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build
+from experiments.g2b_sft_design.p2_general_replay import P2GeneralReplay
+from experiments.g2b_sft_design.templates import load_tokenizer, text_ids
+
+
+TOKENIZER = Path("experiments/g2b_tokenizer/p1_v1/tokenizer.json")
+
+
+def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
+    if not TOKENIZER.exists():
+        pytest.skip("candidate tokenizer unavailable")
+    digest = lambda b: hashlib.sha256(b).hexdigest()
+    tok = load_tokenizer(TOKENIZER)
+    contents = ["Original text about science.", "Second document with a different source."]
+    binary = tmp_path / "TRAIN.utf8.bin"
+    binary.write_bytes(b"".join(s.encode() for s in contents))
+    rows, offset = [], 0
+    for i, text in enumerate(contents):
+        raw = text.encode()
+        rows.append({"schema": "t64-p1-original-utf8-v2", "role": "train", "split": "TRAIN",
+                     "exclusion": None, "rights": {"private_research_only_release_unreviewed": False},
+                     "original_utf8": {"path": str(binary), "offset": offset, "length": len(raw)},
+                     "byte_len": len(raw), "doc_id": f"doc-{i}", "sha256": digest(raw),
+                     "source": "dclm", "source_family": f"family-{i}", "topic_class": "science",
+                     "content_tokens": len(text_ids(tok, text))})
+        offset += len(raw)
+    manifest = tmp_path / "TRAIN.jsonl"
+    manifest.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    tok_sha = digest(TOKENIZER.read_bytes())
+    receipt = tmp_path / "receipt.json"
+    receipt.write_text(json.dumps({"schema": "t64-p2-original-utf8-admission-v1", "status": "UNCLEAN",
+        "admission_verdict": "PASS", "tokenizer_sha256": tok_sha,
+        "output_files": {"TRAIN.jsonl": {"sha256": digest(manifest.read_bytes())}},
+        "roles": {"TRAIN": {"documents": len(rows), "measured_unique_content_tokens":
+                             sum(row["content_tokens"] for row in rows)}}}))
+    receipt_sha = digest(receipt.read_bytes())
+    output = tmp_path / "store.sqlite"
+    result = build(tmp_path, receipt_sha, TOKENIZER, tok_sha, output)
+    assert result["documents"] == 2 and not result["bounded"] and not result["production_qualified"]
+    store = P2GeneralStore(output, result["store_sha256"])
+    record = store.document(1)
+    assert record["doc_id"] == "doc-1" and record["source_family"] == "family-1"
+    assert record["tokens"].tolist() == [0, *text_ids(tok, contents[1]), 1]
+    replay = P2GeneralReplay(store, 4, "a" * 64, seed=7, left_len=2)
+    replay.draw()
+    saved = replay.state()
+    restored = P2GeneralReplay(store, 4, "a" * 64, seed=99, left_len=2)
+    restored.set_state(saved)
+    expected, actual = replay.draw(), restored.draw()
+    for key in ("ordinal", "doc_id", "start", "stop"):
+        assert expected[key] == actual[key]
+    for key in ("x", "y", "left"):
+        assert (expected[key] == actual[key]).all()
+    source = store.document(expected["document"])["tokens"]
+    start, stop = expected["start"], expected["stop"]
+    assert expected["x"][:stop-start].tolist() == source[start:stop].tolist()
+    assert expected["y"][:stop-start].tolist() == source[start+1:stop+1].tolist()
+    with pytest.raises(ValueError, match="binding changed"):
+        P2GeneralReplay(store, 4, "b" * 64).set_state(saved)
+    while replay.pool.remaining:
+        replay.draw()
+    assert (replay.pool.exposures == 4).all()
+    with pytest.raises(RuntimeError, match="exhausted"):
+        replay.draw()
+    with pytest.raises(IndexError):
+        store.document(2)
+    with pytest.raises(FileExistsError):
+        build(tmp_path, receipt_sha, TOKENIZER, tok_sha, output, limit=1)
+    binary.write_bytes(b"x" * offset)
+    with pytest.raises(ValueError, match="original bytes mismatch"):
+        build(tmp_path, receipt_sha, TOKENIZER, tok_sha, tmp_path / "rejected.sqlite")
+    assert not (tmp_path / "rejected.sqlite").exists()
+    with pytest.raises(ValueError, match="store hash mismatch"):
+        P2GeneralStore(output, "0" * 64)

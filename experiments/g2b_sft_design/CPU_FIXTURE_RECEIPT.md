@@ -247,3 +247,25 @@ NLL 9.6822; the existing four-update mixed run and three resumed updates still
 matched. The test verifies the receipt binding in the checkpoint and refuses a
 resume with the original-DEV source removed. See `test_admitted_dev.py` and
 `test_admitted_trainer_canary.py` for the byte and integration checks.
+
+## Bounded P2 general replay prototype
+
+P2 admission reports 851,765,788 measured unique TRAIN content tokens, with
+topic and source shares still outside the preregistered targets. A new
+disk-backed store verifies the P2 receipt, TRAIN manifest, original byte spans,
+tokenizer and per-document token counts before exclusive publication. It
+retains document and source identities and does not read DEV or EVAL. A compact
+general-window sampler reads individual tokenized documents from that store,
+applies four-exposure caps and restores its draw state. Inputs and the store
+must remain immutable during use.
+
+For a bounded check only, four receipt-verified P2 documents yielded 3,536
+content tokens and 54 eligible 64-position windows. Ten draws after a saved
+state matched exactly. Twelve focused tests passed, including tampered input,
+exclusive publication, exposure exhaustion and changed-phase resume. This
+bounded store is `/Volumes/NVM/AI_Agent_Runtime/tmp/t55-p2-four-document-store.sqlite`
+(SHA prefix `50858682`); the P2 receipt and TRAIN manifest prefixes are
+`1095cbec` and `11bd54e9` respectively. This
+is not connected to the trainer, and no full P2 store or production-scale
+throughput was measured. It does not bind source-qualified phases or approved
+chat, prove production replay or lift the launch refusal. P2 remains UNCLEAN.
