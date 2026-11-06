@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build, build_resumable
+from experiments.g2b_sft_design.p2_store_audit import audit_store
 from experiments.g2b_sft_design.p2_general_replay import P2GeneralReplay
 from experiments.g2b_sft_design.templates import load_tokenizer, text_ids
 
@@ -45,6 +46,31 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
     output = tmp_path / "store.sqlite"
     result = build(tmp_path, receipt_sha, TOKENIZER, tok_sha, output)
     assert result["documents"] == 2 and not result["bounded"] and not result["production_qualified"]
+    audit = audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, output, result["store_sha256"])
+    assert audit["status"] == "PASS" and audit["documents"] == 2 and not audit["bounded"]
+    bounded_path = tmp_path / "bounded.sqlite"
+    bounded_result = build(tmp_path, receipt_sha, TOKENIZER, tok_sha, bounded_path, limit=1)
+    bounded_audit = audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, bounded_path,
+                                bounded_result["store_sha256"])
+    assert bounded_audit["documents"] == 1 and bounded_audit["bounded"]
+    damaged_store = tmp_path / "damaged-store.sqlite"
+    shutil.copyfile(output, damaged_store)
+    with sqlite3.connect(damaged_store) as db:
+        blob = db.execute("SELECT tokens FROM documents WHERE ordinal=1").fetchone()[0]
+        db.execute("UPDATE documents SET tokens=? WHERE ordinal=1",
+                   (bytes([blob[0] ^ 1]) + blob[1:],))
+    with pytest.raises(ValueError, match="row differs from source"):
+        audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, damaged_store,
+                    digest(damaged_store.read_bytes()))
+    with pytest.raises(ValueError, match="store hash mismatch"):
+        audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, damaged_store, result["store_sha256"])
+    missing_row = tmp_path / "missing-row.sqlite"
+    shutil.copyfile(output, missing_row)
+    with sqlite3.connect(missing_row) as db:
+        db.execute("DELETE FROM documents WHERE ordinal=1")
+    with pytest.raises(ValueError, match="row differs from source"):
+        audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, missing_row,
+                    digest(missing_row.read_bytes()))
     store = P2GeneralStore(output, result["store_sha256"])
     record = store.document(1)
     assert record["doc_id"] == "doc-1" and record["source_family"] == "family-1"

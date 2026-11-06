@@ -317,3 +317,11 @@ bytes, source identity and qualification metadata, while an intact interrupted
 stage resumes. The existing published full store was built with the earlier
 builder and has not been retrospectively audited by this change; its recorded
 digest establishes file identity, not independent token-by-token correctness.
+
+`p2_store_audit.py` provides a read-only full-row provenance check: it verifies
+the store, receipt, manifest and tokenizer bindings, retokenizes each TRAIN
+record from its checked original bytes, and compares the complete stored row.
+It requires immutable inputs throughout and does not open DEV or EVAL. Focused
+tests pass for complete and bounded stores and reject a modified token payload
+even when the modified store is supplied with its own digest. This adds an audit
+path; it does not assert that the previously published full store was audited.
