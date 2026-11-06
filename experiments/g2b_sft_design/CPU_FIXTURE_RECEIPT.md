@@ -6,6 +6,13 @@ receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
 The tokenizer is the provisional T-50 candidate `8db1fa4a`.
 
+Tensor64 `ffa8a2e8` rejects `--rewarm-steps` in the CPU fixture: rewarming
+changes the learning rate after a restart and breaks the identical-continuation
+contract. The focused trainer fixture regression passed in a compatible CPU
+environment. The environment originally named below is no longer present at
+that path; the regression used the existing teacher-transfer PyTorch environment
+with pytest installed separately under the agent scratch directory.
+
 Run from Tensor64 main:
 
 ```sh
