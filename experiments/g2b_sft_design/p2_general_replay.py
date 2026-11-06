@@ -45,6 +45,17 @@ class P2GeneralReplay:
     def state(self):
         return {"left_len": self.left_len, "pool": self.pool.state()}
 
+    def consumed_targets(self):
+        """Count valid targets represented by the compact exposure state."""
+        exposures = self.pool.exposures
+        lengths = self.pool.spans.lengths - 1
+        tail = lengths % self.pool.seq_len
+        partial = (tail > 0) & (tail * 20 >= self.pool.seq_len * 19)
+        ordinals = self.pool.cumulative[partial] - 1
+        missing = np.sum(exposures[ordinals].astype(np.uint64)
+                         * (self.pool.seq_len - tail[partial]).astype(np.uint64), dtype=np.uint64)
+        return int(np.sum(exposures, dtype=np.uint64)) * self.pool.seq_len - int(missing)
+
     def set_state(self, state):
         if state.get("left_len") != self.left_len:
             raise ValueError("P2 left context binding changed")

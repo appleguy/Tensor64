@@ -265,7 +265,14 @@ state matched exactly. Twelve focused tests passed, including tampered input,
 exclusive publication, exposure exhaustion and changed-phase resume. This
 bounded store is `/Volumes/NVM/AI_Agent_Runtime/tmp/t55-p2-four-document-store.sqlite`
 (SHA prefix `50858682`); the P2 receipt and TRAIN manifest prefixes are
-`1095cbec` and `11bd54e9` respectively. This
-is not connected to the trainer, and no full P2 store or production-scale
-throughput was measured. It does not bind source-qualified phases or approved
-chat, prove production replay or lift the launch refusal. P2 remains UNCLEAN.
+`1095cbec` and `11bd54e9` respectively.
+
+The actual trainer's bounded stable-phase CPU fixture now accepts that P2
+store alongside synthetic chat and original pinned DEV. Four updates had
+finite losses and gradients; DEV general NLL was 9.6822. Three resumed
+updates matched losses, replay state and weights. A changed P2 or DEV binding
+and a ledger/exposure mismatch are rejected on resume. Eleven focused tests
+passed after integration. This remains a four-document trainer check, not a
+production-scale throughput result. It does not bind source-qualified phases
+or approved chat, prove production replay or lift the launch refusal. P2
+remains UNCLEAN; the full P2 store is being built separately.

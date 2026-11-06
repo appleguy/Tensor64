@@ -280,6 +280,9 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
         result["dev_catalog_sha256"] = args.g2b_cpu_fixture_dev_catalog_sha
     if getattr(args, "g2b_cpu_fixture_admitted_receipt_sha", None) is not None:
         result["admitted_receipt_sha256"] = args.g2b_cpu_fixture_admitted_receipt_sha
+    if getattr(args, "g2b_cpu_fixture_p2_store_sha", None) is not None:
+        result["p2_store_sha256"] = args.g2b_cpu_fixture_p2_store_sha
+        result["p2_receipt_sha256"] = args.g2b_cpu_fixture_p2_receipt_sha
     return result
 
 
@@ -779,6 +782,10 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-dev-catalog-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-admitted-dev-root", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-admitted-receipt-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-p2-store", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-p2-store-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-p2-receipt", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-p2-receipt-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
     ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
@@ -1065,7 +1072,11 @@ def main() -> None:
                         or args.g2b_cpu_fixture_dev_catalog is not None
                         or args.g2b_cpu_fixture_dev_catalog_sha is not None
                         or args.g2b_cpu_fixture_admitted_dev_root is not None
-                        or args.g2b_cpu_fixture_admitted_receipt_sha is not None):
+                        or args.g2b_cpu_fixture_admitted_receipt_sha is not None
+                        or args.g2b_cpu_fixture_p2_store is not None
+                        or args.g2b_cpu_fixture_p2_store_sha is not None
+                        or args.g2b_cpu_fixture_p2_receipt is not None
+                        or args.g2b_cpu_fixture_p2_receipt_sha is not None):
         ap.error("G2-B fixture decay and branch options require fixture manifests")
     if fixture:
         if not all(fixture_options):
@@ -1082,6 +1093,13 @@ def main() -> None:
             ap.error("G2-B CPU fixture admitted DEV root and receipt SHA must be supplied together")
         if args.g2b_cpu_fixture_admitted_dev_root and args.g2b_cpu_fixture_dev_catalog:
             ap.error("choose one G2-B CPU fixture DEV source")
+        p2_options = (args.g2b_cpu_fixture_p2_store, args.g2b_cpu_fixture_p2_store_sha,
+                      args.g2b_cpu_fixture_p2_receipt, args.g2b_cpu_fixture_p2_receipt_sha)
+        if any(p2_options) and not all(p2_options):
+            ap.error("all P2 CPU fixture store and receipt options are required together")
+        if all(p2_options) and (args.g2b_cpu_fixture_decay or args.g2b_cpu_fixture_chat_store
+                                or not args.g2b_cpu_fixture_admitted_dev_root):
+            ap.error("P2 CPU fixture requires original DEV and supports only synthetic chat in the stable phase")
         if args.g2b_cpu_fixture_decay_chat_store and (not args.g2b_cpu_fixture_chat_store
                                                        or not args.g2b_cpu_fixture_decay):
             ap.error("G2-B CPU fixture decay chat store requires the initial store and decay manifest")
@@ -1344,7 +1362,28 @@ def main() -> None:
             raise ValueError("G2-B CPU fixture decay manifest kind differs")
         sampler_options = dict(seed=args.seed, left_len=left_ctx_len,
                                tokenizer_sha=args.g2b_cpu_fixture_tokenizer_sha)
-        if args.g2b_cpu_fixture_chat_store is not None:
+        if args.g2b_cpu_fixture_p2_store is not None:
+            from experiments.g2b_sft_design.p2_general_store import P2GeneralStore
+            from experiments.g2b_sft_design.p2_mixed_fixture_replay import P2MixedFixtureReplay
+            if train_manifest.get("fixture_kind") != "admitted_documents_synthetic_chat":
+                raise ValueError("P2 store requires the mixed admitted-document CPU fixture")
+            if hashlib.sha256(args.g2b_cpu_fixture_p2_receipt.read_bytes()).hexdigest() != args.g2b_cpu_fixture_p2_receipt_sha:
+                raise ValueError("P2 receipt hash mismatch")
+            p2_receipt = json.loads(args.g2b_cpu_fixture_p2_receipt.read_text())
+            p2_store = P2GeneralStore(args.g2b_cpu_fixture_p2_store, args.g2b_cpu_fixture_p2_store_sha)
+            fixture_dev_source = json.loads(args.g2b_cpu_fixture_dev.read_text())
+            if (p2_receipt.get("schema") != "t64-p2-original-utf8-admission-v1"
+                    or p2_receipt.get("status") != "UNCLEAN" or p2_receipt.get("admission_verdict") != "PASS"
+                    or p2_store.metadata["receipt_sha256"] != args.g2b_cpu_fixture_p2_receipt_sha
+                    or p2_store.metadata["tokenizer_sha256"] != args.g2b_cpu_fixture_tokenizer_sha
+                    or p2_receipt.get("tokenizer_sha256") != args.g2b_cpu_fixture_tokenizer_sha
+                    or p2_store.metadata["manifest_sha256"] != p2_receipt["output_files"]["TRAIN.jsonl"]["sha256"]
+                    or fixture_dev_source["original_manifest_sha256"] != p2_receipt["output_files"]["DEV.jsonl"]["sha256"]):
+                raise ValueError("P2 store, tokenizer, receipt or DEV binding differs")
+            sampler = P2MixedFixtureReplay(train_manifest, dev_manifest, tokenizer._t, args.seq_len,
+                                           store=p2_store, **sampler_options)
+            decay_chat_store = None
+        elif args.g2b_cpu_fixture_chat_store is not None:
             from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
             from experiments.g2b_sft_design.stored_chat_fixture_replay import StoredChatFixtureReplay
             chat_store = ChatTokenStore(args.g2b_cpu_fixture_chat_store, args.g2b_cpu_fixture_chat_store_sha)

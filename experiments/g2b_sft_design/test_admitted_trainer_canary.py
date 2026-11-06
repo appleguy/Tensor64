@@ -1,5 +1,6 @@
 """Bounded actual-trainer check: admitted documents plus synthetic chat."""
 import json
+import copy
 import os
 from pathlib import Path
 import subprocess
@@ -9,16 +10,22 @@ import pytest
 import torch
 
 from experiments.g2b_sft_design.admitted_trainer_canary import build
+from experiments.g2b_sft_design.p2_general_store import build as build_p2
 
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p1_v1')
 RECEIPT_SHA = '6889757488bd2401f390389a3efab136ff4e4a1859d4c3726b38476024a937e0'
 TOKENIZER = Path('experiments/g2b_tokenizer/p1_v1/tokenizer.json').resolve()
 TOKENIZER_SHA = '21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c'
+P2_ROOT = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1')
+P2_RECEIPT_SHA = '1095cbec50b0eb4a6fce1b5bba89e3be1d18c6de070c0d8c1c9b20a6f81d477d'
 
 
-def test_admitted_documents_actual_trainer(tmp_path):
+@pytest.mark.parametrize('with_p2', [False, True])
+def test_admitted_documents_actual_trainer(tmp_path, with_p2):
     if not ROOT.exists() or not TOKENIZER.exists():
         pytest.skip('P1 admission or candidate tokenizer unavailable')
+    if with_p2 and not P2_ROOT.exists():
+        pytest.skip('P2 admission unavailable')
     with pytest.raises(ValueError, match='receipt hash mismatch'):
         build(ROOT, '0' * 64, tmp_path / 'rejected')
     fixture = tmp_path / 'mixed'
@@ -40,6 +47,13 @@ def test_admitted_documents_actual_trainer(tmp_path):
             '--batch-size', '4', '--seq-len', '64', '--grad-accum', '1', '--warmup', '1',
             '--arch-file', str(arch_path), '--log-every', '1', '--val-every', '4', '--val-seqs', '2',
             '--ckpt-every', '1', '--qat-start-frac', '1', '--finite-guard', 'abort']
+    if with_p2:
+        p2_store = tmp_path / 'p2.sqlite'
+        p2 = build_p2(P2_ROOT, P2_RECEIPT_SHA, TOKENIZER, TOKENIZER_SHA, p2_store, limit=4)
+        base += ['--g2b-cpu-fixture-p2-store', str(p2_store),
+                 '--g2b-cpu-fixture-p2-store-sha', p2['store_sha256'],
+                 '--g2b-cpu-fixture-p2-receipt', str(P2_ROOT / 'receipt.json'),
+                 '--g2b-cpu-fixture-p2-receipt-sha', P2_RECEIPT_SHA]
     env = {**os.environ, 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
 
     def run(directory, extra=()):
@@ -59,6 +73,11 @@ def test_admitted_documents_actual_trainer(tmp_path):
     for option in ('--g2b-cpu-fixture-admitted-dev-root', '--g2b-cpu-fixture-admitted-receipt-sha'):
         index = without_original_dev.index(option)
         del without_original_dev[index:index + 2]
+    if with_p2:
+        for option in ('--g2b-cpu-fixture-p2-store', '--g2b-cpu-fixture-p2-store-sha',
+                       '--g2b-cpu-fixture-p2-receipt', '--g2b-cpu-fixture-p2-receipt-sha'):
+            index = without_original_dev.index(option)
+            del without_original_dev[index:index + 2]
     changed = subprocess.run([*without_original_dev, '--save-dir', str(resumed)], env=env,
                              capture_output=True, text=True, timeout=90)
     assert changed.returncode != 0 and 'update contract differs' in changed.stderr
@@ -72,6 +91,26 @@ def test_admitted_documents_actual_trainer(tmp_path):
     assert all(torch.isfinite(torch.tensor([row['loss'], row['grad_norm']])).all() for row in records)
     assert 'val_nll_general' in records[-1]
     assert a['g2b_cpu_fixture_update_contract']['admitted_receipt_sha256'] == RECEIPT_SHA
+    if with_p2:
+        assert a['g2b_cpu_fixture_update_contract']['p2_store_sha256'] == p2['store_sha256']
+        assert 'p2_general' in a['sampler_state']
+        assert any(a['sampler_state']['p2_general']['pool']['exposures'])
+        without_p2 = base.copy()
+        for option in ('--g2b-cpu-fixture-p2-store', '--g2b-cpu-fixture-p2-store-sha',
+                       '--g2b-cpu-fixture-p2-receipt', '--g2b-cpu-fixture-p2-receipt-sha'):
+            index = without_p2.index(option)
+            del without_p2[index:index + 2]
+        changed_p2 = subprocess.run([*without_p2, '--save-dir', str(resumed)], env=env,
+                                    capture_output=True, text=True, timeout=90)
+        assert changed_p2.returncode != 0 and 'update contract differs' in changed_p2.stderr
+        tampered = tmp_path / 'tampered'
+        tampered.mkdir()
+        corrupt = copy.deepcopy(b)
+        corrupt['sampler_state']['ledger']['counts']['stable']['general'] += 1
+        torch.save(corrupt, tampered / 'latest.pt')
+        rejected = subprocess.run([*base, '--save-dir', str(tampered)], env=env,
+                                  capture_output=True, text=True, timeout=90)
+        assert rejected.returncode != 0 and 'exposures disagree' in rejected.stderr
     print(json.dumps({'fixture_hashes': hashes, 'losses': [r['loss'] for r in records],
                       'gradient_norms': [r['grad_norm'] for r in records],
                       'stable_counts': counts,

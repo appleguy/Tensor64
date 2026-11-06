@@ -66,6 +66,9 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
     while replay.pool.remaining:
         replay.draw()
     assert (replay.pool.exposures == 4).all()
+    assert replay.consumed_targets() == 4 * sum(
+        replay.pool.locate(i)[2] - replay.pool.locate(i)[1]
+        for i in range(len(replay.pool.exposures)))
     with pytest.raises(RuntimeError, match="exhausted"):
         replay.draw()
     with pytest.raises(IndexError):
