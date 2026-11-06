@@ -4,7 +4,7 @@ This folder holds the G1(b) measurement instrument and the public convention boo
 
 ## Held-out panel
 
-The private, frozen 60-question G1(b) panel is still pending its authorized independent Qwen author. Do not substitute questions from this seat or treat the current package as a completed G1(b) panel. The raw panel and `leakage_denylist.txt` (normalized panel questions plus hashed five-token signatures) belong under `/Volumes/NVM/Tensor64-Private/working/convention_v1/`, outside Git. Keep them out of training, selection, development, prompt-building inputs, comments, and shared documents; downstream leakage checks must consume the denylist automatically without displaying or copying its contents. `panel.lock.json` in this directory may contain only non-question metadata: digest, count, topic shares, and overlap result.
+The private, frozen 60-question G1(b) panel is authored and locked. The raw panel and `leakage_denylist.txt` (normalized panel questions plus hashed five-token signatures) live under `/Volumes/NVM/Tensor64-Private/working/convention_v1/`, outside Git. Keep them out of training, selection, development, prompt-building inputs, comments, and shared documents; downstream leakage checks must consume the denylist automatically without displaying or copying its contents. `panel.lock.json` in this directory contains only non-question metadata: digest, count, topic shares, and the zero-overlap result.
 
 ## Scoring
 
@@ -18,4 +18,4 @@ Run `go run persona/ultra/convention_v1/score_panel.go --self-test` for the requ
 
 `booth_menu.json` and `scripts.json` are public, trainable assets. Every displayed question and every on-screen scripted line carries the `scripted` label. `operator_crib.md` is a one-page booth reference; it distinguishes scripted copy from operator guidance.
 
-After the panel is authorized and frozen, its questions and references remain separate from the booth menu. A zero-overlap check against the private denylist belongs in `panel.lock.json`.
+The panel questions and references remain separate from the booth menu. The lock records the scorer's check against the private denylist.
