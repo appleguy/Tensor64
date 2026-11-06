@@ -1,0 +1,55 @@
+[
+  {
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "test_joint_trace"
+    ],
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance",
+    "started_utc": "2026-10-29T09:41:13.245017+00:00",
+    "exit_code": 0,
+    "output": "test_bonus_requires_real_row (test_joint_trace.AcceptanceTests) ... ok\ntest_eos_and_no_draft (test_joint_trace.AcceptanceTests) ... ok\ntest_reject_each_position_full_accept_bonus_and_budget (test_joint_trace.AcceptanceTests) ... ok\ntest_all_widths_fixtures_policies_match_scalar (test_joint_trace.ScheduleTests) ... ok\ntest_dropped_causal_resident_dependency_rejected (test_joint_trace.ScheduleTests) ... ok\ntest_finite_one_row_equals_serial_when_no_tail (test_joint_trace.ScheduleTests) ... ok\ntest_finite_reload_exceeds_union (test_joint_trace.ScheduleTests) ... ok\ntest_forged_early_route_rejected (test_joint_trace.ScheduleTests) ... ok\ntest_high_accept_low_reuse_has_no_expert_savings (test_joint_trace.ScheduleTests) ... ok\ntest_live_capacity_exhaustion_rejected (test_joint_trace.ScheduleTests) ... ok\ntest_low_accept_high_reuse_is_not_amortization (test_joint_trace.ScheduleTests) ... ok\ntest_ratio_uses_joint_totals_and_exposes_sparse_tails (test_joint_trace.ScheduleTests) ... ok\ntest_route_modes_and_no_oracle_prefetch (test_joint_trace.ScheduleTests) ... ok\ntest_source_geometry_serial_identity (test_joint_trace.ScheduleTests) ... ok\ntest_trace_roundtrip_and_deterministic_order (test_joint_trace.ScheduleTests) ... ok\ntest_train_lockbox_unknown_role_fail_closed (test_joint_trace.ScheduleTests) ... ok\ntest_transaction_chain_and_bonus_row_binding (test_joint_trace.ScheduleTests) ... ok\ntest_wrong_serial_commit_is_a_kill (test_joint_trace.ScheduleTests) ... ok\ntest_wrong_serial_state_is_a_kill (test_joint_trace.ScheduleTests) ... ok\ntest_zero_denominator_duplicate_and_missing_dependency_rejected (test_joint_trace.ScheduleTests) ... ok\n\n----------------------------------------------------------------------\nRan 20 tests in 1.001s\n\nOK\n"
+  },
+  {
+    "command": [
+      "python3",
+      "fixtures.py",
+      "--out",
+      "results_small"
+    ],
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance",
+    "started_utc": "2026-10-29T09:41:14.352129+00:00",
+    "exit_code": 0,
+    "output": "{\"evidence\": \"HOST\", \"accounting_evidence\": \"SIM\", \"data_status\": \"UNCLEAN\", \"main_rows\": 96, \"route_mode_rows\": 16, \"fixtures\": 6, \"widths\": [1, 2, 4, 8], \"committed_outputs_per_run\": 33, \"verdicts\": {\"BYTE_ONLY_SURVIVOR\": 50, \"REJECT\": 46}}\n"
+  },
+  {
+    "command": [
+      "python3",
+      "fixtures.py",
+      "--out",
+      "results_source_geometry",
+      "--source-geometry"
+    ],
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance",
+    "started_utc": "2026-10-29T09:41:16.985685+00:00",
+    "exit_code": 0,
+    "output": "{\"evidence\": \"HOST\", \"accounting_evidence\": \"SIM\", \"data_status\": \"UNCLEAN\", \"main_rows\": 96, \"route_mode_rows\": 16, \"fixtures\": 6, \"widths\": [1, 2, 4, 8], \"committed_outputs_per_run\": 33, \"verdicts\": {\"BYTE_ONLY_SURVIVOR\": 60, \"REJECT\": 36}}\n"
+  },
+  {
+    "command": [
+      "python3",
+      "joint_trace.py",
+      "results_small/traces/mixed_prefixes_m4.json",
+      "--policy",
+      "finite_w2_c1",
+      "--output",
+      "evidence/cli_replay.json"
+    ],
+    "cwd": "/Volumes/NVM/Paperclip/workspaces/tensor64/novel_n5_joint_acceptance",
+    "started_utc": "2026-10-29T09:41:29.311390+00:00",
+    "exit_code": 0,
+    "output": ""
+  }
+]

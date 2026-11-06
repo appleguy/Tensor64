@@ -1,0 +1,131 @@
+@torch.no_grad()
+def evaluate(self, state, ids, fault=None):
+    if state.ended:
+        raise RuntimeError('EOS requires document reset')
+    if not ids or any(t < 0 or t >= self.cfg.vocab_size for t in ids):
+        raise ValueError('nonempty in-vocabulary block required')
+    c, m, count = self.cfg, self.model, len(ids)
+    self.observe('inputs', ids=ids)
+    inp = torch.tensor([ids], dtype=torch.int64)
+    x = rowwise(lambda z: m._input_embedding(z, False)[0], inp)
+    e0 = x
+    cos, sin = m.rope(state.pos + count, torch.device('cpu'))
+    offset = 0 if fault == 'rope_rebase' else state.pos
+    cos, sin = cos[offset:offset + count], sin[offset:offset + count]
+    old_start = max(0, state.pos - CONTEXT)
+    slots = torch.arange(old_start, state.pos) % CONTEXT
+    staged = {}
+    route_inputs = None
+    early_values = None
+    deltas = [Delta(int(t), {}, None, None, None,
+                    torch.full((c.n_steps, c.top_k), -1, dtype=torch.int64),
+                    torch.zeros(c.n_steps, c.top_k), (), []) for t in ids]
+    if fault == 'engram_forget':
+        tail = [c.vocab_size, c.vocab_size]
+    else:
+        tail = list(state.tail)
+    histories = []
+    for token in ids:
+        histories.append(torch.tensor([tail], dtype=torch.int64))
+        tail = [tail[-1], token]
+    step_base = gate_base = 0
+    for g, loops in enumerate(c.group_loop_counts):
+        tied = {}
+        for r in range(loops):
+            if m.loop_gate is not None and r > 0:
+                x = x + m.loop_gate[gate_base + r] * e0
+            for l in range(c.n_physical_layers):
+                step = step_base + r * c.n_physical_layers + l
+                bi = g * c.n_physical_layers + l
+                b = m.blocks[bi]
+                x = x + m.step_embed.weight[step]
+                h_attn = rowwise(b.attn_norm, x)
+                a = b.attn
+                linear = lambda w: rowwise(lambda z: F.linear(z, w), h_attn)
+                q = linear(a.q_proj.weight).view(1, count, c.n_heads, c.head_dim).transpose(1, 2)
+                key = self.key(g, r, l)
+                if fault == 'group_alias' and g > 0:
+                    key = self.key(0, r, l)
+                if not c.kv_share_loops or r == 0:
+                    k = linear(a.k_proj.weight).view(1, count, c.n_kv_heads, c.head_dim).transpose(1, 2)
+                    v = linear(a.v_proj.weight).view(1, count, c.n_kv_heads, c.head_dim).transpose(1, 2)
+                    q, k = apply_rotary_pos_emb(q, k, cos, sin)
+                    old_k, old_v = state.rings[key]
+                    staged[key] = (torch.cat([old_k[:, :, slots], k], dim=2),
+                                   torch.cat([old_v[:, :, slots], v], dim=2))
+                    for j, delta in enumerate(deltas):
+                        delta.kv[self.key(g, r, l)] = (k[:, :, j:j + 1].clone(), v[:, :, j:j + 1].clone())
+                else:
+                    q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
+                all_k, all_v = staged[key]
+                outputs = []
+                for j in range(count):
+                    end = state.pos - old_start + j + 1
+                    begin = max(0, end - CONTEXT)
+                    kj, vj = all_k[:, :, begin:end].contiguous(), all_v[:, :, begin:end].contiguous()
+                    out = F.scaled_dot_product_attention(q[:, :, j:j + 1].contiguous(),
+                        kj.repeat_interleave(a.num_kv_groups, dim=1),
+                        vj.repeat_interleave(a.num_kv_groups, dim=1), is_causal=False)
+                    if hasattr(b, 'attn_gate'):
+                        out = out * torch.sigmoid(b.attn_gate(h_attn[:, j:j + 1])).transpose(1, 2).unsqueeze(-1)
+                    outputs.append(F.linear(out.transpose(1, 2).contiguous().view(1, 1, -1), a.o_proj.weight))
+                x = x + torch.cat(outputs, dim=1)
+                h = rowwise(b.ffn_norm, x)
+                shared = rowwise(b.shared_ffn, h)
+                self.observe('resident', step=step, bank=bi, count=count)
+                if step == 0 and m.lookahead is not None:
+                    early_values = rowwise(m.lookahead.early_norm, x + shared)
+                    if c.moe_route_source == 'prev_token_early':
+                        carry = (m.lookahead.default_h.view(1, 1, -1)
+                                 if fault == 'early_forget' else state.early)
+                        route_inputs = torch.cat([carry, early_values[:, :-1]], dim=1)
+                    else:
+                        route_inputs = early_values
+                ffn = shared
+                if c.use_moe:
+                    if c.route_mode == 'per_step' or r == 0:
+                        ridx = step if c.route_mode == 'per_step' else bi
+                        src = h_attn if c.moe_route_source == 'current' else route_inputs
+                        idx, gates = [], []
+                        for j in range(count):
+                            ii, ww = m._route(ridx, src[:, j].reshape(1, -1), False)[:2]
+                            idx.append(ii); gates.append(ww)
+                        idx, gates = torch.cat(idx), torch.cat(gates)
+                        self.observe('route_ready', step=step, bank=bi, routes=idx.tolist())
+                        tied[l] = (idx, gates)
+                    else:
+                        idx, gates = tied[l]
+                    routed = {}
+                    for j in self.expert_order(idx, count):
+                        self.observe('expert', step=step, bank=bi, row=j, expert=int(idx[j, 0]))
+                        rr = self.staged_expert(bi, b.experts, h[:, j].reshape(1, -1), idx[j:j + 1], gates[j:j + 1],
+                                       capacity=1, collect_stats=False)[0]
+                        routed[j] = rr.view(1, 1, -1)
+                        deltas[j].routes[step] = idx[j]
+                        deltas[j].gates[step] = gates[j]
+                        deltas[j].accesses.extend((bi, int(e)) for e in idx[j])
+                    ffn = shared + torch.cat([routed[j] for j in range(count)], dim=1)
+                x = x + ffn
+                if m.engram is not None and step == c.engram_after_step:
+                    ys = []
+                    for j in range(count):
+                        ys.append(m.engram(x[:, j:j + 1], inp[:, j:j + 1], histories[j], qat=False)[0])
+                        eng = m.engram
+                        ix = engram_v2_indices(inp[:, j:j + 1], eng.orders, eng.heads, eng.rows,
+                                               eng.sentinel, histories[j], eng.seed)
+                        deltas[j].engram = tuple(int(v.item()) for per in ix for v in per)
+                        self.observe('engram', row=j, ids=deltas[j].engram)
+                    x = torch.cat(ys, dim=1)
+        step_base += loops * c.n_physical_layers
+        gate_base += loops
+    final = rowwise(m.final_norm, x)
+    if c.head_rank is not None:
+        logits = rowwise(lambda z: F.linear(F.linear(z, m.head_a.t()), m.head_b.t()), final)
+    else:
+        logits = rowwise(lambda z: F.linear(z, m.embedding.weight), final)
+    for j, delta in enumerate(deltas):
+        delta.early = (early_values[:, j:j + 1] if early_values is not None else state.early).clone()
+        delta.final = final[:, j:j + 1].clone()
+        delta.logits = logits[:, j:j + 1].clone()
+    self.observe('head', count=count)
+    return deltas

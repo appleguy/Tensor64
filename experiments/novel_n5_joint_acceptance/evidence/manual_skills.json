@@ -1,0 +1,63 @@
+{
+  "evidence": "HOST",
+  "timestamp_utc": "2026-10-29T10:09:19.259115+00:00",
+  "scope": "Skills manually read for N5 recovery and packaging; does not certify automatic rollout or physical guidance application.",
+  "files": [
+    {
+      "path": "/Volumes/NVM/n64-research/skills/n64-corpus-navigation/SKILL.md",
+      "sha256": "f046ea2511e2c9d08d16e411667be515a4c2caf1fae5f5322f0faa6fd210f9ce"
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/skills/n64-platform-overview/SKILL.md",
+      "sha256": "f280774c9c8e77cb181097c378ec236b45304d537a0c4466645d2df4bf943364"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-reference-research-009e046a73f5/SKILL.md",
+      "sha256": "176fbd3d903d3cea96e1a9d4385d79e624441e526ad15c7feb09b57c02f2228f"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/n64-reference/SKILL.md",
+      "sha256": "bbcd04e6bd05c44f64c7da38f584be9b68b4175cfa3a9184a75587e324271d7e"
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/skills/n64-corpus-retrieval/SKILL.md",
+      "sha256": "d00b3efe8a2aaec5ff1038577dcb34548fb2d385004ff6514f7e72d37485b3e9"
+    },
+    {
+      "path": "/Volumes/NVM/n64-research/skills/tensor64-codesign/SKILL.md",
+      "sha256": "fe592b3d18ff480116d872cf332e49cd3ef77c7892e739c3c6a73f2e8a524b73"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/tensor64-branch-workflow/SKILL.md",
+      "sha256": "e013a9aba4b67648b2706f8204161ee4ec5dc6a183ad14a45a9d959ef52a2900"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/tensor64-evidence/SKILL.md",
+      "sha256": "f5f6eef20ef9d4c7f35dec5f76552b2c372bb7d92e8b266b0bd7c46f7a2c4812"
+    },
+    {
+      "path": "/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-rdram-floorplan-codesign-9bfe584f0031/SKILL.md",
+      "sha256": "ef595769fe08969bc3a162707c6858f8ee7b21758c92ebd5dbd765c9ea858d4d"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/.agents/skills/n64-reference-research/SKILL.md",
+      "sha256": "176fbd3d903d3cea96e1a9d4385d79e624441e526ad15c7feb09b57c02f2228f"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/.agents/skills/codesign-provenance/SKILL.md",
+      "sha256": "4b8e3ffa989efa1e04e8798a3e6e32a6a8e9046baf16253ec8f7435423594515"
+    },
+    {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/.agents/skills/physical-evidence/SKILL.md",
+      "sha256": "d84c463701604af7db726dd5d47b73f42bc4fa39a512ff3ec3a7c94c577089bd"
+    }
+  ],
+  "unreadable_selected_paths": [],
+  "intentionally_not_applied": [
+    "Console/HIL and SC64: no console authority or physical work in this assignment.",
+    "ROM/emulator build: HOST-only task.",
+    "Training/GPU and Falcon-specific decoder: outside assignment.",
+    "Unrelated devices and corpus acquisition: no new hardware claim or acquired source."
+  ],
+  "priority": "Current Paperclip assignment overrides legacy worktree/startup/queue instructions. Canonical source remains read only."
+}
