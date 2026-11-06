@@ -1,0 +1,2682 @@
+{
+  "actual_candidate_kill_by_time": "NOT_EVALUABLE",
+  "adversarial_tests": [
+    {
+      "detected": "LIVE_BUFFER_OVERWRITE: e00000/value -> e00001/value",
+      "status": "PASS",
+      "test": "live overwrite"
+    },
+    {
+      "detected": "ROUTE_NOT_READY: e00081",
+      "status": "PASS",
+      "test": "expert fetch without available route"
+    },
+    {
+      "detected": "FUTURE_KV_VISIBLE",
+      "status": "PASS",
+      "test": "future attention state"
+    },
+    {
+      "detected": "ORACLE_MANIFEST_MISMATCH: e00000/value",
+      "status": "PASS",
+      "test": "wrong expected row CRC"
+    },
+    {
+      "detected": "CRC_MISMATCH: e00017",
+      "status": "PASS",
+      "test": "PI payload bit flip"
+    },
+    {
+      "status": "PASS",
+      "test": "overlap union, not sum of busy durations"
+    },
+    {
+      "status": "PASS",
+      "test": "PI boundary split and byte conservation"
+    },
+    {
+      "status": "PASS",
+      "test": "unknown costs remain indeterminate; unitless model sanity"
+    },
+    {
+      "status": "PASS",
+      "test": "floor kill requires measured domain and actual committed denominator"
+    },
+    {
+      "status": "PASS",
+      "test": "immutable expert values across loop reloads"
+    },
+    {
+      "status": "PASS",
+      "test": "expanded PI/SP/compute microtraces conserve every byte and MAC"
+    },
+    {
+      "status": "PASS",
+      "test": "batch lanes do not consume another position's activation"
+    },
+    {
+      "status": "PASS",
+      "test": "logical-byte CRC tails against direct materialization"
+    }
+  ],
+  "cases": [
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172947704,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "24ad09f3",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172947704,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "3396e2f0",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172947704,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "1b589f08",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172958144,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "1b0b2401",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172958144,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "d1593679",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 172958144,
+        "rdram_write": 49406996,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 128,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3473776,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "faa049b0",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 342994952,
+        "rdram_write": 87467336,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.26735452991453,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3478576,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "8e01d7dc",
+        "logical_read_crc_comparisons": 4676,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 342992232,
+        "rdram_write": 87467332,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3478576,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "90517e3c",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 342992232,
+        "rdram_write": 87467332,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3478576,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "fd53bf10",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 343015512,
+        "rdram_write": 87467336,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.26735452991453,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3479024,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "9d104d33",
+        "logical_read_crc_comparisons": 4676,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 343012792,
+        "rdram_write": 87467332,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3478576,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "152dbe76",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 343012792,
+        "rdram_write": 87467332,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 128,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3667296,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3478576,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "814eefa1",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 683106032,
+        "rdram_write": 163588016,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 128,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.0570735042735042,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3488176,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "0f05991d",
+        "logical_read_crc_comparisons": 8944,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 683097872,
+        "rdram_write": 163588004,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 128,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 4.228294017094017,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3488176,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "c8a66da4",
+        "logical_read_crc_comparisons": 8914,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 683100592,
+        "rdram_write": 163588008,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 128,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.1141470085470084,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3488176,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "7362613b",
+        "logical_read_crc_comparisons": 8924,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3271,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 39563840,
+        "rdram_read": 653189472,
+        "rdram_write": 143771056,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 113588224,
+        "sp_rdram_to_imem": 2236416
+      },
+      "context": 128,
+      "events": 5639,
+      "expert_union_count": 30,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 3.3815247863247864,
+        "optimistic_PI_payload_seconds": 2.11137094017094,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.8453811965811966,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3495248,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 24703040,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "b656a770",
+        "logical_read_crc_comparisons": 8684,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 683138432,
+        "rdram_write": 163588004,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 128,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 4.228294017094017,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3489072,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "bd01ed7d",
+        "logical_read_crc_comparisons": 8914,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3271,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 39563840,
+        "rdram_read": 653184032,
+        "rdram_write": 143771048,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 113588224,
+        "sp_rdram_to_imem": 2236416
+      },
+      "context": 128,
+      "events": 5639,
+      "expert_union_count": 30,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 3.3815247863247864,
+        "optimistic_PI_payload_seconds": 2.11137094017094,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6907623931623932,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3673440,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3494224,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 24703040,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "9b93b8f3",
+        "logical_read_crc_comparisons": 8664,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1363394528,
+        "rdram_write": 315829376,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 128,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.9519329914529915,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 8,
+      "fixture_sum_live_peak_bytes": 3507392,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "2c95335c",
+        "logical_read_crc_comparisons": 17720,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1363375488,
+        "rdram_write": 315829348,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 128,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 7.615463931623932,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3507392,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "16e44100",
+        "logical_read_crc_comparisons": 17650,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1363383648,
+        "rdram_write": 315829360,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 128,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.903865982905983,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3507392,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "b3a1bb07",
+        "logical_read_crc_comparisons": 17680,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6271,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 59379328,
+        "rdram_read": 1273602768,
+        "rdram_write": 256378496,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 215808512,
+        "sp_rdram_to_imem": 4038656
+      },
+      "context": 128,
+      "events": 10191,
+      "expert_union_count": 50,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 5.0751562393162395,
+        "optimistic_PI_payload_seconds": 2.9582331623931624,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.6343945299145299,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 8,
+      "fixture_sum_live_peak_bytes": 3522560,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 34611328,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "fc80fc36",
+        "logical_read_crc_comparisons": 16940,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6471,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 79193728,
+        "rdram_read": 1333497968,
+        "rdram_write": 296012388,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 235766272,
+        "sp_rdram_to_imem": 4366336
+      },
+      "context": 128,
+      "events": 10911,
+      "expert_union_count": 70,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 6.7686947008547005,
+        "optimistic_PI_payload_seconds": 3.8050023931623933,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 6.7686947008547005,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3513312,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 44518528,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "30cb1298",
+        "logical_read_crc_comparisons": 17390,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6371,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 69286528,
+        "rdram_read": 1303549008,
+        "rdram_write": 276195440,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 225787392,
+        "sp_rdram_to_imem": 4202496
+      },
+      "context": 128,
+      "events": 10551,
+      "expert_union_count": 60,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 5.92192547008547,
+        "optimistic_PI_payload_seconds": 3.3816177777777776,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.4804813675213675,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 3679600,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3516384,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 39564928,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "21f09d98",
+        "logical_read_crc_comparisons": 17160,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175036664,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "f48160b3",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175036664,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "46284f7a",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175036664,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "bb3099fc",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175047104,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "17896958",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175047104,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "d6692cae",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 971,
+      "bytes_and_work": {
+        "macs": 55771136,
+        "pi_cart_to_rdram": 19748624,
+        "rdram_read": 175047104,
+        "rdram_write": 50799636,
+        "sd_to_rdram": 4096,
+        "sp_dmem_to_rdram": 459264,
+        "sp_rdram_to_dmem": 31933568,
+        "sp_rdram_to_imem": 802816
+      },
+      "context": 256,
+      "events": 2045,
+      "expert_union_count": 10,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 1.6879165811965813,
+        "optimistic_PI_payload_seconds": 1.2645319658119658,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.6879165811965813,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3821936,
+      "m": 1,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 14795024,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "b38c3668",
+        "logical_read_crc_comparisons": 2572,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346476552,
+        "rdram_write": 89556296,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.26735452991453,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3826736,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "497813b0",
+        "logical_read_crc_comparisons": 4676,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346473832,
+        "rdram_write": 89556292,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3826736,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "1959b602",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346473832,
+        "rdram_write": 89556292,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3826736,
+      "m": 2,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "08dafc2b",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346497112,
+        "rdram_write": 89556296,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.26735452991453,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3827184,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "d6f6ace5",
+        "logical_read_crc_comparisons": 4676,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346494392,
+        "rdram_write": 89556292,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3826736,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "3ddfbb97",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 1771,
+      "bytes_and_work": {
+        "macs": 111542272,
+        "pi_cart_to_rdram": 29656096,
+        "rdram_read": 346494392,
+        "rdram_write": 89556292,
+        "sd_to_rdram": 8192,
+        "sp_dmem_to_rdram": 918528,
+        "sp_rdram_to_dmem": 62478080,
+        "sp_rdram_to_imem": 1335296
+      },
+      "context": 256,
+      "events": 3363,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.53470905982906,
+        "optimistic_PI_payload_seconds": 1.687939829059829,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.53470905982906,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4015456,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3826736,
+      "m": 2,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19748896,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "03d7bc0e",
+        "logical_read_crc_comparisons": 4666,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 689372912,
+        "rdram_write": 167069616,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 256,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.0570735042735042,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3836336,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "f2655c88",
+        "logical_read_crc_comparisons": 8944,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 689364752,
+        "rdram_write": 167069604,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 256,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 4.228294017094017,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3836336,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "7818a035",
+        "logical_read_crc_comparisons": 8914,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3371,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 49471040,
+        "rdram_read": 689367472,
+        "rdram_write": 167069608,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 123567104,
+        "sp_rdram_to_imem": 2400256
+      },
+      "context": 256,
+      "events": 5999,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228294017094017,
+        "optimistic_PI_payload_seconds": 2.5347555555555554,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.1141470085470084,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3836336,
+      "m": 4,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 29656640,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "0988da2d",
+        "logical_read_crc_comparisons": 8924,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3271,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 39563840,
+        "rdram_read": 659456352,
+        "rdram_write": 147252656,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 113588224,
+        "sp_rdram_to_imem": 2236416
+      },
+      "context": 256,
+      "events": 5639,
+      "expert_union_count": 30,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 3.3815247863247864,
+        "optimistic_PI_payload_seconds": 2.11137094017094,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.8453811965811966,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3842384,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 24703040,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "3a13225e",
+        "logical_read_crc_comparisons": 8684,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3171,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 29656640,
+        "rdram_read": 629491072,
+        "rdram_write": 127435684,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 103609344,
+        "sp_rdram_to_imem": 2072576
+      },
+      "context": 256,
+      "events": 5279,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.5347555555555554,
+        "optimistic_PI_payload_seconds": 1.6879863247863247,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 2.5347555555555554,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3847536,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19749440,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "063970b2",
+        "logical_read_crc_comparisons": 8394,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 3171,
+      "bytes_and_work": {
+        "macs": 223084544,
+        "pi_cart_to_rdram": 29656640,
+        "rdram_read": 629493792,
+        "rdram_write": 127435688,
+        "sd_to_rdram": 16384,
+        "sp_dmem_to_rdram": 1837056,
+        "sp_rdram_to_dmem": 103609344,
+        "sp_rdram_to_imem": 2072576
+      },
+      "context": 256,
+      "events": 5279,
+      "expert_union_count": 20,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 2.5347555555555554,
+        "optimistic_PI_payload_seconds": 1.6879863247863247,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.2673777777777777,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4021600,
+      "fixture_committed_outputs": 2,
+      "fixture_sum_live_peak_bytes": 3842384,
+      "m": 4,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 19749440,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "263f132e",
+        "logical_read_crc_comparisons": 8404,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1375231968,
+        "rdram_write": 322096256,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 256,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.9519329914529915,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 8,
+      "fixture_sum_live_peak_bytes": 3855552,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "dd952f61",
+        "logical_read_crc_comparisons": 17720,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1375212928,
+        "rdram_write": 322096228,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 256,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 7.615463931623932,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3855552,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "ef4e54c7",
+        "logical_read_crc_comparisons": 17650,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6571,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 89100928,
+        "rdram_read": 1375221088,
+        "rdram_write": 322096240,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 245745152,
+        "sp_rdram_to_imem": 4530176
+      },
+      "context": 256,
+      "events": 11271,
+      "expert_union_count": 80,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 7.615463931623932,
+        "optimistic_PI_payload_seconds": 4.228387008547008,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.903865982905983,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3855552,
+      "m": 8,
+      "mode": "fixed",
+      "optimistic_pi_payload_bytes": 49472128,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "ecaf9ca1",
+        "logical_read_crc_comparisons": 17680,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6171,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 49472128,
+        "rdram_read": 1255483088,
+        "rdram_write": 242828416,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 205829632,
+        "sp_rdram_to_imem": 3874816
+      },
+      "context": 256,
+      "events": 9831,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228387008547008,
+        "optimistic_PI_payload_seconds": 2.534848547008547,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 0.528548376068376,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 8,
+      "fixture_sum_live_peak_bytes": 3869696,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 29657728,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "all",
+      "replay": {
+        "final_crc32": "98a1d3e3",
+        "logical_read_crc_comparisons": 16680,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6171,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 49472128,
+        "rdram_read": 1255464048,
+        "rdram_write": 242828388,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 205829632,
+        "sp_rdram_to_imem": 3874816
+      },
+      "context": 256,
+      "events": 9831,
+      "expert_union_count": 40,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 4.228387008547008,
+        "optimistic_PI_payload_seconds": 2.534848547008547,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 4.228387008547008,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 1,
+      "fixture_sum_live_peak_bytes": 3869696,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 29657728,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "zero",
+      "replay": {
+        "final_crc32": "08b108da",
+        "logical_read_crc_comparisons": 16610,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    },
+    {
+      "actual_committed_text_outputs": null,
+      "buffers": 6271,
+      "bytes_and_work": {
+        "macs": 446169088,
+        "pi_cart_to_rdram": 59379328,
+        "rdram_read": 1285429328,
+        "rdram_write": 262645360,
+        "sd_to_rdram": 32768,
+        "sp_dmem_to_rdram": 3674112,
+        "sp_rdram_to_dmem": 215808512,
+        "sp_rdram_to_imem": 4038656
+      },
+      "context": 256,
+      "events": 10191,
+      "expert_union_count": 50,
+      "explicitly_conditional_sensitivity": {
+        "assumed_PI_bytes_per_second": 11700000,
+        "executable_PI_payload_seconds": 5.0751562393162395,
+        "optimistic_PI_payload_seconds": 2.9582331623931624,
+        "seconds_per_actual_committed_text_output": null,
+        "seconds_per_fixture_output": 1.2687890598290599,
+        "source_domain": "T64-Q1 double-buffered pipeline; not transferred to candidate",
+        "valid_candidate_lower_bound": false
+      },
+      "fixture_arena_peak_bytes": 4027760,
+      "fixture_committed_outputs": 4,
+      "fixture_sum_live_peak_bytes": 3864544,
+      "m": 8,
+      "mode": "causal",
+      "optimistic_pi_payload_bytes": 34611328,
+      "optimistic_service_bound": {
+        "reason": "no measured service maximum applicable to all candidate transfer classes",
+        "status": "INDETERMINATE",
+        "ticks": null
+      },
+      "rejection": "middle",
+      "replay": {
+        "final_crc32": "223a88fb",
+        "logical_read_crc_comparisons": 16900,
+        "numerical_scope": "bounded repeated-pattern byte machine only",
+        "status": "PASS"
+      },
+      "strict_fit": "INDETERMINATE; fixture allocator, unresolved system terms",
+      "wall_model": {
+        "denominator": "actual committed text output count unknown; fixture count is separate",
+        "reason": "all exact-candidate service durations UNPRICED",
+        "recurrence": "finish[e] = duration[e] + max(finish[d] for d in deps[e])",
+        "seconds": null,
+        "service_bound": "max(sum resource-exclusive service on each resource), dependency critical path",
+        "status": "INDETERMINATE",
+        "wall_ticks": null
+      }
+    }
+  ],
+  "kill_rules": [
+    "reject live overwrite",
+    "reject route/data dependency violation",
+    "reject measured-domain optimistic floor >1s/actual committed text output"
+  ],
+  "labels": [
+    "HOST",
+    "ANALYTIC",
+    "UNCLEAN"
+  ],
+  "residuals": [
+    "shape fixture, no trained candidate or quality measurement",
+    "repeated-pattern CRC operators do not implement transformer numerical ABI",
+    "symbolic media addresses; exact N6 map not bound",
+    "fixture INT4 packing and Q6 tiling require N1/export ABI agreement",
+    "no candidate ELF, allocator/stack/framebuffer/tokenizer high-water proof",
+    "all candidate durations UNPRICED; no hardware speed claim",
+    "model-data residuals retained: legacy 178 train/4 validation hits unmapped; semantic/source-family/SFT overlap coverage incomplete; no clean-data claim"
+  ],
+  "strict_ledger": {
+    "context256_known_lower_bound_bytes": 7966616,
+    "over_budget_before_unknown_terms": 369136,
+    "status": "REJECT_UNCHANGED_ADDITIVE_MEMORY_SCENARIO",
+    "strict_budget_bytes": 7597480
+  },
+  "timing_verdict": "INDETERMINATE; no valid candidate timing bound"
+}
