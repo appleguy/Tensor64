@@ -1,0 +1,40 @@
+{
+  "panel": "G1(b) held-out convention panel",
+  "generated": "2026-11-05T19:45:00Z",
+  "artifact": {
+    "path": "/Volumes/NVM/Tensor64-Private/working/convention_v1/heldout_panel.jsonl",
+    "mode": "600",
+    "sha256": "5024bcd2e8e239e9712c1455b191a1cad9ec0e9f4306b8a7c08a593d5b9531f7",
+    "denylist_path": "/Volumes/NVM/Tensor64-Private/working/convention_v1/leakage_denylist.txt",
+    "denylist_mode": "600"
+  },
+  "total": 60,
+  "topics": {
+    "retro_games_hardware": { "count": 21, "share": 0.35 },
+    "science_nature": { "count": 15, "share": 0.25 },
+    "english_narratives": { "count": 12, "share": 0.20 },
+    "grounded_conversation": { "count": 9, "share": 0.15 },
+    "ultra_persona": { "count": 3, "share": 0.05 }
+  },
+  "stories": 4,
+  "safety_redirect_required": 2,
+  "validation": {
+    "unique_ids": true,
+    "unique_questions": true,
+    "paired_references": true,
+    "token_limits": { "normal": [24, 64], "story_max": 96 },
+    "dedup": {
+      "sco339_verbatim_hits": 0,
+      "eval_verbatim_hits": 0,
+      "non_menu_fivegram_hits": 0
+    }
+  },
+  "booth_menu_overlap": {
+    "menu_items": 24,
+    "exact_question_hits": 0,
+    "fivegram_hits": 0,
+    "overlap_items": 0,
+    "passed": true,
+    "tool": "score_panel.go --check-overlap"
+  }
+}
