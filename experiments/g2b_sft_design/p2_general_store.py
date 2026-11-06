@@ -145,49 +145,61 @@ def build_resumable(root, receipt_sha, tokenizer_path, tokenizer_sha, output, st
             if (actual[:2] != (count, content_tokens)
                     or (count and (actual[2], actual[3]) != (0, count - 1))):
                 raise ValueError("P2 stage progress differs from documents")
+            if complete not in (0, 1):
+                raise ValueError("invalid P2 stage completion flag")
+            committed_count = count
+            prefix = db.execute("SELECT ordinal,doc_id,source,source_family,topic,original_sha256,"
+                                "token_count,tokens FROM documents ORDER BY ordinal")
+            tok = load_tokenizer(tokenizer_path)
+            rows = iter_role(root, "TRAIN", receipt, with_metadata=True)
+            from itertools import islice
+            if limit is not None:
+                rows = islice(rows, limit)
+            seen = 0
+            for ordinal, (row, text) in enumerate(rows):
+                seen += 1
+                fields = [row.get(k) for k in ("doc_id", "source", "source_family", "topic_class")]
+                if any(not isinstance(v, str) or not v for v in fields):
+                    raise ValueError("P2 document lacks source identity")
+                x, y = document(tok, text)
+                tokens = [*x, y[-1]]
+                if (not tokens or min(tokens) < 0 or max(tokens) > 65535
+                        or row.get("content_tokens") != len(tokens) - 2):
+                    raise ValueError("P2 token count or ID mismatch")
+                record = (ordinal, *fields, row["sha256"], len(tokens),
+                          np.asarray(tokens, dtype="<u2").tobytes())
+                if ordinal < committed_count:
+                    if prefix.fetchone() != record:
+                        raise ValueError("P2 stage committed prefix differs from source")
+                    continue
+                if complete:
+                    raise ValueError("completed P2 stage has fewer documents than source")
+                db.execute("INSERT INTO documents VALUES (?,?,?,?,?,?,?,?)", record)
+                count += 1
+                content_tokens += len(tokens) - 2
+                if count % batch_size == 0:
+                    db.execute("UPDATE progress SET documents=?,content_tokens=?", (count, content_tokens))
+                    db.commit()
+                    if checkpoint is not None:
+                        checkpoint(count)
+            expected = receipt["roles"]["TRAIN"]
+            if (seen < committed_count or not count or (limit is not None and count != limit)
+                    or (limit is None and (count != expected["documents"]
+                        or content_tokens != expected["measured_unique_content_tokens"]))):
+                raise ValueError("P2 full-store counts differ from receipt")
+            expected_metadata = {"version": 1, "status": "UNCLEAN", "role": "TRAIN",
+                        **{k: binding[k] for k in ("receipt_sha256", "tokenizer_sha256", "manifest_sha256")},
+                        "documents": count, "content_tokens": content_tokens,
+                        "bounded": limit is not None, "production_qualified": False}
             if not complete:
-                tok = load_tokenizer(tokenizer_path)
-                rows = iter_role(root, "TRAIN", receipt, with_metadata=True)
-                from itertools import islice
-                if limit is not None:
-                    rows = islice(rows, limit)
-                for ordinal, (row, text) in enumerate(rows):
-                    if ordinal < count:
-                        continue
-                    fields = [row.get(k) for k in ("doc_id", "source", "source_family", "topic_class")]
-                    if any(not isinstance(v, str) or not v for v in fields):
-                        raise ValueError("P2 document lacks source identity")
-                    x, y = document(tok, text)
-                    tokens = [*x, y[-1]]
-                    if (not tokens or min(tokens) < 0 or max(tokens) > 65535
-                            or row.get("content_tokens") != len(tokens) - 2):
-                        raise ValueError("P2 token count or ID mismatch")
-                    db.execute("INSERT INTO documents VALUES (?,?,?,?,?,?,?,?)",
-                               (count, *fields, row["sha256"], len(tokens),
-                                np.asarray(tokens, dtype="<u2").tobytes()))
-                    count += 1
-                    content_tokens += len(tokens) - 2
-                    if count % batch_size == 0:
-                        db.execute("UPDATE progress SET documents=?,content_tokens=?", (count, content_tokens))
-                        db.commit()
-                        if checkpoint is not None:
-                            checkpoint(count)
-                expected = receipt["roles"]["TRAIN"]
-                if (not count or (limit is not None and count != limit)
-                        or (limit is None and (count != expected["documents"]
-                            or content_tokens != expected["measured_unique_content_tokens"]))):
-                    raise ValueError("P2 full-store counts differ from receipt")
-                metadata = {"version": 1, "status": "UNCLEAN", "role": "TRAIN",
-                            **{k: binding[k] for k in ("receipt_sha256", "tokenizer_sha256", "manifest_sha256")},
-                            "documents": count, "content_tokens": content_tokens,
-                            "bounded": limit is not None, "production_qualified": False}
+                metadata = expected_metadata
                 db.executemany("INSERT INTO metadata VALUES (?,?)",
                                ((k, json.dumps(v, sort_keys=True)) for k, v in metadata.items()))
                 db.execute("UPDATE progress SET documents=?,content_tokens=?,complete=1", (count, content_tokens))
                 db.commit()
             else:
                 metadata = {k: json.loads(v) for k, v in db.execute("SELECT key,value FROM metadata")}
-                if metadata.get("documents") != count or metadata.get("content_tokens") != content_tokens:
+                if metadata != expected_metadata:
                     raise ValueError("completed P2 stage metadata mismatch")
         digest = sha(stage)
         os.link(stage, output)

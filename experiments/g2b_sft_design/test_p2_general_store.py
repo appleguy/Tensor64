@@ -1,4 +1,6 @@
 import hashlib
+import shutil
+import sqlite3
 import json
 from pathlib import Path
 
@@ -83,6 +85,16 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
         build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged,
                         batch_size=1, checkpoint=interrupt)
     assert staged.exists() and not resumed.exists()
+    damaged_prefix = tmp_path / "damaged-prefix.sqlite"
+    shutil.copyfile(staged, damaged_prefix)
+    with sqlite3.connect(damaged_prefix) as db:
+        blob = db.execute("SELECT tokens FROM documents WHERE ordinal=0").fetchone()[0]
+        db.execute("UPDATE documents SET tokens=? WHERE ordinal=0",
+                   (bytes([blob[0] ^ 1]) + blob[1:],))
+    with pytest.raises(ValueError, match="committed prefix differs"):
+        build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha,
+                        tmp_path / "damaged-prefix-output.sqlite", damaged_prefix)
+    assert not (tmp_path / "damaged-prefix-output.sqlite").exists()
     with pytest.raises(ValueError, match="binding changed"):
         build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged, limit=1)
     recovered = build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged,
@@ -92,6 +104,27 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
     for i in range(2):
         assert recovered_store.document(i)["tokens"].tolist() == store.document(i)["tokens"].tolist()
     assert staged.exists()
+    complete_copy = tmp_path / "complete-copy.sqlite"
+    shutil.copyfile(staged, complete_copy)
+    published_again = build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha,
+                                      tmp_path / "published-again.sqlite", complete_copy)
+    assert published_again["documents"] == 2
+    damaged_complete = tmp_path / "damaged-complete.sqlite"
+    shutil.copyfile(staged, damaged_complete)
+    with sqlite3.connect(damaged_complete) as db:
+        db.execute("UPDATE documents SET source='changed' WHERE ordinal=1")
+    with pytest.raises(ValueError, match="committed prefix differs"):
+        build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha,
+                        tmp_path / "damaged-complete-output.sqlite", damaged_complete)
+    assert not (tmp_path / "damaged-complete-output.sqlite").exists()
+    damaged_metadata = tmp_path / "damaged-metadata.sqlite"
+    shutil.copyfile(staged, damaged_metadata)
+    with sqlite3.connect(damaged_metadata) as db:
+        db.execute("UPDATE metadata SET value=? WHERE key='production_qualified'", ("true",))
+    with pytest.raises(ValueError, match="metadata mismatch"):
+        build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha,
+                        tmp_path / "damaged-metadata-output.sqlite", damaged_metadata)
+    assert not (tmp_path / "damaged-metadata-output.sqlite").exists()
     binary.write_bytes(b"x" * offset)
     with pytest.raises(ValueError, match="original bytes mismatch"):
         build(tmp_path, receipt_sha, TOKENIZER, tok_sha, tmp_path / "rejected.sqlite")

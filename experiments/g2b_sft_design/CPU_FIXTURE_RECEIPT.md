@@ -308,3 +308,12 @@ The trainer regression corrupts that flag and confirms refusal before a new
 update. This is fixture-only coverage, not an actual 5M-label trainer run.
 It also rejects prematurely recorded milestone and branch-hold flags before
 the restored count or step reaches the corresponding boundary.
+
+The resumable P2 builder previously skipped comparison of committed token rows
+with the pinned inputs when resuming, including after a completed stage. The
+builder now re-tokenizes and compares the committed prefix and verifies all
+completed-stage metadata before publication. Focused tests reject changed token
+bytes, source identity and qualification metadata, while an intact interrupted
+stage resumes. The existing published full store was built with the earlier
+builder and has not been retrospectively audited by this change; its recorded
+digest establishes file identity, not independent token-by-token correctness.
