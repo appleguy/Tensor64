@@ -232,3 +232,15 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
   - The lesson: once a run uses Bash or MCP, the gate takes in every path other agents dirty after dispatch. Close finished work from a read-only run.
 - {{dt}} T-46 receipt refused 1/3 on run timing.
   - Op 1d051765 was dispatched at 22:40:08Z while the pane was finishing SCO-1031. The cursor-commit Bash call at 22:40:25Z fell inside its window, so the gate counted other agents' dirt. The bridge already held the finish, so the block came back as a duplicate. A comment on T-46 asks Board to settle it from `receipt-1d0517652d64.json.refused-1` or redispatch it.
+- {{dt}} W1 P2 closed. Round 16 (`t64w21-f46a6161`) came back COMPLETE: 155 accepted, 0 pending, 5 permanent rejects. The C1 packet is 1694b43e, dispositions v12 fe4ab94b and cursor bcbf9272, all verified. The C1 slice is drafted but not filed (no run env).
+- {{dt}} T-58 receipt refused 1/3. The gate does not treat paperclip_finish as read-only, so it counted other agents' concurrent master edits (6 Paperclip paths). The run was cancelled before the gate note could post; the note is in `tmp/sco864/t58/c-gate.md`. Redispatch run 906bfb6e is pending.
+- {{dt}} Tensor64 repo reconciliation (SCO-677) done directly, outside Paperclip, at the owner's request. Helpers: two Sonnet inventory agents (Mac, WRX80) and one Sonnet copy agent (WRX80).
+  - Pushed canonical f20b1269 (64 T-62-era commits), then 09d69811: 258 workspace-only files ported byte-for-byte, one commit per issue (SCO-174..180, 141..144, 155, 156, 192, 194, 220, 414).
+  - Archive `AI_Agent_Runtime/archive/tensor64-reconciliation-20261105/`:
+    - 4 verified bundles (refs equal to source, fsck clean);
+    - 1,084 workspace result files (1.63 GB);
+    - sco272 metadata;
+    - 396 WRX80-only files.
+    All hashes match.
+  - Quarantined until 11-12: the sco138 checkout (4.2 GB) and sco272-prp-journal (3.5 GB). The workspace's git status was unchanged by the move.
+  - Finding: none of the 9 commits on Paperclip tag `archive/codex/sco-162-runner-repairs` has a patch-id match on master; SCO-272's journal fix is among them.
