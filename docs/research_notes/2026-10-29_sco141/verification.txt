@@ -1,0 +1,8 @@
+PASS memory arithmetic: embeddings=4 MiB; rank128 head=1.03125 MiB; illustrative KV=5/10 MiB
+PASS target storage: k32=12.8 GB; k64=25.6 GB per 100M positions, excluding metadata; teacher IDs exceed uint16
+PASS cost arithmetic: 60M student positions=2.083-10.417 h; new teacher targets=17.361-347.222 h under stated assumptions
+PASS bucketed KL chain rule: full=0.057496435, bucket=0.020410997, omitted conditional term=0.037085437
+PASS temperature counterexample: equal T1 top probability/tail mass does not determine T2 tail
+PASS schedule accounting: 15+15+90+30 = 150M positions
+PASS report coverage: M=5, E=5, R=4, J=5; ranked experiments=8; evidence/role/cutoff labels present
+RESULT: 7 analytical checks passed. No model, GPU, repository, emulator or physical-console test ran.
