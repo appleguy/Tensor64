@@ -240,3 +240,43 @@ Inherited UNCLEAN residuals: 178 train / 4 validation legacy locked-evaluation
 hits unresolved; 297 train / 2 selection lexical candidates excluded without
 independent disposition; semantic, near-duplicate, source-family and SFT all-turn
 scans incomplete. This benchmark opens no TRAIN, DEV, EVAL or lockbox files.
+
+### Grant 6: full pair launched, completion pending
+
+Training granted the explicit 1200-second combined maximum through T-54, with
+a 1195-second launcher hard stop. Grant 6 expires at
+`2026-11-06T14:26:48.624217Z`; the canonical holder is `T-53/t54-q15-bench`.
+The grant authorizes the separately labelled B8/S256/accum64 full pair with the
+same pinned source, common settings and three warmups plus 50 timed updates
+per fresh process. It does not change the unresolved original B32 fit result.
+
+The prepared native launch chain started at `2026-11-06T14:02:21Z`. Its
+supervisor PID is 86000, and arm A's Python PID is 89668. A subsequent independent
+SSH invocation verified the same supervisor PID alive, matching authenticated
+Windows owner, and the child process after the launch SSH connection exited.
+Arm A's saved fresh admission passed exact GPU0 UUID, holder/token/expiry,
+idle/clear process checks and host readiness (183.3 GiB host RAM free).
+The later GPU0 snapshot showed 18,448 MiB used and 57% utilization while A ran;
+that snapshot is running-state evidence, not a timing result.
+
+Raw run directory:
+`E:\Tensor64\runs\t53-qat-benchmark\full-ab-b8-20261106T140221Z`.
+The supervisor records durable state and separate stdout/stderr on local E:.
+The core launcher performs per-arm fresh admission, enforces its combined
+hard stop and lease expiry, and attempts canonical release only after its
+owned process exits and GPU0 is proven clear. Release has not been claimed
+while the run is active.
+
+A persisted Paperclip `external_service` monitor was accepted for this issue:
+next check `2026-11-06T14:23:21Z`, timeout `2026-11-06T14:32:21Z`, maximum two
+attempts. The write response confirmed a non-null `monitorNextCheckAt`, agent
+assignment, no user assignee and `in_progress`. This is a scheduled completion
+check, not continuous observation. The native supervisor independently bounds
+GPU execution even if the check is delayed.
+
+Grant, launch verification, monitor request/response and checksums are retained
+in `/Volumes/NVM/Tensor64-Private/t53-qat-benchmark` as the `full-b8-launch`
+group. On the monitor wake, inspect `full-b8-supervisor-state.json`,
+`active-run.json`, the exact canonical lease row and both per-arm receipts.
+Require 50 valid timed samples per arm before reporting medians or deciding
+whether B/A exceeds 1.10. No Q15 kernel is authorized by the short probes.
