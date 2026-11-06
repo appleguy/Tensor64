@@ -1,0 +1,112 @@
+{
+  "checked_at_utc": "2026-10-29T09:47:14.011831+00:00",
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "corpus_head": "517789256283888eba23d05c610a43febe0dcae2",
+  "corpus_write": "None: this is Tensor64 model/program evidence; report provides wiki handoff rather than a new general-N64 finding",
+  "intentionally_skipped": {
+    "console_hil_sc64_physical_rom_emulator": "No physical-console planning, routing, running or review; no ROM/emulator action in this HOST-only scope",
+    "falcon_bit_exact_decode": "No owner request to reactivate historical Falcon decoder",
+    "graphics_audio_accessories_other_subsystems": "Unrelated to this decoder state proof",
+    "hardware_dma_cache_rsp_pi_ri": "No hardware operator implementation, DMA buffers, or new timing claim",
+    "training_knowledge": "No training, scoring, checkpoint/data access, or recipe recommendation"
+  },
+  "manual_loading_map": {
+    "catalog_packages": 56,
+    "path": "/Volumes/NVM/n64-research/skills/MANUAL_LOADING.md",
+    "sha256": "4522d2197af58fe8000f2a8df56cf40ee47aad0a866244bd5637ae94710bd57f"
+  },
+  "manually_loaded_skills": [
+    {
+      "name": "n64-corpus-navigation",
+      "path": "/Volumes/NVM/n64-research/skills/n64-corpus-navigation/SKILL.md",
+      "read_in_full": true,
+      "sha256": "f046ea2511e2c9d08d16e411667be515a4c2caf1fae5f5322f0faa6fd210f9ce",
+      "use": "Corpus entry points and evidence classes"
+    },
+    {
+      "name": "n64-platform-overview",
+      "path": "/Volumes/NVM/n64-research/skills/n64-platform-overview/SKILL.md",
+      "read_in_full": true,
+      "sha256": "f280774c9c8e77cb181097c378ec236b45304d537a0c4466645d2df4bf943364",
+      "use": "Memory-domain orientation"
+    },
+    {
+      "name": "n64-reference-research",
+      "path": "/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-reference-research-009e046a73f5/SKILL.md",
+      "read_in_full": true,
+      "sha256": "176fbd3d903d3cea96e1a9d4385d79e624441e526ad15c7feb09b57c02f2228f",
+      "use": "Local corpus provenance"
+    },
+    {
+      "name": "n64-reference",
+      "path": "/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/n64-reference/SKILL.md",
+      "read_in_full": true,
+      "sha256": "bbcd04e6bd05c44f64c7da38f584be9b68b4175cfa3a9184a75587e324271d7e",
+      "use": "Reference routing; current workspace instructions override legacy workflow"
+    },
+    {
+      "name": "n64-corpus-retrieval",
+      "path": "/Volumes/NVM/n64-research/skills/n64-corpus-retrieval/SKILL.md",
+      "read_in_full": true,
+      "sha256": "d00b3efe8a2aaec5ff1038577dcb34548fb2d385004ff6514f7e72d37485b3e9",
+      "use": "Manifest metadata; no retrieval service or private store used"
+    },
+    {
+      "name": "tensor64-codesign",
+      "path": "/Volumes/NVM/n64-research/skills/tensor64-codesign/SKILL.md",
+      "read_in_full": true,
+      "sha256": "fe592b3d18ff480116d872cf332e49cd3ef77c7892e739c3c6a73f2e8a524b73",
+      "use": "Separate HOST correctness and ANALYTIC memory from physical/quality claims"
+    },
+    {
+      "name": "t64-ml-research",
+      "path": "/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-t64-ml-research-b38081c0f3cd/SKILL.md",
+      "read_in_full": true,
+      "sha256": "261a8a439d1feaceb0fe365c8edba59410d0fe4196b006e659ac4a32c01e3de8",
+      "use": "Read for routing only; no new paper, training or literature work"
+    },
+    {
+      "name": "n64-rdram-floorplan-codesign",
+      "path": "/Volumes/NVM/Paperclip/instances/main/skills/55cef09f-ec08-4e71-8e7f-2afb4a912ce8/import-staging-sco125-n64-rdram-floorplan-codesign-9bfe584f0031/SKILL.md",
+      "read_in_full": true,
+      "sha256": "ef595769fe08969bc3a162707c6858f8ee7b21758c92ebd5dbd765c9ea858d4d",
+      "use": "Capacity versus strict-policy budget; payload does not establish whole-model fit"
+    },
+    {
+      "name": "tensor64-branch-workflow",
+      "path": "/Volumes/NVM/AI_Coding_Projects/zagent/experiments/opencode/skills/tensor64-branch-workflow/SKILL.md",
+      "read_in_full": true,
+      "sha256": "e013a9aba4b67648b2706f8204161ee4ec5dc6a183ad14a45a9d959ef52a2900",
+      "use": "Read before commit; current workspace-only ownership supersedes historical agent/qwen topology"
+    }
+  ],
+  "prior_delivery_files_verified": 29,
+  "prior_delivery_manifest_sha256": "e1c421888b05cbbfef74254e2ea181b8e548f1fd399307ab9fe4df84ca8e4a93",
+  "residuals": [
+    "synthetic deterministic weights and IDs; no quality evidence",
+    "HOST FP32 reference kernels, not deployed Q6/INT8 numerical ABI",
+    "synthetic table dimensions; no trained checkpoint or corpus",
+    "logical synchronous expert tags; no DMA/cache-coherence evidence",
+    "no whole-model fit or N64 timing; no clean-data claim"
+  ],
+  "run_id": "ba4c7a8e-5d4f-43b3-8ce9-955e88aeb995",
+  "scope": "Documentation-only continuation; saved fixture results reused; no decoder rerun",
+  "unreadable_skill_paths": [],
+  "verification": {
+    "candidate_prefix_state_comparisons": 5566,
+    "canonical_output_route_checks": 44,
+    "canonical_state_cases": 14,
+    "canonical_state_components": 259,
+    "canonical_state_max_abs_error": 2.2649765014648438e-06,
+    "case_records": 618,
+    "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+    "full_width_peak_extra_transaction_payload_bytes": 17596520,
+    "negative_semantics_controls": 1,
+    "rejected_mutant_implementations": 5,
+    "source_integrity": "all pinned sources unchanged",
+    "status": "PASS",
+    "strict_buffering_policy": "REJECT",
+    "unexpected_mismatches": 0
+  },
+  "wake_comment_id": "1366abff-c89f-454d-b81c-cf7fd13be787"
+}

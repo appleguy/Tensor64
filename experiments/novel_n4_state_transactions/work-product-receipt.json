@@ -1,0 +1,33 @@
+{
+  "id": "18d9c997-5ca3-4138-a748-4af951a8628e",
+  "companyId": "55cef09f-ec08-4e71-8e7f-2afb4a912ce8",
+  "projectId": "3fc929dc-4663-41c9-b3b4-a5022901d135",
+  "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+  "executionWorkspaceId": null,
+  "runtimeServiceId": null,
+  "type": "document",
+  "provider": "workspace",
+  "externalId": null,
+  "title": "N4 runnable fixture, evidence and report",
+  "url": null,
+  "status": "ready_for_review",
+  "reviewState": "needs_board_review",
+  "isPrimary": true,
+  "healthStatus": "unknown",
+  "summary": "618 HOST case records and five detected broken-state variants; full snapshot policy rejected for strict memory. Source/evidence remain in their committed workspace, per the no-upload scope.",
+  "metadata": {
+    "resourceRef": {
+      "kind": "workspace_file",
+      "line": 1,
+      "issueId": "c81860ba-e0c8-4b90-9bad-9d6341282a02",
+      "displayPath": "novel_n4_state_transactions/report.md",
+      "workspaceId": "992e433c-9fff-40f4-b7fe-399bd33f8a03",
+      "relativePath": "novel_n4_state_transactions/report.md",
+      "workspaceKind": "execution_workspace"
+    }
+  },
+  "sourceTrust": null,
+  "createdByRunId": "bb250aee-6e89-4aca-8716-8b6b69c2757d",
+  "createdAt": "2026-10-29T09:43:12.234Z",
+  "updatedAt": "2026-10-29T09:43:12.234Z"
+}

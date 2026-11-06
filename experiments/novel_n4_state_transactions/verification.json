@@ -1,0 +1,16 @@
+{
+  "candidate_prefix_state_comparisons": 5566,
+  "canonical_output_route_checks": 44,
+  "canonical_state_cases": 14,
+  "canonical_state_components": 259,
+  "canonical_state_max_abs_error": 2.2649765014648438e-06,
+  "case_records": 618,
+  "claim_class": "HOST_SYNTHETIC_UNCLEAN",
+  "full_width_peak_extra_transaction_payload_bytes": 17596520,
+  "negative_semantics_controls": 1,
+  "rejected_mutant_implementations": 5,
+  "source_integrity": "all pinned sources unchanged",
+  "status": "PASS",
+  "strict_buffering_policy": "REJECT",
+  "unexpected_mismatches": 0
+}

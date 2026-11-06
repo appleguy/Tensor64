@@ -1,0 +1,7 @@
+{
+  "claim_class": "HOST_SOURCE_BOUNDARY",
+  "configured_context": 128,
+  "first_out_of_range_position": 128,
+  "exception": "index 128 is out of bounds for axis 2 with size 128",
+  "conclusion": "No rollover policy in legacy decoder; not a production 256-context reference."
+}
