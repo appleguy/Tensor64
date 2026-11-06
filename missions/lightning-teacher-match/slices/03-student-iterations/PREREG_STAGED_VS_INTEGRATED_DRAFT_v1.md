@@ -23,6 +23,7 @@ This section is a gap note, not a freeze. The Lead reroute (SCO-864, 2026-11-05)
 - **G2-B evaluation-side bindings landed (commits `d965a42b`, `273092b7`, `747eeb14`)** — `d965a42b` binds the G2-B deterministic evaluation protocol in `experiments/g2b_evaluation_v1/` (README, inventory, `scoring_protocol.md`, `score_g2b.py`, MANIFEST.sha256); `273092b7` reconciles that binding evidence; `747eeb14` preserves the terminal P2 CPU recovery result (+9 lines in `experiments/g2b_sft_design/run_p2_cpu_recovery.py`). None of these changes any value in this draft.
 - **SCO-302 rebind artifact landed (commit `c36a3e0e`, 2026-11-06; UNCLEAN, nothing launched)** — corrected two-arm ordering scheduler `experiments/convention_curriculum_v1/g2b_staged_integrated_rebind_v1.py` (schema `g2b-staged-integrated-rebind-v1`): v1-style minimax cumulative-profile placement over whole examples (replacing the v1 bang-bang placement); control stable [0,0.85] @95/5 + decay @77.5/22.5, challenger phase1 [0,0.425] @97.5/2.5 + phase2 [0.425,0.85] @92.5/7.5 + identical decay, both profiles integrating exactly to endpoint 0.92375/0.07625. `test_g2b_staged_integrated_rebind_v1.py` green 29/29 (repo `.venv`, ~30 s). Deterministic dry-run receipt `g2b_rebind_dryrun_receipt_v1.json` in the same directory (canonical manifest SHA-256 `50cdd52bdd69f95b84e40e0e76e0a4309d6018f06e478d75857bcbb50d6dbeb2`); full 4,055,851-byte manifest blob `/Volumes/NVM/Tensor64-Private/sco302/g2b_rebind_dryrun_manifest_20261106.json` (file SHA-256 `a1ae02e59f1c2f1bcd9157ac2bb7f8bc96adc88cf5f4193ff66cac36aa4b8908`). Dry-run facts: bounded synthetic pool (4,000 examples, exact 1e9 bytes, exact endpoint mix); the pool's measured distinct-label bound is 13,042, so the 5,000,000 default milestone was scaled to 13,042 for the dry run only (production milestone unchanged); all four arm/seed blocks reach it at save boundary 999,161,856 (= 7,623 × 131,072, zero overshoot); every span share within 0.1 pp of target; final running mix exactly at the endpoint in every block.
 - **G2-B full freeze remains HOLD.** Open items: T-26/T-39/T-40 phase manifests and sampler bindings, Nov 9 targets, and the DCLM curriculum-share / chat-manifest / seen-unseen residuals listed above. No fresh GPU admission or UUID-matched lease is recorded; the launch gate is unchanged.
+- **G2-B re-expression of the §7.2 verdict (ANALYTIC — §5.8, added 2026-11-06).** Under the bound G2-B evaluation (`d965a42b`), the primary metric is sealed held-out BLEU-4 on the 240-row P1 EVAL split, the pilot horizon rebinds to the 5,000,000-distinct-label milestone, and the scorer's bound seed contract is K=2 (`score_g2b.py:12,98`). The verdict re-expresses as: power essentially unchanged (≈0.420 at K=2, D=240 vs 0.422 at D=499), but the old GO branch is no longer affordable — K=6 now costs 358.81 GPU-h ≈ 62 % of the 576 GPU-h theoretical maximum of an unshared 4090 over the remaining ≈24-day window through Nov 30 end, before any isolation or shared-use deduction, and is not buyable with the $92.14 remaining Runpod balance. Expected outcome without a Lead re-authorization of compute: UNRESOLVED-underpowered. Nothing is frozen.
 - **Stale-to-G2-B mapping.** Where this draft still cites the pre-reroute design, the G2-B successor is:
 
 | Stale in this draft | Location | G2-B successor |
@@ -32,7 +33,7 @@ This section is a gap note, not a freeze. The Lead reroute (SCO-864, 2026-11-05)
 | 1.551 incumbent anchor | §3 | not an anchor under G2-B (`PREREG.md:55` — "1.551/1.270 not anchors"); re-score fresh EVAL |
 | 1,526-update / 200M-position horizon at 1.887 h/run | §7 | 22,900 + 1,280 updates; same 29,443 pos/s rate → 28.32 + 1.58 = 29.90 h/run; a decisive 2-seed run ≈ 119.6 GPU-h vs the old 7.55 |
 | "`blocked` on SCO-339 and SCO-309" | §7.2, §8 | dropped per SCO-864; the live gates are the G2-B freeze bindings + fresh admission + D1–D6 |
-| HEAD pin `f19038b7` | §12 | stale; canonical HEAD at this §0 refresh (2026-11-06) is `c36a3e0e` |
+| HEAD pin `f19038b7` | §12 | stale; canonical HEAD at this refresh (2026-11-06) is `3896ef81` (supersedes the earlier `c36a3e0e` note; post-draft commits `4644fed2`, `fbc6bc23`, `db4bf375`, `7ed886a1`, `3896ef81` touch only G2-B fixture/canary files, `tools/kvslot` and `experiments/t64_quality` queue files, none of them this draft) |
 | D4 horizon choice (5M vs 1,526-update) | §11 | re-opened in G2-B terms: 5M unique-label milestone vs the full schedule |
 
 - **Compute authority (recorded for completeness; not an admission):** one 4090 now plus $100 all-in through Nov 30; T-43 Runpod spend $7.86 / $92.14 remaining. **No fresh resource admission is recorded in this document**; any GPU launch still requires fresh read-only admission plus a UUID-matched lease (P7).
@@ -297,6 +298,42 @@ Three readings of that table matter more than the individual cells:
 
 If step 3 yields `K` unaffordable, the study stops at *unresolved* — **the pilot is allowed to shrink the claim, never to shrink the threshold.**
 
+### 5.8 G2-B re-expression of the §7.2 verdict (ANALYTIC; DRAFT, nothing frozen)
+
+§7.2's verdict was computed under the pre-reroute protocol (499-document panel, 1,526-update horizon at 1.8870 h/run, 10-seed scorer arithmetic). Under the G2-B bindings now in force, three inputs change and one does not:
+
+| Input | Old protocol | G2-B binding | Source |
+|---|---|---|---|
+| Panel | 499 documents | 240 (P1 EVAL, SHA prefix `8345032b`) | `g2b_sft_design/PREREG.md:38`; P1 receipt |
+| Run horizon | 1,526 updates / 1.8870 h/run | 22,900 + 1,280 updates / 29.9006 h/run | `PREREG.md:18,24` |
+| Pilot checkpoint | "5M positions" | 5,000,000 distinct accepted supervised labels, saved at the first optimizer boundary where ≥5M distinct labels are consumed | `PREREG.md:26,61` |
+| Scorer seed contract | 10-seed analytic model | K=2 only: `MODEL_SEEDS = (1996, 1997)`, any other seed rejected | `score_g2b.py:12,97-98` (bound via `d965a42b`) |
+
+**Power re-expressed at D = 240, K = 2, δ = 0.010, working σ_seed = 0.008** (σ²_doc = 0.000177300676 still borrowed from §5.1 — no G2-B panel measurement exists yet, and re-estimating it on the G2-B panel is exactly what the pilot must supply):
+
+```
+se² = (σ_seed² + σ_doc²/240)/K = (6.4e-5 + 7.387528e-7)/2 = 0.000032369376
+se  = 0.005689409 BPB   (equivalently se(K) = 0.008046036/√K)
+δ/se = 1.75765 → power = Φ(1.75765 − 1.959964) + Φ(−1.75765 − 1.959964) ≈ 0.420
+```
+
+Essentially unchanged from 0.422 at D = 499: the verdict "a two-seed run is a coin flip and cannot decide" carries over verbatim. The per-seed seed:document variance ratio worsens from 180 (D = 499) to 86.6 (D = 240), but at these magnitudes the seed term dominates either way.
+
+**Cost re-expressed at the G2-B run cost** (24,180 updates × 4.4517 s = 107,642.106 s = 29.900585 h/run; 28.32 h main + 1.58 h SFT):
+
+| Design (G2-B run cost) | Runs | GPU-h | Power at δ = 0.010, D = 240 |
+|---|---:|---:|---:|
+| K=2 decisive (both arms) | 4 | 119.60 | ≈0.420 |
+| K=5 | 10 | 299.01 | 0.794 |
+| K=6 | 12 | 358.81 | 0.861 |
+| K=8 | 16 | 478.41 | 0.940 |
+
+**The old GO branch no longer holds.** §7.2's pilot outcome rule said: if measured σ̂_seed ≤ 0.004, then K=6 becomes affordable (22.6 GPU-h). At the G2-B run cost the same K=6 design is **358.81 GPU-h — ≈62 % of the 576 GPU-h theoretical maximum of an unshared 4090 over the remaining ≈24-day window through Nov 30 end, before any isolation or shared-use deduction**, and not buyable with the $92.14 remaining Runpod balance (no rate cited). The §7.2 recommendation therefore re-expresses as: **NO-GO for the decisive comparison unchanged; the variance-pilot GO stands but its horizon rebinds to the 5M-distinct-label milestone**, whose position crossing is data-dependent (chat label density in the T-26/T-39/T-40 manifests) until those manifests land — so the old single "2.83 GPU-h" pilot figure does not carry over, and the pilot cost must be re-priced from the bound manifests before launch. **Expected outcome without a Lead re-authorization of compute: UNRESOLVED-underpowered** (§10), not a smaller design.
+
+**Internal inconsistency note (draft self-audit).** The §7 table row labelled "5M positions" (381 updates, 2.83 GPU-h for 6 runs) is actually 49,938,432 positions ≈ 50M; the true 5M-position checkpoint in the same scaling table is 38 updates / 4,980,736 positions / 0.0470 h per run (0.282 GPU-h for 6 runs). Under G2-B both are superseded by the label-count milestone above; the row is retained only for continuity with the old protocol arithmetic.
+
+Nothing in this subsection is frozen. It is an ANALYTIC re-expression of §7.2 from the cited bindings, computed 2026-11-06, and it changes no threshold, no margin, and no launch gate.
+
 ---
 
 ## 6. What prior Tensor64 ablations predict about the effect size
@@ -345,13 +382,15 @@ Two things follow, and they are the substance of the recommendation:
 |---|---:|---:|---|
 | Planned horizon, 2 paired seeds (`SPEC.md:27`) | 4 | **7.55** | 4 × 1.8870 |
 | Three-seed variance pilot, full horizon | 6 | 11.32 | 6 × 1.8870 |
-| Three-seed variance pilot, **5M positions** | 6 | **2.83** | 6 × 0.471138 (381 updates at 4.4517 s) |
+| Three-seed variance pilot, **5M positions** * | 6 | **2.83** | 6 × 0.471138 (381 updates at 4.4517 s) |
 | Six seeds at δ = 0.010 | 12 | 22.64 | 12 × 1.8870 |
 | Eight seeds at δ = 0.010 | 16 | 30.19 | 16 × 1.8870 |
 | 21 seeds at δ = 0.005 | 42 | 79.26 | 42 × 1.8870 |
 | 790 seeds at δ = 0.0008 (central prior) | 1,580 | **2 981** | 1,580 × 1.8870 |
 
 Horizon scaling used for the pilot row (`POWER_STAGED_VS_INTEGRATED_v1.json`, `horizon_cost_scaling`): 1,526 updates ↔ 200,015,872 positions ↔ 1.8870 h; 381 updates ↔ 49,938,432 positions ↔ 0.4711 h; 38 updates ↔ 4,980,736 positions ↔ 0.0470 h. All three are the same measurement extrapolated linearly, so they inherit the caveats above.
+
+*Label continuity: 381 updates = 49,938,432 positions ≈ 50M, not 5M; the true 5M-position checkpoint in the same scaling is 38 updates / 4,980,736 positions / 0.0470 h per run (0.282 GPU-h for 6 runs). Under G2-B this row is superseded by the 5,000,000-distinct-label milestone — see §5.8.
 
 ### 7.2 Recommendation: **NO-GO** for the decisive comparison at the planned horizon; **GO** for the variance pilot
 
@@ -379,7 +418,7 @@ The design can be frozen now; the inputs cannot. Each row must be owned and clos
 | P2 | Qualified teacher targets from the evaluated 16K recipe | SCO-302 restack note (SCO-335): the comparison must start from an evaluated 16K recipe and a measured quality floor | SCO-339 / SCO-165 baseline |
 | P3 | `approved_for_healing` educational + dialogue rows with disjoint inner-dev groups | `SCO301_HEALING_CURRICULUM_ABLATION.md:40,46`: authoring approval is insufficient; the arms are fail-closed without them | SCO-309 |
 | P4 | Frozen arm manifests (pool SHA-256, ordering SHA-256, init seed) | acceptance item 1 of `SPEC.md:32`; §1 identity fields | this design's executing trainer |
-| P5 | Seed contract for K > 2 | `PAIRED_KD_ANALYSIS_README.md:26`: the canonical scorer currently accepts only seeds 1996/1997 and must be extended or re-frozen before 3/5/8-seed scoring | scorer owner |
+| P5 | Seed contract for K > 2 — **confirmed against the bound G2-B scorer**: `score_g2b.py:12` binds `MODEL_SEEDS = (1996, 1997)`, `:97-98` rejects any other `model_seed`, `:166-167` gates on the both-seeds conjunction | applies to the G2-B protocol itself (bound via `d965a42b`), not only the old scorer; any K>2 extension must be a sealed v3 scorer + pre-unblinding seed manifest (§11 D6), never a change to the bound v1 files | scorer owner / Lead |
 | P6 | Evaluation panel identity + role separation | must be the same 499 document SHA keys for both arms and never trained on (`SCO339_PAIRED_CE_KD_GATE_20261101.md:14`, `SPEC.md:34`) | scoring owner |
 | P7 | Fresh admission / lease for any pilot | the pilot is a GPU job and needs fresh current admission; this document supplies no admission | WRX Lead |
 
@@ -438,6 +477,8 @@ A retried run replaces the aborted one **before** any result is shown; the abort
 | D5 | Equal-step or equal-GPU-hour framing? | `PAIRED_KD_ANALYSIS_README.md:32`: only `equal_step` is confirmatory in v1; `equal_gpu_hour` is a separate descriptive family | conflating them fabricates a matched-budget claim |
 | D6 | Who owns the seed-contract extension (P5)? | scorer owner extends, or a sealed v3 scorer | without it, `K ≥ 3` cannot be scored and the §7.2 GO is blocked |
 
+**D6 recommendation (DRAFT, added 2026-11-06):** if the pilot (5M-distinct-label milestone, K=2, 4 runs ≈ 119.6 GPU-h) does not discriminate, authorize the minimal deterministic seed extension — a **sealed v3 scorer** taking a frozen seed tuple from a **pre-unblinding seed manifest**, one deterministic trajectory per (prompt, checkpoint, training seed) (matching the bound protocol, `score_g2b.py:178`), one DEV-selected checkpoint per seed (`score_g2b.py:131-132`), an all-seeds conjunction gate (`score_g2b.py:166-167`), stochastic seed arrays still excluded from the primary (`score_g2b.py:179`). Costs per §5.8: K=6 = 358.81 GPU-h, K=8 = 478.41 GPU-h at the G2-B run cost. Do **not** modify the bound `experiments/g2b_evaluation_v1/` files (MANIFEST-bound via `d965a42b`); the extension is a new sealed artifact, and the §7.2 affordability conclusion holds until the Lead answers.
+
 ---
 
 ## 12. Evidence register
@@ -457,6 +498,8 @@ All tracked artefacts were re-hashed at HEAD `f19038b7` on the Mac Pro checkout.
 | `experiments/convention_curriculum_v1/test_staged_integrated_schedule_v1.py` | `f13c0b5ac36b6f669abb0e145b093ff7f1807f96f2a7196ba058106b6bd0542f` | acceptance item 1 coverage (`SPEC.md:32`) |
 | `missions/lightning-teacher-match/slices/03-student-iterations/SPEC.md` | `58550fac7dfa9fec696d4991d020179c94432a317021fde298e3e9ab42f90ad1` | §1 identities and design contract (`:20,:24-27,:32,:34-36`) |
 | `missions/headrank-english-tokenizer-20261103/study-v2/followups/PREREG_R128_R192_DRAFT_v1.md` | `dcb59368b10982653b8b40531281ab5ddff78e21fe3c9f49f23f410c969eb9f2` | §3 margin rule and house structure (`:76-86`) |
+| `experiments/g2b_sft_design/PREREG.md` | `de72e069744dd19d0e5954ac70b57473dc92e390c6a32da380c36bef6d8f12e1` | §5.8 G2-B schedule/corpus/milestone binding (`:18,:24,:26,:28,:38,:61,:86,:116`); hashed at HEAD `7ed886a1` |
+| `experiments/g2b_evaluation_v1/score_g2b.py` | `549193c70d04df471bd1a598f77caee8ef52cc7d0c3a200784c053b62014576d` | §5.8 / §8 P5 bound seed contract and primary protocol (`:12,:13-18,:97-98,:131-132,:166-167,:178-179`); matches `g2b_evaluation_v1/MANIFEST.sha256` (bound via `d965a42b`) |
 
 **Private receipts (not committed; cited by SHA-256 above and in §5):**
 
