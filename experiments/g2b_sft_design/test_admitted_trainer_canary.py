@@ -48,6 +48,7 @@ def test_admitted_documents_actual_trainer(tmp_path, with_p2):
             '--batch-size', '4', '--seq-len', '64', '--grad-accum', '1', '--warmup', '1',
             '--arch-file', str(arch_path), '--log-every', '1', '--val-every', '4', '--val-seqs', '2',
             '--ckpt-every', '1', '--qat-start-frac', '1', '--finite-guard', 'abort']
+    supplied_store = None
     if with_p2:
         supplied_store = os.environ.get('T55_P2_STORE')
         supplied_sha = os.environ.get('T55_P2_STORE_SHA')
@@ -64,10 +65,13 @@ def test_admitted_documents_actual_trainer(tmp_path, with_p2):
                  '--g2b-cpu-fixture-p2-receipt', str(P2_ROOT / 'receipt.json'),
                  '--g2b-cpu-fixture-p2-receipt-sha', P2_RECEIPT_SHA]
     env = {**os.environ, 'OMP_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
+    # The published full store requires a disk-backed scan of 789,952 rows
+    # to build the replay index. The small fixture should still fail quickly.
+    trainer_timeout = 600 if supplied_store else 90
 
     def run(directory, extra=()):
         process = subprocess.run([*base, '--save-dir', str(directory), *extra], env=env,
-                                 capture_output=True, text=True, timeout=90)
+                                 capture_output=True, text=True, timeout=trainer_timeout)
         assert process.returncode == 0, process.stdout + process.stderr
 
     full, resumed = tmp_path / 'full', tmp_path / 'resumed'
@@ -118,7 +122,7 @@ def test_admitted_documents_actual_trainer(tmp_path, with_p2):
         corrupt['sampler_state']['ledger']['counts']['stable']['general'] += 1
         torch.save(corrupt, tampered / 'latest.pt')
         rejected = subprocess.run([*base, '--save-dir', str(tampered)], env=env,
-                                  capture_output=True, text=True, timeout=90)
+                                  capture_output=True, text=True, timeout=trainer_timeout)
         assert rejected.returncode != 0 and 'exposures disagree' in rejected.stderr
     print(json.dumps({'fixture_hashes': hashes, 'losses': [r['loss'] for r in records],
                       'gradient_norms': [r['grad_norm'] for r in records],

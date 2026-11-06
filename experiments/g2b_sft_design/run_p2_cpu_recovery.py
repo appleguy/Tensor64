@@ -6,7 +6,7 @@ import subprocess
 import sys
 import traceback
 
-from experiments.g2b_sft_design.p2_general_store import build_resumable
+from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build_resumable
 
 ROOT = Path('/Volumes/NVM/AI_Coding_Projects/Tensor64')
 CORPUS = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1')
@@ -25,6 +25,14 @@ def record(result):
 
 
 def main():
+    global OUT
+    retry = sys.argv[1:] == ['--published-store-canary']
+    if sys.argv[1:] and not retry:
+        raise ValueError('unknown argument')
+    label = 'com.tensor64.t55.p2-published-canary' if retry else 'com.tensor64.t55.p2-cpu-recovery'
+    prior_out = OUT
+    if retry:
+        OUT = OUT.with_name('g2b_p2_canary_t55_published_retry')
     OUT.mkdir(parents=True, exist_ok=True)
     receipt_path = OUT / 'result.json'
     if receipt_path.exists():
@@ -32,14 +40,19 @@ def main():
         if prior.get('status') in {'passed', 'failed'}:
             # A submitted launchd job restarts after exit. Preserve the terminal
             # receipt and remove the already-finished job on that next invocation.
-            subprocess.run(['/bin/launchctl', 'remove', 'com.tensor64.t55.p2-cpu-recovery'],
+            subprocess.run(['/bin/launchctl', 'remove', label],
                            check=False)
             return 0
     result = {'status': 'running', 'phase': 'building', 'store': str(STORE),
               'stage': str(STAGE), 'canary_status': 'not_started', 'data_status': 'UNCLEAN'}
     record(result)
     try:
-        metadata = build_resumable(CORPUS, RECEIPT_SHA, TOKENIZER, TOKENIZER_SHA, STORE, STAGE)
+        if retry:
+            prior = json.loads((prior_out / 'result.json').read_text())
+            expected_sha = prior['store_metadata']['store_sha256']
+            metadata = {**P2GeneralStore(STORE, expected_sha).metadata, 'store_sha256': expected_sha}
+        else:
+            metadata = build_resumable(CORPUS, RECEIPT_SHA, TOKENIZER, TOKENIZER_SHA, STORE, STAGE)
         if (metadata['documents'] != 789952 or metadata['content_tokens'] != 851765788
                 or metadata['bounded'] is not False):
             raise ValueError('full P2 store counts differ from expected admission')
@@ -53,7 +66,8 @@ def main():
         command = [sys.executable, '-m', 'pytest', '-q', '-s',
                    'experiments/g2b_sft_design/test_admitted_trainer_canary.py::test_admitted_documents_actual_trainer[True]']
         with (OUT / 'canary.stdout').open('w') as stdout, (OUT / 'canary.stderr').open('w') as stderr:
-            done = subprocess.run(command, cwd=ROOT, env=env, stdout=stdout, stderr=stderr, timeout=900)
+            done = subprocess.run(command, cwd=ROOT, env=env, stdout=stdout, stderr=stderr,
+                                  timeout=3600 if retry else 900)
         result.update(status='passed' if done.returncode == 0 else 'failed', phase='finished',
                       canary_status='passed' if done.returncode == 0 else 'failed',
                       canary_exit_code=done.returncode)
