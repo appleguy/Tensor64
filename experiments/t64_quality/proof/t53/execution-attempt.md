@@ -57,18 +57,69 @@ launcher now records and sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`
 in both arms. PyTorch describes this experimental allocator setting as reducing
 unusable allocation slices; it does not guarantee this workload will fit.
 Source: [PyTorch 2.14 CUDA memory management](https://docs.pytorch.org/docs/2.14/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf).
-This configuration has not been tested on the WRX stack yet. A renewed grant
-must be obtained before executing it. Do not silently substitute a smaller
-batch, smaller tables, a different optimizer or another GPU.
+The allocator retry outcome is recorded below. Do not silently substitute a
+smaller batch, smaller tables, a different optimizer or another GPU.
 
-Resume with source `2700813f` plus only the harness initialization fix in both
-arms and the common allocator environment above. Take a usable renewed T-54
-grant, revalidate device/process/host readiness,
-run A and B with 3 warmups and 50 timed updates each, and release through the
-same canonical protocol. Only a measured median B/A greater than 1.10 justifies
-Q15 Triton work; coordinate any additional slot first. Post the actual A/B table
-on T-53 and SCO-869. The eager synthetic comparison does not establish compiled
-training throughput or data/model quality.
+## Common allocator retry: driver failure
+
+The third T-54 grant passed immediate physical GPU0, holder/token and host
+checks. Its shared lease row omitted expiry; the launcher used the exact expiry
+from Training's saved grant comment, retained that comment reference in the
+admission receipt, and bounded execution by that expiry and the combined budget.
+
+At the same B32/S256/accum16 settings with `expandable_segments:True`, arm A
+failed in its first backward with `CUDA driver error: device not ready`.
+No warmup or timed optimizer update completed. B was not launched. Total launcher
+elapsed was 18.61 seconds, which is not an optimizer-update measurement.
+This error does not isolate a driver/allocator cause or prove another OOM.
+The preceding default-allocator OOM still establishes an unresolved memory-fit
+obstacle for the requested B32 recipe.
+
+The owned process exited, GPU0 was verified clear, and the holder/token was
+released through the shared protocol. A separate post-release snapshot showed
+0 MiB allocated and 0% utilization on GPU0. GPU1/GPU2 services were preserved.
+Raw receipts: `E:\Tensor64\runs\t53-qat-benchmark\ab-20261106T124105Z`.
+Durable NVM copy: `/Volumes/NVM/Tensor64-Private/t53-qat-benchmark/allocator-attempt-receipts.tar`.
+The private `SHA256SUMS` covers this archive and its launcher.
+
+| Arm | Median optimizer update | Timed updates | Observed state |
+| --- | ---: | ---: | --- |
+| A: FP32 + Triton qat_fast | unmeasured | 0 | B32 default allocator OOM; expandable allocator driver failure |
+| B: Q15 shared helper | unmeasured | 0 | Not launched after A failure |
+| C: Q15 Triton | not applicable | 0 | Conditional on measured B/A > 1.10 |
+
+## Next matched recipe and execution cursor
+
+The B32 fit/runtime blocker was explicitly reported on T-54 before preparing
+any smaller-shape substitute. A separately labelled B8/S256/accum64 comparison
+is now prepared, preserving 512 sequences per optimizer update and the complete
+G2-B architecture. Both arms retain seed 1996, BF16 autocast, static MoE, AdamW,
+QAT on, `qat_fast` and `compile=off`. Both explicitly use
+`expandable_segments:False`; no allocator-fit claim follows. This is not a B32
+result or a compiled training-throughput result. No smaller shape has run yet.
+
+Training owns a new bounded slot through T-54. The private `run-ab-b8.ps1`
+first runs separate A/B fit/time probes (one warmup and one observed update
+each). Probe values cannot satisfy the >=50-update requirement or trigger
+kernel work. It projects the full pair as 53 times the sum of probe update
+times plus a 90-second process-start reserve. Only if that fits the remaining
+lease and 895-second combined launcher budget does it launch fresh A/B
+processes with three warmups and 50 timed updates each. Fit failure or an
+excessive projection stops the attempt and releases the lease with a concrete
+receipt. This is a conservative launch heuristic, not a runtime guarantee.
+
+The launcher has passed a native PowerShell 7 syntax check; it has not been
+executed on a GPU. On a newly verified grant, populate
+`/Volumes/NVM/AI_Agent_Runtime/tmp/t53-wake-triage/execution-grant.json` with
+its GPU UUID, holder, token, expiry, source comment and `recipe=B8-S256-A64`,
+then execute `run-ab-b8.ps1` through `wrxps`. Revalidate before each process
+and release on completion/failure. Do not reuse any released token. Source
+remains `2700813f` plus only the `8e8341df` CUDA initialization fix.
+
+Only a measured median B/A greater than 1.10 from the full matched pair justifies
+Q15 Triton work; coordinate any additional slot first. Publish actual medians
+and sample counts on T-53 and SCO-869. No Q15 kernel, alternate GPU, console
+action, model/service restart or paid resource has been used.
 
 Inherited UNCLEAN residuals: 178 train / 4 validation legacy locked-evaluation
 hits unresolved; 297 train / 2 selection lexical candidates excluded without
