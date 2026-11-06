@@ -278,6 +278,8 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
               "arch_config": arch_config, "active_opt_flags": sorted(active_opt_flags)}
     if args.g2b_cpu_fixture_dev_catalog_sha is not None:
         result["dev_catalog_sha256"] = args.g2b_cpu_fixture_dev_catalog_sha
+    if getattr(args, "g2b_cpu_fixture_admitted_receipt_sha", None) is not None:
+        result["admitted_receipt_sha256"] = args.g2b_cpu_fixture_admitted_receipt_sha
     return result
 
 
@@ -775,6 +777,8 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-decay-chat-store-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-dev-catalog", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-dev-catalog-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-admitted-dev-root", type=Path, default=None)
+    ap.add_argument("--g2b-cpu-fixture-admitted-receipt-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
     ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
@@ -1059,7 +1063,9 @@ def main() -> None:
                         or args.g2b_cpu_fixture_decay_chat_store is not None
                         or args.g2b_cpu_fixture_decay_chat_store_sha is not None
                         or args.g2b_cpu_fixture_dev_catalog is not None
-                        or args.g2b_cpu_fixture_dev_catalog_sha is not None):
+                        or args.g2b_cpu_fixture_dev_catalog_sha is not None
+                        or args.g2b_cpu_fixture_admitted_dev_root is not None
+                        or args.g2b_cpu_fixture_admitted_receipt_sha is not None):
         ap.error("G2-B fixture decay and branch options require fixture manifests")
     if fixture:
         if not all(fixture_options):
@@ -1072,6 +1078,10 @@ def main() -> None:
             ap.error("G2-B CPU fixture decay chat store and SHA must be supplied together")
         if bool(args.g2b_cpu_fixture_dev_catalog) != bool(args.g2b_cpu_fixture_dev_catalog_sha):
             ap.error("G2-B CPU fixture DEV catalog and SHA must be supplied together")
+        if bool(args.g2b_cpu_fixture_admitted_dev_root) != bool(args.g2b_cpu_fixture_admitted_receipt_sha):
+            ap.error("G2-B CPU fixture admitted DEV root and receipt SHA must be supplied together")
+        if args.g2b_cpu_fixture_admitted_dev_root and args.g2b_cpu_fixture_dev_catalog:
+            ap.error("choose one G2-B CPU fixture DEV source")
         if args.g2b_cpu_fixture_decay_chat_store and (not args.g2b_cpu_fixture_chat_store
                                                        or not args.g2b_cpu_fixture_decay):
             ap.error("G2-B CPU fixture decay chat store requires the initial store and decay manifest")
@@ -1353,6 +1363,21 @@ def main() -> None:
                                      dev_manifest["manifest_sha256"], tokenizer._t, args.seq_len, left_ctx_len)
             sampler.val = catalog_dev.val
             sampler.val_batches = catalog_dev.val_batches
+        elif args.g2b_cpu_fixture_admitted_dev_root:
+            from experiments.g2b_sft_design.admitted_dev import AdmittedDev
+            if train_manifest.get("fixture_kind") != "admitted_documents_synthetic_chat":
+                raise ValueError("admitted DEV requires the mixed admitted-document CPU fixture")
+            dev_source = json.loads(args.g2b_cpu_fixture_dev.read_text())
+            train_source = json.loads(args.g2b_cpu_fixture_train.read_text())
+            if any(source.get("original_receipt_sha256") != args.g2b_cpu_fixture_admitted_receipt_sha
+                   for source in (train_source, dev_source)):
+                raise ValueError("mixed fixture and admitted DEV receipt differ")
+            admitted_dev = AdmittedDev(args.g2b_cpu_fixture_admitted_dev_root,
+                                       args.g2b_cpu_fixture_admitted_receipt_sha,
+                                       dev_source["original_manifest_sha256"], tokenizer._t,
+                                       args.seq_len, left_ctx_len)
+            sampler.val = admitted_dev.val
+            sampler.val_batches = admitted_dev.val_batches
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
                                         unique_target=args.g2b_cpu_fixture_unique_target)
     elif args.window_replay is not None:

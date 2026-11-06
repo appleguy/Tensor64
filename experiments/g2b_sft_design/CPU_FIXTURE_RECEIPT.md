@@ -230,3 +230,20 @@ verification, large-corpus replay, or admission and near-duplicate qualification
 production G2-B launch guard remains in place; the cloud trainer has no fixture
 path. The admitted-document check above does not replace an admitted-chat and
 trainer canary once the appropriate phase manifests are available.
+
+## Original DEV stream in the mixed CPU fixture
+
+The mixed CPU trainer fixture can stream general validation directly from the
+receipt-pinned P1 DEV manifest and original UTF-8 bytes. It verifies the
+receipt and DEV manifest hashes and each consumed byte span, binds the receipt
+to the checkpoint, and rejects a changed validation binding on resume. It only
+opens DEV for this stream. The original corpus must remain immutable during a
+run. The four-document TRAIN fixture and synthetic chat are unchanged; this
+is not a production replay, full-corpus validation, admitted-chat canary, or
+source qualification. P1 remains UNCLEAN and the production refusal remains.
+
+The actual CPU trainer consumed two original DEV sequences, reporting general
+NLL 9.6822; the existing four-update mixed run and three resumed updates still
+matched. The test verifies the receipt binding in the checkpoint and refuses a
+resume with the original-DEV source removed. See `test_admitted_dev.py` and
+`test_admitted_trainer_canary.py` for the byte and integration checks.

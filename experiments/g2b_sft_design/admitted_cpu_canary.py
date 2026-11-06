@@ -25,14 +25,14 @@ def sha(path):
     return h.hexdigest()
 
 
-def read_role(root, role, receipt, count):
-    if role not in {"TRAIN", "DEV"} or not isinstance(count, int) or count < 1:
-        raise ValueError("only bounded TRAIN and DEV reads are permitted")
+def iter_role(root, role, receipt):
+    """Stream verified original bytes; never open the EVAL role."""
+    if role not in {"TRAIN", "DEV"}:
+        raise ValueError("only TRAIN and DEV reads are permitted")
     manifest = root / f"{role}.jsonl"
     if sha(manifest) != receipt["output_files"][manifest.name]["sha256"]:
         raise ValueError(f"{role} manifest hash mismatch")
     binary = (root / f"{role}.utf8.bin").resolve(strict=True)
-    rows = []
     with manifest.open(encoding="utf-8") as inp, binary.open("rb") as data:
         for line in inp:
             row = json.loads(line)
@@ -42,15 +42,22 @@ def read_role(root, role, receipt, count):
                     or row.get("exclusion") is not None
                     or row["rights"]["private_research_only_release_unreviewed"] is not False
                     or Path(span["path"]).resolve(strict=True) != binary
+                    or not isinstance(span["offset"], int) or span["offset"] < 0
+                    or not isinstance(span["length"], int) or span["length"] < 1
                     or span["length"] != row["byte_len"]):
                 raise ValueError(f"invalid {role} row")
             data.seek(span["offset"])
             raw = data.read(span["length"])
             if len(raw) != span["length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
                 raise ValueError(f"{role} original bytes mismatch")
-            rows.append((row["doc_id"], row["sha256"], raw.decode("utf-8", errors="strict")))
-            if len(rows) == count:
-                break
+            yield (row["doc_id"], row["sha256"], raw.decode("utf-8", errors="strict"))
+
+
+def read_role(root, role, receipt, count):
+    if role not in {"TRAIN", "DEV"} or not isinstance(count, int) or count < 1:
+        raise ValueError("only bounded TRAIN and DEV reads are permitted")
+    from itertools import islice
+    rows = list(islice(iter_role(root, role, receipt), count))
     if len(rows) != count:
         raise ValueError(f"insufficient {role} rows")
     return rows
