@@ -36,6 +36,66 @@ if any(name in os.environ for name in _QUEUE_PIN_KEYS):
         raise RuntimeError("Source-root pin is required when any queue pin is present")
     # Resolve pinned source only through an explicit opt-in. The standard T: path
     # remains unchanged when all four environment values are absent.
+    # Pin the source's entrypoints and package bootstrap BEFORE importing any
+    # release code. Otherwise a bad helper/__init__.py can execute before
+    # bind_queue_source checks the receipt and manifest.
+    import hashlib as _src_hashlib
+    import re as _src_re
+    _pinned = {key: os.environ.get(key) for key in _QUEUE_PIN_KEYS}
+    if any(not value for value in _pinned.values()):
+        raise RuntimeError("Incomplete Tensor64 source-release environment pins")
+    _candidate_root = Path(_candidate)
+    if (not _candidate_root.is_absolute() or not _candidate_root.is_dir()
+            or _candidate_root.is_symlink()
+            or getattr(_candidate_root, "is_junction", lambda: False)()
+            or (os.name == "nt" and (
+                _candidate_root.drive.upper() == "N:"
+                or str(_candidate_root).startswith("\\\\")))):
+        raise RuntimeError("Pinned source must be an ordinary local directory")
+    if (not _src_re.fullmatch(r"[0-9a-f]{40}", _pinned["T64_QUEUE_SOURCE_COMMIT"])
+            or any(not _src_re.fullmatch(r"[0-9a-f]{64}", _pinned[key])
+                   for key in ("T64_QUEUE_SOURCE_RECEIPT_SHA256",
+                               "T64_QUEUE_SOURCE_FILES_SHA256"))):
+        raise RuntimeError("Invalid Tensor64 pinned source identity")
+    _self_path = _candidate_root / "experiments/t64_quality" / Path(__file__).name
+    if (os.path.normcase(str(_self_path)) !=
+            os.path.normcase(str(Path(__file__).absolute()))):
+        raise RuntimeError("Pinned source entrypoint path mismatch")
+    def _bootstrap_hash(file_path):
+        if (file_path.is_symlink() or not file_path.is_file()
+                or getattr(file_path, "is_junction", lambda: False)()):
+            raise RuntimeError("Pinned source contains a missing or linked bootstrap file")
+        return _src_hashlib.sha256(file_path.read_bytes()).hexdigest()
+    _receipt_file = _candidate_root / "SOURCE_RECEIPT.json"
+    _manifest_file = _candidate_root / "QUEUE_SOURCE_FILES_SHA256.json"
+    if (_bootstrap_hash(_receipt_file) != _pinned["T64_QUEUE_SOURCE_RECEIPT_SHA256"]
+            or _bootstrap_hash(_manifest_file) != _pinned["T64_QUEUE_SOURCE_FILES_SHA256"]):
+        raise RuntimeError("Pinned source receipt/manifest mismatch before import")
+    _receipt_obj = json.loads(_receipt_file.read_text(encoding="utf-8"))
+    _manifest_obj = json.loads(_manifest_file.read_text(encoding="utf-8"))
+    _files = _manifest_obj.get("files", {})
+    if (not isinstance(_files, dict)
+            or _receipt_obj.get("commit") != _pinned["T64_QUEUE_SOURCE_COMMIT"]
+            or _manifest_obj.get("commit") != _pinned["T64_QUEUE_SOURCE_COMMIT"]
+            or _manifest_obj.get("receipt_sha256") !=
+               _pinned["T64_QUEUE_SOURCE_RECEIPT_SHA256"]):
+        raise RuntimeError("Pinned source identity mismatch before import")
+    _critical = [
+        "experiments/t64_quality/queue_source_release_v1.py",
+        "experiments/t64_quality/queue_english_facts_wrx80_v1.py",
+        "experiments/t64_quality/queue_english_facts_long_wrx80_v2.py",
+    ]
+    # A newly injected package initializer is executable import code too.
+    for _rel in ("experiments/__init__.py",
+                 "experiments/t64_quality/__init__.py"):
+        if (_candidate_root / _rel).exists():
+            _critical.append(_rel)
+    for _rel in _critical:
+        _wanted = _files.get(_rel)
+        if (not isinstance(_wanted, str)
+                or not _src_re.fullmatch(r"[0-9a-f]{64}", _wanted)
+                or _bootstrap_hash(_candidate_root / _rel) != _wanted):
+            raise RuntimeError("Pinned source bootstrap file mismatch: " + _rel)
     sys.path.insert(0, _candidate)
     from experiments.t64_quality.queue_source_release_v1 import (
         bind_queue_source, verify_bound_source,
@@ -760,7 +820,8 @@ def effective_order(state: dict, prio: list) -> list:
     return [r for _, r in sorted(enumerate(state["jobs"]), key=lambda t: (rank(t[1]), t[0]))]
 
 
-def pick_next_for_lane(state: dict, path: Path, lane: str = None, assigned_ids: set = None) -> dict | None:
+def pick_next_for_lane(state: dict, path: Path, lane: str = None, assigned_ids: set = None,
+                       *, persist_state: bool = True) -> dict | None:
     """First eligible queued row in effective order for the given lane.
     
     Prefers running a train job's eval companions on the lane that is free first;
@@ -790,7 +851,8 @@ def pick_next_for_lane(state: dict, path: Path, lane: str = None, assigned_ids: 
         dep = [by_id[d]["state"] for d in deps if d in by_id]
         if r["kind"] == "eval" and any(s in ("failed", "skipped") for s in dep):
             r["state"] = "skipped"
-            atomic_write(path, state)
+            if persist_state:
+                atomic_write(path, state)
             continue
         if all(s == "succeeded" or (r["kind"] == "train" and s in TERMINAL) for s in dep):
             eligible.append(r)
@@ -1330,6 +1392,64 @@ def tick(dry_run: bool = False, runner_fn=None, admission_fn=None, single_step: 
         return 0 if all_succeeded else 4
 
 
+def plan_readonly() -> dict:
+    """Plan from a snapshot, with all sidecars applied only to local memory.
+
+    No lock opens, state/sidecar writes, admission probes or job launches. Use
+    --tick only under the existing live lease and worker serialization.
+    """
+    path = Q / "state.json"
+    state = inspect_state(path)
+    merged = merge_appended(state)
+    skipped = apply_skips(state)
+    lanes = read_lanes()
+    paused = pause_status()
+    by_id = {row["id"]: row for row in state["jobs"]}
+    running = [row for row in state["jobs"] if row["state"] == "running"]
+    counts = {}
+    for row in running:
+        lane = str(row.get("lane", QUEUE_GPU))
+        counts[lane] = counts.get(lane, 0) + 1
+    unsafe_lane_state = (
+        any(n > 1 for n in counts.values())
+        or len(running) > len(lanes)
+        or any(lane not in lanes for lane in counts)
+    )
+    assigned = {row["id"] for row in running}
+    planned = [{
+        "id": row["id"], "kind": row["kind"], "lane": str(row.get("lane", QUEUE_GPU)),
+        "resume": True, "interpreter_error": row_python_error(row),
+    } for row in running]
+    if not paused and not unsafe_lane_state:
+        for lane in lanes:
+            if lane in counts:
+                continue
+            candidate = pick_next_for_lane(
+                state, path, lane=lane, assigned_ids=assigned, persist_state=False
+            )
+            if candidate is not None:
+                planned.append({
+                    "id": candidate["id"], "kind": candidate["kind"], "lane": lane,
+                    "resume": False, "interpreter_error": row_python_error(candidate),
+                })
+                assigned.add(candidate["id"])
+    return {
+        "mode": "plan-readonly", "queue": "english_facts_long_v2",
+        "queue_state_sha256": sha(path),
+        "lanes": lanes,
+        "paused": paused,
+        "lane_conflict": unsafe_lane_state,
+        "sidecars_merged_in_memory": merged,
+        "skips_applied_in_memory": skipped,
+        "plan": [] if paused or unsafe_lane_state else planned,
+        "queue_state_touched": False,
+        "worker_lock_acquired": False,
+        "gpu_admission_run": False,
+        "training_launched": False,
+        "warning": "Eligibility projection only; no GPU/lease or checkpoint verification",
+    }
+
+
 def tick_chain(runner_fn=None, admission_fn=None) -> int:
     """Run tick() with continuous lane chaining while jobs succeed;
     stops on 'no eligible job', pause, blocked admission or any failure. Removes the idle GPU gap between jobs."""
@@ -1339,7 +1459,7 @@ def tick_chain(runner_fn=None, admission_fn=None) -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     g = ap.add_mutually_exclusive_group(required=True)
-    for f in ("initialize", "status", "tick", "dry-run", "source-preflight"):
+    for f in ("initialize", "status", "tick", "dry-run", "source-preflight", "plan-readonly"):
         g.add_argument("--" + f, action="store_true")
     g.add_argument("--set-lanes", metavar="JSON",
                    help="JSON list of lane IDs (or file) written to lanes.json; safe while a job runs")
@@ -1368,6 +1488,13 @@ def main():
                           "training_entrypoint": str(REPO / "experiments/t64_quality/train_t64cs.py"),
                           "queue_state_touched": False, "gpu_admission_run": False}, sort_keys=True))
         return
+    if a.plan_readonly:
+        if _source_proof is None:
+            raise RuntimeError("--plan-readonly requires explicit pinned source environment")
+        print(json.dumps({**_source_proof, **plan_readonly()}, sort_keys=True))
+        return
+    if a.dry_run and _QUEUE_RELEASE_BINDING is not None:
+        raise RuntimeError("Pinned-source --dry-run may modify queue state; use --plan-readonly")
     if a.set_lanes:
         print(json.dumps(set_lanes(a.set_lanes))); return
     if a.set_pause:

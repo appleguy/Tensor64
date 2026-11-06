@@ -33,6 +33,66 @@ if any(name in os.environ for name in _QUEUE_PIN_KEYS):
         raise RuntimeError("Source-root pin is required when any queue pin is present")
     # Resolve pinned source only through an explicit opt-in. The standard T: path
     # remains unchanged when all four environment values are absent.
+    # Pin the source's entrypoints and package bootstrap BEFORE importing any
+    # release code. Otherwise a bad helper/__init__.py can execute before
+    # bind_queue_source checks the receipt and manifest.
+    import hashlib as _src_hashlib
+    import re as _src_re
+    _pinned = {key: os.environ.get(key) for key in _QUEUE_PIN_KEYS}
+    if any(not value for value in _pinned.values()):
+        raise RuntimeError("Incomplete Tensor64 source-release environment pins")
+    _candidate_root = Path(_candidate)
+    if (not _candidate_root.is_absolute() or not _candidate_root.is_dir()
+            or _candidate_root.is_symlink()
+            or getattr(_candidate_root, "is_junction", lambda: False)()
+            or (os.name == "nt" and (
+                _candidate_root.drive.upper() == "N:"
+                or str(_candidate_root).startswith("\\\\")))):
+        raise RuntimeError("Pinned source must be an ordinary local directory")
+    if (not _src_re.fullmatch(r"[0-9a-f]{40}", _pinned["T64_QUEUE_SOURCE_COMMIT"])
+            or any(not _src_re.fullmatch(r"[0-9a-f]{64}", _pinned[key])
+                   for key in ("T64_QUEUE_SOURCE_RECEIPT_SHA256",
+                               "T64_QUEUE_SOURCE_FILES_SHA256"))):
+        raise RuntimeError("Invalid Tensor64 pinned source identity")
+    _self_path = _candidate_root / "experiments/t64_quality" / Path(__file__).name
+    if (os.path.normcase(str(_self_path)) !=
+            os.path.normcase(str(Path(__file__).absolute()))):
+        raise RuntimeError("Pinned source entrypoint path mismatch")
+    def _bootstrap_hash(file_path):
+        if (file_path.is_symlink() or not file_path.is_file()
+                or getattr(file_path, "is_junction", lambda: False)()):
+            raise RuntimeError("Pinned source contains a missing or linked bootstrap file")
+        return _src_hashlib.sha256(file_path.read_bytes()).hexdigest()
+    _receipt_file = _candidate_root / "SOURCE_RECEIPT.json"
+    _manifest_file = _candidate_root / "QUEUE_SOURCE_FILES_SHA256.json"
+    if (_bootstrap_hash(_receipt_file) != _pinned["T64_QUEUE_SOURCE_RECEIPT_SHA256"]
+            or _bootstrap_hash(_manifest_file) != _pinned["T64_QUEUE_SOURCE_FILES_SHA256"]):
+        raise RuntimeError("Pinned source receipt/manifest mismatch before import")
+    _receipt_obj = json.loads(_receipt_file.read_text(encoding="utf-8"))
+    _manifest_obj = json.loads(_manifest_file.read_text(encoding="utf-8"))
+    _files = _manifest_obj.get("files", {})
+    if (not isinstance(_files, dict)
+            or _receipt_obj.get("commit") != _pinned["T64_QUEUE_SOURCE_COMMIT"]
+            or _manifest_obj.get("commit") != _pinned["T64_QUEUE_SOURCE_COMMIT"]
+            or _manifest_obj.get("receipt_sha256") !=
+               _pinned["T64_QUEUE_SOURCE_RECEIPT_SHA256"]):
+        raise RuntimeError("Pinned source identity mismatch before import")
+    _critical = [
+        "experiments/t64_quality/queue_source_release_v1.py",
+        "experiments/t64_quality/queue_english_facts_wrx80_v1.py",
+        "experiments/t64_quality/queue_english_facts_long_wrx80_v2.py",
+    ]
+    # A newly injected package initializer is executable import code too.
+    for _rel in ("experiments/__init__.py",
+                 "experiments/t64_quality/__init__.py"):
+        if (_candidate_root / _rel).exists():
+            _critical.append(_rel)
+    for _rel in _critical:
+        _wanted = _files.get(_rel)
+        if (not isinstance(_wanted, str)
+                or not _src_re.fullmatch(r"[0-9a-f]{64}", _wanted)
+                or _bootstrap_hash(_candidate_root / _rel) != _wanted):
+            raise RuntimeError("Pinned source bootstrap file mismatch: " + _rel)
     sys.path.insert(0, _candidate)
     from experiments.t64_quality.queue_source_release_v1 import (
         bind_queue_source, verify_bound_source,
@@ -421,6 +481,40 @@ def tick(*, dry_run: bool = False):
         return 0 if next_job["state"] == "succeeded" else 4
 
 
+def plan_readonly() -> dict:
+    """Explain next eligible queue action without acquiring worker.lock or writing state.
+
+    This plan does not assess GPU admission or authorize an execution.
+    """
+    path = Q / "state.json"
+    state = inspect_state(path)
+    by_id = {j["id"]: j for j in state["jobs"]}
+    halted = any(row["state"] in ("running", "failed") for row in state["jobs"])
+    candidate = None
+    if not halted:
+        for row in state["jobs"]:
+            if row["state"] != "queued":
+                continue
+            if all(by_id[dep]["state"] == "succeeded" for dep in row["dependencies"]):
+                candidate = row
+                break
+    return {
+        "mode": "plan-readonly",
+        "queue": "english_facts_v1",
+        "queue_state_sha256": sha(path),
+        "halted": halted,
+        "next_job": (
+            {"id": candidate["id"], "kind": candidate["kind"], "attempts": candidate["attempts"]}
+            if candidate else None
+        ),
+        "queue_state_touched": False,
+        "worker_lock_acquired": False,
+        "gpu_admission_run": False,
+        "training_launched": False,
+        "warning": "Eligibility projection only; no GPU/lease or checkpoint verification",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     options = parser.add_mutually_exclusive_group(required=True)
@@ -428,6 +522,8 @@ def main():
     options.add_argument("--status", action="store_true")
     options.add_argument("--source-preflight", action="store_true",
                          help="verify a pinned source release without reading or modifying queue state")
+    options.add_argument("--plan-readonly", action="store_true",
+                         help="project the next job without queue mutation or GPU admission")
     options.add_argument("--tick", action="store_true")
     options.add_argument("--dry-run", action="store_true")
     options.add_argument("--adopt-verified-prior-canaries", action="store_true")
@@ -441,6 +537,13 @@ def main():
                           **_source_proof, "sample_command": commands("dense_conservative"),
                           "queue_state_touched": False, "gpu_admission_run": False}, sort_keys=True))
         return
+    if args.plan_readonly:
+        if _source_proof is None:
+            raise RuntimeError("--plan-readonly requires explicit pinned source environment")
+        print(json.dumps({**_source_proof, **plan_readonly()}, sort_keys=True))
+        return
+    if args.dry_run and _QUEUE_RELEASE_BINDING is not None:
+        raise RuntimeError("Pinned-source --dry-run may modify queue state; use --plan-readonly")
     if sys.platform != "win32" or os.name != "nt":
         raise RuntimeError("Native WRX80 Windows required")
     if args.initialize:
