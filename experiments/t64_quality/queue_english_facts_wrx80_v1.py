@@ -22,9 +22,26 @@ import sys
 import time
 
 ROOT = Path(r"T:\z-scratch\t64q1")
-REPO = ROOT / "repo"
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
+_QUEUE_RELEASE_BINDING = None
+_QUEUE_PIN_KEYS = (
+    "T64_QUEUE_SOURCE_ROOT", "T64_QUEUE_SOURCE_COMMIT",
+    "T64_QUEUE_SOURCE_RECEIPT_SHA256", "T64_QUEUE_SOURCE_FILES_SHA256",
+)
+if any(name in os.environ for name in _QUEUE_PIN_KEYS):
+    _candidate = os.environ.get("T64_QUEUE_SOURCE_ROOT")
+    if not _candidate:
+        raise RuntimeError("Source-root pin is required when any queue pin is present")
+    # Resolve pinned source only through an explicit opt-in. The standard T: path
+    # remains unchanged when all four environment values are absent.
+    sys.path.insert(0, _candidate)
+    from experiments.t64_quality.queue_source_release_v1 import (
+        bind_queue_source, verify_bound_source,
+    )
+    REPO, _QUEUE_RELEASE_BINDING = bind_queue_source(__file__, ROOT / "repo")
+else:
+    REPO = ROOT / "repo"
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
 Q = ROOT / "queue" / "english_facts_20261014"
 PYTHON = Path(r"E:\Tensor64\corpus-cache\tools\english_facts_venv\Scripts\python.exe")
 TOKENIZER = Path(r"E:\Tensor64\corpus-cache\frozen8k_tokenizer_with_metadata_v1\tokenizer.json")
@@ -167,8 +184,11 @@ def available_resources():
     """Advice only: per-stage launchers independently repeat admission."""
     if os.name != "nt" or sys.platform != "win32":
         raise RuntimeError("Native Windows job consumer only")
-    if subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"],
-                               text=True, timeout=20).strip() != "main":
+    if _QUEUE_RELEASE_BINDING is not None:
+        # Validate all pinned source files before any CUDA admission/dispatch.
+        verify_bound_source(_QUEUE_RELEASE_BINDING, full=True)
+    elif subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"],
+                                text=True, timeout=20).strip() != "main":
         raise RuntimeError("Cannot consume training from non-main checkout")
     if not PYTHON.is_file() or not TOKENIZER.is_file():
         raise RuntimeError("Pinned isolated Python or tokenizer missing")
@@ -406,10 +426,21 @@ def main():
     options = parser.add_mutually_exclusive_group(required=True)
     options.add_argument("--initialize", action="store_true")
     options.add_argument("--status", action="store_true")
+    options.add_argument("--source-preflight", action="store_true",
+                         help="verify a pinned source release without reading or modifying queue state")
     options.add_argument("--tick", action="store_true")
     options.add_argument("--dry-run", action="store_true")
     options.add_argument("--adopt-verified-prior-canaries", action="store_true")
     args = parser.parse_args()
+    _source_proof = (verify_bound_source(_QUEUE_RELEASE_BINDING, full=True)
+                     if _QUEUE_RELEASE_BINDING is not None else None)
+    if args.source_preflight:
+        if _source_proof is None:
+            raise RuntimeError("--source-preflight requires explicit pinned source environment")
+        print(json.dumps({"mode": "source-preflight", "queue": "english_facts_v1",
+                          **_source_proof, "sample_command": commands("dense_conservative"),
+                          "queue_state_touched": False, "gpu_admission_run": False}, sort_keys=True))
+        return
     if sys.platform != "win32" or os.name != "nt":
         raise RuntimeError("Native WRX80 Windows required")
     if args.initialize:

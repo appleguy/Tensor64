@@ -25,14 +25,40 @@ import sys
 import threading
 
 ROOT = Path(r"T:\z-scratch\t64q1")
-REPO = ROOT / "repo"
-if str(REPO) not in sys.path:
-    sys.path.insert(0, str(REPO))
+_QUEUE_RELEASE_BINDING = None
+_QUEUE_PIN_KEYS = (
+    "T64_QUEUE_SOURCE_ROOT", "T64_QUEUE_SOURCE_COMMIT",
+    "T64_QUEUE_SOURCE_RECEIPT_SHA256", "T64_QUEUE_SOURCE_FILES_SHA256",
+)
+if any(name in os.environ for name in _QUEUE_PIN_KEYS):
+    _candidate = os.environ.get("T64_QUEUE_SOURCE_ROOT")
+    if not _candidate:
+        raise RuntimeError("Source-root pin is required when any queue pin is present")
+    # Resolve pinned source only through an explicit opt-in. The standard T: path
+    # remains unchanged when all four environment values are absent.
+    sys.path.insert(0, _candidate)
+    from experiments.t64_quality.queue_source_release_v1 import (
+        bind_queue_source, verify_bound_source,
+    )
+    REPO, _QUEUE_RELEASE_BINDING = bind_queue_source(__file__, ROOT / "repo")
+else:
+    REPO = ROOT / "repo"
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
 
 from experiments.t64_quality import queue_english_facts_wrx80_v1 as v1  # noqa: E402
 from experiments.t64_quality.queue_english_facts_wrx80_v1 import (  # noqa: E402
     sha, atomic_write, exclusive_lock as _v1_lock_unused, HEAVY_PROCESSES, GIB, PYTHON, TOKENIZER, EVALS, RUNS,
 )
+
+if _QUEUE_RELEASE_BINDING is not None:
+    _expected_v1 = REPO / "experiments/t64_quality/queue_english_facts_wrx80_v1.py"
+    if (os.path.normcase(str(Path(v1.__file__).absolute()))
+            != os.path.normcase(str(_expected_v1))):
+        raise RuntimeError("Mixed queue source: v1 imported from a different checkout")
+    if (v1._QUEUE_RELEASE_BINDING is None
+            or v1._QUEUE_RELEASE_BINDING["receipt_pin"] != _QUEUE_RELEASE_BINDING["receipt_pin"]):
+        raise RuntimeError("Mixed queue source-release pins")
 
 VCVARS64 = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat")
 
@@ -248,7 +274,9 @@ def own_process_tree(procs: list, root: int) -> set:
 def admission(gpu: str = None, lane: str = None):
     if os.name != "nt":
         raise RuntimeError("Native Windows only")
-    if subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"], text=True, timeout=20).strip() != "main":
+    if _QUEUE_RELEASE_BINDING is not None:
+        verify_bound_source(_QUEUE_RELEASE_BINDING, full=True)
+    elif subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"], text=True, timeout=20).strip() != "main":
         raise RuntimeError("Non-main checkout")
     for p in (PYTHON, TOKENIZER, V2_ROOT):
         if not p.exists():
@@ -1311,7 +1339,7 @@ def tick_chain(runner_fn=None, admission_fn=None) -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     g = ap.add_mutually_exclusive_group(required=True)
-    for f in ("initialize", "status", "tick", "dry-run"):
+    for f in ("initialize", "status", "tick", "dry-run", "source-preflight"):
         g.add_argument("--" + f, action="store_true")
     g.add_argument("--set-lanes", metavar="JSON",
                    help="JSON list of lane IDs (or file) written to lanes.json; safe while a job runs")
@@ -1329,6 +1357,17 @@ def main():
     g.add_argument("--clear-pause", action="store_true")
     ap.add_argument("--pause-reason", default="")
     a = ap.parse_args()
+    _source_proof = (verify_bound_source(_QUEUE_RELEASE_BINDING, full=True)
+                     if _QUEUE_RELEASE_BINDING is not None else None)
+    if a.source_preflight:
+        if _source_proof is None:
+            raise RuntimeError("--source-preflight requires explicit pinned source environment")
+        print(json.dumps({"mode": "source-preflight", "queue": "english_facts_long_v2",
+                          **_source_proof,
+                          "v1_module": str(Path(v1.__file__).absolute()),
+                          "training_entrypoint": str(REPO / "experiments/t64_quality/train_t64cs.py"),
+                          "queue_state_touched": False, "gpu_admission_run": False}, sort_keys=True))
+        return
     if a.set_lanes:
         print(json.dumps(set_lanes(a.set_lanes))); return
     if a.set_pause:
