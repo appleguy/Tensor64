@@ -330,6 +330,7 @@ def main() -> None:
 
     device = torch.device(args.device)
     if device.type == "cuda":
+        torch.cuda.init()
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
         torch.cuda.reset_peak_memory_stats(device)
