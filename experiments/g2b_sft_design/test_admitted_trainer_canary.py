@@ -11,6 +11,7 @@ import torch
 
 from experiments.g2b_sft_design.admitted_trainer_canary import build
 from experiments.g2b_sft_design.p2_general_store import build as build_p2
+from experiments.g2b_sft_design.p2_general_store import P2GeneralStore
 
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p1_v1')
 RECEIPT_SHA = '6889757488bd2401f390389a3efab136ff4e4a1859d4c3726b38476024a937e0'
@@ -48,8 +49,16 @@ def test_admitted_documents_actual_trainer(tmp_path, with_p2):
             '--arch-file', str(arch_path), '--log-every', '1', '--val-every', '4', '--val-seqs', '2',
             '--ckpt-every', '1', '--qat-start-frac', '1', '--finite-guard', 'abort']
     if with_p2:
-        p2_store = tmp_path / 'p2.sqlite'
-        p2 = build_p2(P2_ROOT, P2_RECEIPT_SHA, TOKENIZER, TOKENIZER_SHA, p2_store, limit=4)
+        supplied_store = os.environ.get('T55_P2_STORE')
+        supplied_sha = os.environ.get('T55_P2_STORE_SHA')
+        if bool(supplied_store) != bool(supplied_sha):
+            raise ValueError('T55_P2_STORE and T55_P2_STORE_SHA must be supplied together')
+        if supplied_store:
+            p2_store = Path(supplied_store)
+            p2 = {**P2GeneralStore(p2_store, supplied_sha).metadata, 'store_sha256': supplied_sha}
+        else:
+            p2_store = tmp_path / 'p2.sqlite'
+            p2 = build_p2(P2_ROOT, P2_RECEIPT_SHA, TOKENIZER, TOKENIZER_SHA, p2_store, limit=4)
         base += ['--g2b-cpu-fixture-p2-store', str(p2_store),
                  '--g2b-cpu-fixture-p2-store-sha', p2['store_sha256'],
                  '--g2b-cpu-fixture-p2-receipt', str(P2_ROOT / 'receipt.json'),
@@ -115,4 +124,6 @@ def test_admitted_documents_actual_trainer(tmp_path, with_p2):
                       'gradient_norms': [r['grad_norm'] for r in records],
                       'stable_counts': counts,
                       'dev_nll_general': records[-1]['val_nll_general'],
-                      'identical_resumed_updates': 3}))
+                      'identical_resumed_updates': 3,
+                      'p2_store_documents': p2['documents'] if with_p2 else None,
+                      'p2_store_bounded': p2['bounded'] if with_p2 else None}))
