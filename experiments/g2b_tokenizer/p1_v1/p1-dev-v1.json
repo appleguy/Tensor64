@@ -1,0 +1,44 @@
+{
+  "evidence": "HOST; encode only; extrapolation excludes I/O and packing",
+  "role": "DEV",
+  "input_warning": null,
+  "documents": 240,
+  "input_sha256": "300ee16c3801ebfa2448a3c72c6ecae14a9a5040d78a7b8884d147751ba073b5",
+  "tokenizer_sha256": {
+    "candidate": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+    "ascii": "66dd4a5464a7aaa646b25c0e0b6c4dbd7e78b12e7ee443df360ec390e43eccfa",
+    "q16": "69582074375f349f9233cac95cd5f8e554cb6f8c2f5d32c45a26c0efaf17ed8a"
+  },
+  "results": {
+    "candidate": {
+      "tokens": 191598,
+      "bytes": 813427,
+      "seconds": 0.2060502472158987,
+      "roundtrip_failures": 0,
+      "unknown_ids": 0,
+      "tokens_per_byte": 0.23554418528030174,
+      "tokens_per_second": 929860.5684236054,
+      "projected_3b_hours": 0.8961917104906224
+    },
+    "ascii": {
+      "tokens": 186084,
+      "bytes": 813427,
+      "seconds": 0.16350463300477713,
+      "roundtrip_failures": 195,
+      "unknown_ids": 0,
+      "tokens_per_byte": 0.2287654577485134,
+      "tokens_per_second": 1138096.190794564,
+      "projected_3b_hours": 0.7322169602830673
+    },
+    "q16": {
+      "tokens": 194393,
+      "bytes": 813427,
+      "seconds": 0.2211581256997306,
+      "roundtrip_failures": 0,
+      "unknown_ids": 0,
+      "tokens_per_byte": 0.23898026497768085,
+      "tokens_per_second": 878977.425699158,
+      "projected_3b_hours": 0.9480713713102263
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "status": "UNCLEAN; candidate template pending prereg freeze",
+  "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+  "vocab_size": 16384,
+  "unk_token": null,
+  "byte_bases": 256,
+  "byte_alphabet_mapping": "PASS",
+  "valid_utf8_fixtures": 269,
+  "literal_control_injection": "PASS",
+  "candidate_template_controls": "PASS",
+  "raw_invalid_utf8": "byte alphabet maps all byte values; string decoder only promises valid UTF-8"
+}

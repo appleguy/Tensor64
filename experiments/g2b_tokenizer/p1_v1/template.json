@@ -1,0 +1,13 @@
+{
+  "status": "UNCLEAN; candidate R8 template, prereg binding pending",
+  "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+  "controls": {"bos": 0, "eos": 1, "eot": 2, "pad": 3, "system": 4, "user": 5, "assistant": 6, "think_start": 7, "think_end": 8},
+  "document": ["bos", "text", "eos"],
+  "chat": ["bos", "optional system + text + eot", "user + text + eot", "assistant + answer + eos"],
+  "additional_nonfinal_turn": ["role", "text", "eot"],
+  "inference_prefix": ["bos", "optional system + text + eot", "user + text + eot", "assistant"],
+  "stop_id": 1,
+  "implicit_thinking_prefix": false,
+  "ordinary_text": "Encode with encode_special_tokens=true and insert controls by ID; literal control spellings remain ordinary text.",
+  "markdown": "ordinary byte-level text"
+}

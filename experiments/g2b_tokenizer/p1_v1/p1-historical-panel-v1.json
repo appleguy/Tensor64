@@ -1,0 +1,22 @@
+{
+  "evidence": "HOST; encode only; extrapolation excludes I/O and packing",
+  "role": "PANEL",
+  "input_warning": null,
+  "documents": 20,
+  "input_sha256": "807795bdbbc6542f246095fd231d55bb1cbde98a045b1029e4bbee6879ae9412",
+  "tokenizer_sha256": {
+    "candidate": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c"
+  },
+  "results": {
+    "candidate": {
+      "tokens": 263,
+      "bytes": 1195,
+      "seconds": 0.000870540039613843,
+      "roundtrip_failures": 0,
+      "unknown_ids": 0,
+      "tokens_per_byte": 0.2200836820083682,
+      "tokens_per_second": 302111.3194479399,
+      "projected_3b_hours": 2.758365144530554
+    }
+  }
+}

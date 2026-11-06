@@ -1,0 +1,22 @@
+{
+  "evidence": "HOST; encode only; extrapolation excludes I/O and packing",
+  "role": "EVAL",
+  "input_warning": null,
+  "documents": 240,
+  "input_sha256": "073a038556915b3e26d83cb006705fadbbb83ceace4211a0e26d3f4be7a6dacb",
+  "tokenizer_sha256": {
+    "candidate": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c"
+  },
+  "results": {
+    "candidate": {
+      "tokens": 211633,
+      "bytes": 870150,
+      "seconds": 0.22672665314166807,
+      "roundtrip_failures": 0,
+      "unknown_ids": 0,
+      "tokens_per_byte": 0.2432143883238522,
+      "tokens_per_second": 933427.9718219236,
+      "projected_3b_hours": 0.8927666177678185
+    }
+  }
+}

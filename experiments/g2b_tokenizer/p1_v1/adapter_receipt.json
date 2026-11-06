@@ -1,0 +1,21 @@
+{
+  "status": "UNCLEAN",
+  "admission_receipt_sha256": "6889757488bd2401f390389a3efab136ff4e4a1859d4c3726b38476024a937e0",
+  "roles": {
+    "TRAIN": {
+      "documents": 43778,
+      "bytes": 185015604,
+      "view_sha256": "d23ae76147b93e16b51d1b65b57254d3f39ff8615984957ce3eec3b4e6f87ec8"
+    },
+    "DEV": {
+      "documents": 240,
+      "bytes": 813427,
+      "view_sha256": "300ee16c3801ebfa2448a3c72c6ecae14a9a5040d78a7b8884d147751ba073b5"
+    },
+    "EVAL": {
+      "documents": 240,
+      "bytes": 870150,
+      "view_sha256": "073a038556915b3e26d83cb006705fadbbb83ceace4211a0e26d3f4be7a6dacb"
+    }
+  }
+}

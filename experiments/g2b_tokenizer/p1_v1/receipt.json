@@ -1,0 +1,13 @@
+{
+  "status": "UNCLEAN PROVISIONAL; not tokenizer of record",
+  "input": {
+    "file_sha256": "d23ae76147b93e16b51d1b65b57254d3f39ff8615984957ce3eec3b4e6f87ec8"
+  },
+  "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+  "vocab_size": 16384,
+  "tokenizers_version": "0.23.3",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "training_seconds": 28.178978042007657,
+  "input_role": "TRAIN",
+  "script_sha256": "f9868277fecb762841ee664e24fbe6de226e6f207b26fc15b177fc537d4f0152"
+}

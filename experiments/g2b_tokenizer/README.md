@@ -1,6 +1,46 @@
-# G2-B tokenizer pipeline — provisional, UNCLEAN
+# G2-B tokenizer pipeline — UNCLEAN
 
-This is preparation for T-50, not the tokenizer of record. SCO-873's admitted
+## Admitted TRAIN fit and validation
+
+The `p1_v1/` artifact is the new TRAIN-only candidate for G2-B, SHA-256
+`21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`.
+Two independent fits from the same admitted view produced identical bytes.
+The candidate matches the control ABI and template in the current R8 freeze
+candidate. The Lead's prereg binding and G3 re-pack remain pending: do not
+present this as a frozen prereg or evidence of G3 fit. Its `receipt.json` and
+`id_map.json` retain the generator's provisional labels for that reason.
+
+`adapt_p1.py` checked the sealed SCO-873 receipt `68897574`, the three manifest
+and packed-file hashes, each role, rights and English flags, offsets, lengths,
+strict UTF-8 and individual text SHA. The fit used only 43,778 TRAIN documents
+(185,015,604 original bytes); the 240-document DEV and 240-document EVAL views
+were separate. This admission is **UNCLEAN**, with heuristic language and
+contamination residuals and a DCLM-only source mix; see the admission report at
+`/Volumes/NVM/Tensor64-Private/working/corpus_admission_p1_v1/ADMISSION.md`.
+No lockbox, GPU or SC64 was used. The private materialized views and run outputs
+are in `/Volumes/NVM/Tensor64-Private/working/g2b_tokenizer_t50/`.
+
+The candidate round-tripped all DEV and EVAL documents, all 285 question and
+reference fields in the five SHA-pinned G2-B panels, and all 20 historical panel
+prompts, with zero unknown IDs. The candidate-specific contract check verifies
+the 256 distinct byte base mappings, valid UTF-8 fixtures, explicit template
+control IDs and literal control-injection handling. The string decoder promises
+lossless valid UTF-8; arbitrary invalid raw byte sequences are not asserted to
+round-trip through its UTF-8 string API.
+
+DEV fertility in tokens per original byte: candidate **0.235544**, `69582074`
+**0.238980** (both exact); `66dd4a54` **0.228765**, but 195/240 documents
+failed round-trip, making its figure unsuitable as a lossless comparison.
+On this host and DEV mix the candidate encoded about **0.93M tokens/s**,
+projecting **0.90 h for 3B tokens**, excluding I/O, packing and startup. This
+small host benchmark is not an end-to-end retokenization measurement.
+`template.json` records the candidate document/chat rendering and stops;
+`id_map.json` enumerates byte and control IDs. The panel adapter checks the
+five-panel manifest and extracts prompts and both references without fitting.
+
+## Previous provisional pipeline and experiment
+
+The following describes the prior preliminary work. SCO-873's admitted
 membership and T-51's template/ID decision were pending when this was written.
 Do not use the output for model training, replay or G3 packing until those are
 bound and the full acceptance tests pass. Residuals include 178 legacy train /
@@ -78,7 +118,5 @@ It is not a measured production retokenization time. All 20 prompts in the
 historical panel round-tripped exactly, with no unknown ID; that is not the
 complete future admitted DEV/EVAL/panel acceptance test.
 
-Remaining work: adapt and verify the actual SCO-873 manifests and original
-bytes; fit only their admitted TRAIN; bind T-51's final template/control IDs;
-repeat the complete DEV, EVAL and panel tests and the DEV comparisons; commit
-the final files and their SHA; hand that exact SHA to the G3 dry-run owner.
+The previously pending admission, fitting and tests are reported above. The
+prereg binding and the G3 dry-run using the new SHA remain to be completed.
