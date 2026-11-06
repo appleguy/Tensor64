@@ -248,6 +248,7 @@ func cmdInterrupt(args []string) error {
 	slot := fs.Int("slot", -1, "llama slot that served the session")
 	statePath := fs.String("state", "", "state file path (record written when set)")
 	note := fs.String("note", "", "free-form note")
+	modelFlag := fs.String("model", "", "explicit model string (overrides lookup)")
 	fs.Parse(args)
 	if *session == "" || *passwordFile == "" {
 		return fmt.Errorf("--session and --password-file required")
@@ -270,6 +271,14 @@ func cmdInterrupt(args []string) error {
 	model := ""
 	if raw, e := oc.Session(ctx, *session); e == nil {
 		model = ModelString(raw)
+	}
+	if model == "" {
+		if raw, e := oc.Messages(ctx, *session); e == nil {
+			model = ModelFromMessages(raw)
+		}
+	}
+	if *modelFlag != "" {
+		model = *modelFlag
 	}
 	printJSON(map[string]any{"session": *session, "interrupt_status": status, "interrupt_body": body, "model": model})
 	if *statePath != "" {

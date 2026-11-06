@@ -282,4 +282,22 @@ func TestModelString(t *testing.T) {
 	if got := ModelString([]byte(`not json`)); got != "" {
 		t.Fatalf("expected empty for bad json, got %q", got)
 	}
+	if got := ModelString([]byte(`{"model":{"providerID":"native-fleet","id":"wrx80/qwen3.8-27b-3090"}}`)); got != "native-fleet/wrx80/qwen3.8-27b-3090" {
+		t.Fatalf("id-field model: got %q", got)
+	}
+}
+
+// TestModelFromMessages finds the serving model on the newest message that
+// carries one.
+func TestModelFromMessages(t *testing.T) {
+	raw := []byte(`{"data":[{"id":"m1","type":"user"},{"id":"m2","type":"assistant","model":{"providerID":"native-fleet","id":"wrx80/qwen3.8-27b-3090"}}]}`)
+	if got := ModelFromMessages(raw); got != "native-fleet/wrx80/qwen3.8-27b-3090" {
+		t.Fatalf("got %q", got)
+	}
+	if got := ModelFromMessages([]byte(`{"data":[]}`)); got != "" {
+		t.Fatalf("expected empty, got %q", got)
+	}
+	if got := ModelFromMessages([]byte(`nope`)); got != "" {
+		t.Fatalf("expected empty for bad json, got %q", got)
+	}
 }

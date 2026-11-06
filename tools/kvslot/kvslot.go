@@ -401,16 +401,76 @@ func ModelString(raw json.RawMessage) string {
 	var s struct {
 		Model struct {
 			ProviderID string `json:"providerID"`
+			ID         string `json:"id"`
 			ModelID    string `json:"modelID"`
 		} `json:"model"`
 	}
-	if err := json.Unmarshal(raw, &s); err != nil || s.Model.ModelID == "" {
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return ""
+	}
+	id := s.Model.ID
+	if id == "" {
+		id = s.Model.ModelID
+	}
+	if id == "" {
 		return ""
 	}
 	if s.Model.ProviderID != "" {
-		return s.Model.ProviderID + "/" + s.Model.ModelID
+		return s.Model.ProviderID + "/" + id
 	}
-	return s.Model.ModelID
+	return id
+}
+
+// Messages returns the raw message list for a session.
+func (o *OpenCode) Messages(ctx context.Context, id string) (json.RawMessage, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", o.Base+"/api/session/"+url.PathEscape(id)+"/message", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(o.User, o.Pass)
+	resp, err := o.HC.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("messages status %d: %s", resp.StatusCode, string(b))
+	}
+	return b, nil
+}
+
+// ModelFromMessages walks the message list newest-first and returns the
+// first model it sees; OpenCode records the serving model on messages while
+// session objects often lack one.
+func ModelFromMessages(raw json.RawMessage) string {
+	var wrap struct {
+		Data []struct {
+			Model struct {
+				ProviderID string `json:"providerID"`
+				ID         string `json:"id"`
+				ModelID    string `json:"modelID"`
+			} `json:"model"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &wrap); err != nil {
+		return ""
+	}
+	for i := len(wrap.Data) - 1; i >= 0; i-- {
+		m := wrap.Data[i].Model
+		id := m.ID
+		if id == "" {
+			id = m.ModelID
+		}
+		if id == "" {
+			continue
+		}
+		if m.ProviderID != "" {
+			return m.ProviderID + "/" + id
+		}
+		return id
+	}
+	return ""
 }
 
 // ---------- state (session -> slot record) ----------
