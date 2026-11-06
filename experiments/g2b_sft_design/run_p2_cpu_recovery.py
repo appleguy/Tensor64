@@ -26,6 +26,15 @@ def record(result):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    receipt_path = OUT / 'result.json'
+    if receipt_path.exists():
+        prior = json.loads(receipt_path.read_text())
+        if prior.get('status') in {'passed', 'failed'}:
+            # A submitted launchd job restarts after exit. Preserve the terminal
+            # receipt and remove the already-finished job on that next invocation.
+            subprocess.run(['/bin/launchctl', 'remove', 'com.tensor64.t55.p2-cpu-recovery'],
+                           check=False)
+            return 0
     result = {'status': 'running', 'phase': 'building', 'store': str(STORE),
               'stage': str(STAGE), 'canary_status': 'not_started', 'data_status': 'UNCLEAN'}
     record(result)
