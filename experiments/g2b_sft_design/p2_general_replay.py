@@ -3,6 +3,10 @@
 There is no phase admission or chat binding here. Callers must preserve the
 store unchanged, and must not treat this experiment as a production launch.
 """
+from contextlib import closing
+import hashlib
+import json
+
 import numpy as np
 
 from experiments.g2b_sft_design.compact_general_windows import CompactGeneralWindows
@@ -24,6 +28,68 @@ class P2GeneralReplay:
                                           int(starts[-1] + lengths[-1]), seq_len,
                                           binding=store.sha256, seed=seed)
         self.pool.set_view(np.arange(len(self.pool.exposures), dtype=np.uint32), binding=phase_sha)
+
+    def bind_source_view(self, manifest_bytes, expected_sha):
+        """Bind a source-filtered TRAIN view; the manifest is not admission.
+
+        The caller must independently qualify the sources and keep the pinned
+        store immutable. Switching views preserves exposures and RNG state.
+        """
+        if (not isinstance(manifest_bytes, bytes) or not isinstance(expected_sha, str)
+                or hashlib.sha256(manifest_bytes).hexdigest() != expected_sha):
+            raise ValueError("phase manifest hash mismatch")
+
+        def unique_object(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("duplicate phase manifest key")
+                result[key] = value
+            return result
+
+        try:
+            manifest = json.loads(manifest_bytes, object_pairs_hook=unique_object)
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("invalid phase manifest") from exc
+        if (not isinstance(manifest, dict) or set(manifest) != {
+                "schema", "role", "phase", "store_sha256", "receipt_sha256", "sources"}
+                or manifest["schema"] != "t64-p2-source-view-v1"
+                or manifest["role"] != "TRAIN" or manifest["phase"] not in ("stable", "decay")
+                or manifest["store_sha256"] != self.store.sha256
+                or manifest["receipt_sha256"] != self.store.metadata.get("receipt_sha256")):
+            raise ValueError("phase manifest binding mismatch")
+        sources = manifest["sources"]
+        if not isinstance(sources, list) or not sources:
+            raise ValueError("phase manifest requires sources")
+        selected = set()
+        for source in sources:
+            if (not isinstance(source, dict) or set(source) != {"source", "source_family"}
+                    or any(not isinstance(source[k], str) or not source[k] for k in source)):
+                raise ValueError("invalid phase source")
+            identity = (source["source"], source["source_family"])
+            if identity in selected:
+                raise ValueError("duplicate phase source")
+            selected.add(identity)
+        doc_mask = np.zeros(len(self.pool.cumulative), dtype=bool)
+        found = set()
+        index = -1
+        with closing(self.store._connect()) as db:
+            for index, (ordinal, source, family) in enumerate(db.execute(
+                    "SELECT ordinal,source,source_family FROM documents ORDER BY ordinal")):
+                if index >= len(doc_mask) or ordinal != index:
+                    raise ValueError("P2 source index is not contiguous")
+                identity = (source, family)
+                if identity in selected:
+                    doc_mask[index] = True
+                    found.add(identity)
+        if index + 1 != len(doc_mask) or found != selected:
+            raise ValueError("phase source missing from P2 store")
+        counts = np.diff(self.pool.cumulative, prepend=0)
+        mask = np.repeat(doc_mask, counts)
+        windows = np.flatnonzero(mask).astype(np.uint32)
+        if not len(windows):
+            raise ValueError("phase source view has no eligible windows")
+        self.pool.set_view(windows, binding=expected_sha)
 
     def draw(self):
         ordinal, doc, start, stop = self.pool.draw()

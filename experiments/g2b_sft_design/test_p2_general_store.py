@@ -75,6 +75,47 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
     record = store.document(1)
     assert record["doc_id"] == "doc-1" and record["source_family"] == "family-1"
     assert record["tokens"].tolist() == [0, *text_ids(tok, contents[1]), 1]
+    def phase_view(phase, families):
+        payload = json.dumps({"schema": "t64-p2-source-view-v1", "role": "TRAIN",
+                              "phase": phase, "store_sha256": store.sha256,
+                              "receipt_sha256": receipt_sha,
+                              "sources": [{"source": "dclm", "source_family": family}
+                                          for family in families]}).encode()
+        return payload, digest(payload)
+
+    stable, decay = phase_view("stable", ["family-0"]), phase_view("decay", ["family-0", "family-1"])
+    phase_replay = P2GeneralReplay(store, 4, "a" * 64, seed=7)
+    phase_replay.bind_source_view(*stable)
+    for _ in range(2):
+        assert phase_replay.draw()["source_family"] == "family-0"
+    exposures = phase_replay.pool.exposures.copy()
+    phase_replay.bind_source_view(*decay)
+    assert (phase_replay.pool.exposures == exposures).all()
+    saved_phase = phase_replay.state()
+    resumed_phase = P2GeneralReplay(store, 4, "a" * 64, seed=99)
+    resumed_phase.bind_source_view(*decay)
+    resumed_phase.set_state(saved_phase)
+    for _ in range(4):
+        assert phase_replay.draw()["ordinal"] == resumed_phase.draw()["ordinal"]
+    wrong_phase = P2GeneralReplay(store, 4, "a" * 64)
+    wrong_phase.bind_source_view(*stable)
+    with pytest.raises(ValueError, match="binding changed"):
+        wrong_phase.set_state(saved_phase)
+    with pytest.raises(ValueError, match="hash mismatch"):
+        phase_replay.bind_source_view(stable[0], "f" * 64)
+    with pytest.raises(ValueError, match="source missing"):
+        phase_replay.bind_source_view(*phase_view("stable", ["not-present"]))
+    altered = json.loads(stable[0])
+    altered["role"] = "EVAL"
+    payload = json.dumps(altered).encode()
+    with pytest.raises(ValueError, match="binding mismatch"):
+        phase_replay.bind_source_view(payload, digest(payload))
+    altered["role"] = "TRAIN"
+    altered["receipt_sha256"] = "0" * 64
+    payload = json.dumps(altered).encode()
+    with pytest.raises(ValueError, match="binding mismatch"):
+        phase_replay.bind_source_view(payload, digest(payload))
+    assert phase_replay.pool.view_binding == decay[1]
     replay = P2GeneralReplay(store, 4, "a" * 64, seed=7, left_len=2)
     replay.draw()
     saved = replay.state()
