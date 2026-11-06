@@ -112,25 +112,31 @@ func (s *Server) SlotSnapshot(slot int) (*SlotInfo, error) {
 	return nil, fmt.Errorf("slot %d not present", slot)
 }
 
-// SlotAction issues POST /slots/{id}?action=...&filename=... and returns the
-// HTTP status and raw body (501 + explanatory body means the server was not
-// started with --slot-save-path).
+// SlotAction issues POST /slots/{id}?action=... and returns the HTTP status
+// and raw body (501 + explanatory body means the server was not started with
+// --slot-save-path). The endpoint parses the request body as JSON and takes
+// the filename from the body, not the query: an empty body answers 400 with
+// json.exception.parse_error (empty input) and a body without "filename"
+// answers 400 with json.exception.out_of_range (key not found).
 func (s *Server) SlotAction(slot int, action, filename string) (int, string, error) {
 	u := fmt.Sprintf("%s/slots/%d?action=%s", s.Base, slot, url.QueryEscape(action))
+	body := map[string]any{}
 	if filename != "" {
-		u += "&filename=" + url.QueryEscape(filename)
+		body["filename"] = filename
 	}
-	req, err := http.NewRequest("POST", u, nil)
+	b, _ := json.Marshal(body)
+	req, err := http.NewRequest("POST", u, bytes.NewReader(b))
 	if err != nil {
 		return 0, "", err
 	}
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.HC.Do(req)
 	if err != nil {
 		return 0, "", err
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, string(b), nil
+	rb, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(rb), nil
 }
 
 // CompletionRequest is the /completion body we send. id_slot pins the slot so

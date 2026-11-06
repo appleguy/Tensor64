@@ -35,11 +35,11 @@ kvslot resume    --server URL --slot N --label L --tokens N
                  prompt tokens. Exit 2 on fail.
 
 kvslot save      --server URL --slot N --filename NAME
-                 POST /slots/N?action=save&filename=NAME
+                 POST /slots/N?action=save with body {"filename":NAME}
                  (501 = server lacks --slot-save-path)
 
 kvslot restore   --server URL --slot N --filename NAME
-                 POST /slots/N?action=restore&filename=NAME
+                 POST /slots/N?action=restore with body {"filename":NAME}
 
 kvslot interrupt --opencode URL --password-file PATH --session ID
                  [--card C --slot N] [--state FILE] [--note TEXT]
@@ -76,6 +76,10 @@ not a natural EOS).
 Both must be demonstrated on both cards (19127 = 3090, 19128 = 4090).
 
 ## Notes
+
+- b12086 parses the slot-action request body as JSON and reads the
+  filename from the body (not the query): an empty body returns 400
+  parse error and a body without a filename key returns 400 out_of_range.
 
 - `id_slot` pins the slot so acceptance runs are deterministic regardless of
   qwenpool stickiness (which is card-level only).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -144,11 +145,14 @@ func TestRunOnceNonStream(t *testing.T) {
 
 // TestSlotActionURL verifies the save/restore URL shape and query escaping.
 func TestSlotActionURL(t *testing.T) {
-	var gotPath, gotQuery string
+	var gotPath, gotQuery, gotCT, gotBody string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		gotQuery = r.URL.RawQuery
+		gotCT = r.Header.Get("Content-Type")
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
 		w.WriteHeader(200)
 		fmt.Fprint(w, `{"ok":true}`)
 	})
@@ -165,9 +169,16 @@ func TestSlotActionURL(t *testing.T) {
 	if gotPath != "/slots/1" {
 		t.Fatalf("path = %q, want /slots/1", gotPath)
 	}
-	wantQuery := "action=save&filename=sess+one.bin"
+	wantQuery := "action=save"
 	if gotQuery != wantQuery {
 		t.Fatalf("query = %q, want %q", gotQuery, wantQuery)
+	}
+	wantBody := `{"filename":"sess one.bin"}`
+	if gotBody != wantBody {
+		t.Fatalf("body = %q, want %q (endpoint reads filename from the body)", gotBody, wantBody)
+	}
+	if gotCT != "application/json" {
+		t.Fatalf("content-type = %q, want application/json", gotCT)
 	}
 }
 
