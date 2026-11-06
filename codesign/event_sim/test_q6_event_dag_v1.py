@@ -1,6 +1,6 @@
 import unittest
 
-from q6_event_dag_v1 import MS, SCHEDULES, expand, plan
+from codesign.event_sim.q6_event_dag_v1 import MS, SCHEDULES, expand, plan
 
 
 class Q6EventDagTest(unittest.TestCase):
