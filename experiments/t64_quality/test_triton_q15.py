@@ -23,6 +23,8 @@ class Q15KernelTests(unittest.TestCase):
     device = torch.device("cpu")
     cases = []
     fixture_hash = None
+    fixture_state = None
+    write_fixture_state = None
 
     @classmethod
     def setUpClass(cls):
@@ -91,9 +93,15 @@ class Q15KernelTests(unittest.TestCase):
         from scripts.test_export_cdb3_x5v6_v1 import random_model
         fixture = json.loads((ROOT / "docs/research_notes/t64-training/proof/t49-qat-q15/fixture.json").read_text())
         model = random_model(1996)
+        if self.fixture_state is not None:
+            model.load_state_dict(torch.load(self.fixture_state, map_location="cpu", weights_only=True), strict=True)
+        elif self.device.type == "cuda":
+            self.fail("CUDA qualification requires the hash-verified frozen fixture state; cross-host RNG regeneration is not portable")
         source_hash = exporter.state_dict_sha256(model.state_dict())
         self.assertEqual(source_hash, fixture["fixture"]["source_state_dict_sha256"])
         type(self).fixture_hash = source_hash
+        if self.write_fixture_state is not None:
+            torch.save(model.state_dict(), self.write_fixture_state)
         for name, value in model.named_parameters():
             if value.ndim == 2 and value.shape[0] % 8 == 0:
                 self.compare("T49-" + name, value.detach())
@@ -105,8 +113,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--fixture-state", type=Path)
+    parser.add_argument("--write-fixture-state", type=Path)
     args = parser.parse_args()
     Q15KernelTests.device = torch.device(args.device)
+    Q15KernelTests.fixture_state = args.fixture_state
+    Q15KernelTests.write_fixture_state = args.write_fixture_state
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Q15KernelTests))
     receipt = dict(success=result.wasSuccessful(), tests_run=result.testsRun, failures=len(result.failures),
                    errors=len(result.errors), device=str(Q15KernelTests.device), torch_version=torch.__version__,

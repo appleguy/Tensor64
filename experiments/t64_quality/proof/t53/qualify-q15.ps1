@@ -25,6 +25,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Pinned baseline extraction failed' }
     & tar -xf $overlay -C $source
     if ($LASTEXITCODE -ne 0) { throw 'Candidate extraction failed' }
+    foreach ($relative in @('scripts/test_export_cdb3_x5v6_v1.py','scripts/export_cdb3_x5v6_v1.py','scripts/build_heldout_x5_pingpong_v3.py','scripts/x5v6_moe.py','docs/research_notes/t64-training/proof/t49-qat-q15/fixture.json')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $source $relative))) { throw ('Incomplete frozen-fixture bundle: ' + $relative) }
+    }
+    $fixture = Join-Path $root 'q15-frozen-fixture.pt'
+    Copy-Item -LiteralPath (Join-Path $scratch 'q15-frozen-fixture.pt') -Destination $fixture
+    if (-not $bundle.fixtureSha256 -or (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant() -ne $bundle.fixtureSha256) { throw 'Frozen fixture file hash mismatch' }
     $rows = @(Import-Csv -LiteralPath $leasePath -Delimiter "`t" | Where-Object gpu -eq '0')
     $gpu = & nvidia-smi -i $uuid --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv,noheader,nounits
     if ($LASTEXITCODE -ne 0) { throw 'Device snapshot failed' }
@@ -52,7 +58,7 @@ try {
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
-    foreach ($arg in @('-m','experiments.t64_quality.test_triton_q15','--device','cuda:0','--out',(Join-Path $output 'qualification.json'))) { $psi.ArgumentList.Add($arg) }
+    foreach ($arg in @('-m','experiments.t64_quality.test_triton_q15','--device','cuda:0','--fixture-state',$fixture,'--out',(Join-Path $output 'qualification.json'))) { $psi.ArgumentList.Add($arg) }
     $child = [Diagnostics.Process]::new()
     $child.StartInfo = $psi
     if (-not $child.Start()) { throw 'Qualification process did not start' }
@@ -62,7 +68,8 @@ try {
     if (-not $exited) { $child.Kill($true); $child.WaitForExit() }
     [IO.File]::WriteAllText((Join-Path $output 'stdout.txt'), $stdout.GetAwaiter().GetResult())
     [IO.File]::WriteAllText((Join-Path $output 'stderr.txt'), $stderr.GetAwaiter().GetResult())
-    if (-not $exited -or $child.ExitCode -ne 0) { throw 'GPU numerical qualification failed or timed out' }
+    if (-not $exited) { throw 'GPU numerical qualification timed out' }
+    if ($child.ExitCode -ne 0) { throw ('GPU numerical qualification failed with exit ' + $child.ExitCode + '; see qualification.json and stderr.txt in ' + $output) }
     $receipt = Get-Content -Raw -LiteralPath (Join-Path $output 'qualification.json') | ConvertFrom-Json
     if (-not $receipt.success -or $receipt.device -ne 'cuda:0' -or $receipt.tests_run -ne 3 -or @($receipt.cases).Count -ne 116) { throw 'Incomplete qualification receipt' }
     $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $scratch 'q15-gpu-qualification.json') -Encoding utf8
