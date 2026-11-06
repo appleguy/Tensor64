@@ -409,3 +409,41 @@ and integration elapsed time against the coordinated combined cap and lease
 expiry; release if they cannot fit. A/B remain 8.263990 s and 9.384435 s over
 50 updates each (+13.56%). No other GPU, console action, service/model change,
 kernel wiring or spend occurred. HOST / UNCLEAN residuals remain unchanged.
+
+### Grant 8: insufficient usable time at admission
+
+The first live clock check found less than 700 seconds remaining in Grant 8.
+The unchanged qualifier then stopped at its minimum-time guard before Python
+creation: exact admission retained 626.475 seconds until the explicit expiry.
+The row and file expiry agree; the failure is remaining time, not serialization.
+No CUDA test, warmup or arm C launched. Overlay and frozen-input hashes passed.
+The matching token was released after proving GPU0 clear; an independent final
+snapshot shows 0 MiB / 0%, no compute app on GPU0, and canonical holder free.
+The admission-only attempt elapsed 2.990 seconds. Raw local receipt:
+`E:\Tensor64\runs\t53-qat-benchmark\q15-qualification-20261106T152851Z`.
+
+The per-attempt local slot receipt is valid. The reused shared slot cursor
+contained concatenated previous/current JSON objects, so evidence collection
+used the unique local receipt instead. The qualifier now publishes the shared
+cursor by UTF-8 temporary-file replacement and validates its parsed token,
+receipt path and release state. Native PS7 syntax and a harmless repeated
+replacement/readback check on that shared filesystem pass. No quantizer,
+fixture, benchmark recipe, lease check or execution cap changed.
+
+Private `grant8-admission-receipts.tar` and `SHA256SUMS-grant8-admission`
+preserve the original shared cursor, exact grant/row/time/device admission,
+local slot receipt, independent release snapshot and cursor check. The fixed
+qualifier is published with this note. A/B and numerical-qualification state
+are unchanged: 50-update medians 8.263990 s / 9.384435 s (+13.56%); 23 prior
+CUDA cases pass, all 116 CPU cases pass on both hosts, full CUDA fixture parity
+and arm C remain pending, and the candidate remains unwired.
+
+T-54 (GPU0 benchmark slot) is reopened to coordinate a fresh grant usable at
+execution. Request a 60-minute wall-clock lease window, or an already-supported
+canonical activation-at-claim mechanism if preferable, to absorb handoff delay;
+keep maxCombinedSeconds=1200 and the 1195-second hard stop unchanged. This is a
+request to Training, not an extension or lease claimed by this assignee. The
+released Grant 8 cannot be reused. On a usable explicit grant: revalidate and
+run the fixed qualifier, then integrate/measure C only after full CUDA parity,
+within the remaining cap and expiry. No other GPU, console/service/model
+action, kernel wiring or spend occurred. HOST / UNCLEAN residuals remain.

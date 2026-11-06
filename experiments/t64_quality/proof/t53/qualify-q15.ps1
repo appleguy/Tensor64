@@ -91,8 +91,17 @@ try {
         $released = $true
     }
     $slot = @{startedUtc=$started.ToString('o');finishedUtc=[DateTimeOffset]::UtcNow.ToString('o');holder=$grant.holder;token=$grant.token;expiresUtc=$expiry.ToString('o');outputDir=$output;qualified=($null -eq $failure);leaseReleased=$released;failure=$failure;bundle=$bundle}
-    $slot | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $scratch 'q15-qualified-slot.json') -Encoding utf8
-    $slot | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $output 'slot.json') -Encoding utf8
+    $slotJson = $slot | ConvertTo-Json -Depth 6
+    # The unique local receipt is authoritative. Publish the shared cursor by
+    # replacement and read it back: a reused SMB path previously contained two
+    # concatenated JSON objects after a Set-Content update.
+    [IO.File]::WriteAllText((Join-Path $output 'slot.json'), $slotJson, [Text.UTF8Encoding]::new($false))
+    $cursorPath = Join-Path $scratch 'q15-qualified-slot.json'
+    $cursorTemp = Join-Path $scratch ('q15-slot-' + [Guid]::NewGuid().ToString('N') + '.json')
+    [IO.File]::WriteAllText($cursorTemp, $slotJson, [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $cursorTemp -Destination $cursorPath -Force
+    $savedSlot = Get-Content -Raw -LiteralPath $cursorPath | ConvertFrom-Json
+    if ($savedSlot.token -ne $grant.token -or $savedSlot.outputDir -ne $output -or $savedSlot.leaseReleased -ne $released) { throw 'Shared slot cursor verification failed; inspect unique local slot.json' }
 }
 if ($failure) { throw $failure }
 Write-Output ('Q15 CUDA qualification passed. Lease retained for immediate arm C; output ' + $output)
