@@ -153,6 +153,8 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
     assert not (tmp_path / "damaged-metadata-output.sqlite").exists()
     binary.write_bytes(b"x" * offset)
     with pytest.raises(ValueError, match="original bytes mismatch"):
+        audit_store(tmp_path, receipt_sha, TOKENIZER, tok_sha, output, result["store_sha256"])
+    with pytest.raises(ValueError, match="original bytes mismatch"):
         build(tmp_path, receipt_sha, TOKENIZER, tok_sha, tmp_path / "rejected.sqlite")
     assert not (tmp_path / "rejected.sqlite").exists()
     with pytest.raises(ValueError, match="store hash mismatch"):
