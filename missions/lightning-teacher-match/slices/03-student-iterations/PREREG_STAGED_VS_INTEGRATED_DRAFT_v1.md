@@ -1,8 +1,8 @@
 # DRAFT — Preregistration and power estimate: staged vs integrated student curriculum order
 
-**Status: DRAFT, NOT FROZEN.** This document is a proposal for the Tensor64 Lead. It freezes nothing, authorizes nothing and selects nothing. Only the Lead can freeze it, and only after the prerequisites in §8 are owned and the open decisions in §11 are answered. Issue: **SCO-639**; target issue: **SCO-302** (`57289782-346f-4474-a045-2f6f1cc14cc6`, status `blocked`, blocked by SCO-339 and SCO-309).
+**Status: DRAFT, NOT FROZEN.** This document is a proposal for the Tensor64 Lead. It freezes nothing, authorizes nothing and selects nothing. Only the Lead can freeze it, and only after the prerequisites in §8 are owned and the open decisions in §11 are answered. Issue: **SCO-639**; target issue: **SCO-302** (`57289782-346f-4474-a045-2f6f1cc14cc6`, status `in_progress` after the 2026-11-06 board reopen — the stale SCO-339/SCO-309 blocker pair was dropped per SCO-864; see §0).
 
-**SCO-302 status is untouched by this document.** It remains `blocked`. Nothing here unblocks it, changes its assignee, or claims its blockers are resolved.
+**SCO-302 status is untouched by this document.** It is `in_progress` after the board reopened it on 2026-11-06; the stale `blocked` references in this document (and the SCO-339/SCO-309 blocker pair) no longer apply per SCO-864 — see §0. Nothing here changes its assignee or claims any remaining gate is resolved.
 
 **Scope.** It specifies a two-arm, matched, **ordering-only** comparison between a **sequential (staged)** and a **blended (integrated)** presentation of the same convention-education mixture to the same student, at identical cumulative supervised positions, identical source multiset, identical initialization, tokenizer, teacher targets, optimizer, QAT schedule and paired seeds. It fixes the primary metric, statistical unit, test, decision threshold, secondary metrics, the sample size required at three effect sizes, the GPU-hours implied, and the stopping and outcome rules.
 
@@ -10,7 +10,28 @@
 
 **Evidence classes:** ANALYTIC (arithmetic, thresholds, sample sizes, run counts), HOST (already-published CPU/GPU-host measurement), SIM (already-published simulator estimate), PHYS (already-published console measurement). Extrapolation of a HOST measurement is labelled **HOST input, ANALYTIC extrapolation**; it is never PHYS and never a full-run measurement.
 
-Paths below are relative to the canonical checkout `/Volumes/NVM/AI_Coding_Projects/Tensor64` unless absolute. Line numbers are `file:line` verified at HEAD `f19038b7`; every cited tracked artefact was re-hashed at that HEAD and is recorded in §12, so the line numbers remain valid while those SHA-256 values hold. The two private receipts in §5 carry their own SHA-256 and are outside the repository.
+Paths below are relative to the canonical checkout `/Volumes/NVM/AI_Coding_Projects/Tensor64` unless absolute. Line numbers are `file:line` verified at HEAD `f19038b7`; every cited tracked artefact was re-hashed at that HEAD and is recorded in §12, so the line numbers remain valid while those SHA-256 values hold. The two private receipts in §5 carry their own SHA-256 and are outside the repository. The `f19038b7` HEAD pin itself is now stale (canonical HEAD has moved past it); §0 records the superseding state.
+
+---
+
+## 0. G2-B reconciliation gap note (added 2026-11-06; DRAFT, nothing frozen)
+
+This section is a gap note, not a freeze. The Lead reroute (SCO-864, 2026-11-05) dropped the stale blockers this draft was written against (SCO-339 done / G2 FAIL; SCO-309 parked to backlog), re-pointed the comparison work onto the **G2-B data mix and exposure plan** (`experiments/g2b_sft_design/PREREG.md`), and resumed it once SCO-869 landed (board-confirmed done, commit `cf98e914`). The board then reopened SCO-302 as `in_progress` (wake `5d41ddf1`, 2026-11-06). Nothing in this section changes any frozen value elsewhere in this draft; it records which parts are now stale, what replaces them, and what the remaining gates are.
+
+- **P1 corpus admission is done, UNCLEAN** — SCO-873 completed 2026-11-06: TRAIN 43,778 / DEV 240 / EVAL 240 registered; 0 exact and 0 near cross-split pairs; all 178+4+297+2 contamination items excluded individually. Manifest SHA prefixes TRAIN `08069dd4549b`, DEV `d4110072779f`, EVAL `8345032b3701`; receipt `/Volumes/NVM/Tensor64-Private/working/corpus_admission_p1_v1/receipt.json` (SHA prefix `6889757488bd`). Residuals: 10 seen / 10 unseen labels unconfirmed, phase manifests unbound, 35/25/20/15/5 shares unmet, full G2-B freeze still HOLD.
+- **Stale-to-G2-B mapping.** Where this draft still cites the pre-reroute design, the G2-B successor is:
+
+| Stale in this draft | Location | G2-B successor |
+|---|---|---|
+| 45/45/10 whole-run mix and 70/25/5 · 45/45/10 · 20/65/15 stage split | §1 | 95/5 stable + 77.5/22.5 decay + SFT exposure plan (`g2b_sft_design/PREREG.md` §1) |
+| 499-document panel and `σ_doc` borrowed from SCO-339 | §2, §5 | fresh SCO-873 EVAL 240 (≥200 requirement met); variance proxies re-estimated on the G2-B panel |
+| 1.551 incumbent anchor | §3 | not an anchor under G2-B (`PREREG.md:55` — "1.551/1.270 not anchors"); re-score fresh EVAL |
+| 1,526-update / 200M-position horizon at 1.887 h/run | §7 | 22,900 + 1,280 updates; same 29,443 pos/s rate → 28.32 + 1.58 = 29.90 h/run; a decisive 2-seed run ≈ 119.6 GPU-h vs the old 7.55 |
+| "`blocked` on SCO-339 and SCO-309" | §7.2, §8 | dropped per SCO-864; the live gates are the G2-B freeze bindings + fresh admission + D1–D6 |
+| HEAD pin `f19038b7` | §12 | stale; canonical HEAD has moved (at the time of writing `b313f593` or later) |
+| D4 horizon choice (5M vs 1,526-update) | §11 | re-opened in G2-B terms: 5M unique-label milestone vs the full schedule |
+
+- **Compute authority (recorded for completeness; not an admission):** one 4090 now plus $100 all-in through Nov 30; T-43 Runpod spend $7.86 / $92.14 remaining. **No fresh resource admission is recorded in this document**; any GPU launch still requires fresh read-only admission plus a UUID-matched lease (P7).
 
 ---
 
@@ -333,7 +354,7 @@ Horizon scaling used for the pilot row (`POWER_STAGED_VS_INTEGRATED_v1.json`, `h
 **NO-GO — do not run the two-seed comparison as an adoption test.**
 - Under the working seed proxy, `K = 2, D = 499` has **42 % power at δ = 0.010** and **14 % at δ = 0.005** (§5.6). A null result would be uninterpretable, and a positive result would need replication anyway. Spending **7.55 GPU-hours** to buy a coin flip is worse than spending **2.83 GPU-hours** to buy the number that tells us whether any affordable design exists.
 - The predicted effect (~0.0008 BPB, §6) is **below the resolution of any affordable design**: 790 seeds / 2,981 GPU-hours / ~124 GPU-days at the working proxy. This is a `SPEC.md:27`-style "report the null" situation, not a reason to shrink the sample until something is significant.
-- `SCO301_HEALING_CURRICULUM_ABLATION.md:44` already instructs "Do **not** launch the control now", and `SCO-302` remains `blocked` on SCO-339 and SCO-309. **Nothing here changes that.**
+- `SCO301_HEALING_CURRICULUM_ABLATION.md:44` already instructs "Do **not** launch the control now". The earlier reference to `SCO-302` remaining `blocked` on SCO-339 and SCO-309 is **dropped per SCO-864** (2026-11-05): both stale blockers are gone and SCO-302 is `in_progress` (§0). The live gates are now the G2-B freeze bindings, fresh admission/lease (P7) and the open decisions D1–D6. **Nothing here changes that either.**
 
 **GO — three-seed variance pilot on the DEV slice, ≈2.83 GPU-hours.**
 - 6 training runs at the 5M-position checkpoint (0.4711 h/run) is the cheapest way to falsify the load-bearing assumption of §5. It converts a borrowed `σ_doc` and two external `σ_seed` proxies into a measured pair for *this* treatment.
@@ -358,7 +379,7 @@ The design can be frozen now; the inputs cannot. Each row must be owned and clos
 | P6 | Evaluation panel identity + role separation | must be the same 499 document SHA keys for both arms and never trained on (`SCO339_PAIRED_CE_KD_GATE_20261101.md:14`, `SPEC.md:34`) | scoring owner |
 | P7 | Fresh admission / lease for any pilot | the pilot is a GPU job and needs fresh current admission; this document supplies no admission | WRX Lead |
 
-P1–P3 are the same blockers already recorded on SCO-302 (`blocked` by SCO-339 and SCO-309). P5 is a real, previously documented gap rather than a design choice.
+P1–P3 were the same blockers recorded on SCO-302 while it was `blocked` by SCO-339 and SCO-309; both references are **dropped per SCO-864**, and P1 has since been delivered by SCO-873 (done, UNCLEAN — see §0). P5 is a real, previously documented gap rather than a design choice.
 
 ---
 
@@ -442,7 +463,7 @@ All tracked artefacts were re-hashed at HEAD `f19038b7` on the Mac Pro checkout.
 | `…/power_staged_vs_integrated_v1.py` | `e4eaff074c2225774a8586e3b79e3657eb5471172ca0e901adf739ef8078394f` |
 | `/Volumes/NVM/Research/teacher-quant-frontier-20261027/lightning16k-globalmass-one-step/qitem-20261028154431-a450d353/profile02/supervisor_receipt.json` | `0899a7a2f94485c518974249ab9a5171366ed8a33ab03d525088efc02179a251` |
 
-**Not cited / not used:** no external literature, no web source, no seller claim, no N64 or SC64 execution, no GPU job. `SCO-302` status remains `blocked`; no Paperclip state was mutated by this analysis.
+**Not cited / not used:** no external literature, no web source, no seller claim, no N64 or SC64 execution, no GPU job. No Paperclip state was mutated by this analysis; `SCO-302` is `in_progress` per the SCO-864 reopen (§0).
 
 ---
 
