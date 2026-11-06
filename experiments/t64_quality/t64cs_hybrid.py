@@ -312,7 +312,8 @@ class StreamedExpertPool(nn.Module):
             w_gu, w_dn = cache["w_gu"], cache["w_dn"]
         else:
             fq = getattr(self, "_opt_fq_stacked", _fq_stacked)
-            if getattr(self, "qat_scale", "fp32") == "q15":
+            if (getattr(self, "qat_scale", "fp32") == "q15"
+                    and getattr(self, "_opt_fq_stacked_scale", None) != "q15"):
                 fq = lambda w: _fq_stacked(w, self._qat_quantize)
             w_gu = fq(self.w_gate_up) if qat else self.w_gate_up
             w_dn = fq(self.w_down) if qat else self.w_down

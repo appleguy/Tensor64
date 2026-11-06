@@ -123,6 +123,44 @@ class QATScaleTests(unittest.TestCase):
             model(ids)
             self.assertGreater(model.last_stats["qat_q15_clamped_tiles"], 0)
 
+    def test_q15_fast_model_logits_gradients_stats_and_fp32_isolation(self):
+        from experiments.t64_quality.kernel_optimizations import apply_optimizations
+        from experiments.t64_quality import triton_q15
+        torch.manual_seed(1996)
+        reference = T64CSHybrid(tiny_config()).train()
+        reference.enable_qat()
+        reference.set_qat_scale("q15")
+        accelerated = copy.deepcopy(reference)
+        fp32 = copy.deepcopy(reference)
+        fp32.set_qat_scale("fp32")
+        fp32_quantizer = getattr(fp32, "_qat_quantize", None)
+        # Actual forward/backward must use both hooks while retaining baseline
+        # loop caches, dispatch and Q15 telemetry, including upper clamps.
+        with torch.no_grad():
+            reference.embedding.weight[0].fill_(8)
+            accelerated.embedding.weight[0].fill_(8)
+        with patch.object(triton_q15, "triton_fake_quant_tile_q15", wraps=triton_q15.triton_fake_quant_tile_q15) as two, \
+             patch.object(triton_q15, "triton_fq_stacked_q15", wraps=triton_q15.triton_fq_stacked_q15) as three:
+            apply_optimizations(reference, reference.cfg, ["qat_loop_cache"])
+            context = apply_optimizations(accelerated, accelerated.cfg, ["qat_fast"])
+            self.assertEqual(context["qat_quantizer"], "triton_q15")
+            ids = torch.tensor([[2, 17, 33, 91]])
+            expected = reference(ids)[0]
+            actual = accelerated(ids)[0]
+            torch.testing.assert_close(actual, expected, rtol=0, atol=1e-6)
+            self.assertEqual(reference.last_stats["qat_q15_clamped_tiles"], accelerated.last_stats["qat_q15_clamped_tiles"])
+            self.assertEqual(reference.last_stats["qat_q15_tile_evaluations"], accelerated.last_stats["qat_q15_tile_evaluations"])
+            self.assertGreater(accelerated.last_stats["qat_q15_clamped_tiles"], 0)
+            expected.square().mean().backward()
+            actual.square().mean().backward()
+            for (name, a), (_, b) in zip(reference.named_parameters(), accelerated.named_parameters()):
+                if a.grad is not None:
+                    torch.testing.assert_close(b.grad, a.grad, rtol=1e-5, atol=1e-6, msg=name)
+            self.assertGreater(two.call_count, 0)
+            self.assertGreater(three.call_count, 0)
+        self.assertIs(getattr(fp32, "_qat_quantize", None), fp32_quantizer)
+        self.assertFalse(hasattr(fp32.blocks[0].experts, "_opt_fq_stacked_scale"))
+
     def test_export_metadata_gate(self):
         with self.assertRaisesRegex(ValueError, "--allow-scale-gap"):
             ex.checkpoint_scale_mode({"qat_scale": "fp32"})

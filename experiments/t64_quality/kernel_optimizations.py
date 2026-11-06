@@ -615,11 +615,21 @@ def apply_optimizations(
     # 3. QAT fast fake-quantization (Triton on CUDA when qat_fast is set, permutation-free PyTorch fallback)
     fq_2d_fn = M.fake_quantize_tile_int4
     fq_3d_fn = H._fq_stacked
+    q15_fast = getattr(model, "qat_scale", "fp32") == "q15" and "qat_fast" in flag_set
     if getattr(model, "qat_scale", "fp32") == "q15":
-        # The existing Triton quantizer encodes FP32 scales. Use the shared
-        # stored-scale implementation until a Q15 kernel is qualified.
         fq_2d_fn = model._qat_quantize
         fq_3d_fn = lambda w: H._fq_stacked(w, fq_2d_fn)
+        if q15_fast:
+            # Qualified against the frozen source and random/boundary tiles.
+            # Keep the same per-model telemetry object and dispatch cadence.
+            from functools import partial
+            from experiments.t64_quality.triton_q15 import triton_fake_quant_tile_q15, triton_fq_stacked_q15
+            stats = model._qat_scale_stats
+            fq_2d_fn = partial(triton_fake_quant_tile_q15, stats=stats)
+            fq_3d_fn = partial(triton_fq_stacked_q15, stats=stats)
+            for module in model.modules():
+                module._qat_quantize = fq_2d_fn
+            ctx["qat_quantizer"] = "triton_q15"
     elif "qat_fast" in flag_set:
         try:
             from experiments.t64_quality.triton_kernels_v1 import triton_fake_quant_tile_int4, triton_fq_stacked_int4
@@ -753,6 +763,7 @@ def apply_optimizations(
             if not hasattr(pool, "_orig_forward"):
                 pool._orig_forward = pool.forward
             pool._opt_fq_stacked = fq_3d_fn
+            pool._opt_fq_stacked_scale = "q15" if q15_fast else "fp32"
 
             def _pool_fwd(
                 self_pool,
