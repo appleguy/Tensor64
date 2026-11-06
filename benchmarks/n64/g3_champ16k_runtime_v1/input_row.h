@@ -1,0 +1,22 @@
+/* T-70 row-packed input boundary. Codes and Q15 scales are stored separately
+ * within each row; this is deliberately not an e_mat tile. No I/O is done here. */
+#ifndef T64_G3_INPUT_ROW_H
+#define T64_G3_INPUT_ROW_H
+#include <stddef.h>
+#include <stdint.h>
+
+enum { G3_INPUT_DIM = 512, G3_INPUT_ROW_BYTES = 272 };
+
+static inline int g3_input_code(const uint8_t *row, unsigned col) {
+    unsigned byte = row[col / 2];
+    return (int)((byte >> (4 * (col & 1))) & 15u) - 8;
+}
+static inline unsigned g3_input_scale(const uint8_t *row, unsigned group) {
+    const uint8_t *p = row + 256 + group * 2;
+    return ((unsigned)p[0] << 8) | p[1];
+}
+static inline void g3_input_decode(const uint8_t *row, float *out) {
+    for (unsigned c = 0; c < G3_INPUT_DIM; ++c)
+        out[c] = (float)g3_input_code(row, c) * ((float)g3_input_scale(row, c / 64) / 32768.0f);
+}
+#endif
