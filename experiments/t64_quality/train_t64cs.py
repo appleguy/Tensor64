@@ -273,8 +273,8 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
     keys = ("steps", "batch_size", "seq_len", "grad_accum", "seed", "lr", "min_lr_frac",
             "lr_schedule", "wsd_cooldown_frac", "warmup", "weight_decay", "engram_lr_mult",
             "aux_coef", "optimizer", "muon_lr_mult", "qat_bits", "qat_scale", "compile",
-            "compile_mode", "compile_fullgraph", "compile_dynamic")
-    result = {"version": 1, **{key: getattr(args, key) for key in keys},
+            "compile_mode", "compile_fullgraph", "compile_dynamic", "moe_dispatch", "jit_eltwise")
+    result = {"version": 2, **{key: getattr(args, key) for key in keys},
               "arch_config": arch_config, "active_opt_flags": sorted(active_opt_flags)}
     if args.g2b_cpu_fixture_dev_catalog_sha is not None:
         result["dev_catalog_sha256"] = args.g2b_cpu_fixture_dev_catalog_sha
