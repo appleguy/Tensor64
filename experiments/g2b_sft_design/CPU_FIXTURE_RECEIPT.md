@@ -1,5 +1,36 @@
 # G2-B synthetic CPU fixture receipt
 
+## Mixed admitted-document / synthetic-chat trainer canary
+
+Tensor64 `be3918ab` exercises the actual CPU fixture trainer using four P1
+TRAIN documents and two P1 DEV documents, checked against the pinned original
+receipt, role manifests and each selected original-byte hash. Only TRAIN and
+DEV are read; the reader explicitly rejects EVAL. The generated fixture also
+contains **synthetic chat** for both roles. Its marker is self-declared and is
+not an admission verifier; the bounded builder supplies the byte checks. The
+fixture is in-memory, CPU-only and at most 100 updates; the production launch
+refusal is unchanged.
+
+Four updates yielded losses 9.6608, 9.6855, 9.6526 and 9.6577, gradient norms
+0.666, 0.485, 0.679 and 0.645, and a DEV general NLL of 9.6822. Stable replay
+counted 832 general targets, 63 synthetic chat targets, 129 masked positions
+and 3 synthetic-chat EOS targets. After a checkpoint at update 1, three resumed
+updates matched losses, replay state and final model weights exactly. The mixed
+fixture TRAIN and DEV manifest SHA prefixes are `d733bd66` and `91aff4a5`.
+Eleven focused tests passed, including the existing fixture regression; the
+role-reader rejection test separately passed. Reproduce the mixed test with
+the P1 corpus and current candidate tokenizer present:
+
+```sh
+env TMPDIR=/Volumes/NVM/AI_Agent_Runtime/tmp OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  python -m pytest -q -s experiments/g2b_sft_design/test_admitted_trainer_canary.py
+```
+
+This is **not** the full admitted-chat trainer canary, a 250K admitted-chat EOS
+audit, production replay, source qualification, or a production launch. P1 is
+UNCLEAN and its source mix is incomplete; approved phase chat is not bound.
+The original receipt and earlier synthetic 250K audit remain below.
+
 ## Bounded admitted-document check
 
 Tensor64 `b2c3dfd3` adds a separate model-level CPU check over four admitted
