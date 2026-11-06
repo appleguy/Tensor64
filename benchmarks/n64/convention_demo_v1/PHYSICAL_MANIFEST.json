@@ -1,0 +1,109 @@
+{
+  "blocker": "Two Ares attempts reset during live prefill with the complete fixed-menu Engram pack; zero commits. No CPU exception captured. Stop threshold reached; no further live retries in this run.",
+  "checks": {
+    "all_states_scripted_input": "PASS on earlier unbound shell only; final live ROM incomplete",
+    "attract_30_emulated_minutes": "NOT RUN; host simulated-clock check is not Ares acceptance",
+    "final_rom_memory_high_water": "UNACCEPTED; corrected candidate resets before backend memory sample",
+    "generation_object_and_weights_byte_identity": "PASS",
+    "host_state_and_relay_sanitizers": "PASS",
+    "menu24_tokenization": "PASS",
+    "non_english_byte_roundtrip": "PASS",
+    "screenshots_each_final_state": "INCOMPLETE: title, intro, replay, menu, live entry captured; no accepted final return/live tokens",
+    "three_question_host_ares_token_match": "BLOCKED: first sparse pack mismatched; corrected pack resets before commits"
+  },
+  "controller_scripts": {
+    "controller.tsv": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/controller.tsv",
+      "sha256": "fc1601a7df9bfc2bb39e13d9656237bfc9be8559f0a871f77d1a41624c1b1fc7"
+    },
+    "controller_bm1.tsv": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/controller_bm1.tsv",
+      "sha256": "8c9a5e2abe9e33b5191764a244e8ef48668ffd0339d0029d4dfedad756564d49"
+    },
+    "controller_bm24.tsv": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/controller_bm24.tsv",
+      "sha256": "f01c535ba53769f2a6cac08211b71ad985719f9f46a06794aed5a9775e58f48e"
+    },
+    "controller_bm9.tsv": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/controller_bm9.tsv",
+      "sha256": "fbf7adddd77ca6fb185d92c63556ed22bdcd711616b83213d70a6fc665549064"
+    },
+    "controller_idle.tsv": {
+      "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/controller_idle.tsv",
+      "sha256": "45fc6b27fb5d934269c9461f62c94485084a827d2ce670b661e8b16b6fb2c21a"
+    }
+  },
+  "data_status": "UNCLEAN",
+  "evidence_root": "/Volumes/NVM/Tensor64-Private/working/t35-convention-shell-v2",
+  "g1_identity": {
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.c": {
+      "comparison": "PASS",
+      "sha256": "0e5b62bb4d8f867e289d1e265235869a2b76101d0ac207c27cbd95bd7ea37c0b"
+    },
+    "benchmarks/n64/e2e_decoder_v1/e2e_core.h": {
+      "comparison": "PASS",
+      "sha256": "7d5283ab69d13e3258791b1978c008eb9574ef9381b9e74faa43daf7681460ee"
+    },
+    "benchmarks/n64/e2e_decoder_v1/main.c": {
+      "comparison": "PASS",
+      "sha256": "9cad23fe25bdba0739ad21a01e2cf68cc54e78301beb6796a4d81c76487b3cf6"
+    },
+    "e2e_core.o": {
+      "comparison": "PASS",
+      "sha256": "42b8808b57201df5ad927cc53dfee92ee1d588c33f7489c17788bc0b64f1a295"
+    },
+    "fsroot/weights.bin": {
+      "comparison": "PASS",
+      "sha256": "c38260dc676e2a536144629ba582fa67282eea2994fd683ef8930ef12f38115d"
+    },
+    "rsp_attention_kv.o": {
+      "comparison": "PASS",
+      "sha256": "0b3010abebd616c1ae9250585e3cec44b65e905d296404b88a87c642ef79a9db"
+    },
+    "rsp_scaled_i4.o": {
+      "comparison": "PASS",
+      "sha256": "9246748605ab191127a2262d5ba7e7e49cfcc39025792b1e8422749f93e3fbe9"
+    }
+  },
+  "gpu_used": false,
+  "historical_rejected_run_rdram_high_water_bytes": 7644256,
+  "issue": "T-35",
+  "keyboard_mode": "degraded / off",
+  "menu_engram_package": {
+    "bytes": 432784,
+    "console_parity": "BLOCKED",
+    "menu_questions": 24,
+    "path": "/Volumes/NVM/Tensor64-Private/working/t35-convention-shell-v2/menu_rows.bin",
+    "row_bytes_unchanged": true,
+    "rows": 4915,
+    "sha256": "d9e17d4906752bb71cb68d4494c2cd2fa5cac9f7ad3daf09f54fc367c5644fb7"
+  },
+  "physical_actions_performed": false,
+  "rdram_limit_bytes": 8357228,
+  "ready_for_physical": false,
+  "replay": {
+    "capture_token_and_crc_identity": "PASS",
+    "physical_recorded_tokens": 160,
+    "proof": "/Volumes/NVM/Tensor64-Private/working/t35-convention-shell-v2/assets/assets-proof.json",
+    "proof_sha256": "794d3f9323218db61a269354cfcebb7a52fa048be4ee2d114b64d1694e974edc",
+    "source_manifest": "/Volumes/NVM/AI_Coding_Projects/Tensor64/benchmarks/n64/convention_demo_v1/replay_manifest.json",
+    "source_manifest_sha256": "74a8b101349d72ca7e6b0147580efd2b6225a4b6033e1919e5cb2bb798ca170a"
+  },
+  "residuals": [
+    "Historical L110; not convention-trained",
+    "No clean-data claim",
+    "No lockbox training or scoring",
+    "No host-timestamp timing acceptance claim",
+    "Keyboard off; arbitrary-input Engram coverage unimplemented"
+  ],
+  "resume": "Capture the assertion/abort/RSP failure location before changing the adapter; preserve G1 core/RSP objects and weights. Then rerun BM-001 parity before BM-009/BM-024 and the Ares soak.",
+  "rom": {
+    "backend": "G1 historical L110 / unchanged generation objects and weights",
+    "bytes": 8821392,
+    "context_positions": 256,
+    "path": "/Volumes/NVM/Tensor64-Private/working/t35-convention-shell-v2/live/convention_demo.z64",
+    "sha256": "2b37997649b047b8faa490f64212af55e976b3a465aa4e3467f001bfa6bfca5a"
+  },
+  "schema": "t64.convention-physical-manifest.v1",
+  "status": "BLOCKED"
+}

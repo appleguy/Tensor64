@@ -1,0 +1,8 @@
+{
+  "schema": "t64.convention-replay-source.v1",
+  "session": "/Volumes/NVM/Tensor64-Private/demo-video-v1/l110-session",
+  "label": "Historical L110; recorded physical; nominal Count clock",
+  "data_status": "UNCLEAN",
+  "residuals": ["Historical continuations; not convention-trained", "No clean-data claim", "No G1(a) host-timestamp acceptance claim", "Never train on or score lockbox"],
+  "replacement": "Change session and label to a verified T-68/T-13 session with matching capture, tokenizer and CPU replay; regenerate assets. No shell code edit."
+}
