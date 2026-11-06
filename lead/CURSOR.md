@@ -58,9 +58,9 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
    - T-43 t64pod is done: no-spend quote, $92.14 left. After the T-47 verdict and the freeze, have Training launch GPU0 plus the Runpod arms.
    - T-42 round-1 selector is waiting on the owner in Paperclip (human_only).
    - Review queue: T-56 is done but reports G3 BLOCKED/UNCLEAN (receipt 38dde0ba). T-57 is blocked: bindings committed (8e9fcf85), freeze reconciliation waits on the T-34 held-out panel/lock and the SCO-873 row-4 leakage and exposure dispositions. SCO-869 is done. T-58 ops keep failing target_busy while this pane works; retry ee3937cf dispatches when the pane is idle.
-   - SCO-1031 (unstick Vision tracks) is done. Op 9521d3ab closed it from a read-only run (Read and Write only, no commits key), so the gate saw no repo edits. Proof 36dd9b8c; T-60 calibration filed. Board holds two writes: cancel T-30, and clear T-8 and close it as NO-GO. Use the same read-only close for T-52 and T-58 when their ops arrive. T-46 op 1d051765 was refused 1/3 because a Bash call from the previous turn landed inside its window; the T-46 comment asks Board to settle it from `receipt-1d0517652d64.json.refused-1` or redispatch it. After a finish, end the turn with no shell calls.
-   - T-52: blocked; Board settles it from the `receipt-458dc3fbc360.json.refused-1` content (SCO-1003 3e0c02a9).
-   - Owed on the next run env: SCO-1031's Qwen note (the WRX80 pool has 4 slots with 3 busy, so raise one Qwen lane to 2 concurrent runs if its next slices write disjoint paths), the SCO-889 decision post on SCO-864, and the C1 slice above (draft `AI_Agent_Runtime/tmp/sco864/c1/slice-body.md`; P2 verified: packet 1694b43e, dispositions v12 fe4ab94b, cursor bcbf9272). Also post the T-58 gate note (`tmp/sco864/t58/c-gate.md`).
+   - SCO-1031 (unstick Vision tracks) is done. Op 9521d3ab closed it from a read-only run (Read and Write only, no commits key), so the gate saw no repo edits. Proof 36dd9b8c; T-60 calibration filed. Board holds two writes: cancel T-30, and clear T-8 and close it as NO-GO. After a finish, end the turn with no shell calls.
+   - T-46, T-52 and T-58 are done: Board redispatched them and each closed from its final receipt (ops 89573054, f1af0379, b53c6762; all settled).
+   - Owed writes, all posted through plain `pc`: C1 slice T-64 (W1 C1 certify, Codex Sol XHigh); SCO-889 decision on SCO-864 (comment 2d48191f). The T-58 gate note is moot. The SCO-1031 Qwen-lane raise is dropped: the 13 issues Board restored fill all four WRX80 slots.
    - Repo reconciliation is mine (SCO-677). On 11-05 the owner said to manage it directly, outside Paperclip, using minimal helper agents. It is done; the record is `AI_Agent_Runtime/archive/tensor64-reconciliation-20261105/README.md`.
      - Canonical: 258 workspace-only files ported and pushed, f20b1269..09d69811, 17 commits, one per issue.
        - `experiments/novel_n2..n8_*`;
@@ -78,15 +78,15 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
        - the damaged WRX80 `F:` repo, which holds nothing unique;
        - n64-build (already in recovery) and elya (third party).
      - Open:
-       - SCO-272's 9 tag commits have no patch-id match on Paperclip master. A runner owner must check whether the fix landed in reworked form.
-       - Paperclip writes owed: close SCO-763, SCO-764 and SCO-677 with the archive README as evidence.
+       - SCO-272 finding filed as T-63 (Platform Lead): 9 tag commits have no patch-id match on Paperclip master.
+       - SCO-763, SCO-764 and SCO-677 are closed done, with the archive README as evidence.
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
 2. When SCO-869 lands: review the G2-B PREREG against the insights-review notes, then admit its run on a leased 4090 (Training).
 3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
    - The only quantified saving is an illustrative 18 tokens per wake.
    - Per-seat skill isolation is Platform scope, and no agent merge is supported.
    - Adopt only its compact restore map in new Tensor64 slice briefs: objective and acceptance, then paths and scope, verified state and next action, admission and stop conditions, and ranked short reads.
-   - Post this on SCO-864 when a run env exists.
+   - Posted on SCO-864 (comment 2d48191f).
    - SCO-872 (sampler cost) is done: modelled at 144.7 ms/token at 16K, so 433 + 145 ms still clears 1 tok/s. The sampler pick waits on SCO-868.
 3. Review SCO-885 when it lands. Check on SCO-873, SCO-595 and the 589→592 chain; refresh the decision card.
 
