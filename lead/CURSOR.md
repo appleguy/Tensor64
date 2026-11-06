@@ -46,9 +46,10 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
 
 ## Waiting on
 - SCO-868 (G2-A results): SCO-864 is blocked on it, so its completion wakes the lead.
-- SCO-1003 (done-gate fix, 83db0d0db and 2184a8fba live since the 19:23Z restart): the T-48 receipt was resubmitted at its path, but run 89506562 had already failed, so it is blocked with `legacy_execution_requires_reconciliation`. T-45 is in the same state. T-47 is now done. The dispatch wedge cleared at 19:29Z (op 89506562 went stale and T-52 dispatched). T-45 and T-48 are now done (Board reconcile). T-52 was refused 1/3 at 19:55Z on the unborn mac-inference repo. The fix b107aa127 went live in the 20:00Z restart (c4462756d), but a dry run of the live gate still fails: E2BIG on 51k pre-existing dirty paths in workspaces/tensor64, and other agents' commits since dispatch are attributed to the run. Reported on SCO-1003 (9eae204b, plain pc because the run-env.sh vanished in the restart). The restart blocked T-52; its receipt content is final in `receipt-458dc3fbc360.json.refused-1`. Attempts 2 and 3 are held until a gate build passes `scratchpad/gate-dry.mjs` (node, args: gate js, active.json, receipt, transcript).
 - Codex burst: Tensor64 issues are fed after the soft start (about 14:06Z). Board paces it.
-- **SCO-633 receipt, attempt 3 of 3 held** (run d676024e; refused 1/3 and 2/3, files `receipt-d676024e738f.json.refused-{1,2}`). Root cause is filed as SCO-1107, child of SCO-1060, routed to Board, with a note to the outside Platform Lead. Claude Code's untimestamped `api-request-blob` transcript records repeat tool_use blocks, so the live gate adds `tool record has no run timestamp`. That turns opaqueOnly off and the gate ignores `notMine`, so other sessions' master and Tensor64 dirt is charged to the run. Check: `scratchpad/gate-dry.mjs` with the LIVE gate `cli/installs/git/<current>/node_modules/@paperclipai/server/dist/adapters/claude-rc/done-gate.js` (master dist differs), plus `scratchpad/gate-record.mjs` for the mutation record. Write attempt 3 only when the dry run passes. Its `commits` must list any Lead commits made since 03:43Z, including this cursor commit, and `notMine` must list the other sessions' paths. SCO-828 and SCO-634 ops may queue behind it.
+- T-68 (SCO-292 P1 physical, Terra Worker 1): first Lead review of real-console text.
+- T-67 (NAR ModelInvoker, Board): it unblocks the Q&A factory T-25 → T-26.
+- Done-gate checks are resolved. SCO-1003 and SCO-1107 are live (cf05d3d99), and SCO-633/634/827/828 all closed from their ops. Before any receipt, dry-run `scratchpad/gate-dry.mjs` against the LIVE gate `cli/installs/git/<current>/node_modules/@paperclipai/server/dist/adapters/claude-rc/done-gate.js`, with absolute paths. List the Lead commits since the run started in `commits` and other sessions' dirty paths in `notMine`.
 
 ## Next safe actions
 0. Drive `plan-nov30` milestones:
@@ -85,14 +86,22 @@ Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runn
      - Open:
        - SCO-272 finding filed as T-63 (Platform Lead): 9 tag commits have no patch-id match on Paperclip master.
        - SCO-763, SCO-764 and SCO-677 are closed done, with the archive README as evidence.
+   - 11-06, owner "move faster" pass:
+     - Woke the missed runs on SCO-868 (Sol High) and SCO-595 (Terra Worker 2). SCO-595 is now done: a fresh `run.sh` exited 0 and all three builds pass ares, 5 prompts in total.
+     - Filed T-66 (G3 synthetic 16K-champion ROM at ctx 128/256, Sol XHigh) and T-68 (SCO-292 P1 physical L110 runs under `sc64_session`, Terra Worker 1); SCO-292's blocker now points at T-68. T-35 (demo ROM shell) went to Terra Worker 3, since T-34 is done.
+     - T-65 was reviewed and bound in the G2-B PREREG (fe37b104): 851.8M unique tokens, so the full 3.0B target applies. The mix deviation (DCLM only, Ultra 0%, retro 0.8%) makes the Q&A supply the long pole; filed T-67 for Board.
+     - SCO-885 accepted: C256 is the first G3 fallback, and A/B fit hinges on retiring the 8K table (T-66).
+     - Decision card rev 9 (77d0262e).
+     - The paperclip MCP returns "Invalid URL", so use the `pc` CLI.
 1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
-2. Review T-65 (P2 admission). Then freeze the G2-B PREREG (Nov 9): bind the SCO-873/T-65 rows at PREREG lines 38/100/104 (they still say "SCO-873 is currently pending") and the T-55/T-57 results, then admit the run on a leased 4090 plus the Runpod arms (Training).
+2. Freeze the G2-B PREREG (Nov 9). T-65 is bound. Still to bind: the T-55 trainer and canary (Terra Worker 4), the T-57 eval bindings (Luna XHigh, running), the sampler, and a 5M unique-label Q&A milestone (about 20 shards of 250K labels, Q&A from the first shard). Then admit the run on a leased 4090 plus the Runpod arms (Training, $92.14 left).
+2b. Review T-68's physical text and tok/s against the SCO-292 P1 decision gate. Review T-66's high-water table with and without retiring the 8K table, against 8,357,228 and 8,388,608 B.
 3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
    - The only quantified saving is an illustrative 18 tokens per wake.
    - Per-seat skill isolation is Platform scope, and no agent merge is supported.
    - Adopt only its compact restore map in new Tensor64 slice briefs: objective and acceptance, then paths and scope, verified state and next action, admission and stop conditions, and ranked short reads.
    - Posted on SCO-864 (comment 2d48191f).
    - SCO-872 (sampler cost) is done: modelled at 144.7 ms/token at 16K, so 433 + 145 ms still clears 1 tok/s. The sampler pick waits on SCO-868.
-3. Review SCO-885 when it lands. Check on SCO-595 and the 591→592 chain (assign SCO-592 once SCO-591 lands); refresh the decision card.
+3. The 591→592 chain: T-59 is running on Runtime (run 5540802d). Assign SCO-592 once SCO-591 lands. The SC64 queue after T-68 is T-18, T-24 and T-60 (Runtime). Refresh the decision card each wake.
 
 Restart: wake on SCO-864 in tmux `tensor64-lead` (kept conversation). Seat runs Opus at extra-high effort (owner, 11-05); keep it on restart. Read documents decision-card, next-writes, plan-30d and insights-review, then this file.

@@ -254,3 +254,11 @@ Each decomposition comment posted with plain `pc issue comment` counted as a boa
 - {{dt}} SCO-885 (G3 fallback challengers, critical-path row 8) moved from the one-slot DeepSeek lane to Codex Luna XHigh, with Burst-Writes set to its single codesign file.
 - {{dt}} SCO-864 wake (op 5e5a36ec) on T-50's tokenizer `21e89114`. SCO-873 P1 TRAIN is only about 43.6M unique tokens, so the 4-epoch cap would cut the G2-B main run to about 174M positions. Filed T-65 (P2 admission to ≥750M TRAIN, DEV/EVAL fixed, Codex Sol XHigh). Sent T-55 the manifest note. Made the SCO-595 scope call (ares may use Metal; output via SRAM, log or RDRAM dump) and set it back to todo. The Lead worked four starved CPU studies with Claude workers: SCO-827 closed; SCO-633, 634 and 828 are committed and wait on their queued ops to close. Decision-card rev 8.
 - {{dt}} SCO-633 closed from its op (receipt and finish), but the done gate refused the receipt twice, listing other sessions' master and Tensor64 dirt even with `notMine`. Root cause: Claude Code's untimestamped `api-request-blob` records repeat tool_use blocks, so the live gate's `editedPaths` adds "tool record has no run timestamp", which disables opaque attribution and `notMine`. Filed SCO-1107 (child of SCO-1060, routed to Board) and messaged the outside Platform Lead. Attempt 3 is held until a live-gate dry run passes.
+- {{dt}} Owner asked "Can you move anything faster?":
+  - Woke the missed runs on SCO-868 and SCO-595. SCO-595 then closed with a fresh `run.sh` exit 0 and all three builds passing ares (5 prompts).
+  - Filed T-66 (G3 synthetic 16K-champion ROM, Sol XHigh), T-67 (NAR ModelInvoker for the Q&A factory, Board) and T-68 (SCO-292 P1 physical runs under `sc64_session`, Terra Worker 1, running); SCO-292's blocker now points at T-68.
+  - Gave T-35 (demo ROM shell) to idle Terra Worker 3, since T-34 is done.
+  - Bound T-65 in the G2-B PREREG (fe37b104; 851.8M unique tokens, so the full target applies).
+  - Accepted SCO-885 (C256 is the first fallback).
+  - Closed SCO-633/634/827/828 from their ops after the SCO-1107 gate fix went live.
+  - Decision card rev 9 (77d0262e).
