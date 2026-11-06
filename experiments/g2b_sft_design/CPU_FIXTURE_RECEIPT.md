@@ -6,6 +6,11 @@ receipt. The fixture creates synthetic TRAIN and DEV manifests deterministically
 inside the test temporary directory; its TRAIN manifest hash begins `f99d3474`.
 The tokenizer is the provisional T-50 candidate `8db1fa4a`.
 
+Tensor64 `d5fcf64d` binds the fixture's MoE dispatch and JIT elementwise
+execution choices to its resume contract. A focused CPU contract test confirms
+that changing either choice changes the contract. Version 1 fixture checkpoints
+are consequently rejected; this is not a production resume implementation.
+
 Tensor64 `ffa8a2e8` rejects `--rewarm-steps` in the CPU fixture: rewarming
 changes the learning rate after a restart and breaks the identical-continuation
 contract. The focused trainer fixture regression passed in a compatible CPU
