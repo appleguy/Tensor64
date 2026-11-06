@@ -2,6 +2,46 @@
 
 ## Current continuation
 
+**Acceptance remains pending.** The prior heartbeat's 600-second recording did
+not survive its handoff: no `ares_audio` process remains, both completion logs
+are absent, and its 38,797,312-byte WAV has an all-zero 44-byte header. Its
+remaining bytes represent about 303 seconds of PCM, not a completed WAV. The
+record establishes interruption before finalization; the exact terminating
+signal is unknown. Preserve that file unchanged and do not run the verifier on
+it or repair its header to claim acceptance.
+
+A replacement job now runs independently under the single-use launchd label
+`com.tensor64.t33.audio-preflight`. Its evidence root is
+`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_complete/`.
+`capture_job.zsh` uses the existing native frontend and analyzer, writes stdout
+and stderr directly to disk, records child exit codes, then runs the full
+600-second verifier automatically. It neither rebuilds nor changes the ROM.
+The copied binaries/reference/build metadata come from the prior evidence root;
+`stage` links to that preserved build. The frontend retains its 22-minute
+monotonic capture bound. A single Paperclip monitor is scheduled 25 minutes
+after submission, with one attempt and a 45-minute timeout. No external network,
+GPU, WRX80, SC64, console or physical input is involved.
+
+### Execution cursor
+
+1. Inspect `job_result.json`, `capture_result.json`, `capture_600.stdout`,
+   `capture_600.stderr`, and `verify_600.stdout`/`.stderr` in the **complete**
+   evidence root. If necessary inspect `launchctl list
+   com.tensor64.t33.audio-preflight`; do not restart or overwrite a live job.
+2. Require capture exit 0, 19,203,600 frames at 32,006 Hz, verifier exit 0,
+   `manifest_600.json` baseline pass and gap/repeat/hold/delete exits 1. Review
+   every reported anomaly and the actual timing, spectral, wrap and noise-floor
+   limits. A failed receipt is evidence to diagnose, not a reason to recapture
+   automatically. Stop after two identical failures.
+3. Only after qualification, update this report, README and physical protocol,
+   upload refreshed deliverables, commit only the assigned directory and close
+   the issue. Retain raw WAVs and binaries privately. Remove the exited
+   single-use launchd registration with `launchctl remove
+   com.tensor64.t33.audio-preflight` after saving its final status. The future
+   physical session still requires an independent input and SC64 admission.
+
+## Prior continuation — detector and capture-loop fixes
+
 The saved false negative and capture-loop defects are fixed. **Acceptance still
 awaits the new 600-second capture and its controls.** Host/Ares only: no GPU,
 WRX80, SC64, console, physical audio input, network fetch or purchase occurred.
@@ -45,9 +85,10 @@ The earlier evidence group below is preserved unchanged.
   Unit tests, saved-capture regression, race check and vet pass, including
   natural bass/mixed-square plateaus and a repeat off the old stride grid.
 
-### Execution cursor
+### Superseded execution cursor
 
-The corrected frontend is recording `ares_600.wav` in the new evidence root.
+At that handoff, the corrected frontend was recording `ares_600.wav` in the
+resume evidence root; this job is now interrupted as documented above.
 Do not hash, overwrite or analyze that WAV until the process exits and its
 RIFF header is finalized. The job writes `capture_600.stdout` and `.stderr`
 when it exits. A valid receipt must show 19,203,600 frames, rate 32,006 and exit 0;

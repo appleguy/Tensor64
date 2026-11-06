@@ -4,7 +4,9 @@ This is a **future physical run**, not a console reservation or an acceptance
 claim. This preflight has no GPU, WRX80, SC64, console, or physical-input actions.
 **Long dry run pending:** the saved repeat false negative is fixed, and the
 fresh eight-second Ares capture plus gap/repeat/hold/delete controls pass.
-The new 600-second capture and controls must finish before this protocol is
+The prior long capture was interrupted before finalization; its replacement
+runs independently under launchd with automatic verification. That 600-second
+capture and controls must finish before this protocol is
 dry-run qualified; see `REPORT.md`.
 The existing `../AUDIO_ACCEPTANCE_PROCEDURE.md`, Lane H release, shared
 `sc64_session` policy, ROM readback, private raw evidence, and immediate park

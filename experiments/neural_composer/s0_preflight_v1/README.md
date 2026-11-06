@@ -4,8 +4,9 @@ Host and **CPU-only Ares** evidence. No GPU, WRX80 or console use. See
 `REPORT.md` for the outcome and `physical_protocol.md` for the later analog run.
 The saved repeat false negative and VI-return bound are fixed. The fresh
 eight-second capture and all four negative controls pass verification. A fresh
-600-second capture is running in the separate private directory
-`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_resume/`.
+600-second capture was interrupted before WAV finalization. Its replacement
+and automatic verification run under launchd in the separate private directory
+`/Volumes/NVM/Tensor64-Private/working/composer_s0_preflight_v1_complete/`.
 Acceptance remains pending its completed capture and controls; see `REPORT.md`.
 All commands below run from this directory, offline, on the detected M2 Ultra.
 Choose a new private output directory for another capture; retain prior evidence.
@@ -52,6 +53,12 @@ controls without modifying the original; `chirp` makes the prelude marker.
 `verify.go` checks baseline exit 0 and all four negative-control exits 1, saving
 full results and a SHA-256 manifest privately. The script does not read the
 ROM's service counters or the frontend's FIFO diagnostic to clear underruns.
+For capture across heartbeat boundaries, `capture_job.zsh PRIVATE_OUT SOURCE_DIR`
+runs those two steps with direct-to-disk logs and exit receipts. Submit it as a
+single-use launchd job; an ephemeral tool session alone did not preserve the
+previous recording. Prepare a fresh private directory with the existing native
+binaries, reference, build metadata and staged ROM first. See the report's
+execution cursor for the active job and the finalization procedure.
 
 Limits: digital repeat detection needs ≥8 ms of varied exact PCM, with at least
 eight distinct stereo sample pairs, and looks back 8–200 ms. Rolling keys index
