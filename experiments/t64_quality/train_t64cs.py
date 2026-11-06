@@ -1597,6 +1597,9 @@ def main() -> None:
                 if (fixture_boundaries.branch_step != args.g2b_cpu_fixture_branch_step
                         or fixture_boundaries.unique_target != args.g2b_cpu_fixture_unique_target):
                     raise ValueError("fixture boundary configuration changed on resume")
+                if (sampler.ledger.unique_chat_labels >= fixture_boundaries.unique_target
+                        and not fixture_boundaries.milestone_saved):
+                    raise ValueError("fixture checkpoint reached unique milestone without recording it")
                 if ck["step"] >= fixture_boundaries.branch_step and not fixture_boundaries.branch_saved:
                     raise ValueError("fixture checkpoint reached branch without recording the hold")
                 if fixture_boundaries.branch_saved and not args.g2b_cpu_fixture_resume_branch:

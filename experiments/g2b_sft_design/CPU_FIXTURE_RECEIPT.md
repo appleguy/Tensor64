@@ -301,3 +301,8 @@ index; its failure receipt is preserved. The successful retry used the longer
 timeout in `422e65ee`. Receipts and logs are in
 `/Volumes/NVM/Tensor64-Private/working/g2b_p2_canary_t55_published_retry/`.
 Production G2-B launch remains refused.
+
+The fixture resume path also rejects a checkpoint whose unique-label count
+has reached its configured milestone but whose saved milestone flag is absent.
+The trainer regression corrupts that flag and confirms refusal before a new
+update. This is fixture-only coverage, not an actual 5M-label trainer run.
