@@ -1,0 +1,168 @@
+{
+  "anchors": {
+    "gemv512_implied_MMACps": 129.44411086180196,
+    "gemv512_seconds": 0.002025152,
+    "model90m_fullstream_pi_seconds": 8.49056603773585,
+    "model90m_int4_payload_bytes": 45000000
+  },
+  "assumptions": {
+    "batch": 1,
+    "context": 256,
+    "d": 512,
+    "pi_single_rung_Bps": 5300000
+  },
+  "attention": {
+    "GQA2": {
+      "head_dim": 64,
+      "int4_payload_bytes": 327680,
+      "int8_kv_bytes": 65536,
+      "int8_payload_bytes": 655360,
+      "kv_heads": 2,
+      "kv_state16_bytes": 131072,
+      "kv_write16_bytes": 512,
+      "projection_macs": 655360,
+      "q6_payload_bytes": 491520,
+      "qk_av_macs": 262144,
+      "query_heads": 8,
+      "total_macs": 917504
+    },
+    "MHA": {
+      "head_dim": 64,
+      "int4_payload_bytes": 524288,
+      "int8_kv_bytes": 262144,
+      "int8_payload_bytes": 1048576,
+      "kv_heads": 8,
+      "kv_state16_bytes": 524288,
+      "kv_write16_bytes": 2048,
+      "projection_macs": 1048576,
+      "q6_payload_bytes": 786432,
+      "qk_av_macs": 262144,
+      "query_heads": 8,
+      "total_macs": 1310720
+    },
+    "MQA": {
+      "head_dim": 64,
+      "int4_payload_bytes": 294912,
+      "int8_kv_bytes": 32768,
+      "int8_payload_bytes": 589824,
+      "kv_heads": 1,
+      "kv_state16_bytes": 65536,
+      "kv_write16_bytes": 256,
+      "projection_macs": 589824,
+      "q6_payload_bytes": 442368,
+      "qk_av_macs": 262144,
+      "query_heads": 8,
+      "total_macs": 851968
+    }
+  },
+  "five_shared_groups_twice": {
+    "hybrid4ssm1gqa_state16_bytes": 1384448,
+    "hybrid4ssm1gqa_unique_mixer_int4_bytes": 3630080,
+    "hybrid_plus_head_state_bytes": 6095872,
+    "hybrid_plus_head_state_runtime1MiB_bytes": 7144448,
+    "hybrid_uncached_mixer_pi_seconds": 1.3698415094339622,
+    "pure128_state16_bytes": 2723840,
+    "pure128_unique_mixer_int4_bytes": 4293120,
+    "pure64_state16_bytes": 1402880,
+    "pure64_unique_mixer_int4_bytes": 4128000
+  },
+  "label": "ANALYTIC / UNCLEAN",
+  "mamba": [
+    {
+      "N": 64,
+      "conv_macs": 4608,
+      "conv_ring16_bytes": 9216,
+      "conv_width": 4,
+      "expand": 2,
+      "fused_state_rw16_bytes": 262144,
+      "groups": 1,
+      "head_dim": 64,
+      "heads": 16,
+      "int4_payload_bytes": 825600,
+      "int8_payload_bytes": 1651200,
+      "mac_equivalent_upper": 1847808,
+      "projection_macs": 1646592,
+      "q6_payload_bytes": 1238400,
+      "recurrent_elements": 65536,
+      "recurrent_state_bytes": {
+        "16": 131072,
+        "32": 262144,
+        "8": 65536
+      },
+      "scan_additions": 131072,
+      "scan_dtx_extra_multiplies": 1024,
+      "scan_multiplications": 196608,
+      "total_state16_bytes": 140288,
+      "uncached_int4_pi_seconds": 0.15577358490566037,
+      "weights_counted": 1651200
+    },
+    {
+      "N": 128,
+      "conv_macs": 5120,
+      "conv_ring16_bytes": 10240,
+      "conv_width": 4,
+      "expand": 2,
+      "fused_state_rw16_bytes": 524288,
+      "groups": 1,
+      "head_dim": 64,
+      "heads": 16,
+      "int4_payload_bytes": 858624,
+      "int8_payload_bytes": 1717248,
+      "mac_equivalent_upper": 2110464,
+      "projection_macs": 1712128,
+      "q6_payload_bytes": 1287936,
+      "recurrent_elements": 131072,
+      "recurrent_state_bytes": {
+        "16": 262144,
+        "32": 524288,
+        "8": 131072
+      },
+      "scan_additions": 262144,
+      "scan_dtx_extra_multiplies": 1024,
+      "scan_multiplications": 393216,
+      "total_state16_bytes": 272384,
+      "uncached_int4_pi_seconds": 0.1620045283018868,
+      "weights_counted": 1717248
+    },
+    {
+      "N": 64,
+      "conv_macs": 2560,
+      "conv_ring16_bytes": 5120,
+      "conv_width": 4,
+      "expand": 1,
+      "fused_state_rw16_bytes": 131072,
+      "groups": 1,
+      "head_dim": 64,
+      "heads": 8,
+      "int4_payload_bytes": 429312,
+      "int8_payload_bytes": 858624,
+      "mac_equivalent_upper": 956928,
+      "projection_macs": 856064,
+      "q6_payload_bytes": 643968,
+      "recurrent_elements": 32768,
+      "recurrent_state_bytes": {
+        "16": 65536,
+        "32": 131072,
+        "8": 32768
+      },
+      "scan_additions": 65536,
+      "scan_dtx_extra_multiplies": 512,
+      "scan_multiplications": 98304,
+      "total_state16_bytes": 70656,
+      "uncached_int4_pi_seconds": 0.0810022641509434,
+      "weights_counted": 858624
+    }
+  ],
+  "rank128_head": {
+    "dense_macs": 2162688,
+    "int4_payload_bytes": 1081344,
+    "params": 2162688
+  },
+  "residuals": [
+    "supplied hardware anchors not independently remeasured",
+    "Tensor64 repository/configuration/precision study inaccessible",
+    "no quantization metadata, scalar parameters or full allocator ledger",
+    "no training, inference, EMU, SIM or PHYS validation"
+  ],
+  "schema": "sco142.analytic_cost.v1"
+}
