@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build
+from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build, build_resumable
 from experiments.g2b_sft_design.p2_general_replay import P2GeneralReplay
 from experiments.g2b_sft_design.templates import load_tokenizer, text_ids
 
@@ -75,6 +75,23 @@ def test_p2_store_pins_original_bytes_and_rejects_overwrite(tmp_path):
         store.document(2)
     with pytest.raises(FileExistsError):
         build(tmp_path, receipt_sha, TOKENIZER, tok_sha, output, limit=1)
+    staged, resumed = tmp_path / "stage.sqlite", tmp_path / "resumed.sqlite"
+    def interrupt(count):
+        assert count == 1
+        raise RuntimeError("simulated interruption")
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged,
+                        batch_size=1, checkpoint=interrupt)
+    assert staged.exists() and not resumed.exists()
+    with pytest.raises(ValueError, match="binding changed"):
+        build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged, limit=1)
+    recovered = build_resumable(tmp_path, receipt_sha, TOKENIZER, tok_sha, resumed, staged,
+                                batch_size=1)
+    recovered_store = P2GeneralStore(resumed, recovered["store_sha256"])
+    assert recovered["documents"] == 2
+    for i in range(2):
+        assert recovered_store.document(i)["tokens"].tolist() == store.document(i)["tokens"].tolist()
+    assert staged.exists()
     binary.write_bytes(b"x" * offset)
     with pytest.raises(ValueError, match="original bytes mismatch"):
         build(tmp_path, receipt_sha, TOKENIZER, tok_sha, tmp_path / "rejected.sqlite")
