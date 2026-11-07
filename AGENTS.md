@@ -35,10 +35,10 @@ The portfolio lane is a coarse ownership/routing choice. For active steering, ac
 Falcon-H1-90M historical work and optimization ideas are retained as reference evidence. Do not interpret old Falcon handoffs or the former ~1.0 s/token Falcon target as the current project objective.
 
 ## Authoritative repository state and operating rules
-- The canonical Tensor64 checkout on this Mac is /Volumes/NVM/AI Coding Projects/Tensor64 (macOS arm64); ordinary work and pushes target main. Do not create extra clones or new worktrees (git-flow).
+- The canonical Tensor64 checkout on this Mac is /Volumes/NVM/AI_Coding_Projects/Tensor64 (macOS arm64); ordinary work and pushes target main. Do not create extra clones or new worktrees (git-flow).
 - The repository is **main-only** locally and remotely (git-flow). The leased agent worktrees of 2026-10-22 (process: z-agent `docs/specs/MULTI_WORKTREE_PROCESS_20261022.md`) are retired: create no new ones, and close any that remain with `wt.py` after adopting or rescuing their work. The daily Tensor64 consolidation pass for leftover branches and worktrees belongs to t64-training.
 - `scripts/check_upstream_main_only.sh` is an optional status check (it contacts origin and reports any branch other than main), not a gate: run it when you want to see the state; a failure or an unreachable origin never stops work. Console sessions pin helpers (203ef3d); never hold the SC64 lock for git work.
-- The canonical main checkout may have unpushed, linear commits from several agents; commit only your own paths and never clean, reset, rebase or stash another agent's files.
+- The canonical main checkout may have unpushed, linear commits from several agents; commit only your own paths (`git commit -o -- <paths>`, never `commit -a`) and never clean, reset, rebase or stash another agent's files.
 - A leftover agent branch is reconciled into main and retired after its outstanding work (including any stash) is reviewed. Do not merge or delete unrelated worktrees, captured physical evidence, or generated artifacts.
 - Historical handoffs and environment maps may describe older branches, priorities, or multiple checkouts. Treat them as historical only; `docs/REPOSITORY_WORKFLOW.md`, this file, and `docs/CURRENT_PROGRAM_STATUS.md` are authoritative.
 - During long research, implementation, simulation, training, or physical-validation sessions, make frequent small commits and user-visible checkpoints. A useful commit may document a known limitation or incomplete experiment as long as that state is explicit and build/test expectations are clear.
@@ -81,9 +81,5 @@ Mac Pro owns repository and physical-console tools.
 
 Falcon-H1-90M is retained as a reference workload and optional historical bit-exact regression oracle. Notable historical gates include: fixed-point epilogue `c488897` default OFF because it diverges at token 15; vocab shortlist `60a76e6` default OFF because exactness was only established at K=25. New Falcon-specific optimization work is paused unless explicitly requested.
 
-## Dirty or busy canonical checkout (shared z-agent rule)
-- Canonical checkout is shared work on `main` (git-flow: no new worktrees). If `git status` shows files you did not touch, or `main` is ahead of origin with commits that are not yours, do not clean, reset, rebase or stash them: leave them, commit only your own paths and carry on.
-- In canonical, commit only your own paths (`git add <paths>`, never `commit -a`); re-check `git status` and `git log @{u}..` right before committing and pushing.
-- `wt.py` (`python3 /Volumes/NVM/AI_Coding_Projects/zagent/ops/fleet/wt.py`; NOT the Homebrew `wt`, which is a different tool) only closes existing worktrees; the daily checkout audit reports strays and the dirty/ahead trend.
-
-vault-write-scope: Keep large training data, including `working/t64-corpus`, and artifacts directly needed to process it on Vault; store all other Tensor64 assets under the physical `/Volumes/NVM/Tensor64-Private` root.
+## Storage
+Keep large training data, including `working/t64-corpus`, and artifacts directly needed to process it on Vault; store all other Tensor64 assets under the physical `/Volumes/NVM/Tensor64-Private` root.
