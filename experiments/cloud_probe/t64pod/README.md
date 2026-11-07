@@ -1,8 +1,9 @@
 # t64pod
 
-Run one existing Tensor64 trainer arm, retain its checkpoints and hashed receipts
-on NVM, and delete the exact job's pod and network volume. The command defaults
-to read-only API access. **This burst seat has not launched any paid resource.**
+Run budgeted Tensor64 training arms, arbitrary pinned-source experiment argv,
+or OpenAI-compatible quantized inference on RunPod Secure Cloud. Retain
+checkpoints and receipts on NVM; delete the job's pod and any network volume
+with API confirmation. Mutations require explicit `--execute`.
 
 The $100 account-wide cap includes all prior consumption through November 30.
 The old $30 run sheet and the budgetctl incremental-only accounting are superseded
@@ -134,8 +135,9 @@ The watcher begins deletion at the start of the teardown allowance, repeatedly
 sweeps exact job names through the deadline (including late ambiguous creates),
 and verifies absence through the API. A watcher on the launching host is refused.
 The launcher monitors heartbeat freshness and cancels work if it becomes stale.
-This issue did not deploy or qualify a second host; Training must do that in its
-own execution issue before running the paid command.
+WRX80 is now qualified as the independent watcher host. Its Windows/Zen 3
+binary uses the already-mounted `N:` RunPod state and its existing credential;
+no second API key is copied. Windows ledger admission deliberately fails closed.
 
 From this directory, the exact one-arm launch command is:
 
@@ -191,3 +193,147 @@ spending ceiling or crash-independent deletion has been live-qualified here.
 Do not describe this as an unconditional provider-enforced $100 guarantee or a
 qualified paid launch. A real launch needs the independent watchdog and current
 account cost terms verified by Training. No top-up is performed by this tool.
+
+## GPU preferences, experiment argv, and inference (owner RunPod ask)
+
+The optional `gpu_preferences` arm field is an ordered list of **RunPod catalog IDs**
+(e.g. `["NVIDIA GeForce RTX 4090","NVIDIA L40S","NVIDIA GeForce RTX 5090"]`).
+The command uses the catalog price and bounded wall-clock to price an
+unmeasured SKU. Matched, measured training throughput still wins the training
+ranking; projections do not count as measurements. It refreshes the live catalog
+before creation, tries alternate data centers and GPUs after definitive create
+rejections only, and **never retries an ambiguous POST**. The worst-case ledger
+reservation includes the *most expensive configured choice*, even if temporarily
+unavailable. `max_job_usd` is an optional second, stricter per-job ceiling.
+
+Three arm `kind` values use the same provider, microdollar ledger and watcher:
+
+- `train` (legacy default): fixed `experiments.t64_quality.train_t64cs`
+  with pinned `trainer_args`, required train bins and tokenizer.
+- `experiment`: `command` is an array of literal argv, such as
+  `["python","-u","-m","experiments.some_module","--seed","1"]`. It runs
+  from the pinned source archive after the same SHA-256-verified asset staging,
+  logging and result return. Use `python -m` for importable packages or
+  `python path/to/script.py` relative to the archive. No shell input is evaluated.
+- `serve`: published Hugging Face **quantization**, no source archive or
+  data asset. Use official `vllm/vllm-openai:v...` with a prequantized
+  `AWQ`/`GPTQ` repo, or `ghcr.io/ggml-org/llama.cpp:server-cuda` with
+  a `GGUF` repo and explicit `gguf_quant` (e.g. `Q4_K_M`). **Never fall
+  back to BF16**. The pod exposes `8000/http` through RunPod HTTPS.
+  A per-job server token is saved in the NVM result directory mode 0600;
+  the launcher prints the OpenAI-compatible `https://POD-ID-8000.proxy.runpod.net/v1`
+  base URL and token-file path after a successful `/v1/chat/completions` probe.
+  Use `stop` to delete the pod immediately. Serve uses *no network volume*.
+
+For a training arm, create and pin a JSON manifest with `kind:"train"`,
+`gpu_preferences`, positive `training_positions`, verified cost terms,
+and all train/tokenizer assets. For a one-off experiment, set
+`kind:"experiment"`, `training_positions:0`, `command:[...]`,
+`gpu_preferences`, and optional hashed assets. Keep the PyTorch stock
+image and the whole time/cost envelope in either case. Then run on the Mac:
+
+```sh
+cd /Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/cloud_probe/t64pod
+T=/Volumes/NVM/Tensor64-Private/working/t64pod/bin/mac-m2-ultra/t64pod
+S=/Volumes/NVM/AI_Agent_Runtime/state/runpod
+"$T" pin --arm "$S/my-arm-input.json" --output "$S/my-arm-pinned.json"
+"$T" quote --arm "$S/my-arm-pinned.json" --measurements measurements.json --verify-inputs
+# Start the WRX80 watcher below, then within 60 seconds:
+"$T" run --arm "$S/my-arm-pinned.json" --measurements measurements.json --job my-job --execute
+```
+
+Run `pin` again before a new job only if source/assets changed; **never
+reuse a job name**. Archive commit pinning excludes dirty checkout changes.
+For an experiment use the same commands but a `kind:"experiment"` arm and
+a literal `command` instead of `trainer_args`.
+
+### Independent WRX80 watcher
+
+WRX80 watcher binary: `E:\z-build\t64pod\t64pod.exe`, cross-compiled
+`GOOS=windows GOARCH=amd64 GOAMD64=v3 CGO_ENABLED=0` for native Zen 3.
+Source is the same Go module; the Windows build refuses canonical ledger
+writes, running **only** `watch`. The existing `N:` share provides
+`N:\AI_Agent_Runtime\state\runpod\api_key` without copying a key.
+Always verify a new receipt `t64pod-watch-JOB.json` has host `WRX80`,
+current heartbeat, and the correct deadline before launching on Mac.
+
+On WRX80, from PowerShell 7 (use the Mac `wrxps` bridge with a **script**
+staged under `/Volumes/NVM/AI_Agent_Runtime/tmp/`, not quoted SSH):
+
+```powershell
+$exe='E:\z-build\t64pod\t64pod.exe'
+$state='N:\AI_Agent_Runtime\state\runpod'
+$arm='N:\AI_Agent_Runtime\state\runpod\my-arm-pinned.json'
+$job='my-job'
+Start-Process -FilePath $exe -ArgumentList @(
+  'watch','--arm',$arm,'--state',$state,'--job',$job,'--execute'
+) -PassThru -RedirectStandardOutput 'E:\z-build\t64pod\watch.out' `
+  -RedirectStandardError 'E:\z-build\t64pod\watch.err'
+```
+
+From Mac, transfer any rebuilt **non-secret** Windows executable with
+`scp /Volumes/NVM/AI_Agent_Runtime/tmp/t64pod.exe wrx80:E:/z-build/t64pod/t64pod.exe`
+(while no watcher is running). Check that `N:` is still accessible to the
+detached WRX80 watcher. It publishes periodic atomic heartbeats and independently
+reaps exact job names at the deadline, even if the launching Mac exits.
+
+### Serve, stop, and reconcile a bill
+
+A sample inference arm (fill the current catalog IDs and confirm live terms):
+
+```json
+{
+  "name":"small-gguf-serve","kind":"serve","label":"SERVE",
+  "train_seconds":430,"setup_seconds":480,
+  "transfer_seconds":60,"teardown_seconds":170,
+  "disk_gb":30,"volume_gb":0,
+  "disk_usd_per_gb_month":"0.10","volume_usd_per_gb_month":"0.07",
+  "egress_allowance_usd":"0.20","fees_allowance_usd":"0.20",
+  "cost_terms_evidence":"runpod.io/pricing (verify against live terms)",
+  "cost_terms_verified":true,"max_job_usd":"2",
+  "gpu_preferences":["NVIDIA GeForce RTX 4090","NVIDIA L40S"],
+  "image":"ghcr.io/ggml-org/llama.cpp:server-cuda",
+  "serve_engine":"llama","hf_model":"bartowski/SmolLM2-360M-Instruct-GGUF",
+  "gguf_quant":"Q4_K_M"
+}
+```
+
+The example totals **20 minutes including 60s watcher startup allowance**.
+Start the independent watcher with this arm and unique job name first. On Mac:
+
+```sh
+T=/Volumes/NVM/Tensor64-Private/working/t64pod/bin/mac-m2-ultra/t64pod
+S=/Volumes/NVM/AI_Agent_Runtime/state/runpod
+"$T" quote --arm "$S/my-serve.json" --measurements measurements.json --verify-inputs
+"$T" serve --arm "$S/my-serve.json" --measurements measurements.json --job my-serve --execute
+# On success, inspect URL and token-file path printed by serve.
+"$T" stop --job my-serve --execute
+# Run again after provider billing posts the charge:
+"$T" bill --job my-serve --execute
+```
+
+`stop` requires an active journaled reservation. It deletes by exact owned
+name and checks pod/volume absence through paginated APIs before closing the
+reservation. `bill` reads RunPod `/v2/billing/pods` filtered to the pod ID,
+validates per-pod totals, and appends `billed` to the same ledger once the
+charge posts. Pending billing is reported as **pending**, not a fictional $0
+cost. The original full reservation is retained in the ledger even after
+recording actual billed dollars. Use `quote` for a full account inventory
+check. No provider can guarantee an absolute cost ceiling if connectivity
+to both launcher and watcher fails or bills arrive late.
+
+### Paid smoke record
+
+The single owner-approved smoke used the 4090 Secure pod
+`p1-smoke-1107` (`u53cz6h8eg86ch`) with
+`bartowski/SmolLM2-360M-Instruct-GGUF:Q4_K_M`, server CUDA, and the
+RunPod HTTPS proxy. Authenticated `/v1/chat/completions` returned a
+nonempty response. The pod was created at 18:37:34 UTC and deleted by
+18:38:26 UTC, roughly 52 seconds, with no network volume created.
+An explicit `stop` succeeded and the subsequent full-account inventory
+returned **zero pods, zero network volumes and zero global volumes**.
+The initial worst-case reservation was **$0.805001** under the $2
+smoke ceiling. The real per-pod charge had not posted when queried; run
+`bill --job p1-smoke-1107 --execute` to append it once available.
+Receipt/checkpoint files are retained under
+`/Volumes/NVM/Tensor64-Private/working/t64pod/p1-smoke-1107/`.

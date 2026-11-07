@@ -1,5 +1,5 @@
-// t64pod quotes and runs one existing Tensor64 training arm. No provider mutation
-// is possible without the explicit run/watch/reap --execute command.
+// t64pod admits bounded Tensor64 training, experiment and inference jobs.
+// Provider mutations require explicit run/serve/watch/stop/reap --execute.
 package main
 
 import (
@@ -20,7 +20,7 @@ const defaultResults = "/Volumes/NVM/Tensor64-Private/working/t64pod"
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: t64pod quote|pin|run|watch|reap [flags]; run/watch/reap require --execute for paid-resource mutations")
+		return errors.New("usage: t64pod quote|pin|run|serve|watch|stop|reap|bill [flags]; run/serve/watch/stop/reap/bill require --execute")
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	state := fs.String("state", defaultState, "existing Runpod state directory (key read only from api_key)")
@@ -38,11 +38,11 @@ func run(ctx context.Context, args []string) error {
 	if fs.NArg() != 0 {
 		return errors.New("unexpected positional arguments")
 	}
-	if args[0] != "quote" && args[0] != "pin" && args[0] != "run" && args[0] != "watch" && args[0] != "reap" {
+	if args[0] != "quote" && args[0] != "pin" && args[0] != "run" && args[0] != "serve" && args[0] != "watch" && args[0] != "stop" && args[0] != "reap" && args[0] != "bill" {
 		return errors.New("unknown command")
 	}
 	var arm plan
-	if args[0] == "quote" || args[0] == "pin" || args[0] == "run" || args[0] == "watch" {
+	if args[0] == "quote" || args[0] == "pin" || args[0] == "run" || args[0] == "serve" || args[0] == "watch" {
 		var err error
 		arm, err = loadPlan(*armFile)
 		if err != nil {
@@ -60,10 +60,33 @@ func run(ctx context.Context, args []string) error {
 	}
 	mutate := args[0] != "quote"
 	if mutate && !*executeFlag {
-		return errors.New("read-only default: run/watch/reap require --execute")
+		return errors.New("read-only default: run/serve/watch/stop/reap/bill require --execute")
 	}
 	if args[0] == "quote" && *executeFlag {
 		return errors.New("quote cannot accept --execute")
+	}
+	// Watch is intentionally ledger-free: WRX80 reads the shared N: credential
+	// and writes heartbeats to N:, without duplicating a secret or acquiring
+	// the Mac admission ledger (whose OS flock is unavailable on Windows).
+	if args[0] == "watch" {
+		p, err := newProvider(*state, true)
+		if err != nil {
+			return err
+		}
+		deadline := time.Now().UTC().Add(time.Duration(arm.seconds()+60) * time.Second)
+		if *until != "" {
+			deadline, err = time.Parse(time.RFC3339, *until)
+			if err != nil {
+				return err
+			}
+		}
+		return watch(ctx, p, *state, *job, deadline, arm.TeardownSeconds)
+	}
+	if args[0] == "serve" && arm.jobKind() != "serve" {
+		return errors.New("serve command requires kind=serve")
+	}
+	if args[0] == "run" && arm.jobKind() == "serve" {
+		return errors.New("use serve for kind=serve")
 	}
 	p, err := newProvider(*state, mutate)
 	if err != nil {
@@ -81,7 +104,7 @@ func run(ctx context.Context, args []string) error {
 	// The first provider operation is the complete historic account-spend read.
 	spent, err := p.billing(ctx)
 	if err != nil {
-		if args[0] != "watch" && args[0] != "reap" {
+		if args[0] != "stop" && args[0] != "reap" && args[0] != "bill" {
 			return err
 		}
 		fmt.Fprintln(os.Stderr, "billing unavailable; allowing cleanup-only command, never new resources")
@@ -91,30 +114,43 @@ func run(ctx context.Context, args []string) error {
 	if l.Spent+l.active() >= alarmUSD {
 		fmt.Fprintln(os.Stderr, "ALARM: account spend plus protected commitments is at least $80")
 	}
-	if args[0] == "watch" {
-		deadline := time.Now().UTC().Add(time.Duration(arm.seconds()+60) * time.Second)
-		if *until != "" {
-			deadline, err = time.Parse(time.RFC3339, *until)
-			if err != nil {
-				return err
-			}
+	if args[0] == "bill" {
+		r, ok := l.Jobs[*job]
+		if !ok || !r.Closed || r.Pod == "" {
+			return errors.New("bill requires a closed job with recorded pod ID")
 		}
-		l.Close()
-		l = nil // Watcher must not hold the launcher's admission lock.
-		return watch(ctx, p, *state, *job, deadline, arm.TeardownSeconds)
+		actual, posted, billErr := p.podBilling(ctx, r.Pod)
+		if billErr != nil {
+			return billErr
+		}
+		if !posted {
+			fmt.Println("Provider per-pod billing pending; full reserved envelope remains protected.")
+			return nil
+		}
+		if err = l.recordActual(*job, actual); err != nil {
+			return err
+		}
+		fmt.Println("Provider per-pod actual billed USD:", actual.String())
+		return os.WriteFile(filepath.Join(*resultRoot, *job, "billing.json"), formatBillingReceipt(*job, r.Pod, actual, true), 0600)
 	}
-	if args[0] == "reap" {
+	if args[0] == "reap" || args[0] == "stop" {
 		r, ok := l.Jobs[*job]
 		if !ok || r.Closed || !safeName.MatchString(*job) {
-			return errors.New("reap requires an unresolved journaled job")
+			return errors.New("stop/reap requires an open journaled job")
 		}
-		if time.Now().Before(r.Deadline) {
-			return errors.New("reservation remains protected until its watchdog deadline; inspect resources without releasing it early")
+		if args[0] == "reap" && time.Now().Before(r.Deadline) {
+			return errors.New("use stop for intentional early deletion; reap only after deadline")
 		}
 		if err = p.cleanup(ctx, *job); err != nil {
 			return err
 		}
-		return l.append(event{Kind: "close", Job: *job})
+		if err = l.append(event{Kind: "close", Job: *job}); err != nil {
+			return err
+		}
+		if *resultRoot != "" {
+			_ = writeJSON(filepath.Join(*resultRoot, *job, "stop-receipt.json"), map[string]any{"job": *job, "reason": args[0], "api_verified_absent": true, "reserved_usd": r.Amount})
+		}
+		return nil
 	}
 	if err = withinCampaign(time.Now(), arm.seconds()+60); err != nil {
 		return err
@@ -145,7 +181,7 @@ func run(ctx context.Context, args []string) error {
 	if err = l.admit(q.Maximum); err != nil {
 		return err
 	}
-	if *verify || args[0] == "run" {
+	if *verify || args[0] == "run" || args[0] == "serve" {
 		if err = arm.verifyAssets(); err != nil {
 			return err
 		}
@@ -169,6 +205,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	if !filepath.IsAbs(*resultRoot) {
 		return errors.New("results must use an absolute NVM path")
+	}
+	if args[0] == "serve" {
+		return executeServe(ctx, p, l, *state, *resultRoot, *job, arm, q)
 	}
 	return execute(ctx, p, l, *state, *resultRoot, *job, arm, q)
 }

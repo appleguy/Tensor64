@@ -13,7 +13,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 )
@@ -53,6 +52,13 @@ type plan struct {
 	Image           string   `json:"image"`
 	Assets          []asset  `json:"assets"`
 	Args            []string `json:"trainer_args"`
+	Kind            string   `json:"kind,omitempty"`
+	GPUs            []string `json:"gpu_preferences,omitempty"`
+	Command         []string `json:"command,omitempty"`
+	ServeEngine     string   `json:"serve_engine,omitempty"`
+	Model           string   `json:"hf_model,omitempty"`
+	GGUFQuant       string   `json:"gguf_quant,omitempty"`
+	MaxJob          USD      `json:"max_job_usd,omitempty"`
 }
 
 func loadPlan(file string) (p plan, err error) {
@@ -75,47 +81,117 @@ func loadPlan(file string) (p plan, err error) {
 func (p plan) seconds() int64 {
 	return p.TrainSeconds + p.SetupSeconds + p.TransferSeconds + p.TeardownSeconds
 }
+func (p plan) jobKind() string {
+	if p.Kind == "" {
+		return "train"
+	}
+	return p.Kind
+}
+
+var hfID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
 func (p plan) validate(pins bool) error {
-	if !safeName.MatchString(p.Name) || p.Label != "UNCLEAN" || len(p.Residuals) == 0 {
-		return errors.New("plan requires a short name, UNCLEAN label and residual list")
+	kind := p.jobKind()
+	if kind != "train" && kind != "experiment" && kind != "serve" {
+		return errors.New("kind must be train, experiment or serve")
 	}
-	if p.Positions <= 0 || p.Positions > 100_000_000_000 || p.TrainSeconds < 1 || p.SetupSeconds < 1 || p.TransferSeconds < 1 || p.TeardownSeconds < 60 || p.seconds() > 24*3600 || p.TrainSeconds > 24*3600 || p.SetupSeconds > 24*3600 || p.TransferSeconds > 24*3600 || p.TeardownSeconds > 3600 {
-		return errors.New("invalid positions/time envelope (maximum 24h total)")
+	if !safeName.MatchString(p.Name) || p.Label == "" || (kind == "train" && (p.Label != "UNCLEAN" || len(p.Residuals) == 0)) {
+		return errors.New("invalid plan name/label/residual provenance")
 	}
-	if p.DiskGB < 10 || p.DiskGB > 4096 || p.VolumeGB < 10 || p.VolumeGB > 4096 || p.DiskRate <= 0 || p.VolumeRate <= 0 || p.DiskRate > 1_000_000 || p.VolumeRate > 1_000_000 || p.Egress > capUSD || p.Fees > capUSD || p.CostTerms == "" {
-		return errors.New("invalid/missing all-in cost bounds and evidence")
+	if (kind == "train" && (p.Positions <= 0 || p.Positions > 100_000_000_000)) ||
+		p.TrainSeconds < 1 || p.SetupSeconds < 1 || p.TransferSeconds < 1 ||
+		p.TeardownSeconds < 60 || p.TeardownSeconds > 3600 ||
+		p.seconds() > 24*3600 || p.TrainSeconds > 24*3600 ||
+		p.SetupSeconds > 24*3600 || p.TransferSeconds > 24*3600 {
+		return errors.New("invalid position/time envelope (24h maximum)")
 	}
-	if len(p.Args) > 256 {
-		return errors.New("too many trainer arguments")
+	if p.DiskGB < 10 || p.DiskGB > 4096 || p.VolumeGB < 0 || p.VolumeGB > 4096 ||
+		(kind != "serve" && p.VolumeGB < 10) || (kind == "serve" && p.VolumeGB != 0) ||
+		p.DiskRate <= 0 || p.DiskRate > 1_000_000 ||
+		(p.VolumeGB > 0 && (p.VolumeRate <= 0 || p.VolumeRate > 1_000_000)) ||
+		p.Egress < 0 || p.Egress > capUSD || p.Fees < 0 || p.Fees > capUSD ||
+		p.MaxJob < 0 || p.MaxJob > capUSD || p.CostTerms == "" {
+		return errors.New("invalid/missing all-in cost bounds or evidence")
 	}
-	for _, arg := range p.Args {
-		if strings.ContainsRune(arg, 0) {
-			return errors.New("NUL in trainer argument")
+	if len(p.GPUs) > 32 {
+		return errors.New("too many GPU preferences")
+	}
+	seenGPUs := map[string]bool{}
+	for _, id := range p.GPUs {
+		if id == "" || len(id) > 128 || seenGPUs[id] {
+			return errors.New("empty/duplicate/oversize GPU id")
 		}
-		for _, key := range []string{"--data-dir", "--tokenizer", "--save-dir"} {
-			if arg == key || strings.HasPrefix(arg, key+"=") {
-				return fmt.Errorf("%s is pinned by t64pod", key)
+		seenGPUs[id] = true
+	}
+	if len(p.Args) > 256 || len(p.Command) > 256 {
+		return errors.New("too many command arguments")
+	}
+	for _, arg := range append(append([]string{}, p.Args...), p.Command...) {
+		if strings.ContainsRune(arg, 0) || len(arg) > 8192 {
+			return errors.New("NUL/oversized argument")
+		}
+	}
+	if kind == "train" {
+		if len(p.Command) != 0 || p.ServeEngine != "" || p.Model != "" {
+			return errors.New("train cannot use experiment/serve options")
+		}
+		for _, arg := range p.Args {
+			for _, key := range []string{"--data-dir", "--tokenizer", "--save-dir"} {
+				if arg == key || strings.HasPrefix(arg, key+"=") {
+					return fmt.Errorf("%s is pinned by t64pod", key)
+				}
 			}
+		}
+	} else if kind == "experiment" {
+		if len(p.Command) == 0 || p.Command[0] == "" || len(p.Args) != 0 || p.ServeEngine != "" || p.Model != "" {
+			return errors.New("experiment requires literal command argv, not trainer_args")
+		}
+	} else {
+		if len(p.Command) != 0 || len(p.Args) != 0 || !hfID.MatchString(p.Model) {
+			return errors.New("serve requires Hugging Face namespace/model and no trainer command")
+		}
+		upper := strings.ToUpper(p.Model)
+		if p.ServeEngine == "vllm" {
+			if !strings.Contains(upper, "AWQ") && !strings.Contains(upper, "GPTQ") {
+				return errors.New("vLLM requires a published AWQ/GPTQ quant model id, never default BF16")
+			}
+		} else if p.ServeEngine == "llama" {
+			if !strings.Contains(upper, "GGUF") || (p.GGUFQuant != "Q4_K_M" && p.GGUFQuant != "Q4_0" && p.GGUFQuant != "Q5_K_M" && p.GGUFQuant != "Q8_0") {
+				return errors.New("llama server requires published GGUF repo and explicit quant (never default BF16)")
+			}
+		} else {
+			return errors.New("serve_engine must be vllm or llama")
 		}
 	}
 	if !pins {
 		return nil
 	}
-	if !sourceSHA.MatchString(p.Source) || !filepath.IsAbs(p.Repo) || !strings.HasPrefix(p.Image, "runpod/pytorch:") {
-		return errors.New("launch requires a full source SHA, absolute repo and stock Runpod PyTorch image")
+	if kind == "serve" {
+		if len(p.Assets) != 0 || p.Source != "" || p.Repo != "" {
+			return errors.New("serve pulls published quant only, no source/assets")
+		}
+		if p.ServeEngine == "vllm" && !strings.HasPrefix(p.Image, "vllm/vllm-openai:v") {
+			return errors.New("serve needs pinned official vLLM stock image")
+		}
+		if p.ServeEngine == "llama" && !strings.HasPrefix(p.Image, "ghcr.io/ggml-org/llama.cpp:server-cuda") {
+			return errors.New("serve needs official CUDA llama.cpp server image")
+		}
+		return nil
 	}
-	if len(p.Assets) == 0 {
-		return errors.New("launch requires pinned tokenizer and data assets")
+	if !sourceSHA.MatchString(p.Source) || !filepath.IsAbs(p.Repo) || !strings.HasPrefix(p.Image, "runpod/pytorch:") {
+		return errors.New("launch requires full source SHA, absolute repo and stock PyTorch image")
 	}
 	seen := map[string]bool{}
 	hasTokenizer, hasTrain := false, false
 	for _, a := range p.Assets {
 		d := a.Destination
-		if path.Clean(d) != d || strings.HasPrefix(d, "/") || strings.ContainsAny(d, "\r\n\\") || strings.HasPrefix(d, "../") || (!strings.HasPrefix(d, "data/") && !strings.HasPrefix(d, "tokenizer/")) || seen[d] || !filepath.IsAbs(a.Path) || !digest.MatchString(a.SHA256) {
+		if path.Clean(d) != d || strings.HasPrefix(d, "/") || strings.ContainsAny(d, "\r\n\\") ||
+			strings.HasPrefix(d, "../") || (!strings.HasPrefix(d, "data/") && !strings.HasPrefix(d, "tokenizer/")) ||
+			seen[d] || !filepath.IsAbs(a.Path) || !digest.MatchString(a.SHA256) {
 			return errors.New("invalid/duplicate asset path or missing SHA-256")
 		}
 		if a.Role != "train" && a.Role != "validation" && a.Role != "metadata" && a.Role != "tokenizer" {
-			return errors.New("asset role must be train, validation, metadata or tokenizer; lockbox is forbidden")
+			return errors.New("asset role must not be lockbox")
 		}
 		if a.Role == "train" {
 			hasTrain = true
@@ -125,8 +201,8 @@ func (p plan) validate(pins bool) error {
 		}
 		seen[d] = true
 	}
-	if !hasTrain || !hasTokenizer {
-		return errors.New("missing training bins or tokenizer/tokenizer.json")
+	if kind == "train" && (!hasTrain || !hasTokenizer) {
+		return errors.New("train missing training bins or tokenizer")
 	}
 	return nil
 }
@@ -158,6 +234,9 @@ func (p plan) verifyAssets() error {
 	return nil
 }
 func pinPlan(p *plan) error {
+	if p.jobKind() == "serve" {
+		return p.validate(true)
+	}
 	if p.Source != "HEAD" && !sourceSHA.MatchString(p.Source) {
 		return errors.New("pin source must be HEAD or a full commit SHA")
 	}
@@ -205,63 +284,9 @@ type quote struct {
 	Alarm                 bool     `json:"alarm_at_80"`
 	Launchable            bool     `json:"pins_verified"`
 	Notes                 []string `json:"notes"`
+	measurements          []measurement
 }
 
-func makeQuote(p plan, catalog []gpu, measurements []measurement, spent USD) (quote, error) {
-	q := quote{Job: p.Name, WallSeconds: p.seconds() + 60, Spent: spent, Remaining: capUSD - spent}
-	var best *measurement
-	var chosen *gpu
-	dc := ""
-	for i := range measurements {
-		m := &measurements[i]
-		if !m.Measured || m.PositionsPerSecond <= 0 || m.PositionsPerSecond > 100_000_000 || m.Evidence == "" || m.Workload == "" || (m.GPU != "NVIDIA GeForce RTX 4090" && !strings.HasPrefix(m.GPU, "NVIDIA H100")) {
-			continue
-		}
-		for j := range catalog {
-			g := &catalog[j]
-			if g.ID != m.GPU || g.Price.Secure <= 0 || g.Price.Secure > 100_000_000 || g.Availability == "NONE" || g.Availability == "" {
-				continue
-			}
-			dcs := []string{}
-			for _, d := range g.DataCenters {
-				if d.Availability != "NONE" && d.Availability != "" {
-					dcs = append(dcs, d.ID)
-				}
-			}
-			sort.Strings(dcs)
-			if len(dcs) == 0 {
-				continue
-			}
-			if best == nil || int64(g.Price.Secure)*best.PositionsPerSecond < int64(chosen.Price.Secure)*m.PositionsPerSecond {
-				best = m
-				chosen = g
-				dc = dcs[0]
-			}
-		}
-	}
-	if best == nil {
-		return q, errors.New("no available 4090/H100 with measured ladder throughput; projections cannot select a GPU")
-	}
-	q.GPU = chosen.ID
-	q.DataCenter = dc
-	q.Hourly = chosen.Price.Secure
-	q.PositionsPerSecond = best.PositionsPerSecond
-	q.Evidence = best.Evidence
-	q.EstimatedTrainSeconds = (p.Positions + best.PositionsPerSecond - 1) / best.PositionsPerSecond
-	if q.EstimatedTrainSeconds > p.TrainSeconds {
-		return q, errors.New("measured training estimate exceeds train_seconds cap")
-	}
-	q.DollarsPerBillion = prorate(q.Hourly, 1, 1_000_000_000, 3600*best.PositionsPerSecond)
-	q.GPUCost = prorate(q.Hourly, 1, q.WallSeconds, 3600)
-	// Bill storage in whole hours, plus one rounding hour. No stopped resources are retained.
-	hours := (q.WallSeconds+3599)/3600 + 1
-	q.StorageCost = prorate(p.DiskRate, p.DiskGB, hours, 720) + prorate(p.VolumeRate, p.VolumeGB, hours, 720)
-	q.Other = p.Egress + p.Fees
-	q.Maximum = q.GPUCost + q.StorageCost + q.Other
-	q.Alarm = spent+q.Maximum >= alarmUSD
-	q.Notes = []string{"Catalog quote is not a capacity reservation or provider-enforced lifetime.", "L255 ladder throughput is a cost proxy, not a measured G2-B throughput result.", "Storage rates, egress and fees are declared bounds; verify account terms before a paid run.", "No pod or volume created by quote."}
-	return q, nil
-}
 func withinCampaign(now time.Time, seconds int64) error {
 	end, _ := time.Parse(time.RFC3339, cutoff)
 	if !now.Add(time.Duration(seconds) * time.Second).Before(end) {

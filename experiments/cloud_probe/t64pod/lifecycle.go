@@ -185,8 +185,13 @@ func scp(ctx context.Context, state string, e endpoint, local, remote string, do
 	return command(ctx, os.Stderr, os.Stderr, "scp", args...)
 }
 func workerScript(p plan) string {
-	args := []string{"python", "-u", "-m", trainer, "--data-dir", "/workspace/t64/data", "--tokenizer", "/workspace/t64/tokenizer", "--save-dir", "/workspace/t64/results"}
-	args = append(args, p.Args...)
+	var args []string
+	if p.jobKind() == "experiment" {
+		args = append(args, p.Command...)
+	} else {
+		args = []string{"python", "-u", "-m", trainer, "--data-dir", "/workspace/t64/data", "--tokenizer", "/workspace/t64/tokenizer", "--save-dir", "/workspace/t64/results"}
+		args = append(args, p.Args...)
+	}
 	quoted := []string{}
 	for _, arg := range args {
 		quoted = append(quoted, quoteArg(arg))
@@ -399,34 +404,12 @@ func execute(ctx context.Context, p *provider, l *ledger, state, resultRoot, job
 		}
 		retErr = errors.Join(retErr, cleanupErr, writeJSON(filepath.Join(dir, "receipt.json"), receipt))
 	}()
-	name := "t64pod-" + job
 	workCtx, cancel := context.WithDeadline(monitoredCtx, w.Deadline.Add(-time.Duration(arm.TransferSeconds+arm.TeardownSeconds)*time.Second))
 	defer cancel()
-	var vol resource
-	if err = p.call(workCtx, "POST", "/network-volumes", map[string]any{"name": name, "dataCenter": q.DataCenter, "size": arm.VolumeGB, "type": "STANDARD"}, &vol); err != nil {
-		uncertainCreate = true
-		return err
-	}
-	if vol.ID == "" {
-		uncertainCreate = true
-		return errors.New("create volume returned no ID; cleanup by journaled name")
-	}
-	if err = l.append(event{Kind: "attach", Job: job, Volume: vol.ID}); err != nil {
-		return err
-	}
-	var created pod
-	body := map[string]any{"name": name, "image": arm.Image, "disk": arm.DiskGB, "cloud": "SECURE", "dataCenterIds": []string{q.DataCenter}, "gpu": map[string]any{"id": q.GPU, "count": 1, "minCudaVersion": "12.8"}, "startSsh": true, "ports": []string{"22/tcp"}, "env": map[string]string{"PUBLIC_KEY": strings.TrimSpace(string(pub))}, "mounts": map[string]any{"network": []map[string]string{{"volumeId": vol.ID, "path": "/workspace/t64"}}}}
-	// Never retry a create, including transport errors. Deferred name-scoped cleanup resolves ambiguity.
-	if err = p.call(workCtx, "POST", "/pods", body, &created); err != nil {
-		uncertainCreate = true
-		return err
-	}
-	if created.ID == "" {
-		uncertainCreate = true
-		return errors.New("create pod returned no ID; cleanup by journaled name")
-	}
-	if err = l.append(event{Kind: "attach", Job: job, Pod: created.ID}); err != nil {
-		return err
+	created, selected, unknown, createErr := p.createWithFallback(workCtx, l, arm, q, job, string(pub), "")
+	uncertainCreate = unknown
+	if createErr != nil {
+		return createErr
 	}
 	var e endpoint
 	setupEnd := time.Now().Add(time.Duration(arm.SetupSeconds) * time.Second)
@@ -435,11 +418,11 @@ func execute(ctx context.Context, p *provider, l *ledger, state, resultRoot, job
 		if err = p.call(workCtx, "GET", "/pods/"+created.ID, nil, &current); err != nil {
 			return err
 		}
-		if current.Cost > q.Hourly {
+		if current.hourly() > selected.Hourly {
 			return errors.New("pod hourly price exceeds quote; terminating immediately")
 		}
 		if current.Status == "RUNNING" && current.SSH.Direct != nil {
-			if current.Cost <= 0 {
+			if current.hourly() <= 0 {
 				return errors.New("pod price missing")
 			}
 			e = *current.SSH.Direct

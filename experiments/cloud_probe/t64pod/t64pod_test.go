@@ -390,6 +390,10 @@ func TestAmbiguousCreateRetainsReservationWithoutRetry(t *testing.T) {
 	}
 	creates := 0
 	api := fakeProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/catalog/gpus" {
+			reply(t, w, `{"gpus":[{"id":"NVIDIA GeForce RTX 4090","price":{"secure":"0.89"},"availability":"LOW","dataCenters":[{"id":"EU-RO-1","availability":"LOW"}]}]}`)
+			return
+		}
 		if r.Method == "POST" {
 			creates++
 			w.WriteHeader(503)
@@ -402,12 +406,213 @@ func TestAmbiguousCreateRetainsReservationWithoutRetry(t *testing.T) {
 		}
 		must(t, json.NewEncoder(w).Encode(map[string]any{field: []resource{}, "pagination": map[string]bool{"hasNextPage": false}}))
 	}, true)
-	q := quote{Maximum: usd(t, "5"), WallSeconds: p.seconds() + 60, Hourly: usd(t, "0.89")}
+	q := quote{Maximum: usd(t, "5"), WallSeconds: p.seconds() + 60, Hourly: usd(t, "0.89"),
+		GPUCost: usd(t, "5"), GPU: "NVIDIA GeForce RTX 4090", measurements: fixtureMeasurements()}
 	err = execute(context.Background(), api, l, state, t.TempDir(), "ambiguous", p, q)
 	if err == nil || !strings.Contains(err.Error(), "ambiguous create") || strings.Contains(err.Error(), "secret-test-key") {
 		t.Fatalf("unexpected outcome: %v", err)
 	}
 	if creates != 1 || l.active() != q.Maximum || l.Jobs["ambiguous"].Closed {
 		t.Fatal("ambiguous create retried or reservation released")
+	}
+}
+
+func TestGPUPreferenceFallbackBudgetAndUnknownMeasurement(t *testing.T) {
+	p := fixturePlan(t)
+	p.Kind = "experiment"
+	p.GPUs = []string{"NVIDIA RTX 5090", "NVIDIA GeForce RTX 4090"}
+	p.Command = []string{"python", "-u", "-c", "print('ok')"}
+	p.Args = nil
+	cat := []gpu{fixtureGPU("NVIDIA RTX 5090", "1.19", true), fixtureGPU("NVIDIA GeForce RTX 4090", "0.89", true)}
+	q, err := makeQuote(p, cat, nil, usd(t, "7.860638"))
+	must(t, err)
+	if q.GPU != "NVIDIA RTX 5090" {
+		t.Fatal("ignored explicit preference")
+	}
+	if q.PositionsPerSecond != 0 || q.GPUCost != prorate(usd(t, "1.19"), 1, q.WallSeconds, 3600) {
+		t.Fatal("unmeasured quote not wall-time bounded")
+	}
+	p.MaxJob = q.Maximum - 1
+	if _, err = makeQuote(p, cat, nil, 0); err == nil {
+		t.Fatal("per-job cap breached")
+	}
+	p.MaxJob = 0
+	cat[0].Availability = "NONE"
+	q, err = makeQuote(p, cat, nil, 0)
+	must(t, err)
+	if q.GPU != "NVIDIA GeForce RTX 4090" || q.GPUCost != prorate(usd(t, "1.19"), 1, q.WallSeconds, 3600) {
+		t.Fatal("NONE fallback lost reserve envelope")
+	}
+}
+func TestExperimentKindLiteralArgv(t *testing.T) {
+	p := fixturePlan(t)
+	p.Kind = "experiment"
+	p.Args = nil
+	p.Command = []string{"python", "-u", "-c", `print("literal; $(touch PWNED)")`}
+	p.Assets = nil
+	p.Source = strings.Repeat("a", 40)
+	if err := p.validate(true); err != nil {
+		t.Fatal(err)
+	}
+	script := workerScript(p)
+	if !strings.Contains(script, quoteArg(p.Command[3])) || strings.Contains(script, "train_t64cs") {
+		t.Fatal("experiment command did not remain literal")
+	}
+}
+func TestDefinitiveFallbackAndServiceBody(t *testing.T) {
+	p := fixturePlan(t)
+	p.Kind = "serve"
+	p.Label = "SERVE"
+	p.Residuals = nil
+	p.Positions = 0
+	p.GPUs = []string{"NVIDIA GeForce RTX 4090"}
+	p.Image = "vllm/vllm-openai:v0.30.0-cu129"
+	p.ServeEngine = "vllm"
+	p.Model = "Qwen/Qwen3-4B-AWQ"
+	p.Repo = ""
+	p.Source = ""
+	p.Args = nil
+	p.Assets = nil
+	p.VolumeGB = 0
+	must(t, p.validate(true))
+	cat := []gpu{fixtureGPU("NVIDIA GeForce RTX 4090", "0.89", true)}
+	cat[0].DataCenters = append(cat[0].DataCenters, struct {
+		ID           string `json:"id"`
+		Availability string `json:"availability"`
+	}{"US-IL-1", "LOW"})
+	q, err := makeQuote(p, cat, nil, 0)
+	must(t, err)
+	state := t.TempDir()
+	l, err := openLedger(state)
+	must(t, err)
+	defer l.Close()
+	must(t, l.append(event{Kind: "reconcile", Amount: 0}))
+	must(t, l.append(event{Kind: "reserve", Job: "serve-test", Amount: q.Maximum, Deadline: time.Now().Add(time.Hour)}))
+	attempts, cleanups := 0, 0
+	api := fakeProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/catalog/gpus" {
+			must(t, json.NewEncoder(w).Encode(map[string]any{"gpus": cat}))
+			return
+		}
+		if r.Method == "POST" && r.URL.Path == "/pods" {
+			attempts++
+			var body map[string]any
+			must(t, json.NewDecoder(r.Body).Decode(&body))
+			if body["ports"] == nil || !strings.Contains(body["args"].(string), "--api-key ephemeral-test") {
+				t.Error("missing protected public service port")
+			}
+			if attempts == 1 {
+				w.WriteHeader(409)
+				return
+			}
+			reply(t, w, `{"id":"pod-test-123","name":"t64pod-serve-test"}`)
+			return
+		}
+		if r.URL.Path == "/pods" || r.URL.Path == "/network-volumes" {
+			cleanups++
+			field := "pods"
+			if r.URL.Path == "/network-volumes" {
+				field = "networkVolumes"
+			}
+			must(t, json.NewEncoder(w).Encode(map[string]any{field: []resource{}, "pagination": map[string]any{"hasNextPage": false}}))
+			return
+		}
+		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+	}, true)
+	created, _, unknown, err := api.createWithFallback(context.Background(), l, p, q, "serve-test", "", "ephemeral-test")
+	must(t, err)
+	if unknown || created.ID != "pod-test-123" || attempts != 2 || cleanups < 2 {
+		t.Fatal("definitive placement fallback failed")
+	}
+}
+func TestOpenAIProxyCompletionRequiresBearer(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer ephemeral-test" {
+			t.Error("missing ephemeral bearer")
+		}
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Error("wrong API path")
+		}
+		reply(t, w, `{"choices":[{"message":{"content":"connected"}}]}`)
+	}))
+	defer server.Close()
+	got, err := probeCompletion(context.Background(), server.URL+"/v1", "ephemeral-test", "Qwen/Qwen3-4B-AWQ")
+	must(t, err)
+	if got != "connected" {
+		t.Fatal("did not confirm completion")
+	}
+}
+func TestWatcherHostBoundReceipt(t *testing.T) {
+	state := t.TempDir()
+	w := watchReceipt{Job: "test", Host: "WRX80", At: time.Now().UTC(), Deadline: time.Now().Add(time.Hour), CleanupSeconds: 180}
+	must(t, writeJSON(watchPath(state, "test"), w))
+	if !watcherAlive(state, "test", w) {
+		t.Fatal("valid independent heartbeat rejected")
+	}
+	w.Host = "mac.local"
+	if watcherAlive(state, "test", w) {
+		t.Fatal("unexpected watchdog host accepted")
+	}
+}
+
+func TestPodBillingProviderAndLedgerActual(t *testing.T) {
+	state := t.TempDir()
+	l, err := openLedger(state)
+	must(t, err)
+	defer l.Close()
+	must(t, l.append(event{Kind: "reconcile", Amount: usd(t, "7.86")}))
+	must(t, l.append(event{Kind: "reserve", Job: "billed-fixture", Amount: usd(t, "0.80"), Deadline: time.Now().Add(time.Hour)}))
+	must(t, l.append(event{Kind: "attach", Job: "billed-fixture", Pod: "pod-test-123"}))
+	must(t, l.append(event{Kind: "close", Job: "billed-fixture"}))
+	before := l.Floor
+	billed := false
+	p := fakeProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/billing/pods" || r.URL.Query().Get("podId") != "pod-test-123" {
+			t.Error("wrong billing query")
+		}
+		if !billed {
+			reply(t, w, `{"records":[],"metadata":{"recordCount":0,"totals":{"totalAmount":"0"}}}`)
+		} else {
+			reply(t, w, `{"records":[{"podId":"pod-test-123","totalAmount":"0.009157"}],"metadata":{"recordCount":1,"totals":{"totalAmount":"0.009157"}}}`)
+		}
+	}, false)
+	amount, posted, err := p.podBilling(context.Background(), "pod-test-123")
+	must(t, err)
+	if posted || amount != 0 {
+		t.Fatal("treated pending billing as settled")
+	}
+	billed = true
+	amount, posted, err = p.podBilling(context.Background(), "pod-test-123")
+	must(t, err)
+	if !posted || amount != usd(t, "0.009157") {
+		t.Fatal("incorrect precise billed amount")
+	}
+	must(t, l.recordActual("billed-fixture", amount))
+	if !l.Jobs["billed-fixture"].Billed || l.Jobs["billed-fixture"].Actual != amount || l.Floor < before {
+		t.Fatal("actual billing not journaled or consumed conservative envelope")
+	}
+	must(t, l.recordActual("billed-fixture", amount))
+}
+func TestGGUFExplicitQuantPreventsBF16Fallback(t *testing.T) {
+	p := fixturePlan(t)
+	p.Kind = "serve"
+	p.Label = "SERVE"
+	p.Positions = 0
+	p.VolumeGB = 0
+	p.Repo = ""
+	p.Source = ""
+	p.Assets = nil
+	p.Args = nil
+	p.Image = "ghcr.io/ggml-org/llama.cpp:server-cuda"
+	p.ServeEngine = "llama"
+	p.Model = "bartowski/SmolLM2-360M-Instruct-GGUF"
+	if p.validate(true) == nil {
+		t.Fatal("allowing implicit GGUF quant")
+	}
+	p.GGUFQuant = "Q4_K_M"
+	must(t, p.validate(true))
+	body := podBody(p, "job", gpuChoice{ID: "gpu", DataCenter: "dc"}, "", "ephemeral", "")
+	if !strings.Contains(body["args"].(string), "-hf bartowski/SmolLM2-360M-Instruct-GGUF:Q4_K_M") {
+		t.Fatal("quant not pinned")
 	}
 }

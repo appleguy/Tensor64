@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -27,6 +26,8 @@ type reservation struct {
 	Pod, Volume  string
 	Deadline     time.Time
 	Closed       bool
+	Billed       bool
+	Actual       USD
 }
 type ledger struct {
 	f            *os.File
@@ -43,7 +44,7 @@ func openLedger(state string) (*ledger, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = lockLedger(f); err != nil {
 		_ = f.Close()
 		return nil, errors.New("t64pod ledger busy; another command owns account admission")
 	}
@@ -76,7 +77,7 @@ func openLedger(state string) (*ledger, error) {
 	}
 	return l, nil
 }
-func (l *ledger) Close() { _ = syscall.Flock(int(l.f.Fd()), syscall.LOCK_UN); _ = l.f.Close() }
+func (l *ledger) Close() { _ = unlockLedger(l.f); _ = l.f.Close() }
 func (l *ledger) apply(e event) error {
 	if e.Version != 1 || e.Amount < 0 {
 		return errors.New("unsupported/invalid ledger event")
@@ -112,6 +113,17 @@ func (l *ledger) apply(e event) error {
 		l.Floor = max(l.Floor, r.Base+r.Amount)
 		l.Spent = max(l.Spent, l.Floor)
 		r.Closed = true
+		l.Jobs[e.Job] = r
+	case "billed":
+		if !exists || !r.Closed || r.Pod == "" || r.Pod != e.Pod ||
+			e.Amount <= 0 || (r.Billed && e.Amount < r.Actual) {
+			return errors.New("invalid per-pod billed event")
+		}
+		r.Actual, r.Billed = e.Amount, true
+		// Keep conservative envelope even once exact billing becomes known.
+		// If the provider charges more, reserve that additional amount.
+		l.Floor = max(l.Floor, r.Base+r.Amount, r.Base+e.Amount)
+		l.Spent = max(l.Spent, l.Floor)
 		l.Jobs[e.Job] = r
 	default:
 		return fmt.Errorf("unknown ledger event %q", e.Kind)

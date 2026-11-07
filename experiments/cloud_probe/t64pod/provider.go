@@ -90,13 +90,20 @@ type endpoint struct {
 }
 type pod struct {
 	resource
-	Status string `json:"status"`
-	Cost   USD    `json:"cost"`
-	SSH    struct {
+	Status    string `json:"status"`
+	Cost      USD    `json:"cost"`
+	CostPerHr USD    `json:"costPerHr"`
+	SSH       struct {
 		Direct *endpoint `json:"direct"`
 	} `json:"ssh"`
 }
 
+func (p pod) hourly() USD {
+	if p.Cost > 0 {
+		return p.Cost
+	}
+	return p.CostPerHr
+}
 func (p *provider) resources(ctx context.Context, path, field string) ([]resource, error) {
 	var all []resource
 	cursor := ""
