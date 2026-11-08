@@ -252,3 +252,14 @@ func testRoute(t *testing.T) RouteBinding {
 	}
 	return r
 }
+
+func TestUnsuitableSourceScreen(t *testing.T) {
+	for _, text := range []string{"Human Trafficking and exploitation", "SELF-HARM", "sexual abuse"} {
+		if unsuitableSource.FindString(text) == "" {
+			t.Fatalf("unsafe source not flagged: %q", text)
+		}
+	}
+	if unsuitableSource.FindString("The console uses a cartridge.") != "" {
+		t.Fatal("ordinary source flagged")
+	}
+}
