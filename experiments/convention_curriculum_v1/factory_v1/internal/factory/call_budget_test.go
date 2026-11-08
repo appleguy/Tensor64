@@ -122,3 +122,16 @@ func TestRenewableBudgetCountsNewIntentsOnly(t *testing.T) {
 		t.Fatal("decreased count must fail")
 	}
 }
+
+func TestUniqueNBSPQuoteDoesNotAlterContent(t *testing.T) {
+	got, ok := uniqueNBSPQuote("before alpha\u00a0beta after", "alpha beta")
+	if !ok || got != "alpha\u00a0beta" {
+		t.Fatal(got, ok)
+	}
+	if _, ok := uniqueNBSPQuote("alpha\u00a0beta and alpha beta", "alpha beta"); ok {
+		t.Fatal("ambiguous quote accepted")
+	}
+	if _, ok := uniqueNBSPQuote("alpha\u00a0gamma", "alpha beta"); ok {
+		t.Fatal("fabricated quote accepted")
+	}
+}

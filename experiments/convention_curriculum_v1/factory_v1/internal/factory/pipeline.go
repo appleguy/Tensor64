@@ -227,6 +227,10 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 			return bundleRun{}, err
 		}
 	}
+	responsePath, err = normalizeEvidenceSpaces(responsePath, unit.Source.SourceID, unit.Source.Text)
+	if err != nil {
+		return bundleRun{}, err
+	}
 	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 		"--generator", opts.RouteBinding.Author.Model); err != nil {
 		// A completed but syntactically invalid response has a known effect, unlike
@@ -249,6 +253,10 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 			if callErr != nil {
 				return bundleRun{}, callErr
 			}
+		}
+		repaired, callErr = normalizeEvidenceSpaces(repaired, unit.Source.SourceID, unit.Source.Text)
+		if callErr != nil {
+			return bundleRun{}, callErr
 		}
 		if _, callErr := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", repaired, "--generator", opts.RouteBinding.Author.Model); callErr != nil {
 			return bundleRun{}, callErr
@@ -335,6 +343,10 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 				return bundleRun{}, err
 			}
 		}
+		responsePath, err = normalizeEvidenceSpaces(responsePath, unit.Source.SourceID, unit.Source.Text)
+		if err != nil {
+			return bundleRun{}, err
+		}
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 			"--generator", opts.RouteBinding.Author.Model); err != nil {
 			if !repairableOutputError(err) {
@@ -355,6 +367,10 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 				if callErr != nil {
 					return bundleRun{}, callErr
 				}
+			}
+			repaired, callErr = normalizeEvidenceSpaces(repaired, unit.Source.SourceID, unit.Source.Text)
+			if callErr != nil {
+				return bundleRun{}, callErr
 			}
 			if _, callErr := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", repaired, "--generator", opts.RouteBinding.Author.Model); callErr != nil {
 				return bundleRun{}, callErr
@@ -1208,4 +1224,101 @@ func repairableOutputError(err error) bool {
 		}
 	}
 	return false
+}
+
+// Restore nonbreaking spaces only when the model's otherwise literal quote
+// has exactly one whitespace-equivalent occurrence in the bound source. The
+// raw response stays immutable, and Forge still checks the resulting quote.
+func normalizeEvidenceSpaces(path, sourceID, source string) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return path, nil
+	}
+	var rows []map[string]json.RawMessage
+	if json.Unmarshal(obj["records"], &rows) != nil {
+		return path, nil
+	}
+	changed := false
+	for _, row := range rows {
+		var evidence []map[string]json.RawMessage
+		if json.Unmarshal(row["evidence"], &evidence) != nil {
+			continue
+		}
+		rowChanged := false
+		for _, e := range evidence {
+			var sid, quote string
+			if json.Unmarshal(e["source_id"], &sid) != nil || json.Unmarshal(e["quote"], &quote) != nil || sid != sourceID || quote == "" || strings.Contains(source, quote) {
+				continue
+			}
+			found, ok := uniqueNBSPQuote(source, quote)
+			if !ok {
+				continue
+			}
+			e["quote"], err = json.Marshal(found)
+			if err != nil {
+				return "", err
+			}
+			rowChanged, changed = true, true
+		}
+		if rowChanged {
+			row["evidence"], err = json.Marshal(evidence)
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+	if !changed {
+		return path, nil
+	}
+	obj["records"], err = json.Marshal(rows)
+	if err != nil {
+		return "", err
+	}
+	result, err := json.Marshal(obj)
+	if err != nil {
+		return "", err
+	}
+	derived := filepath.Join(filepath.Dir(path), "response-evidence-whitespace.json")
+	if err := writeNewOrVerify(derived, append(result, '\n')); err != nil {
+		return "", err
+	}
+	return derived, nil
+}
+
+func uniqueNBSPQuote(source, quote string) (string, bool) {
+	src, q := []rune(source), []rune(quote)
+	if len(q) == 0 || len(q) > len(src) {
+		return "", false
+	}
+	at, matches := 0, 0
+	for i := 0; i <= len(src)-len(q); i++ {
+		equal := true
+		for j, ch := range q {
+			actual := src[i+j]
+			if actual == '\u00a0' {
+				actual = ' '
+			}
+			if ch == '\u00a0' {
+				ch = ' '
+			}
+			if actual != ch {
+				equal = false
+				break
+			}
+		}
+		if equal {
+			at, matches = i, matches+1
+			if matches > 1 {
+				return "", false
+			}
+		}
+	}
+	if matches != 1 {
+		return "", false
+	}
+	return string(src[at : at+len(q)]), true
 }

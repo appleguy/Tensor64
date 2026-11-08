@@ -6,6 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from experiments.convention_curriculum_v1.compile_qa_diagnostic_v1 import PRIVATE, sha
+from experiments.convention_curriculum_v1.compile_p2_qa_v1 import compile_run
 from experiments.g2b_sft_design import chat_leakage_receipt as leakage, chat_rights_receipt as rights
 from experiments.g2b_sft_design.source_manifest import read_manifest
 
@@ -25,12 +26,19 @@ def select_complete_pairs(survivors):
         selected.extend(rows)
     return selected
 
-def qualify(manifest, digest, out):
+def verify_compiled_records(records, expected):
+    stripped = [{k: v for k, v in row.items() if k not in ('source_id', 'kind')} for row in records]
+    if stripped != expected:
+        raise ValueError('manifest records do not match recompiled Forge review, P2 sources, NAR context and native tokenizer')
+
+
+def qualify(manifest, digest, out, plan, run_root):
     out = out.resolve()
     if not out.is_relative_to(PRIVATE) or out == PRIVATE or out.exists():
         raise ValueError('qualification output must be a new Tensor64-Private directory')
     original = read_manifest(manifest, digest, 'TRAIN', allow_unaccepted=True)
     records = original['records']
+    verify_compiled_records(records, compile_run(plan, run_root))
     if any(r.get('accepted_for_training') is not False or r.get('call_context') != 'no-guidance-reported' or r.get('critic_family') != 'same-family' for r in records):
         raise ValueError('only explicitly unaccepted, no-Guidance-reported same-family records can be qualified')
     out.mkdir(parents=True, mode=0o700)
@@ -79,11 +87,13 @@ def qualify(manifest, digest, out):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--plan', type=Path, required=True)
+    p.add_argument('--run-root', type=Path, required=True)
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--manifest-sha256', required=True)
     p.add_argument('--out-dir', type=Path, required=True)
     a = p.parse_args()
-    print(json.dumps(qualify(a.manifest, a.manifest_sha256, a.out_dir)))
+    print(json.dumps(qualify(a.manifest, a.manifest_sha256, a.out_dir, a.plan, a.run_root)))
 
 if __name__ == '__main__':
     main()

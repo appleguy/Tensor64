@@ -112,18 +112,11 @@ def verify_p2_sources(units):
     if wanted:
         raise ValueError('P2 document not in pinned TRAIN')
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--plan', type=Path, required=True)
-    p.add_argument('--run-root', type=Path, required=True)
-    p.add_argument('--out-dir', type=Path, required=True)
-    a = p.parse_args()
-    out = a.out_dir.resolve()
-    if not out.is_relative_to(PRIVATE) or out == PRIVATE:
-        raise ValueError('output must be under Tensor64-Private')
-    data = a.plan.read_bytes()
+def compile_run(plan_path, run_root):
+    plan_path, run_root = Path(plan_path), Path(run_root)
+    data = plan_path.read_bytes()
     plan = json.loads(data)
-    report = json.loads((a.run_root / 'run-report.json').read_bytes())
+    report = json.loads((run_root / 'run-report.json').read_bytes())
     if report['plan_sha256'] != sha(data) or plan['route_binding']['author']['family'] != 'gpt' or plan['route_binding']['critic']['family'] != 'gpt':
         raise ValueError('plan or same-family route mismatch')
     if sha(TOKENIZER.read_bytes()) != TOKENIZER_SHA:
@@ -133,7 +126,7 @@ def main():
     if completed:
         verify_p2_sources([units[r['unit_id']] for r in completed])
     tok = load_tokenizer(TOKENIZER)
-    contexts = {r['unit_id']: unit_call_context(a.run_root, r['unit_id'], r['call_receipts']) for r in completed}
+    contexts = {r['unit_id']: unit_call_context(run_root, r['unit_id'], r['call_receipts']) for r in completed}
     run_context = 'owner-rules-injected' if 'owner-rules-injected' in contexts.values() else 'no-guidance-reported'
     rows = []
     for result in report['unit_results']:
@@ -145,6 +138,18 @@ def main():
         rows.extend(compile_unit(units[result['unit_id']], bundles, result['call_receipts'], tok, run_context))
     if not rows:
         raise ValueError('no completed paired units')
+    return rows
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--plan', type=Path, required=True)
+    p.add_argument('--run-root', type=Path, required=True)
+    p.add_argument('--out-dir', type=Path, required=True)
+    a = p.parse_args()
+    out = a.out_dir.resolve()
+    if not out.is_relative_to(PRIVATE) or out == PRIVATE:
+        raise ValueError('output must be under Tensor64-Private')
+    rows = compile_run(a.plan, a.run_root)
     out.mkdir(parents=True, exist_ok=True)
     source = out / 'pilot-source.jsonl'
     with source.open('x') as f:
