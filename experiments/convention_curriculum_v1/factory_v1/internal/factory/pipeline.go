@@ -255,6 +255,9 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 	}
 	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 		"--generator", opts.RouteBinding.Author.Model); err != nil {
+		if opts.SafetyPolicy == "child-safe-skip-v1" && modelOutputRejection(err) {
+			return bundleRun{}, err
+		}
 		// A completed but syntactically invalid response has a known effect, unlike
 		// an unfinished intent. One distinct, budgeted formatting repair is safe.
 		if !repairableOutputError(err) {
@@ -371,6 +374,9 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		}
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 			"--generator", opts.RouteBinding.Author.Model); err != nil {
+			if opts.SafetyPolicy == "child-safe-skip-v1" && modelOutputRejection(err) {
+				return bundleRun{}, err
+			}
 			if strings.Contains(err.Error(), "nonfiction output needs source evidence") {
 				// The completed review repair omitted required evidence. Make one
 				// distinct, budgeted correction; never synthesize quotes or retry
