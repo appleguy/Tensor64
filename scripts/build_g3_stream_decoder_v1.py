@@ -54,6 +54,7 @@ INPUT_ROW_CACHE = False
 INPUT_CACHE_WAYS = 1
 TRAINED_ROUTER_ONLY = False
 NO_TRACE_BUFFER = False
+TWO_SLOT_RING = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -140,6 +141,10 @@ def staged(source, *args, **kwargs):
                 '    if (!m || !m->g3_router_asset) return -1; /* no synthetic-router fallback */')
         hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
+    if TWO_SLOT_RING:
+        path = cdir / 'x5v6_ring_sched.h'
+        stage.replace_once(path, '#define RING_SLOTS 3u', '#define RING_SLOTS 2u')
+        hashes['g3_source:ring_scheduler'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if T75:
         for name in ('t75_sampler.c', 't75_sampler.h'):
             content = (HERE / name).read_bytes()
@@ -220,6 +225,16 @@ def write_json(path, data):
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
+        data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
+        if TWO_SLOT_RING:
+            geom = data['geometry']
+            if geom['slots'] == 3:
+                data['rdram_estimated_bytes'] -= geom['slot_bytes']
+            elif geom['slots'] != 2:
+                raise ValueError('unexpected ring geometry')
+            geom['slots'] = 2
+            geom['ring_bytes'] = 2 * geom['slot_bytes']
+            geom['slot_rule'] = 'load k maps to slot k%2; reuse only after k-2 last pass'
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
         if ROUTER_PAYLOAD is not None:
             data['moe_router_schedule'] = 'synchronous_prev_token_early_full_fp32_v1'
@@ -290,6 +305,8 @@ if __name__ == '__main__':
     if TRAINED_ROUTER_ONLY: sys.argv.remove('--g3-trained-router-only')
     NO_TRACE_BUFFER = '--g3-no-trace-buffer' in sys.argv[1:]
     if NO_TRACE_BUFFER: sys.argv.remove('--g3-no-trace-buffer')
+    TWO_SLOT_RING = '--g3-two-slot-ring' in sys.argv[1:]
+    if TWO_SLOT_RING: sys.argv.remove('--g3-two-slot-ring')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']
@@ -361,6 +378,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
     if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG or SUSTAINED_PROFILE):
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
+    if TWO_SLOT_RING and not SUSTAINED:
+        raise SystemExit('--g3-two-slot-ring requires sustained physical mode')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
