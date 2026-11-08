@@ -26,6 +26,7 @@ spec = importlib.util.spec_from_file_location('g3_sol11', HERE / 'configure_sol1
 sol11 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sol11)
 SD_BASE = 8192
+SD_EXTENTS = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -37,6 +38,9 @@ def g3_json_write(path, value):
         layout['last_lba'] = SD_BASE + sol11.SECTORS - 1
         layout['missing_context_token'] = sol11.VOCAB
         layout['sd_index_contract'] = 'g3-sol11-full-128-slot-v1'
+        if SD_EXTENTS is not None:
+            layout['sector_extents'] = SD_EXTENTS
+            layout['last_lba'] = max(lba + n - 1 for lba, n in SD_EXTENTS)
     return old_json_write(path, value)
 upstream.w7.json_write = g3_json_write
 
@@ -85,7 +89,7 @@ def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
     stage.stage(source)
     cdir = source / upstream.CORE
-    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE)
+    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS)
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
     hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
     fs = source.parent / 'build/obj/fsroot'
@@ -165,6 +169,14 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    extent_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-extents']
+    if len(extent_args) > 1: raise SystemExit('duplicate --g3-sd-extents')
+    if extent_args:
+        i = extent_args[0]
+        if i + 1 == len(sys.argv): raise SystemExit('--g3-sd-extents requires JSON file')
+        import json
+        SD_EXTENTS = sol11.validate_extents(json.loads(Path(sys.argv[i+1]).read_text()))
+        del sys.argv[i:i+2]
     # Bank location is a build-time ABI, not an offset added to the old LBA.
     # It must be set only after filesystem ownership/contiguity is established.
     base_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-base' or arg.startswith('--g3-sd-base=')]
