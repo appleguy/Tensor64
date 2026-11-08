@@ -267,6 +267,8 @@ if __name__ == '__main__':
         if i+1 == len(sys.argv): raise SystemExit('--g3-architecture requires JSON file')
         SD_GEOMETRY = architecture_geometry(Path(sys.argv[i+1]))
         del sys.argv[i:i+2]
+    if ROUTER_PAYLOAD is not None and SD_GEOMETRY is None:
+        raise SystemExit('--g3-router-intermediate requires --g3-architecture for routing semantics')
     extent_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-extents']
     if len(extent_args) > 1: raise SystemExit('duplicate --g3-sd-extents')
     if extent_args:
