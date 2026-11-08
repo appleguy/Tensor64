@@ -8,6 +8,14 @@ def stage(s: str) -> str:
         raise ValueError('sustained guest run_case source drift')
     left, remainder = s.split(before, 1)
     _, right = remainder.split(after, 1)
+    old_hook = 'static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }'
+    if left.count(old_hook) != 1: raise ValueError('sustained stage hook source drift')
+    left = left.replace(old_hook, '''static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;
+static void stage_hook(unsigned stage, unsigned begin) {
+    if (begin) g3_stage_sd_begin = sd_job_ticks + sd_pi_wait_ticks;
+    else g3_stage_sd_overlap += sd_job_ticks + sd_pi_wait_ticks - g3_stage_sd_begin;
+    x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage);
+}''')
     body = r'''    /* All 128 prompt inputs and 127 generated inputs use real SD Engram. */
     static uint8_t history[512];
     static struct { uint32_t id, in, crc, total, sd_job, sd_pi_wait, model_stages; } rec[128];
@@ -17,7 +25,7 @@ def stage(s: str) -> str:
     for (unsigned pos=0; pos<255; ++pos) {
         unsigned id=((unsigned)history[2*pos]<<8)|history[2*pos+1];
         stream.model_pass_index=pos; stream.tok_pass=0;
-        sd_stats_reset(); memset(state.ticks,0,sizeof state.ticks);
+        sd_stats_reset(); g3_stage_sd_overlap=0; memset(state.ticks,0,sizeof state.ticks);
         uint32_t t0=TICKS_READ();
         bool ok=sd_token_start(&stream,pos);
         int next=ok ? e_step(&model,&state,&rsp_backend,id,pos>=127) : -1;
@@ -31,6 +39,8 @@ def stage(s: str) -> str:
             rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB);
             rec[j].total=elapsed; rec[j].sd_job=sd_job_ticks; rec[j].sd_pi_wait=sd_pi_wait_ticks;
             uint64_t stages=0; for (unsigned k=0;k<S_NSTAGE;k++) stages+=state.ticks[k];
+            if (stages < g3_stage_sd_overlap) { X5_STEP_FAIL("sustained_stage_overlap", "pos=%u",pos); goto fail; }
+            stages -= g3_stage_sd_overlap;
             if (stages + sd_job_ticks + sd_pi_wait_ticks > elapsed) { X5_STEP_FAIL("sustained_timing_overlap", "pos=%u",pos); goto fail; }
             rec[j].model_stages=(uint32_t)stages;
             history[2*(pos+1)]=(uint8_t)((unsigned)next>>8); history[2*(pos+1)+1]=(uint8_t)next;
