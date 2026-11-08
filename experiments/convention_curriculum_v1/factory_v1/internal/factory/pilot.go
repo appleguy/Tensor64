@@ -221,6 +221,17 @@ func RunSmoke(ctx context.Context, opts PipelineOptions, smoke SmokeOptions) (Sm
 	if checkerErr != nil {
 		return report, fmt.Errorf("frozen contract verify failed: %w", checkerErr)
 	}
+	planData, err := os.ReadFile(smoke.PlanPath)
+	if err != nil {
+		return report, fmt.Errorf("read smoke plan: %w", err)
+	}
+	var plan Plan
+	if err := json.Unmarshal(planData, &plan); err != nil {
+		return report, fmt.Errorf("parse smoke plan: %w", err)
+	}
+	if err := ValidatePlan(plan); err != nil {
+		return report, err
+	}
 	if opts.Invoker == nil {
 		planData, err := os.ReadFile(smoke.PlanPath)
 		if err != nil {
@@ -420,10 +431,10 @@ func summarizeSmokeRoutes(run PlanRunReport, admitted []exportedExample) map[str
 	for _, example := range admitted {
 		route := ""
 		switch {
-		case strings.Contains(example.Generator, "luna") && strings.Contains(example.Reviewer, "sonnet"):
-			route = RouteLunaSonnet
-		case strings.Contains(example.Generator, "sonnet") && strings.Contains(example.Reviewer, "luna"):
-			route = RouteSonnetLuna
+		case example.Generator == "codex/gpt-6-luna" && example.Reviewer == "native-fleet/qwen@qwen3.8-27b-3090":
+			route = "gpt-qwen"
+		case example.Generator == "native-fleet/qwen@qwen3.8-27b-3090" && example.Reviewer == "codex/gpt-6-luna":
+			route = "qwen-gpt"
 		default:
 			continue
 		}

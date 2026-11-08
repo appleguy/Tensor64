@@ -51,6 +51,8 @@ func run(args []string) error {
 	pacerConfig := fs.String("pacer-config", defaultPacerConfig, "live burstq config")
 	pacerState := fs.String("pacer-state", defaultPacerState, "live burstq state")
 	pacerLog := fs.String("pacer-log", defaultPacerLog, "live burstq event log")
+	authorModel := fs.String("author-model", "", "catalog model identity (plan/inspect only; not capacity admission)")
+	criticModel := fs.String("critic-model", "", "independent-family catalog model identity (plan/inspect only)")
 	pacerLane := fs.String("pacer-lane", "luna", "burstq lane controlling this run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -62,6 +64,9 @@ func run(args []string) error {
 		return fmt.Errorf("unknown command %q", cmd)
 	}
 	if cmd == "run" {
+		if *authorModel != "" || *criticModel != "" {
+			return errors.New("run uses saved plan bindings; route overrides are prohibited")
+		}
 		if *planPath == "" || *outRoot == "" {
 			return errors.New("run requires --plan-file and --out-root under Tensor64-Private")
 		}
@@ -87,6 +92,10 @@ func run(args []string) error {
 		return err
 	}
 
+	route, err := factory.NewRouteBinding(*authorModel, *criticModel)
+	if err != nil {
+		return err
+	}
 	base := filepath.Join(*repo, "experiments", "convention_curriculum_v1")
 	contract := filepath.Join(base, "contract_v1")
 	catalog, err := factory.LoadCatalog(
@@ -97,7 +106,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	plan, err := factory.BuildPlan(*units, catalog, filepath.Join(contract, "DEFICIT_MATRIX_v1.json"))
+	plan, err := factory.BuildPlan(*units, catalog, filepath.Join(contract, "DEFICIT_MATRIX_v1.json"), route)
 	if err != nil {
 		return err
 	}
@@ -112,18 +121,21 @@ func run(args []string) error {
 		sources = append(sources, sourceSummary{source.SourceID, source.FactCluster, source.Topic, source.RightsClass})
 	}
 	result := struct {
-		Schema      string          `json:"schema"`
-		Requested   int             `json:"requested_units"`
-		Available   int             `json:"available_units"`
-		Ready       bool            `json:"ready"`
-		Blockers    []string        `json:"blockers"`
-		Sources     []sourceSummary `json:"eligible_sources"`
-		SourceStats any             `json:"source_stats"`
-		Routes      map[string]int  `json:"route_counts"`
+		Schema       string               `json:"schema"`
+		Requested    int                  `json:"requested_units"`
+		Available    int                  `json:"available_units"`
+		Ready        bool                 `json:"ready"`
+		Blockers     []string             `json:"blockers"`
+		Sources      []sourceSummary      `json:"eligible_sources"`
+		SourceStats  any                  `json:"source_stats"`
+		Routes       map[string]int       `json:"route_counts"`
+		RouteBinding factory.RouteBinding `json:"route_binding"`
+		Capacity     string               `json:"capacity_status"`
 	}{
 		Schema: "t64-factory-preflight-v1", Requested: plan.RequestedUnits,
 		Available: plan.AvailableUnits, Ready: plan.Ready, Blockers: plan.Blockers,
-		Sources: sources, SourceStats: catalog.Stats, Routes: map[string]int{},
+		Sources: sources, SourceStats: catalog.Stats, Routes: map[string]int{}, RouteBinding: route,
+		Capacity: "not admitted: recognized catalog identities only",
 	}
 	for _, unit := range plan.Units {
 		result.Routes[unit.Route]++

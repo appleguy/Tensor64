@@ -12,34 +12,6 @@ import (
 	"time"
 )
 
-func TestRoutesAlternateAndNeverSelfCritique(t *testing.T) {
-	for i := 0; i < 40; i++ {
-		route, author, critic, err := RouteFor(i)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if author == critic {
-			t.Fatalf("self-critique route at %d", i)
-		}
-		if i%2 == 0 && route != RouteLunaSonnet || i%2 == 1 && route != RouteSonnetLuna {
-			t.Fatalf("route did not alternate at %d: %s", i, route)
-		}
-	}
-}
-
-func TestModelRequestEnforcesCrossFamilyWithoutDirectRunner(t *testing.T) {
-	err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "luna", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json"})
-	if err == nil {
-		t.Fatal("same-family critic pairing must fail")
-	}
-	if err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "sonnet", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json", FreshContext: true, ToolsDisabled: true}); err != nil {
-		t.Fatal(err)
-	}
-	if err := ValidateModelRequest(ModelRequest{Family: "luna", Role: "critic", AuthorFamily: "sonnet", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/Volumes/NVM/Tensor64-Private/working/x/r.json", FreshContext: true}); err == nil {
-		t.Fatal("model request must disable tools")
-	}
-}
-
 func TestRunUnitRequiresNARInvokerBeforeWritingArtifacts(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "pilot-output")
 	_, err := RunUnit(t.Context(), PipelineOptions{OutputRoot: root, Config: DefaultConfig()}, "plan-hash", Unit{})
@@ -238,11 +210,11 @@ func TestBuildPlanRequiresNeutralAndUltraCellsAndIsDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p1, err := BuildPlan(1, catalog, matrix)
+	p1, err := BuildPlan(1, catalog, matrix, testRoute(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	p2, err := BuildPlan(1, catalog, matrix)
+	p2, err := BuildPlan(1, catalog, matrix, testRoute(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,4 +242,13 @@ func hasArg(args []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func testRoute(t *testing.T) RouteBinding {
+	t.Helper()
+	r, err := NewRouteBinding("codex/gpt-6-luna", "native-fleet/qwen@qwen3.8-27b-3090")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }

@@ -24,6 +24,8 @@ var safePathPart = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 type CallReceipt struct {
 	Schema         string `json:"schema"`
 	Family         string `json:"family"`
+	Model          string `json:"model"`
+	AuthorFamily   string `json:"author_family"`
 	Role           string `json:"role"`
 	PromptSHA256   string `json:"prompt_sha256"`
 	SchemaSHA256   string `json:"output_schema_sha256"`
@@ -68,6 +70,7 @@ type PipelineOptions struct {
 	Config          Config
 	Timeout         time.Duration
 	Invoker         ModelInvoker
+	RouteBinding    RouteBinding
 }
 
 // RunUnit executes the existing Forge author/critic/repair contract for one
@@ -81,15 +84,21 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	if opts.Invoker == nil {
 		return UnitResult{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
+	// Direct unit calls must not bypass the P2 source-admission hold.
+	if err := requireP2SourceAdmission(Plan{}); err != nil {
+		return UnitResult{}, err
+	}
+	if err := opts.RouteBinding.Validate(); err != nil {
+		return UnitResult{}, err
+	}
+	if unit.Route != opts.RouteBinding.ID() || unit.AuthorFamily != opts.RouteBinding.Author.Family || unit.CriticFamily != opts.RouteBinding.Critic.Family {
+		return UnitResult{}, errors.New("unit route differs from bound models")
+	}
 	if unit.DraftCount != DraftsPerUnit || unit.NeutralDraftCount != draftsPerStyle || unit.UltraDraftCount != draftsPerStyle {
 		return UnitResult{}, errors.New("unit must contain four neutral and four Ultra drafts")
 	}
-	if unit.AuthorFamily == unit.CriticFamily {
-		return UnitResult{}, errors.New("self-critique pairing prohibited")
-	}
-	wantCritic, err := CriticFor(unit.AuthorFamily)
-	if err != nil || wantCritic != unit.CriticFamily {
-		return UnitResult{}, errors.New("unit critic is not the other model family")
+	if unit.AuthorFamily == unit.CriticFamily || unit.Route != unit.AuthorFamily+"-"+unit.CriticFamily {
+		return UnitResult{}, errors.New("invalid or self-review route")
 	}
 	if err := RequirePrivateOutput(opts.OutputRoot); err != nil {
 		return UnitResult{}, err
@@ -203,7 +212,7 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 	}
 	calls = append(calls, call)
 	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
-		"--generator", generatorName(unit.AuthorFamily)); err != nil {
+		"--generator", opts.RouteBinding.Author.Model); err != nil {
 		return bundleRun{}, err
 	}
 	if _, err := os.Stat(currentDrafts); err != nil {
@@ -235,7 +244,7 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 			} else if err != nil {
 				return bundleRun{}, err
 			}
-			reviewer := reviewerName(unit.CriticFamily)
+			reviewer := opts.RouteBinding.Critic.Model
 			if _, err := RunForge(ctx, opts.RepoRoot, "bind-review", "--drafts", currentDrafts, "--reviews", reviewPath,
 				"--reviewer", reviewer, "--out", reviewedPath); err != nil {
 				return bundleRun{}, err
@@ -282,7 +291,7 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		calls = append(calls, call)
 		currentDrafts = nextDrafts
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
-			"--generator", generatorName(unit.AuthorFamily)); err != nil {
+			"--generator", opts.RouteBinding.Author.Model); err != nil {
 			return bundleRun{}, err
 		}
 	}
@@ -443,6 +452,16 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
+	binding := opts.RouteBinding.Author
+	if role == "critic" {
+		binding = opts.RouteBinding.Critic
+	}
+	if err := opts.RouteBinding.Validate(); err != nil {
+		return "", CallReceipt{}, err
+	}
+	if binding.Family != family {
+		return "", CallReceipt{}, errors.New("call family differs from plan binding")
+	}
 	if len(prompt) == 0 || len(schema) == 0 {
 		return "", CallReceipt{}, errors.New("model prompt and output schema must be nonempty")
 	}
@@ -469,7 +488,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if err := readJSON(receiptPath, &receipt); err != nil {
 			return "", CallReceipt{}, err
 		}
-		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Role != role {
+		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Model != binding.Model || receipt.AuthorFamily != opts.RouteBinding.Author.Family || receipt.Role != role {
 			return "", CallReceipt{}, errors.New("saved model receipt does not match this request")
 		}
 		body, err := os.ReadFile(responsePath)
@@ -488,11 +507,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", CallReceipt{}, err
 	}
-	authorFamily := family
-	if role == "critic" {
-		authorFamily, _ = CriticFor(family)
-	}
-	req := ModelRequest{Family: family, Role: role, AuthorFamily: authorFamily, Prompt: prompt,
+	req := ModelRequest{Model: binding.Model, Route: binding.Route, Family: family, Role: role, AuthorFamily: opts.RouteBinding.Author.Family, Prompt: prompt,
 		WorkingDirectory: scratchDir(dir), SchemaPath: schemaPath, ResponsePath: responsePath,
 		FreshContext: true, ToolsDisabled: true}
 	if err := ValidateModelRequest(req); err != nil {
@@ -501,7 +516,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
-	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
+	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err
@@ -519,13 +534,13 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if err != nil {
 		return "", CallReceipt{}, err
 	}
-	if model.Family != family || model.Role != role || model.Response == "" {
+	if model.Family != family || model.Model != binding.Model || model.Role != role || model.Response == "" {
 		return "", CallReceipt{}, errors.New("NAR model result does not match the requested family, role, or nonempty response")
 	}
 	if err := writeNew(responsePath, []byte(model.Response)); err != nil {
 		return "", CallReceipt{}, err
 	}
-	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Role: role, PromptSHA256: promptHash,
+	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash,
 		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos}
 	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
@@ -626,20 +641,6 @@ func scratchDir(callDir string) string {
 	return filepath.Join(root, key)
 }
 
-func generatorName(family string) string {
-	if family == "luna" {
-		return "codex-cli-luna"
-	}
-	return "claude-code-sonnet"
-}
-
-func reviewerName(family string) string {
-	if family == "luna" {
-		return "codex-cli-luna"
-	}
-	return "claude-code-sonnet"
-}
-
 func shaText(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
@@ -682,9 +683,10 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 	if err := json.Unmarshal(planData, &plan); err != nil {
 		return PlanRunReport{}, err
 	}
-	if plan.Schema != "t64-factory-plan-v1" || len(plan.Units) == 0 {
-		return PlanRunReport{}, errors.New("plan schema invalid or has no units")
+	if err := ValidatePlan(plan); err != nil {
+		return PlanRunReport{}, err
 	}
+	opts.RouteBinding = plan.RouteBinding
 	if !plan.Ready && !allowPartial {
 		return PlanRunReport{}, errors.New("plan is below requested source capacity; explicit --allow-partial is required for a smoke run")
 	}
@@ -696,6 +698,11 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 				RequestedUnits: plan.RequestedUnits, AvailableUnits: len(plan.Units), AllowPartial: allowPartial,
 				UnitResults: []UnitResult{}, Routes: map[string]RouteStats{}},
 			errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	// Source flags/legacy registry credits are not proof of SCO-873/P2 membership.
+	// Do not let a future invoker accidentally author from those sources.
+	if err := requireP2SourceAdmission(plan); err != nil {
+		return PlanRunReport{}, err
 	}
 	if err := RequirePrivateOutput(opts.OutputRoot); err != nil {
 		return PlanRunReport{}, err

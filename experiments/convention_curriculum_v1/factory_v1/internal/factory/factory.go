@@ -61,15 +61,17 @@ type Unit struct {
 }
 
 type Plan struct {
-	Schema             string   `json:"schema"`
-	RequestedUnits     int      `json:"requested_units"`
-	AvailableUnits     int      `json:"available_units"`
-	Ready              bool     `json:"ready"`
-	SourceCount        int      `json:"source_count"`
-	UniqueFactClusters int      `json:"unique_fact_clusters"`
-	SkippedSources     int      `json:"skipped_sources"`
-	Blockers           []string `json:"blockers"`
-	Units              []Unit   `json:"units"`
+	SourceStatus       string       `json:"source_status"`
+	RouteBinding       RouteBinding `json:"route_binding"`
+	Schema             string       `json:"schema"`
+	RequestedUnits     int          `json:"requested_units"`
+	AvailableUnits     int          `json:"available_units"`
+	Ready              bool         `json:"ready"`
+	SourceCount        int          `json:"source_count"`
+	UniqueFactClusters int          `json:"unique_fact_clusters"`
+	SkippedSources     int          `json:"skipped_sources"`
+	Blockers           []string     `json:"blockers"`
+	Units              []Unit       `json:"units"`
 }
 
 type familyRow struct {
@@ -119,34 +121,6 @@ func (c Config) Validate() error {
 		return fmt.Errorf("repair rounds must be between 0 and %d", RepairsMax)
 	}
 	return nil
-}
-
-func CriticFor(author string) (string, error) {
-	switch author {
-	case "luna":
-		return "sonnet", nil
-	case "sonnet":
-		return "luna", nil
-	default:
-		return "", fmt.Errorf("unknown author family %q", author)
-	}
-}
-
-func RouteFor(ordinal int) (route, author, critic string, err error) {
-	if ordinal < 0 {
-		return "", "", "", errors.New("ordinal must be nonnegative")
-	}
-	if ordinal%2 == 0 {
-		author, critic = "luna", "sonnet"
-		route = RouteLunaSonnet
-	} else {
-		author, critic = "sonnet", "luna"
-		route = RouteSonnetLuna
-	}
-	if author == critic {
-		return "", "", "", errors.New("self-critique route prohibited")
-	}
-	return route, author, critic, nil
 }
 
 func LoadCatalog(registryPath, starterPath, panelPath string) (Catalog, error) {
@@ -224,7 +198,10 @@ func LoadCatalog(registryPath, starterPath, panelPath string) (Catalog, error) {
 	return catalog, nil
 }
 
-func BuildPlan(requested int, catalog Catalog, matrixPath string) (Plan, error) {
+func BuildPlan(requested int, catalog Catalog, matrixPath string, route RouteBinding) (Plan, error) {
+	if err := route.Validate(); err != nil {
+		return Plan{}, err
+	}
 	if requested < 1 {
 		return Plan{}, errors.New("requested unit count must be positive")
 	}
@@ -247,7 +224,7 @@ func BuildPlan(requested int, catalog Catalog, matrixPath string) (Plan, error) 
 		})
 	}
 
-	plan := Plan{Schema: "t64-factory-plan-v1", RequestedUnits: requested, SourceCount: len(catalog.Sources), SkippedSources: catalog.Stats.HeldOrUnapproved + catalog.Stats.IncompletePanelRows + catalog.Stats.HashMismatches}
+	plan := Plan{Schema: "t64-factory-plan-v2", SourceStatus: "unverified_p2_train_membership", RouteBinding: route, RequestedUnits: requested, SourceCount: len(catalog.Sources), SkippedSources: catalog.Stats.HeldOrUnapproved + catalog.Stats.IncompletePanelRows + catalog.Stats.HashMismatches}
 	type candidate struct {
 		source  Source
 		neutral Cell
@@ -286,12 +263,8 @@ func BuildPlan(requested int, catalog Catalog, matrixPath string) (Plan, error) 
 		if ordinal >= requested {
 			break
 		}
-		route, author, critic, err := RouteFor(ordinal)
-		if err != nil {
-			return Plan{}, err
-		}
 		plan.Units = append(plan.Units, Unit{
-			UnitID: c.source.SourceID, Ordinal: ordinal, Route: route, AuthorFamily: author, CriticFamily: critic,
+			UnitID: c.source.SourceID, Ordinal: ordinal, Route: route.ID(), AuthorFamily: route.Author.Family, CriticFamily: route.Critic.Family,
 			Source: c.source, NeutralCell: c.neutral, UltraCell: c.ultra, DraftCount: DraftsPerUnit,
 			NeutralDraftCount: DraftsPerUnit / 2, UltraDraftCount: DraftsPerUnit / 2,
 		})
@@ -325,7 +298,7 @@ type Cursor struct {
 }
 
 func NewCursor(lane, planSHA string) (Cursor, error) {
-	if lane != RouteLunaSonnet && lane != RouteSonnetLuna {
+	if lane != RouteLunaSonnet && lane != RouteSonnetLuna && lane != "gpt-qwen" && lane != "qwen-gpt" {
 		return Cursor{}, fmt.Errorf("invalid lane %q", lane)
 	}
 	if len(planSHA) != 64 {

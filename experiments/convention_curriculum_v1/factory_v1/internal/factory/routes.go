@@ -1,0 +1,90 @@
+package factory
+
+import (
+	"errors"
+	"fmt"
+)
+
+// These are recognized catalog identities, not live-capacity admissions. The
+// model/family relationship follows the existing routeq catalog, not user input.
+type ModelBinding struct {
+	Model  string `json:"model"` // immutable route + model selector
+	Route  string `json:"route"` // discoverable catalog route
+	Family string `json:"family"`
+}
+type RouteBinding struct {
+	Author ModelBinding `json:"author"`
+	Critic ModelBinding `json:"critic"`
+}
+
+func knownModel(model string) (ModelBinding, error) {
+	switch model {
+	case "codex/gpt-6-luna":
+		return ModelBinding{model, "codex", "gpt"}, nil
+	case "native-fleet/qwen@qwen3.8-27b-3090":
+		return ModelBinding{model, "native-fleet/qwen", "qwen"}, nil
+	default:
+		return ModelBinding{}, fmt.Errorf("unknown or policy-closed model %q", model)
+	}
+}
+func NewRouteBinding(author, critic string) (RouteBinding, error) {
+	a, err := knownModel(author)
+	if err != nil {
+		return RouteBinding{}, err
+	}
+	c, err := knownModel(critic)
+	if err != nil {
+		return RouteBinding{}, err
+	}
+	route := RouteBinding{a, c}
+	return route, route.Validate()
+}
+func (r RouteBinding) Validate() error {
+	a, err := knownModel(r.Author.Model)
+	if err != nil {
+		return err
+	}
+	c, err := knownModel(r.Critic.Model)
+	if err != nil {
+		return err
+	}
+	if a != r.Author || c != r.Critic {
+		return errors.New("model/family binding differs from catalog")
+	}
+	if a.Family == c.Family {
+		return errors.New("same-family review prohibited")
+	}
+	return nil
+}
+func (r RouteBinding) ID() string { return r.Author.Family + "-" + r.Critic.Family }
+
+// ValidatePlan is deliberately checked before a host invoker or any writes.
+// A v1 plan is immutable historical evidence, not permission to run Sonnet.
+func ValidatePlan(p Plan) error {
+	if p.Schema != "t64-factory-plan-v2" {
+		return errors.New("legacy or invalid plan schema: create a v2 plan with explicit non-Claude route")
+	}
+	if p.SourceStatus != "unverified_p2_train_membership" {
+		return errors.New("invalid source status: P2 membership has not been verified")
+	}
+	if err := p.RouteBinding.Validate(); err != nil {
+		return fmt.Errorf("invalid plan route binding: %w", err)
+	}
+	if len(p.Units) == 0 {
+		return errors.New("plan has no units")
+	}
+	ids := map[string]bool{}
+	for i, u := range p.Units {
+		if u.Ordinal != i || u.UnitID == "" || ids[u.UnitID] || u.Route != p.RouteBinding.ID() || u.AuthorFamily != p.RouteBinding.Author.Family || u.CriticFamily != p.RouteBinding.Critic.Family {
+			return fmt.Errorf("unit %d has stale or invalid route/identity binding", i)
+		}
+		ids[u.UnitID] = true
+	}
+	return nil
+}
+
+// No current registry flag or caller-provided boolean proves membership and
+// independent screening. This must be replaced by receipt-bound P2 verification.
+func requireP2SourceAdmission(Plan) error {
+	return errors.New("P2 TRAIN source membership and screened source binding are not implemented; authoring held")
+}

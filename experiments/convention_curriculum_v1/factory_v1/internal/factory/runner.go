@@ -12,6 +12,8 @@ import (
 
 type ModelRequest struct {
 	Family           string
+	Model            string
+	Route            string
 	Role             string
 	AuthorFamily     string
 	Prompt           string
@@ -30,6 +32,7 @@ type Usage struct {
 }
 
 type ModelResult struct {
+	Model     string `json:"model"`
 	Family    string `json:"family"`
 	Role      string `json:"role"`
 	Response  string `json:"response"`
@@ -45,14 +48,18 @@ type ModelInvoker interface {
 }
 
 func ValidateModelRequest(r ModelRequest) error {
-	if r.Family != "luna" && r.Family != "sonnet" {
-		return fmt.Errorf("unknown model family %q", r.Family)
+	binding, err := knownModel(r.Model)
+	if err != nil {
+		return err
+	}
+	if binding.Family != r.Family || binding.Route != r.Route {
+		return errors.New("model family does not match catalog")
 	}
 	if r.Role != "author" && r.Role != "critic" {
 		return errors.New("role must be author or critic")
 	}
-	if r.AuthorFamily != "luna" && r.AuthorFamily != "sonnet" {
-		return fmt.Errorf("unknown author family %q", r.AuthorFamily)
+	if r.AuthorFamily != "gpt" && r.AuthorFamily != "qwen" {
+		return fmt.Errorf("unknown or policy-closed author family %q", r.AuthorFamily)
 	}
 	if r.Role == "author" && r.Family != r.AuthorFamily {
 		return errors.New("author must run in the assigned author family")
