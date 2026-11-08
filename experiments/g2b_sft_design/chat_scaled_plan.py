@@ -83,3 +83,44 @@ def plan(records, prior_exposures, *, windows_per_update=512, minimum_updates=16
             'valid_targets': sum(by_id[rid] for rid in selected),
             'reservation': selected_uses, 'window_record_ids': selected,
             'window_stream_sha256': hashlib.sha256(encoded).hexdigest()}
+
+
+def plan_branch(replay, sft_manifest, sft_store, decay_store, tokenizer):
+    """Plan against a restored stable replay and checked phase stores.
+
+    This helper is not a branch finalizer: the caller must pin the original
+    checkpoint and admitted branch bundle and bind this output to execution.
+    """
+    import numpy as np
+    if replay.phase != 'stable' or sft_manifest.get('phase') != 'sft':
+        raise ValueError('SFT reservation requires a stable hold and SFT manifest')
+    if not sft_store.extends(decay_store):
+        raise ValueError('SFT store must extend decay store')
+    if replay._chat is not None and not decay_store.extends(replay._chat.store):
+        raise ValueError('decay store must extend stable store')
+    # Reuse the real production consumer's source/token/identity checks and
+    # paired-question/grounding validation before making any reservation.
+    replay._chat_view(sft_manifest, tokenizer, sft_store)
+    replay._sft_pairs(sft_manifest, sft_store)
+    prior = {}
+    if replay._chat is not None:
+        for i in np.flatnonzero(replay._chat.exposures):
+            row = replay._chat.store.get_ordinal(int(i))
+            prior[row['record_id']] = int(replay._chat.exposures[int(i)])
+    records = []
+    for record in sft_manifest['records']:
+        row = sft_store.get(record['record_id'])
+        item = {'record_id': record['record_id'], 'n_labels': row['n_labels']}
+        if 'pair_id' in record or 'voice' in record:
+            item.update(pair_id=record.get('pair_id'), voice=record.get('voice'))
+        records.append(item)
+    result = plan(records, prior)
+    limits = np.full(decay_store.count, 4, dtype=np.uint8)
+    for rid, count in result['reservation'].items():
+        found = decay_store._db.execute('SELECT rowid FROM chat WHERE record_id=?', (rid,)).fetchone()
+        if found is not None:
+            ordinal = int(found[0]) - 1
+            limits[ordinal] = 4 - count
+            if prior.get(rid, 0) > int(limits[ordinal]):
+                raise ValueError('reservation exceeds available decay capacity')
+    return result, limits

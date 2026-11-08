@@ -140,6 +140,21 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert fa['sampler_state']['compact_chat'] is None
     assert fa['sampler_state']['ledger']['counts']['stable']['chat'] == 0
     assert all(torch.equal(v, fb['model_state_dict'][k]) for k, v in fa['model_state_dict'].items())
+    from experiments.g2b_sft_design import chat_scaled_plan
+    scaled_base = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    scaled_base.set_state(fa['sampler_state'])
+    scaled_plan = chat_scaled_plan.plan
+    monkeypatch.setattr(chat_scaled_plan, 'plan', lambda records, prior: scaled_plan(
+        records, prior, windows_per_update=2, minimum_updates=1))
+    planned, planned_limits = chat_scaled_plan.plan_branch(
+        scaled_base, dict(manifest, phase='sft', manifest_sha256='e' * 64), chat_store, chat_store, tok)
+    assert planned['updates'] == 24 and not planned_limits.any()
+    scaled_base.transition_decay(decay, tok, chat_store, max_exposures=planned_limits)
+    assert scaled_base._chat.remaining == 0
+    assert scaled_base.batch(1, torch.device('cpu'))[0].shape == (1, 32)
+    scaled_base.batch(1, torch.device('cpu'))
+    assert scaled_base.reduced_chat_draws == 1
+    monkeypatch.setattr(chat_scaled_plan, 'plan', scaled_plan)
     reserved = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
     reserved.set_state(fa['sampler_state'])
     limits = np.full(chat_store.count, 4, dtype=np.uint8)
