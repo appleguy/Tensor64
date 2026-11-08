@@ -120,6 +120,7 @@ static void stage_hook(unsigned stage, unsigned begin) {
     return CASE_OK;
 '''
     if diagnostic:
+        body = body.replace('pos<255', 'pos<137').replace('j<128;j++', 'j<10;j++').replace('tokens=128,prompt=128', 'tokens=10,prompt=128')
         body = body.replace('stream.model_pass_index=pos; stream.tok_pass=0;',
                             'stream.model_pass_index=pos; stream.tok_pass=0; eng_timed=(pos==136); eng_tok_j=0;')
         anchor = '        if (next<0 || sd_pending || !sd_done || sd_failed || sd_jobs != 1) {'
@@ -140,4 +141,6 @@ static void stage_hook(unsigned stage, unsigned begin) {
 ''' + anchor)
     left = left.replace('stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;',
                         'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;')
+    if diagnostic:
+        left = left.replace('LOADS_PER_STEP * 255u', 'LOADS_PER_STEP * 137u')
     return left + body + after + right
