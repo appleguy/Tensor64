@@ -72,8 +72,13 @@ def conservative_plan(windows, labels, unique_chat_labels=None, *, stable_genera
         chat_upper = slots if unique_chat_labels is None or (phase == 'stable' and not stable_general_only) else min(slots, 4 * unique_chat_labels)
         if phase == 'stable' and stable_general_only:
             chat_upper = 0
+        chat_share = [0, 0] if phase == 'stable' and stable_general_only else [0, 1]
+        general_share = [1, 1] if phase == 'stable' and stable_general_only else [0, 1]
         bounds[phase] = {'updates': count, 'valid_chat_targets': [0, chat_upper],
-                         'valid_general_targets': [0, slots], 'chat_record_exposures': [0, 4]}
+                         'valid_general_targets': [0, slots], 'chat_record_exposures': [0, 4],
+                         'chat_share_bounds_given_valid_targets': chat_share,
+                         'general_share_bounds_given_valid_targets': general_share,
+                         'general_epoch_bounds': [0, slots / labels]}
     total_slots = sum(budgets.values()) * rows_per_update * seq_len
     return {'schema': 't64-g2b-conservative-capacity-v1', 'method': 'worst-case all general; chat minimum zero',
             'future_chat_unique_labels': unique_chat_labels,
@@ -121,6 +126,9 @@ def bind_stable_record_bounds(plan, manifest, chat_store):
         bounds.append({'record_id': rid, 'unique_valid_targets': len(labels),
                        'exposures': [0, 4], 'valid_target_uses': [0, 4 * len(labels)]})
     plan['stable_records'] = sorted(bounds, key=lambda row: row['record_id'])
+    if not bounds:
+        plan['phases']['stable']['chat_share_bounds_given_valid_targets'] = [0, 0]
+        plan['phases']['stable']['general_share_bounds_given_valid_targets'] = [1, 1]
     plan['phases']['stable']['valid_chat_targets'][1] = min(
         plan['phases']['stable']['valid_chat_targets'][1], 4 * total)
     return plan

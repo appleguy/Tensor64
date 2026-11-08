@@ -25,6 +25,7 @@ def test_conservative_trim_and_bounds():
     assert p['general_window_draw_bounds'][1] <= 4 * 2969499
     assert p['phases']['sft']['valid_chat_targets'] == [0, 20000000]
     assert p['phases']['sft']['chat_record_exposures'] == [0, 4]
+    assert p['phases']['sft']['chat_share_bounds_given_valid_targets'] == [0, 1]
     assert conservative_plan(10000000, 2560000000)['main_updates'] == 22900
     with pytest.raises(ValueError, match='four-use'):
         conservative_plan(1, 1)
