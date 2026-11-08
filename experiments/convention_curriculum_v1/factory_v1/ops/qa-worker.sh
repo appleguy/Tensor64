@@ -1,0 +1,34 @@
+#!/bin/bash
+# One durable, separately locked shard partition; no retry on unknown effects.
+set -u
+if [ "$#" -ne 1 ] || [[ ! "$1" =~ ^[1-4]$ ]]; then echo 'usage: qa-worker.sh 1..4' >&2; exit 2; fi
+N="$1"; Q=/Volumes/NVM/Tensor64-Private/working/qa-pilot
+REPO=/Volumes/NVM/AI_Coding_Projects/Tensor64
+BIN=/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1
+PLAN="$Q/shard1-partitions-v1/plan-w$N.json"; ROOT="$Q/shard1-w$N"; STOP="$Q/shard1-STOP"
+PY="$Q/receipt-venv-313/bin/python"; TOKEN="$REPO/experiments/g2b_tokenizer/p1_v1/tokenizer.json"
+mkdir -p "$ROOT" || exit 1
+if ! mkdir "$ROOT/worker.lock" 2>/dev/null; then echo 'worker lock exists: inspect before removing' >&2; exit 1; fi
+trap 'rmdir "$ROOT/worker.lock"' EXIT
+cd "$REPO" || exit 1
+while :; do
+  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
+  BATCH=$(mktemp -d "$ROOT/batch.XXXXXXXX") || exit 1
+  echo "factory invocation in $BATCH"
+  "$BIN/factory-nar-v18" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" >"$BATCH/factory.log" 2>&1
+  RC=$?
+  # Never repeat any incomplete effect. Only the exact local renewable-budget
+  # error is eligible for a new invocation; all other errors stop this worker.
+  if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then echo "factory stopped rc=$RC; inspect $BATCH/factory.log"; exit 1; fi
+  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
+  UNKNOWN=$(find "$ROOT/run/units" -name intent.json -exec sh -c 'for f do [ -f "${f%/*}/receipt.json" ] || echo "$f"; done' sh {} +)
+  if [ -n "$UNKNOWN" ]; then printf 'unknown effects; no retry:\n%s\n' "$UNKNOWN"; exit 1; fi
+  "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
+  M="$BATCH/native/pilot-manifest.json"; H=$(shasum -a 256 "$M" | awk '{print $1}')
+  "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
+  "$BIN/qa-count" "$BATCH/qualified" > "$BATCH/count.json" || exit 1
+  LABELS=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["unique_assistant_eos_labels"])' "$BATCH/count.json") || exit 1
+  echo "worker $N unique labels=$LABELS target=62500"
+  if [ "$LABELS" -ge 62500 ]; then echo 'target reached'; exit 0; fi
+  if [ "$RC" -eq 0 ]; then echo 'plan exhausted'; exit 0; fi
+done
