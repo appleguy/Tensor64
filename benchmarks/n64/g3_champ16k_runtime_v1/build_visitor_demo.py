@@ -3,7 +3,7 @@
 Does not upload. The resulting ROM must independently pass alias/cart, memory,
 SD-bank verification, and physical tests; copying assets is not a proof.
 """
-import argparse, hashlib, json, os, shutil, subprocess, sys
+import argparse, hashlib, json, os, shutil, struct, subprocess, sys
 from pathlib import Path
 from stage_visitor_guest import stage as stage_guest
 from stage_visitor_shell import stage_demo
@@ -16,11 +16,25 @@ ROOT=HERE.parents[2]
 SHELL=ROOT/'benchmarks/n64/convention_demo_v1'
 
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def compact_group_gap(blob, count, width, remove):
+    """Remove only unused padding between the two layer pools; preserve records."""
+    layers=moe.validate_group(blob,count,width)
+    start=layers[0]['expert_off']+count*layers[0]['expert_bytes']
+    end=layers[1]['shared_off']
+    if remove < 0 or remove % 64 or remove > end-start or any(blob[start:start+remove]):
+        raise ValueError('invalid or nonzero MoE gap compaction')
+    out=bytearray(blob[:start]+blob[start+remove:])
+    struct.pack_into('>I',out,32,layers[1]['shared_off']-remove)
+    struct.pack_into('>I',out,40,layers[1]['expert_off']-remove)
+    moe.validate_group(out,count,width)
+    return bytes(out)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('base',type=Path); p.add_argument('out',type=Path); p.add_argument('--text-pad',type=int,default=8192)
     p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
     p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    p.add_argument('--compact-group4-gap',type=int,default=0,metavar='BYTES')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
     if out.exists(): raise ValueError('output must not already exist')
     meta=json.loads((base/'manifest.json').read_text())
@@ -37,6 +51,9 @@ def main():
             raise ValueError('base asset SHA mismatch: '+name)
     out.mkdir(parents=True); shutil.copytree(base/'source',out/'source')
     fs=out/'build/obj/fsroot'; fs.parent.mkdir(parents=True); shutil.copytree(source_fs,fs)
+    if a.compact_group4_gap:
+        path=fs/'x5v6_core_4.bin'
+        path.write_bytes(compact_group_gap(path.read_bytes(),meta['moe_e'],meta['moe_expert'],a.compact_group4_gap))
     c=out/'source/benchmarks/n64/e2e_decoder_v1'
     (c/'main.c').write_text(stage_guest((c/'main.c').read_text(),(HERE/'visitor_guest_driver.inc').read_text()))
     for name in ('visitor_backend.c','visitor_backend.h','visitor_template.c','visitor_template.h',
@@ -72,7 +89,7 @@ def main():
     if alias.returncode: raise ValueError('I-cache alias gate failed')
     files={x.name:x.read_bytes() for x in fs.iterdir() if x.is_file()}
     layout=w7.find_asset_layout(bytes(image),files)
-    reads={f'x5v6_core_{g}.bin':moe.read_ranges(files[f'x5v6_core_{g}.bin'],10,384) for g in range(5)}
+    reads={f'x5v6_core_{g}.bin':moe.read_ranges(files[f'x5v6_core_{g}.bin'],meta['moe_e'],meta['moe_expert']) for g in range(meta['groups'])}
     bad=moe.cart_window_violations(layout,reads)
     for name in ('g3_rows.bin','z3_head.bin','g3_router.bin'):
         start=layout[name]['rom_offset']; end=start+layout[name]['bytes']
@@ -80,7 +97,7 @@ def main():
     if bad: raise ValueError('cart window gate failed: '+str(bad))
     (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
         'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
-        'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'cart_layout':layout,
+        'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,'cart_layout':layout,
         'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
     print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
     print('ROM',rom,digest(rom),flush=True)
