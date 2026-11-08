@@ -85,12 +85,14 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
+		MaxTokens int `json:"max_tokens"`
 	}{
 		Model: wireModel,
 		Messages: []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		}{{"user", r.Prompt}},
+		MaxTokens: 4096,
 	})
 	if err != nil {
 		return ModelResult{}, err

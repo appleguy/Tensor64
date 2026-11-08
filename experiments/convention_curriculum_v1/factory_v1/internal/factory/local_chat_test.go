@@ -50,15 +50,16 @@ func TestLocalSuccessIgnoresReasoningAndRecordsIsolation(t *testing.T) {
 			return
 		}
 		var body struct {
-			Model    string                           `json:"model"`
-			Messages []struct{ Role, Content string } `json:"messages"`
-			Tools    json.RawMessage                  `json:"tools"`
+			Model     string                           `json:"model"`
+			Messages  []struct{ Role, Content string } `json:"messages"`
+			Tools     json.RawMessage                  `json:"tools"`
+			MaxTokens int                              `json:"max_tokens"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
 			return
 		}
-		if len(body.Messages) != 1 || body.Messages[0].Role != "user" || body.Messages[0].Content != "Return JSON records" || len(body.Tools) != 0 {
+		if len(body.Messages) != 1 || body.Messages[0].Role != "user" || body.Messages[0].Content != "Return JSON records" || len(body.Tools) != 0 || body.MaxTokens != 4096 {
 			t.Errorf("unexpected chat payload %+v", body)
 		}
 		want := "deepseek"

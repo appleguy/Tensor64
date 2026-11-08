@@ -23,10 +23,14 @@ LOCAL = {
                'http://127.0.0.1:18086/v1/chat/completions'),
 }
 
-def request_sha(model, prompt):
-    # Go encoding/json Marshal escapes HTML and JS line separators by default.
-    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': prompt}]},
-                      separators=(',', ':'), ensure_ascii=False)
+def request_sha(model, prompt, max_tokens=4096):
+    # Accept the original unbounded request profile for already-in-flight
+    # receipts, and the bounded profile for newly started requests. The SHA
+    # still binds each exact wire payload.
+    payload = {'model': model, 'messages': [{'role': 'user', 'content': prompt}]}
+    if max_tokens is not None:
+        payload['max_tokens'] = max_tokens
+    body = json.dumps(payload, separators=(',', ':'), ensure_ascii=False)
     body = (body.replace('&', r'\u0026').replace('<', r'\u003c')
                 .replace('>', r'\u003e').replace('\u2028', r'\u2028')
                 .replace('\u2029', r'\u2029'))
@@ -61,7 +65,9 @@ def verify_local_context(root, unit_id, expected_calls):
         if (sha(prompt.encode()) != receipt['prompt_sha256'] or
                 sha((path.parent/'output-schema.json').read_bytes()) != receipt['output_schema_sha256'] or
                 sha(response) != receipt['response_sha256'] or
-                request_sha(wire_model, prompt) != receipt['request_sha256']):
+                receipt['request_sha256'] not in {
+                    request_sha(wire_model, prompt, 4096),
+                    request_sha(wire_model, prompt, None)}):
             raise ValueError('local prompt, response, schema or request hash mismatch')
         iso = receipt['isolation']
         if not (iso['fresh_context'] and iso['web_search_disabled'] and

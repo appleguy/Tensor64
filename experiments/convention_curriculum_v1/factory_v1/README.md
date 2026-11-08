@@ -25,7 +25,8 @@ for new local plans, then `factory run --invoker local` with the saved plan.
 Calls contain one user message and no tools, system text, conversation history, or
 reasoning content. Each receipt attests the route, endpoint, request hash and tool-free
 isolation; the cross-process FIFO pool under qa-pilot limits DeepSeek to two concurrent
-calls and GLM to one. Each request has a ten-minute timeout. HTTP 5xx and connection
+calls and GLM to one. Each request has a ten-minute timeout and a 4,096-token
+output ceiling, avoiding unbounded server-side generation. HTTP 5xx and connection
 refused retry up to three additional times, then persist a terminal local hold.
 
 To continue a historical Luna/Terra shard without rewriting its immutable plan SHA
