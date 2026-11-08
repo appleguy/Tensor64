@@ -65,20 +65,22 @@ type UnitResult struct {
 }
 
 type PipelineOptions struct {
-	RepoRoot        string
-	OutputRoot      string
-	CursorPath      string
-	PacerPath       string
-	PacerConfigPath string
-	PacerStatePath  string
-	PacerLogPath    string
-	PacerLane       string
-	Config          Config
-	Timeout         time.Duration
-	Invoker         ModelInvoker
-	MaxCalls        int
-	RouteBinding    RouteBinding
-	verifiedPlanSHA string
+	RepoRoot          string
+	OutputRoot        string
+	CursorPath        string
+	PacerPath         string
+	PacerConfigPath   string
+	PacerStatePath    string
+	PacerLogPath      string
+	PacerLane         string
+	Config            Config
+	Timeout           time.Duration
+	Invoker           ModelInvoker
+	MaxCalls          int
+	StopAfterCalls    int
+	sessionStartCalls int
+	RouteBinding      RouteBinding
+	verifiedPlanSHA   string
 }
 
 // RunUnit executes the existing Forge author/critic/repair contract for one
@@ -582,6 +584,15 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if err := checkCallBudget(opts.OutputRoot, opts.MaxCalls); err != nil {
 			return "", CallReceipt{}, err
 		}
+		if opts.StopAfterCalls > 0 {
+			count, err := countCallIntents(opts.OutputRoot)
+			if err != nil {
+				return "", CallReceipt{}, err
+			}
+			if count-opts.sessionStartCalls >= opts.StopAfterCalls {
+				return "", CallReceipt{}, errors.New("session call limit reached; cursor saved")
+			}
+		}
 	}
 	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
@@ -791,6 +802,13 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			return PlanRunReport{}, fmt.Errorf("another NAR run owns this output root: %w", err)
 		}
 		defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+		if opts.StopAfterCalls < 0 || opts.StopAfterCalls > 400 {
+			return PlanRunReport{}, errors.New("stop-after-calls must be 0..400")
+		}
+		opts.sessionStartCalls, err = countCallIntents(opts.OutputRoot)
+		if err != nil {
+			return PlanRunReport{}, err
+		}
 		if opts.MaxCalls < 1 || opts.MaxCalls > 400 {
 			return PlanRunReport{}, errors.New("NAR requires --max-calls between 1 and 400")
 		}
@@ -1038,6 +1056,17 @@ func checkCallBudget(root string, max int) error {
 	if max < 1 || max > 400 {
 		return errors.New("NAR requires --max-calls between 1 and 400")
 	}
+	count, err := countCallIntents(root)
+	if err != nil {
+		return err
+	}
+	if count >= max {
+		return fmt.Errorf("NAR call budget exhausted (%d/%d durable intents); cursor saved", count, max)
+	}
+	return nil
+}
+
+func countCallIntents(root string) (int, error) {
 	count := 0
 	err := filepath.WalkDir(filepath.Join(root, "units"), func(path string, d os.DirEntry, err error) error {
 		if errors.Is(err, os.ErrNotExist) {
@@ -1051,13 +1080,7 @@ func checkCallBudget(root string, max int) error {
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	if count >= max {
-		return fmt.Errorf("NAR call budget exhausted (%d/%d durable intents); cursor saved", count, max)
-	}
-	return nil
+	return count, err
 }
 
 // In a root QA packet there can be no parent; preserve the original response

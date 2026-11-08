@@ -56,6 +56,7 @@ func run(args []string) error {
 	criticModel := fs.String("critic-model", "", "independent-family catalog model identity (plan/inspect only)")
 	invoker := fs.String("invoker", "nar", "model host: nar or none")
 	maxCalls := fs.Int("max-calls", 0, "required NAR run-wide call budget (1-400, including prior intents)")
+	stopAfterCalls := fs.Int("stop-after-calls", 0, "stop after this many new calls in this invocation (0 disables)")
 	pacerLane := fs.String("pacer-lane", "luna", "burstq lane controlling this run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -88,7 +89,7 @@ func run(args []string) error {
 		}
 		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
-			MaxCalls: *maxCalls, Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
+			MaxCalls: *maxCalls, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
 		report, err := factory.RunSmoke(ctx, pipeline, factory.SmokeOptions{PlanPath: *planPath,
 			TokenizerPath: *tokenizer, TokenizerSHA256: *tokenizerSHA, EOSID: *eosID,
 			EncodeSpecialTokens: *encodeSpecial, Label: *label, AllowPartial: *allowPartial})

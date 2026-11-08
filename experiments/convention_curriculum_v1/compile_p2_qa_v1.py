@@ -10,7 +10,7 @@ from experiments.convention_curriculum_v1.compile_qa_diagnostic_v1 import PRIVAT
 from experiments.g2b_sft_design.templates import EOS, IGNORE, chat, load_tokenizer, text_ids
 
 
-def compile_unit(unit, bundles, calls, tok):
+def compile_unit(unit, bundles, calls, tok, call_context="owner-rules-injected"):
     if len(bundles) != 2:
         raise ValueError('both reviewed styles required')
     source = unit['source']
@@ -53,12 +53,36 @@ def compile_unit(unit, bundles, calls, tok):
                 'role': 'TRAIN', 'source_family': source['p2']['source_family'], 'p2_doc_ids': [doc],
                 'source_sha256': source['source_sha256'], 'fact_cluster': source['fact_cluster'],
                 'candidate_sha256': c['candidate_sha256'], 'critic_family': 'same-family',
-                'accepted_for_training': False, 'turns': turns, 'input_ids': x, 'labels': y,
+                'accepted_for_training': False, 'call_context': call_context, 'call_context_capture': 'nar-manifest; provider-bound-unverified', 'turns': turns, 'input_ids': x, 'labels': y,
                 'supervised_tokens': count + 1, 'model_calls': calls})
         rows.extend(pair_rows)
         paired.add(parent)
     return rows
 
+
+def unit_call_context(root, unit_id, expected_calls):
+    manifests = []
+    for path in (root / 'units' / unit_id).rglob('calls/*/receipt.json'):
+        journal = path.parent / 'nar-receipt' / 'receipt.jsonl'
+        with journal.open() as f:
+            manifest = json.loads(f.readline())
+        receipt = json.loads(path.read_bytes())
+        if (manifest.get('phase') != 'manifest' or manifest.get('sandbox') != 'read-only' or
+                manifest.get('webSearch') != 'disabled' or manifest.get('model') != receipt['model'].removeprefix('codex/') or
+                manifest.get('workspace') != receipt['isolation']['working_directory'] or
+                sha(manifest.get('prompt', '').encode()) != receipt['prompt_sha256'] or
+                manifest.get('providerBoundCapture') != 'unverified'):
+            raise ValueError('NAR context manifest does not bind the call')
+        if receipt not in expected_calls:
+            raise ValueError('call receipt missing from run report')
+        manifests.append(manifest.get('injectedContext'))
+    if len(manifests) != len(expected_calls) or not manifests:
+        raise ValueError('call receipt/context count mismatch')
+    if all(m == 'none' for m in manifests):
+        return 'no-guidance-reported'
+    if all(m in {'none', 'guidance'} for m in manifests) and 'guidance' in manifests:
+        return 'owner-rules-injected'
+    raise ValueError('mixed or unknown call context')
 
 def verify_p2_sources(units):
     if file_sha(P2_ROOT / 'receipt.json') != RECEIPT_SHA or file_sha(P2_ROOT / 'TRAIN.jsonl') != TRAIN_SHA:
@@ -109,6 +133,8 @@ def main():
     if completed:
         verify_p2_sources([units[r['unit_id']] for r in completed])
     tok = load_tokenizer(TOKENIZER)
+    contexts = {r['unit_id']: unit_call_context(a.run_root, r['unit_id'], r['call_receipts']) for r in completed}
+    run_context = 'owner-rules-injected' if 'owner-rules-injected' in contexts.values() else 'no-guidance-reported'
     rows = []
     for result in report['unit_results']:
         if result['outcome'] != 'critic_accepted_unclean':
@@ -116,7 +142,7 @@ def main():
         if result['critic_family'] != 'same-family':
             raise ValueError('review class mismatch')
         bundles = [json.loads(Path(b['reviewed_path']).read_bytes()) for b in result['bundles']]
-        rows.extend(compile_unit(units[result['unit_id']], bundles, result['call_receipts'], tok))
+        rows.extend(compile_unit(units[result['unit_id']], bundles, result['call_receipts'], tok, run_context))
     if not rows:
         raise ValueError('no completed paired units')
     out.mkdir(parents=True, exist_ok=True)

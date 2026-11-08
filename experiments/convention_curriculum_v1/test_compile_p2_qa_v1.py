@@ -26,3 +26,21 @@ class PairedCompileTest(unittest.TestCase):
             with self.assertRaises(ValueError): compile_unit(unit, bundles, [], load_tokenizer(TOKENIZER))
 
 if __name__ == '__main__': unittest.main()
+
+class ContextTest(unittest.TestCase):
+    def test_context_requires_every_receipt_and_legacy_is_conservative(self):
+        import json, tempfile
+        from pathlib import Path
+        from experiments.convention_curriculum_v1.compile_p2_qa_v1 import unit_call_context
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipts = []
+            for index, context in enumerate(('none', 'guidance')):
+                call = root / 'units' / 'u' / 'neutral' / 'calls' / str(index)
+                (call / 'nar-receipt').mkdir(parents=True)
+                receipt = {'model': 'codex/m', 'isolation': {'working_directory': '/tmp/x'}, 'prompt_sha256': sha(b'p')}
+                receipts.append(receipt)
+                (call / 'receipt.json').write_text(json.dumps(receipt))
+                (call / 'nar-receipt' / 'receipt.jsonl').write_text(json.dumps({'phase': 'manifest', 'injectedContext': context, 'sandbox': 'read-only', 'webSearch': 'disabled', 'model': 'm', 'workspace': '/tmp/x', 'prompt': 'p', 'providerBoundCapture': 'unverified'}) + '\n')
+            self.assertEqual(unit_call_context(root, 'u', receipts), 'owner-rules-injected')
+            with self.assertRaises(ValueError): unit_call_context(root, 'u', receipts[:1])
