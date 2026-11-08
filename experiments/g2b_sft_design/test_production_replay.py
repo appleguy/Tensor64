@@ -301,7 +301,15 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     for k, state in full_scaled['optimizer']['state'].items():
         assert all(torch.equal(v, resumed_scaled['optimizer']['state'][k][name]) if isinstance(v, torch.Tensor)
                    else v == resumed_scaled['optimizer']['state'][k][name] for name, v in state.items())
-    # A shortfall is an explicit, origin-bound skip, never a general-filled SFT.
+    # Explicit zero-source SFT reuses the decay store and still passes the
+    # actual hold finalizer and trainer's origin-bound skip path.
+    empty_path = tmp_path / 'empty-sft.json'
+    empty_path.write_text(json.dumps({'version': 1, 'role': 'TRAIN', 'phase': 'sft',
+        'empty_sft': True, 'train_source_families': ['test'], 'sources': []}))
+    empty_sha = hashlib.sha256(empty_path.read_bytes()).hexdigest()
+    empty_view = read_manifest(empty_path, empty_sha, 'TRAIN', allow_empty_sft=True)
+    empty_branch = dict(branch, sft=empty_view)
+    monkeypatch.setattr(bf, 'load_branch_bundle', lambda *args, **kwargs: empty_branch)
     monkeypatch.setattr(chat_scaled_plan, 'plan', lambda records, prior: original_plan(
         records, prior, windows_per_update=2, minimum_updates=1000))
     skipped = bf.finalize(stable_file, stable_sha, draft_file, draft_sha, hold_file, hold_sha,
@@ -309,7 +317,7 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     skipped_payload = json.loads(Path(skipped['path']).read_text())
     assert skipped_payload['scaled_sft']['plan']['status'] == 'skipped'
     skipped_sha = hashlib.sha256(Path(skipped['path']).read_bytes()).hexdigest()
-    skipped_branch = dict(branch, sha256=skipped_sha, scaled_sft=skipped_payload['scaled_sft'])
+    skipped_branch = dict(empty_branch, sha256=skipped_sha, scaled_sft=skipped_payload['scaled_sft'])
     monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: skipped_branch)
     skipped_main = tmp_path / 'skipped-main'; skipped_main.mkdir()
     shutil.copyfile(hold_file, skipped_main / 'latest.pt')
@@ -485,6 +493,26 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     ref = write('branch.json', branch)
     bound = production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     assert bound['decay']['phase'] == 'decay' and bound['sft']['phase'] == 'sft'
+    empty = write('empty-sft.json', {'version': 1, 'role': 'TRAIN', 'phase': 'sft',
+        'empty_sft': True, 'train_source_families': ['family'], 'sources': []})
+    empty_rights = write('empty-rights.json', {'schema': 't64-g2b-chat-rights-v1', 'status': 'PASS',
+        'role': 'TRAIN', 'manifest_sha256': empty['sha256']})
+    empty_leakage = write('empty-leakage.json', {'schema': 't64-g2b-chat-leakage-v1', 'status': 'PASS',
+        'role': 'TRAIN', 'manifest_sha256': empty['sha256'],
+        'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels', 'references']})
+    empty_branch = dict(branch, sft={'manifest': empty, 'rights': empty_rights,
+                                    'leakage': empty_leakage, 'chat_store': dummy})
+    eb = write('empty-branch.json', empty_branch)
+    with pytest.raises(ValueError, match='manifest requires sources'):
+        production.load_branch_bundle(tmp_path / eb['path'], eb['sha256'], loaded, allow_unplanned=True)
+    scaled_loaded = dict(loaded, sft_policy='chat-scaled')
+    assert production.load_branch_bundle(tmp_path / eb['path'], eb['sha256'], scaled_loaded,
+                                         allow_unplanned=True)['sft']['records'] == []
+    empty_branch['sft'] = dict(empty_branch['sft'], rights=rights)
+    eb_bad = write('empty-branch-bad-receipt.json', empty_branch)
+    with pytest.raises(ValueError, match='receipt mismatch'):
+        production.load_branch_bundle(tmp_path / eb_bad['path'], eb_bad['sha256'], scaled_loaded,
+                                      allow_unplanned=True)
     branch['stable_bundle_sha256'] = fallback['sha256']
     fallback_ref = write('fallback-branch.json', branch)
     fallback_bound = production.load_branch_bundle(tmp_path / fallback_ref['path'], fallback_ref['sha256'], fallback)

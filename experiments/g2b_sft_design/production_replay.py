@@ -188,10 +188,11 @@ def load_branch_bundle(path, digest, stable_binding, *, allow_unplanned=False):
                 raise ValueError(f"G2-B missing {phase} {name} binding")
             return (path.parent / ref["path"]).resolve(strict=True), ref["sha256"]
         mp, mh = get("manifest")
-        manifest = read_manifest(mp, mh, "TRAIN")
+        manifest = read_manifest(mp, mh, "TRAIN", allow_empty_sft=(phase == "sft" and stable_binding.get("sft_policy") == "chat-scaled"))
         meta = json.loads(_read_pinned(mp, mh))
         if (manifest["phase"] != phase or manifest["synthetic"] or meta.get("fixture_kind") is not None
-                or not manifest["records"] or any(r["kind"] != "chat" for r in manifest["records"])
+                or (not manifest["records"] and not (phase == "sft" and meta.get("empty_sft") is True))
+                or any(r["kind"] != "chat" for r in manifest["records"])
                 or not {r["source_family"] for r in manifest["records"]}.issubset(families)):
             raise ValueError(f"G2-B {phase} manifest is not admitted TRAIN chat from P2 families")
         digests = []
@@ -288,7 +289,8 @@ class ProductionReplay(VerifiedReplay):
 
     def _chat_view(self, manifest, tokenizer, store):
         if (store.seq_len != self.seq_len or store.tokenizer_sha != self.tokenizer_sha
-                or store.dev_sha != self.dev_sha or not manifest["records"]):
+                or store.dev_sha != self.dev_sha
+                or (not manifest["records"] and manifest.get("phase") != "sft")):
             raise ValueError("G2-B chat store configuration mismatch")
         ordinals = []
         for record in manifest["records"]:

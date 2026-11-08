@@ -22,7 +22,7 @@ def _read_pinned(path: Path, expected: str) -> bytes:
     return data
 
 
-def read_manifest(path: Path, expected_sha256: str, expected_role: str, *, allow_unaccepted: bool = False) -> dict[str, Any]:
+def read_manifest(path: Path, expected_sha256: str, expected_role: str, *, allow_unaccepted: bool = False, allow_empty_sft: bool = False) -> dict[str, Any]:
     """Read a manifest and its exact pinned sources, rejecting wrong-role data.
 
     Records use globally unique IDs, an explicit source-family ID, and either
@@ -38,8 +38,12 @@ def read_manifest(path: Path, expected_sha256: str, expected_role: str, *, allow
     if manifest.get("phase") not in ({None, "stable", "decay", "sft"} if expected_role == "TRAIN" else {None}):
         raise ValueError("invalid manifest phase")
     sources = manifest.get("sources")
-    if not isinstance(sources, list) or not sources:
+    empty_sft = (allow_empty_sft and expected_role == "TRAIN" and manifest.get("phase") == "sft"
+                 and manifest.get("empty_sft") is True and sources == [])
+    if not isinstance(sources, list) or (not sources and not empty_sft):
         raise ValueError("manifest requires sources")
+    if manifest.get("empty_sft") is not None and not empty_sft:
+        raise ValueError("invalid explicit empty SFT manifest")
     families = manifest.get("train_source_families")
     if not isinstance(families, list) or not families or any(not isinstance(x, str) or not x for x in families) or len(set(families)) != len(families):
         raise ValueError("manifest requires unique TRAIN source families")
