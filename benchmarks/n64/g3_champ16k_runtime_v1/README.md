@@ -131,3 +131,29 @@ resident table; bind A/B and this head into the guest and a full CPU oracle;
 emit allocation/free telemetry and actual pointer-derived sizes; resolve and
 check I-cache placement; build both contexts and run sequential ares smokes.
 Do not assume a direct DFS read is safe during the existing SD/PI chain.
+
+### SOL11 full SD extents (synthetic proof)
+
+`codesign/tools/build_sd_engram_bank.py --sol11-checkpoint MODEL --sol11-table
+TABLE ... --output BANK` packs exactly eight complete 34-byte-row files, in
+order-two then order-three head order, into the existing SOL11 guest's 128-byte
+slots and contiguous LBA 8192..270355 extents. The JSON index binds each input
+and the bank to SHA-256 and rejects incomplete tables and scales the guest
+would rewrite. Binding supplied rows to a model hash is not proof that they
+came from that model; independent checkpoint-export provenance is still needed.
+`--sol11-synthetic` generates all rows using a PRNG seeded by MODEL SHA; those
+rows are **untrained**, not recovered from model weights. Existing generic
+128/512-byte packer behavior remains separate.
+
+`run_sd_jobs_check.sh BANK BANK.tables` executes the actual guest token lookup,
+SD job and chain with file-backed mock transport; it checks source rows for
+contexts hashing to the first and last row of all eight extents as well as
+slot/sector boundaries and ordinary contexts. `sd_bank_rows.c` uses the same
+guest lookup to extract 4x8 rows for the existing G3 full-decoder
+`host_engram_replay`; its inputs are teacher-forced, not sustained generation.
+These are host checks, not physical SD evidence. The present SOL11 hash uses
+8192 for missing context even in the 16K-vocabulary build; a trained export
+must resolve that sentinel's collision with a real token before a semantic
+coverage claim. Past SD probes accessed arbitrary LBAs on a declared FAT/exFAT
+filesystem read-only; that does not establish that those sectors are a
+Tensor64-owned writable bank or permit replacing them.

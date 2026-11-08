@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "x5v6_chain.h"
+#include "x5v6_engram_real.h"
 #define X5V6_SD_BRAM 0
 #define X5V6_ENGRAM_REAL 1
-#define X5E_LOOKUPS 8
 #define E_VOCAB 16384
 #define E_D 512
 #define POL_SD_HOLD 1
@@ -45,13 +45,15 @@ static void x5t(unsigned a,unsigned b) { (void)a;(void)b; }
 static bool w7_expired(uint32_t a,uint32_t b) { return tick-a>b; }
 static unsigned sd_pending,sd_done,sd_failed,sd_cur_token;
 static uint32_t sd_job_ticks,sd_pi_wait_ticks,sd_job_start_tick,sd_token_start_tick,sd_jobs,sd_last_job_reason;
-static uint32_t sd_lba[8],sd_ent[8],sd_rd_ticks[8],sd_ids[4];
+static uint32_t sd_lba[8],sd_ent[8],sd_rd_ticks[8];
+static uint8_t sd_ids[256];
+static FILE *bank;
 static uint8_t sd_buf[8][512];
-static uint32_t x5r_lookup(uint32_t *ids,unsigned tok,unsigned j,uint32_t *entry) { (void)ids; *entry=j; return 1000+tok*8+j; }
 static int cart_card_rd_dram(void *p,uint32_t lba,unsigned n) {
     assert(!busy && !chain.pending && chain.sd_hold && n==1);
     read_count++; if (read_count==fail_at) return -1;
-    memset(p,(int)(lba&255),512); return 0;
+    if (bank) { assert(lba >= X5R_BASE_LBA); assert(fseek(bank, (long)(lba-X5R_BASE_LBA)*512, SEEK_SET)==0); assert(fread(p,512,1,bank)==1); }
+    else memset(p,(int)(lba&255),512); return 0;
 }
 static void data_cache_hit_invalidate(void *p,size_t n) { (void)p;(void)n; }
 #include "production_sd_functions.h"
@@ -65,7 +67,59 @@ static void dma_read(void *p,uint32_t a,size_t n) { (void)a; assert(!busy&&!chai
 static bool file_info(const char *n,uint32_t *a,uint32_t *z) { (void)n;(void)a;(void)z;return false; }
 static bool load_asset(const char *n,void **p,size_t *z) { (void)n;(void)p;(void)z;return false; }
 #include "guest_binding.h"
-int main(void) {
+static void verify_source_row(const char *dir, unsigned j, unsigned idx, const uint8_t *got) {
+    char path[1024]; uint8_t expected[34];
+    assert(snprintf(path,sizeof path,"%s/table%u.rows34",dir,j)>0);
+    FILE *f=fopen(path,"rb"); assert(f); assert(fseek(f,(long)idx*34,SEEK_SET)==0);
+    assert(fread(expected,34,1,f)==1); fclose(f); assert(!memcmp(got,expected,34));
+}
+static void verify_bank(const char *dir) {
+    /* Extent starts/ends and slot/sector transitions, all eight tables. */
+    uint8_t sector[512];
+    for (unsigned j=0;j<8;j++) {
+        unsigned n=j<4 ? X5R_ROWS_O2 : X5R_ROWS_O3;
+        unsigned probes[]={0,1,3,4,5,n-2,n-1};
+        for(unsigned k=0;k<sizeof probes/sizeof probes[0];k++) {
+            uint32_t ent,lba=x5r_lba(j,probes[k],&ent);
+            assert(lba>=X5R_BASE_LBA && lba<=X5R_LAST_LBA);
+            assert(fseek(bank,(long)(lba-X5R_BASE_LBA)*512,SEEK_SET)==0);
+            assert(fread(sector,512,1,bank)==1);
+            verify_source_row(dir,j,probes[k],sector+ent*X5R_ENTRY_STRIDE);
+        }
+    }
+    /* Find actual token contexts hashing to first/last row in each extent;
+       exercise the production eight-sector job, not just x5r_lba directly. */
+    for(unsigned target=0;target<8;target++) for(unsigned edge=0;edge<2;edge++) {
+        unsigned n=target<4 ? X5R_ROWS_O2 : X5R_ROWS_O3, wanted=edge ? n-1 : 0;
+        bool found=false;
+        uint32_t z=0x9e3779b9u+target*0x12345u+edge;
+        for(unsigned attempt=0;attempt<5000000;attempt++) {
+            z=z*1664525u+1013904223u; unsigned p2=(z>>8)%16384;
+            z=z*1664525u+1013904223u; unsigned p1=(z>>8)%16384;
+            z=z*1664525u+1013904223u; unsigned cur=(z>>8)%16384;
+            if(x5r_row_index(target,p2,p1,cur)!=wanted) continue;
+            sd_ids[0]=p2>>8; sd_ids[1]=p2; sd_ids[2]=p1>>8; sd_ids[3]=p1; sd_ids[4]=cur>>8; sd_ids[5]=cur;
+            stream.policy=0; assert(sd_token_start(&stream,2)); assert(sd_service(true));
+            verify_source_row(dir,target,wanted,sd_buf[target]+sd_ent[target]*X5R_ENTRY_STRIDE);
+            found=true; break;
+        }
+        assert(found);
+    }
+    /* Token-start and forced service execute the real job and lookup. */
+    for(unsigned i=0;i<12;i++) { unsigned v=(i*1937+37)%16384; sd_ids[2*i]=v>>8; sd_ids[2*i+1]=v; }
+    for(unsigned tok=0;tok<12;tok++) {
+        stream.policy=0; assert(sd_token_start(&stream,tok)); assert(sd_service(true));
+        assert(sd_done&&!sd_failed);
+        uint32_t cur=(sd_ids[2*tok]<<8)|sd_ids[2*tok+1];
+        uint32_t p1=tok ? (sd_ids[2*tok-2]<<8)|sd_ids[2*tok-1] : X5R_SENTINEL;
+        uint32_t p2=tok>1 ? (sd_ids[2*tok-4]<<8)|sd_ids[2*tok-3] : X5R_SENTINEL;
+        for(unsigned j=0;j<8;j++) {
+            unsigned idx=x5r_row_index(j,p2,p1,cur);
+            verify_source_row(dir,j,idx,sd_buf[j]+sd_ent[j]*X5R_ENTRY_STRIDE);
+        }
+    }
+}
+int main(int argc, char **argv) {
     float out[512]; g3_rows_rom=0x10000000;
     w7_chain_init(&chain,2); w7_chain_poll(&chain,&chain_hw);
     assert(chain.pending&&busy&&shared==1);
@@ -85,4 +139,9 @@ int main(void) {
     fail_at=read_count+3; assert(!g3_read_input(NULL,1,out));
     assert(sd_failed&&!sd_pending&&!chain.sd_hold&&chain.stopped&&row_dmas==1);
     puts("production SD token/job/service + two-phase PI chain + row arbitration: PASS");
+    if(argc==3) {
+        bank=fopen(argv[1],"rb"); assert(bank); fail_at=0; chain.stopped=1;
+        verify_bank(argv[2]); fclose(bank);
+        puts("full SOL11 SD bank: production lookup/job vs source CPU rows and extent boundaries: PASS");
+    } else assert(argc==1);
 }

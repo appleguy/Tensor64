@@ -654,7 +654,25 @@ def main():
     parser.add_argument("--inspect-lba", type=int, help="Inspect specific LBA sector")
     parser.add_argument("--verify", action="store_true", help="Verify bank image against metadata")
 
+    parser.add_argument("--sol11-checkpoint", type=Path, help="Model/checkpoint whose SHA binds the SOL11 bank")
+    parser.add_argument("--sol11-table", type=Path, action="append", default=[], help="Full contiguous 34-byte rows for one table; repeat eight times")
+    parser.add_argument("--sol11-synthetic", action="store_true", help="Make deterministic untrained full tables from the model SHA (proof only)")
     args = parser.parse_args()
+
+    if args.sol11_checkpoint or args.sol11_table or args.sol11_synthetic:
+        if not args.sol11_checkpoint or not args.output:
+            parser.error("SOL11 requires --sol11-checkpoint and --output")
+        if args.inspect_lba is not None or args.verify or args.synthetic or args.mbr or (args.sol11_synthetic and args.sol11_table):
+            parser.error("SOL11 mode cannot be combined with generic bank or inspection options")
+        if __package__:
+            from .sol11_sd_bank import build, synthetic_tables
+        else:
+            from sol11_sd_bank import build, synthetic_tables
+        tables = (synthetic_tables(args.sol11_checkpoint, args.output.with_name(args.output.name + '.tables'))
+                  if args.sol11_synthetic else args.sol11_table)
+        meta = build(args.sol11_checkpoint, tables, args.output, synthetic=args.sol11_synthetic)
+        print(json.dumps(meta, indent=2))
+        return
 
     if args.inspect_lba is not None:
         if not args.input:

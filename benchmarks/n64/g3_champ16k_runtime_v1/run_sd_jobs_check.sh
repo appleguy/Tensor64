@@ -13,4 +13,4 @@ open(sys.argv[2],'w').write(take('static void sd_compute_lbas(', '#if X5V6_SD_BR
 PY
 cp "$here/input_row.h" "$work/g3_input_row.h"
 cc -O2 -std=c11 -I "$work" -I "$here" -I "$repo/benchmarks/n64/heldout_x5_v6" "$here/test_sd_jobs.c" -o "$work/test"
-"$work/test"
+"$work/test" "$@"
