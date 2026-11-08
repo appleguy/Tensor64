@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Run one synthetic visitor session. USB typing is AUX in the idle menu only.
+
+The AUX IRQ resets PI, so never send typing commands after Enter or during
+model steps. Each character waits for a guest application acknowledgement.
+"""
+import argparse, contextlib, hashlib, json, os, re, select, struct, subprocess, sys, time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[3]; sys.path.insert(0,str(ROOT/'scripts'))
+import sc64_aux_control as aux
+import sc64_live as live
+from sc64_lock import sc64_session
+from run_sustained_physical import discover_ports, stop_debug_process, validate_extents
+DEPLOYER=ROOT/'dist/summercart64_payload/host-tools/sc64deployer'
+
+def sha(p):
+    h=hashlib.sha256()
+    with p.open('rb') as f:
+        for b in iter(lambda:f.read(1024*1024),b''): h.update(b)
+    return h.hexdigest()
+
+class PacketReader:
+    def __init__(self,fd,raw,log): self.fd=fd; self.buf=b''; self.text=b''; self.raw=raw; self.log=log
+    def wait(self,needle,timeout,start=0):
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            if needle in self.text[start:]: return
+            readable,_,_=select.select([self.fd],[],[],.25)
+            if not readable: continue
+            b=os.read(self.fd,65536)
+            if not b: continue
+            self.raw.write(b); self.raw.flush(); self.buf+=b
+            while len(self.buf)>=8:
+                indices=[i for tag in (b'CMP',b'ERR',b'PKT') if (i:=self.buf.find(tag))>=0]
+                if not indices: self.buf=self.buf[-2:]; break
+                i=min(indices); self.buf=self.buf[i:]
+                if len(self.buf)<8: break
+                n=struct.unpack('>I',self.buf[4:8])[0]
+                if n>16*1024*1024: self.buf=self.buf[1:]; continue
+                if len(self.buf)<8+n: break
+                packet=self.buf[:8+n]; self.buf=self.buf[8+n:]
+                if packet[:3]==b'ERR': raise RuntimeError('SC64 error packet: '+repr(packet))
+                if packet[:3]==b'PKT' and packet[3:4]!=b'X':
+                    body=packet[8:]; self.text+=body
+                    self.log.write(body.decode('utf-8','replace')); self.log.flush()
+        raise TimeoutError('missing '+repr(needle))
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--build',type=Path,required=True); p.add_argument('--base',type=Path,required=True)
+    p.add_argument('--verify-rom',type=Path,required=True); p.add_argument('--bank',type=Path,required=True)
+    p.add_argument('--bank-sha256',required=True); p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--prompt',required=True); p.add_argument('--verify-timeout',type=int,default=1200)
+    a=p.parse_args(); prompt=a.prompt.encode('ascii')
+    if not prompt or len(prompt)>128 or any(c<32 or c>=127 for c in prompt): raise ValueError('ASCII printable prompt, 1..128 bytes required')
+    identity=json.loads((a.build/'build_identity.json').read_text()); base=json.loads((a.base/'manifest.json').read_text())
+    rom=a.build/'build/e2e_decoder_v1.z64'; elf=a.build/'build/obj/e2e_decoder_v1.elf'
+    if sha(rom)!=identity['rom_sha256'] or sha(elf)!=identity['elf_sha256'] or sha(a.bank)!=a.bank_sha256: raise ValueError('SHA mismatch')
+    if base['rom_sha256']!=identity['base_rom_sha256'] or not json.loads((a.build/'icache_alias_check.txt').read_text())['any_overlap'] is False: raise ValueError('base/alias check')
+    extents=validate_extents(base['engram_layout']['sector_extents'],a.bank.stat().st_size//512)
+    out=a.output; out.mkdir(parents=True,exist_ok=False)
+    (out/'inputs.json').write_text(json.dumps({'rom':sha(rom),'elf':sha(elf),'bank':a.bank_sha256,'extents':extents,'prompt':a.prompt,'synthetic':True},indent=2)+'\n')
+    live.guard()
+    with sc64_session('synthetic visitor live demo',wait_timeout=60,hold_timeout=2400,preflight_ping=True,teardown_reboot=True):
+        ftdi,serial=discover_ports()
+        r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
+        (out/'verify-upload.log').write_text(r.stdout+r.stderr)
+        if r.returncode: raise RuntimeError('verifier upload failed')
+        proc=subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
+        try:
+            data=b''; deadline=time.monotonic()+a.verify_timeout
+            while time.monotonic()<deadline and b'T64BENCH,G3_SD_FILE_DONE,' not in data:
+                ready,_,_=select.select([proc.stdout.fileno()],[],[],.25)
+                if ready: data+=os.read(proc.stdout.fileno(),65536)
+            (out/'bank-verify.log').write_bytes(data)
+        finally: stop_debug_process(proc)
+        txt=data.decode(errors='replace')
+        found=[(int(x),int(y)) for x,y in re.findall(r'T64BENCH,G3_SD_EXTENT,index=\d+,lba=(\d+),sectors=(\d+)',txt)]
+        if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{a.bank_sha256}' not in txt or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in txt: raise RuntimeError('bank verification failed')
+        print('Bank SHA and extents verified',flush=True)
+        r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)
+        (out/'upload.log').write_text(r.stdout+r.stderr)
+        if r.returncode: raise RuntimeError('demo upload failed')
+        fd=os.open(serial.removeprefix('serial://'),os.O_RDWR|os.O_NOCTTY|os.O_NONBLOCK)
+        try:
+            aux.configure(fd); aux.reset_link(fd)
+            with (out/'usb_raw.bin').open('wb') as raw, (out/'guest_usb.log').open('w') as log:
+                reader=PacketReader(fd,raw,log)
+                reader.wait(b'VISITOR,READY',30)
+                print('Visitor UI ready; typing through idle-only AUX',flush=True)
+                for seq,key in enumerate(prompt+b'\r'):
+                    start=len(reader.text); aux.send_aux(fd,0x54370000 | (seq<<8) | key)
+                    reader.wait(f'VISITOR,USBKEY,seq={seq},key={key},accepted=1'.encode(),10,start)
+                print('Prompt submitted; no more AUX until console parks',flush=True)
+                reader.wait(b'VISITOR,DONE,',240)
+                text=reader.text.decode('utf-8','replace')
+                lines=[s for s in text.splitlines() if 'VISITOR,' in s]
+                result={'synthetic_untrained':True,'prompt':a.prompt,'lines':lines,'rom_sha256':identity['rom_sha256']}
+                (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+                if 'VISITOR,PROMPT,'+a.prompt not in text or 'VISITOR,TOKEN,' not in text: raise RuntimeError('missing typed prompt or visible tokens')
+                print('\n'.join(lines[-3:]),flush=True)
+        finally: os.close(fd)
+if __name__=='__main__': main()
