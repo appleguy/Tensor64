@@ -303,13 +303,13 @@ class ProductionReplay(VerifiedReplay):
             pairs[n[0]], pairs[u[0]] = u[0], n[0]
         return pairs
 
-    def transition_decay(self, train, tokenizer, store):
-        self._transition_chat("decay", train, tokenizer, store)
+    def transition_decay(self, train, tokenizer, store, *, max_exposures=None):
+        self._transition_chat("decay", train, tokenizer, store, max_exposures=max_exposures)
 
     def transition_sft(self, train, tokenizer, store):
         self._transition_chat("sft", train, tokenizer, store)
 
-    def _transition_chat(self, phase, train, tokenizer, store):
+    def _transition_chat(self, phase, train, tokenizer, store, *, max_exposures=None):
         if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")} or train.get("phase") != phase:
             raise ValueError("invalid G2-B chat phase transition")
         if self._chat is not None and not store.extends(self._chat.store):
@@ -323,7 +323,7 @@ class ProductionReplay(VerifiedReplay):
             self._chat.set_phase("stable", np.empty(0, dtype=np.uint32), self.root_train_sha)
         else:
             self._chat.extend_store(store)
-        self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs)
+        self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs, max_exposures=max_exposures)
         self.ledger.bind_phase(phase, train["manifest_sha256"])
         self.train_sha, self.phase = train["manifest_sha256"], phase
         if phase in {"decay", "sft"}:

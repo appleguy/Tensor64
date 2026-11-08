@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import numpy as np
 import torch
 
 from experiments.g2b_sft_design import production_replay as production
@@ -139,6 +140,20 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert fa['sampler_state']['compact_chat'] is None
     assert fa['sampler_state']['ledger']['counts']['stable']['chat'] == 0
     assert all(torch.equal(v, fb['model_state_dict'][k]) for k, v in fa['model_state_dict'].items())
+    reserved = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    reserved.set_state(fa['sampler_state'])
+    limits = np.full(chat_store.count, 4, dtype=np.uint8)
+    limits[0] = 0
+    reserved.transition_decay(decay, tok, chat_store, max_exposures=limits)
+    for _ in range(10):
+        assert reserved._draw('chat') is not None
+    assert reserved._chat.exposures[0] == 0
+    reserved_snapshot = reserved.state()
+    resumed_reserved = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    resumed_reserved.transition_decay(decay, tok, chat_store, max_exposures=limits)
+    resumed_reserved.set_state(reserved_snapshot)
+    assert all(torch.equal(x, y) for x, y in zip(reserved.batch(1, torch.device('cpu')),
+                                                resumed_reserved.batch(1, torch.device('cpu'))))
     pre = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
     pre.set_state(fa['sampler_state'])
     pre.transition_decay(decay, tok, chat_store)
