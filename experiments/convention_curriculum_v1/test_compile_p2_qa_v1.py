@@ -44,3 +44,27 @@ class ContextTest(unittest.TestCase):
                 (call / 'nar-receipt' / 'receipt.jsonl').write_text(json.dumps({'phase': 'manifest', 'injectedContext': context, 'sandbox': 'read-only', 'webSearch': 'disabled', 'model': 'm', 'workspace': '/tmp/x', 'prompt': 'p', 'providerBoundCapture': 'unverified'}) + '\n')
             self.assertEqual(unit_call_context(root, 'u', receipts), 'owner-rules-injected')
             with self.assertRaises(ValueError): unit_call_context(root, 'u', receipts[:1])
+
+class RunHoldTest(unittest.TestCase):
+    def test_held_units_and_pair_mismatch_do_not_poison_other_units(self):
+        import json, tempfile
+        from pathlib import Path
+        from experiments.convention_curriculum_v1 import compile_p2_qa_v1 as compiler
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); token = root / 'token'; token.write_bytes(b'token')
+            bundle = root / 'bundle'; bundle.write_text('{}')
+            plan = {'route_binding': {'author': {'family':'gpt'}, 'critic': {'family':'gpt'}},
+                    'units': [{'unit_id': x} for x in ('held', 'bad', 'good')]}
+            planfile = root / 'plan.json'; planfile.write_text(json.dumps(plan))
+            results = [{'unit_id': 'held', 'outcome': 'held_unknown_effect'}, *[
+                {'unit_id': x, 'outcome': 'critic_accepted_unclean', 'critic_family': 'same-family',
+                 'call_receipts': [], 'bundles': [{'reviewed_path': str(bundle)}]} for x in ('bad', 'good')]]
+            (root / 'run-report.json').write_text(json.dumps({'plan_sha256': sha(planfile.read_bytes()), 'unit_results': results}))
+            def fake_unit(unit, *args):
+                if unit['unit_id'] == 'bad': raise PairQuestionMismatch('mismatch')
+                return [{'unit_id': unit['unit_id']}]
+            with patch.object(compiler, 'TOKENIZER', token), patch.object(compiler, 'TOKENIZER_SHA', sha(b'token')), \
+                 patch.object(compiler, 'verify_p2_sources'), patch.object(compiler, 'load_tokenizer'), \
+                 patch.object(compiler, 'unit_call_context', return_value='no-guidance-reported'), \
+                 patch.object(compiler, 'compile_unit', side_effect=fake_unit):
+                self.assertEqual(compiler.compile_run(planfile, root), [{'unit_id':'good'}])
