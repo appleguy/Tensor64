@@ -85,6 +85,10 @@ type PipelineOptions struct {
 	verifiedPlanSHA   string
 }
 
+// Conservative pre-authoring screen, including pre-existing plans. It never
+// claims semantic safety; it prevents persona generation on flagged excerpts.
+var unsuitableSource = regexp.MustCompile(`(?i)\b(?:violence|violent|murder|homicide|rape|raped|sexual|sexually|pornograph\w*|traffick\w*|abus\w*|self[ -]harm|suicide|suicidal|drugs?|narcotics?|cocaine|heroin|methamphetamine|torture|terroris\w*|genocide)\b`)
+
 // RunUnit executes the existing Forge author/critic/repair contract for one
 // source-bound concept unit. It stores every prompt, raw model reply and Forge
 // bundle under the private output root. A recorded in-flight NAR call without a
@@ -122,6 +126,15 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	}
 	result := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held", Drafts: DraftsPerUnit}
 	result.Drafts = 0
+	if match := unsuitableSource.FindString(unit.Source.Text); match != "" {
+		calls, err := collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
+		if err != nil {
+			return result, err
+		}
+		result.CallReceipts = calls
+		result.Disagreements = []string{"child_safety_keyword: " + strings.ToLower(match) + "; source held before persona generation"}
+		return result, nil
+	}
 	sourcePath := filepath.Join(root, "source.jsonl")
 	if err := writeOrVerifySource(sourcePath, unit.Source); err != nil {
 		return result, err

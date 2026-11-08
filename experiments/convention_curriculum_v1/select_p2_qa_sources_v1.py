@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1')
@@ -14,6 +15,14 @@ PRIVATE = Path('/Volumes/NVM/Tensor64-Private').resolve()
 RECEIPT_SHA = '1095cbec50b0eb4a6fce1b5bba89e3be1d18c6de070c0d8c1c9b20a6f81d477d'
 TRAIN_SHA = '11bd54e9c89a824eda1f74bd32262eb6a4b23478a4f5755d9026d4eec3710865'
 TOPICS = ('retro_games_hardware', 'science_nature_stable_knowledge', 'english_language_narratives', 'grounded_conversation', 'explicit_ultra_persona')
+
+
+# Conservative child-safety prefilter, not a semantic safety certification.
+UNSUITABLE = re.compile(r"\b(?:violence|violent|murder|homicide|rape|raped|sexual|sexually|pornograph\w*|traffick\w*|abus\w*|self[ -]harm|suicide|suicidal|drugs?|narcotics?|cocaine|heroin|methamphetamine|torture|terroris\w*|genocide)\b", re.IGNORECASE)
+
+def unsuitable_reason(text):
+    match = UNSUITABLE.search(text)
+    return match.group(0).lower() if match else None
 
 
 def file_sha(path):
@@ -59,7 +68,7 @@ def select(root, per_topic):
             receipt['output_files']['TRAIN.jsonl']['sha256'] != TRAIN_SHA):
         raise ValueError('P2 receipt does not bind admitted TRAIN')
     counts = {topic: 0 for topic in TOPICS}
-    rows, families = [], set()
+    rows, families, skipped = [], set(), []
     with manifest.open('rb') as inputs, (root / 'TRAIN.utf8.bin').open('rb') as store:
         for line in inputs:
             row = json.loads(line)
@@ -70,6 +79,10 @@ def select(root, per_topic):
                 passage = extract(row, store)
             except (ValueError, UnicodeError):
                 continue
+            reason = unsuitable_reason(passage['excerpt'])
+            if reason:
+                skipped.append({'doc_id': passage['doc_id'], 'reason': 'child_safety_keyword:' + reason})
+                continue
             rows.append(passage)
             families.add(row['source_family'])
             counts[topic] += 1
@@ -79,7 +92,7 @@ def select(root, per_topic):
         raise ValueError(f'insufficient P2 TRAIN families by topic: {counts}')
     return {'schema': 't64-p2-qa-passages-v1', 'status': 'UNREVIEWED_NOT_FOR_TRAINING',
             'receipt_sha256': RECEIPT_SHA, 'train_manifest_sha256': TRAIN_SHA,
-            'counts': counts,
+            'counts': counts, 'child_safety_skips': skipped,
             'ultra_note': 'P2 topic labels are automated; an explicit_ultra_persona label does not establish actual Ultra facts or rights. Ultra is a voice applied to independently verified source facts.',
             'passages': rows}
 

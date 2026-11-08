@@ -17,3 +17,10 @@ def test_p2_excerpt_binding_and_exclusions():
         bad = dict(row, **{key: value})
         with pytest.raises(ValueError):
             extract(bad, io.BytesIO(raw))
+
+
+def test_child_safety_screen():
+    from experiments.convention_curriculum_v1.select_p2_qa_sources_v1 import unsuitable_reason
+    assert unsuitable_reason('Human trafficking and exploitation') == 'trafficking'
+    assert unsuitable_reason('The console uses a cartridge.') is None
+    assert unsuitable_reason('SELF-HARM is dangerous') == 'self-harm'
