@@ -22,7 +22,7 @@ def _read_pinned(path: Path, expected: str) -> bytes:
     return data
 
 
-def read_manifest(path: Path, expected_sha256: str, expected_role: str) -> dict[str, Any]:
+def read_manifest(path: Path, expected_sha256: str, expected_role: str, *, allow_unaccepted: bool = False) -> dict[str, Any]:
     """Read a manifest and its exact pinned sources, rejecting wrong-role data.
 
     Records use globally unique IDs, an explicit source-family ID, and either
@@ -77,7 +77,7 @@ def read_manifest(path: Path, expected_sha256: str, expected_role: str) -> dict[
                 if not isinstance(record.get("text"), str) or not record["text"]:
                     raise ValueError("general record requires text")
             else:
-                if expected_role == "TRAIN" and record.get("accepted_for_training") is not True:
+                if expected_role == "TRAIN" and record.get("accepted_for_training") is not True and not allow_unaccepted:
                     raise ValueError("chat record is not accepted for training")
                 turns = record.get("turns")
                 if not isinstance(turns, list) or not turns or any(not isinstance(t, list) or len(t) != 2 or not all(isinstance(v, str) for v in t) for t in turns):

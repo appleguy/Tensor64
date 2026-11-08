@@ -29,6 +29,8 @@ def check_records(records, roles):
     for record in records:
         ids = record.get('p2_doc_ids')
         reasons = []
+        if record.get('accepted_for_training') is not True:
+            reasons.append('not_accepted_for_training')
         if record.get('kind') != 'chat':
             reasons.append('not_chat')
         if not isinstance(ids, list) or not ids or any(not isinstance(x, str) or not x for x in ids):
@@ -49,7 +51,7 @@ def check_records(records, roles):
 
 def build(manifest, manifest_sha, root, argv):
     manifest, root = Path(manifest), Path(root)
-    chat = read_manifest(manifest, manifest_sha, 'TRAIN')
+    chat = read_manifest(manifest, manifest_sha, 'TRAIN', allow_unaccepted=True)
     receipt_path = root / 'receipt.json'
     if sha(receipt_path) != P2_RECEIPT:
         raise ValueError('P2 receipt hash mismatch')
