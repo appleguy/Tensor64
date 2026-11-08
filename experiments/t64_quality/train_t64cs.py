@@ -291,8 +291,13 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
 def validate_g2b_production_schedule(args, ap, seeds=(1996, 1997), schedule=None, scaled_plan=None):
     sft = args.g2b_sft_from is not None
     main_updates = 22900 if schedule is None else schedule["updates"]
-    if (args.seed not in seeds or args.steps != ((scaled_plan["updates"] if scaled_plan is not None else 1280) if sft else main_updates) or args.batch_size != 32
-            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != ((scaled_plan["warmup"] if scaled_plan is not None else 128) if sft else 100)
+    batch = 32 if schedule is None else schedule.get("micro_batch", schedule.get("batch_size", 32))
+    accum = 16 if schedule is None else schedule.get("grad_accum", 16)
+    if ((batch, accum) not in {(32, 16), (16, 32)} or
+            (schedule is not None and schedule.get("batch_size", batch) != batch)):
+        ap.error("G2-B production requires 512 windows/update with approved micro-batch geometry")
+    if (args.seed not in seeds or args.steps != ((scaled_plan["updates"] if scaled_plan is not None else 1280) if sft else main_updates) or args.batch_size != batch
+            or args.seq_len != 256 or args.grad_accum != accum or args.warmup != ((scaled_plan["warmup"] if scaled_plan is not None else 128) if sft else 100)
             or args.lr != (0.0001 if sft else 0.002) or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != (0.10 if sft else 0.15)
             or args.min_lr_frac != 0.1 or args.qat_bits != 4 or args.qat_scale != "q15"
             or args.optimizer != "adamw" or args.weight_decay != 0.1
@@ -1136,6 +1141,11 @@ def main() -> None:
                 or canary_bundle.get("stable_chat") != {"shard": 1, "pending": True}
                 or hashlib.sha256(tokenizer_file.read_bytes()).hexdigest() != TOKENIZER):
             raise ValueError("invalid pending general-only canary bundle or tokenizer")
+        canary_schedule = canary_bundle.get("schedule")
+        if canary_schedule is not None and (args.batch_size != canary_schedule.get("batch_size")
+                or args.grad_accum != canary_schedule.get("grad_accum")
+                or args.batch_size * args.grad_accum != 512):
+            raise ValueError("canary micro-batch geometry differs from pinned pending bundle")
         p2 = canary_bundle["p2"]
         canary_store = open_production_p2(root=canary_path.parent / p2["root"], tokenizer=tokenizer_file,
             store=canary_path.parent / p2["store"]["path"], store_sha256=p2["store"]["sha256"],

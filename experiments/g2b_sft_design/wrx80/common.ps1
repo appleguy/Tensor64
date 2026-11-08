@@ -1,5 +1,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Set before launching CUDA/PyTorch, for both main and branch processes.
+$env:PYTORCH_CUDA_ALLOC_CONF = 'expandable_segments:True'
 function Assert-GpuIdle([int]$Gpu, [int]$MaxMemoryMiB) {
     $rows = @(& nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits)
     if ($LASTEXITCODE -ne 0) { throw 'nvidia-smi failed' }
@@ -54,8 +56,8 @@ function Base-Args($Bundle,[string]$BundlePath,[string]$BundleSha,[int]$Seed) {
     $s = $Bundle.schedule
     return @('-m','experiments.t64_quality.train_t64cs','--data-dir',$Bundle.p2.root,'--tokenizer',$Bundle.tokenizer.path,
         '--arch-file',$Bundle.architecture.path,'--g2b-production-bundle',$BundlePath,'--g2b-production-bundle-sha',$BundleSha,
-        '--seed',"$Seed",'--device','cuda','--no-persona-eval','--mix','general=1','--batch-size','32','--seq-len','256',
-        '--grad-accum','16','--lr-schedule','wsd','--min-lr-frac','0.1','--qat-bits','4','--qat-scale','q15',
+        '--seed',"$Seed",'--device','cuda','--no-persona-eval','--mix','general=1','--batch-size',"$($s.batch_size)",'--seq-len',"$($s.seq_len)",
+        '--grad-accum',"$($s.grad_accum)",'--lr-schedule','wsd','--min-lr-frac','0.1','--qat-bits','4','--qat-scale','q15',
         '--finite-guard','abort','--ckpt-every','500','--ckpt-every-minutes','20','--latest-generations','2',
         '--ckpt-at-tokens','500000000,1500000000')
 }

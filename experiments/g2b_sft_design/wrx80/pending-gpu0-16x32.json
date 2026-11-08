@@ -1,0 +1,51 @@
+{
+  "architecture": {
+    "path": "/Volumes/Vault/Agentic/Tensor64/working/g2b-production-freeze-v1/pending/architecture.json",
+    "sha256": "e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92"
+  },
+  "branch_rules": {
+    "path": "/Volumes/Vault/Agentic/Tensor64/working/g2b-production-freeze-v1/pending/branch-rules.json",
+    "sha256": "32b479b1135723affee7144cd40f441e2a7a19aca526cdf9864b190596c65c4b"
+  },
+  "p2": {
+    "audit": {
+      "path": "/Volumes/Vault/Agentic/Tensor64/working/g2b-production-freeze-v1/p2-full-store-audit.json",
+      "sha256": "5926fe3cf6505fbc45a75b27b4c19a2e1b5ef54679f08c27a4bdf0da2774602a"
+    },
+    "root": "/Volumes/Vault/Agentic/Tensor64/working/corpus_admission_p2_v1",
+    "store": {
+      "path": "/Volumes/Vault/Agentic/Tensor64/working/g2b_p2_general_store_v1.sqlite",
+      "sha256": "d2ae56fd739d1b77f9deafcce6c8c9517449f03af4320799394342fdfc250721"
+    }
+  },
+  "schedule": {
+    "batch_size": 16,
+    "branch_step": 19465,
+    "grad_accum": 32,
+    "lr": 0.002,
+    "memory_note": "4090 OOM mitigation: 16 sequences per micro-batch x 32 accumulation x 256 tokens = 131072 input slots and 512 replay windows per optimizer update; unchanged update count, LR schedule and window order. Verify QAT memory headroom.",
+    "micro_batch": 16,
+    "min_lr_frac": 0.1,
+    "qat_bits": 4,
+    "qat_scale": "q15",
+    "seeds": [
+      1996,
+      1997
+    ],
+    "seq_len": 256,
+    "unique_target": 5000000,
+    "updates": 22900,
+    "warmup": 100,
+    "wsd_cooldown_frac": 0.15
+  },
+  "schema": "t64-g2b-production-bundle-v1",
+  "stable_chat": {
+    "pending": true,
+    "shard": 1
+  },
+  "status": "UNCLEAN",
+  "tokenizer": {
+    "path": "/Volumes/NVM/AI_Coding_Projects/Tensor64/experiments/g2b_tokenizer/p1_v1/tokenizer.json",
+    "sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c"
+  }
+}

@@ -38,6 +38,10 @@ from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.templates import PAD, chat
 from experiments.g2b_sft_design.capacity_projection import general_capacity, conservative_plan, bind_stable_record_bounds
 
+MICRO_BATCH_NOTE = ("4090 OOM mitigation: 16 sequences per micro-batch x 32 accumulation x 256 tokens "
+                    "= 131072 input slots and 512 replay windows per optimizer update; "
+                    "unchanged update count, LR schedule and window order. Verify QAT memory headroom.")
+
 
 def receipt_dev_sha(root):
     from experiments.g2b_sft_design.production_p2_binding import _pinned_json
@@ -63,6 +67,11 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
             or len(set(seeds)) != len(seeds)):
         raise ValueError("G2-B frozen seed list is invalid")
     schedule["seeds"] = seeds
+    # Preserve read compatibility with old 32x16 bundle/checkpoint pins. New
+    # 16x32 bundles are exact-bound including both the CLI alias and memory note.
+    if provided.get("micro_batch") == 16:
+        schedule.update({"batch_size": 16, "micro_batch": 16, "grad_accum": 32,
+                         "memory_note": MICRO_BATCH_NOTE})
     reduced = bundle.get("reduced_data_exposure", False)
     if type(reduced) is not bool:
         raise ValueError("invalid reduced-data flag")

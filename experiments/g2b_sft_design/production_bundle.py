@@ -14,11 +14,12 @@ from types import SimpleNamespace
 
 from experiments.g2b_sft_design.chat_rights_receipt import sha
 from experiments.g2b_sft_design.production_p2_binding import TOKENIZER, open_production_p2
-from experiments.g2b_sft_design.production_replay import load_bundle, receipt_dev_sha
+from experiments.g2b_sft_design.production_replay import load_bundle, receipt_dev_sha, MICRO_BATCH_NOTE
 from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario, conservative_plan, bind_stable_record_bounds
 
 SCHEDULE = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
-    'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
+    'batch_size': 16, 'micro_batch': 16, 'seq_len': 256, 'grad_accum': 32,
+    'memory_note': MICRO_BATCH_NOTE, 'warmup': 100,
     'lr': 0.002, 'min_lr_frac': 0.1, 'wsd_cooldown_frac': 0.15,
     'qat_bits': 4, 'qat_scale': 'q15', 'unique_target': 5000000}
 RULES = {'schema': 't64-g2b-branch-rules-v1', 'phases': ['decay', 'sft'],

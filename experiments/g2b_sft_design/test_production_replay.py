@@ -483,6 +483,15 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     assert loaded['manifest']['records'][0]['record_id'] == 'one'
+    # The real bundle loader must admit exactly the new 16x32 memory note,
+    # while retaining read compatibility with the legacy 32x16 fixture above.
+    micro_schedule = dict(schedule, batch_size=16, micro_batch=16, grad_accum=32,
+                          memory_note=production.MICRO_BATCH_NOTE)
+    micro_bundle = write('micro-bundle.json', dict(bundle, schedule=micro_schedule))
+    assert production.load_bundle(tmp_path / micro_bundle['path'], micro_bundle['sha256'], tok)['schedule']['micro_batch'] == 16
+    changed_note = write('bad-micro-note.json', dict(bundle, schedule=dict(micro_schedule, memory_note='changed')))
+    with pytest.raises(ValueError, match='frozen schedule'):
+        production.load_bundle(tmp_path / changed_note['path'], changed_note['sha256'], tok)
     schedule['seeds'] = [42]
     other = write('other-seed-bundle.json', bundle)
     assert production.load_bundle(tmp_path / other['path'], other['sha256'], tok)['schedule']['seeds'] == [42]
