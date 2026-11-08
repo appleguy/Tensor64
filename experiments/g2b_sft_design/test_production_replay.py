@@ -240,7 +240,7 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     draft_sha = hashlib.sha256(draft_file.read_bytes()).hexdigest()
     binding['schedule']['seq_len'] = 32
     monkeypatch.setattr(bf, 'load_bundle', lambda *args: binding)
-    monkeypatch.setattr(bf, 'load_branch_bundle', lambda *args: branch)
+    monkeypatch.setattr(bf, 'load_branch_bundle', lambda *args, **kwargs: branch)
     original_plan = chat_scaled_plan.plan
     monkeypatch.setattr(chat_scaled_plan, 'plan', lambda records, prior: original_plan(
         records, prior, windows_per_update=2, minimum_updates=1))
@@ -253,6 +253,78 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='hash mismatch'):
         bf.finalize(stable_file, stable_sha, draft_file, draft_sha, hold_file, '0' * 64,
                     TOK, 1996, tmp_path / 'bad-frozen-branch')
+    # Actual trainer path: pinned hold -> frozen reservation -> decay -> ordered
+    # all-chat SFT, with an interruption and exact CPU resume comparison.
+    import shutil
+    frozen_sha = hashlib.sha256(Path(frozen['path']).read_bytes()).hexdigest()
+    scaled_binding = dict(binding, sha256=stable_sha, sft_policy='chat-scaled')
+    scaled_branch = dict(branch, sha256=frozen_sha, scaled_sft=frozen_payload['scaled_sft'])
+    monkeypatch.setattr(production, 'load_bundle', lambda *args: scaled_binding)
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: scaled_branch)
+    scaled_dir = tmp_path / 'scaled-main'
+    scaled_dir.mkdir()
+    shutil.copyfile(hold_file, scaled_dir / 'latest.pt')
+    scaled_args = ['--g2b-production-bundle-sha', stable_sha,
+                   '--g2b-branch-bundle', frozen['path'], '--g2b-branch-bundle-sha', frozen_sha]
+    bad_hold = tmp_path / 'scaled-bad-hold'; bad_hold.mkdir()
+    shutil.copyfile(hold_file, bad_hold / 'latest.pt')
+    altered = dict(scaled_branch, scaled_sft=dict(scaled_branch['scaled_sft'], hold_checkpoint_sha256='0' * 64))
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: altered)
+    with pytest.raises(ValueError, match='hold checkpoint hash mismatch'):
+        run(bad_hold, scaled_args)
+    altered_plan = dict(scaled_branch['scaled_sft']['plan'], valid_targets=0)
+    altered = dict(scaled_branch, scaled_sft=dict(scaled_branch['scaled_sft'], plan=altered_plan))
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: altered)
+    with pytest.raises(ValueError, match='plan differs from restored hold'):
+        run(bad_hold, scaled_args)
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: scaled_branch)
+    run(scaled_dir, scaled_args)
+    scaled_origin = scaled_dir / 'latest.pt'
+    scaled_origin_sha = hashlib.sha256(scaled_origin.read_bytes()).hexdigest()
+    plan = frozen_payload['scaled_sft']['plan']
+    scaled_sft_args = [*scaled_args, '--g2b-sft-from', str(scaled_origin),
+                       '--g2b-sft-from-sha', scaled_origin_sha, '--steps', str(plan['updates']),
+                       '--warmup', str(plan['warmup']), '--lr', '0.0001', '--wsd-cooldown-frac', '0.1']
+    scaled_full, scaled_resumed = tmp_path / 'scaled-sft-full', tmp_path / 'scaled-sft-resumed'
+    run(scaled_full, scaled_sft_args)
+    pause.write_text('pause scaled SFT')
+    run(scaled_resumed, [*scaled_sft_args, '--pause-file', str(pause)])
+    pause.unlink()
+    run(scaled_resumed, [*scaled_sft_args, '--pause-file', str(pause)])
+    full_scaled = torch.load(scaled_full / 'latest.pt', map_location='cpu', weights_only=False)
+    resumed_scaled = torch.load(scaled_resumed / 'latest.pt', map_location='cpu', weights_only=False)
+    assert full_scaled['step'] == plan['updates']
+    assert full_scaled['sampler_state'] == resumed_scaled['sampler_state']
+    assert full_scaled['sampler_state']['scaled_cursor'] == 2 * plan['updates']
+    assert full_scaled['sampler_state']['ledger']['counts']['sft']['general'] == 0
+    assert all(torch.equal(v, resumed_scaled['model_state_dict'][k]) for k, v in full_scaled['model_state_dict'].items())
+    for k, state in full_scaled['optimizer']['state'].items():
+        assert all(torch.equal(v, resumed_scaled['optimizer']['state'][k][name]) if isinstance(v, torch.Tensor)
+                   else v == resumed_scaled['optimizer']['state'][k][name] for name, v in state.items())
+    # A shortfall is an explicit, origin-bound skip, never a general-filled SFT.
+    monkeypatch.setattr(chat_scaled_plan, 'plan', lambda records, prior: original_plan(
+        records, prior, windows_per_update=2, minimum_updates=1000))
+    skipped = bf.finalize(stable_file, stable_sha, draft_file, draft_sha, hold_file, hold_sha,
+                          TOK, 1996, tmp_path / 'test-skipped-branch')
+    skipped_payload = json.loads(Path(skipped['path']).read_text())
+    assert skipped_payload['scaled_sft']['plan']['status'] == 'skipped'
+    skipped_sha = hashlib.sha256(Path(skipped['path']).read_bytes()).hexdigest()
+    skipped_branch = dict(branch, sha256=skipped_sha, scaled_sft=skipped_payload['scaled_sft'])
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: skipped_branch)
+    skipped_main = tmp_path / 'skipped-main'; skipped_main.mkdir()
+    shutil.copyfile(hold_file, skipped_main / 'latest.pt')
+    skipped_args = ['--g2b-production-bundle-sha', stable_sha, '--g2b-branch-bundle', skipped['path'],
+                    '--g2b-branch-bundle-sha', skipped_sha]
+    run(skipped_main, skipped_args)
+    skipped_origin = skipped_main / 'latest.pt'
+    skipped_origin_sha = hashlib.sha256(skipped_origin.read_bytes()).hexdigest()
+    skipped_sft = tmp_path / 'skipped-sft'
+    run(skipped_sft, [*skipped_args, '--g2b-sft-from', str(skipped_origin),
+                      '--g2b-sft-from-sha', skipped_origin_sha, '--steps', '0', '--warmup', '0',
+                      '--lr', '0.0001', '--wsd-cooldown-frac', '0.1'])
+    assert json.loads((skipped_sft / 'g2b_sft_skipped.json').read_text())['main_checkpoint_sha256'] == skipped_origin_sha
+    assert not (skipped_sft / 'latest.pt').exists()
+    monkeypatch.setattr(production, 'load_bundle', lambda *args: binding)
     monkeypatch.setattr(chat_scaled_plan, 'plan', original_plan)
     monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: branch)
     run(branch_dir, ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),

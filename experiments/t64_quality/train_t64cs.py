@@ -288,11 +288,11 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
     return result
 
 
-def validate_g2b_production_schedule(args, ap, seeds=(1996, 1997), schedule=None):
+def validate_g2b_production_schedule(args, ap, seeds=(1996, 1997), schedule=None, scaled_plan=None):
     sft = args.g2b_sft_from is not None
     main_updates = 22900 if schedule is None else schedule["updates"]
-    if (args.seed not in seeds or args.steps != (1280 if sft else main_updates) or args.batch_size != 32
-            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != (128 if sft else 100)
+    if (args.seed not in seeds or args.steps != ((scaled_plan["updates"] if scaled_plan is not None else 1280) if sft else main_updates) or args.batch_size != 32
+            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != ((scaled_plan["warmup"] if scaled_plan is not None else 128) if sft else 100)
             or args.lr != (0.0001 if sft else 0.002) or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != (0.10 if sft else 0.15)
             or args.min_lr_frac != 0.1 or args.qat_bits != 4 or args.qat_scale != "q15"
             or args.optimizer != "adamw" or args.weight_decay != 0.1
@@ -1162,13 +1162,14 @@ def main() -> None:
             ap.error("G2-B production requires single-process original DEV, no legacy replay, KD or optimizer reset")
         from experiments.g2b_sft_design.production_replay import load_bundle
         production_binding = load_bundle(args.g2b_production_bundle, args.g2b_production_bundle_sha, tokenizer_file)
-        if production_binding.get("sft_policy", "fixed-1280") == "chat-scaled":
-            raise RuntimeError("G2-B chat-scaled trainer integration is not yet enabled")
-        validate_g2b_production_schedule(args, ap, production_binding["schedule"]["seeds"], production_binding["schedule"])
         branch_binding = None
         if args.g2b_branch_bundle is not None:
             from experiments.g2b_sft_design.production_replay import load_branch_bundle
             branch_binding = load_branch_bundle(args.g2b_branch_bundle, args.g2b_branch_bundle_sha, production_binding)
+        scaled = branch_binding.get("scaled_sft") if branch_binding is not None else None
+        if scaled is not None and scaled["seed"] != args.seed:
+            raise ValueError("G2-B scaled branch seed differs")
+        validate_g2b_production_schedule(args, ap, production_binding["schedule"]["seeds"], production_binding["schedule"], scaled["plan"] if sft and scaled is not None else None)
         if sft:
             from experiments.g2b_sft_design.admitted_cpu_canary import sha as file_sha
             from experiments.g2b_sft_design.source_catalog import _check_sha
@@ -1769,12 +1770,15 @@ def main() -> None:
             if production and ck["sampler_state"]["phase"] in ("decay", "sft"):
                 if branch_binding is None or ck.get("g2b_branch_bundle_sha256") != branch_binding["sha256"]:
                     raise ValueError("G2-B decay resume requires the pinned decay and SFT branch bundle")
-                sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"])
+                if scaled is not None:
+                    sampler.configure_scaled(scaled)
+                limits = np.frombuffer(bytes.fromhex(scaled["decay_limits_hex"]), dtype=np.uint8).copy() if scaled is not None else None
+                sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"], max_exposures=limits)
                 if ck["sampler_state"]["phase"] == "sft":
-                    sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"])
+                    sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"], ordered=scaled is not None)
             sampler.set_state(ck["sampler_state"])
             if main_to_sft:
-                sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"])
+                sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"], ordered=scaled is not None)
                 model.enable_qat(True)
             if production:
                 saved = ck.get("g2b_production_boundaries")
@@ -1789,7 +1793,17 @@ def main() -> None:
                 if fixture_boundaries.branch_saved and sampler.phase == "stable":
                     if branch_binding is None:
                         raise RuntimeError("G2-B branch held: pinned decay and SFT admission bundle required")
-                    sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"])
+                    limits = None
+                    if scaled is not None:
+                        from experiments.g2b_sft_design.admitted_cpu_canary import sha as file_sha
+                        from experiments.g2b_sft_design.chat_scaled_plan import plan_branch
+                        if file_sha(resume_path) != scaled["hold_checkpoint_sha256"]:
+                            raise ValueError("G2-B scaled branch hold checkpoint hash mismatch")
+                        actual_plan, limits = plan_branch(sampler, branch_binding["sft"], branch_binding["sft_store"], branch_binding["decay_store"], tokenizer._t)
+                        if actual_plan != scaled["plan"] or limits.tobytes().hex() != scaled["decay_limits_hex"]:
+                            raise ValueError("G2-B scaled branch plan differs from restored hold")
+                        sampler.configure_scaled(scaled)
+                    sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"], max_exposures=limits)
                 if device.type == "cuda":
                     if "cuda_rng" not in ck:
                         raise ValueError("G2-B production checkpoint lacks CUDA RNG")
@@ -1837,6 +1851,14 @@ def main() -> None:
         if is_main:
             print(f"[*] Resumed from {resume_path} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    if production and sft and scaled is not None and scaled["plan"]["status"] == "skipped":
+        (save / "g2b_sft_skipped.json").write_text(json.dumps({
+            "branch_bundle_sha256": branch_binding["sha256"],
+            "main_checkpoint_sha256": args.g2b_sft_from_sha,
+            "plan": scaled["plan"],
+        }, indent=2) + "\n", encoding="utf-8")
+        print("[*] G2-B chat-scaled SFT skipped: fewer than 16 full updates")
+        return
     if production and branch_binding is not None:
         # All phase views are now validated and bound; retain only the frozen
         # bundle digest, not the source records, during training.

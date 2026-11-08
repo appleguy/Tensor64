@@ -161,7 +161,7 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
             "architecture_sha256": arch_sha, "stable_general_only": fallback, "sft_policy": sft_policy}
 
 
-def load_branch_bundle(path, digest, stable_binding):
+def load_branch_bundle(path, digest, stable_binding, *, allow_unplanned=False):
     """Verify frozen decay and SFT admissions at the step-19465 hold.
 
     This does not run SFT. Every phase has independent, hash-pinned rights and
@@ -223,6 +223,40 @@ def load_branch_bundle(path, digest, stable_binding):
             raise ValueError(f"G2-B {phase} chat store is not an append-only extension")
         result[phase] = manifest
         result[phase + "_store"] = store
+    scaled = payload.get("scaled_sft")
+    if stable_binding.get("sft_policy", "fixed-1280") == "chat-scaled" and not allow_unplanned:
+        if not isinstance(scaled, dict) or scaled.get("schema") != "t64-g2b-scaled-branch-v1":
+            raise ValueError("G2-B scaled SFT requires a finalized branch plan")
+        plan = scaled.get("plan")
+        if not isinstance(plan, dict) or plan.get("schema") != "t64-g2b-chat-scaled-plan-v1":
+            raise ValueError("invalid G2-B scaled SFT plan")
+        stream = plan.get("window_record_ids")
+        if not isinstance(stream, list) or any(not isinstance(rid, str) for rid in stream):
+            raise ValueError("invalid G2-B scaled SFT stream")
+        stream_sha = hashlib.sha256(json.dumps(stream, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+        updates, warmup = plan.get("updates"), plan.get("warmup")
+        if (type(updates) is not int or updates < 0 or type(warmup) is not int
+                or stream_sha != plan.get("window_stream_sha256")
+                or len(stream) != updates * 512
+                or plan.get("selected_windows") != len(stream)
+                or plan.get("status") != ("skipped" if updates == 0 else "planned")
+                or (updates and updates < 16)
+                or warmup != (0 if updates == 0 else min(128, (updates + 9) // 10))
+                or scaled.get("seed") not in stable_binding["schedule"]["seeds"]):
+            raise ValueError("invalid G2-B scaled SFT schedule or stream")
+        from experiments.g2b_sft_design.source_catalog import _check_sha
+        _check_sha(scaled.get("hold_checkpoint_sha256"))
+        _check_sha(scaled.get("draft_branch_sha256"))
+        try:
+            limits = bytes.fromhex(scaled["decay_limits_hex"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("invalid G2-B decay reservation") from exc
+        if len(limits) != result["decay_store"].count or any(n > 4 for n in limits):
+            raise ValueError("invalid G2-B decay reservation")
+        members = {r["record_id"] for r in result["sft"]["records"]}
+        if not set(stream).issubset(members):
+            raise ValueError("scaled SFT stream contains unadmitted record")
+        result["scaled_sft"] = scaled
     return result
 
 
@@ -240,6 +274,9 @@ class ProductionReplay(VerifiedReplay):
         self.reduced_chat_draws = 0
         self.general_only_stable = binding.get("stable_general_only", False)
         self.chat_seed = seed
+        self.scaled_plan = None
+        self.scaled_cursor = 0
+        self.scaled_ordinals = None
         self._chat = None
         if not self.general_only_stable:
             self._chat = CompactChatReplay(binding["chat_store"], seed=seed)
@@ -304,11 +341,25 @@ class ProductionReplay(VerifiedReplay):
             pairs[n[0]], pairs[u[0]] = u[0], n[0]
         return pairs
 
+    def configure_scaled(self, scaled):
+        if self.phase != "stable" or self.scaled_plan is not None:
+            raise ValueError("scaled SFT plan must bind before decay")
+        self.scaled_plan = scaled
+        self.scaled_cursor = 0
+
     def transition_decay(self, train, tokenizer, store, *, max_exposures=None):
         self._transition_chat("decay", train, tokenizer, store, max_exposures=max_exposures)
 
     def transition_sft(self, train, tokenizer, store, *, ordered=False):
         self._transition_chat("sft", train, tokenizer, store, ordered=ordered)
+        if self.scaled_plan is not None:
+            if not ordered:
+                raise ValueError("scaled SFT requires ordered replay")
+            mapping = {r[0]: r[1] - 1 for r in store._db.execute("SELECT record_id,rowid FROM chat")}
+            try:
+                self.scaled_ordinals = [mapping[rid] for rid in self.scaled_plan["plan"]["window_record_ids"]]
+            except KeyError as exc:
+                raise ValueError("scaled SFT record missing from store") from exc
 
     def _transition_chat(self, phase, train, tokenizer, store, *, max_exposures=None, ordered=False):
         if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")} or train.get("phase") != phase:
@@ -335,6 +386,15 @@ class ProductionReplay(VerifiedReplay):
             raise ValueError("batch size must be positive")
         rows = []
         for _ in range(batch_size):
+            if self.phase == "sft" and self.scaled_plan is not None:
+                if self.scaled_cursor >= len(self.scaled_ordinals):
+                    raise RuntimeError("scaled SFT stream exhausted")
+                row = self._draw("chat", ordinal=self.scaled_ordinals[self.scaled_cursor])
+                if row is None:
+                    raise RuntimeError("scaled SFT reservation exhausted")
+                self.scaled_cursor += 1
+                rows.append(row)
+                continue
             if self.general_only_stable and self.phase == "stable":
                 kind = "general"
             elif self.general_only_stable and self.phase == "decay":
@@ -389,7 +449,9 @@ class ProductionReplay(VerifiedReplay):
                 "dev_sha": self.dev_sha, "phase": self.phase, "seq_len": self.seq_len,
                 "left_len": self.left_len, "tokenizer_sha": self.tokenizer_sha,
                 "ledger": self.ledger.state(), "p2_general": p2, "compact_chat": compact,
-                "stable_general_only": self.general_only_stable, "reduced_chat_draws": self.reduced_chat_draws}
+                "stable_general_only": self.general_only_stable, "reduced_chat_draws": self.reduced_chat_draws,
+                "scaled_cursor": self.scaled_cursor if self.scaled_plan is not None else None,
+                "scaled_stream_sha256": self.scaled_plan["plan"]["window_stream_sha256"] if self.scaled_plan is not None else None}
 
     def set_state(self, state):
         if (state.get("version") != 2 or
@@ -398,6 +460,18 @@ class ProductionReplay(VerifiedReplay):
                 (self.train_sha, self.root_train_sha, self.dev_sha, self.phase,
                  self.seq_len, self.left_len, self.tokenizer_sha)):
             raise ValueError("G2-B replay configuration changed during resume")
+        cursor = state.get("scaled_cursor")
+        stream_sha = state.get("scaled_stream_sha256")
+        if self.scaled_plan is None:
+            if cursor is not None or stream_sha is not None:
+                raise ValueError("scaled SFT plan missing on resume")
+        else:
+            if (type(cursor) is not int or cursor < 0
+                    or stream_sha != self.scaled_plan["plan"]["window_stream_sha256"]
+                    or cursor > len(self.scaled_plan["plan"]["window_record_ids"])
+                    or (self.phase != "sft" and cursor != 0)):
+                raise ValueError("scaled SFT checkpoint cursor mismatch")
+            self.scaled_cursor = cursor
         reduced = state.get("reduced_chat_draws", 0)
         if type(reduced) is not int or reduced < 0:
             raise ValueError("invalid reduced chat draw count")
@@ -432,6 +506,8 @@ class ProductionReplay(VerifiedReplay):
                 or self.ledger.chat_exposures != int(np.sum(self._chat.exposures, dtype=np.uint64))
                 or sum(self.ledger.counts[p]["general"] for p in ("stable", "decay", "sft")) != self.p2.consumed_targets()):
             raise ValueError("G2-B replay exposures disagree with ledger")
+        if self.scaled_plan is not None and self.ledger.counts["sft"]["eos"] != self.scaled_cursor:
+            raise ValueError("scaled SFT cursor disagrees with exposure ledger")
         for phase in ("stable", "decay", "sft"):
             if (self.ledger.counts[phase]["chat"] != self._chat.counts[phase]["labels"]
                     or self.ledger.counts[phase]["eos"] != self._chat.counts[phase]["eos"]

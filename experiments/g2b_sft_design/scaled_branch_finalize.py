@@ -23,7 +23,7 @@ def finalize(stable_path, stable_sha, draft_path, draft_sha, hold_path, hold_sha
     if sha(stable_path) != stable_sha or sha(draft_path) != draft_sha or sha(hold_path) != hold_sha:
         raise ValueError('stable, draft branch or hold checkpoint hash mismatch')
     stable = load_bundle(stable_path, stable_sha, tokenizer_path)
-    branch = load_branch_bundle(draft_path, draft_sha, stable)
+    branch = load_branch_bundle(draft_path, draft_sha, stable, allow_unplanned=True)
     if type(seed) is not int or seed not in stable['schedule']['seeds']:
         raise ValueError('branch seed is not frozen in the stable bundle')
     ck = torch.load(hold_path, map_location='cpu', weights_only=False)
