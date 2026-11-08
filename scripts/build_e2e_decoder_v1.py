@@ -64,6 +64,11 @@ def main() -> None:
     weights = (a.export_dir / "weights.bin").read_bytes()
     wman = json.loads((a.export_dir / "manifest.json").read_text())
     verify_weights(weights, wman)
+    # A v2 blob makes the guest read Engram rows from cart 0x10800000; without staged tables it reads past the ROM end.
+    if weights[:8] == b"T64E2E02" and not a.engram_tables:
+        raise SystemExit("Engram v2 weights require --engram-tables (T64ENG02 table staged at 8 MiB)")
+    if a.engram_tables and a.engram_tables.expanduser().read_bytes()[:8] != b"T64ENG02":
+        raise SystemExit("--engram-tables is not a T64ENG02 table")
     context = build_context(wman, a.experimental_context_256)
     pbin = prompts_bin(a.prompts, a.gen, context)
     hashes = {str(f.relative_to(ROOT)): sha(f) for f in INPUTS}
