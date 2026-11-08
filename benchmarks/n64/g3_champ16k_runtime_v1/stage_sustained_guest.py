@@ -8,6 +8,52 @@ def stage(s: str) -> str:
         raise ValueError('sustained guest run_case source drift')
     left, remainder = s.split(before, 1)
     _, right = remainder.split(after, 1)
+    # The shared overlay is fixed at 128 positions regardless of its a3 argument.
+    # Split the 256-position KV banks into independent commands; never read an
+    # unwritten second half of the key output or omit the second value sum.
+    key_start = 'static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {'
+    key_end = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+    if left.count(key_start) != 1 or left.count(key_end) != 1:
+        raise ValueError('sustained KV driver source drift')
+    a, rest = left.split(key_start, 1)
+    _, b = rest.split(key_end, 1)
+    left = a + r'''static uint16_t g3_val_second[E_NH * E_HD * 2] __attribute__((aligned(64)));
+static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
+    (void)ctx;
+    if (E_CTX != 256) return false;
+    for (unsigned h=0; h<E_NH; h++) for (unsigned half=0; half<2; half++)
+        rspq_write(kv_overlay, 0, w7_phys24(state.kc[l][h/4] + half*128*E_HD),
+                   w7_phys24(qc+h*E_HD), w7_phys24(raw+h*E_CTX*2+half*128*2), 128);
+    uint16_t id=rsp_arg(1); x5t(EV_RSP_SUBMIT,id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG,id); rspq_wait(); x5t(EV_RSP_WAIT_END,id);
+    kernel_cache_inv(raw,E_NH*E_CTX*4u);
+    for (unsigned h=0; h<E_NH; h++) unpack_dots(raw+h*E_CTX*2,E_CTX,dots+h*E_CTX);
+    return true;
+}
+static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
+    (void)ctx;
+    if (E_CTX != 256) return false;
+    for (unsigned h=0; h<E_NH; h++) for (unsigned half=0; half<2; half++)
+        rspq_write(kv_overlay, 1, w7_phys24(state.vc[l][h/4]+half*128*E_HD),
+                   w7_phys24(wc+h*E_CTX+half*128),
+                   w7_phys24((half ? g3_val_second : raw)+h*E_HD*2), 128);
+    uint16_t id=rsp_arg(2); x5t(EV_RSP_SUBMIT,id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG,id); rspq_wait(); x5t(EV_RSP_WAIT_END,id);
+    kernel_cache_inv(raw,E_NH*E_HD*4u);
+    kernel_cache_inv(g3_val_second,sizeof g3_val_second);
+    for (unsigned h=0; h<E_NH; h++) {
+        int32_t second[E_HD];
+        unpack_dots(raw+h*E_HD*2,E_HD,dots+h*E_HD);
+        unpack_dots(g3_val_second+h*E_HD*2,E_HD,second);
+        for (unsigned d=0; d<E_HD; d++) {
+            int64_t sum=(int64_t)dots[h*E_HD+d]+second[d];
+            if (sum<INT32_MIN || sum>INT32_MAX) return false;
+            dots[h*E_HD+d]=(int32_t)sum;
+        }
+    }
+    return true;
+}
+''' + key_end + b
     old_hook = 'static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }'
     if left.count(old_hook) != 1: raise ValueError('sustained stage hook source drift')
     left = left.replace(old_hook, '''static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;
