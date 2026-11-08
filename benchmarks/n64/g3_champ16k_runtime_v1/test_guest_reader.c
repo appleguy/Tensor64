@@ -13,6 +13,8 @@ static struct { int policy, pending; } stream;
 static struct { unsigned stopped, sd_hold, pending; } chain;
 static int chain_hw;
 static bool irq_mode, broken, inject_reset;
+static unsigned sd_pending;
+static bool sd_service(bool force) { (void)force; return false; }
 static unsigned resets, quiesces, fences, dmas, polls, wbi, inv;
 static uint8_t rom[272];
 static uint32_t rom_start;

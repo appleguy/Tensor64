@@ -11,6 +11,11 @@ enum { G3_AC = 128 * 512 / 2, G3_AS = 128 * 512 / 256,
 static bool g3_read_input(void *ctx, unsigned token, float *out) {
     (void)ctx;
     if (token >= E_VOCAB || !g3_rows_rom) return false;
+#if X5V6_SD_BRAM
+    /* A raw SC64 command may still be writing BRAM between PI gaps.  The
+     * row DMA cannot claim that transport without a tested drain/handoff. */
+    if (stream.policy == POL_SD_BRAM && bram.active) return false;
+#endif
     bool irq = policy_irq(stream.policy);
     unsigned was_stopped = chain.stopped;
     if (irq) {
@@ -18,8 +23,16 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
     } else if (stream.pending) {
         fence_pending();
     }
-    /* sd_hold is deliberately not changed: SD can remain deferred until its
-     * own deadline; neither the ISR nor a poll can issue a weight DMA here. */
+    /* Run the actual deferred SD job with the chain stopped.  Its own
+     * completion clears sd_hold, but cannot restart weight PI until we restore
+     * stopped below. This deliberately moves the SD deadline earlier. */
+    if (sd_pending && !sd_service(true)) {
+        if (irq) {
+            disable_interrupts(); chain.stopped = was_stopped;
+            w7_chain_poll(&chain, &chain_hw); enable_interrupts();
+        }
+        return false;
+    }
     uint32_t source = g3_rows_rom + token * G3_INPUT_ROW_BYTES;
     unsigned done = 0;
     bool ok = true;

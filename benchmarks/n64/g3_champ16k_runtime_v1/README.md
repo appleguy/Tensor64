@@ -20,13 +20,70 @@ The Ares runner preserves and validates the SRAM envelope and compares all four
 token IDs and logits CRCs to the full CPU oracle. It works around the generic
 telemetry extractor rejecting the heldout-v6 schema; it does not convert the
 run to physical evidence. The focused reader test models a pending PI transfer,
-SD hold, PI reset and boundary split; it does not execute an SD card job.
+SD hold, PI reset and boundary split; the separate SD job test uses fake I/O.
 
 The existing builder's memory estimate is explicitly unverified; actual linked
 sizes are in the ELF/map and the guest emits allocation sizes and sampled heap
 high-water. Emulator completion does not establish physical fit or performance.
 The build-time CPU oracle uses 124 prompt prefill steps and compares four
 teacher-forced decoder outputs; it is not a sustained autoregressive test.
+
+## SD handoff and allocation boundaries
+
+The row callback now fences the real two-phase weight chain, then runs a pending
+existing `sd_service(true)` job while the chain remains stopped, and only
+then reads its ROM row. This advances deferred SD work to token entry rather
+than preserving overlap; it is not a performance measurement. A failed SD job
+prevents the row read. The separate asynchronous BRAM policy fails closed if a
+raw command is active: its command-completion/row-PI handoff is not yet proven.
+`run_sd_jobs_check.sh` compiles the actual production `sd_token_start`,
+`sd_service`, `sd_run_job`, and chain state machine with fake sector/PI
+transport. It tests shared/expert phase completion, SD hold, successful eight
+sector job, resume and failure; it is not a hardware test. Ares skips SD.
+
+The production SOL11 path is not the newer packer's 128-byte format, despite
+both having a four-slots-per-sector variant. SOL11 uses eight independently
+hashed tables (four bigram and four trigram), 64-value INT4 rows encoded in
+32 bytes plus BE FP16 scale, and a fused 1024x512 K/V projection plus gated
+fusion. ROWS12 instead packs fifteen 34-byte rows per sector. The existing SD
+Engram packer/driver default is a keyed/fingerprinted bigram slot, 16-byte
+metadata plus 112 INT8 values, with a different hash and lookup contract.
+Neither copying slots nor treating one as an eight-head embedding preserves
+coverage or fusion. A checkpoint-bound full-table export, index/hash and
+fusion contract remain unresolved; no synthetic or prompt-only bank is a fix.
+
+### RDRAM and cartridge accounting (prior ctx128_l / ctx256_d builds)
+
+These are linked or declared byte counts, not a simultaneous measured peak.
+The two ELF PT_LOAD memory sizes are 392 + 1,200,552 / 392 + 1,594,344;
+this includes all linked code, data and BSS. `state` occupies 511,888 /
+866,192 inside that static total, **including** KV, activations and logits;
+`stream` is 7,552 / 14,080 also inside it. The 320-byte input row staging,
+4,096-byte SD sector buffer, Engram scratch and static telemetry are likewise
+subsets of the ELF, not additional allocations. Some compiler-dead buffers
+may be absent; sizes are from these exact linked ELF symbols.
+
+The independent guest heap allocations have these declared payload sizes:
+compact resident 34,880 / 67,648; rank factors 1,089,792 both; three-slot
+weight ring 4,136,064 both; three logits snapshots up to 196,608 both;
+Engram fused K/V 264,192 and norms 4,096; trace (32,768 + 2,048 events x
+8 bytes) 278,528; dot output plus guards 65,664. Resident/factors/ring/snapshots live
+per case; Engram/trace/guard span cases. The raw 4,096-byte norms input is
+not freed in this path and overlaps its 4,096-byte converted buffer. Allocation alignment, allocator
+metadata, DFS/libdragon/display/I/O, stack and any further temporary or
+checkpoint-specific allocations are not represented by adding the payloads.
+Sector buffers are RDRAM; no additional row cache is claimed. The alternate
+SC64 SD driver declares a 65,536-byte *cartridge* staging area at
+0x13f00000, not RDRAM; the current SD jobs do not allocate it. That address
+lies inside both existing ~66.7 MB ROM images, so it cannot be used as a safe
+staging reservation without a checked non-overlapping layout. SD bank capacity
+is on MicroSD and is not cart/RDRAM; its final trained extent is unknown.
+
+Prior Ares p5-only sampled highwater was 7,471,080 / 7,897,640 bytes;
+the historical strict tier is 7,597,480 and stretch tier 8,357,228 bytes.
+Those samples are not a complete lifetime peak, do not cover SD, and do not
+establish physical deployment fit in either tier. Final checkpoint KV, bank,
+index, row cache, staging and overlapping allocations must be remeasured.
 
 ---
 
