@@ -6,7 +6,6 @@ No DEV or EVAL records are opened. Inputs must remain immutable while read.
 from contextlib import closing
 import json
 import os
-import fcntl
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -115,6 +114,7 @@ def build_resumable(root, receipt_sha, tokenizer_path, tokenizer_sha, output, st
                "manifest_sha256": receipt["output_files"]["TRAIN.jsonl"]["sha256"], "limit": limit}
     lock_path = stage.with_name(stage.name + ".lock")
     with lock_path.open("a+") as lock:
+        import fcntl  # writer-only POSIX lock; read-only production consumers also run on Windows
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if output.exists():
             raise FileExistsError(output)
