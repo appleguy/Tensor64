@@ -30,6 +30,22 @@ const (
 	localAttempts       = 4 // initial request plus up to three safe retries
 )
 
+// Sabi author profile: T64_SABI_BASE, T64_SABI_MODEL and T64_SABI_SLOTS select the
+// serving deployment (W680 by default, WRX tp2 when the worker exports it).
+func sabiWireModel() string {
+	if m := os.Getenv("T64_SABI_MODEL"); m != "" {
+		return m
+	}
+	return "w680/sabi-noema-native"
+}
+
+func sabiSlots() int {
+	if n, err := strconv.Atoi(os.Getenv("T64_SABI_SLOTS")); err == nil && n >= 1 && n <= 8 {
+		return n
+	}
+	return 2
+}
+
 // LocalChatInvoker sends exactly one user message, with no tools or prior turns.
 // Slots and FIFO wait tickets live on the shared filesystem, not in Go memory.
 type LocalChatInvoker struct {
@@ -63,9 +79,12 @@ func (l LocalChatInvoker) endpoint(r ModelRequest) (string, string, int, error) 
 	case r.Model == "local/w680-sabi-noema" && r.Role == "author":
 		base := l.SabiBase
 		if base == "" {
+			base = os.Getenv("T64_SABI_BASE")
+		}
+		if base == "" {
 			base = defaultSabi
 		}
-		return strings.TrimRight(base, "/") + "/chat/completions", "author-sabi", 2, nil
+		return strings.TrimRight(base, "/") + "/chat/completions", "author-sabi", sabiSlots(), nil
 	case r.Model == "local/glm-5.3-flash" && r.Role == "critic":
 		base := l.CriticBase
 		if base == "" {
@@ -110,7 +129,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		wireModel = "glm-5.3-flash"
 	}
 	if role == "author-sabi" {
-		wireModel = "w680/sabi-noema-native"
+		wireModel = sabiWireModel()
 		maxTokens = sabiFirstMaxTokens
 	}
 	requestBody, err := localChatBody(wireModel, r.Prompt, maxTokens)
