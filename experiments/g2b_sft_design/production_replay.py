@@ -81,6 +81,13 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
         if not isinstance(x, dict) or set(x) != {"path", "sha256"} or not isinstance(x["path"], str) or not x["path"]:
             raise ValueError(f"G2-B missing {name} binding")
         return (path.parent / x["path"]).resolve(strict=True), x["sha256"]
+    trajectory = None
+    if bundle.get("trajectory_bound") is not None:
+        from experiments.g2b_sft_design.trajectory import validate_rule
+        trajectory_path, trajectory_sha = item("trajectory_bound")
+        trajectory = validate_rule(json.loads(_read_pinned(trajectory_path, trajectory_sha)))
+    elif not allow_unplanned:
+        raise ValueError("G2-B missing pinned trajectory bound; re-finalize bundle")
     arch_path, arch_sha = item("architecture")
     _read_pinned(arch_path, arch_sha)
     stable = bundle.get("stable_chat")
@@ -158,7 +165,8 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
         raise ValueError("reduced-data schedule requires conservative capacity binding")
     return {"sha256": digest, "manifest": manifest, "store": store, "chat_store": chat_store,
             "root": (path.parent / root).resolve(strict=True), "schedule": schedule,
-            "architecture_sha256": arch_sha, "stable_general_only": fallback, "sft_policy": sft_policy}
+            "architecture_sha256": arch_sha, "stable_general_only": fallback, "sft_policy": sft_policy,
+            "trajectory": trajectory}
 
 
 def load_branch_bundle(path, digest, stable_binding, *, allow_unplanned=False):

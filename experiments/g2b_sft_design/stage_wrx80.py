@@ -74,6 +74,8 @@ def stage(bundle_path, expected_sha, destination, mappings=()):
         return copy_verified(mapped(item['path'], mappings), destination / relative, item['sha256'])
     bundle['architecture'] = copyref(bundle['architecture'], 'architecture.json')
     bundle['branch_rules'] = copyref(bundle['branch_rules'], 'branch-rules.json')
+    if bundle.get('trajectory_bound') is not None:
+        bundle['trajectory_bound'] = copyref(bundle['trajectory_bound'], 'trajectory-bound.json')
     if bundle.get('tokenizer', {}).get('sha256') != TOKENIZER:
         raise ValueError('tokenizer differs from pinned candidate')
     bundle['tokenizer'] = copyref(bundle['tokenizer'], 'tokenizer.json')

@@ -717,7 +717,7 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
         if name == "general" and p2_dev is not None and p2_dev.complete_dev:
             if p2_dev.scored_utf8_bytes <= 0:
                 raise ValueError("complete P2 DEV has no scored original UTF-8 bytes")
-            out["val_bpb_general"] = round(tot / (math.log(2) * p2_dev.scored_utf8_bytes), 6)
+            out["val_bpb_general"] = tot / (math.log(2) * p2_dev.scored_utf8_bytes)
     model.train()
     return out
 
@@ -1689,6 +1689,12 @@ def main() -> None:
                 or ck.get("sampler_state", {}).get("phase") != "decay"
                 or ck.get("qat_enabled") is not True or ck.get("g2b_sft_main_sha256") is not None):
             raise ValueError("G2-B SFT requires a complete QAT-enabled main checkpoint")
+    trajectory_rule = production_binding.get("trajectory") if production else None
+    trajectory_state = {}
+    if trajectory_rule is not None and ck is not None:
+        from experiments.g2b_sft_design.trajectory import validate_state
+        trajectory_state = ck.get("g2b_trajectory_state")
+        validate_state(trajectory_state, ck["tokens_seen"])
     saved_kd_cache_state = None
     if ck is not None:
         saved_kd_cache_state = ck.get("kd_cache_state")
@@ -1892,6 +1898,8 @@ def main() -> None:
                 args, run_meta["arch_config"], active_opt_flags)
         if production:
             d["g2b_production_bundle_sha256"] = args.g2b_production_bundle_sha
+            if trajectory_rule is not None:
+                d["g2b_trajectory_state"] = dict(trajectory_state)
             if sampler.phase in ("decay", "sft"):
                 d["g2b_branch_bundle_sha256"] = branch_binding["sha256"]
             if sft:
@@ -2187,6 +2195,17 @@ def main() -> None:
             prof.stop(step)
         tokens_seen += tok_per_step
         done = step + 1
+        # Gate before *any* checkpoint at this step, so failure preserves the
+        # previous resumable good checkpoint, including at token milestones.
+        if production and not sft and trajectory_rule is not None:
+            from experiments.g2b_sft_design.trajectory import POSITIONS, observe
+            for boundary in POSITIONS:
+                if tokens_seen >= boundary and str(boundary) not in trajectory_state:
+                    metrics = validate(model, sampler, device, 2**31 - 1, 16)
+                    if "val_bpb_general" not in metrics:
+                        raise ValueError("G2-B trajectory gate requires complete original DEV BPB")
+                    observe(trajectory_state, boundary, metrics["val_bpb_general"])
+                    print(f"[trajectory] positions={tokens_seen} boundary={boundary} DEV_BPB={metrics['val_bpb_general']:.9f}", flush=True)
         fixture_hold = False
         if fixture or production:
             boundary_decisions = fixture_boundaries.decisions(done, sampler.ledger.unique_chat_labels)

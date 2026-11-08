@@ -1,0 +1,35 @@
+{
+  "schema": "t64-g2b-dev-trajectory-v1",
+  "mode": "fallback-relative",
+  "positions": [
+    500000000,
+    1500000000
+  ],
+  "max_1500m_over_500m": 0.97,
+  "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+  "dev_manifest_sha256": "d4110072779f5d012dc03a423f6931706f8a508fcd1f1ea36a079590f98a113c",
+  "dev_utf8_sha256": "cf677590ead29279e35b74da86aebf9d14890ee757ff458ff60e2ec7e646cbcc",
+  "measurement": "complete pinned P2 original DEV, sum natural-log loss / (ln(2) * original UTF-8 bytes), at first whole-update boundary >= each position",
+  "reference_runs": [],
+  "reference_values": null,
+  "reason": "No matching 500M and 1.5B saved checkpoints with this tokenizer and SCO-873 DEV were found. CPU rescoring cannot create missing checkpoints at those positions. PREREG.md lines 59 and 63 reject the old validation arrays; the considered SCO-339 receipt records different validation/tokenizer and 200M 16K checkpoints. Apply the lead continuation 11 fallback.",
+  "considered": [
+    {
+      "run": "SCO-339 Stage A 16K CE and partial-KD, J4 candidate",
+      "file": "experiments/teacher_transfer_v1/SCO339_PAIRED_CE_KD_GATE_20261101.md",
+      "checkpoint_step": 1526,
+      "nominal_positions": 200015872,
+      "stage_a_bpb_ce": 1.5512024046079145,
+      "stage_a_bpb_kd": 1.550449018270341,
+      "exclusion": "499-document Stage A selection, not P2/SCO-873 DEV; no comparable 500M or 1.5B checkpoints located"
+    },
+    {
+      "run": "SCO-339 original 8K reference",
+      "file": "experiments/teacher_transfer_v1/SCO339_PAIRED_CE_KD_GATE_20261101.md",
+      "checkpoint_step": 22888,
+      "stage_a_bpb": 1.27010795327408,
+      "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+      "exclusion": "8K tokenizer and Stage A selection, not candidate tokenizer and P2/SCO-873 DEV"
+    }
+  ]
+}

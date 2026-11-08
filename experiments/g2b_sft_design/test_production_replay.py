@@ -380,6 +380,30 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='binding or update contract'):
         run(sft_resumed, [*sft_args, '--lr', '0.0002'])
 
+    # Real trainer gate at scaled test-only boundaries: reject without writing
+    # the failed checkpoint, then resume using the persisted first DEV BPB.
+    from experiments.g2b_sft_design import trajectory
+    monkeypatch.setattr(trajectory, 'POSITIONS', (64, 128))
+    gated_binding = dict(binding, trajectory={'mode': 'test-only'})
+    gated_binding['schedule'] = dict(binding['schedule'], branch_step=19465)
+    monkeypatch.setattr(production, 'load_bundle', lambda *args: gated_binding)
+    original_validate = trainer.validate
+    scores = iter([1.0, 0.99, 0.96])
+    def validation(model, sampler, device, n_seqs, batch_size):
+        if n_seqs == 2**31 - 1:
+            return {'val_bpb_general': next(scores)}
+        return original_validate(model, sampler, device, n_seqs, batch_size)
+    monkeypatch.setattr(trainer, 'validate', validation)
+    gated = tmp_path / 'gated'
+    with pytest.raises(ValueError, match='did not improve'):
+        run(gated, ['--ckpt-at-tokens', '128'])
+    ck = torch.load(gated / 'latest.pt', map_location='cpu', weights_only=False)
+    assert ck['step'] == 1 and ck['g2b_trajectory_state'] == {'64': 1.0}
+    assert not (gated / 'ckpt_tok_128.pt').exists()
+    run(gated, ['--ckpt-at-tokens', '128'])
+    ck = torch.load(gated / 'latest.pt', map_location='cpu', weights_only=False)
+    assert ck['step'] == 3 and ck['g2b_trajectory_state'] == {'64': 1.0, '128': 0.96}
+
 
 def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path, monkeypatch):
     def write(name, value):
@@ -430,9 +454,10 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
                 'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
                 'lr': 0.002, 'min_lr_frac': 0.1, 'wsd_cooldown_frac': 0.15,
                 'qat_bits': 4, 'qat_scale': 'q15', 'unique_target': 5000000}
+    trajectory = write('trajectory.json', json.loads(Path('experiments/g2b_sft_design/trajectory_bound.json').read_text()))
     bundle = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'schedule': schedule,
               'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage, 'chat_store': dummy},
-              'branch_rules': rule, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
+              'branch_rules': rule, 'trajectory_bound': trajectory, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
     from experiments.g2b_sft_design.capacity_projection import conservative_plan, bind_stable_record_bounds
     bundle['capacity_preflight'] = bind_stable_record_bounds(conservative_plan(4000000, 1024000000),
         {'records': [{'record_id': 'one', 'source_id': 'source'}]}, Chat())
@@ -441,6 +466,14 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     u = write('unplanned.json', unplanned)
     with pytest.raises(ValueError, match='missing conservative capacity preflight'):
         production.load_bundle(tmp_path / u['path'], u['sha256'], tok)
+    missing_trajectory = dict(bundle); missing_trajectory.pop('trajectory_bound')
+    mt = write('missing-trajectory.json', missing_trajectory)
+    with pytest.raises(ValueError, match='missing pinned trajectory bound'):
+        production.load_bundle(tmp_path / mt['path'], mt['sha256'], tok)
+    damaged_trajectory = dict(bundle, trajectory_bound=dict(trajectory, sha256='0' * 64))
+    bt = write('bad-trajectory.json', damaged_trajectory)
+    with pytest.raises(ValueError, match='hash mismatch'):
+        production.load_bundle(tmp_path / bt['path'], bt['sha256'], tok)
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     assert loaded['manifest']['records'][0]['record_id'] == 'one'
@@ -526,11 +559,27 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     with pytest.raises(ValueError, match='missing sft admission'):
         production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     bundle['stable_chat'].pop('rights')
+    missing_trajectory = dict(bundle); missing_trajectory.pop('trajectory_bound')
+    mt = write('missing-trajectory.json', missing_trajectory)
+    with pytest.raises(ValueError, match='missing pinned trajectory bound'):
+        production.load_bundle(tmp_path / mt['path'], mt['sha256'], tok)
+    damaged_trajectory = dict(bundle, trajectory_bound=dict(trajectory, sha256='0' * 64))
+    bt = write('bad-trajectory.json', damaged_trajectory)
+    with pytest.raises(ValueError, match='hash mismatch'):
+        production.load_bundle(tmp_path / bt['path'], bt['sha256'], tok)
     b = write('bundle.json', bundle)
     with pytest.raises(ValueError, match='missing rights binding'):
         production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     bundle['stable_chat']['rights'] = rights
     (tmp_path / 'chat.jsonl').write_bytes(content + b'\n')
+    missing_trajectory = dict(bundle); missing_trajectory.pop('trajectory_bound')
+    mt = write('missing-trajectory.json', missing_trajectory)
+    with pytest.raises(ValueError, match='missing pinned trajectory bound'):
+        production.load_bundle(tmp_path / mt['path'], mt['sha256'], tok)
+    damaged_trajectory = dict(bundle, trajectory_bound=dict(trajectory, sha256='0' * 64))
+    bt = write('bad-trajectory.json', damaged_trajectory)
+    with pytest.raises(ValueError, match='hash mismatch'):
+        production.load_bundle(tmp_path / bt['path'], bt['sha256'], tok)
     b = write('bundle.json', bundle)
     with pytest.raises(ValueError, match='hash mismatch'):
         production.load_bundle(tmp_path / b['path'], b['sha256'], tok)

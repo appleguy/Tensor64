@@ -13,6 +13,7 @@ def test_stages_pinned_pending_and_final_without_changing_inputs(tmp_path, monke
         return {'path': str(path), 'sha256': s.digest(path)}
     arch = put(src / 'arch', b'arch')
     rules = put(src / 'rules', b'rules')
+    trajectory = put(src / 'trajectory', b'trajectory')
     tok = put(src / 'tok', b'tok')
     monkeypatch.setattr(s, 'TOKENIZER', tok['sha256'])
     store = put(p2 / 'store', b'store')
@@ -29,7 +30,7 @@ def test_stages_pinned_pending_and_final_without_changing_inputs(tmp_path, monke
     leakage = put(src / 'leak', b'leak')
     chat_store = put(src / 'chat-store', b'chat-store')
     payload = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'architecture': arch,
-        'branch_rules': rules, 'tokenizer': tok, 'p2': {'root': str(p2), 'store': store, 'audit': audit},
+        'branch_rules': rules, 'trajectory_bound': trajectory, 'tokenizer': tok, 'p2': {'root': str(p2), 'store': store, 'audit': audit},
         'stable_chat': {'shard': 1, 'pending': True}}
     bundle = src / 'bundle.json'; bundle.write_text(json.dumps(payload))
     pending = s.stage(bundle, s.digest(bundle), tmp_path / 'pending')
@@ -40,6 +41,7 @@ def test_stages_pinned_pending_and_final_without_changing_inputs(tmp_path, monke
     result = s.stage(bundle, s.digest(bundle), tmp_path / 'final')
     output = json.loads(Path(result['path']).read_text())
     assert result['pending'] is False
+    assert s.digest(output['trajectory_bound']['path']) == trajectory['sha256']
     assert s.digest(output['stable_chat']['manifest']['path']) == manifest['sha256']
     assert (tmp_path / 'final/chat/nested/chat.jsonl').read_bytes() == b'chat'
     assert output['p2']['root'] == str((tmp_path / 'final/p2').resolve())

@@ -8,6 +8,7 @@ import argparse
 import copy
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -81,6 +82,13 @@ def prepare(root, store, store_sha, audit, tokenizer, arch, out, seeds=None):
     return ref(out / 'pending-bundle.json')
 
 
+def bind_trajectory(bundle, out):
+    source = Path(__file__).with_name('trajectory_bound.json')
+    target = Path(out) / 'trajectory-bound.json'
+    shutil.copyfile(source, target)
+    bundle['trajectory_bound'] = ref(target)
+
+
 def freeze_capacity(bundle, bound, future_chat_unique_labels=None, *, sft_policy="chat-scaled"):
     windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
     plan = conservative_plan(windows, labels, future_chat_unique_labels, stable_general_only=bundle['stable_chat'] == 'none')
@@ -129,6 +137,7 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out, *, sft_poli
     try:
         bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
         freeze_capacity(bundle, bound, sft_policy=sft_policy)
+        bind_trajectory(bundle, out)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
         write_new(candidate, bundle)
@@ -160,6 +169,7 @@ def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_lab
     try:
         bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
         freeze_capacity(bundle, bound, future_chat_unique_labels, sft_policy=sft_policy)
+        bind_trajectory(bundle, out)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
         write_new(candidate, bundle)
