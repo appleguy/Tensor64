@@ -43,3 +43,55 @@ def scenario(unique_labels, general_labels, *, general_only=True):
             'chat_label_uses': unique_labels * 4 - remaining, 'general_unique_eligible_labels': general_labels,
             'general_epoch_equivalents': total_general / general_labels,
             'scenario_exceeds_general_four_epoch_cap': total_general > 4 * general_labels, 'phases': output}
+
+
+def conservative_plan(windows, labels, unique_chat_labels=None, *, stable_general_only=False):
+    """Bound demand without assuming future chat actually remains eligible.
+
+    Every packed row could consume one full general window. This is deliberately
+    conservative: chat labels and their masking cannot reduce the upper bound
+    unless phase-specific membership and prior exposures are fixed.
+    """
+    if any(type(v) is not int or v <= 0 for v in (windows, labels)):
+        raise ValueError('invalid general capacity')
+    if unique_chat_labels is not None and (type(unique_chat_labels) is not int or unique_chat_labels < 0):
+        raise ValueError('invalid unique chat label count')
+    rows_per_update, seq_len, sft_updates = 32 * 16, 256, 1280
+    # 85/15 split is exact for an update count divisible by 20.
+    max_by_windows = 4 * windows // rows_per_update - sft_updates
+    max_by_labels = 4 * labels // (rows_per_update * seq_len) - sft_updates
+    updates = min(22900, (min(max_by_windows, max_by_labels) // 20) * 20)
+    if updates < 120:
+        raise ValueError('general four-use capacity cannot fit a valid main schedule')
+    stable = updates * 17 // 20
+    decay = updates - stable
+    budgets = {'stable': stable, 'decay': decay, 'sft': sft_updates}
+    bounds = {}
+    for phase, count in budgets.items():
+        slots = count * rows_per_update * seq_len
+        chat_upper = slots if unique_chat_labels is None or (phase == 'stable' and not stable_general_only) else min(slots, 4 * unique_chat_labels)
+        if phase == 'stable' and stable_general_only:
+            chat_upper = 0
+        bounds[phase] = {'updates': count, 'valid_chat_targets': [0, chat_upper],
+                         'valid_general_targets': [0, slots], 'chat_record_exposures': [0, 4]}
+    total_slots = sum(budgets.values()) * rows_per_update * seq_len
+    return {'schema': 't64-g2b-conservative-capacity-v1', 'method': 'worst-case all general; chat minimum zero',
+            'future_chat_unique_labels': unique_chat_labels,
+            'future_chat_assumption': 'given upper bound, not evidence of admission' if unique_chat_labels is not None else 'unknown',
+            'stable_general_only': stable_general_only,
+            'general_eligible_windows': windows, 'general_eligible_labels': labels,
+            'general_window_draw_bounds': [0, sum(budgets.values()) * rows_per_update],
+            'general_target_bounds': [0, total_slots], 'general_epoch_bounds': [0, total_slots / labels],
+            'phases': bounds, 'main_updates': updates, 'branch_step': stable,
+            'reduced_data_exposure': updates < 22900}
+
+
+def chat_scaled_candidate(unique_labels, valid_targets_per_update):
+    """Arithmetic candidate only; not admission or an executable SFT contract."""
+    if type(unique_labels) is not int or unique_labels < 0 or type(valid_targets_per_update) is not int or valid_targets_per_update <= 0:
+        raise ValueError('invalid chat-scaled capacity input')
+    targets = 4 * unique_labels
+    updates = (targets + valid_targets_per_update - 1) // valid_targets_per_update
+    return {'sft_policy': 'chat-scaled', 'sft_target_labels': targets, 'sft_updates': updates,
+            'sft_warmup': min(128, updates // 10), 'decay_chat_targets': 0,
+            'status': 'arithmetic-only-not-launchable'}

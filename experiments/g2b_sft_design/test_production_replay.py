@@ -262,6 +262,8 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     class Store:
         def _connect(self):
             return DB()
+        def lengths(self):
+            return [256 * 2500000 + 1]
     monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: Store())
     class Chat:
         seq_len = 256
@@ -294,6 +296,17 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     fallback = production.load_bundle(tmp_path / f['path'], f['sha256'], tok)
     assert fallback['stable_general_only'] and fallback['chat_store'] is None
     assert fallback['manifest']['records'] == []
+    from experiments.g2b_sft_design.capacity_projection import conservative_plan
+    plan = conservative_plan(2500000, 640000000, stable_general_only=True)
+    reduced_bundle = dict(fallback_bundle, capacity_preflight=plan,
+                          reduced_data_exposure=plan['reduced_data_exposure'], sft_policy='fixed-1280',
+                          schedule=dict(schedule, updates=plan['main_updates'], branch_step=plan['branch_step']))
+    reduced = write('fallback-reduced.json', reduced_bundle)
+    assert production.load_bundle(tmp_path / reduced['path'], reduced['sha256'], tok)['schedule']['updates'] == plan['main_updates']
+    reduced_bundle['capacity_preflight'] = dict(plan, general_eligible_labels=1)
+    bad_report = write('fallback-bad-report.json', reduced_bundle)
+    with pytest.raises(ValueError, match='capacity binding mismatch'):
+        production.load_bundle(tmp_path / bad_report['path'], bad_report['sha256'], tok)
     fallback_bundle['fallback_decay_chat_ratio'] = [1, 2]
     bad = write('fallback-bad.json', fallback_bundle)
     with pytest.raises(ValueError, match='pinned proposed decay mix'):

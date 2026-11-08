@@ -5,6 +5,7 @@ absolute: stage identical bytes and rewrite/re-pin the bundle for another host.
 """
 from __future__ import annotations
 import argparse
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -13,7 +14,7 @@ from types import SimpleNamespace
 from experiments.g2b_sft_design.chat_rights_receipt import sha
 from experiments.g2b_sft_design.production_p2_binding import TOKENIZER, open_production_p2
 from experiments.g2b_sft_design.production_replay import load_bundle, receipt_dev_sha
-from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario
+from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario, conservative_plan
 
 SCHEDULE = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
     'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
@@ -51,7 +52,7 @@ def validate_trainer_config(bundle, arch_path):
             raise ValueError(msg)
     for seed in schedule['seeds']:
         args.seed = seed
-        validate_g2b_production_schedule(args, Parser(), schedule['seeds'])
+        validate_g2b_production_schedule(args, Parser(), schedule['seeds'], schedule)
     validate_g2b_production_arch(json.loads(Path(arch_path).read_text()), 16384)
 
 
@@ -78,6 +79,16 @@ def prepare(root, store, store_sha, audit, tokenizer, arch, out, seeds=None):
         'stable_chat': {'shard': 1, 'pending': True}}
     write_new(out / 'pending-bundle.json', pending)
     return ref(out / 'pending-bundle.json')
+
+
+def freeze_capacity(bundle, bound, future_chat_unique_labels=None):
+    windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
+    plan = conservative_plan(windows, labels, future_chat_unique_labels, stable_general_only=bundle['stable_chat'] == 'none')
+    bundle['schedule'] = dict(bundle['schedule'], updates=plan['main_updates'], branch_step=plan['branch_step'])
+    bundle['reduced_data_exposure'] = plan['reduced_data_exposure']
+    bundle['sft_policy'] = 'fixed-1280'
+    bundle['capacity_preflight'] = plan
+    return plan
 
 
 def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
@@ -113,6 +124,11 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     candidate = out / '.bundle.candidate.json'
     write_new(candidate, bundle)
     try:
+        bound = load_bundle(candidate, sha(candidate), tok['path'])
+        freeze_capacity(bundle, bound)
+        validate_trainer_config(bundle, bundle['architecture']['path'])
+        candidate.unlink()
+        write_new(candidate, bundle)
         load_bundle(candidate, sha(candidate), tok['path'])
         candidate.rename(out / 'bundle.json')
     except BaseException:
@@ -140,16 +156,8 @@ def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_lab
     write_new(candidate, bundle)
     try:
         bound = load_bundle(candidate, sha(candidate), tok['path'])
-        windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
-        required = bundle['schedule']['branch_step'] * bundle['schedule']['batch_size'] * bundle['schedule']['grad_accum']
-        if required > 4 * windows:
-            raise ValueError('stable general requires more than four exposures per eligible window')
-        estimates = [250000, 1000000, 2000000, 5000000] if future_chat_unique_labels is None else [future_chat_unique_labels]
-        bundle['capacity_preflight'] = {'schema': 't64-g2b-capacity-preflight-v1',
-            'status': 'illustrative-not-realized', 'future_chat_admission': 'unknown',
-            'general_eligible_windows': windows, 'general_eligible_labels': labels,
-            'stable_general_windows_required': required,
-            'scenarios': [scenario(n, labels) for n in estimates]}
+        freeze_capacity(bundle, bound, future_chat_unique_labels)
+        validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
         write_new(candidate, bundle)
         load_bundle(candidate, sha(candidate), tok['path'])
