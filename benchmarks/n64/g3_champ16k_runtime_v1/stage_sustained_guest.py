@@ -68,6 +68,7 @@ static void stage_hook(unsigned stage, unsigned begin) {
     static uint8_t history[512];
     static struct { uint32_t id, in, crc, total, sd_job, sd_pi_wait, model_stages, engram; } rec[128];
     if (!sd || prompt_len != 128 || E_CTX < 255) { X5_STEP_FAIL("sustained_shape", "ctx=%u,prompt=%u", E_CTX,prompt_len); goto fail; }
+    memset(g3_val_second,0,sizeof g3_val_second); kernel_cache_wbi(g3_val_second,sizeof g3_val_second);
     memcpy(history,prompt_ids,256); sd_ids=history;
     eng_timed=false; eng_apply=true; e_stage_hook=stage_hook;
     for (unsigned pos=0; pos<255; ++pos) {
