@@ -640,6 +640,12 @@ func codexLinearPacing(err error) bool {
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "linear allowance exceeded") || strings.Contains(msg, "quota refused")
 }
+func shouldSetGlobalStop(invoker ModelInvoker, err error) bool {
+	// Local transient failures are held per unit, never converted into a
+	// shared Codex quota stop, even if a 5xx response mentions "quota".
+	return !isLocalInvoker(invoker) && quotaError(err) && !codexLinearPacing(err)
+}
+
 func quotaError(err error) bool {
 	if err == nil {
 		return false
@@ -822,7 +828,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	model, err := opts.Invoker.Invoke(callCtx, req)
 	if err != nil {
-		if opts.GlobalStopPath != "" && quotaError(err) && !codexLinearPacing(err) {
+		if opts.GlobalStopPath != "" && shouldSetGlobalStop(opts.Invoker, err) {
 			if stopErr := writeNew(opts.GlobalStopPath, []byte("quota-or-rate-limit\n")); stopErr != nil && !errors.Is(stopErr, os.ErrExist) {
 				return "", CallReceipt{}, fmt.Errorf("quota failure %v; global stop write failed: %w", err, stopErr)
 			}

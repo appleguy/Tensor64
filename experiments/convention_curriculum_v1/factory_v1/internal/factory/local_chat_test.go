@@ -242,3 +242,17 @@ func TestCodexLinearPacingClassification(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalHTTPQuotaWordsNeverSetCodexGlobalStop(t *testing.T) {
+	for _, errorText := range []string{"HTTP 503: quota temporarily unavailable", "HTTP 429: quota hard limit", "routeq: quota REFUSED"} {
+		if shouldSetGlobalStop(LocalChatInvoker{}, errors.New(errorText)) {
+			t.Errorf("local error %q must not trigger shared Codex stop", errorText)
+		}
+	}
+	if !shouldSetGlobalStop(StandaloneNAR{}, errors.New("quota hard limit")) {
+		t.Fatal("real Codex hard quota must still stop")
+	}
+	if shouldSetGlobalStop(StandaloneNAR{}, errors.New("quota REFUSED: linear allowance exceeded")) {
+		t.Fatal("routeq pacing refusal must not set global stop")
+	}
+}
