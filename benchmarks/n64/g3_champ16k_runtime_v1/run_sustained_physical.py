@@ -44,6 +44,26 @@ def compare_tokens(lines, expected):
     return rows, mismatches
 
 
+def parse_t75_summary(payload, required):
+    rows=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_T75_SUMMARY,')]
+    if not rows and not required:
+        return None
+    if len(rows)!=1:
+        raise ValueError('expected exactly one T75 timing summary')
+    try:
+        pairs=[x.split('=',1) for x in rows[0].split(',')[2:]]
+        data=dict(pairs)
+        if len(pairs)!=len(data) or set(data)!={'count','total_ticks','min_ticks','max_ticks','ticks_per_sec'}:
+            raise ValueError('T75 timing fields')
+        values={k:int(v) for k,v in data.items()}
+    except (TypeError, ValueError) as exc:
+        raise ValueError('invalid T75 timing summary') from exc
+    n,total,lo,hi,hz=(values[k] for k in ('count','total_ticks','min_ticks','max_ticks','ticks_per_sec'))
+    if n!=128 or hz<=0 or lo<0 or hi<lo or not lo*n<=total<=hi*n:
+        raise ValueError('inconsistent T75 timing summary')
+    return values
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--build', type=Path, required=True)
@@ -119,6 +139,7 @@ def main():
         if len(lines)!=128 or len(done)!=1 or errors: raise RuntimeError(f'guest telemetry incomplete/errors: {len(lines)} tokens, {len(done)} done, {errors}')
         result['tokens'], mismatches = compare_tokens(lines, expected)
         result['done']=done[0];result['mismatches']=mismatches;result['passed']=not mismatches
+        result['t75_sampler']=parse_t75_summary(payload, meta.get('g3_runtime',{}).get('sampler')=='t75-q6-rep13-full-history-v1')
         (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
         if mismatches: raise RuntimeError(f'CPU mismatch at token {mismatches[0]["index"]}; {len(mismatches)} mismatches saved in result.json')
         print('PASS: 128 physical autoregressive token IDs and logit CRCs match CPU',flush=True)

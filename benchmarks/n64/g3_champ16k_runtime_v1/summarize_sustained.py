@@ -34,8 +34,14 @@ def main():
             all_tokens.append({'total_ms':total*factor,'model_stage_ms':stage*factor,
                                'engram_compute_ms':eng*factor,'instrumented_compute_ms':(stage+eng)*factor,
                                'sd_job_ms':job*factor,'sd_pi_wait_ms':wait*factor,'other_ms':other*factor})
+        sampler=r.get('t75_sampler')
+        if sampler is not None:
+            factor=1000.0/sampler['ticks_per_sec']
+            n=sampler['count']
+            sampler={'mean_ms':sampler['total_ticks']*factor/n, 'min_ms':sampler['min_ticks']*factor,
+                     'max_ms':sampler['max_ticks']*factor, 'count':n}
         results.extend(all_tokens)
-        runs.append({'path':str(path),'total_ms':summary([t['total_ms'] for t in all_tokens]),'done':r['done']})
+        runs.append({'path':str(path),'total_ms':summary([t['total_ms'] for t in all_tokens]),'done':r['done'],'t75_sampler_in_other_ms':sampler})
     if len(identities)!=1: raise ValueError('cannot aggregate different ROM, CPU oracle, bank or model')
     rom, expected, bank, model = next(iter(identities))
     print(json.dumps({'synthetic_untrained':True,'physical':True,'trial_count':len(runs),

@@ -11,26 +11,28 @@ def once(s, old, new):
 def guest(s):
     s=once(s, 'static case_result run_case(', '#include "t75_sampler.c"\nstatic t64_t75 g3_t75;\nstatic case_result run_case(')
     s=once(s, '    static uint8_t history[512];',
-           '    static uint8_t history[512];\n    static uint32_t sampler_ticks[128];')
+           '    static uint8_t history[512];\n    uint64_t sampler_total=0; uint32_t sampler_min=UINT32_MAX, sampler_max=0;')
     s=once(s, '    memcpy(history,prompt_ids,256); sd_ids=history;', '''    memcpy(history,prompt_ids,256); sd_ids=history;
     if (!t64_t75_init(&g3_t75,E_VOCAB)) goto fail;
     for (unsigned i=0;i<prompt_len;i++) {
         unsigned id=((unsigned)history[2*i]<<8)|history[2*i+1];
         if (!t64_t75_observe(&g3_t75,id)) goto fail;
     }
-    memset(sampler_ticks,0,sizeof sampler_ticks);''')
+''')
     s=once(s, '        uint32_t elapsed=TICKS_READ()-t0;', '''        if (pos>=127 && next>=0) {
             unsigned selected; uint32_t start=TICKS_READ();
             bool selected_ok=t64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected);
             if (selected_ok) selected_ok=t64_t75_observe(&g3_t75,selected);
-            sampler_ticks[pos-127]=TICKS_READ()-start;
+            uint32_t ticks=TICKS_READ()-start;
+            sampler_total+=ticks;
+            if (ticks<sampler_min) sampler_min=ticks;
+            if (ticks>sampler_max) sampler_max=ticks;
             if (!selected_ok) { X5_STEP_FAIL("t75_sampler", "pos=%u",pos); goto fail; }
             next=(int)selected;
         }
         uint32_t elapsed=TICKS_READ()-t0;''')
-    s=once(s, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', '''    for (unsigned j=0;j<128;j++)
-        w7_log("T64BENCH,G3_T75_TOKEN,index=%u,sampler_ticks=%u,ticks_per_sec=%u\\n",
-               j,sampler_ticks[j],(unsigned)TICKS_PER_SECOND);
+    s=once(s, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', '''    w7_log("T64BENCH,G3_T75_SUMMARY,count=128,total_ticks=%llu,min_ticks=%u,max_ticks=%u,ticks_per_sec=%u\\n",
+           (unsigned long long)sampler_total,sampler_min,sampler_max,(unsigned)TICKS_PER_SECOND);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
     return s
 

@@ -55,3 +55,12 @@ with tempfile.TemporaryDirectory() as d:
     manifest['engram_layout']['sector_extents'] = [[9000, 3]]
     invoke(['--verify-timeout', '900', '--hold-timeout', '1800'], ReachedSession)
 print('PASS: alternate bank size/SHA/extents/timeouts fail closed; console not touched')
+
+assert runner.parse_t75_summary('',False) is None
+valid='T64BENCH,G3_T75_SUMMARY,count=128,total_ticks=256,min_ticks=1,max_ticks=3,ticks_per_sec=46875000'
+assert runner.parse_t75_summary(valid,True)['total_ticks']==256
+for bad in ('',valid.replace('count=128','count=127'),valid.replace('total_ticks=256','total_ticks=999999'),valid+'\n'+valid):
+    try: runner.parse_t75_summary(bad,True)
+    except ValueError: pass
+    else: raise AssertionError('invalid T75 timing accepted')
+print('PASS: T75 timing summary and rejection')
