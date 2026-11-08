@@ -7,6 +7,7 @@ its default behavior remain unchanged; all modified sources live in the build.
 from pathlib import Path
 import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -266,7 +267,9 @@ def main_bytes(*args, **kwargs):
     memset(trace_mem, 0, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
     x5t_main.buf = (x5_ev *)trace_mem; x5t_main.cap = TRACE_MAIN_CAP;
     x5t_isr.buf = (x5_ev *)trace_mem + TRACE_MAIN_CAP; x5t_isr.cap = TRACE_ISR_CAP;'''
-        if s.count(old) != 1 or 'x5t_on = 1' in s: raise ValueError('sustained trace-disable source drift')
+        assignments = re.findall(r'\bx5t_on\s*=(?!=)\s*([^;]+);', s)
+        if s.count(old) != 1 or not assignments or any(x.strip() != '0' for x in assignments):
+            raise ValueError('sustained trace-disable source drift')
         s = s.replace(old, '    /* Sustained-only: x5t_on remains zero, so no trace buffers are allocated. */', 1)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
