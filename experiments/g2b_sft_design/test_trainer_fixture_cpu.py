@@ -16,7 +16,8 @@ from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.test_verified_replay import TOKENIZER, TOKENIZER_SHA, digest, inputs, phase_manifest
 
 
-def test_trainer_cpu_fixture_resume(tmp_path):
+@pytest.mark.parametrize("widths", [None, (448, 384)], ids=["baseline", "ffnA"])
+def test_trainer_cpu_fixture_resume(tmp_path, widths):
     if not TOKENIZER.exists():
         pytest.skip("provisional tokenizer unavailable")
     assert digest(TOKENIZER.read_bytes()) == TOKENIZER_SHA
@@ -66,6 +67,8 @@ def test_trainer_cpu_fixture_resume(tmp_path):
             "n_physical_layers": 1, "loops": 1, "shared_ffn_hidden": 16,
             "num_experts": 2, "expert_ffn_hidden": 8, "top_k": 1,
             "use_moe": False, "use_engram": False}
+    if widths is not None:
+        arch.update(shared_ffn_hidden=widths[0], expert_ffn_hidden=widths[1], use_moe=True)
     arch_path = tmp_path / "arch.json"
     arch_path.write_text(json.dumps(arch))
     pause = tmp_path / "PAUSE"
