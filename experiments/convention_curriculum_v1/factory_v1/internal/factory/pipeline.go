@@ -40,6 +40,9 @@ type CallReceipt struct {
 	WallNanos         int64      `json:"wall_nanos"`
 	Endpoint          string     `json:"endpoint,omitempty"`
 	RequestSHA256     string     `json:"request_sha256,omitempty"`
+	RequestSHA256s    []string   `json:"request_sha256s,omitempty"`
+	QueueNanos        int64      `json:"queue_nanos,omitempty"`
+	ServeNanos        int64      `json:"serve_nanos,omitempty"`
 	Isolation         *Isolation `json:"isolation,omitempty"`
 }
 
@@ -870,7 +873,9 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		return "", CallReceipt{}, err
 	}
 	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash,
-		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Endpoint: model.Endpoint, RequestSHA256: model.RequestSHA256, Isolation: &model.Isolation}
+		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Endpoint: model.Endpoint, RequestSHA256: model.RequestSHA256,
+		RequestSHA256s: model.RequestSHA256s, QueueNanos: model.QueueNanos, ServeNanos: model.ServeNanos,
+		Isolation: &model.Isolation}
 	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err
@@ -1033,8 +1038,9 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		if err := opts.RouteOverride.Validate(); err != nil {
 			return PlanRunReport{}, err
 		}
-		if opts.RouteOverride.ID() != "local-deepseek-author/glm-critic" {
-			return PlanRunReport{}, errors.New("route transition permits only DeepSeek author / GLM critic")
+		if opts.RouteOverride.ID() != "local-deepseek-author/glm-critic" &&
+			opts.RouteOverride.ID() != "local-sabi-author/glm-critic" {
+			return PlanRunReport{}, errors.New("route transition requires DeepSeek or Sabi author / GLM critic")
 		}
 		if plan.RouteBinding.ID() != "luna-terra" && plan.RouteBinding != *opts.RouteOverride {
 			return PlanRunReport{}, errors.New("route transition requires the original Luna/Terra partition")
@@ -1043,7 +1049,8 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			return PlanRunReport{}, errors.New("local route transition requires local invoker")
 		}
 		opts.RouteBinding = *opts.RouteOverride
-	} else if _, ok := opts.Invoker.(LocalChatInvoker); ok && opts.RouteBinding.ID() != "local-deepseek-author/glm-critic" {
+	} else if _, ok := opts.Invoker.(LocalChatInvoker); ok && opts.RouteBinding.ID() != "local-deepseek-author/glm-critic" &&
+		opts.RouteBinding.ID() != "local-sabi-author/glm-critic" {
 		return PlanRunReport{}, errors.New("local invoker requires local plan or explicit route transition")
 	}
 	if !plan.Ready && !allowPartial {
@@ -1100,13 +1107,40 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		}
 	}
 	if opts.RouteOverride != nil {
+		cutoverPath := "route-transition.json"
+		if opts.RouteOverride.ID() == "local-sabi-author/glm-critic" {
+			cutoverPath = "route-transition-sabi.json"
+			// The old DeepSeek receipt is immutable evidence. Require and
+			// verify its exact predecessor binding before adding Sabi.
+			if plan.RouteBinding.ID() == "luna-terra" {
+				var previous struct {
+					Schema     string       `json:"schema"`
+					PlanSHA256 string       `json:"plan_sha256"`
+					From       RouteBinding `json:"from"`
+					To         RouteBinding `json:"to"`
+				}
+				if err := readJSON(filepath.Join(opts.OutputRoot, "route-transition.json"), &previous); err != nil {
+					return PlanRunReport{}, fmt.Errorf("Sabi cutover requires preserved DeepSeek transition: %w", err)
+				}
+				deepseek, err := NewRouteBinding("local/deepseek-v4.1-flash", "local/glm-5.3-flash")
+				if err != nil {
+					return PlanRunReport{}, err
+				}
+				if previous.Schema != "t64-route-transition-v1" || previous.PlanSHA256 != planSHA ||
+					previous.From != plan.RouteBinding || previous.To != deepseek {
+					return PlanRunReport{}, errors.New("previous DeepSeek route transition mismatches original plan; refusing Sabi cutover")
+				}
+			}
+		} else if _, err := os.Stat(filepath.Join(opts.OutputRoot, "route-transition-sabi.json")); err == nil {
+			return PlanRunReport{}, errors.New("Sabi transition already recorded; refusing return to DeepSeek")
+		}
 		cutover, _ := json.MarshalIndent(struct {
 			Schema     string       `json:"schema"`
 			PlanSHA256 string       `json:"plan_sha256"`
 			From       RouteBinding `json:"from"`
 			To         RouteBinding `json:"to"`
 		}{"t64-route-transition-v1", planSHA, plan.RouteBinding, *opts.RouteOverride}, "", "  ")
-		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, "route-transition.json"), append(cutover, '\n')); err != nil {
+		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, cutoverPath), append(cutover, '\n')); err != nil {
 			return PlanRunReport{}, fmt.Errorf("route transition binding: %w", err)
 		}
 	}
@@ -1198,7 +1232,7 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		if opts.RouteOverride != nil && plan.RouteBinding != *opts.RouteOverride {
 			unitRoot := filepath.Join(opts.OutputRoot, "units", safePart(unit.UnitID))
 			if _, statErr := os.Stat(unitRoot); statErr == nil {
-				localStarted, scanErr := unitHasLocalIntent(unitRoot)
+				localStarted, scanErr := unitHasSelectedRouteIntents(unitRoot, opts.RouteBinding)
 				if scanErr != nil {
 					return report, scanErr
 				}
@@ -1322,24 +1356,34 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 	return report, nil
 }
 
-func unitHasLocalIntent(root string) (bool, error) {
-	found := false
+// Safe resume requires *every* intent in this unit to match the selected
+// author/critic models. Never mix a prior DeepSeek author with a Sabi critic
+// or repeat an unknown-effect request under a different provider.
+func unitHasSelectedRouteIntents(root string, binding RouteBinding) (bool, error) {
+	found, mismatch := false, false
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && d.Name() == "intent.json" {
-			var intent CallReceipt
-			if err := readJSON(path, &intent); err != nil {
-				return err
-			}
-			if strings.HasPrefix(intent.Route, "local/") {
-				found = true
-			}
+		if d.IsDir() || d.Name() != "intent.json" {
+			return nil
+		}
+		var intent CallReceipt
+		if err := readJSON(path, &intent); err != nil {
+			return err
+		}
+		found = true
+		switch intent.Role {
+		case "author":
+			mismatch = mismatch || intent.Model != binding.Author.Model || intent.Route != binding.Author.Route
+		case "critic":
+			mismatch = mismatch || intent.Model != binding.Critic.Model || intent.Route != binding.Critic.Route
+		default:
+			mismatch = true
 		}
 		return nil
 	})
-	return found, err
+	return found && !mismatch, err
 }
 
 func isLocalInvoker(invoker ModelInvoker) bool {
@@ -1558,6 +1602,19 @@ func unknownHoldDetails(root string, paths []string) ([]UnknownEffectHold, error
 	return holds, nil
 }
 
+func validLocalEndpoint(model, endpoint string) bool {
+	switch model {
+	case "local/deepseek-v4.1-flash":
+		return endpoint == defaultDeepSeek+"/chat/completions"
+	case "local/w680-sabi-noema":
+		return endpoint == defaultSabi+"/chat/completions"
+	case "local/glm-5.3-flash":
+		return endpoint == defaultGLM+"/chat/completions"
+	default:
+		return false
+	}
+}
+
 // A local 5xx/refusal hold is known terminal, not an unknown NAR provider
 // effect. Verify its exact persisted intent before treating it as resolved.
 func knownLocalHeld(dir string) (bool, error) {
@@ -1590,7 +1647,7 @@ func knownLocalHeld(dir string) (bool, error) {
 	if marker.Schema != "t64-local-retry-held-v1" || marker.Model != intent.Model ||
 		marker.Route != intent.Route || !strings.HasPrefix(marker.Route, "local/") ||
 		marker.IntentSHA256 != shaText(string(intentBytes)) ||
-		len(marker.RequestSHA256) != 64 || !strings.HasPrefix(marker.Endpoint, "http://127.0.0.1:") {
+		len(marker.RequestSHA256) != 64 || !validLocalEndpoint(marker.Model, marker.Endpoint) {
 		return false, errors.New("local held marker does not match original intent")
 	}
 	return true, nil

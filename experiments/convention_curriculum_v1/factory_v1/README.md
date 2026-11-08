@@ -29,13 +29,26 @@ calls and GLM to one. Each request has a ten-minute timeout and a 4,096-token
 output ceiling, avoiding unbounded server-side generation. HTTP 5xx and connection
 refused retry up to three additional times, then persist a terminal local hold.
 
+The Sabi option is `local-sabi-author/glm-critic`, binding `local/w680-sabi-noema`
+(Qwen family, W680 10.0.0.101:19129/v1, wire model `w680/sabi-noema-native`)
+to the same GLM critic. Its two concurrent author slots are separate from
+DeepSeek's pool, and the initial 12,288 output-token limit increases once to
+16,384 only when a completed reply has empty message.content and
+finish_reason=length. Reasoning content is never used as the answer.
+Each receipt records serving and queue latencies independently; the critic
+queue has no total waiting deadline, only a per-request 10-minute timeout.
+
 To continue a historical Luna/Terra shard without rewriting its immutable plan SHA
 or previously completed receipts, run the same partition with `--invoker local
 --route-plan local-deepseek-author/glm-critic`. Its `route-transition.json` is immutable
 and plan-bound. Previously completed units stay completed; any unfinished legacy unit
 is held without replay. Future units carry `cross-family` call receipts but retain the
 original cursor file and plan partition. A saved local response can be resumed after
-a process crash. The shard launcher selects this mode via `qa-pilot/shard1-local-route`.
+a process crash. The shard launcher selects this mode from the exact content of
+`qa-pilot/shard1-local-route`. A later Sabi transition is preserved separately
+in `route-transition-sabi.json`, without replacing the original DeepSeek
+transition record. A partially authored DeepSeek unit is held before any
+Sabi call; it is never remixed or replayed.
 
 The frozen `compile_p2_qa_v1` and `qualify_p2_qa_v1` remain for historical
 same-family runs. The local factory's `ops/qa_local_native.py compile|qualify`

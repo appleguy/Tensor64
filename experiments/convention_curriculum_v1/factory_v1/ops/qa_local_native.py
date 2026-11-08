@@ -16,11 +16,15 @@ from experiments.g2b_sft_design import chat_leakage_receipt as leakage, chat_rig
 from experiments.g2b_sft_design.source_manifest import read_manifest
 from experiments.g2b_sft_design.templates import load_tokenizer
 
+# Model -> (catalog route, family, exact endpoint, wire model, token ceilings)
+# Both historical DeepSeek and new Sabi receipts remain individually auditable.
 LOCAL = {
-    'author': ('local/deepseek-v4.1-flash', 'local/deepseek', 'deepseek',
-               'http://127.0.0.1:19359/v1/chat/completions'),
-    'critic': ('local/glm-5.3-flash', 'local/glm', 'glm',
-               'http://127.0.0.1:18086/v1/chat/completions'),
+    'local/deepseek-v4.1-flash': ('local/deepseek', 'deepseek',
+        'http://127.0.0.1:19359/v1/chat/completions','deepseek',(4096,None)),
+    'local/w680-sabi-noema': ('local/w680-sabi','qwen',
+        'http://10.0.0.101:19129/v1/chat/completions','w680/sabi-noema-native',(12288,16384)),
+    'local/glm-5.3-flash': ('local/glm','glm',
+        'http://127.0.0.1:18086/v1/chat/completions','glm-5.3-flash',(4096,None)),
 }
 
 def request_sha(model, prompt, max_tokens=4096):
@@ -42,6 +46,11 @@ def verify_local_context(root, unit_id, expected_calls):
     if len(dirs) != len(expected_calls) or not dirs:
         raise ValueError(f'local receipt count mismatch for {unit_id}')
     expected = [json.dumps(c, sort_keys=True) for c in expected_calls]
+    author_models = {c['model'] for c in expected_calls if c.get('role') == 'author'}
+    if len(author_models) != 1 or not author_models.issubset({
+            'local/deepseek-v4.1-flash', 'local/w680-sabi-noema'}):
+        raise ValueError('single local author model required per unit')
+    author_family = LOCAL[next(iter(author_models))][1]
     seen = []
     for path in dirs:
         receipt = json.loads(path.read_bytes())
@@ -49,26 +58,30 @@ def verify_local_context(root, unit_id, expected_calls):
         prompt = (path.parent/'prompt.txt').read_text()
         response = (path.parent/'response.json').read_bytes()
         role = receipt['role']
-        if role not in LOCAL:
-            raise ValueError('unexpected local role')
-        model, route, family, endpoint = LOCAL[role]
-        if (receipt['model'] != model or receipt['route'] != route or
-                receipt['family'] != family or receipt['author_family'] != 'deepseek' or
+        model = receipt['model']
+        if model not in LOCAL or role not in ('author','critic'):
+            raise ValueError('unknown local call model or role')
+        route, family, endpoint, wire_model, ceilings = LOCAL[model]
+        if (role == 'author' and model not in author_models or
+                role == 'critic' and model != 'local/glm-5.3-flash' or
+                receipt['route'] != route or receipt['family'] != family or
+                receipt['author_family'] != author_family or
                 receipt['critic_family'] != 'cross-family' or
                 receipt['endpoint'] != endpoint):
-            raise ValueError('unbound local model identity')
+            raise ValueError('unbound local model/family/endpoint identity')
         if any(intent.get(k) != receipt[k] for k in
                ('model', 'route', 'family', 'author_family', 'critic_family',
                 'role', 'prompt_sha256', 'output_schema_sha256')):
             raise ValueError('local call intent differs from receipt')
-        wire_model = 'deepseek' if role == 'author' else 'glm-5.3-flash'
+        allowed_hashes = [request_sha(wire_model,prompt,ceiling) for ceiling in ceilings]
+        observed_hashes = receipt.get('request_sha256s') or [receipt['request_sha256']]
         if (sha(prompt.encode()) != receipt['prompt_sha256'] or
                 sha((path.parent/'output-schema.json').read_bytes()) != receipt['output_schema_sha256'] or
                 sha(response) != receipt['response_sha256'] or
-                receipt['request_sha256'] not in {
-                    request_sha(wire_model, prompt, 4096),
-                    request_sha(wire_model, prompt, None)}):
-            raise ValueError('local prompt, response, schema or request hash mismatch')
+                not observed_hashes or observed_hashes[0] != allowed_hashes[0] or
+                observed_hashes != allowed_hashes[:len(observed_hashes)] or
+                receipt['request_sha256'] != observed_hashes[-1]):
+            raise ValueError('local prompt, response, schema or bounded request hash mismatch')
         iso = receipt['isolation']
         if not (iso['fresh_context'] and iso['web_search_disabled'] and
                 iso['dynamic_tools_disabled'] and iso['provider_builtins_disabled'] and
@@ -91,14 +104,27 @@ def compile_mixed(plan_path, run_root):
     if sha(base.TOKENIZER.read_bytes()) != base.TOKENIZER_SHA:
         raise ValueError('native tokenizer hash mismatch')
     transition_path = run_root/'route-transition.json'
-    if transition_path.is_file():
-        transition = json.loads(transition_path.read_bytes())
+    sabi_path = run_root/'route-transition-sabi.json'
+    permitted_authors = set()
+    for path,expected_author in ((transition_path,'local/deepseek-v4.1-flash'),
+                                 (sabi_path,'local/w680-sabi-noema')):
+        if not path.is_file():
+            continue
+        transition = json.loads(path.read_bytes())
+        expected_route, expected_family, _, _, _ = LOCAL[expected_author]
         if (transition['schema'] != 't64-route-transition-v1' or
                 transition['plan_sha256'] != sha(plan_data) or
                 transition['from'] != plan['route_binding'] or
-                transition['to']['author']['model'] != LOCAL['author'][0] or
-                transition['to']['critic']['model'] != LOCAL['critic'][0]):
-            raise ValueError('local route transition mismatch')
+                transition['to']['author']['model'] != expected_author or
+                transition['to']['author']['route'] != expected_route or
+                transition['to']['author']['family'] != expected_family or
+                transition['to']['critic'] != {
+                    'model':'local/glm-5.3-flash','route':'local/glm','family':'glm'}):
+            raise ValueError('local route transition mismatch: ' + path.name)
+        permitted_authors.add(expected_author)
+    if not permitted_authors and plan['route_binding']['author']['model'] in (
+            'local/deepseek-v4.1-flash','local/w680-sabi-noema'):
+        permitted_authors.add(plan['route_binding']['author']['model'])
     units = {u['unit_id']:u for u in plan['units']}
     completed = [r for r in report['unit_results'] if r['outcome']=='critic_accepted_unclean']
     if completed:
@@ -108,7 +134,10 @@ def compile_mixed(plan_path, run_root):
     for result in completed:
         unit_id = result['unit_id']
         review_class = result['critic_family']
-        if review_class=='cross-family' and transition_path.is_file():
+        if review_class=='cross-family' and permitted_authors:
+            authors = {c['model'] for c in result['call_receipts'] if c['role']=='author'}
+            if not authors or not authors.issubset(permitted_authors):
+                raise ValueError('reviewed author does not match recorded route transition')
             context = verify_local_context(run_root, unit_id, result['call_receipts'])
             capture = 'local-one-user-no-tools; request-and-receipt-sha256'
         elif review_class=='same-family':

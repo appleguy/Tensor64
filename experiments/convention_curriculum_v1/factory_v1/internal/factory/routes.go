@@ -29,6 +29,8 @@ func knownModel(model string) (ModelBinding, error) {
 		return ModelBinding{model, "local/deepseek", "deepseek"}, nil
 	case "local/glm-5.3-flash":
 		return ModelBinding{model, "local/glm", "glm"}, nil
+	case "local/w680-sabi-noema":
+		return ModelBinding{model, "local/w680-sabi", "qwen"}, nil
 	default:
 		return ModelBinding{}, fmt.Errorf("unknown or policy-closed model %q", model)
 	}
@@ -60,9 +62,11 @@ func (r RouteBinding) Validate() error {
 	if a.Family == c.Family && !(a.Model == "codex/gpt-6-luna" && c.Model == "codex/gpt-6.1-terra") {
 		return errors.New("same-family review prohibited except labelled Luna/Terra fallback")
 	}
-	if (a.Route == "local/deepseek" || c.Route == "local/glm") &&
-		!(a.Model == "local/deepseek-v4.1-flash" && c.Model == "local/glm-5.3-flash") {
-		return errors.New("local models require the exact DeepSeek author / GLM critic pairing")
+	if a.Route == "local/deepseek" || a.Route == "local/w680-sabi" || c.Route == "local/glm" {
+		if !((a.Model == "local/deepseek-v4.1-flash" || a.Model == "local/w680-sabi-noema") &&
+			c.Model == "local/glm-5.3-flash") {
+			return errors.New("local models require a DeepSeek or Sabi author and GLM critic")
+		}
 	}
 	return nil
 }
@@ -72,6 +76,9 @@ func (r RouteBinding) ID() string {
 	}
 	if r.Author.Model == "local/deepseek-v4.1-flash" && r.Critic.Model == "local/glm-5.3-flash" {
 		return "local-deepseek-author/glm-critic"
+	}
+	if r.Author.Model == "local/w680-sabi-noema" && r.Critic.Model == "local/glm-5.3-flash" {
+		return "local-sabi-author/glm-critic"
 	}
 	return r.Author.Family + "-" + r.Critic.Family
 }

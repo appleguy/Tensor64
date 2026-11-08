@@ -23,6 +23,9 @@ const (
 	DefaultLocalPool    = "/Volumes/NVM/Tensor64-Private/working/qa-pilot/local-slots"
 	defaultDeepSeek     = "http://127.0.0.1:19359/v1"
 	defaultGLM          = "http://127.0.0.1:18086/v1"
+	defaultSabi         = "http://10.0.0.101:19129/v1"
+	sabiFirstMaxTokens  = 12288
+	sabiRetryMaxTokens  = 16384
 	localRequestTimeout = 10 * time.Minute
 	localAttempts       = 4 // initial request plus up to three safe retries
 )
@@ -32,6 +35,7 @@ const (
 type LocalChatInvoker struct {
 	PoolDir    string
 	AuthorBase string
+	SabiBase   string
 	CriticBase string
 	Client     *http.Client
 	RetryDelay time.Duration
@@ -56,6 +60,12 @@ func (l LocalChatInvoker) endpoint(r ModelRequest) (string, string, int, error) 
 			base = defaultDeepSeek
 		}
 		return strings.TrimRight(base, "/") + "/chat/completions", "author", 2, nil
+	case r.Model == "local/w680-sabi-noema" && r.Role == "author":
+		base := l.SabiBase
+		if base == "" {
+			base = defaultSabi
+		}
+		return strings.TrimRight(base, "/") + "/chat/completions", "author-sabi", 2, nil
 	case r.Model == "local/glm-5.3-flash" && r.Role == "critic":
 		base := l.CriticBase
 		if base == "" {
@@ -67,6 +77,25 @@ func (l LocalChatInvoker) endpoint(r ModelRequest) (string, string, int, error) 
 	}
 }
 
+// The struct field order is the exact, SHA-bound OpenAI chat-completions wire shape.
+func localChatBody(model, prompt string, maxTokens int) ([]byte, error) {
+	return json.Marshal(struct {
+		Model    string `json:"model"`
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+		MaxTokens int `json:"max_tokens"`
+	}{
+		Model: model,
+		Messages: []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}{{"user", prompt}},
+		MaxTokens: maxTokens,
+	})
+}
+
 func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResult, error) {
 	if err := ValidateModelRequest(r); err != nil {
 		return ModelResult{}, err
@@ -76,24 +105,15 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		return ModelResult{}, err
 	}
 	wireModel := "deepseek"
+	maxTokens := 4096
 	if role == "critic" {
 		wireModel = "glm-5.3-flash"
 	}
-	requestBody, err := json.Marshal(struct {
-		Model    string `json:"model"`
-		Messages []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
-		MaxTokens int `json:"max_tokens"`
-	}{
-		Model: wireModel,
-		Messages: []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		}{{"user", r.Prompt}},
-		MaxTokens: 4096,
-	})
+	if role == "author-sabi" {
+		wireModel = "w680/sabi-noema-native"
+		maxTokens = sabiFirstMaxTokens
+	}
+	requestBody, err := localChatBody(wireModel, r.Prompt, maxTokens)
 	if err != nil {
 		return ModelResult{}, err
 	}
@@ -112,11 +132,18 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		delay = 15 * time.Second
 	}
 	start := time.Now()
-	for attempt := 1; attempt <= localAttempts; attempt++ {
+	var queueNanos, serveNanos int64
+	httpRetries := 0
+	lengthRetried := false
+	requestHashes := []string{requestSHA}
+	for {
+		queueStart := time.Now()
 		release, err := acquireLocalSlot(ctx, pool, role, slots)
+		queueNanos += time.Since(queueStart).Nanoseconds()
 		if err != nil {
 			return ModelResult{}, err
 		}
+		serveStart := time.Now()
 		reqCtx, cancel := context.WithTimeout(ctx, localRequestTimeout)
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(requestBody))
 		if err != nil {
@@ -137,6 +164,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 			}
 		}
 		cancel()
+		serveNanos += time.Since(serveStart).Nanoseconds()
 		release()
 		retryable := status >= 500 && status <= 599 || errors.Is(callErr, syscall.ECONNREFUSED)
 		if callErr == nil && status >= 200 && status < 300 {
@@ -145,6 +173,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 					Message struct {
 						Content json.RawMessage `json:"content"`
 					} `json:"message"`
+					FinishReason string `json:"finish_reason"`
 				} `json:"choices"`
 				Usage struct {
 					Prompt     int64 `json:"prompt_tokens"`
@@ -163,11 +192,30 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 				return ModelResult{}, fmt.Errorf("local chat content is not text: %w", err)
 			}
 			if strings.TrimSpace(content) == "" {
-				return ModelResult{}, errors.New("local chat returned empty content (reasoning is not an answer)")
+				if role == "author-sabi" && response.Choices[0].FinishReason == "length" && !lengthRetried {
+					// Completed, known-effect response with only reasoning. A fresh
+					// request with a larger token ceiling is safe; never expose
+					// reasoning_content as the assistant answer.
+					lengthRetried = true
+					maxTokens = sabiRetryMaxTokens
+					requestBody, err = localChatBody(wireModel, r.Prompt, maxTokens)
+					if err != nil {
+						return ModelResult{}, err
+					}
+					hash := sha256.Sum256(requestBody)
+					requestSHA = hex.EncodeToString(hash[:])
+					requestHashes = append(requestHashes, requestSHA)
+					continue
+				}
+				return ModelResult{}, &LocalRetryExhausted{
+					Cause:    fmt.Errorf("completed local chat returned empty message.content (finish_reason=%q); reasoning ignored", response.Choices[0].FinishReason),
+					Endpoint: endpoint, RequestSHA256: requestSHA,
+				}
 			}
 			return ModelResult{
 				Model: r.Model, Family: r.Family, Role: r.Role, Response: content, WallNanos: time.Since(start).Nanoseconds(),
-				Endpoint: endpoint, RequestSHA256: requestSHA,
+				Endpoint: endpoint, RequestSHA256: requestSHA, RequestSHA256s: requestHashes,
+				QueueNanos: queueNanos, ServeNanos: serveNanos,
 				Usage:     Usage{InputTokens: response.Usage.Prompt, OutputTokens: response.Usage.Completion, TotalTokens: response.Usage.Total, Known: true},
 				Isolation: Isolation{FreshContext: true, WebSearchDisabled: true, DynamicToolsDisabled: true, ProviderBuiltinsDisabled: true, Sandbox: "read-only", WorkingDirectory: r.WorkingDirectory, Endpoint: endpoint, RequestSHA256: requestSHA},
 			}, nil
@@ -178,16 +226,16 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		if !retryable {
 			return ModelResult{}, fmt.Errorf("local HTTP non-retryable: %w", callErr)
 		}
-		if attempt == localAttempts {
-			return ModelResult{}, &LocalRetryExhausted{Cause: fmt.Errorf("%s attempt %d: %w", endpoint, attempt, callErr), Endpoint: endpoint, RequestSHA256: requestSHA}
+		if httpRetries >= localAttempts-1 {
+			return ModelResult{}, &LocalRetryExhausted{Cause: fmt.Errorf("%s after %d transport retries: %w", endpoint, httpRetries, callErr), Endpoint: endpoint, RequestSHA256: requestSHA}
 		}
+		httpRetries++
 		select {
 		case <-ctx.Done():
 			return ModelResult{}, ctx.Err()
 		case <-time.After(delay):
 		}
 	}
-	return ModelResult{}, errors.New("unreachable local retry state")
 }
 
 func flockContext(ctx context.Context, f *os.File) error {

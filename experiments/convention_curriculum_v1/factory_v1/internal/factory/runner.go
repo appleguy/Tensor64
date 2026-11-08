@@ -46,15 +46,18 @@ type Isolation struct {
 }
 
 type ModelResult struct {
-	Isolation     Isolation `json:"isolation"`
-	Model         string    `json:"model"`
-	Family        string    `json:"family"`
-	Role          string    `json:"role"`
-	Response      string    `json:"response"`
-	Usage         Usage     `json:"usage"`
-	WallNanos     int64     `json:"wall_nanos"`
-	Endpoint      string    `json:"endpoint,omitempty"`
-	RequestSHA256 string    `json:"request_sha256,omitempty"`
+	Isolation      Isolation `json:"isolation"`
+	Model          string    `json:"model"`
+	Family         string    `json:"family"`
+	Role           string    `json:"role"`
+	Response       string    `json:"response"`
+	Usage          Usage     `json:"usage"`
+	WallNanos      int64     `json:"wall_nanos"`
+	Endpoint       string    `json:"endpoint,omitempty"`
+	RequestSHA256  string    `json:"request_sha256,omitempty"`
+	RequestSHA256s []string  `json:"request_sha256s,omitempty"`
+	QueueNanos     int64     `json:"queue_nanos,omitempty"`
+	ServeNanos     int64     `json:"serve_nanos,omitempty"`
 }
 
 // ModelInvoker is supplied by the authorized Paperclip NAR host runtime. It

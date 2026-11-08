@@ -119,18 +119,28 @@ func run(args []string) error {
 		}
 		var override *factory.RouteBinding
 		if *routePlan != "" {
-			if *routePlan != "local-deepseek-author/glm-critic" {
+			author := ""
+			switch *routePlan {
+			case "local-deepseek-author/glm-critic":
+				author = "local/deepseek-v4.1-flash"
+			case "local-sabi-author/glm-critic":
+				author = "local/w680-sabi-noema"
+			default:
 				return errors.New("unknown route plan")
 			}
-			binding, err := factory.NewRouteBinding("local/deepseek-v4.1-flash", "local/glm-5.3-flash")
+			binding, err := factory.NewRouteBinding(author, "local/glm-5.3-flash")
 			if err != nil {
 				return err
 			}
 			override = &binding
 		}
+		callTimeout := 32 * time.Minute
+		if *invoker == "local" {
+			callTimeout = 0
+		} // queue wait is unbounded; each active HTTP request has its own 10-minute limit
 		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, RouteOverride: override, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
-			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, HoldOnly: *holdOnly, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 32 * time.Minute, Invoker: modelInvoker}
+			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, HoldOnly: *holdOnly, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: callTimeout, Invoker: modelInvoker}
 		if *holdOnly {
 			report, err := factory.RunPlan(ctx, pipeline, *planPath, *allowPartial)
 			data, marshalErr := json.MarshalIndent(report, "", "  ")

@@ -9,7 +9,12 @@ PLAN="$Q/shard1-partitions-v1/plan-w$N.json"; ROOT="$Q/shard1-w$N"; STOP="$Q/sha
 PY="$Q/receipt-venv-313/bin/python"; TOKEN="$REPO/experiments/g2b_tokenizer/p1_v1/tokenizer.json"
 INVOKER="${T64_QA_INVOKER:-nar}"
 if [ "$INVOKER" = local ]; then
-  INV_ARGS=(--invoker local --route-plan local-deepseek-author/glm-critic --local-pool "$Q/local-slots")
+  ROUTE_PLAN=$(cat "$Q/shard1-local-route") || exit 1
+  case "$ROUTE_PLAN" in
+    local-deepseek-author/glm-critic|local-sabi-author/glm-critic) ;;
+    *) echo "unsupported local route marker: $ROUTE_PLAN" >&2; exit 1 ;;
+  esac
+  INV_ARGS=(--invoker local --route-plan "$ROUTE_PLAN" --local-pool "$Q/local-slots")
 elif [ "$INVOKER" = nar ]; then
   INV_ARGS=(--invoker nar)
 else
