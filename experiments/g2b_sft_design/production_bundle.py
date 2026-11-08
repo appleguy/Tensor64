@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from experiments.g2b_sft_design.chat_rights_receipt import sha
 from experiments.g2b_sft_design.production_p2_binding import TOKENIZER, open_production_p2
 from experiments.g2b_sft_design.production_replay import load_bundle, receipt_dev_sha
-from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario, conservative_plan
+from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario, conservative_plan, bind_stable_record_bounds
 
 SCHEDULE = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
     'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
@@ -84,6 +84,7 @@ def prepare(root, store, store_sha, audit, tokenizer, arch, out, seeds=None):
 def freeze_capacity(bundle, bound, future_chat_unique_labels=None):
     windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
     plan = conservative_plan(windows, labels, future_chat_unique_labels, stable_general_only=bundle['stable_chat'] == 'none')
+    bind_stable_record_bounds(plan, bound.get('manifest', {'records': []}), bound.get('chat_store'))
     bundle['schedule'] = dict(bundle['schedule'], updates=plan['main_updates'], branch_step=plan['branch_step'])
     bundle['reduced_data_exposure'] = plan['reduced_data_exposure']
     bundle['sft_policy'] = 'fixed-1280'

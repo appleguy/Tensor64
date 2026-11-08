@@ -36,7 +36,7 @@ from experiments.g2b_sft_design.verified_replay import VerifiedReplay
 from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
 from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.templates import PAD, chat
-from experiments.g2b_sft_design.capacity_projection import general_capacity, conservative_plan
+from experiments.g2b_sft_design.capacity_projection import general_capacity, conservative_plan, bind_stable_record_bounds
 
 
 def receipt_dev_sha(root):
@@ -134,14 +134,6 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
                                audit=audit_path, audit_sha256=audit_sha)
     if bundle.get("sft_policy", "fixed-1280") != "fixed-1280":
         raise ValueError("unapproved or unsupported G2-B SFT policy")
-    report = bundle.get("capacity_preflight")
-    if isinstance(report, dict) and report.get("schema") == "t64-g2b-conservative-capacity-v1":
-        windows, labels = general_capacity(store.lengths(), schedule["seq_len"])
-        expected = conservative_plan(windows, labels, report.get("future_chat_unique_labels"), stable_general_only=fallback)
-        if report != expected or schedule["updates"] != expected["main_updates"] or reduced != expected["reduced_data_exposure"]:
-            raise ValueError("G2-B conservative capacity binding mismatch")
-    elif reduced:
-        raise ValueError("reduced-data schedule requires conservative capacity binding")
     chat_store = None
     if not fallback:
         families = {row["source_family"] for row in manifest["records"]}
@@ -154,6 +146,15 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
         if (chat_store.seq_len != schedule["seq_len"] or chat_store.tokenizer_sha != TOKENIZER
                 or chat_store.dev_sha != receipt_dev_sha(path.parent / root)):
             raise ValueError("G2-B stable chat store configuration mismatch")
+    report = bundle.get("capacity_preflight")
+    if isinstance(report, dict) and report.get("schema") == "t64-g2b-conservative-capacity-v1":
+        windows, labels = general_capacity(store.lengths(), schedule["seq_len"])
+        expected = conservative_plan(windows, labels, report.get("future_chat_unique_labels"), stable_general_only=fallback)
+        bind_stable_record_bounds(expected, manifest, chat_store)
+        if report != expected or schedule["updates"] != expected["main_updates"] or reduced != expected["reduced_data_exposure"]:
+            raise ValueError("G2-B conservative capacity binding mismatch")
+    elif reduced:
+        raise ValueError("reduced-data schedule requires conservative capacity binding")
     return {"sha256": digest, "manifest": manifest, "store": store, "chat_store": chat_store,
             "root": (path.parent / root).resolve(strict=True), "schedule": schedule,
             "architecture_sha256": arch_sha, "stable_general_only": fallback}

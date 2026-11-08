@@ -95,3 +95,32 @@ def chat_scaled_candidate(unique_labels, valid_targets_per_update):
     return {'sft_policy': 'chat-scaled', 'sft_target_labels': targets, 'sft_updates': updates,
             'sft_warmup': min(128, updates // 10), 'decay_chat_targets': 0,
             'status': 'arithmetic-only-not-launchable'}
+
+
+def bind_stable_record_bounds(plan, manifest, chat_store):
+    """Add per-record safe bounds from the actual immutable stable chat store."""
+    from experiments.g2b_sft_design.templates import EOS, IGNORE
+    records = manifest.get('records', [])
+    if records and chat_store is None:
+        raise ValueError('stable manifest lacks chat token store')
+    bounds, seen, total = [], set(), 0
+    for record in records:
+        rid = record['record_id']
+        if rid in seen:
+            raise ValueError('duplicate stable chat record')
+        seen.add(rid)
+        try:
+            token_row = chat_store.get(rid)
+        except KeyError as exc:
+            raise ValueError('stable chat record missing from store') from exc
+        labels = [v for v in token_row['labels'] if v != IGNORE]
+        if (token_row['source_id'] != record['source_id'] or len(labels) != token_row['n_labels']
+                or labels.count(EOS) != 1):
+            raise ValueError('stable chat record label metadata mismatch')
+        total += len(labels)
+        bounds.append({'record_id': rid, 'unique_valid_targets': len(labels),
+                       'exposures': [0, 4], 'valid_target_uses': [0, 4 * len(labels)]})
+    plan['stable_records'] = sorted(bounds, key=lambda row: row['record_id'])
+    plan['phases']['stable']['valid_chat_targets'][1] = min(
+        plan['phases']['stable']['valid_chat_targets'][1], 4 * total)
+    return plan

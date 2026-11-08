@@ -271,6 +271,8 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         dev_sha = 'd' * 64
         def extends(self, previous):
             return True
+        def get(self, record_id):
+            return {'source_id': 'source', 'labels': [1], 'n_labels': 1}
     monkeypatch.setattr(production, 'ChatTokenStore', lambda *args: Chat())
     monkeypatch.setattr(production, 'receipt_dev_sha', lambda *args: 'd' * 64)
     schedule = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
@@ -280,8 +282,9 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     bundle = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'schedule': schedule,
               'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage, 'chat_store': dummy},
               'branch_rules': rule, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
-    from experiments.g2b_sft_design.capacity_projection import conservative_plan
-    bundle['capacity_preflight'] = conservative_plan(4000000, 1024000000)
+    from experiments.g2b_sft_design.capacity_projection import conservative_plan, bind_stable_record_bounds
+    bundle['capacity_preflight'] = bind_stable_record_bounds(conservative_plan(4000000, 1024000000),
+        {'records': [{'record_id': 'one', 'source_id': 'source'}]}, Chat())
     bundle['reduced_data_exposure'] = False
     unplanned = dict(bundle); unplanned.pop('capacity_preflight')
     u = write('unplanned.json', unplanned)
@@ -299,7 +302,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         production.load_bundle(tmp_path / invalid['path'], invalid['sha256'], tok)
     schedule['seeds'] = [1996, 1997]
     fallback_bundle = dict(bundle, stable_chat='none', fallback_decay_chat_ratio=[61, 120],
-                           capacity_preflight=conservative_plan(4000000, 1024000000, stable_general_only=True))
+                           capacity_preflight=bind_stable_record_bounds(conservative_plan(4000000, 1024000000, stable_general_only=True), {'records': []}, None))
     f = write('fallback.json', fallback_bundle)
     fallback = production.load_bundle(tmp_path / f['path'], f['sha256'], tok)
     assert fallback['stable_general_only'] and fallback['chat_store'] is None
@@ -309,7 +312,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         def lengths(self):
             return [256 * 2500000 + 1]
     monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: ReducedStore())
-    plan = conservative_plan(2500000, 640000000, stable_general_only=True)
+    plan = bind_stable_record_bounds(conservative_plan(2500000, 640000000, stable_general_only=True), {'records': []}, None)
     reduced_bundle = dict(fallback_bundle, capacity_preflight=plan,
                           reduced_data_exposure=plan['reduced_data_exposure'], sft_policy='fixed-1280',
                           schedule=dict(schedule, updates=plan['main_updates'], branch_step=plan['branch_step']))

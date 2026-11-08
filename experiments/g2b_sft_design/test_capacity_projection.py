@@ -37,3 +37,18 @@ def test_chat_scaled_candidate_is_not_a_launch_contract():
     assert chat_scaled_candidate(5000000, 131072)['sft_updates'] == 153
     with pytest.raises(ValueError):
         chat_scaled_candidate(10, 0)
+
+
+def test_stable_record_bounds_use_actual_store_and_detect_metadata_errors():
+    from experiments.g2b_sft_design.capacity_projection import bind_stable_record_bounds
+    class Store:
+        def get(self, rid):
+            return {'source_id': 'source', 'labels': [22, 1, -100], 'n_labels': 2}
+    manifest = {'records': [{'record_id': 'a', 'source_id': 'source'}]}
+    bound = bind_stable_record_bounds(conservative_plan(4000000, 1024000000), manifest, Store())
+    assert bound['stable_records'] == [{'record_id': 'a', 'unique_valid_targets': 2,
+                                        'exposures': [0, 4], 'valid_target_uses': [0, 8]}]
+    assert bound['phases']['stable']['valid_chat_targets'][1] == 8
+    with pytest.raises(ValueError, match='label metadata mismatch'):
+        bind_stable_record_bounds(conservative_plan(4000000, 1024000000),
+                                  {'records': [{'record_id': 'a', 'source_id': 'wrong'}]}, Store())
