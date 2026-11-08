@@ -316,7 +316,7 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 			reviewer := opts.RouteBinding.Critic.Model
 			if _, err := RunForge(ctx, opts.RepoRoot, "bind-review", "--drafts", currentDrafts, "--reviews", reviewPath,
 				"--reviewer", reviewer, "--out", reviewedPath); err != nil {
-				return bundleRun{}, err
+				return bundleRun{}, wrapForgeModelRejection(err)
 			}
 		} else if err != nil {
 			return bundleRun{}, err
@@ -434,7 +434,12 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 // runForgeFile makes Forge's write-once file commands restartable. If an output
 // already exists, regenerate into a private sibling directory and require an
 // exact deterministic match instead of overwriting the saved artifact.
-func runForgeFile(ctx context.Context, repoRoot, outputPath string, args ...string) ([]byte, error) {
+func runForgeFile(ctx context.Context, repoRoot, outputPath string, args ...string) (stdout []byte, retErr error) {
+	defer func() {
+		if len(args) > 0 && args[0] == "normalize" {
+			retErr = wrapForgeModelRejection(retErr)
+		}
+	}()
 	if err := RequirePrivateOutput(outputPath); err != nil {
 		return nil, err
 	}
@@ -581,16 +586,21 @@ func reviewDisposition(bundle reviewBundle) (accepted int, repairable bool, disa
 	return accepted, repairable, disagreements
 }
 
+// Only Forge's explicit validation error during a model-output consuming
+// operation is a quality rejection; infrastructure and packet operations fail.
+type forgeModelRejection struct{ cause error }
+
+func (e *forgeModelRejection) Error() string { return e.cause.Error() }
+func (e *forgeModelRejection) Unwrap() error { return e.cause }
+func wrapForgeModelRejection(err error) error {
+	if err != nil && strings.Contains(err.Error(), `existing forge.py command failed: exit status 2; stderr="ERROR: `) {
+		return &forgeModelRejection{cause: err}
+	}
+	return err
+}
 func modelOutputRejection(err error) bool {
-	if err == nil || !strings.Contains(err.Error(), "existing forge.py command failed") {
-		return false
-	}
-	for _, problem := range []string{"invalid roles/order; no model-supplied system or tool messages", "evidence target span not in answer", "fabricated evidence quote", "unknown evidence source", "nonfiction output needs source evidence", "invalid JSON at line", "record schema mismatch or untrusted metadata injection"} {
-		if strings.Contains(err.Error(), problem) {
-			return true
-		}
-	}
-	return false
+	var rejected *forgeModelRejection
+	return errors.As(err, &rejected)
 }
 
 func quotaError(err error) bool {

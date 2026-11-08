@@ -288,10 +288,16 @@ func TestQuotaErrorClassification(t *testing.T) {
 }
 
 func TestModelOutputRejectionIsNarrow(t *testing.T) {
-	if !modelOutputRejection(errors.New("existing forge.py command failed: ERROR: evidence target span not in answer")) {
-		t.Fatal("model evidence failure not classified")
+	for _, reason := range []string{"evidence target span not in answer", "review hash stale after repair or wrong content", "an arbitrary future validation rejection"} {
+		err := errors.New(`existing forge.py command failed: exit status 2; stderr="ERROR: ` + reason + `\n"`)
+		if !modelOutputRejection(wrapForgeModelRejection(err)) {
+			t.Fatalf("model rejection not classified: %s", reason)
+		}
+		if modelOutputRejection(err) {
+			t.Fatal("untagged infrastructure/other Forge phase classified")
+		}
 	}
-	if modelOutputRejection(errors.New("existing forge.py command failed: missing packet")) || modelOutputRejection(errors.New("socket disconnected")) {
-		t.Fatal("non-output failure classified as model rejection")
+	if modelOutputRejection(wrapForgeModelRejection(errors.New("existing forge.py command failed: exit status 1; stderr=traceback"))) || modelOutputRejection(wrapForgeModelRejection(errors.New("socket disconnected"))) {
+		t.Fatal("operational failure classified as model rejection")
 	}
 }
