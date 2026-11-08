@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from benchmarks.n64.generate_tokenizer_asset import bytelevel_decoder
 
 
-def stage(path, expected, out):
+def stage(path, expected, out, id_map=None, id_map_expected=None):
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError('tokenizer SHA-256 mismatch')
@@ -25,6 +25,29 @@ def stage(path, expected, out):
         model.get('dropout') is not None or model.get('continuing_subword_prefix') is not None or
         model.get('end_of_word_suffix') is not None or model.get('ignore_merges') is not False):
         raise ValueError('unsupported tokenizer configuration')
+    control_header = None
+    if (id_map is None) != (id_map_expected is None):
+        raise ValueError('id map and its SHA-256 must be supplied together')
+    if id_map is not None:
+        raw = id_map.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != id_map_expected:
+            raise ValueError('id map SHA-256 mismatch')
+        controls = json.loads(raw)['controls']
+        names = ('bos','eos','eot','pad','system','user','assistant','think_start','think_end')
+        added = {v['content']: v['id'] for v in doc['added_tokens'] if v['special']}
+        ids = []
+        for name in names:
+            control = controls[name]
+            if (added.get(control['text']) != control['id'] or
+                model['vocab'].get(control['text']) != control['id']):
+                raise ValueError('control disagrees with bound tokenizer: ' + name)
+            ids.append(control['id'])
+        if len(set(ids)) != len(names) or any(not isinstance(i,int) or i<0 or i>=16384 for i in ids):
+            raise ValueError('invalid control IDs')
+        control_header = ('/* id_map SHA-256 ' + id_map_expected + '; tokenizer ' + expected + '. */\n'
+                          '#include "visitor_template.h"\n'
+                          'static const visitor_controls visitor_bound_controls={' +
+                          ','.join(map(str,ids)) + '};\n')
     vocab = model['vocab']
     if set(vocab.values()) != set(range(16384)):
         raise ValueError('non-contiguous vocabulary')
@@ -51,6 +74,10 @@ def stage(path, expected, out):
               ','.join('{%d,%d,%d,%d}' % x for x in merges), '};']
     out.mkdir(parents=True,exist_ok=True)
     (out/'tokenizer_data.h').write_text('\n'.join(header)+'\n')
+    if control_header is not None:
+        (out/'visitor_controls.h').write_text(control_header)
+    else:
+        (out/'visitor_controls.h').unlink(missing_ok=True)
     source=(ROOT/'benchmarks/n64/convention_demo_v1/tokenizer.c').read_text()
     if source.count('if(id>=8192) return 0;') != 1:
         raise ValueError('historical tokenizer source drift')
@@ -66,5 +93,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('tokenizer',type=Path); p.add_argument('output',type=Path)
     p.add_argument('--sha256',required=True)
-    a=p.parse_args(); stage(a.tokenizer,a.sha256,a.output)
+    p.add_argument('--id-map',type=Path)
+    p.add_argument('--id-map-sha256')
+    a=p.parse_args(); stage(a.tokenizer,a.sha256,a.output,a.id_map,a.id_map_sha256)
 if __name__=='__main__': main()
