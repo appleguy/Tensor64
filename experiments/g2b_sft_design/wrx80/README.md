@@ -4,12 +4,12 @@ These scripts do not confer admission, lease, trajectory-gate, seed or spending 
 
 `main.ps1` calls `stage_wrx80`, pins the staged bundle and source SHA, checks the specified physical GPU's **memory.used** (default ≤32 MiB, including WSL allocations invisible in Windows process lists), sets CUDA visibility, and starts one seed from the bundle seed list. It serializes its scripts via a per-GPU lock in the chosen run root. The trainer writes latest and previous generations every 500 steps or 20 minutes; on a native crash it retries at most three times from a checkpoint, never from step zero. A Python error/finite error, explicit pause (`REQUEST_PAUSE`), missing checkpoint, or unknown/changed binding stops for investigation. A crash before the first checkpoint requires human intervention, not a silent restart. A normal stable hold produces `seed-<seed>-main\HOLD.json` referencing the verified latest hold; actual hold comes from the staged bundle, not a hardcoded 19,465 (the conservative fallback holds at **18,615**). `branch.ps1` finalizes the supplied independently admitted Windows-local branch draft against that exact hold, resumes decay, and starts fresh-optimizer SFT or records the bound skip. Different seeds have independent directories and branch plans. Do not run competing software or use a different run root on the same leased GPU; the lock only coordinates scripts sharing a run root.
 
-Example, fill `SOURCE_SHA` and an **owner-selected seed present in the chosen bundle**, and use the real source map(s); do not substitute the illustrative values for authorization:
+Example, the SHA below is for the conditional chat-scaled v5 candidate; choose an **owner-selected seed present in the chosen bundle**, and use the real source map(s). This example is not authorization:
 
 ```powershell
 Set-Location R:\Tensor64
 $source = 'P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v5\bundle.json'
-$sha = '<SOURCE_SHA>'
+$sha = '825e51e3a4c47767288715a88b6067cd5433f58cb96d50b2daf4466f2e91780a'
 $stage = 'E:\Tensor64\g2b-prod-v5'
 $runs = 'E:\Tensor64\g2b-runs-v5'
 $seed = 1996  # example only; must be in owner-frozen list
@@ -29,7 +29,7 @@ For automatic restart **after reboot**, register the appropriate script as a Win
 
 ```powershell
 $cred = Get-Credential  # approved task account; do not put the password in a script
-$arg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\main.ps1" -SourceBundle "P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v5\bundle.json" -SourceSha <SOURCE_SHA> -StageDir "E:\Tensor64\g2b-prod-v5" -RunRoot "E:\Tensor64\g2b-runs-v5" -Seed <OWNER_SEED> -Gpu 1 -SourceMap "/Volumes/Vault/Agentic/Tensor64=P:\" -Authorized'
+$arg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\main.ps1" -SourceBundle "P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v5\bundle.json" -SourceSha 825e51e3a4c47767288715a88b6067cd5433f58cb96d50b2daf4466f2e91780a -StageDir "E:\Tensor64\g2b-prod-v5" -RunRoot "E:\Tensor64\g2b-runs-v5" -Seed <OWNER_SEED> -Gpu 1 -Authorized'
 $act = New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument $arg
 $trigger = New-ScheduledTaskTrigger -AtStartup
 Register-ScheduledTask -TaskName 'T64-G2B-main-seed' -Action $act -Trigger $trigger -User $cred.UserName -Password $cred.GetNetworkCredential().Password
