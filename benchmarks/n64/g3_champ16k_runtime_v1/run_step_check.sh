@@ -21,3 +21,6 @@ fi
 echo 'source drift/re-staging rejection: PASS'
 cc -O2 -mcpu=native -std=c11 -I "$here" "$here/test_row_chunks.c" -o "$work/test_row_chunks"
 "$work/test_row_chunks"
+cp "$here/input_row.h" "$work/g3_input_row.h"
+cc -O2 -mcpu=native -std=c11 -I "$work" -I "$here" "$here/test_guest_reader.c" -o "$work/test_guest_reader"
+"$work/test_guest_reader"
