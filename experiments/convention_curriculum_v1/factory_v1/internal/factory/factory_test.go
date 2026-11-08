@@ -263,3 +263,14 @@ func TestUnsuitableSourceScreen(t *testing.T) {
 		t.Fatal("ordinary source flagged")
 	}
 }
+
+func TestSafetyAuthorResponse(t *testing.T) {
+	for _, response := range []string{`SKIP`, `{"records":[]}`, `{broken`} {
+		if safetyAuthorResponse(response) == nil {
+			t.Fatalf("unsafe response accepted: %s", response)
+		}
+	}
+	if err := safetyAuthorResponse(`{"records":[{"candidate_id":"x"}]}`); err != nil {
+		t.Fatal(err)
+	}
+}

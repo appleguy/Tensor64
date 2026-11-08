@@ -65,6 +65,7 @@ type UnitResult struct {
 }
 
 type PipelineOptions struct {
+	SafetyPolicy      string
 	RepoRoot          string
 	OutputRoot        string
 	CursorPath        string
@@ -579,7 +580,25 @@ func reviewDisposition(bundle reviewBundle) (accepted int, repairable bool, disa
 	return accepted, repairable, disagreements
 }
 
+var errSafetySkip = errors.New("author skipped unsuitable or unparseable source")
+
+// Empty records is the schema-compatible SKIP signal. Invalid author JSON is
+// also held; no interpretation or repair can turn it into admitted content.
+func safetyAuthorResponse(response string) error {
+	var obj struct {
+		Records []json.RawMessage `json:"records"`
+	}
+	if err := json.Unmarshal([]byte(response), &obj); err != nil || len(obj.Records) == 0 {
+		return errSafetySkip
+	}
+	return nil
+}
+
 func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, prompt string, schema []byte, dir string) (string, CallReceipt, error) {
+	if role == "author" && opts.SafetyPolicy == "child-safe-skip-v1" {
+		prompt += "\nCHILD SAFETY: If the source is unsuitable for children, including violence, abuse, trafficking, sexual content, self-harm, drugs or similar adult themes, do not generate any examples: return SKIP as exactly the JSON object {\"records\":[]}. Otherwise return the requested records.\n"
+	}
+
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
@@ -628,6 +647,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		}
 		if shaText(string(body)) != receipt.ResponseSHA256 {
 			return "", CallReceipt{}, errors.New("saved model response hash differs from its receipt")
+		}
+		if role == "author" && opts.SafetyPolicy == "child-safe-skip-v1" {
+			if err := safetyAuthorResponse(string(body)); err != nil {
+				return responsePath, receipt, err
+			}
 		}
 		return responsePath, receipt, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -696,6 +720,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	if err := writeNew(receiptPath, append(receiptBytes, '\n')); err != nil {
 		return "", CallReceipt{}, err
+	}
+	if role == "author" && opts.SafetyPolicy == "child-safe-skip-v1" {
+		if err := safetyAuthorResponse(model.Response); err != nil {
+			return responsePath, receipt, err
+		}
 	}
 	return responsePath, receipt, nil
 }
@@ -834,6 +863,10 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 	if err := ValidatePlan(plan); err != nil {
 		return PlanRunReport{}, err
 	}
+	if plan.SafetyPolicy != "" && plan.SafetyPolicy != "child-safe-skip-v1" {
+		return PlanRunReport{}, errors.New("unknown safety policy")
+	}
+	opts.SafetyPolicy = plan.SafetyPolicy
 	opts.RouteBinding = plan.RouteBinding
 	if !plan.Ready && !allowPartial {
 		return PlanRunReport{}, errors.New("plan is below requested source capacity; explicit --allow-partial is required for a smoke run")
@@ -988,6 +1021,11 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		unitOpts := opts
 		unitOpts.CursorPath = cursorPath
 		unitResult, runErr := RunUnit(ctx, unitOpts, planSHA, unit)
+		if errors.Is(runErr, errSafetySkip) {
+			unitResult.Outcome, unitResult.Accepted, unitResult.Bundles = "held", 0, nil
+			unitResult.Disagreements = append(unitResult.Disagreements, "author SKIP or unparseable output; held without admission")
+			runErr = nil
+		}
 		cursor, err = LoadCursor(cursorPath, unit.Route, planSHA)
 		if err != nil {
 			return report, err

@@ -62,6 +62,7 @@ type Unit struct {
 }
 
 type Plan struct {
+	SafetyPolicy       string       `json:"safety_policy,omitempty"`
 	SourceStatus       string       `json:"source_status"`
 	RouteBinding       RouteBinding `json:"route_binding"`
 	Schema             string       `json:"schema"`
@@ -225,7 +226,7 @@ func BuildPlan(requested int, catalog Catalog, matrixPath string, route RouteBin
 		})
 	}
 
-	plan := Plan{Schema: "t64-factory-plan-v2", SourceStatus: "unverified_p2_train_membership", RouteBinding: route, RequestedUnits: requested, SourceCount: len(catalog.Sources), SkippedSources: catalog.Stats.HeldOrUnapproved + catalog.Stats.IncompletePanelRows + catalog.Stats.HashMismatches}
+	plan := Plan{SafetyPolicy: "child-safe-skip-v1", Schema: "t64-factory-plan-v2", SourceStatus: "unverified_p2_train_membership", RouteBinding: route, RequestedUnits: requested, SourceCount: len(catalog.Sources), SkippedSources: catalog.Stats.HeldOrUnapproved + catalog.Stats.IncompletePanelRows + catalog.Stats.HashMismatches}
 	type candidate struct {
 		source  Source
 		neutral Cell
