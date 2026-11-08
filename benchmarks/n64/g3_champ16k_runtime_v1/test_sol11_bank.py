@@ -50,6 +50,12 @@ class BankTests(unittest.TestCase):
             g=bank.architecture_geometry(arch)
             self.assertEqual(g['rows'], [1179649]*4+[1966123]*4)
             self.assertEqual(sum((n+14)//15 for n in g['rows'])*512, 429504512)
+            a['shared_ffn_hidden']=448; a['expert_ffn_hidden']=384; arch.write_text(json.dumps(a))
+            g=bank.architecture_geometry(arch)
+            self.assertEqual((g['shared_ffn_hidden'],g['expert_ffn_hidden']),(448,384))
+            a['expert_ffn_hidden']=512; arch.write_text(json.dumps(a))
+            with self.assertRaises(ValueError): bank.architecture_geometry(arch)
+            a['expert_ffn_hidden']=384
             a['engram_v2']['seed']=1; arch.write_text(json.dumps(a))
             with self.assertRaises(ValueError): bank.architecture_geometry(arch)
 

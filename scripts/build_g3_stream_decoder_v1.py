@@ -47,6 +47,7 @@ SUSTAINED = False
 SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
 INPUT_ROW_CACHE = False
+ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -99,8 +100,9 @@ subprocess.run = native_run
 old_generate = upstream.generate_inputs
 payload = {}
 def generate(*args, **kwargs):
-    if tuple(args[2:7]) != (5, 2, 10, 704, 640):
-        raise ValueError('G3 runtime requires G5R2, E10, shared704 and expert640')
+    widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
+    if tuple(args[2:7]) != (5, 2, 10, *widths):
+        raise ValueError('G3 runtime geometry disagrees with architecture')
     if kwargs.get('vocab', 8192) != 16384:
         raise ValueError('G3 runtime requires vocab 16384')
     result = old_generate(*args, **kwargs)
@@ -110,6 +112,7 @@ def generate(*args, **kwargs):
     ac, asc = assets.rand_mat(rng, 128, 512, 0.5 / np.sqrt(512))
     bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
     payload['z3_head.bin'] = ac + asc + bc + bsc
+    if ROUTER_PAYLOAD is not None: payload['g3_router.bin'] = ROUTER_PAYLOAD
     result['x5_resident'] = compact_resident(resident)
     return result
 upstream.generate_inputs = generate
@@ -118,6 +121,11 @@ old_stage = upstream.staged_source
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
     stage.stage(source)
+    if ROUTER_PAYLOAD is not None:
+        spec = importlib.util.spec_from_file_location('g3_trained_router_stage', HERE / 'stage_trained_router.py')
+        router_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(router_stage)
+        router_stage.stage(source)
+        hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
     sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS, SD_GEOMETRY)
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
@@ -134,8 +142,15 @@ def staged(source, *args, **kwargs):
             content = b'#define G3_INPUT_ROW_CACHE 1\n' + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if ROUTER_PAYLOAD is not None:
+        for name in ('guest_binding.h', 'host_binding.h'):
+            target=cdir/name
+            target.write_bytes(b'#define G3_TRAINED_ROUTER 1\n' + target.read_bytes())
+            hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
     make = cdir / 'Makefile'
     stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', 'DFS_FILES = g3_rows.bin z3_head.bin x5_resident.bin ')
+    if ROUTER_PAYLOAD is not None:
+        stage.replace_once(make, 'DFS_FILES = g3_rows.bin z3_head.bin ', 'DFS_FILES = g3_router.bin g3_rows.bin z3_head.bin ')
     for name in ('host_oracle.c', 'host_engram_replay.c'):
         host = cdir / name
         stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
@@ -158,7 +173,7 @@ upstream.staged_source = staged
 # its heuristic as an actual linked/runtime high-water measurement.
 old_extra = upstream.extra_state_bytes
 def extra_state(*args, **kwargs):
-    return old_extra(*args, **kwargs) + len(payload['z3_head.bin'])
+    return old_extra(*args, **kwargs) + len(payload['z3_head.bin']) + len(payload.get('g3_router.bin', b''))
 upstream.extra_state_bytes = extra_state
 
 old_layout = upstream.w7.find_asset_layout
@@ -175,13 +190,15 @@ upstream.w7.find_asset_layout = layout
 old_json = upstream.w7.json_write
 def write_json(path, data):
     if isinstance(data, dict) and data.get('schema') == 'tensor64-x5v6-build-v1':
-        data['rdram_estimate_kind'] = 'UNVERIFIED legacy heuristic plus actual G3 factor payload; not linked or measured high-water'
+        data['rdram_estimate_kind'] = 'UNVERIFIED legacy heuristic plus actual G3 factors and router asset; not linked or measured high-water'
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
+        data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
+        data['g3_runtime']['router_asset_bytes'] = len(ROUTER_PAYLOAD or b'')
         if SD_GEOMETRY is not None:
-            data['g3_runtime']['architecture_compatibility'] = 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter'
+            data['g3_runtime']['architecture_compatibility'] = ('not established: synthetic weights and configured context may be shorter' if ROUTER_PAYLOAD is not None else 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter')
     return old_json(path, data)
 upstream.w7.json_write = write_json
 
@@ -220,6 +237,15 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    router_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-router-intermediate']
+    if len(router_args) > 1: raise SystemExit('duplicate --g3-router-intermediate')
+    if router_args:
+        i=router_args[0]
+        if i+1 == len(sys.argv): raise SystemExit('--g3-router-intermediate requires extractor directory')
+        spec = importlib.util.spec_from_file_location('g3_router_pack', HERE / 'pack_trained_router.py')
+        packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
+        ROUTER_PAYLOAD = packer.pack(Path(sys.argv[i+1]))
+        del sys.argv[i:i+2]
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     SUSTAINED_PROFILE = '--g3-sustained-profile' in sys.argv[1:]
@@ -279,6 +305,7 @@ if __name__ == '__main__':
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
         upstream.CASES = upstream.SD_CASES = upstream.STEADY_CASES = ['p5_sd8_hold_steady']
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
-    sys.argv[1:1] = ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', '704', '--moe-expert', '640',
+    widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
+    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1]),
                      '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
     upstream.main()

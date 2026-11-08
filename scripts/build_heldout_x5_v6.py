@@ -1026,6 +1026,7 @@ def main() -> None:
     ap.add_argument("--moe-shared", type=int, default=672)
     ap.add_argument("--moe-expert", type=int, default=672)
     ap.add_argument("--moe-router-gemv", action="store_true")
+    ap.add_argument("--a2-flex-widths", action="store_true", help="opt-in experimental aligned A2 widths; no physical fit claim")
     ap.add_argument("--a2-router-defer", action="store_true",
                     help="A2 P3: run the router in 128-element chunks inside PI fence waits (needs --moe-e 10 --moe-router-gemv)")
     ap.add_argument("--text-pad", type=int, default=0, metavar="BYTES",
@@ -1076,8 +1077,10 @@ def main() -> None:
         raise ValueError("--ffn is dense only and must be a positive multiple of 64")
     if a.moe_e == 10 and (a.moe_shared % 64 or a.moe_expert % 64 or a.moe_shared < 64 or a.moe_expert < 64):
         raise ValueError("MoE FFN widths must be positive multiples of 64")
-    if a.moe_e == 10 and (a.moe_shared, a.moe_expert, a.builds) != (704, 640, ["g5l2"]):
-        raise ValueError("A2 frozen ROM shape requires g5l2, S704/F640/E10")
+    if a.moe_e == 10 and (a.builds != ["g5l2"] or
+                            (not a.a2_flex_widths and (a.moe_shared, a.moe_expert) != (704, 640)) or
+                            (a.a2_flex_widths and a.moe_expert > a.moe_shared)):
+        raise ValueError("A2 requires g5l2 and S704/F640 unless --a2-flex-widths selects aligned widths with expert <= shared")
     if a.a2_router_defer and not (a.moe_e == 10 and a.moe_router_gemv):
         raise ValueError("--a2-router-defer needs --moe-e 10 --moe-router-gemv")
     if a.text_pad < 0 or a.text_pad % 32 or a.text_pad > 65536:

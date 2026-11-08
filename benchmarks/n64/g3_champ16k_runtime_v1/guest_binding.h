@@ -1,5 +1,18 @@
 /* Included after the x5v6 chain helpers: all PI ownership stays on main thread. */
 #include "g3_input_row.h"
+#if G3_TRAINED_ROUTER
+#include "../e2e_decoder_v1/g3_trained_router.h"
+static uint8_t *g3_router_blob;
+enum { G3_ROUTER_FLOATS = 2*E_D + E_LAYERS*X5V6_MOE_E*E_D,
+       G3_ROUTER_BYTES = 4*G3_ROUTER_FLOATS };
+static void g3_router_native(uint8_t *p) {
+    for (size_t i=0; i<G3_ROUTER_FLOATS; ++i) {
+        uint8_t *b=p+4*i;
+        uint32_t x=((uint32_t)b[0]<<24)|((uint32_t)b[1]<<16)|((uint32_t)b[2]<<8)|b[3];
+        memcpy(b,&x,4);
+    }
+}
+#endif
 static uint8_t *g3_factors;
 static uint32_t g3_rows_rom;
 static uint8_t g3_row[320] __attribute__((aligned(64)));
@@ -93,9 +106,22 @@ static bool g3_setup(e_model *m) {
     m->g3_head_b = (e_mat){E_VOCAB, 128, g3_factors + G3_AC + G3_AS,
                            g3_factors + G3_AC + G3_AS + G3_BC};
     m->g3_read_input = g3_read_input; m->g3_input_ctx = NULL;
+#if G3_TRAINED_ROUTER
+    if (!load_asset("g3_router.bin", (void **)&g3_router_blob, &n) || n != G3_ROUTER_BYTES) return false;
+    g3_router_native(g3_router_blob); m->g3_router_asset=(const float *)g3_router_blob;
+    /* Initial layer routes must be published before the PI ring can prefetch. */
+    float tmp[E_D], gates[E_LAYERS]; uint8_t ids[E_LAYERS];
+    if (!g3_trained_route(m->g3_router_asset,E_D,E_LAYERS,X5V6_MOE_E,
+                          m->g3_router_asset,true,1e-6f,tmp,ids,gates)) return false;
+    for (unsigned l=0;l<E_LAYERS;++l) stream.routes[0][l]=ids[l];
+    stream.route_ready[0]=1;
+#endif
     return true;
 }
 static void g3_free(void) {
+#if G3_TRAINED_ROUTER
+    free(g3_router_blob); g3_router_blob=NULL; model.g3_router_asset=NULL;
+#endif
     free(g3_factors); g3_factors = NULL; g3_rows_rom = 0;
 #if G3_INPUT_ROW_CACHE
     g3_cached_token = E_VOCAB;

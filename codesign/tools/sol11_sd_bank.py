@@ -28,11 +28,16 @@ def architecture_geometry(path: Path) -> dict:
     required = {'vocab_size':16384, 'd_model':512, 'n_heads':8, 'n_kv_heads':2,
                 'head_dim':64, 'n_groups':5, 'n_physical_layers':2, 'loops':2,
                 'kv_share_loops':True, 'use_moe':True, 'num_experts':10,
-                'top_k':1, 'shared_ffn_hidden':704, 'expert_ffn_hidden':640,
+                'top_k':1,
                 'head_rank':128, 'head_tied_input':False,
                 'moe_route_source':'prev_token_early', 'engram_after_step':0}
     if any(arch.get(k) != v or type(arch.get(k)) is not type(v) for k,v in required.items()):
         raise ValueError('architecture contains unsupported decoder geometry or routing')
+    shared, expert = arch.get('shared_ffn_hidden'), arch.get('expert_ffn_hidden')
+    if (type(shared) is not int or type(expert) is not int or
+            shared < 64 or shared > 4096 or shared % 64 or
+            expert < 64 or expert > shared or expert % 64):
+        raise ValueError('unsupported shared/expert FFN widths')
     if arch.get('loops_per_group') != [2]*5:
         raise ValueError('architecture requires five groups with two loops each')
     if type(arch.get('max_seq_len')) is not int or arch['max_seq_len'] < 255:
@@ -50,6 +55,7 @@ def architecture_geometry(path: Path) -> dict:
             n += 1
     primes = [next_prime(n) for n in rows]
     return dict(rows=[primes[0]] * 4 + [primes[1]] * 4,
+                shared_ffn_hidden=shared, expert_ffn_hidden=expert,
                 slots=15, stride=34, exact_fp16=True,
                 architecture_max_seq_len=arch['max_seq_len'],
                 architecture_sha256=hashlib.sha256(raw).hexdigest())
