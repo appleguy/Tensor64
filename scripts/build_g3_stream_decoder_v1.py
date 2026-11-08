@@ -31,6 +31,9 @@ spec.loader.exec_module(sustained_host)
 spec = importlib.util.spec_from_file_location('g3_sustained_kv', HERE / 'stage_sustained_kv.py')
 sustained_kv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_kv)
+spec = importlib.util.spec_from_file_location('g3_sustained_profile', HERE / 'stage_sustained_profile.py')
+sustained_profile = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sustained_profile)
 spec = importlib.util.spec_from_file_location('g3_sustained_guest', HERE / 'stage_sustained_guest.py')
 sustained_guest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_guest)
@@ -40,6 +43,7 @@ PHYSICAL = False
 SUSTAINED_HOST = False
 SUSTAINED = False
 SUSTAINED_DEBUG = False
+SUSTAINED_PROFILE = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -121,6 +125,8 @@ def staged(source, *args, **kwargs):
         stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
         stage.replace_once(host, '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;',
                            '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G) || !g3_host_setup(&m)) return 4;')
+    if SUSTAINED_PROFILE:
+        hashes['g3_source:sustained_profile'] = hashlib.sha256((HERE / 'stage_sustained_profile.py').read_bytes()).hexdigest()
     if SUSTAINED_HOST:
         kv = source / upstream.N64 / 'kernels/kv_store.c'
         kv.write_text(sustained_kv.patch(kv.read_text()))
@@ -190,15 +196,18 @@ def main_bytes(*args, **kwargs):
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
     if SUSTAINED:
-        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG)
+        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    SUSTAINED_PROFILE = '--g3-sustained-profile' in sys.argv[1:]
+    if SUSTAINED_PROFILE: sys.argv.remove('--g3-sustained-profile')
     SUSTAINED_DEBUG = '--g3-sustained-debug' in sys.argv[1:]
     if SUSTAINED_DEBUG: sys.argv.remove('--g3-sustained-debug')
     SUSTAINED = '--g3-sustained' in sys.argv[1:]
-    if SUSTAINED_DEBUG and not SUSTAINED: raise SystemExit('diagnostic requires --g3-sustained')
+    if (SUSTAINED_DEBUG or SUSTAINED_PROFILE) and not SUSTAINED: raise SystemExit('diagnostic/profile requires --g3-sustained')
+    if SUSTAINED_DEBUG and SUSTAINED_PROFILE: raise SystemExit('choose diagnostic or profile')
     if SUSTAINED: sys.argv.remove('--g3-sustained')
     SUSTAINED_HOST = SUSTAINED or '--g3-sustained-host' in sys.argv[1:]
     if '--g3-sustained-host' in sys.argv: sys.argv.remove('--g3-sustained-host')

@@ -26,6 +26,12 @@ diag = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).d
 assert 'G3_DIAG,pos=' in diag and 'eng_timed=(pos==136)' in diag
 assert 'e_cpu_backend.key_dots(&state' in diag and 'e_cpu_backend.value_dots(&state' in diag
 assert 'pos<137' in diag and 'LOADS_PER_STEP * 137u' in diag and 'tokens=10,prompt=128' in diag
+builder.SUSTAINED_DEBUG = False
+builder.SUSTAINED_PROFILE = True
+profile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert 'G3_PROFILE_IO' in profile and 'G3_PROFILE_STAGE' in profile and 'G3_PROFILE_TOTAL' in profile
+assert profile.count('g3_prof_rspq_wait(); x5t') == 3
+builder.SUSTAINED_PROFILE = False
 if len(sys.argv) > 1:
     lines = [line.split() for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
     assert len(lines) == 128 and all(len(x) == 9 for x in lines)
