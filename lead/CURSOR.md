@@ -1,107 +1,79 @@
-# Tensor64 Lead execution cursor
+# Tensor64 Lead cursor
+Updated: {{dt}}
 
-Goal of record: SCO-864 (Tensor64 major thread), per vision v1 §I/§J. The runner goal is set on SCO-864. Authority: `Tensor64/SPEC.md`.
+## Goal
+**11-07, plan moved to Beads.** `/Volumes/NVM/Beads` is the only work ledger; Paperclip is a frozen archive and SCO-864 (Tensor64 major thread) is cancelled. The Lead owns `t-demo`, which depends on `t-train` (owner tensor64-training). Current-state notes are on both (`bd --readonly comments t-demo`). Next for t-demo: diagnose the device-vs-host divergence of the physical L110 runs (2.09 tok/s, 5×128, high-water 7.43 MB, incoherent, 0–1/128 host match; `Tensor64-Private/working/sco292_l110_physical_v1/REPORT.md`). Then bind streamed 16K input and the r128 head so the student fits (`g3_synth_champion_v1/final-comment.md`). t-train's gate is the production trainer's G2-B refusal at `experiments/cloud_probe/train_t64cs.py:569`. a-repo-reconcile.1 went to the Platform Lead. Everything below this paragraph is the Paperclip-era index.
 
-## Verified state (2026-11-05, owner direction: Nov 30 target folded in)
-- **Target of record: Nov 30, 2026** (owner via Board, comment e9c610b4). Ultra gives short, coherent, charming answers to convention visitors at ≥1 committed tok/s on a physical N64. Folded into plan-30d rev 5 and decision-card rev 4: G1 split into (a) throughput 5×128 and (b) convention-panel quality with 24–64-tok answers; displayed reasoning counts as committed; G3 names the tokenizer of record (not Ultra16K); tokenizer = English-only gen + byte fallback + markdown/thinking/control. SCO-885, 869 and 873 descriptions gained owner-direction sections (backups in `AI_Agent_Runtime/tmp/sco864/nov30/`). Flagged for Board, not asked: the $100 Runpod confirmation and the hardware-event safety policy.
-- G1 partly met (8K L110 physical 433.4 ms/tok, 160/160 tokens match). SCO-292 is blocked by SCO-595 (burst B09: ares cleared; SC64 needs exclusive admission).
-- G2 FAIL (SCO-339). Follow-ups: SCO-868 G2-A decoding (Training, todo), SCO-872 sampler cost (DeepSeek, todo), SCO-869 G2-B design (Terra burst, with the review notes), SCO-873 P1 corpus admission (Training, todo; rights fail-closed and leakage disposition added).
-- G3 in progress: SCO-303 (Engineer; ABBA arms, stretch tier); layout SCO-593 → SCO-870. Fallback design: SCO-885 (DeepSeek, todo).
-- SCO-340 blocked by SCO-591/592 (chain 589→592).
-- Insights review done: SCO-864 document `insights-review`. plan-30d rev 3, decision-card rev 3.
-- Burst re-rank done (owner direction): SCO-864 document `burst-ranking` rev 1, plan-30d rev 4. Efficiency first: soft-start supply 11 items (adds SCO-853/855/862 and new SCO-889 Tensor64 launch diet); critical tier SCO-857, 863, 643, new SCO-888 wake brake, 858; SCO-587 B01 is now high. Board told on SCO-585 (comment 418122f8). Shim incident: pc repointed to opt/node; root fix SCO-890 (Platform Lead).
-- T-2 (Vision T1) decomposed: closes on T-13 (physical G1(a), Engineer). New burst slice T-12 g1score. G1(b) panel sits with T-10.
-- T-3 (Vision T2) decomposed: closes on T-15 (t64calc v2 checker). T-14 is the design and fixtures. SCO-870 gained output buffers and the high-water delta.
-- T-4 (Vision T3) decomposed: closes on T-18 (physical A/B/A + nightly bench, Runtime). T-16 is the design, T-17 the build.
-- T-5 (Vision T4) decomposed: T-19 accuracy card → T-20 kernel sweep + T-21 model sweep; closes after a physical check of a T-20 prediction via T-18. SCO-619 now high.
-- T-6 (Vision T5) decomposed: T-22 verifier → T-23 dual-issue superoptimizer search → T-24 SC64 spot check (Runtime, closes T-6).
-- T-7 (Vision T6) decomposed: T-25 factory build → T-26 50K graded shards → T-27 G2-B factory arm (Training, closes T-7).
-- T-8 (Vision T7) decomposed: T-28 census go/no-go → T-29 Ares overlay ROM → T-30 SC64 proof (Runtime). On no-go, cancel T-29/T-30 and close T-8.
-- T-9 (Vision T8) decomposed: T-31 Life v17/v16, T-32 Dream cadence, T-33 Composer S0 preflight (low priority, host/Ares only). Closes when all three land and the Lead reviews them.
-- T-10 (Vision T9) decomposed: T-34 G1(b) panel + scripts (high) → T-35 demo ROM shell; T-36 video + explainer. SCO-292 runs the package physically. Use T-34 scorer for G1(b).
-- T-11 (Vision T10) decomposed: T-37 SC64 counter design → T-38 Verilator equivalence + yosys xo2 estimate + verdict (low, no flashing). Closes on the T-38 review.
-- `next-writes` queue is empty.
-- **Plan of record: SCO-864 document `plan-nov30` (plan-30d rev 6),** from the owner planning session on 11-05 (concept map `Vision/chatgpt-paperclip/HIERARCHY.md` Program 1). Owner answers:
-  - Date: soft, drive for Nov 30. Runpod $100 is confirmed. GPU0 is for training only.
-  - Vocab: 16K stays, and 8K is the memory fallback only (research brief `AI_Agent_Runtime/tmp/sco864/plan-nov30/tiny-models-research.md`).
-  - Booth input: controller menu plus host USB keyboard relay. Output is text only.
-  - Authors: a matrix of open-weight models and Codex at several thinking levels. Local Qwen and DeepSeek take jobs.
-  - Burst: Tensor64 gets its own lanes (S1/S3 pinned; a third lane was asked of Board on SCO-585).
-  - Console: use it fully, one device at a time, breakage accepted. Admission still applies.
-  - Persona taste: the owner picks through multi-select selectors (T-42).
-- New burst slices: T-39 author matrix, T-40 retro fact bank, T-41 head-rank, T-42 persona taste, T-43 t64pod Runpod launcher, T-44 source-of-truth repair.
-- SCO-869 is unblocked: the research findings are added, it runs on S9, and the freeze target is Nov 9.
-- SCO-873 gained the defect: its three validation sets are byte-identical.
-- SCO-872 moved from the errored Argon seat to S3.
-- T-35 now has the booth input, T-26 is retargeted to 20–50M tokens, and T-23 is lowered to medium.
-- W1 curriculum loop: T-45 (round 7) is done.
-  - Sends go by direct `chatgpt-beta-run send --url <project thread>` in continue mode. The Web Author cannot continue project threads (SCO-983, Claude Worker).
-  - R1 runs on fresh Sonnet subagents; the SCO-524 worker is blocked.
-  - P1 budget is closed (14 of 14 units); only CAM01-06 repair 1 is left. P2: 14 of 20 units, with the EC01-02/04/06/08 final repairs and MC01-06 repair 1 due. 3 dropped, all P2.
-  - Round 8 is T-46. Both turns were sent (stems `t64w13-a7819d2b`) with the persona note revised to one warm beat per row; Round-8 R1 is done: CAM v2 repair (a42fe341); EC v3 final 3 accepted and EC01-04 dropped (09366f90); MC v2 repair (f7b51957); heart-circulation-01 v1 3/5/0 (037c3c9d). P2 has 4 drops. Round 9 (T-52) is done: CAM v3 accepted CAM01-06 (14a4e5e7), so P1 is closed at 14 of 14 units. MC v3 final accepted (edaed3fd); HC v2 is 5/0/0 (24f1cf27); earthquakes-01 v1 is 4/4/0 (7c25e6bf, rights PROVISIONAL). P2 has 120 active accepted, 4 in repair and 4 dropped, at 16 of 20 units. Round 10 (T-58) work is done: EQ v2 is 2/2/0 (af2b1f39; EQ01-04 and 08 go to the final attempt), fossils-01 v1 is 1/7/0 (222140fc; detachable "you're asking about" beats), and "blocks of rock" in EQ01-05/06 is ruled a faithful paraphrase. P2 has 123 active accepted, 9 in repair and 4 dropped, at 17 of 20 units. Round 11 (stem `t64w16-96226391`) was COMPLETE with the new unit vision-process-01 (NEI "How the Eyes Work", rights PROVISIONAL). Its R1: EQ v3 final is 2/0/0 (35a8b047), so earthquakes is closed at 8/8; FO v2 is 3/4/0 (9760bea2), with the FO persona rows going to the final attempt using vetted model answers; VP v1 is 5/3/0 (88f1c212). Lead ruling: VP01-06 "retina has photoreceptors" is a faithful paraphrase. P2 has 133 active accepted, 7 in repair and 4 dropped, at 18 of 20 units. Round 12 (stem `t64w17-930b6f4b`) was COMPLETE with the new unit digestion-01 (NIDDK, rights PROVISIONAL). Its R1: FO v3 final is 3/0/1 (9c9cb51c), so FO01-08 is dropped and fossils is closed at 7+1; VP v2 is 2/1/0 (f18cdf72, VP01-02 to the final attempt); DG v1 is 4/4/0 (71448c26). Lead rulings: the FO01-04 shared answer-first opener stands, and VP01-08 "you get to see" stands. P2 has 142 active accepted, 5 in repair and 5 dropped, at 19 of 20 units. Round 13 (stem `t64w18-2f4e92bd`) was COMPLETE with the last unit hearing-process-01 (NIDCD "How Do We Hear?", rights PROVISIONAL), so the P2 budget is spent at 20 of 20. Its R1: VP v3 final is 1/0/0 (894e0a43), so vision is closed at 8/8; DG v2 is 3/1/0 (7b85226e, DG01-02 to the final attempt); HR v1 is 3/5/0 (6c11a4ed; no soundwaves duplicate). Lead ruling: "You can thank" stands where accepted (VP01-04, DG01-06). P2 has 149 active accepted, 6 in repair and 5 dropped. Round 14 (stem `t64w19-50efdcc0`) was COMPLETE (dispositions v10 8fb56354, cursor 237f7a55). Its R1: DG v3 final is 1/0/0 (dc14fee3), so digestion is closed at 8/8; HR v2 is 4/1/0 (84ecac0d), with HR01-08 to the final attempt (reversed step order, near-copy of HR01-07; vetted 40-word model with the "and you recognize" beat). P2 has 154 active accepted, 1 in repair and 5 dropped, and 19 of 20 families are closed. Round 15 (stem `t64w20-92fc26db`, HR01-08 final only) was COMPLETE (dispositions v11 6b5aff22, cursor 8e1863c3). Its R1: HR v3 final is 1/0/0 (eb343128), so hearing is closed at 8/8 and P2 is editorially complete: 155 accepted and 5 dropped, with all 20 families closed. Round 16 (stem `t64w21-f46a6161`, the closing turn: final dispositions plus `SCO-520/handoff_c1/v1/P2_C1_HANDOFF.json`) was COMPLETE and verified: 155 accepted, 0 pending, 5 permanent rejects (packet 1694b43e, dispositions v12 fe4ab94b, cursor bcbf9272). P2 is closed. Next: file the C1 rights-and-split slice on that packet (draft `AI_Agent_Runtime/tmp/sco864/c1/slice-body.md`; pattern SCO-365, ledger in Tensor64 `experiments/convention_curriculum_v1/contract_v1/`) when a run env exists. T-58 was refused 1/3: paperclip_finish is not a read-only tool to the gate, so it counted other agents' concurrent master edits. The run was cancelled and the receipt is at `receipt-43f77be8f39b.json.refused-1`. When redispatch run 906bfb6e sends its op, close it with the receipt Write plus finish only. It may still be refused until the uncommitted RUNTIME_ONLY_TOOLS change in master `done-gate.ts` deploys (another agent's work). T-46 closes from its own op once the dispatch wedge clears.
-  - pcrc gap: the op's run-env.sh was missing once T-45 auto-blocked at turn end. T-46 was filed with plain `pc` (attributed to the board user).
+SCO-864 (Tensor64 major thread): deliver the owner-authorized N64 language-model mission. Target Nov 30, 2026; coherent, factual, charming short answers at >=1 committed tok/s on physical N64. Authority: `/Volumes/NVM/AI_Coding_Projects/Tensor64/SPEC.md`; detailed plan is SCO-864 document `plan-nov30`. This cursor is an index, not another work queue.
 
-## Live resource ownership
-- None held by the lead. SC64 only with exclusive admission. GPU only via the 4090 lease (Training first).
+## Now
+- Owner GPU0 utilization request d370577f: T-53/T-54 are DONE, grant9 released; do not repeat their benchmark. Q15 CUDA116 pass; eager B8 A/B/C medians 8.263988/9.384435/8.367698 s, C/A1.01255, commits07e663ba/befb4daf. No B32/compiled/production-rate claim. Two fresh Lead snapshots show GPU0 0 MiB/0%, no compute/training PID or advancing job; Qwen GPU1/GPU2 preserved. Selected SCO-302 G2-B job is blocked by train_t64cs.py:1117–1119's explicit non-fixture tokenizer refusal. T-55 existing Terra4 run9ee9fe55 owns qualified production replay/DEV/resume and real launch binding from0e22fc1f; no bypass or new synthetic keep-busy job. Board six-line report saved on SCO-552, comment11f27829. Existing Training was asked on SCO-302 for any already-qualified alternative/exact blocker; none claimed launched. Evidence: `/Volumes/NVM/Tensor64-Private/working/gpu0-readiness-v1.6vUaJn/`. No Lead lease/job/Stop/service/model/spend action. Plan d821d971 and card56f25079 supersede old slot status.
+- Captured context-efficiency question answered on SCO-1060 eaf4ffcd: observed dispatch/restore failures do not by themselves prove the basic issue model broken. Cross-seat runtime/owner records were presented as open to this Tensor64 seat; both close attempts returned no open record. Reopened existing SCO-1008 under Board, todo/high, for current-state/role-routing regression; no outside-seat identity adopted or controller fence bypassed. This is not a new Tensor64 workstream.
+- T-74 source-plan review APPROVED; done, plan rev 03c4a972. Quotas 300, admitted zero, exact shortfall 300; no data selection. Magnetism RC1 certification is already recorded, but diagnostic-role/fit relationships remain unverified. Ready metadata-provenance follow-up saved on T-74 document followup-brief rev f8a1e93d. Issue creation failed first payload validation then paused-assignee admission; no follow-up issue exists. DeepSeek is paused with no assigned queue; do not claim all lanes queued or unpause it. Operator routing is required before assigning this brief.
+- SCO-1144 burst refill is DONE; saved/read-back `reconciliation` rev 10f177c4, Board notified on SCO-585. Only concrete unowned gap found: T-78 (B12 Q6 test import repair), Luna xhigh XS/0.25 points, now in_progress. Closing dependency-ready declared supply Sol23/Terra0/Luna3/Astra0, plus T-78's 0.25 in flight; native burst status/dry-run Sol0, this run cannot qualify quota (403; dry-run weekly quota unknown). Legacy Sol shortfall57 declared/80 native is explicit; no manufactured frontier work or pacing/runtime changes. No other workable Lead assignment at closing rescan. Evidence is the issue document, not a new queue.
+- T-76 CPU continuation study is scoped in its saved `plan` document (revision 254398d0). T-77 is assigned to Engineer, todo/local-qwen, behind high-priority T-75: implement and execute original-LFM BF16/Q8_0/Q8_K_XL scoring for 24 frozen contexts with query/time caps and independent verification. Lead waits on its receipt; no scores or teacher launches yet. SCO-634 establishes cheap enumeration, not measured teacher-forward CPU feasibility. WRX preflight confirms original BF16/Q8_0 files and about 60 GiB free at inspection, not a reservation. Evidence: `/Volumes/NVM/Tensor64-Private/working/t76_continuation_v1/lead_preflight_v1/`.
+- SCO-864 remains blocked on T-75's assigned reference/oracle receipt; SCO-868 is complete. T-55 now has the concrete production execution prerequisite and existing run9ee9fe55. No dependency-ready Lead assignment at closing rescan. Resume on changed implementation/receipt rather than poll or restart workers; GPU0 being free alone does not unblock the production trainer.
+- Live seat verified: codex_local, gpt-6.1-sol, modelReasoningEffort high, keepConversation true. Keep the conversation/stateDir; never restore Opus. The runtime explicitly reports a context rotation; do not claim identical provider-thread persistence from configuration alone.
+- Shared-thread proof file now exists; session prefix 01a1af54-49cc matches the handoff's previous session. It is saved state, not independent proof of this active runtime's thread identity. T-69 remains with Board/outside Platform for acceptance.
+- SCO-868 is DONE. Reviewed 960 HOST/UNCLEAN outputs / 48 cells and hash-checked report c7b15369b7ef, results c0b8f1d6f61e and receipt e59b82c5d2df. No arm reaches 10/20 coherence. A2/raw rep1.3 reaches 7/20 [3,11], severe repetition 0/20, material factual errors 14/20. CE 0/20 and KD 1/20 under that arm. G2 remains FAIL; training changes remain necessary.
+- Lead selects provisional deterministic multiplicative rep1.3 + greedy. Full prompt/response-prefix seen state, no window eviction; sign-dependent penalty once per distinct token. SCO-872 is additive/window64 and its combined 144.7 ms estimate does not apply. T-75 is assigned to Engineer, todo, local-qwen, CPU-only reference/oracle; decoder wiring and physical cost follow after review.
+- T-57 description now owns the R1 deterministic-primary amendment: one distinct trajectory per prompt/checkpoint, five stochastic seeds inapplicable, unchanged >=10/20 and both training seeds, hard greedy repetition secondary. Bind tokenizer EOS, cap, context and actual G2-B training chat template. Raw formatting is legacy diagnostic only. No gate-panel tuning.
+- Decision card latest saved revision **56f25079**; plan-nov30 d821d971. T-68 physical P1 result is NOT accepted: 5x128 tokens at nominal Count 2.088-2.098 tok/s; sampled high-water 7,433,104 B; host matches 1/128 then four 0/128; all text incoherent. Historical segmented-RSP/host equivalence unproven. Headers PWD7, not requested PWD4; external per-prompt wall/byte counts missing.
+- T-68 Lead direction: preserve pinned historical PWD7 capture; reconcile host arithmetic first. Separate instrumentation-only derivative is authorized if needed, with immutable originals, distinct pins, an issue note before console use and existing admission. Do not repeat uninstrumented captures expecting absent telemetry.
+- T-66 ctx128/256 ares builds fail allocation (62ce57fc); real path keeps dense 16K table and lacks rank128 binding. T-70 runtime and T-71 layout adapter own fixes. SCO-303 now explicitly blocked by T-66 and T-68; no duplicate build/console run.
+- G2-B corpus: T-65 bound at fe37b104, 851,765,788 unique TRAIN tokens supports full 3.0B under four epochs. Mix is DCLM only, retro 0.8%, Ultra 0%; Q&A supply is still the long pole. T-50 tokenizer 21e89114 bound; no later exploratory tokenizer slice changes it.
+- T-55 source/token provenance checks landed0e22fc1f; original Terra4 run9ee9fe55 is continuing. Full-store bounded CPU canary exists but uses only tiny admitted-document/synthetic-chat samples; full token-by-token audit, real production replay/DEV/resume, 5M/19,465 boundaries and actual launch binding remain unfinished. The trainer's non-fixture G2-B refusal remains the first executable blocker. Phase chat/labels remain blocked by T-39/T-55. Earlier missing-builder snapshots are history, not current completion state.
+- Local queue check: Engineer T-72/T-75/T-77 remain tagged/assigned/todo. T-73 is DONE (56126d32); its justified CPU capture-writer follow-up T-79 is now assigned/todo/local-qwen behind Training's active SCO-302 work. T-79 is implementation only, not GPU utilization or permission for a teacher pass. T-74 approved/done; DeepSeek paused with no assigned queue and GPU0 serving owner-disabled; saved follow-up remains on T-74, no override. Preserve live work/SCO-576 and model state. Quota403 remains UNKNOWN. Latest T-55 run observed157fb32e; existing owner unchanged, production refusal still the known prerequisite.
+- No Lead-held GPU or SC64 resource. Only the durable sampler decision note is a canonical source change this wake; no spend or compute launch. Runpod $100 all-in through Nov 30 is authorized in the prior plan; last recorded remaining $92.14 is stale, verify authority and balance before spend. GPU0 training-only. Physical console has exclusive admission.
 
-## Waiting on
-- SCO-868 (G2-A results): SCO-864 is blocked on it, so its completion wakes the lead.
-- Codex burst: Tensor64 issues are fed after the soft start (about 14:06Z). Board paces it.
-- T-68 (SCO-292 P1 physical, Terra Worker 1): first Lead review of real-console text.
-- T-67 (NAR ModelInvoker, Board): it unblocks the Q&A factory T-25 → T-26.
-- Done-gate checks are resolved. SCO-1003 and SCO-1107 are live (cf05d3d99), and SCO-633/634/827/828 all closed from their ops. Before any receipt, dry-run `scratchpad/gate-dry.mjs` against the LIVE gate `cli/installs/git/<current>/node_modules/@paperclipai/server/dist/adapters/claude-rc/done-gate.js`, with absolute paths. List the Lead commits since the run started in `commits` and other sessions' dirty paths in `notMine`.
+## Open items
+| id | requirement or task | owner | state | next action / trigger |
+|---|---|---|---|---|
+| T-76 / T-77 | Original-LFM bounded conditional C1 scores | Lead / Engineer | waiting | T-77 receipt -> review source/backend qualification, 72 private rows and residual/EOT conservation -> SCO-413 |
+| SCO-864 / T-75 | Selected sampler reference and oracle | Engineer / Lead | waiting | T-75 receipt -> review numerical contract and commission decoder integration |
+| T-68 / SCO-292 | Qualify physical 8K P1 and reconcile replay/timing | Terra Worker 1 | open | CPU replay reconciliation; distinct instrumented build if needed |
+| T-66 / T-70 / T-71 / SCO-303 | Real synthetic 16K ctx128/256 build and checked allocation layout | Sol XHigh / Terra 4 / Terra 2 | blocked | Runtime + adapter land -> T-66 ares, then physical after P1 |
+| T-55 / T-57 / SCO-869 | Freeze G2-B trainer and eval bindings by Nov 9 | Terra 4 / Luna XHigh / Lead | waiting | P2 canary event, production contracts, phase labels and sampler |
+| T-53 / T-54 / T-41 | Q15 GPU cost and head-rank qualification | Sol XHigh / Training | mixed | T-53/T-54 done; no repeat. GPU0 next scientific execution blocked by T-55 production refusal; T-41 CPU-only status separate |
+| T-67 / T-25 / T-26 / T-39 / T-27 | NAR ModelInvoker -> factory -> Q&A supply -> matched training | Board / Luna / Sol / Training | blocked | Invoker lands; >=5M unique labels, Q&A from shard one |
+| T-59 / SCO-591 / SCO-592 / SCO-340 / T-13 / T-2 | Independent ABI graphs/parity -> physical trained 16K acceptance | Runtime / Sol XHigh / Lead | waiting | T-59 lands -> 591 -> assign backlog 592 -> T-13 |
+| T-18 / T-4 | Physical A/B/A console service proof and nightly routine | Runtime | open | Exclusive SC64 admission, durable proof, park restoration |
+| T-24 / T-6 | Physical superoptimizer winner check | Runtime | waiting | SC64 queue after current run |
+| T-60 / T-20 / T-5 | Physical workload calibration -> kernel sweep | Runtime / Luna | waiting | SC64 calibration -> rerank sweep |
+| T-35 / T-10 | Convention demo shell | Sol XHigh | blocked | Follow live blocker; T-34 scorer is done |
+| T-32 / T-9 | Dream cadence host/Ares qualification | Sol XHigh | blocked | Follow exact assignee-owned frontend qualification; no console |
+| T-38 / T-11 | FPGA observability Verilator/resource study | Sol High | blocked | Follow exact assignee-owned frontend qualification; no flashing |
+| T-64 | W1 rights/split certification | Sol XHigh | waiting | Review certificate; P2 editorially closed 155 accepted/5 dropped |
+| T-42 | Persona taste round one | Terra Worker 3 / owner | waiting | Existing Steering card answer; do not ask again |
+| T-72 / T-73 / T-74 / T-79 | Panel audit; KD tail evidence; panel sources; capture writer | Engineer / Training / DeepSeek | mixed | T-73/T-74 done; T-79 queued CPU implementation after active SCO-302, T-72 queued; DeepSeek paused with saved brief |
+| T-63 / T-69 | Lost-tag-port check; continuous Lead-thread acceptance | Board / outside Platform | watch | External proof, not another Lead experiment |
 
-## Next safe actions
-0. Drive `plan-nov30` milestones:
-   - Nov 9: G2-B prereg frozen against the fresh EVAL split, sampler picked, first author-matrix table, persona round 1 answered.
-   - Nov 16: long pretrain done, corpus ≥20M tokens.
-   - Nov 20: go/no-go.
-   - SCO-869 design is done (Codex Terra). T-47, the cross-family review, returned "freeze-ready with listed edits" (SCO-869 document `prereg-review`); its close is blocked by the done gate, SCO-1003. The Lead calls are in T-51, the prereg edits (Terra XHigh, freeze candidate by Nov 9). The R1 primary bar is the deployed sampler with 5 seeds and greedy as hard secondary; S2 puts decay and QAT both at step 19,465. The byte-fallback tokenizer is T-50 (Terra XHigh, critical, Nov 8), with the 66dd4a54 byte retrofit as fallback. T-51 delivered freeze candidate `c3168827`, Lead-accepted as the candidate. The spend ruling is the owner's $100 all-in through Nov 30 (SCO-163 and its $30 cap are cancelled); the PREREG fix is T-55 item 0. Unowned binding rows are filed: T-55 (Terra XHigh, critical, trainer readiness and CPU canary), T-56 (Sol High, CPU dry pack), T-57 (Luna XHigh, eval bindings), all due Nov 8. Freeze once T-50, T-53, T-55, T-56, T-57, SCO-873 and the sampler bind. GPU0 is held by maya-ds4, and T-54 arranges the yield. Freeze binds the SCO-873 splits, the byte-fallback tokenizer, the runner, the sampler result, the Runpod throughput and `--qat-scale q15` (T-48 chose A. T-49 is done and Lead-accepted as Tensor64 ed91f642, pinned on the main run from step 19,465 and on SFT. Still open before the freeze is T-53, Sol XHigh: the GPU cost of the q15 path, which bypasses the Triton `qat_fast` kernel, plus a Q15 Triton kernel only if the cost is over 10%. The clamp-tile alert went to T-51 as 0c5d44f6).
-   - T-43 t64pod is done: no-spend quote, $92.14 left. After the T-47 verdict and the freeze, have Training launch GPU0 plus the Runpod arms.
-   - T-42 round-1 card f7661d2f waits on the owner, who will answer it asynchronously in one batch on the Steering page (https://mac.local/SCO/steering; owner 11-06). T-42 moved to Terra Worker 3 so the answer wakes a running seat. T-55 resumed on Terra Worker 4 (run 2bee8ad3) after the Burst-Writes scope comment.
-   - Review queue: T-56 is done but reports G3 BLOCKED/UNCLEAN (receipt 38dde0ba). T-57 is blocked: bindings committed (8e9fcf85), freeze reconciliation waits on the T-34 held-out panel/lock and the SCO-873 row-4 leakage and exposure dispositions. SCO-869 is done. T-58 ops keep failing target_busy while this pane works; retry ee3937cf dispatches when the pane is idle.
-   - SCO-1031 (unstick Vision tracks) is done. Op 9521d3ab closed it from a read-only run (Read and Write only, no commits key), so the gate saw no repo edits. Proof 36dd9b8c; T-60 calibration filed. T-30 cancelled and T-8 closed NO-GO by the Lead on 11-06 (T-28 census 7eb05903). After a finish, end the turn with no shell calls.
-   - T-46, T-52 and T-58 are done: Board redispatched them and each closed from its final receipt (ops 89573054, f1af0379, b53c6762; all settled).
-   - 11-06: SCO-868 restored to todo (missed by Board's pause restore); decision-card rev 5 published. Self-wake trap: a plain `pc` comment on SCO-864 wakes the Lead, so post SCO-864 comments through pcrc with a run env.
-   - Owed writes, all posted through plain `pc`: C1 slice T-64 (W1 C1 certify, Codex Sol XHigh); SCO-889 decision on SCO-864 (comment 2d48191f). The T-58 gate note is moot. The SCO-1031 Qwen-lane raise is dropped: the 13 issues Board restored fill all four WRX80 slots.
-   - 11-06: SCO-595 (critical-path row 1) moved to Terra Worker 2 in todo, and T-50 to Terra Worker 4 (still blocked on SCO-873), both off the paused Codex Terra XHigh seat, which is held for the outside Platform Lead. SCO-537 closed done (superseded by W1 production). Decision-card rev 6.
-   - 11-06: all four WRX80 local-model slots are on platform studies (SCO-1062/1071/1072/1058), so the Tensor64 local lanes are starved. Moved the CPU-only work to Codex burst: SCO-868 to Sol High, SCO-873 to Sol XHigh, both with Burst-Writes in the description. T-61 stays Qwen-family by design; Board got a notice asking for the next Qwen slot (cross-session, no reply needed). SCO-885 (G3 fallback, row 8) moved to Codex Luna XHigh. Still on local lanes: SCO-303 and T-18/T-24/T-60 (SC64 work, admission needed), SCO-299 (Runpod, held until the G2-B freeze). SCO-302 waits on SCO-309 and the 16K eval slice; SCO-827 and SCO-633/634/828 are medium CPU studies left on their lanes. The next-writes queue is empty. Decision-card rev 7.
-   - 11-06: T-50 tokenizer `21e89114` (bound in the PREREG at f2b40a12) and SCO-873 P1 admission (receipt 68897574) landed. P1 TRAIN is only about 43.6M unique tokens, so the 4-epoch cap would cut the G2-B main run to about 174M positions. Filed T-65 (P2 admission, Codex Sol XHigh, critical) to extend TRAIN to ≥750M from g2_root_a with DEV/EVAL fixed; it copies the one quarantined input out first. T-55 told the manifests landed (comment 76d68c15). SCO-595 scope call: ares may use the Mac Pro's Metal display driver through `run_ares_mac.sh`, with SRAM, ares-log or RDRAM-dump output, and an instrumentation-only variant as the fallback; back to todo. The Lead worked SCO-827 (closed), SCO-633, SCO-634 and SCO-828 (commits e765d5cc, 1b2ed366, b313f593, 09d82313). The last three are held by queued Lead runs (409 on update): close each from its op with a done receipt whose report is `AI_Agent_Runtime/tmp/sco864/batch/{633,634,828}-done.md`. Decision-card rev 8 (5455ee49).
-   - Repo reconciliation is mine (SCO-677). On 11-05 the owner said to manage it directly, outside Paperclip, using minimal helper agents. It is done; the record is `AI_Agent_Runtime/archive/tensor64-reconciliation-20261105/README.md`.
-     - Canonical: 258 workspace-only files ported and pushed, f20b1269..09d69811, 17 commits, one per issue.
-       - `experiments/novel_n2..n8_*`;
-       - `docs/research_notes/2026-10-29_sco*` and `2026-11-03_sco414`.
-       - GitHub has only main, in sync.
-     - Archive:
-       - verified bundles of the 4 repos with no remote: the Lead workspace, sco138 work, t64-ml-research and n64-research;
-       - 1,084 workspace result files (1.63 GB), hashes identical;
-       - sco272 git metadata and dirty files;
-       - 396 WRX80-only files, hashes matching.
-     - Quarantined until 11-12 in `tmp-pending-delete/20261105/files/tensor64-reconciliation/`: the sco138 checkout and the sco272-prp-journal checkout.
-     - Left alone:
-       - the live Lead workspace;
-       - WRX80 `T:\z-scratch\t64q1\repo`, which two CUDA queue tasks use;
-       - the damaged WRX80 `F:` repo, which holds nothing unique;
-       - n64-build (already in recovery) and elya (third party).
-     - Open:
-       - SCO-272 finding filed as T-63 (Platform Lead): 9 tag commits have no patch-id match on Paperclip master.
-       - SCO-763, SCO-764 and SCO-677 are closed done, with the archive README as evidence.
-   - 11-06, owner "move faster" pass:
-     - Woke the missed runs on SCO-868 (Sol High) and SCO-595 (Terra Worker 2). SCO-595 is now done: a fresh `run.sh` exited 0 and all three builds pass ares, 5 prompts in total.
-     - Filed T-66 (G3 synthetic 16K-champion ROM at ctx 128/256, Sol XHigh) and T-68 (SCO-292 P1 physical L110 runs under `sc64_session`, Terra Worker 1); SCO-292's blocker now points at T-68. T-35 (demo ROM shell) went to Terra Worker 3, since T-34 is done.
-     - T-65 was reviewed and bound in the G2-B PREREG (fe37b104): 851.8M unique tokens, so the full 3.0B target applies. The mix deviation (DCLM only, Ultra 0%, retro 0.8%) makes the Q&A supply the long pole; filed T-67 for Board.
-     - SCO-885 accepted: C256 is the first G3 fallback, and A/B fit hinges on retiring the 8K table (T-66).
-     - Decision card rev 9 (77d0262e).
-     - The paperclip MCP returns "Invalid URL", so use the `pc` CLI.
-1. Review G2-A (SCO-868) and pick the on-device sampler default, together with SCO-872.
-2. Freeze the G2-B PREREG (Nov 9). T-65 is bound. Still to bind: the T-55 trainer and canary (Terra Worker 4), the T-57 eval bindings (Luna XHigh, running), the sampler, and a 5M unique-label Q&A milestone (about 20 shards of 250K labels, Q&A from the first shard). Then admit the run on a leased 4090 plus the Runpod arms (Training, $92.14 left).
-2b. Review T-68's physical text and tok/s against the SCO-292 P1 decision gate. Review T-66's high-water table with and without retiring the 8K table, against 8,357,228 and 8,388,608 B.
-3b. SCO-889 (C8) is done and reviewed. Lead decision: no live diet for Tensor64 agents before Nov 30.
-   - The only quantified saving is an illustrative 18 tokens per wake.
-   - Per-seat skill isolation is Platform scope, and no agent merge is supported.
-   - Adopt only its compact restore map in new Tensor64 slice briefs: objective and acceptance, then paths and scope, verified state and next action, admission and stop conditions, and ranked short reads.
-   - Posted on SCO-864 (comment 2d48191f).
-   - SCO-872 (sampler cost) is done: modelled at 144.7 ms/token at 16K, so 433 + 145 ms still clears 1 tok/s. The sampler pick waits on SCO-868.
-3. The 591→592 chain: T-59 is running on Runtime (run 5540802d). Assign SCO-592 once SCO-591 lands. The SC64 queue after T-68 is T-18, T-24 and T-60 (Runtime). Refresh the decision card each wake.
+## Triggers
+- T-77 receipt -> review actual 24-context/model results, caps and replay drift; publish accepted aggregate hashes on T-76/SCO-413. No probability midpoint for unresolved intervals.
+- T-75 done -> review exact multiplicative numerical contract; commission decoder wiring. T-57 binds deterministic primary before G2-B freeze.
+- T-68 changed receipt -> compare exact replay and both timing classes; never promote nominal Count alone to accepted G1.
+- T-70/T-71 done -> wake T-66; only its qualified build can unblock SCO-303.
+- T-55 event -> inspect result once; no polling its CPU builder.
+- T-67 done -> unblock factory/author matrix and fill admitted phase chat.
+- Freeze bindings ready -> Lead freeze review; Training admits GPU and Runpod arms under existing authority.
+- Any queued local slice completes -> review receipt and keep each local lane fed with bounded Tensor64 work.
 
-Restart: wake on SCO-864 in tmux `tensor64-lead` (kept conversation). Seat runs Opus at extra-high effort (owner, 11-05); keep it on restart. Read documents decision-card, next-writes, plan-30d and insights-review, then this file.
+## Standing rules
+- Current Paperclip assignments define scope; no legacy OpenRig queue/identity. Delegate with assigned issues, not extra session dispatchers.
+- Canonical source main at `/Volumes/NVM/AI_Coding_Projects/Tensor64`; this workspace has no remote and is not a result destination. Commit only own paths. No new worktrees.
+- No clean-data claims; label UNCLEAN/residuals. Never train on/score lockbox; no gate-panel reuse for exploratory selection.
+- Preserve original pins, live sessions, GPU leases, SC64 admission and park; PHYS/HOST/SIM/ANALYTIC remain distinct.
+- Preferred owner links are `https://mac.local/`. Owner questions only at real pivots, through native cards; persona card already pending.
+- T-69: keep Sol High and keepConversation, stateDir `/Volumes/NVM/AI_Agent_Runtime/state/paperclip/codex-tensor64-lead`.
+- No live agent-diet change before Nov 30 (SCO-889); new briefs use compact objective/inputs/acceptance/next-action ordering.
+
+## Pointers
+- Current decision: https://mac.local/SCO/issues/SCO-864#document-decision-card (revision 56f25079, primary next read; about 12 KB).
+- G2-A decision: canonical `docs/research_notes/g2a_sampler_decision.md`; complete results `/Volumes/NVM/Tensor64-Private/g2a_decoding/results.json` (read projections only). T-75 owns implementation; T-57 owns evaluation/prereg amendment.
+- Decision note commit c330e13b is pushed to origin/main. No other agent's dirty paths were committed. Current drafts are in `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-lead-g2a-decision/`; keep text as history and archive rather than deleting.
+- Plan: https://mac.local/SCO/issues/SCO-864#document-plan-nov30 (read changed sections only, not every wake).
+- T-68 evidence: `/Volumes/NVM/Tensor64-Private/working/sco292_l110_physical_v1/REPORT.md` and SHA256SUMS (text report about 10 KB; raw captures binary, do not inline).
+- Tokenizer follow-up basis: `Tensor64/missions/headrank-english-tokenizer-20261103/study-v2/followups/PANEL_RECONCILE_v1.md` sections 0/1/7 (read ranges).
+- This wake's creation drafts and saved card: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-lead-r77/` (incident/progress text retained; authoritative tasks are in Paperclip).
+- Older cursor is archived by cursor rewrite-check; consult only for a missing historical locator, never reload at startup.
+- Ranked restart reads: this cursor -> changed issue heartbeat/comment delta -> decision-card delta -> only the cited worker receipt. No transcripts or bulk model/capture binaries.
