@@ -150,6 +150,12 @@ def test_p2_dev_rechecks_original_bytes_without_eval(tmp_path):
     assert x.shape == y.shape == (2, 32) and left.shape == (2, 2)
     assert torch.any(y != -100)
     assert not dev.complete_dev  # two windows are not a full DEV BPB pass
+    # Trajectory gate requests the complete original DEV, not a misleading
+    # partially scored byte denominator.
+    targets = sum(int((y != -100).sum()) for _, y, _ in
+                  dev.val_batches("general", 2**31 - 1, 64, torch.device("cpu")))
+    assert targets > 0 and dev.complete_dev
+    assert dev.scored_utf8_bytes == (copied / "DEV.utf8.bin").stat().st_size
 
     with (copied / "DEV.utf8.bin").open("r+b") as raw:
         raw.seek(0)
