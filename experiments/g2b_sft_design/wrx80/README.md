@@ -8,10 +8,11 @@ Example, the SHA below is for the conditional chat-scaled v6 candidate; choose a
 
 ```powershell
 Set-Location R:\Tensor64
-$source = 'P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v6\bundle.json'
-$sha = '27a240c806a54c83eb4eedf1d151821ecb6e2c916d1d46056f85f3b3f4944bd1'
-$stage = 'E:\Tensor64\g2b-prod-v6'
-$runs = 'E:\Tensor64\g2b-runs-v6'
+# After the owner decision, choose exactly one: 'frozen' or 'ffnA'. Never reuse a staged directory across choices.
+$choice = 'frozen'  # change this one line to 'ffnA' only if owner approves
+$source,$sha = if ($choice -eq 'frozen') { 'P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v6\bundle.json', '27a240c806a54c83eb4eedf1d151821ecb6e2c916d1d46056f85f3b3f4944bd1' } elseif ($choice -eq 'ffnA') { 'P:\working\g2b-production-freeze-ffnA-v1\fallback-chat-scaled\bundle.json', 'c780c4c5dc8a5fee999482ba3e364530d7c652d0f7b467080f67fe42278e95e3' } else { throw 'Unknown architecture selection' }
+$stage = "E:\Tensor64\g2b-prod-$choice"
+$runs = "E:\Tensor64\g2b-runs-$choice"
 $seed = 1996  # example only; must be in owner-frozen list
 $map = @('/Volumes/Vault/Agentic/Tensor64=P:\', '/Volumes/NVM/AI_Coding_Projects/Tensor64=R:\Tensor64')
 & .\experiments\g2b_sft_design\wrx80\main.ps1 -SourceBundle $source -SourceSha $sha -StageDir $stage -RunRoot $runs -Seed $seed -Gpu 1 -SourceMap $map -Authorized
@@ -25,7 +26,7 @@ $draftSha = '<INDEPENDENTLY_VERIFIED_DRAFT_SHA>'
 & .\experiments\g2b_sft_design\wrx80\branch.ps1 -StageDir $stage -RunRoot $runs -DraftBranch $draft -DraftSha $draftSha -Seed $seed -Gpu 1 -Authorized
 ```
 
-For automatic restart **after reboot**, register the appropriate script as a Windows startup scheduled task under the same authorized account. First replace every placeholder and use local paths or services that mount inputs before the task starts. The task needs `pwsh.exe` and the checkout available on boot; a startup task does not magically mount network drives. Example for main (register only after approvals; use a dedicated least-privilege account with the correct GPU and file permissions):
+For automatic restart **after reboot**, register the appropriate script as a Windows startup scheduled task under the same authorized account. First replace every placeholder and use local paths or services that mount inputs before the task starts. The task needs `pwsh.exe` and the checkout available on boot; a startup task does not magically mount network drives. Example for the frozen v6 main (register only after approvals; use a dedicated least-privilege account with the correct GPU and file permissions). If the owner selects FFN-A, replace the bundle path, SHA, stage directory and run root below with the chosen values above; this static scheduled-task example does not inherit `$choice`:
 
 ```powershell
 $cred = Get-Credential  # approved task account; do not put the password in a script
