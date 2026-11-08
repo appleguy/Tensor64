@@ -297,6 +297,15 @@ def validate_g2b_production_schedule(args, ap):
             or args.engram_lr_mult != 5.0 or args.aux_coef != 0.01):
         ap.error("G2-B production arguments differ from frozen PREREG schedule")
 
+def validate_g2b_production_arch(overrides, vocab_size):
+    expected = {"d_model": 512, "n_heads": 8, "n_kv_heads": 2, "n_groups": 5,
+                "loops_per_group": [2, 2, 2, 2, 2], "num_experts": 10, "top_k": 1,
+                "head_rank": 128, "head_tied_input": False, "use_moe": True}
+    if (vocab_size != 16384 or any(overrides.get(k) != v for k, v in expected.items())
+            or not isinstance(overrides.get("engram_v2"), dict)):
+        raise ValueError("G2-B architecture differs from frozen PREREG geometry")
+
+
 def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
     """Make each rank/microbatch reproducible and reconstructible from step alone."""
     seed = (args.seed + rank * 1_000_003 + step * 97 + micro) % (2**63 - 1)
@@ -786,6 +795,8 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--g2b-production-bundle", type=Path, default=None)
     ap.add_argument("--g2b-production-bundle-sha", default=None)
+    ap.add_argument("--g2b-branch-bundle", type=Path, default=None)
+    ap.add_argument("--g2b-branch-bundle-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-train", type=Path, default=None,
                     help="Experimental small CPU-only G2-B fixture manifest (synthetic or labelled mixed canary); not a production launch path")
     ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
@@ -1089,6 +1100,9 @@ def main() -> None:
     production = args.g2b_production_bundle is not None or args.g2b_production_bundle_sha is not None
     if production and (fixture or not args.g2b_production_bundle or not args.g2b_production_bundle_sha):
         ap.error("G2-B production requires a bundle and SHA, without fixture options")
+    if (args.g2b_branch_bundle is not None or args.g2b_branch_bundle_sha is not None) and (
+            not production or not args.g2b_branch_bundle or not args.g2b_branch_bundle_sha):
+        ap.error("G2-B branch bundle and SHA require a production bundle")
     if production:
         if (is_distributed or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
@@ -1098,6 +1112,10 @@ def main() -> None:
         validate_g2b_production_schedule(args, ap)
         from experiments.g2b_sft_design.production_replay import load_bundle
         production_binding = load_bundle(args.g2b_production_bundle, args.g2b_production_bundle_sha, tokenizer_file)
+        branch_binding = None
+        if args.g2b_branch_bundle is not None:
+            from experiments.g2b_sft_design.production_replay import load_branch_bundle
+            branch_binding = load_branch_bundle(args.g2b_branch_bundle, args.g2b_branch_bundle_sha, production_binding)
     if not fixture and (args.g2b_cpu_fixture_p2_original_dev or args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
                         or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
                         or args.g2b_cpu_fixture_chat_store_sha is not None
@@ -1160,6 +1178,11 @@ def main() -> None:
     runtime_max_seq_len = max(512, args.seq_len)
     arch_overrides, arch_provenance = resolve_arch_overrides(
         args.arch, args.arch_file, runtime_vocab_size, runtime_max_seq_len)
+    if production:
+        if (arch_provenance["source_kind"] != "file"
+                or arch_provenance["design_sha256"] != production_binding["architecture_sha256"]):
+            raise ValueError("G2-B architecture file differs from production bundle")
+        validate_g2b_production_arch(arch_overrides, runtime_vocab_size)
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
         ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
@@ -1384,7 +1407,8 @@ def main() -> None:
         from experiments.g2b_sft_design.production_replay import ProductionReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
         sampler = ProductionReplay(production_binding, tokenizer._t, args.seq_len, seed=args.seed, left_len=left_ctx_len)
-        fixture_boundaries = Boundaries()
+        fixture_boundaries = Boundaries(branch_step=production_binding["schedule"]["branch_step"],
+                                        unique_target=production_binding["schedule"]["unique_target"])
     elif fixture:
         from experiments.g2b_sft_design.source_catalog import load_fixture_manifests
         from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
@@ -1644,18 +1668,25 @@ def main() -> None:
                     sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
                 else:
                     sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t, store=decay_chat_store)
+            if production and ck["sampler_state"]["phase"] == "decay":
+                if branch_binding is None or ck.get("g2b_branch_bundle_sha256") != branch_binding["sha256"]:
+                    raise ValueError("G2-B decay resume requires the pinned decay and SFT branch bundle")
+                sampler.transition_decay(branch_binding["decay"], tokenizer._t)
             sampler.set_state(ck["sampler_state"])
             if production:
                 saved = ck.get("g2b_production_boundaries")
                 if not isinstance(saved, dict):
                     raise ValueError("G2-B production checkpoint lacks boundaries")
                 fixture_boundaries = Boundaries(**saved)
-                if (fixture_boundaries.branch_step != 19465 or fixture_boundaries.unique_target != 5000000
-                        or fixture_boundaries.branch_saved != (ck["step"] >= 19465)
-                        or fixture_boundaries.milestone_saved != (sampler.ledger.unique_chat_labels >= 5000000)):
+                if (fixture_boundaries.branch_step != production_binding["schedule"]["branch_step"]
+                        or fixture_boundaries.unique_target != production_binding["schedule"]["unique_target"]
+                        or fixture_boundaries.branch_saved != (ck["step"] >= fixture_boundaries.branch_step)
+                        or fixture_boundaries.milestone_saved != (sampler.ledger.unique_chat_labels >= fixture_boundaries.unique_target)):
                     raise ValueError("G2-B production checkpoint boundary mismatch")
-                if fixture_boundaries.branch_saved:
-                    raise RuntimeError("G2-B branch held: pinned decay and SFT admissions and branch resume are required")
+                if fixture_boundaries.branch_saved and sampler.phase == "stable":
+                    if branch_binding is None:
+                        raise RuntimeError("G2-B branch held: pinned decay and SFT admission bundle required")
+                    sampler.transition_decay(branch_binding["decay"], tokenizer._t)
                 if device.type == "cuda":
                     if "cuda_rng" not in ck:
                         raise ValueError("G2-B production checkpoint lacks CUDA RNG")
@@ -1723,6 +1754,8 @@ def main() -> None:
                 args, run_meta["arch_config"], active_opt_flags)
         if production:
             d["g2b_production_bundle_sha256"] = args.g2b_production_bundle_sha
+            if sampler.phase == "decay":
+                d["g2b_branch_bundle_sha256"] = branch_binding["sha256"]
             d["g2b_production_boundaries"] = vars(fixture_boundaries).copy()
             d["g2b_production_update_contract"] = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)
             if with_opt and device.type == "cuda":

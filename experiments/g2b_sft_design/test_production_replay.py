@@ -35,29 +35,36 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     storepath = tmp_path / 'test.sqlite'
     meta = build(P2, production.P2_RECEIPT, TOK, production.TOKENIZER, storepath, limit=4)
     store = P2GeneralStore(storepath, meta['store_sha256'])
-    binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'root': P2}
+    binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'root': P2,
+               'schedule': {'branch_step': 19465, 'unique_target': 5000000}}
     # Test-only injection: no CLI or environment switch can relax production
     # admission or schedule. The actual trainer, replay, DEV and checkpoint run.
     monkeypatch.setattr(production, 'load_bundle', lambda *args: binding)
     monkeypatch.setattr(trainer, 'validate_g2b_production_schedule', lambda *args: None)
+    monkeypatch.setattr(trainer, 'validate_g2b_production_arch', lambda *args: None)
     arch = dict(d_model=16, n_heads=2, n_kv_heads=1, head_dim=8,
                 n_physical_layers=1, loops=1, shared_ffn_hidden=16,
                 num_experts=2, expert_ffn_hidden=8, top_k=1, use_moe=False, use_engram=False)
     (tmp_path / 'arch.json').write_text(json.dumps(arch))
+    binding['architecture_sha256'] = hashlib.sha256((tmp_path / 'arch.json').read_bytes()).hexdigest()
     common = ['--data-dir', str(tmp_path), '--tokenizer', str(TOK),
               '--g2b-production-bundle', str(tmp_path / 'unused'), '--g2b-production-bundle-sha', 'a'*64,
               '--device', 'cpu', '--no-persona-eval', '--mix', 'general=1', '--steps', '3',
               '--batch-size', '2', '--seq-len', '32', '--grad-accum', '1', '--warmup', '1',
               '--arch-file', str(tmp_path / 'arch.json'), '--log-every', '1', '--val-every', '3',
               '--val-seqs', '2', '--ckpt-every', '1', '--finite-guard', 'abort']
-    def run(directory, extra=()):
+    def run(directory, extra=(), *, cloud=False):
         monkeypatch.setattr(sys, 'argv', ['train', *common, '--save-dir', str(directory), *extra])
-        trainer.main()
+        if cloud:
+            from experiments.cloud_probe import train_t64cs as cloud_trainer
+            cloud_trainer.main()
+        else:
+            trainer.main()
     full, resume = tmp_path / 'full', tmp_path / 'resume'
     run(full)
     pause = tmp_path / 'pause'
     pause.write_text('hold')
-    run(resume, ['--pause-file', str(pause)])
+    run(resume, ['--pause-file', str(pause)], cloud=True)
     pause.unlink()
     run(resume, ['--pause-file', str(pause)])
     a = torch.load(full / 'latest.pt', map_location='cpu', weights_only=False)
@@ -71,6 +78,40 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert 'val_nll_general' in json.loads((full / 'progress.jsonl').read_text().splitlines()[-1])
     with pytest.raises(ValueError, match='binding or update contract'):
         run(resume, ['--lr', '0.007'])
+    from experiments.g2b_sft_design.templates import load_tokenizer
+    tok = load_tokenizer(TOK)
+    original = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
+    original.set_state(a['sampler_state'])
+    decay = dict(manifest, phase='decay', manifest_sha256='d' * 64)
+    original.transition_decay(decay, tok)
+    state = original.state()
+    continued = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
+    continued.transition_decay(decay, tok)
+    continued.set_state(state)
+    for _ in range(3):
+        for x, y in zip(original.batch(2, torch.device('cpu')), continued.batch(2, torch.device('cpu'))):
+            assert torch.equal(x, y)
+    changed = dict(decay, records=[dict(r) for r in decay['records']])
+    changed['records'][0]['turns'] = [['user', 'changed identity'], ['assistant', 'answer']]
+    wrong = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
+    wrong.set_state(a['sampler_state'])
+    with pytest.raises(ValueError, match='identity changed'):
+        wrong.transition_decay(changed, tok)
+    # Test-only early branch: hold, refuse absent branch binding, then resume
+    # the same trainer with decay/SFT admission injected and saved by hash.
+    binding['schedule']['branch_step'] = 1
+    branch_dir = tmp_path / 'branch-run'
+    run(branch_dir)
+    assert (branch_dir / 'g2b_production_branch.pt').is_file()
+    with pytest.raises(RuntimeError, match='pinned decay and SFT admission bundle'):
+        run(branch_dir)
+    branch = {'sha256': 'c' * 64, 'decay': decay, 'sft': decay}
+    monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: branch)
+    run(branch_dir, ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
+                     '--g2b-branch-bundle-sha', 'c' * 64])
+    final = torch.load(branch_dir / 'latest.pt', map_location='cpu', weights_only=False)
+    assert final['step'] == 3 and final['sampler_state']['phase'] == 'decay'
+    assert final['g2b_branch_bundle_sha256'] == 'c' * 64
 
 
 def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path, monkeypatch):
@@ -93,7 +134,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         'role': 'TRAIN', 'manifest_sha256': manifest['sha256']})
     leakage = write('leakage.json', {'schema': 't64-g2b-chat-leakage-v1', 'status': 'PASS',
         'role': 'TRAIN', 'manifest_sha256': manifest['sha256'],
-        'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels']})
+        'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels', 'references']})
     rule = write('rules.json', {'schema': 't64-g2b-branch-rules-v1', 'phases': ['decay', 'sft'],
         'role': 'TRAIN', 'max_cumulative_chat_uses': 4, 'rights_and_independent_leakage_required': True})
     dummy = write('dummy.json', {})
@@ -112,10 +153,29 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
                 'qat_bits': 4, 'qat_scale': 'q15', 'unique_target': 5000000}
     bundle = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'schedule': schedule,
               'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage},
-              'branch_rules': rule, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
+              'branch_rules': rule, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     assert loaded['manifest']['records'][0]['record_id'] == 'one'
+    def phase(name):
+        m = write(name + '.json', {'version': 1, 'role': 'TRAIN', 'phase': name,
+            'train_source_families': ['family'], 'sources': [{'source_id': 'source', 'path': 'chat.jsonl',
+            'sha256': hashlib.sha256(content).hexdigest(), 'kind': 'chat'}]})
+        r = write(name + '-rights.json', {'schema': 't64-g2b-chat-rights-v1', 'status': 'PASS',
+            'role': 'TRAIN', 'manifest_sha256': m['sha256']})
+        l = write(name + '-leakage.json', {'schema': 't64-g2b-chat-leakage-v1', 'status': 'PASS',
+            'role': 'TRAIN', 'manifest_sha256': m['sha256'],
+            'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels', 'references']})
+        return {'manifest': m, 'rights': r, 'leakage': l}
+    branch = {'schema': 't64-g2b-branch-bundle-v1', 'stable_bundle_sha256': b['sha256'],
+              'decay': phase('decay'), 'sft': phase('sft')}
+    ref = write('branch.json', branch)
+    bound = production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
+    assert bound['decay']['phase'] == 'decay' and bound['sft']['phase'] == 'sft'
+    branch.pop('sft')
+    ref = write('branch.json', branch)
+    with pytest.raises(ValueError, match='missing sft admission'):
+        production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     bundle['stable_chat'].pop('rights')
     b = write('bundle.json', bundle)
     with pytest.raises(ValueError, match='missing rights binding'):
