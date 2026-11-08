@@ -143,7 +143,7 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     reserved = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
     reserved.set_state(fa['sampler_state'])
     limits = np.full(chat_store.count, 4, dtype=np.uint8)
-    limits[0] = 0
+    limits[:2] = 0
     reserved.transition_decay(decay, tok, chat_store, max_exposures=limits)
     for _ in range(10):
         assert reserved._draw('chat') is not None
@@ -154,6 +154,15 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     resumed_reserved.set_state(reserved_snapshot)
     assert all(torch.equal(x, y) for x, y in zip(reserved.batch(1, torch.device('cpu')),
                                                 resumed_reserved.batch(1, torch.device('cpu'))))
+    sft_view = dict(manifest, phase='sft', manifest_sha256='e' * 64)
+    reserved.transition_sft(sft_view, tok, chat_store, ordered=True)
+    assert reserved._draw('chat', ordinal=0) is not None
+    ordered_snapshot = reserved.state()
+    ordered_clone = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    ordered_clone.transition_decay(decay, tok, chat_store, max_exposures=limits)
+    ordered_clone.transition_sft(sft_view, tok, chat_store, ordered=True)
+    ordered_clone.set_state(ordered_snapshot)
+    assert reserved._draw('chat', ordinal=1) == ordered_clone._draw('chat', ordinal=1)
     pre = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
     pre.set_state(fa['sampler_state'])
     pre.transition_decay(decay, tok, chat_store)

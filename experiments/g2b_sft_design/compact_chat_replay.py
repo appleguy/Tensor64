@@ -25,6 +25,7 @@ class CompactChatReplay:
         self.pending_extension = False
         self.exposures = np.zeros(store.count, dtype=np.uint8)
         self.phase_limits = np.full(store.count, 4, dtype=np.uint8)
+        self.ordered = False
         self.active = np.empty(store.count, dtype=np.uint32)
         self.remaining = 0
         self.view = None
@@ -53,7 +54,7 @@ class CompactChatReplay:
         self.store_history.append(store.sha256)
         self.pending_extension = True
 
-    def set_phase(self, phase, ordinals, binding, pairs=None, *, max_exposures=None):
+    def set_phase(self, phase, ordinals, binding, pairs=None, *, max_exposures=None, ordered=False):
         """Bind a sorted store-ordinal view; preserve exposures across phases."""
         _check_sha(binding)
         if (phase not in self.counts or (self.phase, phase) not in
@@ -63,6 +64,8 @@ class CompactChatReplay:
                 or (len(ordinals) and int(ordinals[-1]) >= self.store.count)
                 or np.any(ordinals[1:] <= ordinals[:-1])):
             raise ValueError("invalid sorted chat phase view")
+        if type(ordered) is not bool or (ordered and phase != "sft"):
+            raise ValueError("ordered replay is restricted to SFT")
         if max_exposures is None:
             limits = np.full(self.store.count, 4, dtype=np.uint8)
             limit_bytes = b""
@@ -81,16 +84,17 @@ class CompactChatReplay:
             raise ValueError("invalid paired chat view")
         self.pairs = pairs
         self.phase_limits = limits
+        self.ordered = ordered
         self.pending_pair = None
         self.phase, self.phase_binding = phase, binding
         self.phase_bindings[phase] = binding
         self.view = ordinals.copy()
         pair_bytes = b"".join(int(k).to_bytes(4, "little") + int(v).to_bytes(4, "little") for k, v in sorted(pairs.items()))
-        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes() + pair_bytes + limit_bytes).hexdigest()
+        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes() + pair_bytes + limit_bytes + (b"\x00ordered-v1" if ordered else b"")).hexdigest()
         eligible = self._eligible(self.exposures)
         self.active[:len(eligible)] = eligible
         self.remaining = len(eligible)
-        self.slots = {int(v): i for i, v in enumerate(eligible)} if pairs else {}
+        self.slots = {int(v): i for i, v in enumerate(eligible)} if pairs or self.ordered else {}
         self.pending_extension = False
 
     def _eligible(self, exposures):
@@ -107,19 +111,28 @@ class CompactChatReplay:
             self.active[slot] = last
             self.slots[last] = slot
 
-    def draw(self):
+    def draw(self, *, ordinal=None):
         if self.pending_extension:
             raise RuntimeError("chat store extension requires next phase")
         if self.view is None or not self.remaining:
             raise RuntimeError("chat phase exhausted or unbound")
+        if ordinal is not None and (not self.ordered or type(ordinal) is not int):
+            raise ValueError("invalid ordered chat draw")
         if self.pending_pair is not None:
+            if ordinal is not None and ordinal != self.pending_pair:
+                raise ValueError("ordered chat draw splits voice pair")
             ordinal = self.pending_pair
             slot = self.slots[ordinal]
             self.pending_pair = None
             finishing_pair = True
         else:
-            slot = int(self.rng.integers(self.remaining))
-            ordinal = int(self.active[slot])
+            if ordinal is None:
+                slot = int(self.rng.integers(self.remaining))
+                ordinal = int(self.active[slot])
+            else:
+                if ordinal not in self.slots:
+                    raise ValueError("ordered chat record is exhausted or out of view")
+                slot = self.slots[ordinal]
             finishing_pair = False
             if ordinal in self.pairs:
                 self.pending_pair = self.pairs[ordinal]
@@ -137,8 +150,11 @@ class CompactChatReplay:
             elif ordinal not in self.pairs and self.exposures[ordinal] == self.phase_limits[ordinal]:
                 self._remove(ordinal)
         elif self.exposures[ordinal] == self.phase_limits[ordinal]:
-            self.remaining -= 1
-            self.active[slot] = self.active[self.remaining]
+            if self.ordered:
+                self._remove(ordinal)
+            else:
+                self.remaining -= 1
+                self.active[slot] = self.active[self.remaining]
         counts = self.counts[self.phase]
         counts["labels"] += len(supervised)
         counts["masked"] += self.store.seq_len - len(supervised)
@@ -199,7 +215,7 @@ class CompactChatReplay:
         self.exposures = counts.copy()
         self.active[:len(active)] = active
         self.remaining = len(active)
-        self.slots = {int(v): i for i, v in enumerate(active)} if self.pairs else {}
+        self.slots = {int(v): i for i, v in enumerate(active)} if self.pairs or self.ordered else {}
         self.pending_pair = pending
         self.phase_bindings = dict(bindings)
         self.unique_labels = unique

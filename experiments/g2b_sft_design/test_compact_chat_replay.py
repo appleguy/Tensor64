@@ -272,3 +272,28 @@ def test_decay_reservation_limit_survives_resume_and_preserves_sft_capacity(stor
     for _ in range(8):
         r.draw()
     assert r.exposures.tolist() == [4, 4, 4]
+
+
+def test_ordered_sft_draw_checkpoint_resume_and_caps(store):
+    view = np.array([0, 1, 2], dtype=np.uint32)
+    def fresh():
+        r = CompactChatReplay(store)
+        r.set_phase('stable', view, 'a' * 64)
+        r.set_phase('decay', view, 'b' * 64)
+        r.set_phase('sft', view, 'c' * 64, ordered=True)
+        return r
+    r = fresh()
+    assert r.draw(ordinal=2)['record_id'] == store.get_ordinal(2)['record_id']
+    saved = r.state()
+    clone = fresh(); clone.set_state(saved)
+    order = [1, 0, 2, 2, 2, 1, 1, 1]
+    assert [r.draw(ordinal=i) for i in order] == [clone.draw(ordinal=i) for i in order]
+    assert r.exposures.tolist() == [1, 4, 4]
+    with pytest.raises(ValueError, match='exhausted or out of view'):
+        r.draw(ordinal=2)
+    other = CompactChatReplay(store)
+    other.set_phase('stable', view, 'a' * 64)
+    other.set_phase('decay', view, 'b' * 64)
+    other.set_phase('sft', view, 'c' * 64)
+    with pytest.raises(ValueError, match='binding changed'):
+        other.set_state(saved)

@@ -306,10 +306,10 @@ class ProductionReplay(VerifiedReplay):
     def transition_decay(self, train, tokenizer, store, *, max_exposures=None):
         self._transition_chat("decay", train, tokenizer, store, max_exposures=max_exposures)
 
-    def transition_sft(self, train, tokenizer, store):
-        self._transition_chat("sft", train, tokenizer, store)
+    def transition_sft(self, train, tokenizer, store, *, ordered=False):
+        self._transition_chat("sft", train, tokenizer, store, ordered=ordered)
 
-    def _transition_chat(self, phase, train, tokenizer, store, *, max_exposures=None):
+    def _transition_chat(self, phase, train, tokenizer, store, *, max_exposures=None, ordered=False):
         if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")} or train.get("phase") != phase:
             raise ValueError("invalid G2-B chat phase transition")
         if self._chat is not None and not store.extends(self._chat.store):
@@ -323,7 +323,7 @@ class ProductionReplay(VerifiedReplay):
             self._chat.set_phase("stable", np.empty(0, dtype=np.uint32), self.root_train_sha)
         else:
             self._chat.extend_store(store)
-        self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs, max_exposures=max_exposures)
+        self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs, max_exposures=max_exposures, ordered=ordered)
         self.ledger.bind_phase(phase, train["manifest_sha256"])
         self.train_sha, self.phase = train["manifest_sha256"], phase
         if phase in {"decay", "sft"}:
@@ -352,11 +352,13 @@ class ProductionReplay(VerifiedReplay):
             rows.append(row)
         return self._tensor_batch(rows, device)
 
-    def _draw(self, kind):
+    def _draw(self, kind, *, ordinal=None):
+        if ordinal is not None and (kind != "chat" or self.phase != "sft"):
+            raise ValueError("ordered draws require SFT chat")
         if kind == "chat":
             if not self._chat.remaining:
                 return None
-            row = self._chat.draw()
+            row = self._chat.draw(ordinal=ordinal)
             counts = self._chat.counts[self.phase]
             self.ledger.counts[self.phase]["chat"] = counts["labels"]
             self.ledger.counts[self.phase]["eos"] = counts["eos"]
