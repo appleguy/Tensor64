@@ -21,7 +21,21 @@
       "nominal_positions": 200015872,
       "stage_a_bpb_ce": 1.5512024046079145,
       "stage_a_bpb_kd": 1.550449018270341,
-      "exclusion": "499-document Stage A selection, not P2/SCO-873 DEV; no comparable 500M or 1.5B checkpoints located"
+      "exclusion": "499-document Stage A selection, not P2/SCO-873 DEV; no comparable 500M or 1.5B checkpoints located",
+      "tokenizer_sha256": "b6f63c50d653ef599d101e892776483d4b776c77a848c030feef307fc55a8b98",
+      "panel_manifest_sha256": "fd57fbbaea35d61a927b71a006fa70e1cf302e16fab23455d1f461f6f24d0881",
+      "source_files": [
+        {
+          "path": "/Volumes/NVM/Tensor64-Private/teacher-eval-20261101-sco339/CE_BPB.json",
+          "sha256": "33183092e10d276f52a66f6c4f569e68b26333e5edc81cf3fa5318b32e778896",
+          "checkpoint_sha256": "0fffd9c7f16ea7e369e140fd2a2ff0478c467dc55e3883c752bb3d08d8608983"
+        },
+        {
+          "path": "/Volumes/NVM/Tensor64-Private/teacher-eval-20261101-sco339/KD_BPB.json",
+          "sha256": "44cfa012cefe14509ea275698d244308dfaa64a4c185f0ff4e4f6304e5923598",
+          "checkpoint_sha256": "260add3a7c158812f3b749bf6402257c4f9f8946ed983a1738216169578c1e89"
+        }
+      ]
     },
     {
       "run": "SCO-339 original 8K reference",
