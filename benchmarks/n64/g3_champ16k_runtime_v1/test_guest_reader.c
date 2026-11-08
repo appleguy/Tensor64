@@ -72,6 +72,16 @@ int main(void) {
     inject_reset = false; irq_mode = false; stream.pending = 1;
     if (!g3_read_input(NULL, 0, out) || fences != 1 || stream.pending || broken) return 4;
     if (g3_read_input(NULL, E_VOCAB, out)) return 5;
+#if G3_INPUT_ROW_CACHE && G3_INPUT_CACHE_WAYS > 1
+    g3_cache_clear();
+    if (!g3_read_input(NULL,0,out)) return 10;
+    inject_reset=true;
+    if (g3_read_input(NULL,1,out)) return 11;
+    inject_reset=false;
+    unsigned before=dmas;
+    if (!g3_read_input(NULL,0,out) || out[0]!=0.5f || dmas!=before) return 12;
+    if (!g3_read_input(NULL,1,out) || out[0]!=1.0f || dmas==before) return 13;
+#endif
     puts("guest PI reader scheduler/SD-hold, reset, cache and 64KiB split: PASS");
     return 0;
 }
