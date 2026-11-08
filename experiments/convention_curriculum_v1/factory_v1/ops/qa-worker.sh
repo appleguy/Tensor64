@@ -11,19 +11,11 @@ mkdir -p "$ROOT" || exit 1
 if ! mkdir "$ROOT/worker.lock" 2>/dev/null; then echo 'worker lock exists: inspect before removing' >&2; exit 1; fi
 trap 'rmdir "$ROOT/worker.lock"' EXIT
 cd "$REPO" || exit 1
-while :; do
-  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
-  BATCH=$(mktemp -d "$ROOT/batch.XXXXXXXX") || exit 1
-  echo "factory invocation in $BATCH"
-  "$BIN/factory-nar-v18" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" >"$BATCH/factory.log" 2>&1
-  RC=$?
-  # Never repeat any incomplete effect. Only the exact local renewable-budget
-  # error is eligible for a new invocation; all other errors stop this worker.
-  if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then echo "factory stopped rc=$RC; inspect $BATCH/factory.log"; exit 1; fi
-  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
-  # Historical unknowns may be carried forward only when explicitly held in
-  # both the cursor and report; never delete or replay their intents.
-  if ! "$PY" - "$ROOT/run" <<'PYCODE'
+# A rejected completed output may be re-entered once to let the current binary
+# record its hold. Never loop on an unrecognized/infrastructure Forge failure.
+LAST_FORGE_UNIT=""
+check_unknowns() {
+  "$PY" - "$ROOT/run" <<'PYCODE'
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
@@ -37,7 +29,27 @@ unsafe = [p for p in unknown if p.relative_to(root).parts[1] not in held]
 for path in unknown: print(f'unknown effect: {path.relative_to(root)}')
 if unsafe: raise SystemExit('unheld unknown effects; do not retry')
 PYCODE
-  then exit 1; fi
+}
+while :; do
+  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
+  BATCH=$(mktemp -d "$ROOT/batch.XXXXXXXX") || exit 1
+  echo "factory invocation in $BATCH"
+  "$BIN/factory-nar-v18" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" >"$BATCH/factory.log" 2>&1
+  RC=$?
+  if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
+  if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then
+    if grep -Fq 'existing forge.py command failed: exit status 2; stderr="ERROR: ' "$BATCH/factory.log"; then
+      check_unknowns || exit 1
+      UNIT=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("current_unit", ""))' "$ROOT/run/cursors/luna-terra.json") || exit 1
+      if [ -n "$UNIT" ] && [ "$UNIT" != "$LAST_FORGE_UNIT" ]; then
+        echo "completed Forge rejection on $UNIT; re-enter once to persist hold"
+        LAST_FORGE_UNIT="$UNIT"
+        continue
+      fi
+    fi
+    echo "factory stopped rc=$RC; inspect $BATCH/factory.log"; exit 1
+  fi
+  check_unknowns || exit 1
   "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
   M="$BATCH/native/pilot-manifest.json"; H=$(shasum -a 256 "$M" | awk '{print $1}')
   "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
