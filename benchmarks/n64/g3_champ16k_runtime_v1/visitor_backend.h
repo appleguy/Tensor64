@@ -9,7 +9,8 @@
 enum { VISITOR_PIECE_MAX = 128 };
 /* Driver step must consume history[pos], use history[0..pos] for Engram,
  * advance KV exactly once, and return the rank-128 Q6 logits when requested.
- * reset/cancel own all PI/SD scheduling and must quiesce before returning.
+ * reset/step/cancel own PI/SD scheduling and must quiesce before returning,
+ * so the caller can safely draw or use USB between UI ticks.
  * This adapter does not itself bind a physical decoder or display. */
 typedef struct {
     bool (*reset)(void *);
