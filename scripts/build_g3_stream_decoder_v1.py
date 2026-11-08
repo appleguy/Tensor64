@@ -36,6 +36,7 @@ SD_EXTENTS = None
 PHYSICAL = False
 SUSTAINED_HOST = False
 SUSTAINED = False
+SUSTAINED_DEBUG = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -183,12 +184,15 @@ def main_bytes(*args, **kwargs):
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
     if SUSTAINED:
-        s = sustained_guest.stage(s)
+        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    SUSTAINED_DEBUG = '--g3-sustained-debug' in sys.argv[1:]
+    if SUSTAINED_DEBUG: sys.argv.remove('--g3-sustained-debug')
     SUSTAINED = '--g3-sustained' in sys.argv[1:]
+    if SUSTAINED_DEBUG and not SUSTAINED: raise SystemExit('diagnostic requires --g3-sustained')
     if SUSTAINED: sys.argv.remove('--g3-sustained')
     SUSTAINED_HOST = SUSTAINED or '--g3-sustained-host' in sys.argv[1:]
     if '--g3-sustained-host' in sys.argv: sys.argv.remove('--g3-sustained-host')

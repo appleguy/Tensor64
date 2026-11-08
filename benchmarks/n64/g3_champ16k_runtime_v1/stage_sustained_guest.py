@@ -1,7 +1,7 @@
 """Fail-closed staging of the 128-prompt/128-output real SD decoder loop."""
 
 
-def stage(s: str) -> str:
+def stage(s: str, diagnostic: bool = False) -> str:
     before = '    unsigned traffic_steps = 0;\n'
     after = '\nfail:\n'
     if s.count(before) != 1 or s.count(after) != 1:
@@ -119,6 +119,25 @@ static void stage_hook(unsigned stage, unsigned begin) {
     free_case_memory(&resident);
     return CASE_OK;
 '''
+    if diagnostic:
+        body = body.replace('stream.model_pass_index=pos; stream.tok_pass=0;',
+                            'stream.model_pass_index=pos; stream.tok_pass=0; eng_timed=(pos==136); eng_tok_j=0;')
+        anchor = '        if (next<0 || sd_pending || !sd_done || sd_failed || sd_jobs != 1) {'
+        if body.count(anchor) != 1: raise ValueError('diagnostic source drift')
+        body = body.replace(anchor, r'''        if (pos==136 && next>=0) {
+            uint32_t qk=0,qv=0;
+            for (unsigned i=0;i<X5E_VEC;i++) {
+                uint32_t a=(uint32_t)eng_q6[0][i], b=(uint32_t)eng_q6[0][X5E_VEC+i];
+                uint8_t ka[4]={a>>24,a>>16,a>>8,a}, va[4]={b>>24,b>>16,b>>8,b};
+                qk=x5e_crc32(qk,ka,4); qv=x5e_crc32(qv,va,4);
+            }
+            char rows[X5E_LOOKUPS*X5R_ROW_BYTES*2+1];
+            for (unsigned r=0;r<X5E_LOOKUPS;r++) hex_line(rows+r*X5R_ROW_BYTES*2,eng_rows[0][r],X5R_ROW_BYTES);
+            w7_log("T64BENCH,G3_DIAG,pos=%u,x_before_crc=%08x,k_crc=%08x,v_crc=%08x,x_after_crc=%08x,rows=%s\n",pos,
+                   (unsigned)e_crc32_be_floats(eng_xb[0],X5E_VEC),qk,qv,
+                   (unsigned)e_crc32_be_floats(eng_xa[0],X5E_VEC),rows);
+        }
+''' + anchor)
     left = left.replace('stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;',
                         'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;')
     return left + body + after + right
