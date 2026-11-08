@@ -13,6 +13,8 @@ assert 'LOADS_PER_STEP * 255u' in s
 assert 'pos<255' in s and 'pos>=127' in s
 assert 'eng_timed=false; eng_apply=true' in s
 assert 'sd_token_start(&stream,pos)' in s
+assert 'pos>=127 && !x5_pi_fast_set(true)' in s
+assert 'held=x5_dom1_is(4u,0u)' in s and 'cleared=x5_pi_fast_set(false)' in s
 assert 'history[2*(pos+1)]' in s
 assert 'half*128*E_HD' in s and 'half*128*2' in s
 assert 'g3_val_second' in s and '+second[d]' in s

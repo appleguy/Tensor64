@@ -77,8 +77,20 @@ static void stage_hook(unsigned stage, unsigned begin) {
         sd_stats_reset(); g3_stage_sd_overlap=0; g3_stage_eng_overlap=0; memset(state.ticks,0,sizeof state.ticks);
         uint64_t eng_begin=stream.engram_ticks;
         uint32_t t0=TICKS_READ();
+#if X5V6_PI_FAST
+        /* Include both timing switches in committed latency; AUX polling stays
+         * at normal timing. Check every token, not just the final register. */
+        if (pos>=127 && !x5_pi_fast_set(true)) { X5_STEP_FAIL("pi_fast_set", "pos=%u",pos); goto fail; }
+#endif
         bool ok=sd_token_start(&stream,pos);
         int next=ok ? e_step(&model,&state,&rsp_backend,id,pos>=127) : -1;
+#if X5V6_PI_FAST
+        if (pos>=127) {
+            bool held=x5_dom1_is(4u,0u);
+            bool cleared=x5_pi_fast_set(false);
+            if (!held || !cleared) { X5_STEP_FAIL("pi_fast_held_or_clear", "pos=%u,held=%u,cleared=%u",pos,held,cleared); goto fail; }
+        }
+#endif
         uint32_t elapsed=TICKS_READ()-t0;
         if (next<0 || sd_pending || !sd_done || sd_failed || sd_jobs != 1) {
             X5_STEP_FAIL("sustained_step", "pos=%u,rc=%d,pending=%u,done=%u,sd_failed=%u,jobs=%u",pos,next,(unsigned)sd_pending,(unsigned)sd_done,(unsigned)sd_failed,(unsigned)sd_jobs); goto fail;
