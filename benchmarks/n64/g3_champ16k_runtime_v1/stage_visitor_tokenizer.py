@@ -21,7 +21,9 @@ def stage(path, expected, out):
     model, pre = doc['model'], doc['pre_tokenizer']
     if (model['type'] != 'BPE' or len(model['vocab']) != 16384 or
         pre != {'type':'ByteLevel','add_prefix_space':False,'trim_offsets':True,'use_regex':True} or
-        doc['decoder']['type'] != 'ByteLevel'):
+        doc['decoder']['type'] != 'ByteLevel' or doc.get('normalizer') is not None or
+        model.get('dropout') is not None or model.get('continuing_subword_prefix') is not None or
+        model.get('end_of_word_suffix') is not None or model.get('ignore_merges') is not False):
         raise ValueError('unsupported tokenizer configuration')
     vocab = model['vocab']
     if set(vocab.values()) != set(range(16384)):
