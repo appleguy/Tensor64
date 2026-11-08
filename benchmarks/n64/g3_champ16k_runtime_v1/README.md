@@ -175,3 +175,16 @@ file must be independently proven contiguous and its exact physical base
 verified; changing a build parameter does not allocate storage. File-backed
 production job tests exercise base 8192 and 1000000, including token 8192 vs
 the 16384 missing-context sentinel. Trained banks require matching export.
+
+A later authorized physical filesystem pass listed `/` and `/tensor64`, then
+scanned exFAT's allocation bitmap with FatFs: 128,100,204,544 bytes free,
+well over twice the 134,227,968-byte bank. It uploaded only the explicitly
+named synthetic/untrained bank into `/tensor64`; no raw-sector write was used.
+The file has a FAT chain, not NoFatChain: all 1,025 cluster links were checked,
+yielding 13 physical extents. A full physical `cart_card_rd_dram` readback
+(the same read routine used by `sd_run_job`) matched the source bank SHA-256.
+Raw logs, extent list and ROMs are under Tensor64-Private/working. `--g3-sd-extents
+JSON` accepts a checked, nonoverlapping full-coverage list of `[LBA, sectors]`
+pairs and maps the guest's logical sector before each job. `--g3-physical`
+requires that explicit list and builds only the SD-hold case; it is not an
+emulator build and does not imply physical fit or a successful decode.
