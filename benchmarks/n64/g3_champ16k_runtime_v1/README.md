@@ -188,3 +188,16 @@ JSON` accepts a checked, nonoverlapping full-coverage list of `[LBA, sectors]`
 pairs and maps the guest's logical sector before each job. `--g3-physical`
 requires that explicit list and builds only the SD-hold case; it is not an
 emulator build and does not imply physical fit or a successful decode.
+
+The physical ctx128 SD-hold case subsequently completed on SC64: its four
+teacher-forced timed-token IDs and full-logit CRCs, source-bank rows, and four
+Engram intermediate CRCs all match the full CPU replay. Prefill is the existing
+non-SD control path; this is not a sustained-generation or trained-model
+claim. The legacy capture verifier initially reported failure because it
+assumed a fixed contiguous 8192-based bank and did not set the G3 replay asset
+path. `verify_physical.py BUILD CAPTURE NEW_OUTPUT` revalidates the preserved
+CRC-checked SRAM capture with its manifest extent map and G3 assets, retaining
+the legacy verifier's other checks; that revalidation passed. The original
+failure receipt is preserved. `compare_physical.py` independently checks the
+logged rows against source-bank extraction and compares token/logit and Engram
+CRCs with the precomputed host replay.
