@@ -2260,7 +2260,7 @@ def main() -> None:
                     metrics = rec["g2b_production"]
                     metrics["realized_chat_share"] = counts["chat"] / total_valid if total_valid else None
                     metrics["realized_general_share"] = counts["general"] / total_valid if total_valid else None
-                    metrics["general_epoch_equivalents"] = sampler.p2.consumed_targets() / sampler.general_eligible_labels
+                    metrics["general_epoch_equivalents"] = sum(sampler.ledger.counts[p]["general"] for p in ("stable", "decay", "sft")) / sampler.general_eligible_labels
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")
