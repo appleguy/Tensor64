@@ -57,10 +57,15 @@ def extract(row, store, limit=1800):
             'rights': row['rights']}
 
 
-def select(root, per_topic, exclude_families=()):
+def select(root, per_topic, exclude_families=(), topic_quotas=None):
     if not 1 <= per_topic <= 2000:
         raise ValueError('per-topic must be between 1 and 2000')
-    receipt_path, manifest = root / 'receipt.json', root / 'TRAIN.jsonl'
+    quotas = {topic: per_topic for topic in TOPICS}
+    for topic, count in (topic_quotas or {}).items():
+        if topic not in quotas or not 1 <= count <= 2000:
+            raise ValueError('invalid topic quota')
+        quotas[topic] = count
+    receipt_path, manifest = root / 'receipt.json', root / 'TRAIN.jsonl' 
     if file_sha(receipt_path) != RECEIPT_SHA or file_sha(manifest) != TRAIN_SHA:
         raise ValueError('P2 receipt or TRAIN manifest hash mismatch')
     receipt = json.loads(receipt_path.read_bytes())
@@ -73,7 +78,7 @@ def select(root, per_topic, exclude_families=()):
         for line in inputs:
             row = json.loads(line)
             topic = row.get('topic_class')
-            if topic not in counts or counts[topic] >= per_topic or row.get('source_family') in families:
+            if topic not in counts or counts[topic] >= quotas[topic] or row.get('source_family') in families:
                 continue
             try:
                 passage = extract(row, store)
@@ -86,9 +91,9 @@ def select(root, per_topic, exclude_families=()):
             rows.append(passage)
             families.add(row['source_family'])
             counts[topic] += 1
-            if all(count == per_topic for count in counts.values()):
+            if all(counts[t] == quotas[t] for t in TOPICS):
                 break
-    if any(count != per_topic for count in counts.values()):
+    if any(counts[t] != quotas[t] for t in TOPICS):
         raise ValueError(f'insufficient P2 TRAIN families by topic: {counts}')
     return {'schema': 't64-p2-qa-passages-v1', 'status': 'UNREVIEWED_NOT_FOR_TRAINING',
             'receipt_sha256': RECEIPT_SHA, 'train_manifest_sha256': TRAIN_SHA,
@@ -103,6 +108,7 @@ def main():
     parser.add_argument('--per-topic', type=int, default=4)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--exclude-plan', type=Path, action='append', default=[])
+    parser.add_argument('--topic-quota', action='append', default=[], metavar='TOPIC=COUNT')
     args = parser.parse_args()
     out = args.out.resolve()
     if not out.is_relative_to(PRIVATE) or out == PRIVATE:
@@ -111,7 +117,13 @@ def main():
     for path in args.exclude_plan:
         plan = json.loads(path.read_bytes())
         excluded.update(unit['source']['p2']['source_family'] for unit in plan['units'])
-    result = select(args.root, args.per_topic, excluded)
+    quotas = {}
+    for item in args.topic_quota:
+        topic, count = item.split('=', 1)
+        if topic in quotas:
+            raise ValueError('duplicate topic quota')
+        quotas[topic] = int(count)
+    result = select(args.root, args.per_topic, excluded, quotas)
     result['excluded_source_families'] = sorted(excluded)
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with os.fdopen(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as f:
