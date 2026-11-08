@@ -638,7 +638,7 @@ func codexLinearPacing(err error) bool {
 		return false
 	}
 	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "linear allowance exceeded") && strings.Contains(msg, "quota refused")
+	return strings.Contains(msg, "linear allowance exceeded") || strings.Contains(msg, "quota refused")
 }
 func quotaError(err error) bool {
 	if err == nil {

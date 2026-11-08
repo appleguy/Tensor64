@@ -223,3 +223,21 @@ func TestLocalHeldMarkerBindsOriginalIntent(t *testing.T) {
 		t.Fatal("unbound local marker accepted")
 	}
 }
+
+func TestCodexLinearPacingClassification(t *testing.T) {
+	for _, tt := range []struct {
+		text string
+		want bool
+	}{
+		{"Codex quota reserve refused: routeq: quota REFUSED run=nar-x: linear allowance exceeded", true},
+		{"linear allowance exceeded", true},
+		{"routeq: quota REFUSED", true},
+		{"HTTP 429 actual rate limit", false},
+		{"quota exhausted hard cap", false},
+		{"connection refused", false},
+	} {
+		if got := codexLinearPacing(errors.New(tt.text)); got != tt.want {
+			t.Errorf("%q: got %v want %v", tt.text, got, tt.want)
+		}
+	}
+}
