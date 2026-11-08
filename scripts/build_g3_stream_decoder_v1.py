@@ -51,6 +51,8 @@ SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
 INPUT_ROW_CACHE = False
 INPUT_CACHE_WAYS = 1
+TRAINED_ROUTER_ONLY = False
+NO_TRACE_BUFFER = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -129,6 +131,12 @@ def staged(source, *args, **kwargs):
         spec = importlib.util.spec_from_file_location('g3_trained_router_stage', HERE / 'stage_trained_router.py')
         router_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(router_stage)
         router_stage.stage(source)
+        if TRAINED_ROUTER_ONLY:
+            path = source / upstream.CORE / 'e2e_core.c'
+            stage.replace_once(path,
+                'int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bool want_logits) {',
+                'int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bool want_logits) {\n'
+                '    if (!m || !m->g3_router_asset) return -1; /* no synthetic-router fallback */')
         hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
     if T75:
@@ -209,6 +217,8 @@ def write_json(path, data):
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
+        data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
+        data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
         if ROUTER_PAYLOAD is not None:
             data['moe_router_schedule'] = 'synchronous_prev_token_early_full_fp32_v1'
@@ -250,6 +260,14 @@ def main_bytes(*args, **kwargs):
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
+    if NO_TRACE_BUFFER:
+        old = '''    trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
+    if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
+    memset(trace_mem, 0, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
+    x5t_main.buf = (x5_ev *)trace_mem; x5t_main.cap = TRACE_MAIN_CAP;
+    x5t_isr.buf = (x5_ev *)trace_mem + TRACE_MAIN_CAP; x5t_isr.cap = TRACE_ISR_CAP;'''
+        if s.count(old) != 1 or 'x5t_on = 1' in s: raise ValueError('sustained trace-disable source drift')
+        s = s.replace(old, '    /* Sustained-only: x5t_on remains zero, so no trace buffers are allocated. */', 1)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
@@ -265,6 +283,10 @@ if __name__ == '__main__':
         del sys.argv[i:i+2]
     T75 = '--g3-t75' in sys.argv[1:]
     if T75: sys.argv.remove('--g3-t75')
+    TRAINED_ROUTER_ONLY = '--g3-trained-router-only' in sys.argv[1:]
+    if TRAINED_ROUTER_ONLY: sys.argv.remove('--g3-trained-router-only')
+    NO_TRACE_BUFFER = '--g3-no-trace-buffer' in sys.argv[1:]
+    if NO_TRACE_BUFFER: sys.argv.remove('--g3-no-trace-buffer')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']
@@ -332,12 +354,15 @@ if __name__ == '__main__':
         raise SystemExit('physical sustained build requires --g3-sustained')
     if SUSTAINED and not PHYSICAL:
         raise SystemExit('--g3-sustained requires --g3-physical')
+    if TRAINED_ROUTER_ONLY and ROUTER_PAYLOAD is None:
+        raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
+    if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG or SUSTAINED_PROFILE):
+        raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
         upstream.CASES = upstream.SD_CASES = upstream.STEADY_CASES = ['p5_sd8_hold_steady']
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
-    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1]),
-                     '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
+    sys.argv[1:1] = (['--a2-flex-widths'] if widths != (704, 640) else []) + ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', str(widths[0]), '--moe-expert', str(widths[1])] + ([] if TRAINED_ROUTER_ONLY else ['--moe-router-gemv', '--a2-router-defer']) + ['--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
     upstream.main()

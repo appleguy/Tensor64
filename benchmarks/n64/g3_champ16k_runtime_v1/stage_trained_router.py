@@ -46,7 +46,22 @@ def stage(root):
                 } else if (be->moe_route_defer) {
                     if (!be->moe_route_defer(be->ctx, s->pos + 1u, s->x, s->moe_next)) return -1;
                 } else {'''
-    replace(c,old,new)
+    if old in c.read_text():
+        replace(c,old,new)
+    else:
+        old_sync = '''                if (!x5v6_moe_routes(s->x, E_LAYERS, X5V6_MOE_E, s->moe_next)) return -1;
+                if (be->moe_routes_ready)
+                    be->moe_routes_ready(be->ctx, s->pos + 1u, s->moe_next, E_LAYERS);'''
+        new_sync = '''                if (m->g3_router_asset) {
+                    float src[E_D], tmp[E_D];
+                    for (unsigned d=0;d<E_D;++d) src[d]=s->x[d]+s->g3_shared[d];
+                    if (!g3_trained_route(m->g3_router_asset,E_D,E_LAYERS,X5V6_MOE_E,
+                                          src,false,1e-6f,tmp,s->moe_next,s->g3_gate_next)) return -1;
+                    if (be->moe_routes_ready) be->moe_routes_ready(be->ctx,s->pos+1u,s->moe_next,E_LAYERS);
+                } else {
+''' + old_sync + '''
+                }'''
+        replace(c,old_sync,new_sync)
     old = '''            if (!linear(s, be, &EX[2], s->ff, s->down)) return -1;
             TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));'''
     new = '''            if (!linear(s, be, &EX[2], s->ff, s->down)) return -1;
