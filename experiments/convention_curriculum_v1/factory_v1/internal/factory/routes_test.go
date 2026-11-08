@@ -91,11 +91,11 @@ func TestPlanAndRunRoutePreflight(t *testing.T) {
 }
 
 func TestRequestRequiresCatalogAndProviderControls(t *testing.T) {
-	req := ModelRequest{Model: "native-fleet/qwen@qwen3.8-27b-3090", Route: "native-fleet/qwen", Family: "qwen", AuthorFamily: "gpt", Role: "critic", Prompt: "x", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/tmp/r", FreshContext: true, ToolsDisabled: true}
+	req := ModelRequest{Model: "native-fleet/qwen@qwen3.8-27b-3090", Route: "native-fleet/qwen", Family: "qwen", AuthorFamily: "gpt", Role: "critic", Prompt: "x", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/tmp/r", FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
 	if err := ValidateModelRequest(req); err != nil {
 		t.Fatal(err)
 	}
-	for _, mutate := range []func(*ModelRequest){func(r *ModelRequest) { r.ToolsDisabled = false }, func(r *ModelRequest) { r.FreshContext = false }, func(r *ModelRequest) { r.AuthorFamily = "qwen" }, func(r *ModelRequest) { r.Model = "sonnet" }, func(r *ModelRequest) { r.Family = "gpt" }} {
+	for _, mutate := range []func(*ModelRequest){func(r *ModelRequest) { r.DynamicToolsDisabled = false }, func(r *ModelRequest) { r.FreshContext = false }, func(r *ModelRequest) { r.AuthorFamily = "qwen" }, func(r *ModelRequest) { r.Model = "sonnet" }, func(r *ModelRequest) { r.Family = "gpt" }} {
 		bad := req
 		mutate(&bad)
 		if err := ValidateModelRequest(bad); err == nil {

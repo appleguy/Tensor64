@@ -53,6 +53,7 @@ func run(args []string) error {
 	pacerLog := fs.String("pacer-log", defaultPacerLog, "live burstq event log")
 	authorModel := fs.String("author-model", "", "catalog model identity (plan/inspect only; not capacity admission)")
 	criticModel := fs.String("critic-model", "", "independent-family catalog model identity (plan/inspect only)")
+	invoker := fs.String("invoker", "nar", "model host: nar or none")
 	pacerLane := fs.String("pacer-lane", "luna", "burstq lane controlling this run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -75,9 +76,17 @@ func run(args []string) error {
 		}
 		ctx := context.Background()
 		config := factory.DefaultConfig()
+		var modelInvoker factory.ModelInvoker
+		switch *invoker {
+		case "nar":
+			modelInvoker = factory.StandaloneNAR{}
+		case "none":
+		default:
+			return errors.New("invoker must be nar or none")
+		}
 		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
-			Config: config, Timeout: 10 * time.Minute}
+			Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
 		report, err := factory.RunSmoke(ctx, pipeline, factory.SmokeOptions{PlanPath: *planPath,
 			TokenizerPath: *tokenizer, TokenizerSHA256: *tokenizerSHA, EOSID: *eosID,
 			EncodeSpecialTokens: *encodeSpecial, Label: *label, AllowPartial: *allowPartial})

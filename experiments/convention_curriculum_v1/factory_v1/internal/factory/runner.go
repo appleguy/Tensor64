@@ -11,17 +11,19 @@ import (
 )
 
 type ModelRequest struct {
-	Family           string
-	Model            string
-	Route            string
-	Role             string
-	AuthorFamily     string
-	Prompt           string
-	WorkingDirectory string
-	SchemaPath       string
-	ResponsePath     string
-	FreshContext     bool
-	ToolsDisabled    bool
+	Family               string
+	Model                string
+	Route                string
+	Role                 string
+	AuthorFamily         string
+	Prompt               string
+	WorkingDirectory     string
+	SchemaPath           string
+	ResponsePath         string
+	FreshContext         bool
+	DynamicToolsDisabled bool
+	WebSearchDisabled    bool
+	ReadOnlySandbox      bool
 }
 
 type Usage struct {
@@ -31,17 +33,27 @@ type Usage struct {
 	Known        bool  `json:"known"`
 }
 
+type Isolation struct {
+	FreshContext             bool   `json:"fresh_context"`
+	WebSearchDisabled        bool   `json:"web_search_disabled"`
+	DynamicToolsDisabled     bool   `json:"dynamic_tools_disabled"`
+	ProviderBuiltinsDisabled bool   `json:"provider_builtins_disabled"`
+	Sandbox                  string `json:"sandbox"`
+	WorkingDirectory         string `json:"working_directory"`
+}
+
 type ModelResult struct {
-	Model     string `json:"model"`
-	Family    string `json:"family"`
-	Role      string `json:"role"`
-	Response  string `json:"response"`
-	Usage     Usage  `json:"usage"`
-	WallNanos int64  `json:"wall_nanos"`
+	Isolation Isolation `json:"isolation"`
+	Model     string    `json:"model"`
+	Family    string    `json:"family"`
+	Role      string    `json:"role"`
+	Response  string    `json:"response"`
+	Usage     Usage     `json:"usage"`
+	WallNanos int64     `json:"wall_nanos"`
 }
 
 // ModelInvoker is supplied by the authorized Paperclip NAR host runtime. It
-// must honor FreshContext and ToolsDisabled for each request. This module
+// must honor the declared provider controls for each request. This module
 // intentionally contains no model CLI launcher.
 type ModelInvoker interface {
 	Invoke(context.Context, ModelRequest) (ModelResult, error)
@@ -70,8 +82,8 @@ func ValidateModelRequest(r ModelRequest) error {
 	if r.Prompt == "" || r.WorkingDirectory == "" || r.SchemaPath == "" || r.ResponsePath == "" {
 		return errors.New("prompt, isolated working directory, output schema and response path are required")
 	}
-	if !r.FreshContext || !r.ToolsDisabled {
-		return errors.New("model requests require a fresh context with tools disabled")
+	if !r.FreshContext || !r.DynamicToolsDisabled || !r.WebSearchDisabled || !r.ReadOnlySandbox {
+		return errors.New("model requests require fresh context, disabled dynamic tools and web search, and read-only sandbox")
 	}
 	return nil
 }

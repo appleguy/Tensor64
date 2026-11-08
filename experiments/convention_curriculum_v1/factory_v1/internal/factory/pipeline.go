@@ -22,16 +22,18 @@ const draftsPerStyle = DraftsPerUnit / 2
 var safePathPart = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 
 type CallReceipt struct {
-	Schema         string `json:"schema"`
-	Family         string `json:"family"`
-	Model          string `json:"model"`
-	AuthorFamily   string `json:"author_family"`
-	Role           string `json:"role"`
-	PromptSHA256   string `json:"prompt_sha256"`
-	SchemaSHA256   string `json:"output_schema_sha256"`
-	ResponseSHA256 string `json:"response_sha256"`
-	Usage          Usage  `json:"usage"`
-	WallNanos      int64  `json:"wall_nanos"`
+	Schema         string     `json:"schema"`
+	Family         string     `json:"family"`
+	Model          string     `json:"model"`
+	Route          string     `json:"route"`
+	AuthorFamily   string     `json:"author_family"`
+	Role           string     `json:"role"`
+	PromptSHA256   string     `json:"prompt_sha256"`
+	SchemaSHA256   string     `json:"output_schema_sha256"`
+	ResponseSHA256 string     `json:"response_sha256"`
+	Usage          Usage      `json:"usage"`
+	WallNanos      int64      `json:"wall_nanos"`
+	Isolation      *Isolation `json:"isolation,omitempty"`
 }
 
 type BundleResult struct {
@@ -488,7 +490,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if err := readJSON(receiptPath, &receipt); err != nil {
 			return "", CallReceipt{}, err
 		}
-		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Model != binding.Model || receipt.AuthorFamily != opts.RouteBinding.Author.Family || receipt.Role != role {
+		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Model != binding.Model || receipt.Route != binding.Route || receipt.AuthorFamily != opts.RouteBinding.Author.Family || receipt.Role != role {
 			return "", CallReceipt{}, errors.New("saved model receipt does not match this request")
 		}
 		body, err := os.ReadFile(responsePath)
@@ -509,14 +511,14 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	req := ModelRequest{Model: binding.Model, Route: binding.Route, Family: family, Role: role, AuthorFamily: opts.RouteBinding.Author.Family, Prompt: prompt,
 		WorkingDirectory: scratchDir(dir), SchemaPath: schemaPath, ResponsePath: responsePath,
-		FreshContext: true, ToolsDisabled: true}
+		FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
 	if err := ValidateModelRequest(req); err != nil {
 		return "", CallReceipt{}, err
 	}
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
-	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
+	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err
@@ -537,11 +539,14 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if model.Family != family || model.Model != binding.Model || model.Role != role || model.Response == "" {
 		return "", CallReceipt{}, errors.New("NAR model result does not match the requested family, role, or nonempty response")
 	}
+	if !model.Isolation.FreshContext || !model.Isolation.WebSearchDisabled || !model.Isolation.DynamicToolsDisabled || model.Isolation.Sandbox != "read-only" || model.Isolation.WorkingDirectory != req.WorkingDirectory {
+		return "", CallReceipt{}, errors.New("NAR result does not attest requested isolation")
+	}
 	if err := writeNew(responsePath, []byte(model.Response)); err != nil {
 		return "", CallReceipt{}, err
 	}
-	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash,
-		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos}
+	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash,
+		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Isolation: &model.Isolation}
 	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err

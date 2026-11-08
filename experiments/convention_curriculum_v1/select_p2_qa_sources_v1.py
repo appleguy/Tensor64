@@ -1,0 +1,105 @@
+"""Select bounded P2 TRAIN passages for unreviewed Q&A authoring, not training.
+
+This does not admit source rights or generated examples. Only the TRAIN manifest
+and byte store are opened. Excerpts retain byte offsets into the hashed document.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+
+ROOT = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1')
+PRIVATE = Path('/Volumes/NVM/Tensor64-Private').resolve()
+RECEIPT_SHA = '1095cbec50b0eb4a6fce1b5bba89e3be1d18c6de070c0d8c1c9b20a6f81d477d'
+TRAIN_SHA = '11bd54e9c89a824eda1f74bd32262eb6a4b23478a4f5755d9026d4eec3710865'
+TOPICS = ('retro_games_hardware', 'science_nature_stable_knowledge', 'english_language_narratives', 'grounded_conversation', 'explicit_ultra_persona')
+
+
+def file_sha(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(4 * 1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def extract(row, store, limit=1800):
+    if row.get('role') != 'train' or row.get('split') != 'TRAIN' or row.get('topic_class') not in TOPICS:
+        raise ValueError('not an eligible P2 TRAIN topic')
+    if row.get('exclusion') is not None or row.get('rights', {}).get('status') != 'not_flagged_by_pinned_gate':
+        raise ValueError('source is excluded or rights gate is flagged')
+    ref = row['original_utf8']
+    offset, length = ref['offset'], ref['length']
+    if not isinstance(offset, int) or not isinstance(length, int) or offset < 0 or not 8 <= length <= 4_000_000:
+        raise ValueError('invalid original document span')
+    store.seek(offset)
+    raw = store.read(length)
+    if len(raw) != length or hashlib.sha256(raw).hexdigest() != row['sha256']:
+        raise ValueError('original document hash mismatch')
+    text = raw.decode('utf-8')[:limit]
+    if len(text.strip()) < 100:
+        raise ValueError('passage is too short')
+    excerpt = text.encode('utf-8')
+    return {'doc_id': row['doc_id'], 'source_family': row['source_family'], 'topic_class': row['topic_class'],
+            'role': 'train', 'document_sha256': row['sha256'], 'document_offset': offset,
+            'document_length': length, 'excerpt_start': 0, 'excerpt_end': len(excerpt),
+            'excerpt_sha256': hashlib.sha256(excerpt).hexdigest(), 'excerpt': text,
+            'rights': row['rights']}
+
+
+def select(root, per_topic):
+    if not 1 <= per_topic <= 100:
+        raise ValueError('per-topic must be between 1 and 100')
+    receipt_path, manifest = root / 'receipt.json', root / 'TRAIN.jsonl'
+    if file_sha(receipt_path) != RECEIPT_SHA or file_sha(manifest) != TRAIN_SHA:
+        raise ValueError('P2 receipt or TRAIN manifest hash mismatch')
+    receipt = json.loads(receipt_path.read_bytes())
+    if (receipt.get('admission_verdict') != 'PASS' or receipt.get('status') != 'UNCLEAN' or
+            receipt['output_files']['TRAIN.jsonl']['sha256'] != TRAIN_SHA):
+        raise ValueError('P2 receipt does not bind admitted TRAIN')
+    counts = {topic: 0 for topic in TOPICS}
+    rows, families = [], set()
+    with manifest.open('rb') as inputs, (root / 'TRAIN.utf8.bin').open('rb') as store:
+        for line in inputs:
+            row = json.loads(line)
+            topic = row.get('topic_class')
+            if topic not in counts or counts[topic] >= per_topic or row.get('source_family') in families:
+                continue
+            try:
+                passage = extract(row, store)
+            except (ValueError, UnicodeError):
+                continue
+            rows.append(passage)
+            families.add(row['source_family'])
+            counts[topic] += 1
+            if all(count == per_topic for count in counts.values()):
+                break
+    if any(count != per_topic for count in counts.values()):
+        raise ValueError(f'insufficient P2 TRAIN families by topic: {counts}')
+    return {'schema': 't64-p2-qa-passages-v1', 'status': 'UNREVIEWED_NOT_FOR_TRAINING',
+            'receipt_sha256': RECEIPT_SHA, 'train_manifest_sha256': TRAIN_SHA,
+            'counts': counts,
+            'ultra_note': 'P2 topic labels are automated; an explicit_ultra_persona label does not establish actual Ultra facts or rights. Ultra is a voice applied to independently verified source facts.',
+            'passages': rows}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, default=ROOT)
+    parser.add_argument('--per-topic', type=int, default=4)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    out = args.out.resolve()
+    if not out.is_relative_to(PRIVATE) or out == PRIVATE:
+        raise ValueError('output must be under Tensor64-Private')
+    result = select(args.root, args.per_topic)
+    out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as f:
+        json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
+        f.write('\n')
+    print(json.dumps({'status': result['status'], 'counts': result['counts']}))
+
+
+if __name__ == '__main__':
+    main()
