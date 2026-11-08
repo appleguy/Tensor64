@@ -65,6 +65,7 @@ type UnitResult struct {
 }
 
 type PipelineOptions struct {
+	GlobalStopPath    string
 	SafetyPolicy      string
 	RepoRoot          string
 	OutputRoot        string
@@ -580,6 +581,14 @@ func reviewDisposition(bundle reviewBundle) (accepted int, repairable bool, disa
 	return accepted, repairable, disagreements
 }
 
+func quotaError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "429") || strings.Contains(message, "quota") || strings.Contains(message, "rate limit") || strings.Contains(message, "rate-limit") || strings.Contains(message, "rate_limit")
+}
+
 var errSafetySkip = errors.New("author skipped unsuitable or unparseable source")
 
 // Empty records is the schema-compatible SKIP signal. Invalid author JSON is
@@ -685,6 +694,16 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 			}
 		}
 	}
+	if opts.GlobalStopPath != "" {
+		if err := RequirePrivateOutput(opts.GlobalStopPath); err != nil {
+			return "", CallReceipt{}, err
+		}
+		if _, err := os.Stat(opts.GlobalStopPath); err == nil {
+			return "", CallReceipt{}, errors.New("global stop is set; refusing new model calls")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", CallReceipt{}, err
+		}
+	}
 	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
 	if err != nil {
@@ -701,6 +720,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	model, err := opts.Invoker.Invoke(callCtx, req)
 	if err != nil {
+		if opts.GlobalStopPath != "" && quotaError(err) {
+			if stopErr := writeNew(opts.GlobalStopPath, []byte("quota-or-rate-limit\n")); stopErr != nil && !errors.Is(stopErr, os.ErrExist) {
+				return "", CallReceipt{}, fmt.Errorf("quota failure %v; global stop write failed: %w", err, stopErr)
+			}
+		}
 		return "", CallReceipt{}, err
 	}
 	if model.Family != family || model.Model != binding.Model || model.Role != role || model.Response == "" {

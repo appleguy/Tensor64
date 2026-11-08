@@ -55,6 +55,7 @@ func run(args []string) error {
 	authorModel := fs.String("author-model", "", "catalog model identity (plan/inspect only; not capacity admission)")
 	criticModel := fs.String("critic-model", "", "independent-family catalog model identity (plan/inspect only)")
 	invoker := fs.String("invoker", "nar", "model host: nar or none")
+	globalStop := fs.String("global-stop", "", "shared private stop file; never removed automatically")
 	maxCalls := fs.Int("max-calls", 0, "required NAR run-wide call budget (1-400, including prior intents)")
 	renewableBudget := fs.Bool("renewable-budget", false, "apply max-calls to this invocation rather than lifetime; bind this policy to the plan")
 	holdUnknown := fs.String("hold-unknown-unit", "", "explicitly hold the current unit after an unknown-effect call; never replay it")
@@ -91,7 +92,7 @@ func run(args []string) error {
 		}
 		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
-			MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
+			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
 		report, err := factory.RunSmoke(ctx, pipeline, factory.SmokeOptions{PlanPath: *planPath,
 			TokenizerPath: *tokenizer, TokenizerSHA256: *tokenizerSHA, EOSID: *eosID,
 			EncodeSpecialTokens: *encodeSpecial, Label: *label, AllowPartial: *allowPartial})

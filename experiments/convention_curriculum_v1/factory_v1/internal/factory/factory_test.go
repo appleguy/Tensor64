@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -272,5 +273,16 @@ func TestSafetyAuthorResponse(t *testing.T) {
 	}
 	if err := safetyAuthorResponse(`{"records":[{"candidate_id":"x"}]}`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestQuotaErrorClassification(t *testing.T) {
+	for _, s := range []string{"HTTP 429", "Rate limit exceeded", "quota exhausted", "rate_limit_error"} {
+		if !quotaError(errors.New(s)) {
+			t.Fatalf("not classified: %s", s)
+		}
+	}
+	if quotaError(errors.New("socket disconnected")) {
+		t.Fatal("transport failure classified as quota")
 	}
 }
