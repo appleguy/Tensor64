@@ -143,4 +143,27 @@ static void stage_hook(unsigned stage, unsigned begin) {
                         'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;')
     if diagnostic:
         left = left.replace('LOADS_PER_STEP * 255u', 'LOADS_PER_STEP * 137u')
+        left = left.replace('static uint16_t g3_val_second[', 'static int32_t g3_diag_ref[E_NH*E_CTX];\nstatic uint16_t g3_val_second[')
+        k = '    for (unsigned h=0; h<E_NH; h++) unpack_dots(raw+h*E_CTX*2,E_CTX,dots+h*E_CTX);'
+        if left.count(k)!=1: raise ValueError('diagnostic key anchor drift')
+        left = left.replace(k, k + r'''
+    if (state.pos==136) {
+        if (!e_cpu_backend.key_dots(&state,l,qc,g3_diag_ref)) return false;
+        for (unsigned h=0;h<E_NH;h++) for (unsigned t=0;t<=state.pos;t++)
+            if (dots[h*E_CTX+t]!=g3_diag_ref[h*E_CTX+t]) {
+                w7_log("T64BENCH,G3_DIAG_KEY,l=%u,h=%u,t=%u,rsp=%d,cpu=%d\n",l,h,t,dots[h*E_CTX+t],g3_diag_ref[h*E_CTX+t]);
+                goto key_diag_done;
+            }
+        key_diag_done: ;
+    }''')
+        v = '    return true;\n}\nstatic void rsp_sync'
+        if left.count(v)!=1: raise ValueError('diagnostic value anchor drift')
+        left = left.replace(v, r'''    if (state.pos==136) {
+        if (!e_cpu_backend.value_dots(&state,l,wc,g3_diag_ref)) return false;
+        for (unsigned i=0;i<E_NH*E_HD;i++) if (dots[i]!=g3_diag_ref[i]) {
+            w7_log("T64BENCH,G3_DIAG_VAL,l=%u,i=%u,rsp=%d,cpu=%d\n",l,i,dots[i],g3_diag_ref[i]); break;
+        }
+    }
+''' + v)
+
     return left + body + after + right

@@ -24,6 +24,7 @@ assert 'G3_DIAG,pos=' not in s
 builder.SUSTAINED_DEBUG = True
 diag = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'G3_DIAG,pos=' in diag and 'eng_timed=(pos==136)' in diag
+assert 'e_cpu_backend.key_dots(&state' in diag and 'e_cpu_backend.value_dots(&state' in diag
 assert 'pos<137' in diag and 'LOADS_PER_STEP * 137u' in diag and 'tokens=10,prompt=128' in diag
 if len(sys.argv) > 1:
     lines = [line.split() for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
