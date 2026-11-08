@@ -46,7 +46,7 @@ try {
     Assert-GpuIdle $Gpu $MaxIdleMiB
     $args = @(Base-Args $bundle $ref.path $ref.sha256 $Seed) + @('--steps',"$($bundle.schedule.updates)",
         '--warmup',"$($bundle.schedule.warmup)",'--lr','0.002','--wsd-cooldown-frac','0.15')
-    Invoke-Resumable $save $args
+    Invoke-Resumable $save $args $Gpu $MaxIdleMiB
     $ck = Checkpoint (Join-Path $save 'latest.pt') $ref.sha256 $Seed $bundle.schedule.branch_step 'stable'
     $ck | ConvertTo-Json | Set-Content -Encoding utf8NoBOM -LiteralPath $hold
     Write-Host "HOLD: pinned branch checkpoint at step $($ck.step): $hold"

@@ -18,7 +18,7 @@ function Checkpoint([string]$Path,[string]$Stable,[int]$Seed,[int]$Step,[string]
     if ($LASTEXITCODE -ne 0) { throw 'Checkpoint verification failed' }
     return ($result | ConvertFrom-Json)
 }
-function Invoke-Resumable([string]$Save, [string[]]$Arguments) {
+function Invoke-Resumable([string]$Save, [string[]]$Arguments, [int]$Gpu, [int]$MaxMemoryMiB) {
     New-Item -ItemType Directory -Force -Path $Save | Out-Null
     $started = Join-Path $Save 'RUN_STARTED'
     $pause = Join-Path $Save 'REQUEST_PAUSE'
@@ -33,6 +33,7 @@ function Invoke-Resumable([string]$Save, [string[]]$Arguments) {
         if (-not $first -and -not (@('latest.pt','latest.prev.pt','latest.pt.tmp') | Where-Object { Test-Path (Join-Path $Save $_) })) {
             throw 'No checkpoint after start; refusing to restart from step zero'
         }
+        Assert-GpuIdle $Gpu $MaxMemoryMiB
         $log = Join-Path $Save ("launch-{0}-{1}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $attempt)
         $a = @($Arguments) + @('--save-dir',$Save,'--pause-file',$pause)
         if ($first) { $a += '--no-resume' }

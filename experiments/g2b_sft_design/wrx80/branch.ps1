@@ -39,7 +39,7 @@ try {
     $done = Join-Path $main 'MAIN_COMPLETE.json'
     if (-not (Test-Path $done)) {
         Assert-GpuIdle $Gpu $MaxIdleMiB
-        Invoke-Resumable $main $args
+        Invoke-Resumable $main $args $Gpu $MaxIdleMiB
         $origin = Checkpoint (Join-Path $main 'latest.pt') $ref.sha256 $Seed $bundle.schedule.updates 'decay' $branchSha
         $origin | ConvertTo-Json | Set-Content -Encoding utf8NoBOM -LiteralPath $done
     }
@@ -61,7 +61,7 @@ try {
     $sftArgs = @(Base-Args $bundle $ref.path $ref.sha256 $Seed) + @('--g2b-branch-bundle',$branchFile,'--g2b-branch-bundle-sha',$branchSha,
         '--g2b-sft-from',$origin.path,'--g2b-sft-from-sha',$origin.sha256,'--steps',"$($plan.updates)",
         '--warmup',"$($plan.warmup)",'--lr','0.0001','--wsd-cooldown-frac','0.1')
-    Invoke-Resumable $sft $sftArgs
+    Invoke-Resumable $sft $sftArgs $Gpu $MaxIdleMiB
     if ($plan.status -eq 'skipped') {
         $skip = Get-Content -Raw -LiteralPath (Join-Path $sft 'g2b_sft_skipped.json') | ConvertFrom-Json
         if ($skip.main_checkpoint_sha256 -ne $origin.sha256 -or $skip.branch_bundle_sha256 -ne $branchSha) { throw 'Invalid SFT skip' }
