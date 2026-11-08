@@ -53,15 +53,15 @@ def main():
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--bank-sha256', default=EXPECTED_SHA, help='full expected bank SHA-256 (legacy synthetic bank by default)')
     ap.add_argument('--verify-timeout', type=int, default=300, help='seconds for full SD SHA verification')
-    ap.add_argument('--hold-timeout', type=int, default=900, help='SC64 lease timeout, including verification and decode')
+    ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
     a = ap.parse_args()
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
     expected_sha = a.bank_sha256.lower()
     if not re.fullmatch(r'[0-9a-f]{64}', expected_sha):
         raise ValueError('bank SHA must be 64 hexadecimal characters')
-    if a.verify_timeout < 1 or a.hold_timeout < a.verify_timeout + 600:
-        raise ValueError('hold timeout must cover verification plus 600 seconds for decode and teardown')
+    if a.verify_timeout < 1 or a.hold_timeout < a.verify_timeout + 900:
+        raise ValueError('hold timeout must cover verification plus 900 seconds for decode and teardown')
     bank_size = a.bank.stat().st_size
     if not bank_size or bank_size % 512:
         raise ValueError('bank size must be a positive whole number of sectors')

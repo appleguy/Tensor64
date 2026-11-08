@@ -53,5 +53,5 @@ with tempfile.TemporaryDirectory() as d:
     manifest['engram_layout']['sector_extents'] = [[9000, 2]]
     invoke([], ValueError)
     manifest['engram_layout']['sector_extents'] = [[9000, 3]]
-    invoke(['--verify-timeout', '900', '--hold-timeout', '1500'], ReachedSession)
+    invoke(['--verify-timeout', '900', '--hold-timeout', '1800'], ReachedSession)
 print('PASS: alternate bank size/SHA/extents/timeouts fail closed; console not touched')
