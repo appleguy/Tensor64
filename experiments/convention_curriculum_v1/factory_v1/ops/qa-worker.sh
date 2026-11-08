@@ -7,6 +7,14 @@ REPO=/Volumes/NVM/AI_Coding_Projects/Tensor64
 BIN=/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1
 PLAN="$Q/shard1-partitions-v1/plan-w$N.json"; ROOT="$Q/shard1-w$N"; STOP="$Q/shard1-STOP"
 PY="$Q/receipt-venv-313/bin/python"; TOKEN="$REPO/experiments/g2b_tokenizer/p1_v1/tokenizer.json"
+INVOKER="${T64_QA_INVOKER:-nar}"
+if [ "$INVOKER" = local ]; then
+  INV_ARGS=(--invoker local --route-plan local-deepseek-author/glm-critic --local-pool "$Q/local-slots")
+elif [ "$INVOKER" = nar ]; then
+  INV_ARGS=(--invoker nar)
+else
+  echo "invalid factory invoker $INVOKER" >&2; exit 1
+fi
 mkdir -p "$ROOT" || exit 1
 if ! mkdir "$ROOT/worker.lock" 2>/dev/null; then echo 'worker lock exists: inspect before removing' >&2; exit 1; fi
 trap 'rmdir "$ROOT/worker.lock"' EXIT
@@ -32,7 +40,7 @@ for path in unknown:
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     classification = result.stdout.strip() if result.returncode == 0 else 'unknown_effect'
     print(f'incomplete effect: {path.relative_to(root)} ({classification})')
-    if classification != 'refused_before_start' and path.relative_to(root).parts[1] not in held:
+    if classification not in ('refused_before_start', 'local_retry_held') and path.relative_to(root).parts[1] not in held:
         unsafe.append(path)
 if unsafe: raise SystemExit('unheld unknown effects; do not retry')
 PYCODE
@@ -41,10 +49,16 @@ while :; do
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
   BATCH=$(mktemp -d "$ROOT/batch.XXXXXXXX") || exit 1
   echo "factory invocation in $BATCH"
-  "$BIN/factory-nar-v18" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" >"$BATCH/factory.log" 2>&1
+  "$BIN/factory-nar-v18" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" "${INV_ARGS[@]}" >"$BATCH/factory.log" 2>&1
   RC=$?
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
   if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then
+    if grep -Fq 'refused_before_start: Codex pacing linear allowance exceeded' "$BATCH/factory.log"; then
+      check_unknowns || exit 1
+      echo 'Codex linear quota pacing: wait at least 15 minutes before new admission'
+      for unused in {1..90}; do [ -e "$STOP" ] && { echo 'shared stop set'; exit 0; }; sleep 10; done
+      continue
+    fi
     if grep -Fq 'refused_before_start: Remote Control not connected' "$BATCH/factory.log"; then
       check_unknowns || exit 1
       if [ "$REMOTE_REFUSAL_START" -eq 0 ]; then REMOTE_REFUSAL_START=$SECONDS; fi
@@ -66,9 +80,17 @@ while :; do
   fi
   check_unknowns || exit 1
   REMOTE_REFUSAL_START=0
-  "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
+  if [ "$INVOKER" = local ]; then
+    "$PY" -m experiments.convention_curriculum_v1.factory_v1.ops.qa_local_native compile --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "local compile failed; inspect $BATCH/compile.log"; exit 1; }
+  else
+    "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
+  fi
   M="$BATCH/native/pilot-manifest.json"; H=$(shasum -a 256 "$M" | awk '{print $1}')
-  "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
+  if [ "$INVOKER" = local ]; then
+    "$PY" -m experiments.convention_curriculum_v1.factory_v1.ops.qa_local_native qualify --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "local qualification failed; inspect $BATCH/qualify.log"; exit 1; }
+  else
+    "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
+  fi
   "$BIN/qa-count" "$BATCH/qualified" > "$BATCH/count.json" || exit 1
   LABELS=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["unique_assistant_eos_labels"])' "$BATCH/count.json") || exit 1
   echo "worker $N unique labels=$LABELS target=62500"

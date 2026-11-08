@@ -32,7 +32,7 @@ for path in unknown:
     binary = '/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v18'
     classed = subprocess.run([binary, 'classify-call', '--call-dir', str(path.parent)], capture_output=True, text=True, check=False)
     classification = classed.stdout.strip() if classed.returncode == 0 else 'unknown_effect'
-    allowed = unit in held or classification == 'refused_before_start'
+    allowed = unit in held or classification in ('refused_before_start', 'local_retry_held')
     print(f'incomplete intent: {rel} ({classification}; {"explicitly held" if unit in held else "unheld"})')
     if not allowed:
         unsafe.append(rel)
@@ -62,5 +62,9 @@ print(f'checked incomplete effects: {len(unknown)}; all held or refused before s
 PY
 # Recheck immediately before launch; the worker itself acquires its durable lock.
 if [ -e "$STOP" ] || tmux has-session -t "$SESSION" 2>/dev/null || [ -e "$ROOT/worker.lock" ]; then echo 'stop or concurrent worker appeared' >&2; exit 1; fi
-tmux new-session -d -s "$SESSION" "exec $WORKER $N >> $Q/shard1-logs/w$N.log 2>&1"
+if [ -f "$Q/shard1-local-route" ]; then
+  tmux new-session -d -s "$SESSION" "exec env T64_QA_INVOKER=local $WORKER $N >> $Q/shard1-logs/w$N.log 2>&1"
+else
+  tmux new-session -d -s "$SESSION" "exec $WORKER $N >> $Q/shard1-logs/w$N.log 2>&1"
+fi
 echo "started $SESSION"

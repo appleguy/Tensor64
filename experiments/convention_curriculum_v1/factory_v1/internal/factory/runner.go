@@ -41,16 +41,20 @@ type Isolation struct {
 	ProviderBuiltinsDisabled bool   `json:"provider_builtins_disabled"`
 	Sandbox                  string `json:"sandbox"`
 	WorkingDirectory         string `json:"working_directory"`
+	Endpoint                 string `json:"endpoint,omitempty"`
+	RequestSHA256            string `json:"request_sha256,omitempty"`
 }
 
 type ModelResult struct {
-	Isolation Isolation `json:"isolation"`
-	Model     string    `json:"model"`
-	Family    string    `json:"family"`
-	Role      string    `json:"role"`
-	Response  string    `json:"response"`
-	Usage     Usage     `json:"usage"`
-	WallNanos int64     `json:"wall_nanos"`
+	Isolation     Isolation `json:"isolation"`
+	Model         string    `json:"model"`
+	Family        string    `json:"family"`
+	Role          string    `json:"role"`
+	Response      string    `json:"response"`
+	Usage         Usage     `json:"usage"`
+	WallNanos     int64     `json:"wall_nanos"`
+	Endpoint      string    `json:"endpoint,omitempty"`
+	RequestSHA256 string    `json:"request_sha256,omitempty"`
 }
 
 // ModelInvoker is supplied by the authorized Paperclip NAR host runtime. It
@@ -71,7 +75,7 @@ func ValidateModelRequest(r ModelRequest) error {
 	if r.Role != "author" && r.Role != "critic" {
 		return errors.New("role must be author or critic")
 	}
-	if r.AuthorFamily != "gpt" && r.AuthorFamily != "qwen" {
+	if r.AuthorFamily != "gpt" && r.AuthorFamily != "qwen" && r.AuthorFamily != "deepseek" {
 		return fmt.Errorf("unknown or policy-closed author family %q", r.AuthorFamily)
 	}
 	if r.Role == "author" && r.Family != r.AuthorFamily {

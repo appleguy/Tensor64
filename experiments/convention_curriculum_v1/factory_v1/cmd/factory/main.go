@@ -73,7 +73,9 @@ func run(args []string) error {
 	pacerLog := fs.String("pacer-log", defaultPacerLog, "live burstq event log")
 	authorModel := fs.String("author-model", "", "catalog model identity (plan/inspect only; not capacity admission)")
 	criticModel := fs.String("critic-model", "", "independent-family catalog model identity (plan/inspect only)")
-	invoker := fs.String("invoker", "nar", "model host: nar or none")
+	invoker := fs.String("invoker", "nar", "model host: nar, local, or none")
+	routePlan := fs.String("route-plan", "", "explicit local route transition while preserving existing plan, cursor and SHA")
+	localPool := fs.String("local-pool", factory.DefaultLocalPool, "shared cross-process FIFO local model slots")
 	globalStop := fs.String("global-stop", "", "shared private stop file; never removed automatically")
 	maxCalls := fs.Int("max-calls", 0, "required NAR run-wide call budget (1-400, including prior intents)")
 	renewableBudget := fs.Bool("renewable-budget", false, "apply max-calls to this invocation rather than lifetime; bind this policy to the plan")
@@ -105,12 +107,28 @@ func run(args []string) error {
 		var modelInvoker factory.ModelInvoker
 		switch *invoker {
 		case "nar":
+			if *routePlan != "" {
+				return errors.New("route-plan override requires local invoker")
+			}
 			modelInvoker = factory.StandaloneNAR{}
+		case "local":
+			modelInvoker = factory.LocalChatInvoker{PoolDir: *localPool}
 		case "none":
 		default:
-			return errors.New("invoker must be nar or none")
+			return errors.New("invoker must be nar, local or none")
 		}
-		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
+		var override *factory.RouteBinding
+		if *routePlan != "" {
+			if *routePlan != "local-deepseek-author/glm-critic" {
+				return errors.New("unknown route plan")
+			}
+			binding, err := factory.NewRouteBinding("local/deepseek-v4.1-flash", "local/glm-5.3-flash")
+			if err != nil {
+				return err
+			}
+			override = &binding
+		}
+		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, RouteOverride: override, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
 			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, HoldOnly: *holdOnly, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 32 * time.Minute, Invoker: modelInvoker}
 		if *holdOnly {

@@ -19,6 +19,11 @@ func ClassifyNARAttempt(callDir string) (string, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
+	if held, err := knownLocalHeld(callDir); err != nil {
+		return "", err
+	} else if held {
+		return "local_retry_held", nil
+	}
 	f, err := os.Open(filepath.Join(callDir, "nar-receipt", "receipt.jsonl"))
 	if errors.Is(err, os.ErrNotExist) {
 		return "unknown_effect", nil

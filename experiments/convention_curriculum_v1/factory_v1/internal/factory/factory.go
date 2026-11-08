@@ -305,7 +305,7 @@ type Cursor struct {
 }
 
 func NewCursor(lane, planSHA string) (Cursor, error) {
-	if lane != RouteLunaSonnet && lane != RouteSonnetLuna && lane != "gpt-qwen" && lane != "qwen-gpt" && lane != "luna-terra" {
+	if lane != RouteLunaSonnet && lane != RouteSonnetLuna && lane != "gpt-qwen" && lane != "qwen-gpt" && lane != "luna-terra" && lane != "local-deepseek-author/glm-critic" {
 		return Cursor{}, fmt.Errorf("invalid lane %q", lane)
 	}
 	if len(planSHA) != 64 {

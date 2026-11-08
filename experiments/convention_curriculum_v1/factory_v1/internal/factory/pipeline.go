@@ -38,6 +38,8 @@ type CallReceipt struct {
 	ResponseSHA256    string     `json:"response_sha256"`
 	Usage             Usage      `json:"usage"`
 	WallNanos         int64      `json:"wall_nanos"`
+	Endpoint          string     `json:"endpoint,omitempty"`
+	RequestSHA256     string     `json:"request_sha256,omitempty"`
 	Isolation         *Isolation `json:"isolation,omitempty"`
 }
 
@@ -84,6 +86,8 @@ type PipelineOptions struct {
 	PacerStatePath    string
 	PacerLogPath      string
 	PacerLane         string
+	RouteOverride     *RouteBinding // immutable local cutover, retains source plan SHA and cursor
+	CursorLane        string        // original bound plan lane, never the override
 	Config            Config
 	Timeout           time.Duration
 	Invoker           ModelInvoker
@@ -108,6 +112,9 @@ var unsuitableSource = regexp.MustCompile(`(?i)\b(?:violence|violent|murder|homi
 func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Unit) (UnitResult, error) {
 	if err := opts.Config.Validate(); err != nil {
 		return UnitResult{}, err
+	}
+	if opts.CursorLane == "" {
+		opts.CursorLane = unit.Route
 	}
 	if opts.Invoker == nil {
 		return UnitResult{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
@@ -498,11 +505,18 @@ func repairCallDir(bundleDir string, repair int) string {
 	return filepath.Join(bundleDir, "calls", fmt.Sprintf("author-repair-v%d", repair+1))
 }
 
+func cursorLane(opts PipelineOptions, unit Unit) string {
+	if opts.CursorLane != "" {
+		return opts.CursorLane
+	}
+	return unit.Route
+}
+
 func ensureCursorBundle(opts PipelineOptions, unit Unit, planSHA, label string) error {
 	if opts.CursorPath == "" {
 		return nil
 	}
-	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	cursor, err := LoadCursor(opts.CursorPath, cursorLane(opts, unit), planSHA)
 	if err != nil {
 		return err
 	}
@@ -522,7 +536,7 @@ func saveReviewCursor(opts PipelineOptions, unit Unit, planSHA, label, approvalS
 	if opts.CursorPath == "" {
 		return nil
 	}
-	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	cursor, err := LoadCursor(opts.CursorPath, cursorLane(opts, unit), planSHA)
 	if err != nil {
 		return err
 	}
@@ -538,7 +552,7 @@ func beginCursorRepair(opts PipelineOptions, unit Unit, planSHA, label string, r
 	if opts.CursorPath == "" {
 		return nil
 	}
-	cursor, err := LoadCursor(opts.CursorPath, unit.Route, planSHA)
+	cursor, err := LoadCursor(opts.CursorPath, cursorLane(opts, unit), planSHA)
 	if err != nil {
 		return err
 	}
@@ -619,6 +633,13 @@ func modelOutputRejection(err error) bool {
 	return errors.As(err, &rejected)
 }
 
+func codexLinearPacing(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "linear allowance exceeded") && strings.Contains(msg, "quota refused")
+}
 func quotaError(err error) bool {
 	if err == nil {
 		return false
@@ -733,6 +754,9 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if err != nil {
 			return "", CallReceipt{}, err
 		}
+		if class == "local_retry_held" {
+			return "", CallReceipt{}, &LocalRetryExhausted{Cause: errors.New("previous local request exhausted retries and is durably held")}
+		}
 		if class == "refused_before_start" {
 			// A new sibling retains the refused journal and immutable intent; it
 			// receives a fresh scratch directory and a separately budgeted intent.
@@ -758,7 +782,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
-	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+	if _, ok := opts.Invoker.(StandaloneNAR); ok || isLocalInvoker(opts.Invoker) {
 		if err := checkCallBudgetMode(opts.OutputRoot, opts.MaxCalls, opts.RenewableBudget, opts.sessionStartCalls); err != nil {
 			return "", CallReceipt{}, err
 		}
@@ -798,9 +822,29 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	model, err := opts.Invoker.Invoke(callCtx, req)
 	if err != nil {
-		if opts.GlobalStopPath != "" && quotaError(err) {
+		if opts.GlobalStopPath != "" && quotaError(err) && !codexLinearPacing(err) {
 			if stopErr := writeNew(opts.GlobalStopPath, []byte("quota-or-rate-limit\n")); stopErr != nil && !errors.Is(stopErr, os.ErrExist) {
 				return "", CallReceipt{}, fmt.Errorf("quota failure %v; global stop write failed: %w", err, stopErr)
+			}
+		}
+		var localExhausted *LocalRetryExhausted
+		if errors.As(err, &localExhausted) {
+			marker, _ := json.MarshalIndent(struct {
+				Schema        string `json:"schema"`
+				Model         string `json:"model"`
+				Route         string `json:"route"`
+				IntentSHA256  string `json:"intent_sha256"`
+				Endpoint      string `json:"endpoint"`
+				RequestSHA256 string `json:"request_sha256"`
+			}{"t64-local-retry-held-v1", binding.Model, binding.Route, shaText(string(append(intentBytes, '\n'))), localExhausted.Endpoint, localExhausted.RequestSHA256}, "", "  ")
+			if holdErr := writeNew(filepath.Join(dir, "local-held.json"), append(marker, '\n')); holdErr != nil {
+				return "", CallReceipt{}, fmt.Errorf("local hold marker write failed: %w (original: %v)", holdErr, err)
+			}
+			return "", CallReceipt{}, err
+		}
+		if codexLinearPacing(err) {
+			if class, checkErr := ClassifyNARAttempt(dir); checkErr == nil && class == "refused_before_start" {
+				return "", CallReceipt{}, fmt.Errorf("refused_before_start: Codex pacing linear allowance exceeded; wait 15 minutes: %w", err)
 			}
 		}
 		if strings.Contains(err.Error(), "Remote Control not connected") {
@@ -820,7 +864,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		return "", CallReceipt{}, err
 	}
 	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash,
-		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Isolation: &model.Isolation}
+		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Endpoint: model.Endpoint, RequestSHA256: model.RequestSHA256, Isolation: &model.Isolation}
 	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err
@@ -977,7 +1021,25 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		return PlanRunReport{}, errors.New("unknown safety policy")
 	}
 	opts.SafetyPolicy = plan.SafetyPolicy
+	opts.CursorLane = plan.RouteBinding.ID()
 	opts.RouteBinding = plan.RouteBinding
+	if opts.RouteOverride != nil {
+		if err := opts.RouteOverride.Validate(); err != nil {
+			return PlanRunReport{}, err
+		}
+		if opts.RouteOverride.ID() != "local-deepseek-author/glm-critic" {
+			return PlanRunReport{}, errors.New("route transition permits only DeepSeek author / GLM critic")
+		}
+		if plan.RouteBinding.ID() != "luna-terra" && plan.RouteBinding != *opts.RouteOverride {
+			return PlanRunReport{}, errors.New("route transition requires the original Luna/Terra partition")
+		}
+		if _, ok := opts.Invoker.(LocalChatInvoker); !ok {
+			return PlanRunReport{}, errors.New("local route transition requires local invoker")
+		}
+		opts.RouteBinding = *opts.RouteOverride
+	} else if _, ok := opts.Invoker.(LocalChatInvoker); ok && opts.RouteBinding.ID() != "local-deepseek-author/glm-critic" {
+		return PlanRunReport{}, errors.New("local invoker requires local plan or explicit route transition")
+	}
 	if !plan.Ready && !allowPartial {
 		return PlanRunReport{}, errors.New("plan is below requested source capacity; explicit --allow-partial is required for a smoke run")
 	}
@@ -1002,7 +1064,7 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		return PlanRunReport{}, err
 	}
 	planSHA := shaText(string(planData))
-	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+	if _, ok := opts.Invoker.(StandaloneNAR); ok || isLocalInvoker(opts.Invoker) {
 		lock, err := os.OpenFile(filepath.Join(opts.OutputRoot, "run.lock"), os.O_CREATE|os.O_RDWR, 0600)
 		if err != nil {
 			return PlanRunReport{}, err
@@ -1029,6 +1091,17 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		}{planSHA, opts.MaxCalls, opts.RenewableBudget})
 		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, "call-budget.json"), append(budget, '\n')); err != nil {
 			return PlanRunReport{}, fmt.Errorf("run budget binding: %w", err)
+		}
+	}
+	if opts.RouteOverride != nil {
+		cutover, _ := json.MarshalIndent(struct {
+			Schema     string       `json:"schema"`
+			PlanSHA256 string       `json:"plan_sha256"`
+			From       RouteBinding `json:"from"`
+			To         RouteBinding `json:"to"`
+		}{"t64-route-transition-v1", planSHA, plan.RouteBinding, *opts.RouteOverride}, "", "  ")
+		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, "route-transition.json"), append(cutover, '\n')); err != nil {
+			return PlanRunReport{}, fmt.Errorf("route transition binding: %w", err)
 		}
 	}
 	opts.verifiedPlanSHA = planSHA
@@ -1112,6 +1185,49 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			}
 			continue
 		}
+		// An unfinished legacy unit is not safe to complete with a different
+		// model family. Retain every old intent/receipt; hold this unit and
+		// advance ONLY its original plan-bound cursor. Local units interrupted
+		// after a completed call resume their own durable receipts normally.
+		if opts.RouteOverride != nil && plan.RouteBinding != *opts.RouteOverride {
+			unitRoot := filepath.Join(opts.OutputRoot, "units", safePart(unit.UnitID))
+			if _, statErr := os.Stat(unitRoot); statErr == nil {
+				localStarted, scanErr := unitHasLocalIntent(unitRoot)
+				if scanErr != nil {
+					return report, scanErr
+				}
+				if !localStarted {
+					unknown, checkErr := unknownCallIntents(unitRoot)
+					if checkErr != nil {
+						return report, checkErr
+					}
+					if len(unknown) != 0 {
+						return report, fmt.Errorf("legacy unit %s has unheld unknown calls; use shard restart --hold-unknown, do not replay", unit.UnitID)
+					}
+					calls, callErr := collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
+					if callErr != nil {
+						return report, callErr
+					}
+					held := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily,
+						CriticFamily: unit.CriticFamily, CriticFamilyClass: plan.RouteBinding.ReviewClass(),
+						Outcome: "held_route_transition", CallReceipts: calls,
+						Disagreements: []string{"unfinished legacy unit held on cross-family transition; no call replay"}}
+					replaceUnitResult(&report, held)
+					rebuildRouteStats(&report)
+					if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+						return report, err
+					}
+					cursor.CompletedUnits = append(cursor.CompletedUnits, unit.UnitID)
+					cursor.CurrentUnit, cursor.Stage, cursor.RepairRounds, cursor.ApprovalSHA256 = "", "held_route_transition", 0, ""
+					if err := SaveCursor(cursorPath, cursor); err != nil {
+						return report, err
+					}
+					continue
+				}
+			} else if !errors.Is(statErr, os.ErrNotExist) {
+				return report, statErr
+			}
+		}
 		allowed, reason, err := mayStartUnit(opts, unit)
 		if err != nil {
 			return report, err
@@ -1137,7 +1253,17 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		}
 		unitOpts := opts
 		unitOpts.CursorPath = cursorPath
-		unitResult, runErr := RunUnit(ctx, unitOpts, planSHA, unit)
+		activeUnit := unit
+		activeUnit.Route = opts.RouteBinding.ID()
+		activeUnit.AuthorFamily = opts.RouteBinding.Author.Family
+		activeUnit.CriticFamily = opts.RouteBinding.Critic.Family
+		unitResult, runErr := RunUnit(ctx, unitOpts, planSHA, activeUnit)
+		var localExhausted *LocalRetryExhausted
+		if errors.As(runErr, &localExhausted) {
+			unitResult.Outcome, unitResult.Accepted, unitResult.Bundles = "held", 0, nil
+			unitResult.Disagreements = append(unitResult.Disagreements, "local HTTP retry budget exhausted; terminal call failure, no model response")
+			runErr = nil
+		}
 		if errors.Is(runErr, errSafetySkip) {
 			unitResult.Outcome, unitResult.Accepted, unitResult.Bundles = "held", 0, nil
 			unitResult.Disagreements = append(unitResult.Disagreements, "author SKIP or unparseable output; held without admission")
@@ -1190,8 +1316,33 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 	return report, nil
 }
 
+func unitHasLocalIntent(root string) (bool, error) {
+	found := false
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "intent.json" {
+			var intent CallReceipt
+			if err := readJSON(path, &intent); err != nil {
+				return err
+			}
+			if strings.HasPrefix(intent.Route, "local/") {
+				found = true
+			}
+		}
+		return nil
+	})
+	return found, err
+}
+
+func isLocalInvoker(invoker ModelInvoker) bool {
+	_, ok := invoker.(LocalChatInvoker)
+	return ok
+}
+
 func mayStartUnit(opts PipelineOptions, unit Unit) (bool, string, error) {
-	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+	if _, ok := opts.Invoker.(StandaloneNAR); ok || isLocalInvoker(opts.Invoker) {
 		return true, "", nil
 	}
 	if opts.PacerConfigPath != "" || opts.PacerStatePath != "" || opts.PacerLogPath != "" {
@@ -1401,6 +1552,44 @@ func unknownHoldDetails(root string, paths []string) ([]UnknownEffectHold, error
 	return holds, nil
 }
 
+// A local 5xx/refusal hold is known terminal, not an unknown NAR provider
+// effect. Verify its exact persisted intent before treating it as resolved.
+func knownLocalHeld(dir string) (bool, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "local-held.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var marker struct {
+		Schema        string `json:"schema"`
+		Model         string `json:"model"`
+		Route         string `json:"route"`
+		IntentSHA256  string `json:"intent_sha256"`
+		Endpoint      string `json:"endpoint"`
+		RequestSHA256 string `json:"request_sha256"`
+	}
+	if err := json.Unmarshal(data, &marker); err != nil {
+		return false, err
+	}
+	intentBytes, err := os.ReadFile(filepath.Join(dir, "intent.json"))
+	if err != nil {
+		return false, err
+	}
+	var intent CallReceipt
+	if err := json.Unmarshal(intentBytes, &intent); err != nil {
+		return false, err
+	}
+	if marker.Schema != "t64-local-retry-held-v1" || marker.Model != intent.Model ||
+		marker.Route != intent.Route || !strings.HasPrefix(marker.Route, "local/") ||
+		marker.IntentSHA256 != shaText(string(intentBytes)) ||
+		len(marker.RequestSHA256) != 64 || !strings.HasPrefix(marker.Endpoint, "http://127.0.0.1:") {
+		return false, errors.New("local held marker does not match original intent")
+	}
+	return true, nil
+}
+
 // An explicit hold never removes or repeats an unknown call intent.
 func unknownCallIntents(root string) ([]string, error) {
 	var unknown []string
@@ -1414,6 +1603,13 @@ func unknownCallIntents(root string) ([]string, error) {
 		if !d.IsDir() && d.Name() == "intent.json" {
 			_, err := os.Stat(filepath.Join(filepath.Dir(path), "receipt.json"))
 			if errors.Is(err, os.ErrNotExist) {
+				held, holdErr := knownLocalHeld(filepath.Dir(path))
+				if holdErr != nil {
+					return holdErr
+				}
+				if held {
+					return nil
+				}
 				class, checkErr := ClassifyNARAttempt(filepath.Dir(path))
 				if checkErr != nil {
 					return checkErr

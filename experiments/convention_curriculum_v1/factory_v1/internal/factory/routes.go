@@ -25,6 +25,10 @@ func knownModel(model string) (ModelBinding, error) {
 		return ModelBinding{model, "codex", "gpt"}, nil
 	case "native-fleet/qwen@qwen3.8-27b-3090":
 		return ModelBinding{model, "native-fleet/qwen", "qwen"}, nil
+	case "local/deepseek-v4.1-flash":
+		return ModelBinding{model, "local/deepseek", "deepseek"}, nil
+	case "local/glm-5.3-flash":
+		return ModelBinding{model, "local/glm", "glm"}, nil
 	default:
 		return ModelBinding{}, fmt.Errorf("unknown or policy-closed model %q", model)
 	}
@@ -56,11 +60,18 @@ func (r RouteBinding) Validate() error {
 	if a.Family == c.Family && !(a.Model == "codex/gpt-6-luna" && c.Model == "codex/gpt-6.1-terra") {
 		return errors.New("same-family review prohibited except labelled Luna/Terra fallback")
 	}
+	if (a.Route == "local/deepseek" || c.Route == "local/glm") &&
+		!(a.Model == "local/deepseek-v4.1-flash" && c.Model == "local/glm-5.3-flash") {
+		return errors.New("local models require the exact DeepSeek author / GLM critic pairing")
+	}
 	return nil
 }
 func (r RouteBinding) ID() string {
 	if r.ReviewClass() == "same-family" {
 		return "luna-terra"
+	}
+	if r.Author.Model == "local/deepseek-v4.1-flash" && r.Critic.Model == "local/glm-5.3-flash" {
+		return "local-deepseek-author/glm-critic"
 	}
 	return r.Author.Family + "-" + r.Critic.Family
 }

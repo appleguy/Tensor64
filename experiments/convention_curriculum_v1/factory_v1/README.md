@@ -14,3 +14,31 @@ The explicit Luna/Terra fallback is **same-family** review, not independent admi
 The Codex adapter uses the existing standalone NAR: a fresh thread, empty scratch working directory, read-only sandbox, disabled web search and disabled dynamic tools. Provider built-in tools are **not** disabled. Receipts retain these controls and the plan-bound model identities. The existing burst pacer must report a fresh open tick before each unit; the last attempted pilot stopped before any model call because its tick was stale. Do not bypass a stale gate.
 
 Forge smoke exports use provisional text counts, not native EOS serialization or training admission. `compile_qa_diagnostic_v1.py` separately compiles old T-39 unreviewed pairs, which are not P2-qualified. Generated same-family pairs still require native compilation, independent-family review, rights and leakage screening, and real manifest-bound admission before replay; none is implied by a source flag or topic label. The frozen checker, registry, roles and rights remain unchanged.
+
+## Local cross-family author/critic cutover
+
+The explicit v2 route `local-deepseek-author/glm-critic` binds
+`local/deepseek-v4.1-flash` (author, `127.0.0.1:19359/v1`, wire model `deepseek`)
+and `local/glm-5.3-flash` (critic, `127.0.0.1:18086/v1`, wire model `glm-5.3-flash`).
+Use `factory plan --author-model local/deepseek-v4.1-flash --critic-model local/glm-5.3-flash`
+for new local plans, then `factory run --invoker local` with the saved plan.
+Calls contain one user message and no tools, system text, conversation history, or
+reasoning content. Each receipt attests the route, endpoint, request hash and tool-free
+isolation; the cross-process FIFO pool under qa-pilot limits DeepSeek to two concurrent
+calls and GLM to one. Each request has a ten-minute timeout. HTTP 5xx and connection
+refused retry up to three additional times, then persist a terminal local hold.
+
+To continue a historical Luna/Terra shard without rewriting its immutable plan SHA
+or previously completed receipts, run the same partition with `--invoker local
+--route-plan local-deepseek-author/glm-critic`. Its `route-transition.json` is immutable
+and plan-bound. Previously completed units stay completed; any unfinished legacy unit
+is held without replay. Future units carry `cross-family` call receipts but retain the
+original cursor file and plan partition. A saved local response can be resumed after
+a process crash. The shard launcher selects this mode via `qa-pilot/shard1-local-route`.
+
+The frozen `compile_p2_qa_v1` and `qualify_p2_qa_v1` remain for historical
+same-family runs. The local factory's `ops/qa_local_native.py compile|qualify`
+recompiles mixed historical and local units, independently binds each local HTTP
+request to its receipt, and runs the **same unchanged** leakage and rights builders.
+Cross-family results are labelled as such. Qualification is not automatic training
+admission. Do not bypass or rewrite unknown-effect NAR intents.
