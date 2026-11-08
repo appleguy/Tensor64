@@ -223,3 +223,25 @@ def test_legacy_store_without_content_and_dev_binding_is_rejected(tmp_path):
         db.execute("INSERT INTO chat VALUES ('old')")
     with pytest.raises(ValueError, match="unsupported chat store schema"):
         ChatTokenStore(path, _sha256(path))
+
+
+def test_paired_sft_balanced_and_resumes_mid_pair(store):
+    def new():
+        r = CompactChatReplay(store, seed=7)
+        r.set_phase('stable', np.array([0, 1], dtype=np.uint32), 'a' * 64)
+        r.set_phase('decay', np.array([0, 1], dtype=np.uint32), 'b' * 64)
+        r.set_phase('sft', np.array([0, 1], dtype=np.uint32), 'c' * 64, pairs={0: 1, 1: 0})
+        return r
+    replay = new()
+    first = replay.draw()
+    saved = replay.state()
+    assert saved['pending_pair'] is not None
+    expected = [replay.draw() for _ in range(7)]
+    resumed = new()
+    resumed.set_state(saved)
+    assert [resumed.draw() for _ in range(7)] == expected
+    ids = [first['record_id']] + [r['record_id'] for r in expected]
+    assert len(set(ids)) == 2
+    assert ids.count(ids[0]) == 4
+    assert all(ids[i] != ids[i + 1] for i in range(0, 8, 2))
+    assert replay.remaining == 0

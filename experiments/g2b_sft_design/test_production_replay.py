@@ -23,8 +23,9 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     rows = []
     for i in range(12):
         rows.append({'record_id': f'test-{i}', 'role': 'TRAIN', 'source_family': 'test',
-                     'accepted_for_training': True,
-                     'turns': [['user', f'test question {i}'], ['assistant', 'test answer']]})
+                     'accepted_for_training': True, 'pair_id': f'pair-{i // 2}',
+                     'voice': 'neutral' if i % 2 == 0 else 'ultra',
+                     'turns': [['user', f'test question {i // 2}'], ['assistant', 'test answer']]})
     content = ''.join(json.dumps(r) + '\n' for r in rows).encode()
     (tmp_path / 'chat.jsonl').write_bytes(content)
     d = lambda b: hashlib.sha256(b).hexdigest()
@@ -114,7 +115,8 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
         assert capped._draw('chat') is not None
     capped.transition_decay(dict(one, phase='decay', manifest_sha256='d' * 64), tok, chat_store)
     assert capped._draw('chat') is not None
-    capped.transition_sft(dict(one, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
+    with pytest.raises(ValueError, match='incomplete SFT voice pair'):
+        capped.transition_sft(dict(one, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
     assert capped._draw('chat') is None
     assert capped.ledger.chat_exposures == 4
     assert capped.ledger.unique_chat_labels == capped._chat.unique_labels

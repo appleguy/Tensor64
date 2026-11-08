@@ -27,6 +27,9 @@ class CompactChatReplay:
         self.active = np.empty(store.count, dtype=np.uint32)
         self.remaining = 0
         self.view = None
+        self.pairs = {}
+        self.pending_pair = None
+        self.slots = {}
         self.phase = None
         self.phase_binding = self.view_digest = None
         self.phase_bindings = {}
@@ -48,7 +51,7 @@ class CompactChatReplay:
         self.store_history.append(store.sha256)
         self.pending_extension = True
 
-    def set_phase(self, phase, ordinals, binding):
+    def set_phase(self, phase, ordinals, binding, pairs=None):
         """Bind a sorted store-ordinal view; preserve exposures across phases."""
         _check_sha(binding)
         if (phase not in self.counts or (self.phase, phase) not in
@@ -58,22 +61,55 @@ class CompactChatReplay:
                 or (len(ordinals) and int(ordinals[-1]) >= self.store.count)
                 or np.any(ordinals[1:] <= ordinals[:-1])):
             raise ValueError("invalid sorted chat phase view")
+        pairs = {} if pairs is None else dict(pairs)
+        members = set(map(int, ordinals))
+        if pairs and (phase != "sft" or any(not isinstance(k, int) or not isinstance(v, int)
+                or k == v or k not in members or v not in members or pairs.get(v) != k
+                for k, v in pairs.items())):
+            raise ValueError("invalid paired chat view")
+        self.pairs = pairs
+        self.pending_pair = None
         self.phase, self.phase_binding = phase, binding
         self.phase_bindings[phase] = binding
         self.view = ordinals.copy()
-        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes()).hexdigest()
-        eligible = self.view[self.exposures[self.view] < 4]
+        pair_bytes = b"".join(int(k).to_bytes(4, "little") + int(v).to_bytes(4, "little") for k, v in sorted(pairs.items()))
+        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes() + pair_bytes).hexdigest()
+        eligible = self._eligible(self.exposures)
         self.active[:len(eligible)] = eligible
         self.remaining = len(eligible)
+        self.slots = {int(v): i for i, v in enumerate(eligible)} if pairs else {}
         self.pending_extension = False
+
+    def _eligible(self, exposures):
+        eligible = self.view[exposures[self.view] < 4]
+        if self.pairs:
+            eligible = np.asarray([int(x) for x in eligible if int(x) not in self.pairs or exposures[self.pairs[int(x)]] < 4], dtype=np.uint32)
+        return eligible
+
+    def _remove(self, ordinal):
+        slot = self.slots.pop(ordinal)
+        self.remaining -= 1
+        last = int(self.active[self.remaining])
+        if slot < self.remaining:
+            self.active[slot] = last
+            self.slots[last] = slot
 
     def draw(self):
         if self.pending_extension:
             raise RuntimeError("chat store extension requires next phase")
         if self.view is None or not self.remaining:
             raise RuntimeError("chat phase exhausted or unbound")
-        slot = int(self.rng.integers(self.remaining))
-        ordinal = int(self.active[slot])
+        if self.pending_pair is not None:
+            ordinal = self.pending_pair
+            slot = self.slots[ordinal]
+            self.pending_pair = None
+            finishing_pair = True
+        else:
+            slot = int(self.rng.integers(self.remaining))
+            ordinal = int(self.active[slot])
+            finishing_pair = False
+            if ordinal in self.pairs:
+                self.pending_pair = self.pairs[ordinal]
         row = self.store.get_ordinal(ordinal)
         supervised = [v for v in row["labels"] if v != IGNORE]
         if len(supervised) != row["n_labels"] or supervised.count(EOS) != 1:
@@ -81,7 +117,13 @@ class CompactChatReplay:
         if self.exposures[ordinal] == 0:
             self.unique_labels += len(supervised)
         self.exposures[ordinal] += 1
-        if self.exposures[ordinal] == 4:
+        if self.pairs:
+            if finishing_pair and (self.exposures[ordinal] == 4 or self.exposures[self.pairs[ordinal]] == 4):
+                self._remove(ordinal)
+                self._remove(self.pairs[ordinal])
+            elif ordinal not in self.pairs and self.exposures[ordinal] == 4:
+                self._remove(ordinal)
+        elif self.exposures[ordinal] == 4:
             self.remaining -= 1
             self.active[slot] = self.active[self.remaining]
         counts = self.counts[self.phase]
@@ -109,7 +151,7 @@ class CompactChatReplay:
             raise ValueError("chat phase not bound")
         return {"store_sha256": self.store.sha256, "store_history": list(self.store_history), "phase": self.phase,
                 "phase_binding": self.phase_binding, "phase_bindings": dict(self.phase_bindings),
-                "view_digest": self.view_digest, "exposures": self.exposures.copy(),
+                "view_digest": self.view_digest, "pending_pair": self.pending_pair, "exposures": self.exposures.copy(),
                 "active": self.active[:self.remaining].copy(), "unique_labels": self.unique_labels,
                 "counts": copy.deepcopy(self.counts), "blocks": copy.deepcopy(self.blocks),
                 "rng": copy.deepcopy(self.rng.bit_generator.state)}
@@ -125,7 +167,12 @@ class CompactChatReplay:
                 or counts.shape != self.exposures.shape or np.any(counts > 4)
                 or not isinstance(active, np.ndarray) or active.dtype != np.uint32 or active.ndim != 1):
             raise ValueError("invalid chat exposure state")
-        expected = self.view[counts[self.view] < 4]
+        pending = state.get("pending_pair")
+        if pending is not None and (not isinstance(pending, int) or pending not in self.pairs or counts[pending] >= 4):
+            raise ValueError("invalid pending chat pair")
+        expected = self._eligible(counts)
+        if pending is not None and counts[self.pairs[pending]] == 4:
+            expected = np.sort(np.append(expected, np.asarray([pending, self.pairs[pending]], dtype=np.uint32)))
         if not np.array_equal(np.sort(active), expected):
             raise ValueError("invalid chat exposure state")
         bindings = state.get("phase_bindings")
@@ -139,6 +186,8 @@ class CompactChatReplay:
         self.exposures = counts.copy()
         self.active[:len(active)] = active
         self.remaining = len(active)
+        self.slots = {int(v): i for i, v in enumerate(active)} if self.pairs else {}
+        self.pending_pair = pending
         self.phase_bindings = dict(bindings)
         self.unique_labels = unique
         self.counts, self.blocks = copy.deepcopy(state["counts"]), copy.deepcopy(state["blocks"])

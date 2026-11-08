@@ -227,6 +227,31 @@ class ProductionReplay(VerifiedReplay):
             ordinals.append(ordinal)
         return np.asarray(sorted(ordinals), dtype=np.uint32)
 
+    def _sft_pairs(self, manifest, store):
+        # Optional pair_id/voice metadata is source-hashed and checked against
+        # the token store by _chat_view before it influences sampling.
+        groups = {}
+        for record in manifest["records"]:
+            pair, voice = record.get("pair_id"), record.get("voice")
+            if pair is None and voice is None:
+                continue
+            if not isinstance(pair, str) or not pair or voice not in {"neutral", "ultra"}:
+                raise ValueError("invalid SFT pair metadata")
+            group = groups.setdefault(pair, {})
+            if voice in group:
+                raise ValueError("duplicate SFT pair voice")
+            ordinal = store._db.execute("SELECT rowid FROM chat WHERE record_id=?", (record["record_id"],)).fetchone()[0] - 1
+            group[voice] = (ordinal, record["turns"])
+        pairs = {}
+        for group in groups.values():
+            if set(group) != {"neutral", "ultra"}:
+                raise ValueError("incomplete SFT voice pair")
+            n, u = group["neutral"], group["ultra"]
+            if n[1][:-1] != u[1][:-1] or n[1][-1][0] != "assistant" or u[1][-1][0] != "assistant":
+                raise ValueError("paired SFT questions differ")
+            pairs[n[0]], pairs[u[0]] = u[0], n[0]
+        return pairs
+
     def transition_decay(self, train, tokenizer, store):
         self._transition_chat("decay", train, tokenizer, store)
 
@@ -239,8 +264,9 @@ class ProductionReplay(VerifiedReplay):
         if not store.extends(self._chat.store):
             raise ValueError("G2-B chat store is not an append-only extension")
         view = self._chat_view(train, tokenizer, store)
+        pairs = self._sft_pairs(train, store) if phase == "sft" else None
         self._chat.extend_store(store)
-        self._chat.set_phase(phase, view, train["manifest_sha256"])
+        self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs)
         self.ledger.bind_phase(phase, train["manifest_sha256"])
         self.train_sha, self.phase = train["manifest_sha256"], phase
         if phase == "decay":
