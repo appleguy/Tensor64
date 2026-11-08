@@ -30,6 +30,8 @@ def stage(root):
     void *g3_input_ctx;
     e_mat g3_head_a, g3_head_b;
 '''),
+        (c, 'static bool __attribute__((aligned(4096))) attention(',
+         'static bool __attribute__((aligned(4096), noinline)) attention('),
         (c, '#include "../kernels/t64_kernels.h"\n', '#include "../kernels/t64_kernels.h"\n#include "g3_rank_head.h"\n'),
         (c, '''        for (unsigned c = 0; c < E_D; c++) {
             float sc = (float)e_scale_q15(&m->emb, token, c / 64) / 32768.0f;
@@ -60,6 +62,7 @@ def stage(root):
     for path, old, new in patches:
         replace_once(path, old, new)
     shutil.copyfile(HERE / 'rank_head.h', core / 'g3_rank_head.h')
+    replace_once(core / 'g3_rank_head.h', '#include "t64_kernels.h"', '#include "../kernels/t64_kernels.h"')
 
 
 if __name__ == '__main__':

@@ -1,3 +1,28 @@
+# Streamed synthetic G3 decoder
+
+`scripts/build_g3_stream_decoder_v1.py` invokes the pinned x5v6 pipeline with
+an isolated source overlay. It replaces the dense resident input sections with
+row-streamed input, loads synthetic rank128 factors, and runs the full CPU
+oracle against the same factors. The guest serializes row PI reads against the
+existing ring/SD chain and splits reads at 64 KiB; the Ares-only build executes
+`p5_steady`, not the SD cases. It is not a trained checkpoint or a physical
+timing result. The prior asset-only description below is historical.
+
+Example (each output root must be new, private, and unique):
+
+```sh
+python3 scripts/build_g3_stream_decoder_v1.py --ctx 128 --text-pad 4096 --moe-gap 4:2128768 --output-root PRIVATE_BUILD_ROOT
+bash benchmarks/n64/g3_champ16k_runtime_v1/run_step_check.sh PINNED_SOURCE
+```
+
+The existing builder's memory estimate is explicitly unverified; actual linked
+sizes are in the ELF/map and the guest emits allocation sizes and sampled heap
+high-water. Emulator completion does not establish physical fit or performance.
+The build-time CPU oracle uses 124 prompt prefill steps and compares four
+teacher-forced decoder outputs; it is not a sustained autoregressive test.
+
+---
+
 # G3 input and head boundary — incomplete runtime
 
 This is a synthetic, UNCLEAN asset-and-arithmetic increment for T-70. It does

@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Build the synthetic G3 stream runtime using the existing x5v6 pipeline.
+
+This wrapper installs narrow staging hooks in-process. The upstream builder and
+its default behavior remain unchanged; all modified sources live in the build.
+"""
+from pathlib import Path
+import hashlib
+import os
+import struct
+import subprocess
+import sys
+import importlib.util
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import build_heldout_x5_v6 as upstream
+from scripts import build_g3_champ16k_runtime_v1 as assets
+import numpy as np
+
+HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
+spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
+stage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(stage)
+
+
+def compact_resident(blob):
+    parts = [b'', b''] + [assets.section(blob, i) for i in range(2, 5)]
+    out = bytearray(64)
+    out[:8] = b'T64X5R01'
+    struct.pack_into('>I', out, 8, 5)
+    for i, data in enumerate(parts):
+        out.extend(bytes((-len(out)) % 64))
+        struct.pack_into('>II', out, 16 + i * 8, len(out), len(data))
+        out.extend(data)
+    return bytes(out)
+
+
+# The host oracle executes on this Mac; preserve the decoder's strict floating
+# point flags while compiling for the actual host CPU, not a generic binary.
+old_run = subprocess.run
+def native_run(argv, *args, **kwargs):
+    if isinstance(argv, list) and argv and Path(str(argv[0])).name == 'cc' and '-std=c11' in argv:
+        argv = [argv[0], '-mcpu=native', *argv[1:]]
+    return old_run(argv, *args, **kwargs)
+subprocess.run = native_run
+
+old_generate = upstream.generate_inputs
+payload = {}
+def generate(*args, **kwargs):
+    result = old_generate(*args, **kwargs)
+    if kwargs.get('vocab', 8192) != 16384:
+        raise ValueError('G3 runtime requires vocab 16384')
+    resident = result['x5_resident']
+    payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1))
+    rng = np.random.default_rng(args[0] + 70)
+    ac, asc = assets.rand_mat(rng, 128, 512, 0.5 / np.sqrt(512))
+    bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
+    payload['z3_head.bin'] = ac + asc + bc + bsc
+    result['x5_resident'] = compact_resident(resident)
+    return result
+upstream.generate_inputs = generate
+
+old_stage = upstream.staged_source
+def staged(source, *args, **kwargs):
+    hashes = old_stage(source, *args, **kwargs)
+    stage.stage(source)
+    cdir = source / upstream.CORE
+    fs = source.parent / 'build/obj/fsroot'
+    for name, data in payload.items():
+        (fs / name).write_bytes(data)
+        hashes['g3_asset:' + name] = hashlib.sha256(data).hexdigest()
+    os.environ['T64_G3_ASSETS'] = str(fs.resolve())
+    for name in ('input_row.h', 'guest_binding.h', 'host_binding.h'):
+        target = cdir / ('g3_' + name if name == 'input_row.h' else name)
+        target.write_bytes((HERE / name).read_bytes())
+        hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    make = cdir / 'Makefile'
+    stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', 'DFS_FILES = g3_rows.bin z3_head.bin x5_resident.bin ')
+    for name in ('host_oracle.c', 'host_engram_replay.c'):
+        host = cdir / name
+        stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
+        stage.replace_once(host, '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;',
+                           '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G) || !g3_host_setup(&m)) return 4;')
+    hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
+    hashes['g3_overlay'] = hashlib.sha256((HERE / 'stage_decoder.py').read_bytes() + Path(__file__).read_bytes()).hexdigest()
+    return hashes
+upstream.staged_source = staged
+
+# Include the real factor allocation in the legacy preflight, but never present
+# its heuristic as an actual linked/runtime high-water measurement.
+old_extra = upstream.extra_state_bytes
+def extra_state(*args, **kwargs):
+    return old_extra(*args, **kwargs) + len(payload['z3_head.bin'])
+upstream.extra_state_bytes = extra_state
+
+old_layout = upstream.w7.find_asset_layout
+def layout(image, files):
+    files.update(payload)
+    found = old_layout(image, files)
+    for name in payload:
+        start = found[name]['rom_offset']; end = start + found[name]['bytes']
+        if start < 0x3900000 and end > 0x3800000 or end > 0x3fe0000:
+            raise ValueError(f'{name} overlaps reserved cartridge window: {start:#x}..{end:#x}')
+    return found
+upstream.w7.find_asset_layout = layout
+
+old_json = upstream.w7.json_write
+def write_json(path, data):
+    if isinstance(data, dict) and data.get('schema') == 'tensor64-x5v6-build-v1':
+        data['rdram_estimate_kind'] = 'UNVERIFIED legacy heuristic plus actual G3 factor payload; not linked or measured high-water'
+        data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
+                              'resident_dense_input_bytes': 0, 'synthetic': True,
+                              'physical_fit': 'not established'}
+    return old_json(path, data)
+upstream.w7.json_write = write_json
+
+old_main = upstream.staged_main_bytes
+def main_bytes(*args, **kwargs):
+    s = old_main(*args, **kwargs).decode()
+    s = s.replace('context=128,', 'context=configured,')
+    changes = [
+        ('sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256', 'sz[0] != 0 || sz[1] != 0'),
+        ('static void chain_resume(void)', '#include "guest_binding.h"\nstatic void chain_resume(void)'),
+        ('    if (!read_resident_x5(&model, resident, resident_n)) goto fail;',
+         '    if (!read_resident_x5(&model, resident, resident_n) || !g3_setup(&model)) goto fail;'),
+        ('static void free_case_memory(void **resident) {', 'static void free_case_memory(void **resident) {\n    g3_free();'),
+        ('    unsigned num_timed = cfg->steady ? 4 : 1;',
+         '    if (irq && !chain_quiesce()) { X5_STEP_FAIL("g3_alloc_quiesce", "case=%s", name); goto fail; }\n'
+         '    sample_heap();\n'
+         '    w7_log("T64BENCH,G3_ALLOC,resident=%08x,resident_bytes=%u,head=%08x,head_bytes=%u,ring=%08x,ring_bytes=%u,state=%08x,state_bytes=%u,snapshot_bytes=%u\\n",\n'
+         '           (unsigned)(uintptr_t)resident, (unsigned)resident_n, (unsigned)(uintptr_t)g3_factors, (unsigned)G3_FACTOR_BYTES,\n'
+         '           (unsigned)(uintptr_t)core_buffer, (unsigned)(RING_SLOTS * stream.slot_bytes),\n'
+         '           (unsigned)(uintptr_t)&state, (unsigned)sizeof(state), (unsigned)(cfg->steady ? 3 * sizeof(state.logits) : 0));\n'
+         '    if (irq) chain_resume();\n'
+         '    unsigned num_timed = cfg->steady ? 4 : 1;'),
+    ]
+    for old, new in changes:
+        if s.count(old) != 1:
+            raise ValueError('pinned main fragment drift: ' + old)
+        s = s.replace(old, new, 1)
+    return s.encode()
+upstream.staged_main_bytes = main_bytes
+
+if __name__ == '__main__':
+    # Restrict this wrapper to the shape its factor ABI and guest binding implement.
+    sys.argv[1:1] = ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', '704', '--moe-expert', '640',
+                     '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384', '--emu']
+    upstream.main()

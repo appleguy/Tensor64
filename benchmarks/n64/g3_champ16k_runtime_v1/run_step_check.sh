@@ -19,3 +19,5 @@ if python3 "$here/stage_decoder.py" "$work" >"$work/restage.log" 2>&1; then
     echo 'ERROR: staging twice should fail closed' >&2; exit 1
 fi
 echo 'source drift/re-staging rejection: PASS'
+cc -O2 -mcpu=native -std=c11 -I "$here" "$here/test_row_chunks.c" -o "$work/test_row_chunks"
+"$work/test_row_chunks"

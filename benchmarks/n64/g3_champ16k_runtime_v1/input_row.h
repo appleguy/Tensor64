@@ -7,6 +7,15 @@
 
 enum { G3_INPUT_DIM = 512, G3_INPUT_ROW_BYTES = 272 };
 
+/* A 16-aligned ROM base and 272-byte rows keep every split destination
+ * 16-aligned. The PI source must not cross a 64 KiB cartridge boundary. */
+static inline unsigned g3_input_chunk(uint32_t source, unsigned done) {
+    if (done >= G3_INPUT_ROW_BYTES) return 0;
+    unsigned n = 65536u - ((source + done) & 65535u);
+    unsigned left = G3_INPUT_ROW_BYTES - done;
+    return n < left ? n : left;
+}
+
 static inline int g3_input_code(const uint8_t *row, unsigned col) {
     unsigned byte = row[col / 2];
     return (int)((byte >> (4 * (col & 1))) & 15u) - 8;
