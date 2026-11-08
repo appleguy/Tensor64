@@ -43,7 +43,7 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
                                           dev_sha, 32, chatpath)
     chat_store = ChatTokenStore(chatpath, chat_meta['store_sha256'])
     binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'chat_store': chat_store, 'root': P2,
-               'schedule': {'branch_step': 19465, 'unique_target': 5000000, 'updates': 3,
+               'schedule': {'seeds': [1996, 1997], 'branch_step': 19465, 'unique_target': 5000000, 'updates': 3,
                             'warmup': 1, 'lr': 0.002, 'wsd_cooldown_frac': 0.15}}
     # Test-only injection: no CLI or environment switch can relax production
     # admission or schedule. The actual trainer, replay, DEV and checkpoint run.
@@ -230,6 +230,14 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     assert loaded['manifest']['records'][0]['record_id'] == 'one'
+    schedule['seeds'] = [42]
+    other = write('other-seed-bundle.json', bundle)
+    assert production.load_bundle(tmp_path / other['path'], other['sha256'], tok)['schedule']['seeds'] == [42]
+    schedule['seeds'] = [True]
+    invalid = write('invalid-seed-bundle.json', bundle)
+    with pytest.raises(ValueError, match='seed list'):
+        production.load_bundle(tmp_path / invalid['path'], invalid['sha256'], tok)
+    schedule['seeds'] = [1996, 1997]
     def phase(name):
         m = write(name + '.json', {'version': 1, 'role': 'TRAIN', 'phase': name,
             'train_source_families': ['family'], 'sources': [{'source_id': 'source', 'path': 'chat.jsonl',

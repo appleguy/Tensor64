@@ -52,7 +52,14 @@ def load_bundle(path, digest, tokenizer_path):
                 "batch_size": 32, "seq_len": 256, "grad_accum": 16, "warmup": 100,
                 "lr": 0.002, "min_lr_frac": 0.1, "wsd_cooldown_frac": 0.15,
                 "qat_bits": 4, "qat_scale": "q15", "unique_target": 5000000}
-    if bundle.get("schedule") != schedule:
+    provided = bundle.get("schedule")
+    seeds = provided.get("seeds") if isinstance(provided, dict) else None
+    if (not isinstance(seeds, list) or not seeds
+            or any(type(seed) is not int or seed < 0 or seed >= 2**32 for seed in seeds)
+            or len(set(seeds)) != len(seeds)):
+        raise ValueError("G2-B frozen seed list is invalid")
+    schedule["seeds"] = seeds
+    if provided != schedule:
         raise ValueError("G2-B frozen schedule differs from PREREG")
     if hashlib.sha256(Path(tokenizer_path).read_bytes()).hexdigest() != TOKENIZER:
         raise ValueError("G2-B tokenizer binding mismatch")

@@ -288,9 +288,9 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
     return result
 
 
-def validate_g2b_production_schedule(args, ap):
+def validate_g2b_production_schedule(args, ap, seeds=(1996, 1997)):
     sft = args.g2b_sft_from is not None
-    if (args.seed not in (1996, 1997) or args.steps != (1280 if sft else 22900) or args.batch_size != 32
+    if (args.seed not in seeds or args.steps != (1280 if sft else 22900) or args.batch_size != 32
             or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != (128 if sft else 100)
             or args.lr != (0.0001 if sft else 0.002) or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != (0.10 if sft else 0.15)
             or args.min_lr_frac != 0.1 or args.qat_bits != 4 or args.qat_scale != "q15"
@@ -1129,9 +1129,9 @@ def main() -> None:
                 or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
                 or args.accum_ramp is not None or args.reset_optimizer or args.rewarm_steps != 0):
             ap.error("G2-B production requires single-process original DEV, no legacy replay, KD or optimizer reset")
-        validate_g2b_production_schedule(args, ap)
         from experiments.g2b_sft_design.production_replay import load_bundle
         production_binding = load_bundle(args.g2b_production_bundle, args.g2b_production_bundle_sha, tokenizer_file)
+        validate_g2b_production_schedule(args, ap, production_binding["schedule"]["seeds"])
         branch_binding = None
         if args.g2b_branch_bundle is not None:
             from experiments.g2b_sft_design.production_replay import load_branch_bundle
