@@ -1,0 +1,82 @@
+"""Derive an interactive guest from a validated synthetic physical G3 build.
+
+Does not upload. The resulting ROM must independently pass alias/cart, memory,
+SD-bank verification, and physical tests; copying assets is not a proof.
+"""
+import argparse, hashlib, json, os, shutil, subprocess, sys
+from pathlib import Path
+from stage_visitor_guest import stage as stage_guest
+from stage_visitor_shell import stage_demo
+from stage_visitor_ui import stage_ui
+from stage_visitor_tokenizer import stage as stage_tokenizer
+sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
+from scripts import build_w7_overlap_v1 as w7, x5v6_moe as moe
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[2]
+SHELL=ROOT/'benchmarks/n64/convention_demo_v1'
+
+def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('base',type=Path); p.add_argument('out',type=Path); p.add_argument('--text-pad',type=int,default=8192)
+    p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
+    p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
+    if out.exists(): raise ValueError('output must not already exist')
+    meta=json.loads((base/'manifest.json').read_text())
+    if (meta['context_tokens']!=256 or meta['vocab_size']!=16384 or
+        meta['g3_runtime']['sampler']!='t75-q6-rep13-full-history-v1' or
+        not meta['g3_runtime']['trained_format_router'] or not meta['pi_fast']):
+        raise ValueError('base is not the validated ctx256 T75 trained-format path')
+    if digest(base/meta['rom_file'])!=meta['rom_sha256'] or digest(base/meta['elf_file'])!=meta['elf_sha256']:
+        raise ValueError('base build identity mismatch')
+    out.mkdir(parents=True); shutil.copytree(base/'source',out/'source')
+    fs=out/'build/obj/fsroot'; fs.parent.mkdir(parents=True); shutil.copytree(base/'build/obj/fsroot',fs)
+    c=out/'source/benchmarks/n64/e2e_decoder_v1'
+    (c/'main.c').write_text(stage_guest((c/'main.c').read_text(),(HERE/'visitor_guest_driver.inc').read_text()))
+    for name in ('visitor_backend.c','visitor_backend.h','visitor_template.c','visitor_template.h',
+                 'visitor_demo_bridge.c','visitor_demo_bridge.h','visitor_keyboard.c','visitor_keyboard.h','visitor_tokenizer.h'):
+        shutil.copyfile(HERE/name,c/name)
+    for name in ('demo.h','tokenizer.h'): shutil.copyfile(SHELL/name,c/name)
+    shutil.copyfile(HERE/'visitor_assets.h',c/'assets.h')
+    (c/'visitor_ui.c').write_text(stage_ui((SHELL/'main.c').read_text()))
+    (c/'demo.c').write_text(stage_demo((SHELL/'demo.c').read_text()))
+    stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256)
+    mk=c/'Makefile'; s=mk.read_text(); marker='$(BUILD_DIR)/e2e_decoder_v1.elf: $(OBJS)'
+    names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard visitor_tokenizer'.split()
+    extra='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
+    for n in names:
+        extra+=f'$(BUILD_DIR)/{n}.o: $(SOURCE_DIR)/{n}.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+    if s.count(marker)!=1: raise ValueError('makefile drift')
+    mk.write_text(s.replace(marker,extra+marker))
+    cmd=list(meta['build_command']); cmd[cmd.index('-f')+1]=str(c/'Makefile')
+    cmd=[('PROJECT_ROOT='+str(out/'source')) if x.startswith('PROJECT_ROOT=') else ('X5V6_TEXT_PAD='+str(a.text_pad)) if x.startswith('X5V6_TEXT_PAD=') else 'ROM_BUILD_ID=t64rom1:g3-visitor-demo-synthetic-ffna-v1' if x.startswith('ROM_BUILD_ID=') else x for x in cmd]
+    env=dict(os.environ,N64_INST=meta['toolchain']['prefix'])
+    env['PATH']=str(Path(env['N64_INST'])/'bin')+os.pathsep+env.get('PATH','')
+    subprocess.run(cmd,cwd=out/'build',env=env,check=True)
+    rom=out/'build/e2e_decoder_v1.z64'; elf=out/'build/obj/e2e_decoder_v1.elf'
+    subprocess.run([sys.executable,str(ROOT/'benchmarks/n64/patch_telemetry_rom_header.py'),str(rom)],check=True)
+    image=bytearray(rom.read_bytes()); image[:4]=bytes.fromhex('801f0705'); rom.write_bytes(image)
+    if len(image)>=0x3fe0000 or image[0x3b:0x3e]!=b'NZL': raise ValueError('ROM header/size')
+    pairs=['attention:lrintf','t64_quantize_act:lrintf','t64_norm_quant:lrintf','t64_kv_store:lrintf',
+           'g3_trained_route.constprop.0:lrintf','g3_trained_route.constprop.0:sqrtf','e_expf:lrintf']
+    alias=subprocess.run([sys.executable,str(ROOT/'scripts/check_icache_alias.py'),'--elf',str(elf),
+                          '--nm',str(Path(env['N64_INST'])/'bin/mips64-elf-nm'),
+                          *[arg for pair in pairs for arg in ('--pair',pair)]],capture_output=True,text=True)
+    (out/'icache_alias_check.txt').write_text(alias.stdout+alias.stderr)
+    if alias.returncode: raise ValueError('I-cache alias gate failed')
+    files={x.name:x.read_bytes() for x in fs.iterdir() if x.is_file()}
+    layout=w7.find_asset_layout(bytes(image),files)
+    reads={f'x5v6_core_{g}.bin':moe.read_ranges(files[f'x5v6_core_{g}.bin'],10,384) for g in range(5)}
+    bad=moe.cart_window_violations(layout,reads)
+    for name in ('g3_rows.bin','z3_head.bin','g3_router.bin'):
+        start=layout[name]['rom_offset']; end=start+layout[name]['bytes']
+        if start<0x3900000 and end>0x3800000 or end>0x3fe0000: bad.append(name)
+    if bad: raise ValueError('cart window gate failed: '+str(bad))
+    (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
+        'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
+        'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'cart_layout':layout,
+        'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
+    print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
+    print('ROM',rom,digest(rom),flush=True)
+if __name__=='__main__': main()

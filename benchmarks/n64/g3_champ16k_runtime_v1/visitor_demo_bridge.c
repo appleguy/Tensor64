@@ -1,7 +1,7 @@
 #include "visitor_demo_bridge.h"
 #include "demo.h"
 #include <string.h>
-_Static_assert(DEMO_PIECE_MAX == VISITOR_PIECE_MAX, "piece ABI mismatch");
+_Static_assert((int)DEMO_PIECE_MAX == (int)VISITOR_PIECE_MAX, "piece ABI mismatch");
 static visitor_backend backend;
 static visitor_driver driver;
 static visitor_controls controls;
