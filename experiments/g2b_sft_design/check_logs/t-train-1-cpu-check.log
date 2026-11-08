@@ -1,0 +1,9 @@
+{"checks": ["P2 bounded replay", "P2 original DEV", "cloud entrypoint pause", "quality entrypoint exact resume", "config mismatch refused", "wrong P2 binding refused", "production G2-B guard preserved"], "dev_manifest_sha256": "d4110072779f5d012dc03a423f6931706f8a508fcd1f1ea36a079590f98a113c", "dev_nll": 9.6984, "losses": [9.5686, 9.674, 9.7078], "resumed_steps_bit_identical": 2, "scope": "CPU_ONLY_SYNTHETIC_CHAT_UNCLEAN_NOT_PRODUCTION", "steps": 3, "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c", "train_store_sha256": "50858682b0a8dc3547f3dd1269b5ff240f0eb9065f946df477499190992705a2"}
+...............
+=============================== warnings summary ===============================
+../../AI_Agent_Runtime/python/interpreters/cpython-3.13.16-macos-aarch64-none/lib/python3.13/importlib/metadata/__init__.py:486
+  /Volumes/NVM/AI_Agent_Runtime/python/interpreters/cpython-3.13.16-macos-aarch64-none/lib/python3.13/importlib/metadata/__init__.py:486: DeprecationWarning: Implicit None on return values is deprecated and will raise KeyErrors.
+    return self.metadata['Version']
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+15 passed, 1 warning in 13.63s

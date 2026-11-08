@@ -280,6 +280,8 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
         result["dev_catalog_sha256"] = args.g2b_cpu_fixture_dev_catalog_sha
     if getattr(args, "g2b_cpu_fixture_admitted_receipt_sha", None) is not None:
         result["admitted_receipt_sha256"] = args.g2b_cpu_fixture_admitted_receipt_sha
+    if getattr(args, "g2b_cpu_fixture_p2_original_dev", False):
+        result["p2_original_dev"] = True
     if getattr(args, "g2b_cpu_fixture_p2_store_sha", None) is not None:
         result["p2_store_sha256"] = args.g2b_cpu_fixture_p2_store_sha
         result["p2_receipt_sha256"] = args.g2b_cpu_fixture_p2_receipt_sha
@@ -676,7 +678,14 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
             tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]),
                                    y.reshape(-1), ignore_index=-100, reduction="sum").item()
             cnt += int((y != -100).sum().item())
+        if cnt <= 0 or not math.isfinite(tot):
+            raise FloatingPointError("non-finite or empty validation loss: refusing checkpoint")
         out[f"val_nll_{name}"] = round(tot / cnt, 4)
+        p2_dev = getattr(sampler, "g2b_p2_dev", None)
+        if name == "general" and p2_dev is not None and p2_dev.complete_dev:
+            if p2_dev.scored_utf8_bytes <= 0:
+                raise ValueError("complete P2 DEV has no scored original UTF-8 bytes")
+            out["val_bpb_general"] = round(tot / (math.log(2) * p2_dev.scored_utf8_bytes), 6)
     model.train()
     return out
 
@@ -786,6 +795,8 @@ def main() -> None:
     ap.add_argument("--g2b-cpu-fixture-p2-store-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-p2-receipt", type=Path, default=None)
     ap.add_argument("--g2b-cpu-fixture-p2-receipt-sha", default=None)
+    ap.add_argument("--g2b-cpu-fixture-p2-original-dev", action="store_true",
+                    help="Validate from original receipt-bound P2 DEV, not historical P1 DEV; fixture-only")
     ap.add_argument("--g2b-cpu-fixture-branch-step", type=int, default=19465)
     ap.add_argument("--g2b-cpu-fixture-unique-target", type=int, default=5000000)
     ap.add_argument("--g2b-cpu-fixture-resume-branch", action="store_true")
@@ -1064,7 +1075,7 @@ def main() -> None:
                        args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha,
                        args.g2b_cpu_fixture_tokenizer_sha)
     fixture = any(value is not None for value in fixture_options)
-    if not fixture and (args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
+    if not fixture and (args.g2b_cpu_fixture_p2_original_dev or args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
                         or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
                         or args.g2b_cpu_fixture_chat_store_sha is not None
                         or args.g2b_cpu_fixture_decay_chat_store is not None
@@ -1097,6 +1108,8 @@ def main() -> None:
                       args.g2b_cpu_fixture_p2_receipt, args.g2b_cpu_fixture_p2_receipt_sha)
         if any(p2_options) and not all(p2_options):
             ap.error("all P2 CPU fixture store and receipt options are required together")
+        if args.g2b_cpu_fixture_p2_original_dev and not all(p2_options):
+            ap.error("original P2 DEV requires the pinned P2 store and receipt")
         if all(p2_options) and (args.g2b_cpu_fixture_decay or args.g2b_cpu_fixture_chat_store
                                 or not args.g2b_cpu_fixture_admitted_dev_root):
             ap.error("P2 CPU fixture requires original DEV and supports only synthetic chat in the stable phase")
@@ -1408,13 +1421,25 @@ def main() -> None:
                 raise ValueError("admitted DEV requires the mixed admitted-document CPU fixture")
             dev_source = json.loads(args.g2b_cpu_fixture_dev.read_text())
             train_source = json.loads(args.g2b_cpu_fixture_train.read_text())
-            if any(source.get("original_receipt_sha256") != args.g2b_cpu_fixture_admitted_receipt_sha
-                   for source in (train_source, dev_source)):
-                raise ValueError("mixed fixture and admitted DEV receipt differ")
-            admitted_dev = AdmittedDev(args.g2b_cpu_fixture_admitted_dev_root,
-                                       args.g2b_cpu_fixture_admitted_receipt_sha,
-                                       dev_source["original_manifest_sha256"], tokenizer._t,
-                                       args.seq_len, left_ctx_len)
+            if args.g2b_cpu_fixture_p2_original_dev:
+                from experiments.g2b_sft_design.p2_admitted_dev import P2AdmittedDev
+                if (args.g2b_cpu_fixture_admitted_receipt_sha != args.g2b_cpu_fixture_p2_receipt_sha
+                        or args.g2b_cpu_fixture_admitted_dev_root.resolve() != args.g2b_cpu_fixture_p2_receipt.resolve().parent
+                        or dev_source["original_manifest_sha256"] != p2_receipt["output_files"]["DEV.jsonl"]["sha256"]):
+                    raise ValueError("original P2 DEV must bind the P2 store receipt and DEV manifest")
+                admitted_dev = P2AdmittedDev(args.g2b_cpu_fixture_admitted_dev_root,
+                                             args.g2b_cpu_fixture_p2_receipt_sha,
+                                             args.g2b_cpu_fixture_tokenizer_sha, tokenizer._t,
+                                             args.seq_len, left_ctx_len)
+                sampler.g2b_p2_dev = admitted_dev
+            else:
+                if any(source.get("original_receipt_sha256") != args.g2b_cpu_fixture_admitted_receipt_sha
+                       for source in (train_source, dev_source)):
+                    raise ValueError("mixed fixture and admitted DEV receipt differ")
+                admitted_dev = AdmittedDev(args.g2b_cpu_fixture_admitted_dev_root,
+                                           args.g2b_cpu_fixture_admitted_receipt_sha,
+                                           dev_source["original_manifest_sha256"], tokenizer._t,
+                                           args.seq_len, left_ctx_len)
             sampler.val = admitted_dev.val
             sampler.val_batches = admitted_dev.val_batches
         fixture_boundaries = Boundaries(branch_step=args.g2b_cpu_fixture_branch_step,
