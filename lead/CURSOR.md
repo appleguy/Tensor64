@@ -2,7 +2,15 @@
 Updated: {{dt}}
 
 ## Goal
-**11-07, plan moved to Beads.** `/Volumes/NVM/Beads` is the only work ledger; Paperclip is a frozen archive and SCO-864 (Tensor64 major thread) is cancelled. The Lead owns `t-demo`, which depends on `t-train` (owner tensor64-training). Current-state notes are on both (`bd --readonly comments t-demo`). Next for t-demo: diagnose the device-vs-host divergence of the physical L110 runs (2.09 tok/s, 5×128, high-water 7.43 MB, incoherent, 0–1/128 host match; `Tensor64-Private/working/sco292_l110_physical_v1/REPORT.md`). Then bind streamed 16K input and the r128 head so the student fits (`g3_synth_champion_v1/final-comment.md`). t-train's gate is the production trainer's G2-B refusal at `experiments/cloud_probe/train_t64cs.py:569`. a-repo-reconcile.1 went to the Platform Lead. Everything below this paragraph is the Paperclip-era index.
+**11-07, plan moved to Beads.** `/Volumes/NVM/Beads` is the only work ledger; Paperclip is a frozen archive and SCO-864 (Tensor64 major thread) is cancelled. The Lead owns `t-demo` and `t-runtime`. `t-demo` depends on `t-train` (owner tensor64-training). Current-state notes are on each (`bd --readonly comments t-demo`).
+
+**t-demo state:** the device-vs-host divergence is solved. The 11-01 ctx-256 L110 ROMs lacked the Engram table. With a compact prompt-specific T64ENG02 table staged at 8 MiB, all 5×128 runs are bit-exact on the real N64 at 2.09 tok/s with a 7.44 MB high-water. Evidence: `Tensor64-Private/working/sco292_l110_engfix_v1/REPORT.md`. The build guard is Tensor64 e936e650. t-demo stays open until the t-train student ships, because the table is prompt-specific and the L110 model is not the student. Next for t-demo: bind streamed 16K input and the r128 head so the student fits (`g3_synth_champion_v1/final-comment.md`).
+
+**t-train gate:** the production trainer refuses G2-B at `experiments/cloud_probe/train_t64cs.py:569`. The fix is `t-train.1`, which platform-lead-outside dispatched to ChatGPT Web. The Lead keeps GPU1 and runs the GPU1 resume check after it lands.
+
+**Other:** the x1 GPU2 qwen relocation was ACKed (quiescent, on t-train and in the x1 INBOX). a-repo-reconcile.1 went to the Platform Lead. The SC64 is parked on 019da4e5, and the Lead holds no lock.
+
+Everything below this paragraph is the Paperclip-era index.
 
 SCO-864 (Tensor64 major thread): deliver the owner-authorized N64 language-model mission. Target Nov 30, 2026; coherent, factual, charming short answers at >=1 committed tok/s on physical N64. Authority: `/Volumes/NVM/AI_Coding_Projects/Tensor64/SPEC.md`; detailed plan is SCO-864 document `plan-nov30`. This cursor is an index, not another work queue.
 
