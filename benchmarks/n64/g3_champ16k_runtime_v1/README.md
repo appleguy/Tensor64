@@ -13,7 +13,14 @@ Example (each output root must be new, private, and unique):
 ```sh
 python3 scripts/build_g3_stream_decoder_v1.py --ctx 128 --text-pad 4096 --moe-gap 4:2128768 --output-root PRIVATE_BUILD_ROOT
 bash benchmarks/n64/g3_champ16k_runtime_v1/run_step_check.sh PINNED_SOURCE
+bash benchmarks/n64/g3_champ16k_runtime_v1/run_ares_check.sh PRIVATE_BUILD_ROOT/g5l2 PRIVATE_RUN_ROOT NEW_RUN_NAME
 ```
+
+The Ares runner preserves and validates the SRAM envelope and compares all four
+token IDs and logits CRCs to the full CPU oracle. It works around the generic
+telemetry extractor rejecting the heldout-v6 schema; it does not convert the
+run to physical evidence. The focused reader test models a pending PI transfer,
+SD hold, PI reset and boundary split; it does not execute an SD card job.
 
 The existing builder's memory estimate is explicitly unverified; actual linked
 sizes are in the ELF/map and the guest emits allocation sizes and sampled heap
