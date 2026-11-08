@@ -38,6 +38,9 @@ spec.loader.exec_module(sustained_profile)
 spec = importlib.util.spec_from_file_location('g3_sustained_guest', HERE / 'stage_sustained_guest.py')
 sustained_guest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_guest)
+spec = importlib.util.spec_from_file_location('g3_t75', HERE / 'stage_t75.py')
+t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_stage)
+T75 = False
 SD_BASE = 8192
 SD_EXTENTS = None
 SD_GEOMETRY = None
@@ -127,6 +130,12 @@ def staged(source, *args, **kwargs):
         router_stage.stage(source)
         hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
+    if T75:
+        for name in ('t75_sampler.c', 't75_sampler.h'):
+            content = (HERE / name).read_bytes()
+            (cdir / name).write_bytes(content)
+            hashes['g3_source:' + name] = hashlib.sha256(content).hexdigest()
+        hashes['g3_source:stage_t75'] = hashlib.sha256((HERE / 'stage_t75.py').read_bytes()).hexdigest()
     sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS, SD_GEOMETRY)
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
     hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
@@ -163,6 +172,7 @@ def staged(source, *args, **kwargs):
         kv.write_text(sustained_kv.patch(kv.read_text()))
         hashes['g3_source:sustained_kv'] = hashlib.sha256(kv.read_bytes()).hexdigest()
         sustained_host.stage(cdir / 'host_engram_replay.c')
+        if T75: t75_stage.host(cdir / 'host_engram_replay.c')
         hashes['g3_source:sustained_host'] = hashlib.sha256((HERE / 'stage_sustained_host.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
     hashes['g3_overlay'] = hashlib.sha256((HERE / 'stage_decoder.py').read_bytes() + Path(__file__).read_bytes()).hexdigest()
@@ -194,6 +204,7 @@ def write_json(path, data):
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
+        data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
         if ROUTER_PAYLOAD is not None:
@@ -235,6 +246,7 @@ def main_bytes(*args, **kwargs):
         s = s.replace(old, new, 1)
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None)
+    if T75 and SUSTAINED: s = t75_stage.guest(s)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
@@ -248,6 +260,8 @@ if __name__ == '__main__':
         packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
         ROUTER_PAYLOAD = packer.pack(Path(sys.argv[i+1]))
         del sys.argv[i:i+2]
+    T75 = '--g3-t75' in sys.argv[1:]
+    if T75: sys.argv.remove('--g3-t75')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     SUSTAINED_PROFILE = '--g3-sustained-profile' in sys.argv[1:]
@@ -257,9 +271,12 @@ if __name__ == '__main__':
     SUSTAINED = '--g3-sustained' in sys.argv[1:]
     if (SUSTAINED_DEBUG or SUSTAINED_PROFILE) and not SUSTAINED: raise SystemExit('diagnostic/profile requires --g3-sustained')
     if SUSTAINED_DEBUG and SUSTAINED_PROFILE: raise SystemExit('choose diagnostic or profile')
+    if T75 and SUSTAINED_DEBUG: raise SystemExit('--g3-t75 is incompatible with shortened diagnostic replay')
     if SUSTAINED: sys.argv.remove('--g3-sustained')
     SUSTAINED_HOST = SUSTAINED or '--g3-sustained-host' in sys.argv[1:]
     if '--g3-sustained-host' in sys.argv: sys.argv.remove('--g3-sustained-host')
+    if T75 and not SUSTAINED_HOST:
+        raise SystemExit('--g3-t75 requires --g3-sustained-host or --g3-sustained')
     PHYSICAL = '--g3-physical' in sys.argv[1:]
     if PHYSICAL: sys.argv.remove('--g3-physical')
     arch_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-architecture']

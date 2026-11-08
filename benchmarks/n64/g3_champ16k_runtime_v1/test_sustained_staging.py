@@ -23,6 +23,12 @@ assert 'engram_ticks=%u' in s and 'g3_stage_eng_overlap' in s
 assert 'G3_SUSTAINED_TOKEN' in s and 'G3_SUSTAINED_DONE' in s
 assert s.count('"p5_sd8_hold_steady", "p5_sd8_hold"') == 1
 assert 'G3_DIAG,pos=' not in s
+builder.T75 = True
+t75 = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert 't64_t75_select(&g3_t75,state.q6,E_VOCAB,&selected)' in t75
+assert 't64_t75_observe(&g3_t75,selected)' in t75 and 'G3_T75_TOKEN,index=' in t75
+assert 'sampler_ticks[pos-127]=TICKS_READ()-start' in t75
+builder.T75 = False
 builder.SUSTAINED_DEBUG = True
 diag = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'G3_DIAG,pos=' in diag and 'eng_timed=(pos==136)' in diag
