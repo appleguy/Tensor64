@@ -46,8 +46,18 @@ int main(void) {
     if (!g3_read_input(NULL, 0, out) || broken || dmas != 2 || quiesces != 1 ||
         chain.stopped || chain.sd_hold != 1 || polls != 1 || wbi != 1 || inv != 1) return 1;
     for (unsigned i = 0; i < E_D; ++i) if (out[i] != 0.5f) return 2;
+#if G3_INPUT_ROW_CACHE
+    /* A hit neither touches PI nor consumes a deferred SD job; the actual
+     * scheduler must still deliver it before the Engram consumer. */
+    sd_pending = 1; chain.pending = 1;
+    if (!g3_read_input(NULL, 0, out) || dmas != 2 || quiesces != 1 || sd_pending != 1 || !chain.pending) return 6;
+    sd_pending = 0; g3_cached_token = E_VOCAB;
+#endif
     chain.stopped = 1; chain.pending = 1; inject_reset = true;
     if (g3_read_input(NULL, 0, out) || chain.stopped != 1 || chain.sd_hold != 1) return 3;
+#if G3_INPUT_ROW_CACHE
+    if (g3_cached_token != E_VOCAB) return 7;
+#endif
     inject_reset = false; irq_mode = false; stream.pending = 1;
     if (!g3_read_input(NULL, 0, out) || fences != 1 || stream.pending || broken) return 4;
     if (g3_read_input(NULL, E_VOCAB, out)) return 5;

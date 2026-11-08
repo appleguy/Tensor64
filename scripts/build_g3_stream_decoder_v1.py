@@ -46,6 +46,7 @@ SUSTAINED_HOST = False
 SUSTAINED = False
 SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
+INPUT_ROW_CACHE = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -128,7 +129,10 @@ def staged(source, *args, **kwargs):
     os.environ['T64_G3_ASSETS'] = str(fs.resolve())
     for name in ('input_row.h', 'guest_binding.h', 'host_binding.h'):
         target = cdir / ('g3_' + name if name == 'input_row.h' else name)
-        target.write_bytes((HERE / name).read_bytes())
+        content = (HERE / name).read_bytes()
+        if name == 'guest_binding.h' and INPUT_ROW_CACHE:
+            content = b'#define G3_INPUT_ROW_CACHE 1\n' + content
+        target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
     make = cdir / 'Makefile'
     stage.replace_once(make, 'DFS_FILES = x5_resident.bin ', 'DFS_FILES = g3_rows.bin z3_head.bin x5_resident.bin ')
@@ -175,6 +179,7 @@ def write_json(path, data):
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
+        data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         if SD_GEOMETRY is not None:
             data['g3_runtime']['architecture_compatibility'] = 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter'
     return old_json(path, data)
@@ -215,6 +220,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
+    if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     SUSTAINED_PROFILE = '--g3-sustained-profile' in sys.argv[1:]
     if SUSTAINED_PROFILE: sys.argv.remove('--g3-sustained-profile')
     SUSTAINED_DEBUG = '--g3-sustained-debug' in sys.argv[1:]
