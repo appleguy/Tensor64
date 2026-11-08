@@ -88,7 +88,7 @@ def stage(bundle_path, expected_sha, destination, mappings=()):
         copy_verified(srcroot / name, destination / 'p2' / name, receipt['output_files'][name]['sha256'])
     p2['root'] = str((destination / 'p2').resolve())
     chat = bundle['stable_chat']
-    if chat == {'pending': True, 'shard': 1}:
+    if chat == {'pending': True, 'shard': 1} or chat == 'none':
         pass
     else:
         manifest_ref = chat['manifest']
@@ -108,7 +108,7 @@ def stage(bundle_path, expected_sha, destination, mappings=()):
     with dest_bundle.open('x', encoding='utf-8', newline='\n') as f:
         json.dump(bundle, f, sort_keys=True, indent=2)
         f.write('\n')
-    return {'path': str(dest_bundle.resolve()), 'sha256': digest(dest_bundle), 'pending': chat.get('pending') is True}
+    return {'path': str(dest_bundle.resolve()), 'sha256': digest(dest_bundle), 'pending': isinstance(chat, dict) and chat.get('pending') is True}
 
 
 def main():

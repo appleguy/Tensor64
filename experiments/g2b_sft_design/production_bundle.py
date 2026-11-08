@@ -120,6 +120,32 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     return ref(out / 'bundle.json')
 
 
+def finalize_general_only(pending_path, pending_sha, out):
+    """Build the conditional fallback; no shard, chat store or admission is implied."""
+    pending_path, out = Path(pending_path).resolve(strict=True), Path(out).resolve()
+    if sha(pending_path) != pending_sha:
+        raise ValueError('pending bundle hash mismatch')
+    bundle = json.loads(pending_path.read_text())
+    if bundle.get('stable_chat') != {'shard': 1, 'pending': True}:
+        raise ValueError('bundle is not a pending shard-1 bundle')
+    tok = bundle['tokenizer']
+    if sha(tok['path']) != tok['sha256'] or tok['sha256'] != TOKENIZER:
+        raise ValueError('candidate tokenizer changed')
+    bundle['stable_chat'] = 'none'
+    bundle['fallback_decay_chat_ratio'] = [61, 120]
+    validate_trainer_config(bundle, bundle['architecture']['path'])
+    out.mkdir(parents=True, exist_ok=False)
+    candidate = out / '.bundle.candidate.json'
+    write_new(candidate, bundle)
+    try:
+        load_bundle(candidate, sha(candidate), tok['path'])
+        candidate.rename(out / 'bundle.json')
+    except BaseException:
+        candidate.unlink(missing_ok=True)
+        raise
+    return ref(out / 'bundle.json')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='cmd', required=True)
@@ -130,11 +156,16 @@ def main():
     f = sub.add_parser('finalize')
     for n in ('pending', 'pending-sha', 'manifest', 'manifest-sha', 'out'):
         f.add_argument('--' + n, required=True)
+    n = sub.add_parser('finalize-general-only')
+    for name in ('pending', 'pending-sha', 'out'):
+        n.add_argument('--' + name, required=True)
     a = parser.parse_args()
     if a.cmd == 'prepare':
         result = prepare(a.root, a.store, a.store_sha, a.audit, a.tokenizer, a.arch, a.out, a.seed)
-    else:
+    elif a.cmd == 'finalize':
         result = finalize(a.pending, a.pending_sha, a.manifest, a.manifest_sha, a.out)
+    else:
+        result = finalize_general_only(a.pending, a.pending_sha, a.out)
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == '__main__':

@@ -121,6 +121,42 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert capped.ledger.chat_exposures == 4
     assert capped.ledger.unique_chat_labels == capped._chat.unique_labels
     assert not any(v.get('kind') == 'chat' for v in capped.ledger.records.values())
+    # The fallback uses the actual trainer and no stable chat at all.
+    fallback = dict(binding, sha256='b' * 64, chat_store=None, stable_general_only=True,
+                    manifest={'manifest_sha256': 'b' * 64, 'records': [], 'phase': 'stable'})
+    monkeypatch.setattr(production, 'load_bundle', lambda *args: fallback)
+    fallback_common = ['--g2b-production-bundle-sha', 'b' * 64]
+    fallback_full, fallback_resume = tmp_path / 'fallback-full', tmp_path / 'fallback-resume'
+    run(fallback_full, fallback_common)
+    pause.write_text('pause')
+    run(fallback_resume, [*fallback_common, '--pause-file', str(pause)])
+    pause.unlink()
+    run(fallback_resume, [*fallback_common, '--pause-file', str(pause)])
+    fa = torch.load(fallback_full / 'latest.pt', map_location='cpu', weights_only=False)
+    fb = torch.load(fallback_resume / 'latest.pt', map_location='cpu', weights_only=False)
+    assert fa['sampler_state'] == fb['sampler_state']
+    assert fa['sampler_state']['compact_chat'] is None
+    assert fa['sampler_state']['ledger']['counts']['stable']['chat'] == 0
+    assert all(torch.equal(v, fb['model_state_dict'][k]) for k, v in fa['model_state_dict'].items())
+    pre = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    pre.set_state(fa['sampler_state'])
+    pre.transition_decay(decay, tok, chat_store)
+    snap = pre.state()
+    post = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    post.transition_decay(decay, tok, chat_store)
+    post.set_state(snap)
+    for _ in range(4):
+        for x, y in zip(pre.batch(2, torch.device('cpu')), post.batch(2, torch.device('cpu'))):
+            assert torch.equal(x, y)
+    assert pre.ledger.counts['decay']['chat'] > 0
+    assert pre.ledger.counts['decay']['general'] > 0
+    assert max(pre._chat.exposures) <= 4
+    pre.transition_sft(dict(manifest, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
+    pre.batch(2, torch.device('cpu'))
+    assert pre.ledger.counts['sft']['chat'] > 0
+    assert pre.ledger.counts['sft']['general'] == 0
+    assert max(pre._chat.exposures) <= 4
+    monkeypatch.setattr(production, 'load_bundle', lambda *args: binding)
     # Test-only early branch: hold, refuse absent branch binding, then resume
     # the same trainer with decay/SFT admission injected and saved by hash.
     binding['schedule']['branch_step'] = 1
@@ -238,6 +274,15 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     with pytest.raises(ValueError, match='seed list'):
         production.load_bundle(tmp_path / invalid['path'], invalid['sha256'], tok)
     schedule['seeds'] = [1996, 1997]
+    fallback_bundle = dict(bundle, stable_chat='none', fallback_decay_chat_ratio=[61, 120])
+    f = write('fallback.json', fallback_bundle)
+    fallback = production.load_bundle(tmp_path / f['path'], f['sha256'], tok)
+    assert fallback['stable_general_only'] and fallback['chat_store'] is None
+    assert fallback['manifest']['records'] == []
+    fallback_bundle['fallback_decay_chat_ratio'] = [1, 2]
+    bad = write('fallback-bad.json', fallback_bundle)
+    with pytest.raises(ValueError, match='pinned proposed decay mix'):
+        production.load_bundle(tmp_path / bad['path'], bad['sha256'], tok)
     def phase(name):
         m = write(name + '.json', {'version': 1, 'role': 'TRAIN', 'phase': name,
             'train_source_families': ['family'], 'sources': [{'source_id': 'source', 'path': 'chat.jsonl',
@@ -253,6 +298,11 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     ref = write('branch.json', branch)
     bound = production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     assert bound['decay']['phase'] == 'decay' and bound['sft']['phase'] == 'sft'
+    branch['stable_bundle_sha256'] = fallback['sha256']
+    fallback_ref = write('fallback-branch.json', branch)
+    fallback_bound = production.load_branch_bundle(tmp_path / fallback_ref['path'], fallback_ref['sha256'], fallback)
+    assert fallback_bound['decay']['phase'] == 'decay'
+    branch['stable_bundle_sha256'] = b['sha256']
     (tmp_path / ref['path']).write_bytes((tmp_path / ref['path']).read_bytes() + b' ')
     with pytest.raises(ValueError, match='hash mismatch'):
         production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
