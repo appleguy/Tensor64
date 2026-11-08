@@ -72,7 +72,7 @@ def main():
     if s.count(marker)!=1: raise ValueError('makefile drift')
     mk.write_text(s.replace(marker,extra+marker))
     cmd=list(meta['build_command']); cmd[cmd.index('-f')+1]=str(c/'Makefile')
-    cmd=[('PROJECT_ROOT='+str(out/'source')) if x.startswith('PROJECT_ROOT=') else ('X5V6_TEXT_PAD='+str(a.text_pad)) if x.startswith('X5V6_TEXT_PAD=') else 'ROM_BUILD_ID=t64rom1:g3-visitor-demo-synthetic-ffna-v1' if x.startswith('ROM_BUILD_ID=') else x for x in cmd]
+    cmd=[('PROJECT_ROOT='+str(out/'source')) if x.startswith('PROJECT_ROOT=') else ('X5V6_TEXT_PAD='+str(a.text_pad)) if x.startswith('X5V6_TEXT_PAD=') else 'ROM_BUILD_ID=t64rom1:g3-visitor-demo-synthetic-v1' if x.startswith('ROM_BUILD_ID=') else x for x in cmd]
     env=dict(os.environ,N64_INST=meta['toolchain']['prefix'])
     env['PATH']=str(Path(env['N64_INST'])/'bin')+os.pathsep+env.get('PATH','')
     subprocess.run(cmd,cwd=out/'build',env=env,check=True)
@@ -97,7 +97,8 @@ def main():
     if bad: raise ValueError('cart window gate failed: '+str(bad))
     (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
         'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
-        'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,'cart_layout':layout,
+        'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,
+        'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
         'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
     print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
     print('ROM',rom,digest(rom),flush=True)
