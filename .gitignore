@@ -1,5 +1,12 @@
 .DS_Store
 
+# a-repo-reconcile.1: generated tools and active provenance audit logs.
+/tools/hilplan/hilplan
+/tools/kvslot/kvslot-darwin
+/tools/kvslot/kvslot.exe
+/experiments/g2b_sft_design/.p2-provenance-audit.err
+/experiments/g2b_sft_design/.p2-provenance-audit.out
+
 # Native N64 build products
 /benchmarks/n64/build*/
 /benchmarks/n64/*.z64
