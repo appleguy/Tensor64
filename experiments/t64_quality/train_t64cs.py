@@ -2255,6 +2255,12 @@ def main() -> None:
                     "reduced_chat_draws": sampler.reduced_chat_draws,
                     "complete_chat_eos_blocks": sampler.ledger.blocks[sampler.phase]["completed"],
                 }
+                if production:
+                    total_valid = counts["general"] + counts["chat"]
+                    metrics = rec["g2b_production"]
+                    metrics["realized_chat_share"] = counts["chat"] / total_valid if total_valid else None
+                    metrics["realized_general_share"] = counts["general"] / total_valid if total_valid else None
+                    metrics["general_epoch_equivalents"] = sampler.p2.consumed_targets() / sampler.general_eligible_labels
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")

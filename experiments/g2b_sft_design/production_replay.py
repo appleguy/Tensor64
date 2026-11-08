@@ -36,6 +36,7 @@ from experiments.g2b_sft_design.verified_replay import VerifiedReplay
 from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
 from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
 from experiments.g2b_sft_design.templates import PAD, chat
+from experiments.g2b_sft_design.capacity_projection import general_capacity
 
 
 def receipt_dev_sha(root):
@@ -220,6 +221,7 @@ class ProductionReplay(VerifiedReplay):
             self._chat = CompactChatReplay(binding["chat_store"], seed=seed)
             self._chat.set_phase("stable", self._chat_view(train, tokenizer, binding["chat_store"]), self.train_sha)
         self.p2 = P2GeneralReplay(binding["store"], seq_len, self.train_sha, seed=seed, left_len=left_len)
+        self.general_eligible_labels = general_capacity(self.p2.pool.spans.lengths, seq_len)[1]
         self.val = self.g2b_p2_dev.val
         self.val_batches = self.g2b_p2_dev.val_batches
 

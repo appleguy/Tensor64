@@ -85,6 +85,7 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert a['sampler_state']['ledger']['counts']['stable']['general'] > 0
     assert a['sampler_state']['ledger']['counts']['stable']['chat'] > 0
     assert 'val_nll_general' in json.loads((full / 'progress.jsonl').read_text().splitlines()[-1])
+    assert 0 < json.loads((full / 'progress.jsonl').read_text().splitlines()[-1])['g2b_production']['realized_chat_share'] < 1
     with pytest.raises(ValueError, match='binding or update contract'):
         run(resume, ['--lr', '0.007'])
     from experiments.g2b_sft_design.templates import load_tokenizer

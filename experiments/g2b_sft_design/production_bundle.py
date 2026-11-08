@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from experiments.g2b_sft_design.chat_rights_receipt import sha
 from experiments.g2b_sft_design.production_p2_binding import TOKENIZER, open_production_p2
 from experiments.g2b_sft_design.production_replay import load_bundle, receipt_dev_sha
+from experiments.g2b_sft_design.capacity_projection import general_capacity, scenario
 
 SCHEDULE = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
     'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
@@ -120,7 +121,7 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     return ref(out / 'bundle.json')
 
 
-def finalize_general_only(pending_path, pending_sha, out):
+def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_labels=None):
     """Build the conditional fallback; no shard, chat store or admission is implied."""
     pending_path, out = Path(pending_path).resolve(strict=True), Path(out).resolve()
     if sha(pending_path) != pending_sha:
@@ -138,12 +139,25 @@ def finalize_general_only(pending_path, pending_sha, out):
     candidate = out / '.bundle.candidate.json'
     write_new(candidate, bundle)
     try:
+        bound = load_bundle(candidate, sha(candidate), tok['path'])
+        windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
+        required = bundle['schedule']['branch_step'] * bundle['schedule']['batch_size'] * bundle['schedule']['grad_accum']
+        if required > 4 * windows:
+            raise ValueError('stable general requires more than four exposures per eligible window')
+        estimates = [250000, 1000000, 2000000, 5000000] if future_chat_unique_labels is None else [future_chat_unique_labels]
+        bundle['capacity_preflight'] = {'schema': 't64-g2b-capacity-preflight-v1',
+            'status': 'illustrative-not-realized', 'future_chat_admission': 'unknown',
+            'general_eligible_windows': windows, 'general_eligible_labels': labels,
+            'stable_general_windows_required': required,
+            'scenarios': [scenario(n, labels) for n in estimates]}
+        candidate.unlink()
+        write_new(candidate, bundle)
         load_bundle(candidate, sha(candidate), tok['path'])
         candidate.rename(out / 'bundle.json')
     except BaseException:
         candidate.unlink(missing_ok=True)
         raise
-    return ref(out / 'bundle.json')
+    return {**ref(out / 'bundle.json'), 'capacity_preflight': bundle['capacity_preflight']}
 
 
 def main():
@@ -159,13 +173,14 @@ def main():
     n = sub.add_parser('finalize-general-only')
     for name in ('pending', 'pending-sha', 'out'):
         n.add_argument('--' + name, required=True)
+    n.add_argument('--future-chat-unique-labels', type=int, help='illustrative count only; not admission')
     a = parser.parse_args()
     if a.cmd == 'prepare':
         result = prepare(a.root, a.store, a.store_sha, a.audit, a.tokenizer, a.arch, a.out, a.seed)
     elif a.cmd == 'finalize':
         result = finalize(a.pending, a.pending_sha, a.manifest, a.manifest_sha, a.out)
     else:
-        result = finalize_general_only(a.pending, a.pending_sha, a.out)
+        result = finalize_general_only(a.pending, a.pending_sha, a.out, a.future_chat_unique_labels)
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == '__main__':

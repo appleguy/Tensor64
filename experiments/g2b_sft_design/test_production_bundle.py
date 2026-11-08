@@ -62,12 +62,24 @@ def test_finalize_general_only(tmp_path, monkeypatch):
     pending.write_text(json.dumps({'schema': 't64-g2b-production-bundle-v1',
         'stable_chat': {'pending': True, 'shard': 1},
         'architecture': {'path': 'arch', 'sha256': 'a' * 64},
-        'tokenizer': {'path': str(token), 'sha256': b.sha(token)}}))
+        'tokenizer': {'path': str(token), 'sha256': b.sha(token)}, 'schedule': b.SCHEDULE}))
     monkeypatch.setattr(b, 'validate_trainer_config', lambda *args: None)
-    monkeypatch.setattr(b, 'load_bundle', lambda *args: None)
+    class Store:
+        def lengths(self):
+            return [256 * 2500000 + 1]
+    monkeypatch.setattr(b, 'load_bundle', lambda *args: {'store': Store()})
     result = b.finalize_general_only(pending, b.sha(pending), tmp_path / 'final')
     bundle = json.loads(Path(result['path']).read_text())
     assert bundle['stable_chat'] == 'none'
     assert bundle['fallback_decay_chat_ratio'] == [61, 120]
+    assert bundle['capacity_preflight']['status'] == 'illustrative-not-realized'
+    assert bundle['capacity_preflight']['scenarios'][0]['unique_chat_labels'] == 250000
     with pytest.raises(ValueError, match='hash mismatch'):
         b.finalize_general_only(pending, '0' * 64, tmp_path / 'bad')
+    class TooSmall:
+        def lengths(self):
+            return [257]
+    monkeypatch.setattr(b, 'load_bundle', lambda *args: {'store': TooSmall()})
+    with pytest.raises(ValueError, match='four exposures'):
+        b.finalize_general_only(pending, b.sha(pending), tmp_path / 'general-cap')
+    assert not (tmp_path / 'general-cap' / 'bundle.json').exists()
