@@ -129,3 +129,13 @@ def plan_branch(replay, sft_manifest, sft_store, decay_store, tokenizer):
             if prior.get(rid, 0) > int(limits[ordinal]):
                 raise ValueError('reservation exceeds available decay capacity')
     return result, limits
+
+
+def checkpoint_selection(updates):
+    """Lead continuation 18: bind candidate boundaries before SFT starts."""
+    if type(updates) is not int or updates < 0:
+        raise ValueError('invalid SFT update count')
+    if not updates:
+        return {'kind': 'final_main', 'sft_updates': []}
+    return {'kind': 'post_sft', 'sft_updates': sorted({(updates * n + 3) // 4 for n in (1, 2, 3, 4)})}
+

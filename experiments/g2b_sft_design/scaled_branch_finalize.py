@@ -12,9 +12,10 @@ import torch
 
 from experiments.g2b_sft_design.chat_rights_receipt import sha
 from experiments.g2b_sft_design.production_replay import load_bundle, load_branch_bundle, ProductionReplay
-from experiments.g2b_sft_design.chat_scaled_plan import plan_branch
+from experiments.g2b_sft_design.chat_scaled_plan import plan_branch, checkpoint_selection
 from experiments.g2b_sft_design.templates import load_tokenizer
 from experiments.g2b_sft_design.production_bundle import ref, write_new
+
 
 
 def finalize(stable_path, stable_sha, draft_path, draft_sha, hold_path, hold_sha, tokenizer_path, seed, out):
@@ -50,7 +51,8 @@ def finalize(stable_path, stable_sha, draft_path, draft_sha, hold_path, hold_sha
             item['path'] = str((draft_path.parent / item['path']).resolve(strict=True))
     payload['scaled_sft'] = {'schema': 't64-g2b-scaled-branch-v1', 'hold_checkpoint_sha256': hold_sha,
                              'draft_branch_sha256': draft_sha, 'seed': seed,
-                             'decay_limits_hex': limits.tobytes().hex(), 'plan': plan}
+                             'decay_limits_hex': limits.tobytes().hex(), 'plan': plan,
+                             'checkpoint_selection': checkpoint_selection(plan['updates'])}
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=False)
     candidate = out / '.branch.candidate.json'

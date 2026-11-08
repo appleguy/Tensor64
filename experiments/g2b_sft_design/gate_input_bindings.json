@@ -1,6 +1,6 @@
 {
   "schema": "g2b-gate-input-bindings-v1",
-  "status": "UNCLEAN candidate only; Lead freeze, phase bindings and seen/unseen evidence pending",
+  "status": "Lead freeze, tensor64-lead",
   "source": "experiments/g2b_evaluation_v1",
   "files": {
     "gate_panel.jsonl": {
@@ -29,5 +29,6 @@
     "selection.md": {
       "sha256": "fa2e3f3111c52d5cc650cfb71fb61bdb4b60b8f954919c696efdfa311b99e3a7"
     }
-  }
+  },
+  "freeze_basis": "Lead continuation 18 accepting 5eb4ede0 panel bindings; seen/unseen remain as in panel files"
 }

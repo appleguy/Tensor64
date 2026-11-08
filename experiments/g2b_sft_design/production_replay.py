@@ -253,6 +253,9 @@ def load_branch_bundle(path, digest, stable_binding, *, allow_unplanned=False):
                 or warmup != (0 if updates == 0 else min(128, (updates + 9) // 10))
                 or scaled.get("seed") not in stable_binding["schedule"]["seeds"]):
             raise ValueError("invalid G2-B scaled SFT schedule or stream")
+        from experiments.g2b_sft_design.chat_scaled_plan import checkpoint_selection
+        if scaled.get("checkpoint_selection") != checkpoint_selection(updates):
+            raise ValueError("invalid G2-B checkpoint selection binding")
         from experiments.g2b_sft_design.source_catalog import _check_sha
         _check_sha(scaled.get("hold_checkpoint_sha256"))
         _check_sha(scaled.get("draft_branch_sha256"))
