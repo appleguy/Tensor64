@@ -1,3 +1,5 @@
+> Scope correction: this dated compact cartridge-SDRAM L110 control is not the leading design's storage policy; persistent Engram banks belong on MicroSD (`T64-Engram-SD`), while ROM-backed Engrams are Variant B. Historical measurements below are preserved; see [the current export plan](../LEADING_THEORY_ENGRAM_SDCARD_ARCHITECTURE.md#current-storage-contract-and-trained-export-plan).
+
 # Engram v2 End-to-End Decoder Integration on Physical N64 Hardware (2026-10-15)
 
 Labels: MEASURED-PHYS = physical N64 console telemetry; MEASURED-HOST = bit-exact host simulator/C core test; ANALYTIC = arithmetic from code/config; HYP = hypothesis.

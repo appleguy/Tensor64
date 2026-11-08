@@ -7,6 +7,22 @@ implementation is included.** Schema acceptance establishes structure; the
 mechanical verdict described below establishes consistency of the declared map.
 Neither establishes a measured deployable model.
 
+## Engram backing tier: leading design versus control variants
+
+For the owner-reconfirmed `T64-Engram-SD` leading design, persistent Engram
+tables are **SD segments** with SD transfer plans, not cartridge-ROM segments.
+Cartridge SDRAM holds the parametric core and explicitly budgeted temporary
+staging; it does not need to hold the full Engram bank. Cartridge-resident
+Engrams remain Variant B (`T64-Engram-ROM`) and historical compact L110 control
+layouts. The generic schema can describe those variants without selecting them.
+See [the leading architecture and trained-export plan](../docs/LEADING_THEORY_ENGRAM_SDCARD_ARCHITECTURE.md#current-storage-contract-and-trained-export-plan).
+
+A cartridge-capacity rejection of a ROM-backed Engram fixture does not reject
+the SD-backed design. Conversely, declaring an SD extent proves neither actual
+SD retrieval/fusion nor its overlap, latency or final-student physical fit.
+Transient transfer buffers still consume their respective cartridge/RDRAM
+allocations and lifetimes.
+
 ## Compatibility and existing contracts
 
 The root is a disjoint `oneOf` between an unchanged `$ref` to
@@ -92,8 +108,8 @@ V2 does not allocate I-cache or D-cache as independent copies of free RDRAM.
 | RSP IMEM | One region per microcode overlay, with backing RDRAM bytes and an SP upload plan. Overlaid kernels may share IMEM addresses only across disjoint reservation lifetimes, including load and drain. |
 | I-cache view | Original hot-set audit JSON per decode phase; function addresses identify cache-line occupancy. Physical text still consumes RDRAM and backing storage. |
 | D-cache view | Capacity, line size and pressure/coherence notes. Notes do not certify a hit rate or convert pressure into a capacity rejection. |
-| Cart ROM | Padded stored segment spans, alignment, capacity and excluded ranges. Weight/Engram stream windows bind a backing segment, RDRAM stage and transfer. Cart contents persist, so generic phase death does not free ROM. |
-| SD | Logical segment extents and sector alignment, with separate RDRAM staging and SD transfer plans. File offsets are not cart PI addresses. SD is not assigned the fast-PI rate. |
+| Cart ROM | Padded stored segment spans, alignment, capacity and excluded ranges. Weight stream windows (or Variant B/control Engrams only) bind a backing segment, RDRAM stage and transfer. Cart contents persist, so generic phase death does not free ROM. |
+| SD | Logical segment extents and sector alignment, including the leading design's persistent Engram bank, with separate staging and SD transfer plans. File offsets are not cart PI addresses. SD is not assigned the fast-PI rate. |
 
 The SC64 rate creates an ANALYTIC comparison `chunk_bytes / bytes_per_second`:
 65,536 / 19,459,000 is about 3.368 ms of PI-only service in the measured domain.

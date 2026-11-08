@@ -8,6 +8,46 @@
 
 ---
 
+## Current storage contract and trained-export plan
+
+The owner reconfirmed **`T64-Engram-SD`**: the persistent Engram bank belongs
+on **MicroSD**, not in the 64 MiB cartridge SDRAM. Cartridge-resident Engrams
+are **Variant B (`T64-Engram-ROM`)**, not an implicit replacement for this
+leading design. Temporary SD/PI transfer staging is distinct from storing the
+whole bank in SDRAM. Earlier latency/fully-hidden-I/O statements below describe
+their original proposals or measured workloads, not a guarantee for a trained
+16K deployment.
+
+The historical L110 compact-ROM runs prove that particular control's decoder
+and replay path. Their prompt-specific tables do not support arbitrary visitor
+prompts, but a full table exceeding cartridge SDRAM is **not** a reason to
+compact the SD bank to those prompts or abandon Engram in the leading design.
+The Oct 15 control is documented in
+[`2026-10-15_engram_e2e_integration_v1.md`](research_notes/2026-10-15_engram_e2e_integration_v1.md);
+the subsequent SD implementation is in
+[`2026-10-16_microsd_engram_architecture_v1.md`](research_notes/2026-10-16_microsd_engram_architecture_v1.md).
+
+For the trained export:
+
+- Export checkpoint/tokenizer-bound Engram rows and their index to an SD bank,
+  reusing `codesign/tools/build_sd_engram_bank.py` and
+  `benchmarks/n64/sc64_sd_engram.{h,c}` where their actual formats match.
+  Preserve all trained lookup coverage; do not select only rows touched by the
+  demonstration prompts. Adapt formats explicitly rather than assuming an
+  older bank packer accepts the new model.
+- Keep the backbone, input/head assets and declared staging regions in the
+  cartridge layout. Account for SD bank extents/index/reserved regions
+  separately from cartridge capacity, and include live staging/cache bytes in
+  the RDRAM budget. The layout v2 schema supports both tiers; it does not choose
+  the model's backing tier for us.
+- Wire actual SD retrieval/fusion into the trained decoder and its CPU oracle,
+  coordinating the input-row PI reader, Engram reads and existing SD/PI jobs.
+  A synthetic Ares path that skips SD, or mocked hold/reset tests, does not
+  establish this integration or physical latency.
+- Run the existing final-student replay, fit, five sustained physical trials
+  and visitor panel on that SD-backed export. Measure the resulting token
+  throughput; do not transfer compact-ROM control timing to the SD bank.
+
 ## 1. Executive Summary & Architectural Motivation
 
 ### Why this is the Leading Theory
