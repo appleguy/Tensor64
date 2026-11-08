@@ -19,6 +19,7 @@ from experiments.g2b_sft_design.templates import load_tokenizer
 from scripts.export_cdb3_x5v6_v1 import quantize_matrix, pack_table
 
 ARCH_SHA = 'e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92'
+FFNA_SHA = '40d571c94f1832d74e2ba55feb5d4f89743529eeb1e200226f78a28a525fddfc'
 
 
 def sha(path):
@@ -122,7 +123,8 @@ def main():
     for name in ('checkpoint', 'checkpoint-sha', 'architecture', 'tokenizer', 'tokenizer-sha', 'tokens', 'out'):
         p.add_argument('--' + name, required=True)
     a = p.parse_args(); arch = Path(a.architecture); tokenizer = Path(a.tokenizer)
-    if sha(arch) != ARCH_SHA: raise ValueError('frozen G2-B architecture SHA mismatch')
+    arch_sha = sha(arch)
+    if arch_sha not in (ARCH_SHA, FFNA_SHA): raise ValueError('unknown G2-B architecture SHA')
     if a.tokenizer_sha != TOKENIZER or sha(tokenizer) != TOKENIZER: raise ValueError('tokenizer SHA mismatch')
     config = json.loads(arch.read_text())
     if load_tokenizer(tokenizer).get_vocab_size() != config['vocab_size']:
@@ -131,10 +133,10 @@ def main():
     out = Path(a.out); entries = extract(model, out)
     tokens = json.loads(Path(a.tokens).read_text()); trace = out / 'pytorch_reference.npz'
     calls = reference(model, tokens, trace)
-    if sha(a.checkpoint) != a.checkpoint_sha or sha(tokenizer) != a.tokenizer_sha or sha(arch) != ARCH_SHA:
+    if sha(a.checkpoint) != a.checkpoint_sha or sha(tokenizer) != a.tokenizer_sha or sha(arch) != arch_sha:
         raise ValueError('input changed during export')
     meta = dict(schema='g2b-qat-intermediate-v1', status='intermediate only; not runtime ABI or SD bank',
-                checkpoint_sha256=a.checkpoint_sha, tokenizer_sha256=a.tokenizer_sha, architecture_sha256=ARCH_SHA,
+                checkpoint_sha256=a.checkpoint_sha, tokenizer_sha256=a.tokenizer_sha, architecture_sha256=arch_sha,
                 tokens=tokens, tensors=entries, trace=dict(file=trace.name, sha256=sha(trace), calls=calls))
     (out / 'manifest.json').write_text(json.dumps(meta, indent=2) + '\n')
 

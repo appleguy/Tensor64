@@ -8,6 +8,8 @@ from experiments.t64_quality.train_t64cs import validate_g2b_production_arch
 
 def test_ffna_geometry_and_accounting():
     path = Path(__file__).with_name('architecture_ffnA.json')
+    from experiments.g2b_sft_design.export_checkpoint_intermediate import FFNA_SHA
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == FFNA_SHA
     candidate = json.loads(path.read_text())
     assert (candidate['shared_ffn_hidden'], candidate['expert_ffn_hidden']) == (448, 384)
     assert all(candidate[k] % 64 == 0 for k in ('shared_ffn_hidden', 'expert_ffn_hidden'))
