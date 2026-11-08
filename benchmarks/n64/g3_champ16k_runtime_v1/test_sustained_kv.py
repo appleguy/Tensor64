@@ -7,6 +7,11 @@ from stage_sustained_kv import patch
 ROOT = Path(__file__).resolve().parents[3]
 def pinned(name):
     return subprocess.check_output(['git','show',f'8e73370:benchmarks/n64/kernels/{name}'], cwd=ROOT)
+try:
+    patch('void wrong_version(void) {}')
+    raise AssertionError('source drift accepted')
+except ValueError:
+    pass
 with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
     d = Path(d)
     (d/'kv_store.c').write_text(patch(pinned('kv_store.c').decode()))
