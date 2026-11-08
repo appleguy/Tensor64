@@ -204,7 +204,8 @@ def write_json(path, data):
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
-        data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
+        data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
+        data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
         if ROUTER_PAYLOAD is not None:
