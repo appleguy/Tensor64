@@ -301,3 +301,14 @@ func TestModelOutputRejectionIsNarrow(t *testing.T) {
 		t.Fatal("operational failure classified as model rejection")
 	}
 }
+
+func TestNullRootRecordRemainsForForgeValidation(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "response.json")
+	if err := os.WriteFile(p, []byte(`{"records":[null]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := normalizeMissingQAParent(p)
+	if err != nil || got != p {
+		t.Fatalf("malformed response should reach Forge unchanged: %q %v", got, err)
+	}
+}

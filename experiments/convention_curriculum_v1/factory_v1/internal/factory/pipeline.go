@@ -1343,6 +1343,9 @@ func normalizeMissingQAParent(path string) (string, error) {
 	}
 	changed := false
 	for _, row := range rows {
+		if row == nil {
+			return path, nil
+		} // Let Forge reject malformed records, never panic.
 		if _, ok := row["parent_candidate_id"]; !ok {
 			row["parent_candidate_id"] = json.RawMessage("null")
 			changed = true
