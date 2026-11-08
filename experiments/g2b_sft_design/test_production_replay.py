@@ -263,7 +263,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         def _connect(self):
             return DB()
         def lengths(self):
-            return [256 * 2500000 + 1]
+            return [256 * 4000000 + 1]
     monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: Store())
     class Chat:
         seq_len = 256
@@ -280,6 +280,13 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     bundle = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'schedule': schedule,
               'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage, 'chat_store': dummy},
               'branch_rules': rule, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
+    from experiments.g2b_sft_design.capacity_projection import conservative_plan
+    bundle['capacity_preflight'] = conservative_plan(4000000, 1024000000)
+    bundle['reduced_data_exposure'] = False
+    unplanned = dict(bundle); unplanned.pop('capacity_preflight')
+    u = write('unplanned.json', unplanned)
+    with pytest.raises(ValueError, match='missing conservative capacity preflight'):
+        production.load_bundle(tmp_path / u['path'], u['sha256'], tok)
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
     assert loaded['manifest']['records'][0]['record_id'] == 'one'
@@ -291,12 +298,17 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     with pytest.raises(ValueError, match='seed list'):
         production.load_bundle(tmp_path / invalid['path'], invalid['sha256'], tok)
     schedule['seeds'] = [1996, 1997]
-    fallback_bundle = dict(bundle, stable_chat='none', fallback_decay_chat_ratio=[61, 120])
+    fallback_bundle = dict(bundle, stable_chat='none', fallback_decay_chat_ratio=[61, 120],
+                           capacity_preflight=conservative_plan(4000000, 1024000000, stable_general_only=True))
     f = write('fallback.json', fallback_bundle)
     fallback = production.load_bundle(tmp_path / f['path'], f['sha256'], tok)
     assert fallback['stable_general_only'] and fallback['chat_store'] is None
     assert fallback['manifest']['records'] == []
     from experiments.g2b_sft_design.capacity_projection import conservative_plan
+    class ReducedStore(Store):
+        def lengths(self):
+            return [256 * 2500000 + 1]
+    monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: ReducedStore())
     plan = conservative_plan(2500000, 640000000, stable_general_only=True)
     reduced_bundle = dict(fallback_bundle, capacity_preflight=plan,
                           reduced_data_exposure=plan['reduced_data_exposure'], sft_policy='fixed-1280',
@@ -307,6 +319,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     bad_report = write('fallback-bad-report.json', reduced_bundle)
     with pytest.raises(ValueError, match='capacity binding mismatch'):
         production.load_bundle(tmp_path / bad_report['path'], bad_report['sha256'], tok)
+    monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: Store())
     fallback_bundle['fallback_decay_chat_ratio'] = [1, 2]
     bad = write('fallback-bad.json', fallback_bundle)
     with pytest.raises(ValueError, match='pinned proposed decay mix'):
@@ -355,3 +368,19 @@ def test_sft_schedule_ends_at_floor():
     assert f(127, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.0001)
     assert f(1152, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.0001)
     assert f(1279, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.00001)
+
+
+def test_reduced_schedule_enforced_by_real_production_validator():
+    from types import SimpleNamespace
+    args = SimpleNamespace(g2b_sft_from=None, seed=1996, steps=21900, batch_size=32,
+                           seq_len=256, grad_accum=16, warmup=100, lr=0.002,
+                           lr_schedule='wsd', wsd_cooldown_frac=0.15, min_lr_frac=0.1,
+                           qat_bits=4, qat_scale='q15', optimizer='adamw', weight_decay=0.1,
+                           engram_lr_mult=5.0, aux_coef=0.01)
+    class Parser:
+        def error(self, message):
+            raise ValueError(message)
+    trainer.validate_g2b_production_schedule(args, Parser(), [1996], {'updates': 21900})
+    args.steps = 22900
+    with pytest.raises(ValueError, match='frozen PREREG schedule'):
+        trainer.validate_g2b_production_schedule(args, Parser(), [1996], {'updates': 21900})

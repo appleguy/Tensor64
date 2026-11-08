@@ -44,7 +44,7 @@ def test_prepare_and_finalize_order_and_fail_closed(tmp_path, monkeypatch):
     class Store:
         def lengths(self):
             return [256 * 4000000 + 1]
-    def load(path, digest, tok):
+    def load(path, digest, tok, **kwargs):
         seen.append('load')
         return {'store': Store()}
     monkeypatch.setattr(b, 'load_bundle', load)
@@ -75,7 +75,7 @@ def test_finalize_general_only(tmp_path, monkeypatch):
     class Store:
         def lengths(self):
             return [256 * 2500000 + 1]
-    monkeypatch.setattr(b, 'load_bundle', lambda *args: {'store': Store()})
+    monkeypatch.setattr(b, 'load_bundle', lambda *args, **kwargs: {'store': Store()})
     result = b.finalize_general_only(pending, b.sha(pending), tmp_path / 'final')
     bundle = json.loads(Path(result['path']).read_text())
     assert bundle['stable_chat'] == 'none'
@@ -89,7 +89,7 @@ def test_finalize_general_only(tmp_path, monkeypatch):
     class TooSmall:
         def lengths(self):
             return [257]
-    monkeypatch.setattr(b, 'load_bundle', lambda *args: {'store': TooSmall()})
+    monkeypatch.setattr(b, 'load_bundle', lambda *args, **kwargs: {'store': TooSmall()})
     with pytest.raises(ValueError, match='four-use capacity'):
         b.finalize_general_only(pending, b.sha(pending), tmp_path / 'general-cap')
     assert not (tmp_path / 'general-cap' / 'bundle.json').exists()

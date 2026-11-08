@@ -44,11 +44,14 @@ def receipt_dev_sha(root):
     return _pinned_json(Path(root) / "receipt.json", P2_RECEIPT)["output_files"]["DEV.jsonl"]["sha256"]
 
 
-def load_bundle(path, digest, tokenizer_path):
+def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
     path = Path(path).resolve(strict=True)
     bundle = json.loads(_read_pinned(path, digest))
     if not isinstance(bundle, dict) or bundle.get("schema") != "t64-g2b-production-bundle-v1" or bundle.get("status") != "UNCLEAN":
         raise ValueError("invalid G2-B production binding bundle")
+    preflight = bundle.get("capacity_preflight")
+    if (not isinstance(preflight, dict) or preflight.get("schema") != "t64-g2b-conservative-capacity-v1") and not allow_unplanned:
+        raise ValueError("G2-B missing conservative capacity preflight; re-finalize bundle")
     schedule = {"seeds": [1996, 1997], "updates": 22900, "branch_step": 19465,
                 "batch_size": 32, "seq_len": 256, "grad_accum": 16, "warmup": 100,
                 "lr": 0.002, "min_lr_frac": 0.1, "wsd_cooldown_frac": 0.15,

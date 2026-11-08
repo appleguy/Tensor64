@@ -124,7 +124,7 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     candidate = out / '.bundle.candidate.json'
     write_new(candidate, bundle)
     try:
-        bound = load_bundle(candidate, sha(candidate), tok['path'])
+        bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
         freeze_capacity(bundle, bound)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
@@ -155,7 +155,7 @@ def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_lab
     candidate = out / '.bundle.candidate.json'
     write_new(candidate, bundle)
     try:
-        bound = load_bundle(candidate, sha(candidate), tok['path'])
+        bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
         freeze_capacity(bundle, bound, future_chat_unique_labels)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
