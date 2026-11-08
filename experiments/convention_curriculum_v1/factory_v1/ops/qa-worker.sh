@@ -21,8 +21,23 @@ while :; do
   # error is eligible for a new invocation; all other errors stop this worker.
   if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then echo "factory stopped rc=$RC; inspect $BATCH/factory.log"; exit 1; fi
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
-  UNKNOWN=$(find "$ROOT/run/units" -name intent.json -exec sh -c 'for f do [ -f "${f%/*}/receipt.json" ] || echo "$f"; done' sh {} +)
-  if [ -n "$UNKNOWN" ]; then printf 'unknown effects; no retry:\n%s\n' "$UNKNOWN"; exit 1; fi
+  # Historical unknowns may be carried forward only when explicitly held in
+  # both the cursor and report; never delete or replay their intents.
+  if ! "$PY" - "$ROOT/run" <<'PYCODE'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+completed = set()
+for path in (root/'cursors').glob('*.json'):
+    completed.update(json.loads(path.read_bytes()).get('completed_units', []))
+report = json.loads((root/'run-report.json').read_bytes())
+held = {u['unit_id'] for u in report.get('unit_results', []) if u.get('outcome') == 'held_unknown_effect'} & completed
+unknown = [p for p in root.glob('units/*/*/calls/*/intent.json') if not (p.parent/'receipt.json').is_file()]
+unsafe = [p for p in unknown if p.relative_to(root).parts[1] not in held]
+for path in unknown: print(f'unknown effect: {path.relative_to(root)}')
+if unsafe: raise SystemExit('unheld unknown effects; do not retry')
+PYCODE
+  then exit 1; fi
   "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
   M="$BATCH/native/pilot-manifest.json"; H=$(shasum -a 256 "$M" | awk '{print $1}')
   "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
