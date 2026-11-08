@@ -50,6 +50,7 @@ SUSTAINED = False
 SUSTAINED_DEBUG = False
 SUSTAINED_PROFILE = False
 INPUT_ROW_CACHE = False
+INPUT_CACHE_WAYS = 1
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -148,7 +149,7 @@ def staged(source, *args, **kwargs):
         target = cdir / ('g3_' + name if name == 'input_row.h' else name)
         content = (HERE / name).read_bytes()
         if name == 'guest_binding.h' and INPUT_ROW_CACHE:
-            content = b'#define G3_INPUT_ROW_CACHE 1\n' + content
+            content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
     if ROUTER_PAYLOAD is not None:
@@ -207,6 +208,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
+        data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
         if ROUTER_PAYLOAD is not None:
             data['moe_router_schedule'] = 'synchronous_prev_token_early_full_fp32_v1'
@@ -265,6 +267,14 @@ if __name__ == '__main__':
     if T75: sys.argv.remove('--g3-t75')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
+    cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']
+    if len(cache_args) > 1: raise SystemExit('duplicate --g3-input-cache-ways')
+    if cache_args:
+        i=cache_args[0]
+        if i+1 == len(sys.argv): raise SystemExit('--g3-input-cache-ways requires a value')
+        INPUT_CACHE_WAYS=int(sys.argv[i+1]); del sys.argv[i:i+2]
+        if not INPUT_ROW_CACHE or not 1 <= INPUT_CACHE_WAYS <= 32:
+            raise SystemExit('--g3-input-cache-ways requires --g3-input-cache and 1..32')
     SUSTAINED_PROFILE = '--g3-sustained-profile' in sys.argv[1:]
     if SUSTAINED_PROFILE: sys.argv.remove('--g3-sustained-profile')
     SUSTAINED_DEBUG = '--g3-sustained-debug' in sys.argv[1:]

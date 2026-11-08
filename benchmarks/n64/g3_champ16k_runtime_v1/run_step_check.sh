@@ -22,5 +22,9 @@ echo 'source drift/re-staging rejection: PASS'
 cc -O2 -mcpu=native -std=c11 -I "$here" "$here/test_row_chunks.c" -o "$work/test_row_chunks"
 "$work/test_row_chunks"
 cp "$here/input_row.h" "$work/g3_input_row.h"
-cc -O2 -mcpu=native -std=c11 -I "$work" -I "$here" "$here/test_guest_reader.c" -o "$work/test_guest_reader"
-"$work/test_guest_reader"
+for ways in 0 1 16; do
+    enabled=1; [[ $ways == 0 ]] && enabled=0
+    cc -O2 -mcpu=native -std=c11 -DG3_INPUT_ROW_CACHE="$enabled" -DG3_INPUT_CACHE_WAYS="$ways" \
+        -I "$work" -I "$here" "$here/test_guest_reader.c" -o "$work/test_guest_reader"
+    "$work/test_guest_reader"
+done

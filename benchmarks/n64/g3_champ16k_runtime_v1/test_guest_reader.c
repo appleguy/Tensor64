@@ -16,7 +16,7 @@ static bool irq_mode, broken, inject_reset;
 static unsigned sd_pending;
 static bool sd_service(bool force) { (void)force; return false; }
 static unsigned resets, quiesces, fences, dmas, polls, wbi, inv;
-static uint8_t rom[272];
+static uint8_t rom[544];
 static uint32_t rom_start;
 static bool policy_irq(int policy) { (void)policy; return irq_mode; }
 static bool chain_quiesce(void) { ++quiesces; chain.stopped = 1; chain.pending = 0; return true; }
@@ -40,7 +40,12 @@ static bool load_asset(const char *name, void **p, size_t *n) { (void)name; (voi
 int main(void) {
     memset(rom, 0x99, 256);
     for (unsigned i = 256; i < 272; i += 2) { rom[i] = 0x40; rom[i+1] = 0; }
+    memset(rom+272, 0xaa, 256);
+    for (unsigned i = 528; i < 544; i += 2) { rom[i] = 0x40; rom[i+1] = 0; }
     g3_rows_rom = rom_start = 0x1000fff0u;
+#if G3_INPUT_ROW_CACHE
+    g3_cache_clear();
+#endif
     float out[E_D];
     irq_mode = true; chain.sd_hold = 1; chain.pending = 1;
     if (!g3_read_input(NULL, 0, out) || broken || dmas != 2 || quiesces != 1 ||
@@ -51,7 +56,13 @@ int main(void) {
      * scheduler must still deliver it before the Engram consumer. */
     sd_pending = 1; chain.pending = 1;
     if (!g3_read_input(NULL, 0, out) || dmas != 2 || quiesces != 1 || sd_pending != 1 || !chain.pending) return 6;
-    sd_pending = 0; g3_cached_token = E_VOCAB;
+    sd_pending = 0;
+#if G3_INPUT_CACHE_WAYS > 1
+    if (!g3_read_input(NULL,1,out) || out[0] != 1.0f) return 8;
+    unsigned prior_dmas=dmas, prior_quiesces=quiesces;
+    if (!g3_read_input(NULL,0,out) || out[0] != 0.5f || dmas!=prior_dmas || quiesces!=prior_quiesces) return 9;
+#endif
+    g3_cache_clear();
 #endif
     chain.stopped = 1; chain.pending = 1; inject_reset = true;
     if (g3_read_input(NULL, 0, out) || chain.stopped != 1 || chain.sd_hold != 1) return 3;

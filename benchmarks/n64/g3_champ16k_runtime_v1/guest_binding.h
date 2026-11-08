@@ -20,8 +20,25 @@ static uint8_t g3_row[320] __attribute__((aligned(64)));
 #define G3_INPUT_ROW_CACHE 0
 #endif
 #if G3_INPUT_ROW_CACHE
+#ifndef G3_INPUT_CACHE_WAYS
+#define G3_INPUT_CACHE_WAYS 1
+#endif
+#if G3_INPUT_CACHE_WAYS < 1 || G3_INPUT_CACHE_WAYS > 32
+#error invalid input-row cache size
+#endif
 /* The existing DMA buffer doubles as a one-row cache: no extra row storage. */
 static unsigned g3_cached_token = E_VOCAB;
+#if G3_INPUT_CACHE_WAYS > 1
+static uint8_t g3_cache_rows[G3_INPUT_CACHE_WAYS-1][G3_INPUT_ROW_BYTES];
+static unsigned g3_cache_tokens[G3_INPUT_CACHE_WAYS-1];
+static unsigned g3_cache_next;
+static void g3_cache_clear(void) {
+    g3_cached_token=E_VOCAB; g3_cache_next=0;
+    for (unsigned i=0;i<G3_INPUT_CACHE_WAYS-1;i++) g3_cache_tokens[i]=E_VOCAB;
+}
+#else
+static void g3_cache_clear(void) { g3_cached_token=E_VOCAB; }
+#endif
 #endif
 
 enum { G3_AC = 128 * 512 / 2, G3_AS = 128 * 512 / 256,
@@ -38,6 +55,20 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
         g3_input_decode(g3_row, out);
         return true;
     }
+#if G3_INPUT_CACHE_WAYS > 1
+    for (unsigned i=0;i<G3_INPUT_CACHE_WAYS-1;i++) {
+        if (token == g3_cache_tokens[i]) {
+            g3_input_decode(g3_cache_rows[i],out);
+            return true;
+        }
+    }
+    /* Preserve the valid DMA row before it is overwritten. */
+    if (g3_cached_token != E_VOCAB) {
+        memcpy(g3_cache_rows[g3_cache_next],g3_row,G3_INPUT_ROW_BYTES);
+        g3_cache_tokens[g3_cache_next]=g3_cached_token;
+        g3_cache_next=(g3_cache_next+1)%(G3_INPUT_CACHE_WAYS-1);
+    }
+#endif
     g3_cached_token = E_VOCAB; /* never retain a partially overwritten row */
 #endif
 #if X5V6_SD_BRAM
@@ -100,7 +131,7 @@ static bool g3_setup(e_model *m) {
     if (!load_asset("z3_head.bin", (void **)&g3_factors, &n) || n != G3_FACTOR_BYTES) return false;
     g3_rows_rom = addr;
 #if G3_INPUT_ROW_CACHE
-    g3_cached_token = E_VOCAB;
+    g3_cache_clear();
 #endif
     m->g3_head_a = (e_mat){128, 512, g3_factors, g3_factors + G3_AC};
     m->g3_head_b = (e_mat){E_VOCAB, 128, g3_factors + G3_AC + G3_AS,
@@ -124,7 +155,7 @@ static void g3_free(void) {
 #endif
     free(g3_factors); g3_factors = NULL; g3_rows_rom = 0;
 #if G3_INPUT_ROW_CACHE
-    g3_cached_token = E_VOCAB;
+    g3_cache_clear();
 #endif
     model.g3_read_input = NULL;
 }
