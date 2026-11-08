@@ -201,3 +201,39 @@ the legacy verifier's other checks; that revalidation passed. The original
 failure receipt is preserved. `compare_physical.py` independently checks the
 logged rows against source-bank extraction and compares token/logit and Engram
 CRCs with the precomputed host replay.
+
+### Sustained synthetic SD generation, physical SC64
+
+The `--g3-physical --g3-sustained --ctx 256 --g3-sd-extents JSON` build
+consumes 128 prompt tokens and 127 generated tokens, reading and applying the
+full synthetic SOL11 SD bank on **each** consumed token, and produces 128
+free-running greedy outputs. The ctx256 staged pinned KV writer uses the
+configured head/scale stride; the fixed-128 RSP attention overlay is invoked
+in two segments and its value partials are combined. `--g3-sustained-host`
+uses the same corrected writer and full bank in the CPU replay. The legacy
+ctx256 replay produced before this stride fix is invalid.
+
+Five independent physical sessions all matched the corrected full CPU replay
+for every generated ID and full-logit CRC (640 comparisons); each reverified
+all 13 extents and the full bank SHA-256, then parked. ROM SHA-256
+`7fc8f6470e1c1c3fca6a49a7f90f3f842801de1329764ed6a4cc88e7b3c05099`;
+bank SHA-256 `37fdd615459f581a40d005395e6fa5351a50acf6f67e79b0b55a8f74a5f52cb7`.
+The bank's synthetic checkpoint binding was created from the ctx128 build;
+the ctx256 model binary SHA differs, although its weights, input/head
+factors and prompt assets were checked identical. This is not a trained model.
+Raw captures, CPU replay and `summary5.json` are under
+`Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/`, in
+`g3_sustained_physical_ctx256_trial{1..5}_v13` and
+`g3_sustained_physical_ctx256_v13`.
+
+Across the 640 generated tokens: **1070.155 ms/token mean**, range
+999.386–1085.540 ms, population standard deviation 9.415 ms; the L110 control
+is 478 ms/token. Nonoverlapping per-token means are 1002.321 ms in
+instrumented model stages plus Engram, 6.729 ms SD job, 0 ms SD PI-arbitration
+wait, and 61.105 ms residual. The instrumented stage bucket includes RSP/PI
+waits, not just pure compute; the residual includes uninstrumented compute,
+DMA stalls and scheduling. Token CRC and logging are outside these clocks.
+SD job plus arbitration is about 0.63% of total, so an async BRAM handoff is
+not needed for this demo on this measurement. The sampled RDRAM high-water
+was 7,697,896 bytes in each run, above the 7,597,480-byte strict threshold;
+this sampled figure is not a proof of deployment fit.
