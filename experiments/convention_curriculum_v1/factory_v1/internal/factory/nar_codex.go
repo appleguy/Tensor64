@@ -48,7 +48,7 @@ func (StandaloneNAR) Invoke(ctx context.Context, r ModelRequest) (ModelResult, e
 	cmd := exec.CommandContext(ctx, "/opt/homebrew/bin/node", "/Volumes/NVM/Paperclip/master/packages/paperclip-runner/scripts/run-standalone-codex.mjs",
 		"--codex-home", "/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/context/codex-home", "--cwd", scratch,
 		"--model", strings.TrimPrefix(r.Model, "codex/"), "--effort", "medium", "--sandbox", "read-only", "--web-search", "disabled",
-		"--receipt-dir", receiptDir, "--name", "t64-qa", "--prompt", r.Prompt)
+		"--receipt-dir", receiptDir, "--timeout-ms", "1800000", "--name", "t64-qa", "--prompt", r.Prompt)
 	start := time.Now()
 	output, err := cmd.CombinedOutput()
 	if err != nil {

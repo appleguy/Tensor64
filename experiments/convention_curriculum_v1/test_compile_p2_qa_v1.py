@@ -1,7 +1,7 @@
 import copy
 import unittest
 from unittest.mock import patch
-from experiments.convention_curriculum_v1.compile_p2_qa_v1 import compile_unit, sha, TOKENIZER
+from experiments.convention_curriculum_v1.compile_p2_qa_v1 import compile_unit, sha, TOKENIZER, PairQuestionMismatch
 from experiments.g2b_sft_design.templates import load_tokenizer, EOS, IGNORE
 
 
@@ -23,7 +23,7 @@ class PairedCompileTest(unittest.TestCase):
             self.assertEqual([r['voice'] for r in rows], ['neutral', 'ultra'])
             self.assertTrue(all(r['labels'][-1] == EOS and IGNORE in r['labels'] and not r['accepted_for_training'] for r in rows))
             u['messages'][0]['content'] = 'Changed?'
-            with self.assertRaises(ValueError): compile_unit(unit, bundles, [], load_tokenizer(TOKENIZER))
+            with self.assertRaises(PairQuestionMismatch): compile_unit(unit, bundles, [], load_tokenizer(TOKENIZER))
 
 if __name__ == '__main__': unittest.main()
 

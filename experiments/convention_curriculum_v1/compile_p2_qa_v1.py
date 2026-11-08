@@ -2,12 +2,17 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from experiments.convention_curriculum_v1 import forge
 from experiments.convention_curriculum_v1.select_p2_qa_sources_v1 import ROOT as P2_ROOT, RECEIPT_SHA, TRAIN_SHA, extract, file_sha
 from experiments.convention_curriculum_v1.compile_qa_diagnostic_v1 import PRIVATE, TOKENIZER, TOKENIZER_SHA, sha
 from experiments.g2b_sft_design.templates import EOS, IGNORE, chat, load_tokenizer, text_ids
+
+
+class PairQuestionMismatch(ValueError):
+    """A quality rejection, not a source or receipt integrity error."""
 
 
 def compile_unit(unit, bundles, calls, tok, call_context="owner-rules-injected"):
@@ -35,7 +40,7 @@ def compile_unit(unit, bundles, calls, tok, call_context="owner-rules-injected")
             raise ValueError('unmatched or repeated Ultra parent')
         n = neutral[parent]
         if n['style'] != 'plain' or n['messages'][0] != u['messages'][0]:
-            raise ValueError('paired visitor question mismatch')
+            raise PairQuestionMismatch('paired visitor question mismatch')
         pair_rows = []
         for voice, c in (('neutral', n), ('ultra', u)):
             if c['role'] != 'train' or c['source_ids'] != [doc] or c['source_shas'] != {doc: source['source_sha256']}:
@@ -135,7 +140,12 @@ def compile_run(plan_path, run_root):
         if result['critic_family'] != 'same-family':
             raise ValueError('review class mismatch')
         bundles = [json.loads(Path(b['reviewed_path']).read_bytes()) for b in result['bundles']]
-        rows.extend(compile_unit(units[result['unit_id']], bundles, result['call_receipts'], tok, run_context))
+        try:
+            unit_rows = compile_unit(units[result['unit_id']], bundles, result['call_receipts'], tok, run_context)
+        except PairQuestionMismatch as exc:
+            print(f"compiler held unit {result['unit_id']}: {exc}", file=sys.stderr)
+            continue
+        rows.extend(unit_rows)
     if not rows:
         raise ValueError('no completed paired units')
     return rows

@@ -112,7 +112,7 @@ func run(args []string) error {
 		}
 		pipeline := factory.PipelineOptions{RepoRoot: *repo, OutputRoot: *outRoot, PacerConfigPath: *pacerConfig,
 			PacerStatePath: *pacerState, PacerLogPath: *pacerLog, PacerLane: *pacerLane,
-			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, HoldOnly: *holdOnly, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 10 * time.Minute, Invoker: modelInvoker}
+			GlobalStopPath: *globalStop, MaxCalls: *maxCalls, RenewableBudget: *renewableBudget, HoldUnknownUnit: *holdUnknown, HoldOnly: *holdOnly, StopAfterCalls: *stopAfterCalls, Config: config, Timeout: 32 * time.Minute, Invoker: modelInvoker}
 		if *holdOnly {
 			report, err := factory.RunPlan(ctx, pipeline, *planPath, *allowPartial)
 			data, marshalErr := json.MarshalIndent(report, "", "  ")
