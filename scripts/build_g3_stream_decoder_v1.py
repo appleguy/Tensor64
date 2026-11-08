@@ -48,9 +48,11 @@ subprocess.run = native_run
 old_generate = upstream.generate_inputs
 payload = {}
 def generate(*args, **kwargs):
-    result = old_generate(*args, **kwargs)
+    if tuple(args[2:7]) != (5, 2, 10, 704, 640):
+        raise ValueError('G3 runtime requires G5R2, E10, shared704 and expert640')
     if kwargs.get('vocab', 8192) != 16384:
         raise ValueError('G3 runtime requires vocab 16384')
+    result = old_generate(*args, **kwargs)
     resident = result['x5_resident']
     payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1))
     rng = np.random.default_rng(args[0] + 70)
@@ -143,6 +145,10 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    # Do not let later duplicate options undo the fixed runtime ABI or EMU-only safety.
+    fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab'}
+    if any(arg.split('=', 1)[0] in fixed for arg in sys.argv[1:]):
+        raise SystemExit('G3 wrapper fixes model geometry and real Engram; do not override them')
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
     sys.argv[1:1] = ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', '704', '--moe-expert', '640',
                      '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384', '--emu']
