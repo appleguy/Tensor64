@@ -14,12 +14,15 @@ static size_t bytes(unsigned id,const uint8_t **p) { static const uint8_t text[]
 int main(void) {
     visitor_backend b={0}; visitor_controls c={0,1,2,3,4,5,6,7,8}; visitor_driver d={reset,step,cancel,bytes,0};
     unsigned id; char piece[VISITOR_PIECE_MAX]; const uint8_t text[]="hi";
-    assert(visitor_backend_begin(&b,&d,&c,encode,0,0,text,2,3)); assert(steps==5);
+    assert(visitor_backend_begin(&b,&d,&c,encode,0,0,text,2,3)); assert(steps==0);
+    for(unsigned i=0;i<5;i++) assert(visitor_backend_next(&b,&id,piece)==0);
     pick=99; assert(visitor_backend_next(&b,&id,piece)==1 && id==99 && !strcmp(piece,"A??"));
     pick=1; assert(visitor_backend_next(&b,&id,piece)==2 && id==1); visitor_backend_cancel(&b); assert(cancels==1);
     uint8_t longtext[252]; memset(longtext,'x',sizeof longtext);
-    assert(visitor_backend_begin(&b,&d,&c,encode,0,0,longtext,sizeof longtext,3)); assert(steps==255);
+    assert(visitor_backend_begin(&b,&d,&c,encode,0,0,longtext,sizeof longtext,3)); assert(steps==0);
+    for(unsigned i=0;i<255;i++) assert(visitor_backend_next(&b,&id,piece)==0);
     pick=99; assert(visitor_backend_next(&b,&id,piece)==1); assert(visitor_backend_next(&b,&id,piece)==3); visitor_backend_cancel(&b);
-    failstep=1; assert(!visitor_backend_begin(&b,&d,&c,encode,0,0,text,2,3)); assert(!b.active && cancels==3 && resets==3);
+    failstep=1; assert(visitor_backend_begin(&b,&d,&c,encode,0,0,text,2,3));
+    assert(visitor_backend_next(&b,&id,piece)==-1); assert(!b.active && cancels==3 && resets==3);
     puts("visitor backend state PASS");
 }
