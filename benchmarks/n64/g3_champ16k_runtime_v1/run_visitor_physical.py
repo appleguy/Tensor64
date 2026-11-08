@@ -100,9 +100,20 @@ def main():
                 reader.wait(b'VISITOR,DONE,',240)
                 text=reader.text.decode('utf-8','replace')
                 lines=[s for s in text.splitlines() if 'VISITOR,' in s]
-                result={'synthetic_untrained':True,'prompt':a.prompt,'lines':lines,'rom_sha256':identity['rom_sha256']}
+                done=re.search(r'VISITOR,DONE,reason=([^,\n]+),tokens=(\d+),wall_ticks=(\d+),ticks_per_sec=(\d+),rdram_highwater=(\d+)',text)
+                tokens=re.findall(r'VISITOR,TOKEN,index=(\d+),id=(\d+),answer=',text)
+                valid=(done is not None and done.group(1) in ('EOS','Token cap','Context limit') and
+                       int(done.group(2))==len(tokens)>0 and int(done.group(3))>0 and int(done.group(4))>0 and
+                       [int(t[0]) for t in tokens]==list(range(len(tokens))) and 'VISITOR,PROMPT,'+a.prompt+'\n' in text)
+                result={'passed':bool(valid),'synthetic_untrained':True,'prompt':a.prompt,'lines':lines,
+                        'rom_sha256':identity['rom_sha256']}
+                if done:
+                    ticks,rate=int(done.group(3)),int(done.group(4))
+                    result.update(reason=done.group(1),tokens=int(done.group(2)),wall_ticks=ticks,
+                                  ticks_per_sec=rate,rdram_highwater=int(done.group(5)))
+                    if ticks: result['demo_inclusive_tok_per_sec']=int(done.group(2))*rate/ticks
                 (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
-                if 'VISITOR,PROMPT,'+a.prompt not in text or 'VISITOR,TOKEN,' not in text: raise RuntimeError('missing typed prompt or visible tokens')
+                if not valid: raise RuntimeError('visitor failed or incomplete; result and USB log retained')
                 print('\n'.join(lines[-3:]),flush=True)
         finally: os.close(fd)
 if __name__=='__main__': main()
