@@ -349,6 +349,35 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		}
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 			"--generator", opts.RouteBinding.Author.Model); err != nil {
+			if strings.Contains(err.Error(), "nonfiction output needs source evidence") {
+				// The completed review repair omitted required evidence. Make one
+				// distinct, budgeted correction; never synthesize quotes or retry
+				// an unknown-effect call. Forge remains the final authority.
+				raw, readErr := os.ReadFile(responsePath)
+				if readErr != nil {
+					return bundleRun{}, readErr
+				}
+				evidencePrompt := string(repairPrompt) + "\nThe completed response failed Forge: " + err.Error() + "\nEvery record must have nonempty evidence quoting the bound source exactly, with target spans supporting factual claims. Do not invent quotations or facts. Return the complete corrected batch in the required JSON format. Previous response follows:\n" + string(raw)
+				fixed, fixCall, fixErr := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", evidencePrompt, outputSchema(stage), repairCallDir(base, repair)+"-evidence-repair")
+				if fixErr != nil {
+					return bundleRun{}, fixErr
+				}
+				calls = append(calls, fixCall)
+				if stage == "qa" {
+					fixed, fixErr = normalizeMissingQAParent(fixed)
+					if fixErr != nil {
+						return bundleRun{}, fixErr
+					}
+				}
+				fixed, fixErr = normalizeEvidenceSpaces(fixed, unit.Source.SourceID, unit.Source.Text)
+				if fixErr != nil {
+					return bundleRun{}, fixErr
+				}
+				if _, fixErr = runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", fixed, "--generator", opts.RouteBinding.Author.Model); fixErr != nil {
+					return bundleRun{}, fixErr
+				}
+				continue
+			}
 			if !repairableOutputError(err) {
 				return bundleRun{}, err
 			}
