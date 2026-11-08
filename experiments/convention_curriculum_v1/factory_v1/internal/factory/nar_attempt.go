@@ -49,12 +49,17 @@ func ClassifyNARAttempt(callDir string) (string, error) {
 	lastPhase := ""
 	lastMessage := ""
 	lastThreadID := json.RawMessage(nil)
+	lastReplayed := false
 	for scan.Scan() {
 		var row struct {
 			Phase    string          `json:"phase"`
 			Method   string          `json:"method"`
 			Message  string          `json:"message"`
 			ThreadID json.RawMessage `json:"threadId"`
+			Replayed bool            `json:"replayed"`
+			Event    struct {
+				EventType string `json:"eventType"`
+			} `json:"event"`
 		}
 		if json.Unmarshal(scan.Bytes(), &row) != nil {
 			return "unknown_effect", nil
@@ -63,15 +68,15 @@ func ClassifyNARAttempt(callDir string) (string, error) {
 			firstManifest = row.Phase == "manifest"
 		}
 		rows++
-		if strings.HasPrefix(row.Method, "thread/") || strings.HasPrefix(row.Method, "turn/") || strings.HasPrefix(row.Phase, "turn/start") || strings.HasPrefix(row.Phase, "thread/start") {
+		if strings.HasPrefix(row.Method, "thread/") || strings.HasPrefix(row.Method, "turn/") || strings.HasPrefix(row.Phase, "turn/start") || strings.HasPrefix(row.Phase, "thread/start") || strings.HasPrefix(row.Event.EventType, "turn.") || strings.HasPrefix(row.Event.EventType, "thread.") {
 			started = true
 		}
-		lastPhase, lastMessage, lastThreadID = row.Phase, row.Message, row.ThreadID
+		lastPhase, lastMessage, lastThreadID, lastReplayed = row.Phase, row.Message, row.ThreadID, row.Replayed
 	}
 	if err := scan.Err(); err != nil {
 		return "", err
 	}
-	if firstManifest && rows > 1 && !started && lastPhase == "error" && strings.TrimSpace(lastMessage) != "" && (len(lastThreadID) == 0 || string(lastThreadID) == "null" || string(lastThreadID) == `""`) {
+	if firstManifest && rows > 1 && !started && !lastReplayed && lastPhase == "error" && strings.TrimSpace(lastMessage) != "" && (len(lastThreadID) == 0 || string(lastThreadID) == "null" || string(lastThreadID) == `""`) {
 		return "refused_before_start", nil
 	}
 	return "unknown_effect", nil

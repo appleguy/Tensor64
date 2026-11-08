@@ -49,6 +49,8 @@ func TestClassifyNARAttemptRequiresTerminalRefusalBeforeStart(t *testing.T) {
 		{"thread started", manifest + `{"phase":"send-attempt","method":"thread/start"}` + "\n" + errorRow, "unknown_effect"},
 		{"truncated", manifest + strings.TrimSpace(errorRow), "unknown_effect"},
 		{"nonterminal", manifest + `{"phase":"send-attempt","method":"initialize"}` + "\n", "unknown_effect"},
+		{"replayed", manifest + `{"phase":"error","message":"refused","replayed":true}` + "\n", "unknown_effect"},
+		{"event-started", manifest + `{"phase":"event","event":{"eventType":"turn.started"}}` + "\n" + errorRow, "unknown_effect"},
 		{"malformed", manifest + "{broken\n" + errorRow, "unknown_effect"},
 	}
 	for _, tt := range tests {
