@@ -9,7 +9,7 @@ from experiments.t64_quality.e2e_decoder_v1.blobfmt import pack_tiles
 from benchmarks.n64.g3_champ16k_runtime_v1.validate_export import validate
 
 
-def stage(out, checkpoint, arch, p):
+def stage(out, checkpoint, arch, p, *, sampler_header=None):
     out, checkpoint, arch, p = map(lambda x: Path(x).resolve(), (out, checkpoint, arch, p))
     validate(out, checkpoint, arch)
     if json.loads((out/'manifest.json').read_text())['context'] != 256: raise ValueError('requires ctx256 export')
@@ -56,5 +56,7 @@ def stage(out, checkpoint, arch, p):
     s=s[:start]+(Path(__file__).with_name('gate_host_loop.inc').read_text())+s[end:]
     host.write_text(s)
     exe=p/'host_oracle'; cmd=['cc','-O2','-std=c11','-fno-fast-math','-ffp-contract=off',f'-DE_F_CFG={width}','-DE_LOOPS_CFG=4','-DX5V6_G=5','-DX5V6_R=2','-DX5V6_MOE_E=10',f'-DX5V6_MOE_EXPERT={expert}','-DX5V6_MOE_ROUTER_GEMV=1','-DX5V6_A2=1','-DX5V6_VOCAB=16384','-DX5V6_CTX=256','-I'+str(cdir),str(host),str(cdir/'e2e_core.c'),'-lm','-o',str(exe)]
+    if sampler_header is not None:
+        cmd[1:1] = ['-include', str(Path(sampler_header).resolve(strict=True))]
     subprocess.run(cmd,check=True)
     return exe
