@@ -51,29 +51,43 @@ def main():
     ap.add_argument('--bank', type=Path, required=True)
     ap.add_argument('--expected', type=Path, required=True)
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--bank-sha256', default=EXPECTED_SHA, help='full expected bank SHA-256 (legacy synthetic bank by default)')
+    ap.add_argument('--verify-timeout', type=int, default=300, help='seconds for full SD SHA verification')
+    ap.add_argument('--hold-timeout', type=int, default=900, help='SC64 lease timeout, including verification and decode')
     a = ap.parse_args()
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
-    extents = validate_extents(meta['engram_layout']['sector_extents'])
+    expected_sha = a.bank_sha256.lower()
+    if not re.fullmatch(r'[0-9a-f]{64}', expected_sha):
+        raise ValueError('bank SHA must be 64 hexadecimal characters')
+    if a.verify_timeout < 1 or a.hold_timeout < a.verify_timeout + 600:
+        raise ValueError('hold timeout must cover verification plus 600 seconds for decode and teardown')
+    bank_size = a.bank.stat().st_size
+    if not bank_size or bank_size % 512:
+        raise ValueError('bank size must be a positive whole number of sectors')
+    layout = meta['engram_layout']
+    if layout.get('sectors_needed', bank_size // 512) != bank_size // 512:
+        raise ValueError('build geometry and bank byte size differ')
+    extents = validate_extents(layout['sector_extents'], bank_size // 512)
     rom, elf = build/meta['rom_file'], build/meta['elf_file']
-    if sha(rom) != meta['rom_sha256'] or sha(elf) != meta['elf_sha256'] or sha(a.bank) != EXPECTED_SHA:
+    if sha(rom) != meta['rom_sha256'] or sha(elf) != meta['elf_sha256'] or sha(a.bank) != expected_sha:
         raise ValueError('build or source bank SHA mismatch')
     expected = [line.split() for line in a.expected.read_text().splitlines() if line.strip()]
     if len(expected)!=128 or any(len(x)!=9 or int(x[0])!=i for i,x in enumerate(expected)):
         raise ValueError('expected CPU replay must have 128 indexed records')
     out.mkdir(parents=True, exist_ok=False)
     (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
-        'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':EXPECTED_SHA,'expected_sha256':sha(a.expected),
+        'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
         'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':True},indent=2)+'\n')
     live.guard()
-    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=60,hold_timeout=900,preflight_ping=True,teardown_reboot=True):
+    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=60,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True):
         ftdi, serial = discover_ports()
         verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
         if verify.returncode: raise RuntimeError('verification ROM upload failed')
         proc = subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
         try:
-            data=b''; deadline=time.monotonic()+300
+            data=b''; deadline=time.monotonic()+a.verify_timeout
             while time.monotonic()<deadline and b'T64BENCH,G3_SD_FILE_DONE,' not in data:
                 r,_,_=select.select([proc.stdout.fileno()],[],[],.25)
                 if r: data+=os.read(proc.stdout.fileno(),65536)
@@ -81,7 +95,7 @@ def main():
         finally: stop_debug_process(proc)
         text=data.decode(errors='replace')
         found=[(int(x),int(y)) for x,y in re.findall(r'T64BENCH,G3_SD_EXTENT,index=\d+,lba=(\d+),sectors=(\d+)',text)]
-        if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{EXPECTED_SHA}' not in text or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in text:
+        if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{expected_sha}' not in text or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in text:
             raise RuntimeError('bank extent/SHA/release verification failed; decoder was not uploaded')
         print('Bank extent + SHA reverified in this session',flush=True)
         up=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)

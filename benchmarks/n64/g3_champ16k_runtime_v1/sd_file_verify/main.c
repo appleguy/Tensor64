@@ -6,8 +6,13 @@
 #include "crash_recovery.h"
 #include "sc64aux.h"
 
+#ifndef BANK_PATH
 #define BANK_PATH "/tensor64/g3-sol11-synthetic-v2-f5e41166.bin"
+#endif
+#ifndef BANK_BYTES
 #define BANK_BYTES 134227968u
+#endif
+_Static_assert(BANK_BYTES > 0 && BANK_BYTES % 512u == 0, "bank must contain whole sectors");
 #define BANK_SECTORS (BANK_BYTES / 512u)
 uint32_t extent_lba[32], extent_sectors[32], extent_count;
 static uint8_t buf[8192] __attribute__((aligned(16)));
