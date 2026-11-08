@@ -57,21 +57,24 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     old_hook = 'static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }'
     if left.count(old_hook) != 1: raise ValueError('sustained stage hook source drift')
     left = left.replace(old_hook, '''static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;
+static uint64_t g3_stage_eng_begin, g3_stage_eng_overlap;
 static void stage_hook(unsigned stage, unsigned begin) {
-    if (begin) g3_stage_sd_begin = sd_job_ticks + sd_pi_wait_ticks;
-    else g3_stage_sd_overlap += sd_job_ticks + sd_pi_wait_ticks - g3_stage_sd_begin;
+    if (begin) { g3_stage_sd_begin = sd_job_ticks + sd_pi_wait_ticks; g3_stage_eng_begin = stream.engram_ticks; }
+    else { g3_stage_sd_overlap += sd_job_ticks + sd_pi_wait_ticks - g3_stage_sd_begin;
+           g3_stage_eng_overlap += stream.engram_ticks - g3_stage_eng_begin; }
     x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage);
 }''')
     body = r'''    /* All 128 prompt inputs and 127 generated inputs use real SD Engram. */
     static uint8_t history[512];
-    static struct { uint32_t id, in, crc, total, sd_job, sd_pi_wait, model_stages; } rec[128];
+    static struct { uint32_t id, in, crc, total, sd_job, sd_pi_wait, model_stages, engram; } rec[128];
     if (!sd || prompt_len != 128 || E_CTX < 255) { X5_STEP_FAIL("sustained_shape", "ctx=%u,prompt=%u", E_CTX,prompt_len); goto fail; }
     memcpy(history,prompt_ids,256); sd_ids=history;
     eng_timed=false; eng_apply=true; e_stage_hook=stage_hook;
     for (unsigned pos=0; pos<255; ++pos) {
         unsigned id=((unsigned)history[2*pos]<<8)|history[2*pos+1];
         stream.model_pass_index=pos; stream.tok_pass=0;
-        sd_stats_reset(); g3_stage_sd_overlap=0; memset(state.ticks,0,sizeof state.ticks);
+        sd_stats_reset(); g3_stage_sd_overlap=0; g3_stage_eng_overlap=0; memset(state.ticks,0,sizeof state.ticks);
+        uint64_t eng_begin=stream.engram_ticks;
         uint32_t t0=TICKS_READ();
         bool ok=sd_token_start(&stream,pos);
         int next=ok ? e_step(&model,&state,&rsp_backend,id,pos>=127) : -1;
@@ -88,7 +91,11 @@ static void stage_hook(unsigned stage, unsigned begin) {
             if (stages < g3_stage_sd_overlap) { X5_STEP_FAIL("sustained_stage_overlap", "pos=%u",pos); goto fail; }
             stages -= g3_stage_sd_overlap;
             if (stages + sd_job_ticks + sd_pi_wait_ticks > elapsed) { X5_STEP_FAIL("sustained_timing_overlap", "pos=%u",pos); goto fail; }
-            rec[j].model_stages=(uint32_t)stages;
+            uint64_t eng=stream.engram_ticks-eng_begin;
+            if (eng < g3_stage_eng_overlap) { X5_STEP_FAIL("sustained_eng_overlap", "pos=%u",pos); goto fail; }
+            eng-=g3_stage_eng_overlap;
+            if (stages + eng + sd_job_ticks + sd_pi_wait_ticks > elapsed) { X5_STEP_FAIL("sustained_compute_overlap", "pos=%u",pos); goto fail; }
+            rec[j].model_stages=(uint32_t)stages; rec[j].engram=(uint32_t)eng;
             history[2*(pos+1)]=(uint8_t)((unsigned)next>>8); history[2*(pos+1)+1]=(uint8_t)next;
         }
         sample_heap(); sc64aux_poll();
@@ -105,7 +112,7 @@ static void stage_hook(unsigned stage, unsigned begin) {
     }
     if (rdram_peak > X5V6_RDRAM_LIMIT) { X5_STEP_FAIL("rdram_limit", "peak=%u,limit=%u",rdram_peak,(unsigned)X5V6_RDRAM_LIMIT); goto fail; }
     for (unsigned j=0;j<128;j++)
-        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x,total_ticks=%u,sd_job_ticks=%u,sd_pi_wait_ticks=%u,model_stage_ticks=%u,other_ticks=%u,ticks_per_sec=%u\n",j,rec[j].in,rec[j].id,rec[j].crc,rec[j].total,rec[j].sd_job,rec[j].sd_pi_wait,rec[j].model_stages,rec[j].total-rec[j].sd_job-rec[j].sd_pi_wait-rec[j].model_stages,(unsigned)TICKS_PER_SECOND);
+        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x,total_ticks=%u,sd_job_ticks=%u,sd_pi_wait_ticks=%u,model_stage_ticks=%u,engram_ticks=%u,other_ticks=%u,ticks_per_sec=%u\n",j,rec[j].in,rec[j].id,rec[j].crc,rec[j].total,rec[j].sd_job,rec[j].sd_pi_wait,rec[j].model_stages,rec[j].engram,rec[j].total-rec[j].sd_job-rec[j].sd_pi_wait-rec[j].model_stages-rec[j].engram,(unsigned)TICKS_PER_SECOND);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,tokens=128,prompt=128,kv_positions=%u,rdram_highwater_bytes=%u,heap_peak_used_bytes=%u,transfers=%llu,synthetic=1\n",state.pos,rdram_peak,heap_peak,(unsigned long long)stream.transfers);
     if (irq) p5_stop();
     free_case_memory(&resident);

@@ -16,6 +16,7 @@ assert 'sd_token_start(&stream,pos)' in s
 assert 'history[2*(pos+1)]' in s
 assert 'half*128*E_HD' in s and 'half*128*2' in s
 assert 'g3_val_second' in s and '+second[d]' in s
+assert 'engram_ticks=%u' in s and 'g3_stage_eng_overlap' in s
 assert 'G3_SUSTAINED_TOKEN' in s and 'G3_SUSTAINED_DONE' in s
 assert s.count('"p5_sd8_hold_steady", "p5_sd8_hold"') == 1
 if len(sys.argv) > 1:
