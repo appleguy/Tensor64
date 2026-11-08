@@ -1129,7 +1129,7 @@ def main() -> None:
         from tokenizers import Tokenizer
         is_g2b_tokenizer = Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None
         if is_g2b_tokenizer and not fixture:
-            raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
+            raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
         if fixture and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))

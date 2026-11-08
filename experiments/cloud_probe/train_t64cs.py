@@ -572,7 +572,7 @@ def main() -> None:
     if tokenizer_file.exists():
         from tokenizers import Tokenizer
         if Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None:
-            raise RuntimeError("G2-B replay, DEV validation and resume contracts are not implemented; refusing training")
+            raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:

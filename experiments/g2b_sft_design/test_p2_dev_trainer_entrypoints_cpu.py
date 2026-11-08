@@ -116,7 +116,7 @@ def test_p2_original_dev_replay_and_cross_entrypoint_resume(tmp_path):
              "--device", "cpu", "--no-persona-eval"]
     refusal = subprocess.run(naked, text=True, capture_output=True, env=env, timeout=40)
     assert refusal.returncode != 0
-    assert "contracts are not implemented; refusing training" in refusal.stderr
+    assert "missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training" in refusal.stderr
     print(json.dumps({
         "scope": "CPU_ONLY_SYNTHETIC_CHAT_UNCLEAN_NOT_PRODUCTION",
         "train_store_sha256": meta["store_sha256"],

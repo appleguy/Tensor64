@@ -6,6 +6,7 @@ chat, grants source rights, or authorizes a run. The store must remain immutable
 between this check and all subsequent reads.
 """
 from pathlib import Path
+import hashlib
 import json
 
 from experiments.g2b_sft_design.admitted_cpu_canary import sha
@@ -23,9 +24,10 @@ TOKENS = 851765788
 def _pinned_json(path, digest):
     _check_sha(digest)
     path = Path(path)
-    if sha(path) != digest:
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError(f"P2 binding hash mismatch: {path.name}")
-    value = json.loads(path.read_bytes())
+    value = json.loads(data)
     if not isinstance(value, dict):
         raise ValueError("P2 binding must be a JSON object")
     return value
