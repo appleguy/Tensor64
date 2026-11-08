@@ -17,6 +17,31 @@ SLOTS = 4
 SECTOR = 512
 
 
+def architecture_geometry(path: Path) -> dict:
+    """Read frozen trainer geometry; every head owns a full prime-sized table.
+
+    This only describes/ packs the bank. It does not imply that an existing
+    guest or host replay has been configured for this geometry.
+    """
+    raw = path.read_bytes()
+    arch = json.loads(raw)
+    spec = arch.get('engram_v2')
+    if not isinstance(spec, dict) or spec.get('orders') != [2, 3] or spec.get('heads') != 4 or spec.get('d_head') != 64 or spec.get('table_bits') != 4 or spec.get('seed', 0) != 0:
+        raise ValueError('unsupported Engram v2 shape/hash; refuse incompatible bank')
+    rows = spec.get('rows')
+    if not isinstance(rows, list) or len(rows) != 2 or any(type(n) is not int or n < 2 or n > 0xffffffff for n in rows):
+        raise ValueError('expected two positive table row counts')
+    def next_prime(n):
+        while True:
+            if all(n % d for d in range(2, int(n**0.5) + 1)):
+                return n
+            n += 1
+    primes = [next_prime(n) for n in rows]
+    return dict(rows=[primes[0]] * 4 + [primes[1]] * 4,
+                slots=15, stride=34, exact_fp16=True,
+                architecture_sha256=hashlib.sha256(raw).hexdigest())
+
+
 def sha_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open('rb') as f:
@@ -25,14 +50,14 @@ def sha_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def synthetic_tables(checkpoint: Path, output: Path) -> list[Path]:
+def synthetic_tables(checkpoint: Path, output: Path, *, geometry=None) -> list[Path]:
     """Model-bound pseudo-random rows, NOT weights read from the checkpoint."""
     checkpoint_hash = sha_file(checkpoint)
     seed = int.from_bytes(bytes.fromhex(checkpoint_hash)[:16], 'big')
     rng = np.random.default_rng(seed)
     output.mkdir(exist_ok=False)
     paths = []
-    for j, n in enumerate(ROWS):
+    for j, n in enumerate(ROWS if geometry is None else geometry['rows']):
         p = output / f'table{j}.rows34'
         with p.open('xb') as f:
             for start in range(0, n, 8192):
@@ -48,13 +73,19 @@ def synthetic_tables(checkpoint: Path, output: Path) -> list[Path]:
     return paths
 
 
-def build(checkpoint: Path, tables: list[Path], output: Path, *, synthetic: bool) -> dict:
+def build(checkpoint: Path, tables: list[Path], output: Path, *, synthetic: bool, geometry=None) -> dict:
     """Full coverage only. Checkpoint SHA is a binding, not provenance proof."""
     if len(tables) != 8:
         raise ValueError('SOL11 requires all eight full tables, in order 2 heads 0..3 then order 3 heads 0..3')
     if not checkpoint.is_file():
         raise ValueError('checkpoint/model input must be an existing file')
-    for j, (p, n) in enumerate(zip(tables, ROWS)):
+    rows = ROWS if geometry is None else tuple(geometry['rows'])
+    slots = SLOTS if geometry is None else geometry['slots']
+    stride = 128 if geometry is None else geometry['stride']
+    exact_fp16 = False if geometry is None else geometry['exact_fp16']
+    if len(rows) != 8 or any(type(n) is not int or n <= 0 for n in rows) or (slots, stride) not in ((4,128),(15,34)):
+        raise ValueError('unsupported bank geometry')
+    for j, (p, n) in enumerate(zip(tables, rows)):
         if p.stat().st_size != n * ROW_BYTES:
             raise ValueError(f'table {j} needs exactly {n} rows of {ROW_BYTES} bytes')
     manifest = output.with_name(output.name + '.json')
@@ -65,24 +96,26 @@ def build(checkpoint: Path, tables: list[Path], output: Path, *, synthetic: bool
     index = []
     lba = BASE_LBA
     with output.open('xb') as dst:
-        for j, (path, n) in enumerate(zip(tables, ROWS)):
-            sectors = (n + 3) // 4
+        for j, (path, n) in enumerate(zip(tables, rows)):
+            sectors = (n + slots - 1) // slots
             index.append(dict(table=j, order=2 if j < 4 else 3, head=j % 4,
                               rows=n, start_lba=lba, sectors=sectors,
                               source=str(path.resolve()), source_sha256=sha_file(path)))
             with path.open('rb') as src:
                 for first in range(0, sectors, 2048):
                     ns = min(2048, sectors-first)
-                    count = min(ns*4, n-first*4)
+                    count = min(ns*slots, n-first*slots)
                     raw = src.read(count*ROW_BYTES)
                     if len(raw) != count*ROW_BYTES:
                         raise ValueError('source changed during packing')
                     source_rows = np.frombuffer(raw, dtype=np.uint8).reshape(count, ROW_BYTES)
                     scales = (source_rows[:,32].astype(np.uint16) << 8) | source_rows[:,33]
-                    if np.any((scales & 0x8000) != 0) or np.any((scales & 0x7c00) == 0) or np.any((scales & 0x7c00) >= 0x3c00):
+                    if not exact_fp16 and (np.any((scales & 0x8000) != 0) or np.any((scales & 0x7c00) == 0) or np.any((scales & 0x7c00) >= 0x3c00)):
                         raise ValueError(f'table {j}: scale would be rewritten by guest sanitizer')
-                    out = np.zeros((ns*4, 128), dtype=np.uint8)
-                    out[:count, :ROW_BYTES] = source_rows
+                    out = np.zeros((ns, SECTOR), dtype=np.uint8)
+                    for slot in range(slots):
+                        subset = source_rows[slot::slots]
+                        out[:len(subset), slot*stride:slot*stride+ROW_BYTES] = subset
                     blob = out.tobytes()
                     dst.write(blob); h.update(blob)
                 if src.read(1):
@@ -96,10 +129,14 @@ def build(checkpoint: Path, tables: list[Path], output: Path, *, synthetic: bool
                 checkpoint=str(checkpoint.resolve()), checkpoint_sha256=checkpoint_hash,
                 bank_file=str(output.resolve()), sha256=h.hexdigest(), start_lba=BASE_LBA,
                 last_lba=lba-1, sector_bytes=SECTOR, row_bytes=ROW_BYTES,
-                slot_stride=128, rows_per_sector=SLOTS, tables=index,
+                slot_stride=stride, rows_per_sector=slots, tables=index,
                 indexing='x5v6_engram_real.h x5r_row_index + x5r_lba',
                 derivation=('PRNG seeded by model SHA; rows are not read from or trained in model' if synthetic
                             else 'input rows supplied externally; checkpoint-to-row provenance must be attested separately'))
+    if geometry is not None:
+        meta.update(architecture_sha256=geometry.get('architecture_sha256'),
+                    scale_policy='exact BE IEEE-754 binary16; runtime compatibility not yet established',
+                    runtime_compatibility='unverified')
     with manifest.open('x') as f:
         json.dump(meta, f, indent=2); f.write('\n')
     return meta

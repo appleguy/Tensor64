@@ -1,5 +1,6 @@
 """SOL11 packer edge cases; production-sized bank is checked by the C job test."""
 import hashlib
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -11,6 +12,42 @@ import sol11_sd_bank as bank
 
 
 class BankTests(unittest.TestCase):
+    def test_trainer_geometry_and_packed15_preserves_scales(self):
+        with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
+            d = Path(d)
+            arch = d/'architecture.json'
+            arch.write_text(json.dumps({'engram_v2': {'orders':[2,3], 'heads':4, 'd_head':64,
+                                                       'table_bits':4, 'seed':0, 'rows':[16,20]}}))
+            geometry = bank.architecture_geometry(arch)
+            self.assertEqual(geometry['rows'], [17]*4 + [23]*4)
+            self.assertEqual(geometry['architecture_sha256'], hashlib.sha256(arch.read_bytes()).hexdigest())
+            checkpoint = d/'model'; checkpoint.write_bytes(b'synthetic binding')
+            tables = []
+            for j, n in enumerate(geometry['rows']):
+                p=d/f'new{j}'
+                p.write_bytes(b''.join(bytes([j, i])*16 + bytes([0, i]) for i in range(n)))
+                tables.append(p)
+            out=d/'packed15'; meta=bank.build(checkpoint, tables, out, synthetic=False, geometry=geometry)
+            data=out.read_bytes()
+            self.assertEqual(meta['runtime_compatibility'], 'unverified')
+            self.assertEqual(len(data), 16*512)
+            self.assertEqual(meta['rows_per_sector'], 15)
+            for j,n in enumerate(geometry['rows']):
+                start=(meta['tables'][j]['start_lba']-bank.BASE_LBA)*512
+                raw=tables[j].read_bytes()
+                for i in range(n):
+                    offset=start+(i//15)*512+(i%15)*34
+                    self.assertEqual(data[offset:offset+34], raw[i*34:(i+1)*34])
+                self.assertEqual(data[start+510:start+512], b'\0\0')
+            # Frozen G3 counts are per head, not divided over four heads.
+            a=json.loads(arch.read_text()); a['engram_v2']['rows']=[1179648,1966080]
+            arch.write_text(json.dumps(a))
+            g=bank.architecture_geometry(arch)
+            self.assertEqual(g['rows'], [1179649]*4+[1966123]*4)
+            self.assertEqual(sum((n+14)//15 for n in g['rows'])*512, 429504512)
+            a['engram_v2']['seed']=1; arch.write_text(json.dumps(a))
+            with self.assertRaises(ValueError): bank.architecture_geometry(arch)
+
     def test_full_index_padding_and_rejection(self):
         with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
             d = Path(d)
