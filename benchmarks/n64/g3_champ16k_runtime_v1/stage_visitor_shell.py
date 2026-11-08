@@ -64,9 +64,11 @@ def stage(s):
 
 def stage_demo(s):
     # The ordinary shell only understands EOS; keep context exhaustion distinct.
-    return once(s, '        else if(rc==2) finish(d,"EOS");',
-                '        else if(rc==2) finish(d,"EOS");\n'
-                '        else if(rc==3) finish(d,"Context limit");')
+    s=once(s, '        else if(rc==2) finish(d,"EOS");',
+           '        else if(rc==2) finish(d,"EOS");\n'
+           '        else if(rc==3) finish(d,"Context limit");')
+    return once(s, 'enter(d,DEMO_REPLAY); }',
+                'enter(d,d->assets->replay_count?DEMO_REPLAY:DEMO_MENU); }')
 
 
 def main():

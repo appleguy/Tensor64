@@ -18,7 +18,9 @@ int main(void) {
     visitor_controls controls={0,1,2,3,4,5,6,7,8}; visitor_driver driver={reset,step,cancel,bytes,0};
     demo_question menu[]={ {"x","x",64} }; demo_assets assets={menu,1,"","",0,0}; demo d;
     assert(visitor_demo_configure(&driver,&controls,encode,0,0)); demo_init(&d,&assets,&demo_backend);
-    demo_tick(&d,0,0,DEMO_ANY); uint8_t prompt[252]; memset(prompt,'x',sizeof prompt);
+    demo_tick(&d,4000,0,0); demo_tick(&d,12000,1,0);
+    assert(d.state==DEMO_MENU); /* no replay data must not reach replay renderer */
+    demo_init(&d,&assets,&demo_backend); demo_tick(&d,0,0,DEMO_ANY); uint8_t prompt[252]; memset(prompt,'x',sizeof prompt);
     assert(demo_submit(&d,prompt,sizeof prompt)); pick=99;
     for(unsigned i=0;i<255;i++) { demo_tick(&d,1+i,1+i,0); assert(d.committed==0); }
     demo_tick(&d,256,256,0); assert(d.committed==1 && !strcmp(d.answer,"x"));

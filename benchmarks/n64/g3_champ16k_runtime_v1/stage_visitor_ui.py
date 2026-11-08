@@ -10,7 +10,8 @@ def stage_ui(source):
     s=once(s, '    bool keyboard_changed=false;',
               '    bool keyboard_changed=false;\n'
               '    uint64_t live_start=0; unsigned logged=0;\n'
-              '    uint32_t aux_seen=sc64aux_irq_count();')
+              '    uint32_t aux_seen=sc64aux_irq_count();\n'
+              '    uint64_t ready_next=2*(uint64_t)TICKS_PER_SECOND;')
     s=once(s, '        if(shell.state==DEMO_MENU) {',
               '        demo_state before=shell.state;\n'
               '        if(shell.state==DEMO_MENU) {')
@@ -48,4 +49,9 @@ def stage_ui(source):
               '            debugf("VISITOR,USBKEY,seq=%u,key=%u,accepted=%u\\n",seq,key,(unsigned)accepted);\n'
               '        }\n'
               '        if(before!=DEMO_LIVE && shell.state==DEMO_LIVE) {')
+    s=once(s, '        /* Clock/heartbeat observation independent of redraws. */',
+              '        if(shell.state!=DEMO_LIVE && elapsed>=ready_next) {\n'
+              '            debugf("VISITOR,READY,synthetic=1\\n"); ready_next=elapsed+2*(uint64_t)TICKS_PER_SECOND;\n'
+              '        }\n'
+              '        /* Clock/heartbeat observation independent of redraws. */')
     return s
