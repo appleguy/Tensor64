@@ -222,6 +222,38 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     branch = {'sha256': 'c' * 64, 'decay': decay,
               'sft': dict(manifest, phase='sft', manifest_sha256='e' * 64),
               'decay_store': chat_store, 'sft_store': chat_store}
+    # The actual stable-hold checkpoint is consumed by the branch finalizer;
+    # admission inputs and tiny 2-window geometry are explicitly test-only.
+    from experiments.g2b_sft_design import scaled_branch_finalize as bf
+    stable_file = tmp_path / 'test-stable.json'; stable_file.write_text('{}')
+    stable_sha = hashlib.sha256(stable_file.read_bytes()).hexdigest()
+    hold_data = torch.load(branch_dir / 'g2b_production_branch.pt', map_location='cpu', weights_only=False)
+    hold_data['g2b_production_bundle_sha256'] = stable_sha
+    hold_file = tmp_path / 'test-hold.pt'; torch.save(hold_data, hold_file)
+    hold_sha = hashlib.sha256(hold_file.read_bytes()).hexdigest()
+    dummy_ref = {'path': str(tmp_path / 'arch.json'), 'sha256': '0' * 64}
+    draft_file = tmp_path / 'test-draft.json'
+    draft_file.write_text(json.dumps({'schema': 't64-g2b-branch-bundle-v1',
+        'stable_bundle_sha256': stable_sha,
+        'decay': {k: dict(dummy_ref) for k in ('manifest', 'rights', 'leakage', 'chat_store')},
+        'sft': {k: dict(dummy_ref) for k in ('manifest', 'rights', 'leakage', 'chat_store')}}))
+    draft_sha = hashlib.sha256(draft_file.read_bytes()).hexdigest()
+    binding['schedule']['seq_len'] = 32
+    monkeypatch.setattr(bf, 'load_bundle', lambda *args: binding)
+    monkeypatch.setattr(bf, 'load_branch_bundle', lambda *args: branch)
+    original_plan = chat_scaled_plan.plan
+    monkeypatch.setattr(chat_scaled_plan, 'plan', lambda records, prior: original_plan(
+        records, prior, windows_per_update=2, minimum_updates=1))
+    frozen = bf.finalize(stable_file, stable_sha, draft_file, draft_sha, hold_file, hold_sha,
+                         TOK, 1996, tmp_path / 'test-frozen-branch')
+    assert frozen['sft_status'] == 'planned' and frozen['sft_updates'] > 0
+    frozen_payload = json.loads(Path(frozen['path']).read_text())
+    assert frozen_payload['scaled_sft']['hold_checkpoint_sha256'] == hold_sha
+    assert len(bytes.fromhex(frozen_payload['scaled_sft']['decay_limits_hex'])) == chat_store.count
+    with pytest.raises(ValueError, match='hash mismatch'):
+        bf.finalize(stable_file, stable_sha, draft_file, draft_sha, hold_file, '0' * 64,
+                    TOK, 1996, tmp_path / 'bad-frozen-branch')
+    monkeypatch.setattr(chat_scaled_plan, 'plan', original_plan)
     monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: branch)
     run(branch_dir, ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
                      '--g2b-branch-bundle-sha', 'c' * 64])
