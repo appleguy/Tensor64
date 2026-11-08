@@ -20,14 +20,15 @@ import (
 )
 
 const (
-	DefaultLocalPool    = "/Volumes/NVM/Tensor64-Private/working/qa-pilot/local-slots"
-	defaultDeepSeek     = "http://127.0.0.1:19359/v1"
-	defaultGLM          = "http://127.0.0.1:18086/v1"
-	defaultSabi         = "http://10.0.0.101:19129/v1"
-	sabiFirstMaxTokens  = 12288
-	sabiRetryMaxTokens  = 16384
-	localRequestTimeout = 10 * time.Minute
-	localAttempts       = 4 // initial request plus up to three safe retries
+	DefaultLocalPool     = "/Volumes/NVM/Tensor64-Private/working/qa-pilot/local-slots"
+	defaultDeepSeek      = "http://127.0.0.1:19359/v1"
+	defaultGLM           = "http://127.0.0.1:18086/v1"
+	defaultSabi          = "http://10.0.0.101:19129/v1"
+	sabiFirstMaxTokens   = 12288
+	sabiRetryMaxTokens   = 16384
+	localRequestTimeout  = 10 * time.Minute
+	criticRequestTimeout = 25 * time.Minute // GLM reasons at length before answering
+	localAttempts        = 4                // initial request plus up to three safe retries
 )
 
 // Sabi author profile: T64_SABI_BASE, T64_SABI_MODEL and T64_SABI_SLOTS select the
@@ -163,7 +164,11 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 			return ModelResult{}, err
 		}
 		serveStart := time.Now()
-		reqCtx, cancel := context.WithTimeout(ctx, localRequestTimeout)
+		timeout := localRequestTimeout
+		if role == "critic" {
+			timeout = criticRequestTimeout
+		}
+		reqCtx, cancel := context.WithTimeout(ctx, timeout)
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(requestBody))
 		if err != nil {
 			cancel()
@@ -185,7 +190,12 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		cancel()
 		serveNanos += time.Since(serveStart).Nanoseconds()
 		release()
-		retryable := status >= 500 && status <= 599 || errors.Is(callErr, syscall.ECONNREFUSED)
+		// Local requests carry no hidden side effects, so transport failures are safe
+		// to resend: refused, reset or dropped connections and a per-request
+		// deadline (but not cancellation of the whole run).
+		retryable := status >= 500 && status <= 599 || errors.Is(callErr, syscall.ECONNREFUSED) ||
+			errors.Is(callErr, syscall.ECONNRESET) || errors.Is(callErr, io.EOF) || errors.Is(callErr, io.ErrUnexpectedEOF) ||
+			(errors.Is(callErr, context.DeadlineExceeded) && ctx.Err() == nil)
 		if callErr == nil && status >= 200 && status < 300 {
 			var response struct {
 				Choices []struct {

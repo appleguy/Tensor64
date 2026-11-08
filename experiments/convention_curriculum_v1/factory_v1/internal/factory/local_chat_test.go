@@ -256,3 +256,23 @@ func TestLocalHTTPQuotaWordsNeverSetCodexGlobalStop(t *testing.T) {
 		t.Fatal("routeq pacing refusal must not set global stop")
 	}
 }
+
+func TestLocalDroppedConnectionRetries(t *testing.T) {
+	var calls atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err == nil {
+				conn.Close() // client sees EOF, as from a dropped tunnel
+			}
+			return
+		}
+		fmt.Fprint(w, serverJSON("ok"))
+	}))
+	defer s.Close()
+	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: s.URL + "/v1", RetryDelay: time.Millisecond}
+	r, err := l.Invoke(t.Context(), localRequest(t, "author"))
+	if err != nil || r.Response != "ok" || calls.Load() != 2 {
+		t.Fatalf("%+v %v calls=%d", r, err, calls.Load())
+	}
+}
