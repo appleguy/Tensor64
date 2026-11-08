@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -51,18 +52,25 @@ type BundleResult struct {
 	Held             bool   `json:"held"`
 }
 
+type UnknownEffectHold struct {
+	IntentPath string   `json:"intent_path"`
+	Reason     string   `json:"reason"`
+	ThreadIDs  []string `json:"thread_ids,omitempty"`
+}
+
 type UnitResult struct {
-	UnitID            string         `json:"unit_id"`
-	Route             string         `json:"route"`
-	AuthorFamily      string         `json:"author_family"`
-	CriticFamily      string         `json:"critic_model_family"`
-	CriticFamilyClass string         `json:"critic_family"`
-	Outcome           string         `json:"outcome"`
-	Drafts            int            `json:"drafts"`
-	Accepted          int            `json:"critic_accepts"`
-	Bundles           []BundleResult `json:"bundles"`
-	CallReceipts      []CallReceipt  `json:"call_receipts"`
-	Disagreements     []string       `json:"disagreements,omitempty"`
+	UnitID            string              `json:"unit_id"`
+	Route             string              `json:"route"`
+	AuthorFamily      string              `json:"author_family"`
+	CriticFamily      string              `json:"critic_model_family"`
+	CriticFamilyClass string              `json:"critic_family"`
+	Outcome           string              `json:"outcome"`
+	Drafts            int                 `json:"drafts"`
+	Accepted          int                 `json:"critic_accepts"`
+	Bundles           []BundleResult      `json:"bundles"`
+	CallReceipts      []CallReceipt       `json:"call_receipts"`
+	Disagreements     []string            `json:"disagreements,omitempty"`
+	UnknownEffects    []UnknownEffectHold `json:"unknown_effects,omitempty"`
 }
 
 type PipelineOptions struct {
@@ -82,6 +90,7 @@ type PipelineOptions struct {
 	MaxCalls          int
 	RenewableBudget   bool
 	HoldUnknownUnit   string
+	HoldOnly          bool
 	StopAfterCalls    int
 	sessionStartCalls int
 	RouteBinding      RouteBinding
@@ -950,6 +959,9 @@ type PlanRunReport struct {
 // It resumes from per-route cursors and completed stage artifacts. Native token
 // compilation and ledger admission are intentionally separate downstream gates.
 func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPartial bool) (PlanRunReport, error) {
+	if opts.HoldOnly && opts.HoldUnknownUnit == "" {
+		return PlanRunReport{}, errors.New("hold-only requires hold-unknown-unit")
+	}
 	var plan Plan
 	planData, err := os.ReadFile(planPath)
 	if err != nil {
@@ -1078,7 +1090,11 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			if err != nil {
 				return report, err
 			}
-			held := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held_unknown_effect", CallReceipts: calls, Disagreements: []string{"explicitly held without retry; unknown-effect intent retained"}}
+			details, err := unknownHoldDetails(opts.OutputRoot, unknown)
+			if err != nil {
+				return report, err
+			}
+			held := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held_unknown_effect", CallReceipts: calls, UnknownEffects: details, Disagreements: []string{"explicitly held without retry; unknown-effect intent retained"}}
 			replaceUnitResult(&report, held)
 			rebuildRouteStats(&report)
 			report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
@@ -1091,6 +1107,9 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 				return report, err
 			}
 			opts.HoldUnknownUnit = ""
+			if opts.HoldOnly {
+				return report, nil
+			}
 			continue
 		}
 		allowed, reason, err := mayStartUnit(opts, unit)
@@ -1160,6 +1179,9 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		if runErr != nil {
 			return report, runErr
 		}
+	}
+	if opts.HoldOnly {
+		return report, errors.New("hold-only target not found as incomplete unit")
 	}
 	report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
 	if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
@@ -1347,6 +1369,36 @@ func countCallIntents(root string) (int, error) {
 		return nil
 	})
 	return count, err
+}
+
+// Preserve the original journal; thread IDs are recovery pointers, not proof of completion.
+func unknownHoldDetails(root string, paths []string) ([]UnknownEffectHold, error) {
+	holds := make([]UnknownEffectHold, 0, len(paths))
+	for _, path := range paths {
+		rel, err := filepath.Rel(root, path)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return nil, errors.New("unknown intent outside run root")
+		}
+		hold := UnknownEffectHold{IntentPath: rel, Reason: "explicitly held after unknown provider effect; never replay"}
+		f, err := os.Open(filepath.Join(filepath.Dir(path), "nar-receipt", "receipt.jsonl"))
+		if err == nil {
+			scanner := bufio.NewScanner(f)
+			scanner.Buffer(make([]byte, 4096), 16*1024*1024)
+			seen := map[string]bool{}
+			for scanner.Scan() {
+				var row struct {
+					ThreadID string `json:"threadId"`
+				}
+				if json.Unmarshal(scanner.Bytes(), &row) == nil && row.ThreadID != "" && len(row.ThreadID) <= 256 && !strings.ContainsAny(row.ThreadID, "\r\n\x00") && !seen[row.ThreadID] {
+					hold.ThreadIDs = append(hold.ThreadIDs, row.ThreadID)
+					seen[row.ThreadID] = true
+				}
+			}
+			f.Close()
+		}
+		holds = append(holds, hold)
+	}
+	return holds, nil
 }
 
 // An explicit hold never removes or repeats an unknown call intent.
