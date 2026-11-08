@@ -40,9 +40,14 @@ class PacketReader:
                 if len(self.buf)<8+n: break
                 packet=self.buf[:8+n]; self.buf=self.buf[8+n:]
                 if packet[:3]==b'ERR': raise RuntimeError('SC64 error packet: '+repr(packet))
-                if packet[:3]==b'PKT' and packet[3:4]!=b'X':
-                    body=packet[8:]; self.text+=body
-                    self.log.write(body.decode('utf-8','replace')); self.log.flush()
+                if packet[:4]==b'PKTU':
+                    body=packet[8:]
+                    if len(body)<4: raise RuntimeError('short SC64 debug packet')
+                    header=struct.unpack('>I',body[:4])[0]
+                    if (header & 0xffffff)!=len(body)-4: raise RuntimeError('SC64 debug packet length mismatch')
+                    if header>>24 == 1:
+                        self.text+=body[4:]
+                        self.log.write(body[4:].decode('utf-8','replace')); self.log.flush()
         raise TimeoutError('missing '+repr(needle))
 
 def main():

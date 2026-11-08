@@ -4,7 +4,8 @@ from run_visitor_physical import PacketReader
 
 def packet(tag,code,body): return tag+code+struct.pack('>I',len(body))+body
 r,w=os.pipe(); raw=io.BytesIO(); log=io.StringIO(); reader=PacketReader(r,raw,log)
-data=packet(b'PKT',b'X',b'\x54\x37\x00\x68')+packet(b'PKT',b'U',b'VISITOR,USBKEY,seq=0,key=104,accepted=1\n')
+debug=lambda b: packet(b'PKT',b'U',struct.pack('>I',0x01000000|len(b))+b)
+data=packet(b'PKT',b'X',b'\x54\x37\x00\x68')+debug(b'VISI')+debug(b'TOR,USBKEY,seq=0,key=104,accepted=1\n')
 def writer():
     for i in range(0,len(data),3):
         os.write(w,data[i:i+3]); time.sleep(.001)
