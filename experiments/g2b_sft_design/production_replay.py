@@ -301,26 +301,29 @@ class ProductionReplay(VerifiedReplay):
         self._chat.set_phase(phase, view, train["manifest_sha256"], pairs=pairs)
         self.ledger.bind_phase(phase, train["manifest_sha256"])
         self.train_sha, self.phase = train["manifest_sha256"], phase
-        if phase == "decay":
+        if phase in {"decay", "sft"}:
             self.p2.pool.set_view(np.arange(len(self.p2.pool.exposures), dtype=np.uint32), binding=self.train_sha)
 
     def batch(self, batch_size, device):
-        if not self.general_only_stable:
-            return super().batch(batch_size, device)
         if batch_size <= 0:
             raise ValueError("batch size must be positive")
         rows = []
         for _ in range(batch_size):
-            if self.phase == "stable":
+            if self.general_only_stable and self.phase == "stable":
                 kind = "general"
-            elif self.phase == "sft":
-                kind = "chat"
-            else:
+            elif self.general_only_stable and self.phase == "decay":
                 n = self.ledger.counts["decay"]
                 kind = "chat" if 120 * n["chat"] < 61 * (n["general"] + n["chat"]) else "general"
+            else:
+                kind = self.ledger.next_kind(self.phase)
             row = self._draw(kind)
+            if row is None and kind == "chat":
+                # PREREG: reduce the chat share first, never the record cap.
+                row = self._draw("general")
+                if row is not None:
+                    self.reduced_chat_draws += 1
             if row is None:
-                raise RuntimeError(f"{kind} replay exhausted without exceeding repeat caps")
+                raise RuntimeError("general replay exhausted without exceeding four-use cap")
             rows.append(row)
         return self._tensor_batch(rows, device)
 
@@ -358,7 +361,7 @@ class ProductionReplay(VerifiedReplay):
                 "dev_sha": self.dev_sha, "phase": self.phase, "seq_len": self.seq_len,
                 "left_len": self.left_len, "tokenizer_sha": self.tokenizer_sha,
                 "ledger": self.ledger.state(), "p2_general": p2, "compact_chat": compact,
-                "stable_general_only": self.general_only_stable}
+                "stable_general_only": self.general_only_stable, "reduced_chat_draws": self.reduced_chat_draws}
 
     def set_state(self, state):
         if (state.get("version") != 2 or
@@ -367,6 +370,10 @@ class ProductionReplay(VerifiedReplay):
                 (self.train_sha, self.root_train_sha, self.dev_sha, self.phase,
                  self.seq_len, self.left_len, self.tokenizer_sha)):
             raise ValueError("G2-B replay configuration changed during resume")
+        reduced = state.get("reduced_chat_draws", 0)
+        if type(reduced) is not int or reduced < 0:
+            raise ValueError("invalid reduced chat draw count")
+        self.reduced_chat_draws = reduced
         p2 = dict(state["p2_general"])
         p2["pool"] = dict(p2["pool"])
         p2["pool"]["exposures"] = np.frombuffer(p2["pool"]["exposures"], dtype=np.uint8).copy()
@@ -395,7 +402,7 @@ class ProductionReplay(VerifiedReplay):
         if (self.ledger.phase_manifests != self._chat.phase_bindings
                 or self.ledger.unique_chat_labels != self._chat.unique_labels
                 or self.ledger.chat_exposures != int(np.sum(self._chat.exposures, dtype=np.uint64))
-                or sum(self.ledger.counts[p]["general"] for p in ("stable", "decay")) != self.p2.consumed_targets()):
+                or sum(self.ledger.counts[p]["general"] for p in ("stable", "decay", "sft")) != self.p2.consumed_targets()):
             raise ValueError("G2-B replay exposures disagree with ledger")
         for phase in ("stable", "decay", "sft"):
             if (self.ledger.counts[phase]["chat"] != self._chat.counts[phase]["labels"]

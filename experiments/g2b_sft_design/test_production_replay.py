@@ -156,6 +156,20 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert pre.ledger.counts['sft']['chat'] > 0
     assert pre.ledger.counts['sft']['general'] == 0
     assert max(pre._chat.exposures) <= 4
+    while pre._draw('chat') is not None:
+        pass
+    post.transition_sft(dict(manifest, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
+    post.set_state(pre.state())
+    for x, y in zip(pre.batch(1, torch.device('cpu')), post.batch(1, torch.device('cpu'))):
+        assert torch.equal(x, y)
+    assert pre.ledger.counts['sft']['general'] > 0
+    assert pre.reduced_chat_draws == 1
+    again = production.ProductionReplay(fallback, tok, 32, seed=1996, left_len=2)
+    again.transition_decay(decay, tok, chat_store)
+    again.transition_sft(dict(manifest, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
+    again.set_state(pre.state())
+    assert again.reduced_chat_draws == 1
+    assert max(again._chat.exposures) <= 4
     monkeypatch.setattr(production, 'load_bundle', lambda *args: binding)
     # Test-only early branch: hold, refuse absent branch binding, then resume
     # the same trainer with decay/SFT admission injected and saved by hash.

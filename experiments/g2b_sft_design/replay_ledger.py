@@ -129,7 +129,7 @@ class ReplayLedger:
         """
         from experiments.g2b_sft_design.compact_general_windows import CompactGeneralWindows
 
-        if (not isinstance(pool, CompactGeneralWindows) or phase not in {"stable", "decay"}
+        if (not isinstance(pool, CompactGeneralWindows) or phase not in PHASES
                 or phase not in self.phase_manifests or pool.view_binding != self.phase_manifests[phase]
                 or role != "TRAIN" or not record_id or not source_id):
             raise ValueError("indexed general text requires a bound TRAIN phase and source")
