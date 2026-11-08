@@ -32,6 +32,18 @@ def sha(path):
     return h.hexdigest()
 
 
+def compare_tokens(lines, expected):
+    if len(lines) != 128 or len(expected) != 128:
+        raise ValueError('exactly 128 guest and host records required')
+    rows=[]; mismatches=[]
+    for i,(line,host) in enumerate(zip(lines,expected)):
+        row=dict(x.split('=',1) for x in line.split(',')[2:])
+        if int(row['index'])!=i or int(row['input'])!=int(host[1]) or int(row['id'])!=int(host[2]) or row['crc'].lower()!=host[3].lower():
+            mismatches.append({'index':i,'guest':row,'host':host})
+        rows.append(row)
+    return rows, mismatches
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--build', type=Path, required=True)
@@ -91,13 +103,10 @@ def main():
         errors=[line for line in payload.splitlines() if line.startswith('ERROR,')]
         result={'passed':False,'errors':errors,'sram':sram,'tokens':[],'physical':True,'synthetic_untrained':True}
         if len(lines)!=128 or len(done)!=1 or errors: raise RuntimeError(f'guest telemetry incomplete/errors: {len(lines)} tokens, {len(done)} done, {errors}')
-        for i,(line,host) in enumerate(zip(lines,expected)):
-            row=dict(x.split('=',1) for x in line.split(',')[2:])
-            if int(row['index'])!=i or int(row['input'])!=int(host[1]) or int(row['id'])!=int(host[2]) or row['crc'].lower()!=host[3].lower():
-                raise RuntimeError(f'CPU mismatch at token {i}: guest {row}, host {host}')
-            result['tokens'].append(row)
-        result['done']=done[0];result['passed']=True
+        result['tokens'], mismatches = compare_tokens(lines, expected)
+        result['done']=done[0];result['mismatches']=mismatches;result['passed']=not mismatches
         (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+        if mismatches: raise RuntimeError(f'CPU mismatch at token {mismatches[0]["index"]}; {len(mismatches)} mismatches saved in result.json')
         print('PASS: 128 physical autoregressive token IDs and logit CRCs match CPU',flush=True)
 
 
