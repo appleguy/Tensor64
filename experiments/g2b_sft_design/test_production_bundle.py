@@ -54,7 +54,7 @@ def test_prepare_and_finalize_order_and_fail_closed(tmp_path, monkeypatch):
     assert result['stable_chat']['manifest']['sha256'] == b.sha(tmp_path / 'final/stable-screened.json')
     assert checked == [[42], [42], [42]]
     assert result['capacity_preflight']['schema'] == 't64-g2b-conservative-capacity-v1'
-    assert result['sft_policy'] == 'fixed-1280'
+    assert result['sft_policy'] == 'chat-scaled'
     monkeypatch.setattr(chat_rights_receipt, 'build', lambda *args: {'status': 'FAIL'})
     with pytest.raises(ValueError, match='rights receipt failed'):
         b.finalize(pending['path'], pending['sha256'], source, b.sha(source), tmp_path / 'denied')
@@ -80,6 +80,7 @@ def test_finalize_general_only(tmp_path, monkeypatch):
     bundle = json.loads(Path(result['path']).read_text())
     assert bundle['stable_chat'] == 'none'
     assert bundle['fallback_decay_chat_ratio'] == [61, 120]
+    assert bundle['sft_policy'] == 'chat-scaled'
     assert bundle['capacity_preflight']['schema'] == 't64-g2b-conservative-capacity-v1'
     assert bundle['capacity_preflight']['future_chat_unique_labels'] is None
     assert bundle['capacity_preflight']['general_epoch_bounds'][1] <= 4

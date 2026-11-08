@@ -1162,6 +1162,8 @@ def main() -> None:
             ap.error("G2-B production requires single-process original DEV, no legacy replay, KD or optimizer reset")
         from experiments.g2b_sft_design.production_replay import load_bundle
         production_binding = load_bundle(args.g2b_production_bundle, args.g2b_production_bundle_sha, tokenizer_file)
+        if production_binding.get("sft_policy", "fixed-1280") == "chat-scaled":
+            raise RuntimeError("G2-B chat-scaled trainer integration is not yet enabled")
         validate_g2b_production_schedule(args, ap, production_binding["schedule"]["seeds"], production_binding["schedule"])
         branch_binding = None
         if args.g2b_branch_bundle is not None:

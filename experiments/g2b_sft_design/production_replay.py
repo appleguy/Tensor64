@@ -132,8 +132,9 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
     store = open_production_p2(root=(path.parent / root), tokenizer=tokenizer_path,
                                store=store_path, store_sha256=store_sha,
                                audit=audit_path, audit_sha256=audit_sha)
-    if bundle.get("sft_policy", "fixed-1280") != "fixed-1280":
-        raise ValueError("unapproved or unsupported G2-B SFT policy")
+    sft_policy = bundle.get("sft_policy", "fixed-1280")
+    if sft_policy not in {"fixed-1280", "chat-scaled"}:
+        raise ValueError("unsupported G2-B SFT policy")
     chat_store = None
     if not fallback:
         families = {row["source_family"] for row in manifest["records"]}
@@ -157,7 +158,7 @@ def load_bundle(path, digest, tokenizer_path, *, allow_unplanned=False):
         raise ValueError("reduced-data schedule requires conservative capacity binding")
     return {"sha256": digest, "manifest": manifest, "store": store, "chat_store": chat_store,
             "root": (path.parent / root).resolve(strict=True), "schedule": schedule,
-            "architecture_sha256": arch_sha, "stable_general_only": fallback}
+            "architecture_sha256": arch_sha, "stable_general_only": fallback, "sft_policy": sft_policy}
 
 
 def load_branch_bundle(path, digest, stable_binding):

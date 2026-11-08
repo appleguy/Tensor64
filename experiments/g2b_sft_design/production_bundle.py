@@ -81,18 +81,20 @@ def prepare(root, store, store_sha, audit, tokenizer, arch, out, seeds=None):
     return ref(out / 'pending-bundle.json')
 
 
-def freeze_capacity(bundle, bound, future_chat_unique_labels=None):
+def freeze_capacity(bundle, bound, future_chat_unique_labels=None, *, sft_policy="chat-scaled"):
     windows, labels = general_capacity(bound['store'].lengths(), bundle['schedule']['seq_len'])
     plan = conservative_plan(windows, labels, future_chat_unique_labels, stable_general_only=bundle['stable_chat'] == 'none')
     bind_stable_record_bounds(plan, bound.get('manifest', {'records': []}), bound.get('chat_store'))
     bundle['schedule'] = dict(bundle['schedule'], updates=plan['main_updates'], branch_step=plan['branch_step'])
     bundle['reduced_data_exposure'] = plan['reduced_data_exposure']
-    bundle['sft_policy'] = 'fixed-1280'
+    if sft_policy not in {'fixed-1280', 'chat-scaled'}:
+        raise ValueError('unsupported SFT policy')
+    bundle['sft_policy'] = sft_policy
     bundle['capacity_preflight'] = plan
     return plan
 
 
-def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
+def finalize(pending_path, pending_sha, manifest, manifest_sha, out, *, sft_policy="chat-scaled"):
     from experiments.g2b_sft_design import chat_leakage_receipt, chat_rights_receipt
     from experiments.g2b_sft_design.chat_token_store import build_manifest_chat_store
     pending_path, manifest, out = Path(pending_path).resolve(strict=True), Path(manifest).resolve(strict=True), Path(out).resolve()
@@ -126,7 +128,7 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     write_new(candidate, bundle)
     try:
         bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
-        freeze_capacity(bundle, bound)
+        freeze_capacity(bundle, bound, sft_policy=sft_policy)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
         write_new(candidate, bundle)
@@ -138,7 +140,7 @@ def finalize(pending_path, pending_sha, manifest, manifest_sha, out):
     return ref(out / 'bundle.json')
 
 
-def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_labels=None):
+def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_labels=None, *, sft_policy="chat-scaled"):
     """Build the conditional fallback; no shard, chat store or admission is implied."""
     pending_path, out = Path(pending_path).resolve(strict=True), Path(out).resolve()
     if sha(pending_path) != pending_sha:
@@ -157,7 +159,7 @@ def finalize_general_only(pending_path, pending_sha, out, future_chat_unique_lab
     write_new(candidate, bundle)
     try:
         bound = load_bundle(candidate, sha(candidate), tok['path'], allow_unplanned=True)
-        freeze_capacity(bundle, bound, future_chat_unique_labels)
+        freeze_capacity(bundle, bound, future_chat_unique_labels, sft_policy=sft_policy)
         validate_trainer_config(bundle, bundle['architecture']['path'])
         candidate.unlink()
         write_new(candidate, bundle)
@@ -182,14 +184,16 @@ def main():
     n = sub.add_parser('finalize-general-only')
     for name in ('pending', 'pending-sha', 'out'):
         n.add_argument('--' + name, required=True)
+    f.add_argument('--sft-policy', choices=['chat-scaled', 'fixed-1280'], default='chat-scaled')
+    n.add_argument('--sft-policy', choices=['chat-scaled', 'fixed-1280'], default='chat-scaled')
     n.add_argument('--future-chat-unique-labels', type=int, help='illustrative count only; not admission')
     a = parser.parse_args()
     if a.cmd == 'prepare':
         result = prepare(a.root, a.store, a.store_sha, a.audit, a.tokenizer, a.arch, a.out, a.seed)
     elif a.cmd == 'finalize':
-        result = finalize(a.pending, a.pending_sha, a.manifest, a.manifest_sha, a.out)
+        result = finalize(a.pending, a.pending_sha, a.manifest, a.manifest_sha, a.out, sft_policy=a.sft_policy)
     else:
-        result = finalize_general_only(a.pending, a.pending_sha, a.out, a.future_chat_unique_labels)
+        result = finalize_general_only(a.pending, a.pending_sha, a.out, a.future_chat_unique_labels, sft_policy=a.sft_policy)
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == '__main__':
