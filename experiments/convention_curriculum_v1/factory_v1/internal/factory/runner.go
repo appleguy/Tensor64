@@ -16,6 +16,7 @@ type ModelRequest struct {
 	Route                string
 	Role                 string
 	AuthorFamily         string
+	AuthorModel          string
 	Prompt               string
 	WorkingDirectory     string
 	SchemaPath           string
@@ -76,7 +77,7 @@ func ValidateModelRequest(r ModelRequest) error {
 	if r.Role == "author" && r.Family != r.AuthorFamily {
 		return errors.New("author must run in the assigned author family")
 	}
-	if r.Role == "critic" && r.Family == r.AuthorFamily {
+	if r.Role == "critic" && r.Family == r.AuthorFamily && !(r.AuthorModel == "codex/gpt-6-luna" && r.Model == "codex/gpt-6.1-terra") {
 		return errors.New("self-critique pairing prohibited")
 	}
 	if r.Prompt == "" || r.WorkingDirectory == "" || r.SchemaPath == "" || r.ResponsePath == "" {

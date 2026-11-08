@@ -21,6 +21,8 @@ func knownModel(model string) (ModelBinding, error) {
 	switch model {
 	case "codex/gpt-6-luna":
 		return ModelBinding{model, "codex", "gpt"}, nil
+	case "codex/gpt-6.1-terra":
+		return ModelBinding{model, "codex", "gpt"}, nil
 	case "native-fleet/qwen@qwen3.8-27b-3090":
 		return ModelBinding{model, "native-fleet/qwen", "qwen"}, nil
 	default:
@@ -51,12 +53,23 @@ func (r RouteBinding) Validate() error {
 	if a != r.Author || c != r.Critic {
 		return errors.New("model/family binding differs from catalog")
 	}
-	if a.Family == c.Family {
-		return errors.New("same-family review prohibited")
+	if a.Family == c.Family && !(a.Model == "codex/gpt-6-luna" && c.Model == "codex/gpt-6.1-terra") {
+		return errors.New("same-family review prohibited except labelled Luna/Terra fallback")
 	}
 	return nil
 }
-func (r RouteBinding) ID() string { return r.Author.Family + "-" + r.Critic.Family }
+func (r RouteBinding) ID() string {
+	if r.ReviewClass() == "same-family" {
+		return "luna-terra"
+	}
+	return r.Author.Family + "-" + r.Critic.Family
+}
+func (r RouteBinding) ReviewClass() string {
+	if r.Author.Family == r.Critic.Family {
+		return "same-family"
+	}
+	return "cross-family"
+}
 
 // ValidatePlan is deliberately checked before a host invoker or any writes.
 // A v1 plan is immutable historical evidence, not permission to run Sonnet.

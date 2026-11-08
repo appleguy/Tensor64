@@ -23,7 +23,7 @@ func (StandaloneNAR) Invoke(ctx context.Context, r ModelRequest) (ModelResult, e
 	if err := ValidateModelRequest(r); err != nil {
 		return ModelResult{}, err
 	}
-	if r.Model != "codex/gpt-6-luna" {
+	if r.Model != "codex/gpt-6-luna" && r.Model != "codex/gpt-6.1-terra" {
 		return ModelResult{}, errors.New("NAR local Qwen transport unavailable: existing 3090 route not connected")
 	}
 	if err := RequirePrivateOutput(r.ResponsePath); err != nil {
@@ -47,7 +47,7 @@ func (StandaloneNAR) Invoke(ctx context.Context, r ModelRequest) (ModelResult, e
 	}
 	cmd := exec.CommandContext(ctx, "/opt/homebrew/bin/node", "/Volumes/NVM/Paperclip/master/packages/paperclip-runner/scripts/run-standalone-codex.mjs",
 		"--codex-home", "/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/context/codex-home", "--cwd", scratch,
-		"--model", "gpt-6-luna", "--effort", "medium", "--sandbox", "read-only", "--web-search", "disabled",
+		"--model", strings.TrimPrefix(r.Model, "codex/"), "--effort", "medium", "--sandbox", "read-only", "--web-search", "disabled",
 		"--receipt-dir", receiptDir, "--name", "t64-qa", "--prompt", r.Prompt)
 	start := time.Now()
 	output, err := cmd.CombinedOutput()

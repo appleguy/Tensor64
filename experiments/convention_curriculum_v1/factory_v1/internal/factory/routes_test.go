@@ -103,3 +103,21 @@ func TestRequestRequiresCatalogAndProviderControls(t *testing.T) {
 		}
 	}
 }
+
+func TestFallbackIsExplicitAndLabelled(t *testing.T) {
+	route, err := NewRouteBinding("codex/gpt-6-luna", "codex/gpt-6.1-terra")
+	if err != nil || route.ReviewClass() != "same-family" || route.ID() != "luna-terra" {
+		t.Fatalf("fallback: %+v %v", route, err)
+	}
+	if _, err := NewRouteBinding("codex/gpt-6.1-terra", "codex/gpt-6-luna"); err == nil {
+		t.Fatal("unexpected same-family pairing")
+	}
+	req := ModelRequest{Model: route.Critic.Model, Route: route.Critic.Route, Family: "gpt", AuthorFamily: "gpt", AuthorModel: route.Author.Model, Role: "critic", Prompt: "p", WorkingDirectory: "/tmp/x", SchemaPath: "/tmp/s", ResponsePath: "/tmp/r", FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
+	if err := ValidateModelRequest(req); err != nil {
+		t.Fatal(err)
+	}
+	req.Model = "codex/gpt-6-luna"
+	if err := ValidateModelRequest(req); err == nil {
+		t.Fatal("same-model critique accepted")
+	}
+}

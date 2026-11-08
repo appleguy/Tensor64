@@ -22,18 +22,19 @@ const draftsPerStyle = DraftsPerUnit / 2
 var safePathPart = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 
 type CallReceipt struct {
-	Schema         string     `json:"schema"`
-	Family         string     `json:"family"`
-	Model          string     `json:"model"`
-	Route          string     `json:"route"`
-	AuthorFamily   string     `json:"author_family"`
-	Role           string     `json:"role"`
-	PromptSHA256   string     `json:"prompt_sha256"`
-	SchemaSHA256   string     `json:"output_schema_sha256"`
-	ResponseSHA256 string     `json:"response_sha256"`
-	Usage          Usage      `json:"usage"`
-	WallNanos      int64      `json:"wall_nanos"`
-	Isolation      *Isolation `json:"isolation,omitempty"`
+	Schema            string     `json:"schema"`
+	Family            string     `json:"family"`
+	CriticFamilyClass string     `json:"critic_family"`
+	Model             string     `json:"model"`
+	Route             string     `json:"route"`
+	AuthorFamily      string     `json:"author_family"`
+	Role              string     `json:"role"`
+	PromptSHA256      string     `json:"prompt_sha256"`
+	SchemaSHA256      string     `json:"output_schema_sha256"`
+	ResponseSHA256    string     `json:"response_sha256"`
+	Usage             Usage      `json:"usage"`
+	WallNanos         int64      `json:"wall_nanos"`
+	Isolation         *Isolation `json:"isolation,omitempty"`
 }
 
 type BundleResult struct {
@@ -48,16 +49,17 @@ type BundleResult struct {
 }
 
 type UnitResult struct {
-	UnitID        string         `json:"unit_id"`
-	Route         string         `json:"route"`
-	AuthorFamily  string         `json:"author_family"`
-	CriticFamily  string         `json:"critic_family"`
-	Outcome       string         `json:"outcome"`
-	Drafts        int            `json:"drafts"`
-	Accepted      int            `json:"critic_accepts"`
-	Bundles       []BundleResult `json:"bundles"`
-	CallReceipts  []CallReceipt  `json:"call_receipts"`
-	Disagreements []string       `json:"disagreements,omitempty"`
+	UnitID            string         `json:"unit_id"`
+	Route             string         `json:"route"`
+	AuthorFamily      string         `json:"author_family"`
+	CriticFamily      string         `json:"critic_model_family"`
+	CriticFamilyClass string         `json:"critic_family"`
+	Outcome           string         `json:"outcome"`
+	Drafts            int            `json:"drafts"`
+	Accepted          int            `json:"critic_accepts"`
+	Bundles           []BundleResult `json:"bundles"`
+	CallReceipts      []CallReceipt  `json:"call_receipts"`
+	Disagreements     []string       `json:"disagreements,omitempty"`
 }
 
 type PipelineOptions struct {
@@ -99,9 +101,7 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	if unit.DraftCount != DraftsPerUnit || unit.NeutralDraftCount != draftsPerStyle || unit.UltraDraftCount != draftsPerStyle {
 		return UnitResult{}, errors.New("unit must contain four neutral and four Ultra drafts")
 	}
-	if unit.AuthorFamily == unit.CriticFamily || unit.Route != unit.AuthorFamily+"-"+unit.CriticFamily {
-		return UnitResult{}, errors.New("invalid or self-review route")
-	}
+
 	if err := RequirePrivateOutput(opts.OutputRoot); err != nil {
 		return UnitResult{}, err
 	}
@@ -112,7 +112,7 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	if err := writeNewOrVerify(filepath.Join(root, "plan.sha256"), []byte(planSHA+"\n")); err != nil {
 		return UnitResult{}, err
 	}
-	result := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, Outcome: "held", Drafts: DraftsPerUnit}
+	result := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held", Drafts: DraftsPerUnit}
 	result.Drafts = 0
 	sourcePath := filepath.Join(root, "source.jsonl")
 	if err := writeOrVerifySource(sourcePath, unit.Source); err != nil {
@@ -490,7 +490,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if err := readJSON(receiptPath, &receipt); err != nil {
 			return "", CallReceipt{}, err
 		}
-		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Model != binding.Model || receipt.Route != binding.Route || receipt.AuthorFamily != opts.RouteBinding.Author.Family || receipt.Role != role {
+		if receipt.PromptSHA256 != promptHash || receipt.SchemaSHA256 != schemaHash || receipt.Family != family || receipt.Model != binding.Model || receipt.Route != binding.Route || receipt.AuthorFamily != opts.RouteBinding.Author.Family || receipt.CriticFamilyClass != opts.RouteBinding.ReviewClass() || receipt.Role != role {
 			return "", CallReceipt{}, errors.New("saved model receipt does not match this request")
 		}
 		body, err := os.ReadFile(responsePath)
@@ -509,7 +509,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", CallReceipt{}, err
 	}
-	req := ModelRequest{Model: binding.Model, Route: binding.Route, Family: family, Role: role, AuthorFamily: opts.RouteBinding.Author.Family, Prompt: prompt,
+	req := ModelRequest{Model: binding.Model, Route: binding.Route, Family: family, Role: role, AuthorFamily: opts.RouteBinding.Author.Family, AuthorModel: opts.RouteBinding.Author.Model, Prompt: prompt,
 		WorkingDirectory: scratchDir(dir), SchemaPath: schemaPath, ResponsePath: responsePath,
 		FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
 	if err := ValidateModelRequest(req); err != nil {
@@ -518,7 +518,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
-	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
+	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
 	if err != nil {
 		return "", CallReceipt{}, err
@@ -545,7 +545,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if err := writeNew(responsePath, []byte(model.Response)); err != nil {
 		return "", CallReceipt{}, err
 	}
-	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, Role: role, PromptSHA256: promptHash,
+	receipt := CallReceipt{Schema: "t64-model-call-receipt-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash,
 		SchemaSHA256: schemaHash, ResponseSHA256: shaText(model.Response), Usage: model.Usage, WallNanos: model.WallNanos, Isolation: &model.Isolation}
 	receiptBytes, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
