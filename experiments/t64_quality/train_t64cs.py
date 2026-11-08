@@ -806,6 +806,10 @@ def host_mem_gib() -> Dict[str, float]:
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--g2b-general-canary-bundle", type=Path, default=None,
+                    help="LABELLED 200-step maximum P2-general-only diagnostic, not production")
+    ap.add_argument("--g2b-general-canary-bundle-sha", default=None)
+    ap.add_argument("--g2b-general-canary-stop-at", type=int, default=None)
     ap.add_argument("--g2b-production-bundle", type=Path, default=None)
     ap.add_argument("--g2b-production-bundle-sha", default=None)
     ap.add_argument("--g2b-branch-bundle", type=Path, default=None)
@@ -1114,6 +1118,32 @@ def main() -> None:
                        args.g2b_cpu_fixture_tokenizer_sha)
     fixture = any(value is not None for value in fixture_options)
     production = args.g2b_production_bundle is not None or args.g2b_production_bundle_sha is not None
+    canary = args.g2b_general_canary_bundle is not None or args.g2b_general_canary_bundle_sha is not None
+    if canary:
+        if (fixture or production or not args.g2b_general_canary_bundle or not args.g2b_general_canary_bundle_sha
+                or is_distributed or args.steps < 1 or args.steps > 200 or not args.no_persona_eval
+                or args.mix != "general=1" or args.v2_corpus_root is not None or args.window_replay is not None
+                or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
+                or args.accum_ramp is not None or args.reset_optimizer or args.rewarm_steps != 0
+                or (args.g2b_general_canary_stop_at is not None and not 1 <= args.g2b_general_canary_stop_at < args.steps)):
+            ap.error("general-only canary requires its own pinned bundle, single process, 1..200 steps and no legacy/KD")
+        from experiments.g2b_sft_design.source_manifest import _read_pinned
+        from experiments.g2b_sft_design.production_p2_binding import open_production_p2, TOKENIZER
+        canary_path = args.g2b_general_canary_bundle.resolve(strict=True)
+        canary_bundle = json.loads(_read_pinned(canary_path, args.g2b_general_canary_bundle_sha))
+        if (canary_bundle.get("schema") != "t64-g2b-production-bundle-v1" or canary_bundle.get("status") != "UNCLEAN"
+                or canary_bundle.get("stable_chat") != {"shard": 1, "pending": True}
+                or hashlib.sha256(tokenizer_file.read_bytes()).hexdigest() != TOKENIZER):
+            raise ValueError("invalid pending general-only canary bundle or tokenizer")
+        p2 = canary_bundle["p2"]
+        canary_store = open_production_p2(root=canary_path.parent / p2["root"], tokenizer=tokenizer_file,
+            store=canary_path.parent / p2["store"]["path"], store_sha256=p2["store"]["sha256"],
+            audit=canary_path.parent / p2["audit"]["path"], audit_sha256=p2["audit"]["sha256"])
+        if args.arch_file is None or hashlib.sha256(args.arch_file.read_bytes()).hexdigest() != canary_bundle["architecture"]["sha256"]:
+            raise ValueError("canary architecture differs from bundle")
+        print("[CANARY] GENERAL-ONLY DIAGNOSTIC; NOT PRODUCTION ADMISSION", flush=True)
+    elif args.g2b_general_canary_stop_at is not None:
+        ap.error("canary stop requires canary bundle")
     if production and (fixture or not args.g2b_production_bundle or not args.g2b_production_bundle_sha):
         ap.error("G2-B production requires a bundle and SHA, without fixture options")
     if (args.g2b_branch_bundle is not None or args.g2b_branch_bundle_sha is not None) and (
@@ -1197,9 +1227,9 @@ def main() -> None:
     if tokenizer_file.exists():
         from tokenizers import Tokenizer
         is_g2b_tokenizer = Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None
-        if is_g2b_tokenizer and not fixture and not production:
+        if is_g2b_tokenizer and not fixture and not production and not canary:
             raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
-        if (fixture or production) and not is_g2b_tokenizer:
+        if (fixture or production or canary) and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     runtime_vocab_size = len(tokenizer)
@@ -1431,7 +1461,11 @@ def main() -> None:
     adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
-    if production:
+    if canary:
+        from experiments.g2b_sft_design.general_canary_replay import GeneralCanaryReplay
+        sampler = GeneralCanaryReplay(canary_store, canary_path.parent / p2["root"], tokenizer._t,
+                                     args.seq_len, args.seed, left_ctx_len, args.g2b_general_canary_bundle_sha)
+    elif production:
         from experiments.g2b_sft_design.production_replay import ProductionReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
         sampler = ProductionReplay(production_binding, tokenizer._t, args.seq_len, seed=args.seed, left_len=left_ctx_len)
@@ -1634,7 +1668,7 @@ def main() -> None:
     nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
-    if (fixture or production) and args.no_resume and any((save / name).exists() for name in
+    if (fixture or production or canary) and args.no_resume and any((save / name).exists() for name in
                                            ("latest.pt", "latest.pt.tmp", "latest.prev.pt",
                                             "g2b_fixture_branch.pt", "g2b_fixture_unique.pt", "g2b_production_branch.pt", "g2b_production_unique.pt")):
         raise RuntimeError("fixture checkpoints already exist; use a new save directory for a fresh run")
@@ -1671,6 +1705,9 @@ def main() -> None:
             raise ValueError("checkpoint LR schedule differs from requested run")
         if (fixture or production) and ck.get("qat_scale") != args.qat_scale:
             raise ValueError("fixture checkpoint QAT scale differs from requested run")
+        if canary and (ck.get("g2b_general_canary_bundle_sha256") != args.g2b_general_canary_bundle_sha
+                or ck.get("g2b_general_canary_update_contract") != g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)):
+            raise ValueError("general-only canary checkpoint contract differs")
         if fixture and ck.get("g2b_cpu_fixture_update_contract") != g2b_fixture_update_contract(
                 args, run_meta["arch_config"], active_opt_flags):
             raise ValueError("fixture checkpoint update contract differs from requested run")
@@ -1781,6 +1818,10 @@ def main() -> None:
                         sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
                     else:
                         sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t, store=decay_chat_store)
+            if canary and device.type == "cuda":
+                if "cuda_rng" not in ck:
+                    raise ValueError("canary checkpoint lacks CUDA RNG")
+                torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), device)
             torch.set_rng_state(ck["torch_rng"].cpu())
             if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
                 random.setstate(ck["python_rng"])
@@ -1815,6 +1856,11 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if canary:
+            d["g2b_general_canary_bundle_sha256"] = args.g2b_general_canary_bundle_sha
+            d["g2b_general_canary_update_contract"] = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)
+            if with_opt and device.type == "cuda":
+                d["cuda_rng"] = torch.cuda.get_rng_state(device)
         if fixture:
             d["g2b_cpu_fixture_boundaries"] = vars(fixture_boundaries).copy()
             d["g2b_cpu_fixture_update_contract"] = g2b_fixture_update_contract(
@@ -2091,7 +2137,7 @@ def main() -> None:
                             loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
-                if (fixture or production) and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
+                if (fixture or production or canary) and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
                     raise FloatingPointError("non-finite G2-B fixture loss before backward")
                 loss.backward()
         if prefetched is not None:
@@ -2107,7 +2153,7 @@ def main() -> None:
                     if parameter.grad is not None:
                         parameter.grad.mul_(factor)
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        if (fixture or production) and not torch.isfinite(gnorm.detach()).item():
+        if (fixture or production or canary) and not torch.isfinite(gnorm.detach()).item():
             raise FloatingPointError("non-finite G2-B fixture gradient before optimizer step")
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
@@ -2156,6 +2202,7 @@ def main() -> None:
             rec = {
                 "step": done,
                 "loss": round(nll.item(), 4),
+                **({"g2b_general_canary_nll": float(nll.detach().item())} if canary else {}),
                 **kd_log,
                 "aux": round(float(aux), 4),
                 "lr": lr,
@@ -2223,6 +2270,12 @@ def main() -> None:
             if args.ckpt_every_minutes > 0 and time.monotonic() - last_latest_t >= args.ckpt_every_minutes * 60:
                 save_latest(done)
                 print(f"[ckpt] periodic latest.pt at step {done}", flush=True)
+        if canary and args.g2b_general_canary_stop_at == done and done < args.steps:
+            if last_latest_step != done:
+                save_latest(done)
+            print(f"[CANARY] diagnostic stop at {done}", flush=True)
+            paused = True
+            break
         if args.pause_file is not None and done < args.steps and (stop_signal or args.pause_file.exists()):
             if last_latest_step != done:
                 save_latest(done)
