@@ -57,9 +57,9 @@ def extract(row, store, limit=1800):
             'rights': row['rights']}
 
 
-def select(root, per_topic):
-    if not 1 <= per_topic <= 100:
-        raise ValueError('per-topic must be between 1 and 100')
+def select(root, per_topic, exclude_families=()):
+    if not 1 <= per_topic <= 2000:
+        raise ValueError('per-topic must be between 1 and 2000')
     receipt_path, manifest = root / 'receipt.json', root / 'TRAIN.jsonl'
     if file_sha(receipt_path) != RECEIPT_SHA or file_sha(manifest) != TRAIN_SHA:
         raise ValueError('P2 receipt or TRAIN manifest hash mismatch')
@@ -68,7 +68,7 @@ def select(root, per_topic):
             receipt['output_files']['TRAIN.jsonl']['sha256'] != TRAIN_SHA):
         raise ValueError('P2 receipt does not bind admitted TRAIN')
     counts = {topic: 0 for topic in TOPICS}
-    rows, families, skipped = [], set(), []
+    rows, families, skipped = [], set(exclude_families), []
     with manifest.open('rb') as inputs, (root / 'TRAIN.utf8.bin').open('rb') as store:
         for line in inputs:
             row = json.loads(line)
@@ -102,11 +102,17 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--per-topic', type=int, default=4)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--exclude-plan', type=Path, action='append', default=[])
     args = parser.parse_args()
     out = args.out.resolve()
     if not out.is_relative_to(PRIVATE) or out == PRIVATE:
         raise ValueError('output must be under Tensor64-Private')
-    result = select(args.root, args.per_topic)
+    excluded = set()
+    for path in args.exclude_plan:
+        plan = json.loads(path.read_bytes())
+        excluded.update(unit['source']['p2']['source_family'] for unit in plan['units'])
+    result = select(args.root, args.per_topic, excluded)
+    result['excluded_source_families'] = sorted(excluded)
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with os.fdopen(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as f:
         json.dump(result, f, ensure_ascii=False, separators=(',', ':'))
