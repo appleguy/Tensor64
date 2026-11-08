@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"syscall"
 	"time"
 
 	"github.com/appleguy/zkit/go/atomicfile"
@@ -74,6 +75,7 @@ type PipelineOptions struct {
 	Config          Config
 	Timeout         time.Duration
 	Invoker         ModelInvoker
+	MaxCalls        int
 	RouteBinding    RouteBinding
 	verifiedPlanSHA string
 }
@@ -519,6 +521,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	if opts.Invoker == nil {
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
+	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+		if err := checkCallBudget(opts.OutputRoot, opts.MaxCalls); err != nil {
+			return "", CallReceipt{}, err
+		}
+	}
 	intent := CallReceipt{Schema: "t64-model-call-intent-v1", Family: family, Model: binding.Model, Route: binding.Route, AuthorFamily: opts.RouteBinding.Author.Family, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Role: role, PromptSHA256: promptHash, SchemaSHA256: schemaHash}
 	intentBytes, err := json.MarshalIndent(intent, "", "  ")
 	if err != nil {
@@ -717,6 +724,27 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		return PlanRunReport{}, err
 	}
 	planSHA := shaText(string(planData))
+	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+		lock, err := os.OpenFile(filepath.Join(opts.OutputRoot, "run.lock"), os.O_CREATE|os.O_RDWR, 0600)
+		if err != nil {
+			return PlanRunReport{}, err
+		}
+		defer lock.Close()
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			return PlanRunReport{}, fmt.Errorf("another NAR run owns this output root: %w", err)
+		}
+		defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+		if opts.MaxCalls < 1 || opts.MaxCalls > 400 {
+			return PlanRunReport{}, errors.New("NAR requires --max-calls between 1 and 400")
+		}
+		budget, _ := json.Marshal(struct {
+			Plan string `json:"plan_sha256"`
+			Max  int    `json:"max_calls"`
+		}{planSHA, opts.MaxCalls})
+		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, "call-budget.json"), append(budget, '\n')); err != nil {
+			return PlanRunReport{}, fmt.Errorf("run budget binding: %w", err)
+		}
+	}
 	opts.verifiedPlanSHA = planSHA
 	start := time.Now()
 	reportPath := filepath.Join(filepath.Clean(opts.OutputRoot), "run-report.json")
@@ -751,6 +779,9 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 	}
 	for _, unit := range plan.Units {
 		cursorPath := filepath.Join(filepath.Clean(opts.OutputRoot), "cursors", unit.Route+".json")
+		if err := os.MkdirAll(filepath.Dir(cursorPath), 0700); err != nil {
+			return report, err
+		}
 		cursor, err := loadOrNewCursor(cursorPath, unit.Route, planSHA)
 		if err != nil {
 			return report, err
@@ -818,6 +849,9 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 }
 
 func mayStartUnit(opts PipelineOptions, unit Unit) (bool, string, error) {
+	if _, ok := opts.Invoker.(StandaloneNAR); ok {
+		return true, "", nil
+	}
 	if opts.PacerConfigPath != "" || opts.PacerStatePath != "" || opts.PacerLogPath != "" {
 		lane := opts.PacerLane
 		if lane == "" {
@@ -940,4 +974,31 @@ func savePlanRunReport(root string, report PlanRunReport) error {
 		return err
 	}
 	return atomicfile.Write(filepath.Join(filepath.Clean(root), "run-report.json"), append(data, '\n'), 0o600)
+}
+
+// Every durable intent consumes budget, including calls with unknown effects.
+func checkCallBudget(root string, max int) error {
+	if max < 1 || max > 400 {
+		return errors.New("NAR requires --max-calls between 1 and 400")
+	}
+	count := 0
+	err := filepath.WalkDir(filepath.Join(root, "units"), func(path string, d os.DirEntry, err error) error {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "intent.json" {
+			count++
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if count >= max {
+		return fmt.Errorf("NAR call budget exhausted (%d/%d durable intents); cursor saved", count, max)
+	}
+	return nil
 }
