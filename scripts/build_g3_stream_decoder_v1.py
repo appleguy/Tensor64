@@ -196,6 +196,8 @@ def write_json(path, data):
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['trained_format_router'] = ROUTER_PAYLOAD is not None
+        if ROUTER_PAYLOAD is not None:
+            data['moe_router_schedule'] = 'synchronous_prev_token_early_full_fp32_v1'
         data['g3_runtime']['router_asset_bytes'] = len(ROUTER_PAYLOAD or b'')
         if SD_GEOMETRY is not None:
             data['g3_runtime']['architecture_compatibility'] = ('not established: synthetic weights and configured context may be shorter' if ROUTER_PAYLOAD is not None else 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter')
