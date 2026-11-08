@@ -1170,6 +1170,11 @@ def main() -> None:
         if scaled is not None and scaled["seed"] != args.seed:
             raise ValueError("G2-B scaled branch seed differs")
         validate_g2b_production_schedule(args, ap, production_binding["schedule"]["seeds"], production_binding["schedule"], scaled["plan"] if sft and scaled is not None else None)
+        if sft and scaled is not None:
+            # The final boundary is saved as final.pt; preserve all others even
+            # when periodic-checkpoint pruning is enabled.
+            bound = scaled["checkpoint_selection"]["sft_updates"]
+            args.extra_ckpt_steps = tuple(sorted(set(args.extra_ckpt_steps) | {n for n in bound if n < args.steps}))
         if sft:
             from experiments.g2b_sft_design.admitted_cpu_canary import sha as file_sha
             from experiments.g2b_sft_design.source_catalog import _check_sha

@@ -30,5 +30,6 @@
       "sha256": "fa2e3f3111c52d5cc650cfb71fb61bdb4b60b8f954919c696efdfa311b99e3a7"
     }
   },
-  "freeze_basis": "Lead continuation 18 accepting 5eb4ede0 panel bindings; seen/unseen remain as in panel files"
+  "freeze_basis": "Lead continuation 18 accepting 5eb4ede0 panel bindings; seen/unseen remain as in panel files",
+  "dev_persona_binding": "Lead continuation 19: persona weight 0, remaining domain weights divided by 0.95; persona judged only on gate"
 }
