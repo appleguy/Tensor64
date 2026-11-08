@@ -127,6 +127,13 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	result := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held", Drafts: DraftsPerUnit}
 	result.Drafts = 0
 	if match := unsuitableSource.FindString(unit.Source.Text); match != "" {
+		unknown, err := unknownCallIntents(root)
+		if err != nil {
+			return result, err
+		}
+		if len(unknown) != 0 {
+			return result, errors.New("unsafe source has unknown-effect intent; explicit hold required")
+		}
 		calls, err := collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
 		if err != nil {
 			return result, err
