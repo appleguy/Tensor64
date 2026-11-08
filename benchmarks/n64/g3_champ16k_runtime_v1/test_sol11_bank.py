@@ -21,6 +21,7 @@ class BankTests(unittest.TestCase):
                 'kv_share_loops':True, 'use_moe':True, 'num_experts':10, 'top_k':1,
                 'shared_ffn_hidden':704, 'expert_ffn_hidden':640, 'head_rank':128,
                 'head_tied_input':False, 'moe_route_source':'prev_token_early', 'engram_after_step':0,
+                'moe_top1_raw_gate':True, 'moe_top1_st_gate':False, 'rms_norm_eps':1e-6,
                 'max_seq_len':512, 'engram_v2': {'orders':[2,3], 'heads':4, 'd_head':64,
                                                  'table_bits':4, 'seed':0, 'rows':[16,20]}}))
             geometry = bank.architecture_geometry(arch)
@@ -56,6 +57,9 @@ class BankTests(unittest.TestCase):
             a['expert_ffn_hidden']=512; arch.write_text(json.dumps(a))
             with self.assertRaises(ValueError): bank.architecture_geometry(arch)
             a['expert_ffn_hidden']=384
+            a['moe_top1_raw_gate']=False; arch.write_text(json.dumps(a))
+            with self.assertRaises(ValueError): bank.architecture_geometry(arch)
+            a['moe_top1_raw_gate']=True
             a['engram_v2']['seed']=1; arch.write_text(json.dumps(a))
             with self.assertRaises(ValueError): bank.architecture_geometry(arch)
 

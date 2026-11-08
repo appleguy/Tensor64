@@ -30,7 +30,8 @@ def architecture_geometry(path: Path) -> dict:
                 'kv_share_loops':True, 'use_moe':True, 'num_experts':10,
                 'top_k':1,
                 'head_rank':128, 'head_tied_input':False,
-                'moe_route_source':'prev_token_early', 'engram_after_step':0}
+                'moe_route_source':'prev_token_early', 'moe_top1_raw_gate':True,
+                'moe_top1_st_gate':False, 'rms_norm_eps':1e-6, 'engram_after_step':0}
     if any(arch.get(k) != v or type(arch.get(k)) is not type(v) for k,v in required.items()):
         raise ValueError('architecture contains unsupported decoder geometry or routing')
     shared, expert = arch.get('shared_ffn_hidden'), arch.get('expert_ffn_hidden')
