@@ -2204,8 +2204,8 @@ def main() -> None:
                     metrics = validate(model, sampler, device, 2**31 - 1, 16)
                     if "val_bpb_general" not in metrics:
                         raise ValueError("G2-B trajectory gate requires complete original DEV BPB")
-                    observe(trajectory_state, boundary, metrics["val_bpb_general"])
                     print(f"[trajectory] positions={tokens_seen} boundary={boundary} DEV_BPB={metrics['val_bpb_general']:.9f}", flush=True)
+                    observe(trajectory_state, boundary, metrics["val_bpb_general"])
         fixture_hold = False
         if fixture or production:
             boundary_decisions = fixture_boundaries.decisions(done, sampler.ledger.unique_chat_labels)
