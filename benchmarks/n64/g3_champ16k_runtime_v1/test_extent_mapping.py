@@ -1,6 +1,7 @@
 import importlib.util, pathlib, tempfile, subprocess
 root=pathlib.Path(__file__).resolve().parents[3]
 s=importlib.util.spec_from_file_location('conf',root/'benchmarks/n64/g3_champ16k_runtime_v1/configure_sol11.py'); m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+assert m.validate_extents(m.validate_extents([[10000, m.SECTORS]])) == [(10000, m.SECTORS)]
 for invalid in ([], [[10000,1]], [[10000,2],[10001,m.SECTORS-2]], [[-1,m.SECTORS]]):
  try: m.validate_extents(invalid); raise AssertionError(invalid)
  except ValueError: pass

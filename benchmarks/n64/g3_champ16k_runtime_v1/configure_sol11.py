@@ -12,7 +12,7 @@ def validate_extents(extents):
         raise ValueError('expected 1..32 extents')
     result = []
     for item in extents:
-        if not isinstance(item, list) or len(item) != 2 or any(type(x) is not int for x in item):
+        if not isinstance(item, (list, tuple)) or len(item) != 2 or any(type(x) is not int for x in item):
             raise ValueError('each extent must be [lba, sectors]')
         lba, count = item
         if lba < BASE_MIN or count <= 0 or lba + count > 0x100000000:
