@@ -227,14 +227,14 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		"--generator", opts.RouteBinding.Author.Model); err != nil {
 		// A completed but syntactically invalid response has a known effect, unlike
 		// an unfinished intent. One distinct, budgeted formatting repair is safe.
-		if !strings.Contains(err.Error(), "invalid JSON at line") {
+		if !repairableOutputError(err) {
 			return bundleRun{}, err
 		}
 		raw, readErr := os.ReadFile(responsePath)
 		if readErr != nil {
 			return bundleRun{}, readErr
 		}
-		repairPrompt := budgetPrompt + "\nThe preceding completed response was invalid JSON. Return a complete corrected JSON response matching the output contract, without markdown. Do not omit any record. Previous response follows:\n" + string(raw)
+		repairPrompt := budgetPrompt + "\nThe preceding completed response failed Forge validation: " + err.Error() + "\nReturn a complete corrected JSON response matching the output contract, without markdown. Evidence quotes must exactly match a bound source. Do not omit any record. Previous response follows:\n" + string(raw)
 		repaired, repairCall, callErr := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", repairPrompt, outputSchema(stage), filepath.Join(base, "calls", "author-v0-json-repair"))
 		if callErr != nil {
 			return bundleRun{}, callErr
@@ -333,14 +333,14 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		}
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 			"--generator", opts.RouteBinding.Author.Model); err != nil {
-			if !strings.Contains(err.Error(), "invalid JSON at line") {
+			if !repairableOutputError(err) {
 				return bundleRun{}, err
 			}
 			raw, readErr := os.ReadFile(responsePath)
 			if readErr != nil {
 				return bundleRun{}, readErr
 			}
-			jsonPrompt := string(repairPrompt) + "\nThe preceding completed response was invalid JSON. Return a complete corrected JSON response matching the output contract, without markdown. Do not omit any record. Previous response follows:\n" + string(raw)
+			jsonPrompt := string(repairPrompt) + "\nThe preceding completed response failed Forge validation: " + err.Error() + "\nReturn a complete corrected JSON response matching the output contract, without markdown. Evidence quotes must exactly match a bound source. Do not omit any record. Previous response follows:\n" + string(raw)
 			repaired, repairCall, callErr := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", jsonPrompt, outputSchema(stage), repairCallDir(base, repair)+"-json-repair")
 			if callErr != nil {
 				return bundleRun{}, callErr
@@ -1098,4 +1098,14 @@ func normalizeMissingQAParent(path string) (string, error) {
 		return "", err
 	}
 	return derived, nil
+}
+
+// A narrow set of model-output failures can be repaired once without weakening Forge.
+func repairableOutputError(err error) bool {
+	for _, problem := range []string{"invalid JSON at line", "fabricated evidence quote", "record schema mismatch or untrusted metadata injection"} {
+		if strings.Contains(err.Error(), problem) {
+			return true
+		}
+	}
+	return false
 }

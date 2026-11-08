@@ -2,6 +2,7 @@ package factory
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,5 +56,18 @@ func TestRootQANullParentPreservesOriginal(t *testing.T) {
 	}
 	if again, err := normalizeMissingQAParent(p); err != nil || again != out {
 		t.Fatal(again, err)
+	}
+}
+
+func TestRepairableOutputErrorIsNarrow(t *testing.T) {
+	for _, msg := range []string{"invalid JSON at line 1", "fabricated evidence quote", "record schema mismatch or untrusted metadata injection"} {
+		if !repairableOutputError(errors.New(msg)) {
+			t.Fatal(msg)
+		}
+	}
+	for _, msg := range []string{"rate limit 429", "unknown effect", "disk full", "invalid model receipt"} {
+		if repairableOutputError(errors.New(msg)) {
+			t.Fatal(msg)
+		}
 	}
 }
