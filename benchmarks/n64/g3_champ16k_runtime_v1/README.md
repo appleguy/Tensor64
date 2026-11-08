@@ -157,3 +157,13 @@ must resolve that sentinel's collision with a real token before a semantic
 coverage claim. Past SD probes accessed arbitrary LBAs on a declared FAT/exFAT
 filesystem read-only; that does not establish that those sectors are a
 Tensor64-owned writable bank or permit replacing them.
+
+A subsequent **read-only physical layout inspection** used the previously
+measured SD-tail ROM (SHA `eff62ee188d7bf6fcb37c33f52d812a85d9f5011b6b4129c9ffaf5f34ecebc1f`)
+under `sc64_session`, then parked. It reported an MBR FAT/exFAT-type partition
+at LBA 2048..250347519, which includes the entire proposed raw bank extent.
+This does not identify ownership of any filesystem clusters or establish that
+these LBAs are safe to overwrite. No SD write was attempted. The run was
+intentionally stopped after geometry; the full tail benchmark is incomplete,
+and its diagnostic cart-staging comparison also reported a mismatch. Raw
+output and pinned inputs are private; neither event is an SD-bank decode pass.
