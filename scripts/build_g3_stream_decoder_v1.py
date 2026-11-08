@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 from scripts import build_heldout_x5_v6 as upstream
 from scripts import build_g3_champ16k_runtime_v1 as assets
 import numpy as np
+from codesign.tools.sol11_sd_bank import architecture_geometry
 
 HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
@@ -39,6 +40,7 @@ sustained_guest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_guest)
 SD_BASE = 8192
 SD_EXTENTS = None
+SD_GEOMETRY = None
 PHYSICAL = False
 SUSTAINED_HOST = False
 SUSTAINED = False
@@ -52,9 +54,19 @@ def g3_json_write(path, value):
     if Path(path).name == 'manifest.json' and isinstance(value, dict) and value.get('engram') == 'real':
         layout = value['engram_layout']
         layout['start_lba'] = SD_BASE
-        layout['last_lba'] = SD_BASE + sol11.SECTORS - 1
+        layout['last_lba'] = SD_BASE + sol11.geometry_sectors(SD_GEOMETRY) - 1
         layout['missing_context_token'] = sol11.VOCAB
         layout['sd_index_contract'] = 'g3-sol11-full-128-slot-v1'
+        if SD_GEOMETRY is not None:
+            r = SD_GEOMETRY['rows']
+            layout.update(rows_per_table=r, rows_o2=r[0], rows_o3=r[4],
+                          per_sector=15, stride=34, entry_bytes=34,
+                          sectors_o2=(r[0]+14)//15, sectors_o3=(r[4]+14)//15,
+                          sectors_needed=sol11.geometry_sectors(SD_GEOMETRY),
+                          row='32B INT4 + exact BE IEEE-754 FP16 scale',
+                          sd_index_contract='g3-trained-full-packed15-v1',
+                          architecture_max_seq_len=SD_GEOMETRY['architecture_max_seq_len'],
+                          architecture_sha256=SD_GEOMETRY['architecture_sha256'])
         if SD_EXTENTS is not None:
             layout['sector_extents'] = SD_EXTENTS
             layout['last_lba'] = max(lba + n - 1 for lba, n in SD_EXTENTS)
@@ -106,7 +118,7 @@ def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
     stage.stage(source)
     cdir = source / upstream.CORE
-    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS)
+    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE, SD_EXTENTS, SD_GEOMETRY)
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
     hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
     fs = source.parent / 'build/obj/fsroot'
@@ -163,6 +175,8 @@ def write_json(path, data):
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
+        if SD_GEOMETRY is not None:
+            data['g3_runtime']['architecture_compatibility'] = 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter'
     return old_json(path, data)
 upstream.w7.json_write = write_json
 
@@ -213,13 +227,20 @@ if __name__ == '__main__':
     if '--g3-sustained-host' in sys.argv: sys.argv.remove('--g3-sustained-host')
     PHYSICAL = '--g3-physical' in sys.argv[1:]
     if PHYSICAL: sys.argv.remove('--g3-physical')
+    arch_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-architecture']
+    if len(arch_args) > 1: raise SystemExit('duplicate --g3-architecture')
+    if arch_args:
+        i=arch_args[0]
+        if i+1 == len(sys.argv): raise SystemExit('--g3-architecture requires JSON file')
+        SD_GEOMETRY = architecture_geometry(Path(sys.argv[i+1]))
+        del sys.argv[i:i+2]
     extent_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-extents']
     if len(extent_args) > 1: raise SystemExit('duplicate --g3-sd-extents')
     if extent_args:
         i = extent_args[0]
         if i + 1 == len(sys.argv): raise SystemExit('--g3-sd-extents requires JSON file')
         import json
-        SD_EXTENTS = sol11.validate_extents(json.loads(Path(sys.argv[i+1]).read_text()))
+        SD_EXTENTS = sol11.validate_extents(json.loads(Path(sys.argv[i+1]).read_text()), sol11.geometry_sectors(SD_GEOMETRY))
         del sys.argv[i:i+2]
     # Bank location is a build-time ABI, not an offset added to the old LBA.
     # It must be set only after filesystem ownership/contiguity is established.
@@ -234,7 +255,7 @@ if __name__ == '__main__':
         else:
             value = sys.argv[i].split('=', 1)[1]; del sys.argv[i]
         SD_BASE = int(value, 0)
-    if not sol11.BASE_MIN <= SD_BASE <= sol11.BASE_MAX:
+    if not sol11.BASE_MIN <= SD_BASE <= 0xffffffff-sol11.geometry_sectors(SD_GEOMETRY)+1:
         raise SystemExit('g3 SD base outside checked 32-bit LBA range')
     # Do not let later duplicate options undo the fixed runtime ABI or EMU-only safety.
     fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab', '--engram-rows12'}

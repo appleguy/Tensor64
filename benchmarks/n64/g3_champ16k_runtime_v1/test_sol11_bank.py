@@ -16,8 +16,13 @@ class BankTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
             d = Path(d)
             arch = d/'architecture.json'
-            arch.write_text(json.dumps({'engram_v2': {'orders':[2,3], 'heads':4, 'd_head':64,
-                                                       'table_bits':4, 'seed':0, 'rows':[16,20]}}))
+            arch.write_text(json.dumps({'vocab_size':16384, 'd_model':512, 'n_heads':8, 'n_kv_heads':2,
+                'head_dim':64, 'n_groups':5, 'n_physical_layers':2, 'loops':2, 'loops_per_group':[2]*5,
+                'kv_share_loops':True, 'use_moe':True, 'num_experts':10, 'top_k':1,
+                'shared_ffn_hidden':704, 'expert_ffn_hidden':640, 'head_rank':128,
+                'head_tied_input':False, 'moe_route_source':'prev_token_early', 'engram_after_step':0,
+                'max_seq_len':512, 'engram_v2': {'orders':[2,3], 'heads':4, 'd_head':64,
+                                                 'table_bits':4, 'seed':0, 'rows':[16,20]}}))
             geometry = bank.architecture_geometry(arch)
             self.assertEqual(geometry['rows'], [17]*4 + [23]*4)
             self.assertEqual(geometry['architecture_sha256'], hashlib.sha256(arch.read_bytes()).hexdigest())

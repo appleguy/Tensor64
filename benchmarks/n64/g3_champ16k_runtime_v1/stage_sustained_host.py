@@ -27,7 +27,7 @@ static bool sustained_load_rows(unsigned pos) {
     for (unsigned j=0; j<X5E_LOOKUPS; ++j) {
         uint32_t idx=x5r_row_index(j,p2,p1,cur);
         uint32_t start=j < 4 ? j*(uint32_t)X5R_SECTORS_O2 : 4u*X5R_SECTORS_O2+(j-4)*X5R_SECTORS_O3;
-        long offset=(long)(start+idx/(uint32_t)X5R_PER_SECTOR)*512L + (long)(idx%(uint32_t)X5R_PER_SECTOR)*128L;
+        long offset=(long)(start+idx/(uint32_t)X5R_PER_SECTOR)*512L + (long)(idx%(uint32_t)X5R_PER_SECTOR)*(long)X5R_ENTRY_STRIDE;
         if (fseek(sustained_bank,offset,SEEK_SET) || fread(sustained_rows+j*X5R_ROW_BYTES,1,X5R_ROW_BYTES,sustained_bank)!=X5R_ROW_BYTES) return false;
     }
     return true;

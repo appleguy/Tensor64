@@ -25,6 +25,18 @@ def architecture_geometry(path: Path) -> dict:
     """
     raw = path.read_bytes()
     arch = json.loads(raw)
+    required = {'vocab_size':16384, 'd_model':512, 'n_heads':8, 'n_kv_heads':2,
+                'head_dim':64, 'n_groups':5, 'n_physical_layers':2, 'loops':2,
+                'kv_share_loops':True, 'use_moe':True, 'num_experts':10,
+                'top_k':1, 'shared_ffn_hidden':704, 'expert_ffn_hidden':640,
+                'head_rank':128, 'head_tied_input':False,
+                'moe_route_source':'prev_token_early', 'engram_after_step':0}
+    if any(arch.get(k) != v or type(arch.get(k)) is not type(v) for k,v in required.items()):
+        raise ValueError('architecture contains unsupported decoder geometry or routing')
+    if arch.get('loops_per_group') != [2]*5:
+        raise ValueError('architecture requires five groups with two loops each')
+    if type(arch.get('max_seq_len')) is not int or arch['max_seq_len'] < 255:
+        raise ValueError('architecture max_seq_len cannot hold sustained proof')
     spec = arch.get('engram_v2')
     if not isinstance(spec, dict) or spec.get('orders') != [2, 3] or spec.get('heads') != 4 or spec.get('d_head') != 64 or spec.get('table_bits') != 4 or spec.get('seed', 0) != 0:
         raise ValueError('unsupported Engram v2 shape/hash; refuse incompatible bank')
@@ -39,6 +51,7 @@ def architecture_geometry(path: Path) -> dict:
     primes = [next_prime(n) for n in rows]
     return dict(rows=[primes[0]] * 4 + [primes[1]] * 4,
                 slots=15, stride=34, exact_fp16=True,
+                architecture_max_seq_len=arch['max_seq_len'],
                 architecture_sha256=hashlib.sha256(raw).hexdigest())
 
 
