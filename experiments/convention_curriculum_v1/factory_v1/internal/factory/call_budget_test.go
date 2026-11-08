@@ -135,3 +135,30 @@ func TestUniqueNBSPQuoteDoesNotAlterContent(t *testing.T) {
 		t.Fatal("fabricated quote accepted")
 	}
 }
+
+func TestNormalizeEvidenceSpacesKeepsRawAndRequiresSource(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "response.json")
+	raw := []byte(`{"records":[{"evidence":[{"source_id":"p2","quote":"alpha beta","target_span":"answer"}]}]}`)
+	if err := os.WriteFile(p, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	unchanged, err := normalizeEvidenceSpaces(p, "other", "alpha\u00a0beta")
+	if err != nil || unchanged != p {
+		t.Fatal(unchanged, err)
+	}
+	derived, err := normalizeEvidenceSpaces(p, "p2", "alpha\u00a0beta")
+	if err != nil || derived == p {
+		t.Fatal(derived, err)
+	}
+	body, err := os.ReadFile(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(body, []byte("alpha\u00a0beta")) {
+		t.Fatal(string(body))
+	}
+	original, err := os.ReadFile(p)
+	if err != nil || !bytes.Equal(raw, original) {
+		t.Fatal("raw response changed", err)
+	}
+}
