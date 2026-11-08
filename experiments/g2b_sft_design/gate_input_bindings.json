@@ -31,5 +31,12 @@
     }
   },
   "freeze_basis": "Lead continuation 18 accepting 5eb4ede0 panel bindings; seen/unseen remain as in panel files",
-  "dev_persona_binding": "Lead continuation 19: persona weight 0, remaining domain weights divided by 0.95; persona judged only on gate"
+  "dev_persona_binding": "Lead continuation 19: persona weight 0, remaining domain weights divided by 0.95; persona judged only on gate",
+  "t75_sampler_binding": {
+    "implementation_commit": "9458a8a2",
+    "host_guest_integration": "584694b7/e55b83ea",
+    "c_sha256": "82141bdeefa9f88c9f1786b9804eddca0fd2a3ee83a4685608e5e1a3432fd35f",
+    "h_sha256": "e74ab8d79972838602749f0a810aea5c3130b7c76c2dc643f54bf4a74b24b7fe",
+    "arithmetic": "signed Q6 int32, int64 130/100/169 ranks; full prompt and committed response seen set"
+  }
 }
