@@ -284,13 +284,19 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     plan = frozen_payload['scaled_sft']['plan']
     scaled_sft_args = [*scaled_args, '--g2b-sft-from', str(scaled_origin),
                        '--g2b-sft-from-sha', scaled_origin_sha, '--steps', str(plan['updates']),
-                       '--warmup', str(plan['warmup']), '--lr', '0.0001', '--wsd-cooldown-frac', '0.1']
+                       '--warmup', str(plan['warmup']), '--lr', '0.0001', '--wsd-cooldown-frac', '0.1',
+                       '--ckpt-every', '9999', '--keep-ckpts', '1']
     scaled_full, scaled_resumed = tmp_path / 'scaled-sft-full', tmp_path / 'scaled-sft-resumed'
     run(scaled_full, scaled_sft_args)
     pause.write_text('pause scaled SFT')
     run(scaled_resumed, [*scaled_sft_args, '--pause-file', str(pause)])
     pause.unlink()
     run(scaled_resumed, [*scaled_sft_args, '--pause-file', str(pause)])
+    for directory in (scaled_full, scaled_resumed):
+        for boundary in frozen_payload['scaled_sft']['checkpoint_selection']['sft_updates']:
+            name = 'final.pt' if boundary == plan['updates'] else f'ckpt_step_{boundary}.pt'
+            saved = torch.load(directory / name, map_location='cpu', weights_only=False)
+            assert saved['step'] == boundary
     full_scaled = torch.load(scaled_full / 'latest.pt', map_location='cpu', weights_only=False)
     resumed_scaled = torch.load(scaled_resumed / 'latest.pt', map_location='cpu', weights_only=False)
     assert full_scaled['step'] == plan['updates']
