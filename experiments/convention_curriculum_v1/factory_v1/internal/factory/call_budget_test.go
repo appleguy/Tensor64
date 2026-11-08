@@ -71,3 +71,54 @@ func TestRepairableOutputErrorIsNarrow(t *testing.T) {
 		}
 	}
 }
+
+func TestUnknownCallIntentsAreNotRemoved(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"unknown", "complete"} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "intent.json"), []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "complete", "receipt.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := unknownCallIntents(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0] != filepath.Join(root, "unknown", "intent.json") {
+		t.Fatalf("%v", rows)
+	}
+	if _, err := os.Stat(rows[0]); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenewableBudgetCountsNewIntentsOnly(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"before", "during"} {
+		dir := filepath.Join(root, "units", name)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "intent.json"), []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checkCallBudgetMode(root, 1, true, 1) == nil {
+		t.Fatal("new intent must exhaust invocation budget")
+	}
+	if err := checkCallBudgetMode(root, 1, true, 2); err != nil {
+		t.Fatal(err)
+	}
+	if checkCallBudgetMode(root, 1, false, 2) == nil {
+		t.Fatal("default lifetime budget must count prior intents")
+	}
+	if checkCallBudgetMode(root, 1, true, 3) == nil {
+		t.Fatal("decreased count must fail")
+	}
+}

@@ -77,6 +77,8 @@ type PipelineOptions struct {
 	Timeout           time.Duration
 	Invoker           ModelInvoker
 	MaxCalls          int
+	RenewableBudget   bool
+	HoldUnknownUnit   string
 	StopAfterCalls    int
 	sessionStartCalls int
 	RouteBinding      RouteBinding
@@ -581,7 +583,7 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		return "", CallReceipt{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
 	if _, ok := opts.Invoker.(StandaloneNAR); ok {
-		if err := checkCallBudget(opts.OutputRoot, opts.MaxCalls); err != nil {
+		if err := checkCallBudgetMode(opts.OutputRoot, opts.MaxCalls, opts.RenewableBudget, opts.sessionStartCalls); err != nil {
 			return "", CallReceipt{}, err
 		}
 		if opts.StopAfterCalls > 0 {
@@ -813,9 +815,10 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			return PlanRunReport{}, errors.New("NAR requires --max-calls between 1 and 400")
 		}
 		budget, _ := json.Marshal(struct {
-			Plan string `json:"plan_sha256"`
-			Max  int    `json:"max_calls"`
-		}{planSHA, opts.MaxCalls})
+			Plan      string `json:"plan_sha256"`
+			Max       int    `json:"max_calls"`
+			Renewable bool   `json:"renewable_budget,omitempty"`
+		}{planSHA, opts.MaxCalls, opts.RenewableBudget})
 		if err := writeNewOrVerify(filepath.Join(opts.OutputRoot, "call-budget.json"), append(budget, '\n')); err != nil {
 			return PlanRunReport{}, fmt.Errorf("run budget binding: %w", err)
 		}
@@ -862,6 +865,36 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			return report, err
 		}
 		if contains(cursor.CompletedUnits, unit.UnitID) {
+			continue
+		}
+		if opts.HoldUnknownUnit != "" {
+			if opts.HoldUnknownUnit != unit.UnitID || cursor.CurrentUnit != unit.UnitID {
+				return report, errors.New("hold-unknown-unit must match the current incomplete cursor")
+			}
+			unknown, err := unknownCallIntents(filepath.Join(opts.OutputRoot, "units", safePart(unit.UnitID)))
+			if err != nil {
+				return report, err
+			}
+			if len(unknown) == 0 {
+				return report, errors.New("refusing hold: current unit has no unknown-effect intent")
+			}
+			calls, err := collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
+			if err != nil {
+				return report, err
+			}
+			held := UnitResult{UnitID: unit.UnitID, Route: unit.Route, AuthorFamily: unit.AuthorFamily, CriticFamily: unit.CriticFamily, CriticFamilyClass: opts.RouteBinding.ReviewClass(), Outcome: "held_unknown_effect", CallReceipts: calls, Disagreements: []string{"explicitly held without retry; unknown-effect intent retained"}}
+			replaceUnitResult(&report, held)
+			rebuildRouteStats(&report)
+			report.WallNanos = wallBeforeSession + time.Since(start).Nanoseconds()
+			if err := savePlanRunReport(opts.OutputRoot, report); err != nil {
+				return report, err
+			}
+			cursor.CompletedUnits = append(cursor.CompletedUnits, unit.UnitID)
+			cursor.CurrentUnit, cursor.Stage, cursor.RepairRounds, cursor.ApprovalSHA256 = "", "held_unknown_effect", 0, ""
+			if err := SaveCursor(cursorPath, cursor); err != nil {
+				return report, err
+			}
+			opts.HoldUnknownUnit = ""
 			continue
 		}
 		allowed, reason, err := mayStartUnit(opts, unit)
@@ -1066,6 +1099,27 @@ func checkCallBudget(root string, max int) error {
 	return nil
 }
 
+// Renewable mode is explicitly plan-bound and budgets each locked invocation.
+func checkCallBudgetMode(root string, max int, renewable bool, sessionStart int) error {
+	if !renewable {
+		return checkCallBudget(root, max)
+	}
+	if max < 1 || max > 400 {
+		return errors.New("NAR requires --max-calls between 1 and 400")
+	}
+	count, err := countCallIntents(root)
+	if err != nil {
+		return err
+	}
+	if count < sessionStart {
+		return errors.New("call intent count decreased during invocation")
+	}
+	if count-sessionStart >= max {
+		return fmt.Errorf("NAR invocation call budget exhausted (%d/%d); cursor saved", count-sessionStart, max)
+	}
+	return nil
+}
+
 func countCallIntents(root string) (int, error) {
 	count := 0
 	err := filepath.WalkDir(filepath.Join(root, "units"), func(path string, d os.DirEntry, err error) error {
@@ -1081,6 +1135,29 @@ func countCallIntents(root string) (int, error) {
 		return nil
 	})
 	return count, err
+}
+
+// An explicit hold never removes or repeats an unknown call intent.
+func unknownCallIntents(root string) ([]string, error) {
+	var unknown []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "intent.json" {
+			_, err := os.Stat(filepath.Join(filepath.Dir(path), "receipt.json"))
+			if errors.Is(err, os.ErrNotExist) {
+				unknown = append(unknown, path)
+			} else if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return unknown, err
 }
 
 // In a root QA packet there can be no parent; preserve the original response
