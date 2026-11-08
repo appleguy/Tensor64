@@ -36,7 +36,8 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     meta = build(P2, production.P2_RECEIPT, TOK, production.TOKENIZER, storepath, limit=4)
     store = P2GeneralStore(storepath, meta['store_sha256'])
     binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'root': P2,
-               'schedule': {'branch_step': 19465, 'unique_target': 5000000}}
+               'schedule': {'branch_step': 19465, 'unique_target': 5000000, 'updates': 3,
+                            'warmup': 1, 'lr': 0.002, 'wsd_cooldown_frac': 0.15}}
     # Test-only injection: no CLI or environment switch can relax production
     # admission or schedule. The actual trainer, replay, DEV and checkpoint run.
     monkeypatch.setattr(production, 'load_bundle', lambda *args: binding)
@@ -52,7 +53,8 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
               '--device', 'cpu', '--no-persona-eval', '--mix', 'general=1', '--steps', '3',
               '--batch-size', '2', '--seq-len', '32', '--grad-accum', '1', '--warmup', '1',
               '--arch-file', str(tmp_path / 'arch.json'), '--log-every', '1', '--val-every', '3',
-              '--val-seqs', '2', '--ckpt-every', '1', '--finite-guard', 'abort']
+              '--val-seqs', '2', '--ckpt-every', '1', '--finite-guard', 'abort',
+              '--lr', '0.002', '--lr-schedule', 'wsd', '--wsd-cooldown-frac', '0.15', '--qat-scale', 'q15']
     def run(directory, extra=(), *, cloud=False):
         monkeypatch.setattr(sys, 'argv', ['train', *common, '--save-dir', str(directory), *extra])
         if cloud:
@@ -105,13 +107,51 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     assert (branch_dir / 'g2b_production_branch.pt').is_file()
     with pytest.raises(RuntimeError, match='pinned decay and SFT admission bundle'):
         run(branch_dir)
-    branch = {'sha256': 'c' * 64, 'decay': decay, 'sft': decay}
+    branch = {'sha256': 'c' * 64, 'decay': decay,
+              'sft': dict(manifest, phase='sft', manifest_sha256='e' * 64)}
     monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: branch)
     run(branch_dir, ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
                      '--g2b-branch-bundle-sha', 'c' * 64])
     final = torch.load(branch_dir / 'latest.pt', map_location='cpu', weights_only=False)
     assert final['step'] == 3 and final['sampler_state']['phase'] == 'decay'
     assert final['g2b_branch_bundle_sha256'] == 'c' * 64
+    decay_resume = tmp_path / 'decay-resume'
+    run(decay_resume)
+    pause.write_text('hold decay')
+    decay_args = ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
+                  '--g2b-branch-bundle-sha', 'c' * 64, '--pause-file', str(pause)]
+    run(decay_resume, decay_args)
+    pause.unlink()
+    run(decay_resume, decay_args, cloud=True)
+    dec = torch.load(decay_resume / 'latest.pt', map_location='cpu', weights_only=False)
+    assert dec['sampler_state'] == final['sampler_state']
+    assert all(torch.equal(v, dec['model_state_dict'][k]) for k, v in final['model_state_dict'].items())
+    origin = branch_dir / 'latest.pt'
+    origin_sha = hashlib.sha256(origin.read_bytes()).hexdigest()
+    sft_args = ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
+                '--g2b-branch-bundle-sha', 'c' * 64, '--g2b-sft-from', str(origin),
+                '--g2b-sft-from-sha', origin_sha, '--lr', '0.0001', '--wsd-cooldown-frac', '0.1']
+    sft_full, sft_resumed = tmp_path / 'sft-full', tmp_path / 'sft-resumed'
+    run(sft_full, sft_args)
+    pause.write_text('hold')
+    run(sft_resumed, [*sft_args, '--pause-file', str(pause)], cloud=True)
+    pause.unlink()
+    run(sft_resumed, [*sft_args, '--pause-file', str(pause)])
+    sf = torch.load(sft_full / 'latest.pt', map_location='cpu', weights_only=False)
+    sr = torch.load(sft_resumed / 'latest.pt', map_location='cpu', weights_only=False)
+    assert sf['step'] == sr['step'] == 3 and sf['qat_enabled']
+    assert sf['g2b_sft_main_sha256'] == origin_sha
+    assert sf['sampler_state'] == sr['sampler_state']
+    assert sf['sampler_state']['phase'] == 'sft'
+    assert sf['sampler_state']['ledger']['counts']['sft']['chat'] > 0
+    assert sf['sampler_state']['ledger']['counts']['sft']['general'] == 0
+    assert all(torch.equal(v, sr['model_state_dict'][k]) for k, v in sf['model_state_dict'].items())
+    assert all(int(v['step'].item()) == 3 for v in sf['optimizer']['state'].values() if 'step' in v)
+    for k, state in sf['optimizer']['state'].items():
+        assert all(torch.equal(v, sr['optimizer']['state'][k][name]) if isinstance(v, torch.Tensor)
+                   else v == sr['optimizer']['state'][k][name] for name, v in state.items())
+    with pytest.raises(ValueError, match='main checkpoint hash mismatch'):
+        run(tmp_path / 'bad-sft', [*sft_args, '--g2b-sft-from-sha', '0' * 64])
 
 
 def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path, monkeypatch):
@@ -172,6 +212,9 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     ref = write('branch.json', branch)
     bound = production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     assert bound['decay']['phase'] == 'decay' and bound['sft']['phase'] == 'sft'
+    (tmp_path / ref['path']).write_bytes((tmp_path / ref['path']).read_bytes() + b' ')
+    with pytest.raises(ValueError, match='hash mismatch'):
+        production.load_branch_bundle(tmp_path / ref['path'], ref['sha256'], loaded)
     branch.pop('sft')
     ref = write('branch.json', branch)
     with pytest.raises(ValueError, match='missing sft admission'):
@@ -185,3 +228,11 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
     b = write('bundle.json', bundle)
     with pytest.raises(ValueError, match='hash mismatch'):
         production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
+
+
+def test_sft_schedule_ends_at_floor():
+    f = trainer.g2b_sft_lr_at
+    assert f(0, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.0001 / 128)
+    assert f(127, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.0001)
+    assert f(1152, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.0001)
+    assert f(1279, 1280, 128, 0.0001, 0.00001, 0.1) == pytest.approx(0.00001)

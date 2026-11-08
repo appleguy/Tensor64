@@ -289,13 +289,26 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
 
 
 def validate_g2b_production_schedule(args, ap):
-    if (args.seed not in (1996, 1997) or args.steps != 22900 or args.batch_size != 32
-            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != 100
-            or args.lr != 0.002 or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != 0.15
+    sft = args.g2b_sft_from is not None
+    if (args.seed not in (1996, 1997) or args.steps != (1280 if sft else 22900) or args.batch_size != 32
+            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != (128 if sft else 100)
+            or args.lr != (0.0001 if sft else 0.002) or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != (0.10 if sft else 0.15)
             or args.min_lr_frac != 0.1 or args.qat_bits != 4 or args.qat_scale != "q15"
             or args.optimizer != "adamw" or args.weight_decay != 0.1
             or args.engram_lr_mult != 5.0 or args.aux_coef != 0.01):
         ap.error("G2-B production arguments differ from frozen PREREG schedule")
+
+def g2b_sft_lr_at(step, total, warmup, peak, floor, cooldown_frac):
+    """WSD with the last SFT update exactly at the frozen floor."""
+    cooldown = max(1, math.ceil(total * cooldown_frac))
+    start = max(warmup, total - cooldown)
+    if step < start:
+        return lr_at(step, total, warmup, peak, floor, "wsd", cooldown_frac)
+    if total - start <= 1:
+        return floor
+    progress = min(1.0, max(0.0, (step - start) / (total - start - 1)))
+    return peak + (floor - peak) * progress
+
 
 def validate_g2b_production_arch(overrides, vocab_size):
     expected = {"d_model": 512, "n_heads": 8, "n_kv_heads": 2, "n_groups": 5,
@@ -797,6 +810,9 @@ def main() -> None:
     ap.add_argument("--g2b-production-bundle-sha", default=None)
     ap.add_argument("--g2b-branch-bundle", type=Path, default=None)
     ap.add_argument("--g2b-branch-bundle-sha", default=None)
+    ap.add_argument("--g2b-sft-from", type=Path, default=None,
+                    help="immutable complete main latest.pt; use a separate SFT save directory")
+    ap.add_argument("--g2b-sft-from-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-train", type=Path, default=None,
                     help="Experimental small CPU-only G2-B fixture manifest (synthetic or labelled mixed canary); not a production launch path")
     ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
@@ -1103,6 +1119,10 @@ def main() -> None:
     if (args.g2b_branch_bundle is not None or args.g2b_branch_bundle_sha is not None) and (
             not production or not args.g2b_branch_bundle or not args.g2b_branch_bundle_sha):
         ap.error("G2-B branch bundle and SHA require a production bundle")
+    sft = args.g2b_sft_from is not None or args.g2b_sft_from_sha is not None
+    if sft and (not production or not args.g2b_sft_from or not args.g2b_sft_from_sha
+                or not args.g2b_branch_bundle or not args.g2b_branch_bundle_sha):
+        ap.error("G2-B SFT requires the pinned main checkpoint, production and branch bundles")
     if production:
         if (is_distributed or not args.no_persona_eval or args.mix != "general=1"
                 or args.v2_corpus_root is not None or args.window_replay is not None
@@ -1116,6 +1136,14 @@ def main() -> None:
         if args.g2b_branch_bundle is not None:
             from experiments.g2b_sft_design.production_replay import load_branch_bundle
             branch_binding = load_branch_bundle(args.g2b_branch_bundle, args.g2b_branch_bundle_sha, production_binding)
+        if sft:
+            from experiments.g2b_sft_design.admitted_cpu_canary import sha as file_sha
+            from experiments.g2b_sft_design.source_catalog import _check_sha
+            _check_sha(args.g2b_sft_from_sha)
+            if file_sha(args.g2b_sft_from) != args.g2b_sft_from_sha:
+                raise ValueError("G2-B SFT main checkpoint hash mismatch")
+            if args.g2b_sft_from.resolve() == (save / "latest.pt").resolve():
+                raise ValueError("G2-B SFT needs a separate save directory")
     if not fixture and (args.g2b_cpu_fixture_p2_original_dev or args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
                         or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
                         or args.g2b_cpu_fixture_chat_store_sha is not None
@@ -1611,6 +1639,15 @@ def main() -> None:
     if not args.no_resume and ck is None and any(
             q.exists() for q in (latest, latest.with_suffix(latest.suffix + ".tmp"), prev_generation_path(latest))):
         raise RuntimeError(f"no readable checkpoint among {latest}, its .tmp and {prev_generation_path(latest)}: refusing to restart from step 0")
+    main_to_sft = False
+    if sft and ck is None:
+        ck = torch.load(args.g2b_sft_from, map_location="cpu", weights_only=False)
+        resume_path = args.g2b_sft_from
+        main_to_sft = True
+        if (ck.get("step") != production_binding["schedule"]["updates"]
+                or ck.get("sampler_state", {}).get("phase") != "decay"
+                or ck.get("qat_enabled") is not True or ck.get("g2b_sft_main_sha256") is not None):
+            raise ValueError("G2-B SFT requires a complete QAT-enabled main checkpoint")
     saved_kd_cache_state = None
     if ck is not None:
         saved_kd_cache_state = ck.get("kd_cache_state")
@@ -1627,16 +1664,34 @@ def main() -> None:
             raise ValueError("refusing to resume a DDP checkpoint in the single-process path")
         saved_schedule = ck.get("lr_schedule", "cosine")
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
-        if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
+        if not main_to_sft and (saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac)):
             raise ValueError("checkpoint LR schedule differs from requested run")
         if (fixture or production) and ck.get("qat_scale") != args.qat_scale:
             raise ValueError("fixture checkpoint QAT scale differs from requested run")
         if fixture and ck.get("g2b_cpu_fixture_update_contract") != g2b_fixture_update_contract(
                 args, run_meta["arch_config"], active_opt_flags):
             raise ValueError("fixture checkpoint update contract differs from requested run")
-        if production and (ck.get("g2b_production_bundle_sha256") != args.g2b_production_bundle_sha
-                or ck.get("g2b_production_update_contract") != g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)):
-            raise ValueError("G2-B production checkpoint binding or update contract differs")
+        if production:
+            expected_contract = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)
+            saved_contract = ck.get("g2b_production_update_contract")
+            if main_to_sft and isinstance(saved_contract, dict):
+                main_schedule = production_binding["schedule"]
+                if any(saved_contract.get(k) != main_schedule[v] for k, v in (
+                        ("steps", "updates"), ("warmup", "warmup"), ("lr", "lr"),
+                        ("wsd_cooldown_frac", "wsd_cooldown_frac"))):
+                    raise ValueError("G2-B SFT main checkpoint schedule differs from frozen main")
+                changing = {"steps", "warmup", "lr", "wsd_cooldown_frac"}
+                saved_contract = {k: v for k, v in saved_contract.items() if k not in changing}
+                expected_contract = {k: v for k, v in expected_contract.items() if k not in changing}
+            if (ck.get("g2b_production_bundle_sha256") != args.g2b_production_bundle_sha
+                    or saved_contract != expected_contract):
+                raise ValueError("G2-B production checkpoint binding or update contract differs")
+            if sft and not main_to_sft and (ck.get("g2b_sft_main_sha256") != args.g2b_sft_from_sha
+                                            or ck.get("sampler_state", {}).get("phase") != "sft"
+                                            or ck.get("qat_enabled") is not True):
+                raise ValueError("G2-B SFT checkpoint origin, phase or QAT differs")
+            if not sft and ck.get("g2b_sft_main_sha256") is not None:
+                raise ValueError("G2-B main cannot resume an SFT checkpoint")
         if args.kd_cache is not None:
             saved_kd_contract = ck.get("kd_lambda_contract")
             expected_kd_contract = kd_lambda_contract(args)
@@ -1654,10 +1709,10 @@ def main() -> None:
         elif args.arch_file is not None:
             raise ValueError("architecture-file resume requires a checkpoint pinned to its design and normalized override hashes")
         model.load_state_dict(ck["model_state_dict"], strict=True)
-        if not args.reset_optimizer:
+        if not args.reset_optimizer and not main_to_sft:
             opt.load_state_dict(ck["optimizer"])
         elif is_main:
-            print("[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
+            print("[*] fresh SFT optimizer" if main_to_sft else "[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
             if fixture and ("stored_chat" in ck["sampler_state"]) != (args.g2b_cpu_fixture_chat_store is not None):
                 raise ValueError("fixture checkpoint chat store mode differs")
@@ -1668,11 +1723,16 @@ def main() -> None:
                     sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t)
                 else:
                     sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t, store=decay_chat_store)
-            if production and ck["sampler_state"]["phase"] == "decay":
+            if production and ck["sampler_state"]["phase"] in ("decay", "sft"):
                 if branch_binding is None or ck.get("g2b_branch_bundle_sha256") != branch_binding["sha256"]:
                     raise ValueError("G2-B decay resume requires the pinned decay and SFT branch bundle")
                 sampler.transition_decay(branch_binding["decay"], tokenizer._t)
+                if ck["sampler_state"]["phase"] == "sft":
+                    sampler.transition_sft(branch_binding["sft"], tokenizer._t)
             sampler.set_state(ck["sampler_state"])
+            if main_to_sft:
+                sampler.transition_sft(branch_binding["sft"], tokenizer._t)
+                model.enable_qat(True)
             if production:
                 saved = ck.get("g2b_production_boundaries")
                 if not isinstance(saved, dict):
@@ -1680,7 +1740,7 @@ def main() -> None:
                 fixture_boundaries = Boundaries(**saved)
                 if (fixture_boundaries.branch_step != production_binding["schedule"]["branch_step"]
                         or fixture_boundaries.unique_target != production_binding["schedule"]["unique_target"]
-                        or fixture_boundaries.branch_saved != (ck["step"] >= fixture_boundaries.branch_step)
+                        or fixture_boundaries.branch_saved != (True if sft else ck["step"] >= fixture_boundaries.branch_step)
                         or fixture_boundaries.milestone_saved != (sampler.ledger.unique_chat_labels >= fixture_boundaries.unique_target)):
                     raise ValueError("G2-B production checkpoint boundary mismatch")
                 if fixture_boundaries.branch_saved and sampler.phase == "stable":
@@ -1721,7 +1781,7 @@ def main() -> None:
             torch.set_rng_state(ck["torch_rng"].cpu())
             if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
                 random.setstate(ck["python_rng"])
-        start_step, tokens_seen = ck["step"], ck["tokens_seen"]
+        start_step, tokens_seen = (0 if main_to_sft else ck["step"]), ck["tokens_seen"]
         if ck.get("finite_guard", "off") != "off" and args.finite_guard != "off" and ck.get("finite_guard_start_step") is not None:
             nf_base = int(ck.get("nonfinite_total", 0))
             nf_cov_start = int(ck["finite_guard_start_step"])
@@ -1754,8 +1814,10 @@ def main() -> None:
                 args, run_meta["arch_config"], active_opt_flags)
         if production:
             d["g2b_production_bundle_sha256"] = args.g2b_production_bundle_sha
-            if sampler.phase == "decay":
+            if sampler.phase in ("decay", "sft"):
                 d["g2b_branch_bundle_sha256"] = branch_binding["sha256"]
+            if sft:
+                d["g2b_sft_main_sha256"] = args.g2b_sft_from_sha
             d["g2b_production_boundaries"] = vars(fixture_boundaries).copy()
             d["g2b_production_update_contract"] = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)
             if with_opt and device.type == "cuda":
@@ -1889,7 +1951,7 @@ def main() -> None:
             raise ValueError("sharded KD resume requires a checkpoint with a pinned cache cursor")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
-    qat_step = fixture_boundaries.branch_step if (fixture or production) else int(args.steps * args.qat_start_frac)
+    qat_step = (0 if sft else fixture_boundaries.branch_step) if (fixture or production) else int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
     last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
@@ -1927,8 +1989,10 @@ def main() -> None:
             model.enable_qat(True)
             if is_main:
                 print(f"[*] INT4 QAT enabled at step {step}")
-        lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
-                   args.lr_schedule, args.wsd_cooldown_frac)
+        lr = (g2b_sft_lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
+                            args.wsd_cooldown_frac) if sft else
+              lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
+                    args.lr_schedule, args.wsd_cooldown_frac))
         if args.rewarm_steps > 0 and start_step > 0 and step - start_step < args.rewarm_steps:
             lr *= (step - start_step + 1) / args.rewarm_steps
         for g in opt.param_groups:

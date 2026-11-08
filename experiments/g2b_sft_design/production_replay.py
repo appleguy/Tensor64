@@ -186,8 +186,14 @@ class ProductionReplay(VerifiedReplay):
         self.val_batches = self.g2b_p2_dev.val_batches
 
     def transition_decay(self, train, tokenizer):
-        if self.phase != "stable" or train.get("phase") != "decay":
-            raise ValueError("invalid G2-B decay transition")
+        self._transition_chat("decay", train, tokenizer)
+
+    def transition_sft(self, train, tokenizer):
+        self._transition_chat("sft", train, tokenizer)
+
+    def _transition_chat(self, phase, train, tokenizer):
+        if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")} or train.get("phase") != phase:
+            raise ValueError("invalid G2-B chat phase transition")
         packed = self._pack(train, tokenizer)
         if not packed["chat"] or packed["general"]:
             raise ValueError("decay requires source-bound chat")
@@ -195,12 +201,13 @@ class ProductionReplay(VerifiedReplay):
         for key, identity in identities.items():
             if key in self.record_identities and self.record_identities[key] != identity:
                 raise ValueError("chat record identity changed across phases")
-        self.ledger.bind_phase("decay", train["manifest_sha256"])
+        self.ledger.bind_phase(phase, train["manifest_sha256"])
         self.record_identities.update(identities)
-        self.train, self.train_sha, self.phase = packed, train["manifest_sha256"], "decay"
+        self.train, self.train_sha, self.phase = packed, train["manifest_sha256"], phase
         self._reset_eligible()
         self._bind_packed()
-        self.p2.pool.set_view(np.arange(len(self.p2.pool.exposures), dtype=np.uint32), binding=self.train_sha)
+        if phase == "decay":
+            self.p2.pool.set_view(np.arange(len(self.p2.pool.exposures), dtype=np.uint32), binding=self.train_sha)
 
     def _draw(self, kind):
         if kind != "general":
