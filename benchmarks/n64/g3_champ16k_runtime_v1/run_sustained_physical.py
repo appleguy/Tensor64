@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Reverify the bank, run one SC64 sustained trial and compare its CRC SRAM to the CPU oracle."""
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
+from sc64_lock import sc64_session
+from run_sd_tail_probe_physical import discover_ports, stop_debug_process
+from run_e2e_decoder_v1_physical import wait_for_guest_save
+from scripts.verify_grouped_stream_physical import read_crc_checked_payload
+import sc64_live as live
+from configure_sol11 import validate_extents
+
+DEPLOYER = ROOT / 'dist/summercart64_payload/host-tools/sc64deployer'
+EXPECTED_SHA = '37fdd615459f581a40d005395e6fa5351a50acf6f67e79b0b55a8f74a5f52cb7'
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1048576), b''): h.update(block)
+    return h.hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--build', type=Path, required=True)
+    ap.add_argument('--verify-rom', type=Path, required=True)
+    ap.add_argument('--bank', type=Path, required=True)
+    ap.add_argument('--expected', type=Path, required=True)
+    ap.add_argument('--output', type=Path, required=True)
+    a = ap.parse_args()
+    build, out = a.build.resolve(), a.output.resolve()
+    meta = json.loads((build/'manifest.json').read_text())
+    extents = validate_extents(meta['engram_layout']['sector_extents'])
+    rom, elf = build/meta['rom_file'], build/meta['elf_file']
+    if sha(rom) != meta['rom_sha256'] or sha(elf) != meta['elf_sha256'] or sha(a.bank) != EXPECTED_SHA:
+        raise ValueError('build or source bank SHA mismatch')
+    expected = [line.split() for line in a.expected.read_text().splitlines() if line.strip()]
+    if len(expected)!=128 or any(len(x)!=9 or int(x[0])!=i for i,x in enumerate(expected)):
+        raise ValueError('expected CPU replay must have 128 indexed records')
+    out.mkdir(parents=True, exist_ok=False)
+    (out/'inputs.json').write_text(json.dumps({'rom_sha256':sha(rom),'elf_sha256':sha(elf),
+        'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':EXPECTED_SHA,'expected_sha256':sha(a.expected),
+        'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':True},indent=2)+'\n')
+    live.guard()
+    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=60,hold_timeout=900,preflight_ping=True,teardown_reboot=True):
+        ftdi, serial = discover_ports()
+        verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
+        (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
+        if verify.returncode: raise RuntimeError('verification ROM upload failed')
+        proc = subprocess.Popen([str(DEPLOYER),'-p',serial,'debug','--no-writeback'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
+        try:
+            data=b''; deadline=time.monotonic()+300
+            while time.monotonic()<deadline and b'T64BENCH,G3_SD_FILE_DONE,' not in data:
+                r,_,_=select.select([proc.stdout.fileno()],[],[],.25)
+                if r: data+=os.read(proc.stdout.fileno(),65536)
+            (out/'bank-verify.log').write_bytes(data)
+        finally: stop_debug_process(proc)
+        text=data.decode(errors='replace')
+        found=[(int(x),int(y)) for x,y in re.findall(r'T64BENCH,G3_SD_EXTENT,index=\d+,lba=(\d+),sectors=(\d+)',text)]
+        if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{EXPECTED_SHA}' not in text or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in text:
+            raise RuntimeError('bank extent/SHA/release verification failed; decoder was not uploaded')
+        print('Bank extent + SHA reverified in this session',flush=True)
+        up=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)
+        (out/'upload.log').write_text(up.stdout+up.stderr)
+        if up.returncode: raise RuntimeError('decoder upload failed')
+        proc=live.debug_process(ftdi)
+        try:
+            with (out/'guest_usb.log').open('w') as log:
+                terminal,cancelled=wait_for_guest_save(proc,650,None,log,emit=print)
+        finally: live.terminate_child(proc)
+        if cancelled or terminal is None: raise RuntimeError('guest did not complete telemetry save')
+        with (out/'capture.log').open('w') as log, contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            rc=live.capture(ftdi,out/'capture',elf)
+        if rc: raise RuntimeError('SRAM capture failed')
+        payload,sram=read_crc_checked_payload((out/'capture/telemetry.sav').read_bytes())
+        (out/'telemetry.txt').write_text(payload)
+        lines=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_TOKEN,')]
+        done=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_SUSTAINED_DONE,')]
+        errors=[line for line in payload.splitlines() if line.startswith('ERROR,')]
+        result={'passed':False,'errors':errors,'sram':sram,'tokens':[],'physical':True,'synthetic_untrained':True}
+        if len(lines)!=128 or len(done)!=1 or errors: raise RuntimeError(f'guest telemetry incomplete/errors: {len(lines)} tokens, {len(done)} done, {errors}')
+        for i,(line,host) in enumerate(zip(lines,expected)):
+            row=dict(x.split('=',1) for x in line.split(',')[2:])
+            if int(row['index'])!=i or int(row['input'])!=int(host[1]) or int(row['id'])!=int(host[2]) or row['crc'].lower()!=host[3].lower():
+                raise RuntimeError(f'CPU mismatch at token {i}: guest {row}, host {host}')
+            result['tokens'].append(row)
+        result['done']=done[0];result['passed']=True
+        (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
+        print('PASS: 128 physical autoregressive token IDs and logit CRCs match CPU',flush=True)
+
+
+if __name__ == '__main__': main()
