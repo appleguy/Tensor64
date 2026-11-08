@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -224,7 +225,30 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 	}
 	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 		"--generator", opts.RouteBinding.Author.Model); err != nil {
-		return bundleRun{}, err
+		// A completed but syntactically invalid response has a known effect, unlike
+		// an unfinished intent. One distinct, budgeted formatting repair is safe.
+		if !strings.Contains(err.Error(), "invalid JSON at line") {
+			return bundleRun{}, err
+		}
+		raw, readErr := os.ReadFile(responsePath)
+		if readErr != nil {
+			return bundleRun{}, readErr
+		}
+		repairPrompt := budgetPrompt + "\nThe preceding completed response was invalid JSON. Return a complete corrected JSON response matching the output contract, without markdown. Do not omit any record. Previous response follows:\n" + string(raw)
+		repaired, repairCall, callErr := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", repairPrompt, outputSchema(stage), filepath.Join(base, "calls", "author-v0-json-repair"))
+		if callErr != nil {
+			return bundleRun{}, callErr
+		}
+		calls = append(calls, repairCall)
+		if stage == "qa" {
+			repaired, callErr = normalizeMissingQAParent(repaired)
+			if callErr != nil {
+				return bundleRun{}, callErr
+			}
+		}
+		if _, callErr := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", repaired, "--generator", opts.RouteBinding.Author.Model); callErr != nil {
+			return bundleRun{}, callErr
+		}
 	}
 	if _, err := os.Stat(currentDrafts); err != nil {
 		return bundleRun{}, fmt.Errorf("normalized %s drafts unavailable: %w", label, err)
