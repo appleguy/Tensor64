@@ -10,6 +10,8 @@ def test_projection_is_bounded_and_explicitly_illustrative():
     assert report['phases']['decay']['chat_targets'] == 1000000
     assert report['phases']['sft']['chat_targets'] == 0
     assert report['chat_label_uses'] == 1000000
+    assert report['scenario_exceeds_general_four_epoch_cap'] is False
+    assert scenario(0, 1)['scenario_exceeds_general_four_epoch_cap'] is True
     assert 'unknown' in report['per_record_exposures']
     with pytest.raises(ValueError):
         scenario(-1, labels)

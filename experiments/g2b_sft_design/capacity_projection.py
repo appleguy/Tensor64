@@ -41,4 +41,5 @@ def scenario(unique_labels, general_labels, *, general_only=True):
     return {'assumptions': 'illustrative: all input slots valid; identical fully eligible chat pool in every phase; greedy phase allocation; ignores record granularity, pairing and RNG',
             'unique_chat_labels': unique_labels, 'per_record_exposures': 'unknown without records and replay; at most 4',
             'chat_label_uses': unique_labels * 4 - remaining, 'general_unique_eligible_labels': general_labels,
-            'general_epoch_equivalents': total_general / general_labels, 'phases': output}
+            'general_epoch_equivalents': total_general / general_labels,
+            'scenario_exceeds_general_four_epoch_cap': total_general > 4 * general_labels, 'phases': output}
