@@ -1,6 +1,6 @@
 # Tensor64 program status — historical
 
-**Historical snapshot only.** The current product, tokenizer and acceptance contract is the root [SPEC.md](../SPEC.md), with persona and curriculum requirements in [USER_REQUIREMENTS.md](../USER_REQUIREMENTS.md). The live plan and execution state are in [SCO-864 (Tensor64 major thread)](https://mac.local/SCO/issues/SCO-864), especially its [decision card](https://mac.local/SCO/issues/SCO-864#document-decision-card) and [Path to Nov 30](https://mac.local/SCO/issues/SCO-864#document-plan-nov30). Source: [T-44 (source-of-truth repair)](https://mac.local/T/issues/T-44) and the mission-hierarchy review's Source-of-truth gaps.
+**Historical snapshot only.** The current product, tokenizer and acceptance contract is the root [SPEC.md](../SPEC.md), with persona and curriculum requirements in [USER_REQUIREMENTS.md](../USER_REQUIREMENTS.md). The live plan and execution state are in Beads (`/Volumes/NVM/Beads`, the single work ledger): `t-train` (a real-data student shipped as an N64 ROM that matches its C sampler) and `t-demo` (five sustained generations on a real N64). Read them with `bd --readonly show t-train` and `bd --readonly show t-demo`. The former Paperclip plan, SCO-864 (Tensor64 major thread), is cancelled; Paperclip is a frozen archive. Source: [T-44 (source-of-truth repair)](https://mac.local/T/issues/T-44) and the mission-hierarchy review's Source-of-truth gaps.
 
 ## Superseded — 2026-11-05
 
