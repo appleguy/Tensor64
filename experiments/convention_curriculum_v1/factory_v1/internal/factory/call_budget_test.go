@@ -162,3 +162,13 @@ func TestNormalizeEvidenceSpacesKeepsRawAndRequiresSource(t *testing.T) {
 		t.Fatal("raw response changed", err)
 	}
 }
+
+func TestUniqueQuoteRestoresSourceCase(t *testing.T) {
+	got, ok := uniqueNBSPQuote("Human trafficking exists", "Human Trafficking exists")
+	if !ok || got != "Human trafficking exists" {
+		t.Fatal(got, ok)
+	}
+	if _, ok := uniqueNBSPQuote("Word word", "WORD"); ok {
+		t.Fatal("ambiguous case match")
+	}
+}

@@ -1226,8 +1226,8 @@ func repairableOutputError(err error) bool {
 	return false
 }
 
-// Restore nonbreaking spaces only when the model's otherwise literal quote
-// has exactly one whitespace-equivalent occurrence in the bound source. The
+// Restore nonbreaking spaces and ASCII letter case only when the model's quote
+// has exactly one equivalent occurrence in the bound source. The
 // raw response stays immutable, and Forge still checks the resulting quote.
 func normalizeEvidenceSpaces(path, sourceID, source string) (string, error) {
 	raw, err := os.ReadFile(path)
@@ -1304,6 +1304,12 @@ func uniqueNBSPQuote(source, quote string) (string, bool) {
 			}
 			if ch == '\u00a0' {
 				ch = ' '
+			}
+			if actual >= 'A' && actual <= 'Z' {
+				actual += 'a' - 'A'
+			}
+			if ch >= 'A' && ch <= 'Z' {
+				ch += 'a' - 'A'
 			}
 			if actual != ch {
 				equal = false
