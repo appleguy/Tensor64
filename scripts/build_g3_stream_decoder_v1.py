@@ -22,6 +22,23 @@ HERE = ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1'
 spec = importlib.util.spec_from_file_location('g3_stage', HERE / 'stage_decoder.py')
 stage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stage)
+spec = importlib.util.spec_from_file_location('g3_sol11', HERE / 'configure_sol11.py')
+sol11 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sol11)
+SD_BASE = 8192
+
+# The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
+# manifest before it is serialized so the build records its actual SD ABI.
+old_json_write = upstream.w7.json_write
+def g3_json_write(path, value):
+    if Path(path).name == 'manifest.json' and isinstance(value, dict) and value.get('engram') == 'real':
+        layout = value['engram_layout']
+        layout['start_lba'] = SD_BASE
+        layout['last_lba'] = SD_BASE + sol11.SECTORS - 1
+        layout['missing_context_token'] = sol11.VOCAB
+        layout['sd_index_contract'] = 'g3-sol11-full-128-slot-v1'
+    return old_json_write(path, value)
+upstream.w7.json_write = g3_json_write
 
 
 def compact_resident(blob):
@@ -68,6 +85,9 @@ def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
     stage.stage(source)
     cdir = source / upstream.CORE
+    sol11.configure(cdir / 'x5v6_engram_real.h', SD_BASE)
+    hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
+    hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
     fs = source.parent / 'build/obj/fsroot'
     for name, data in payload.items():
         (fs / name).write_bytes(data)
@@ -145,8 +165,23 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    # Bank location is a build-time ABI, not an offset added to the old LBA.
+    # It must be set only after filesystem ownership/contiguity is established.
+    base_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-base' or arg.startswith('--g3-sd-base=')]
+    if len(base_args) > 1:
+        raise SystemExit('duplicate --g3-sd-base')
+    if base_args:
+        i = base_args[0]
+        if sys.argv[i] == '--g3-sd-base':
+            if i + 1 == len(sys.argv): raise SystemExit('--g3-sd-base requires a value')
+            value = sys.argv[i+1]; del sys.argv[i:i+2]
+        else:
+            value = sys.argv[i].split('=', 1)[1]; del sys.argv[i]
+        SD_BASE = int(value, 0)
+    if not sol11.BASE_MIN <= SD_BASE <= sol11.BASE_MAX:
+        raise SystemExit('g3 SD base outside checked 32-bit LBA range')
     # Do not let later duplicate options undo the fixed runtime ABI or EMU-only safety.
-    fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab'}
+    fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab', '--engram-rows12'}
     if any(arg.split('=', 1)[0] in fixed for arg in sys.argv[1:]):
         raise SystemExit('G3 wrapper fixes model geometry and real Engram; do not override them')
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.

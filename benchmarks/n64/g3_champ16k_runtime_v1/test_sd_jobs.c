@@ -121,6 +121,11 @@ static void verify_bank(const char *dir) {
 }
 int main(int argc, char **argv) {
     float out[512]; g3_rows_rom=0x10000000;
+    assert(X5R_SENTINEL == E_VOCAB && X5R_SENTINEL != 8192);
+    /* Token 8192 is a real vocabulary member, not missing context. */
+    uint8_t ids[4] = {0x20,0x00,0x00,0x2a}; uint32_t e;
+    assert(x5r_lookup(ids,0,0,&e)==x5r_lba(0,x5r_row_index(0,X5R_SENTINEL,X5R_SENTINEL,8192),&e));
+    assert(x5r_row_index(0,X5R_SENTINEL,8192,42)!=x5r_row_index(0,X5R_SENTINEL,X5R_SENTINEL,42));
     w7_chain_init(&chain,2); w7_chain_poll(&chain,&chain_hw);
     assert(chain.pending&&busy&&shared==1);
     stream.policy=POL_SD_HOLD;

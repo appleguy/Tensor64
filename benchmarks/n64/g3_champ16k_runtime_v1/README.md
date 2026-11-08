@@ -151,10 +151,9 @@ contexts hashing to the first and last row of all eight extents as well as
 slot/sector boundaries and ordinary contexts. `sd_bank_rows.c` uses the same
 guest lookup to extract 4x8 rows for the existing G3 full-decoder
 `host_engram_replay`; its inputs are teacher-forced, not sustained generation.
-These are host checks, not physical SD evidence. The present SOL11 hash uses
-8192 for missing context even in the 16K-vocabulary build; a trained export
-must resolve that sentinel's collision with a real token before a semantic
-coverage claim. Past SD probes accessed arbitrary LBAs on a declared FAT/exFAT
+These are host checks, not physical SD evidence. The G3 staged SOL11 header uses sentinel 16384, outside its 16K vocabulary;
+old non-G3 builds retain their original 8192 sentinel. A trained export must
+use the identical G3 hash, table geometry and sentinel contract. Past SD probes accessed arbitrary LBAs on a declared FAT/exFAT
 filesystem read-only; that does not establish that those sectors are a
 Tensor64-owned writable bank or permit replacing them.
 
@@ -167,3 +166,12 @@ these LBAs are safe to overwrite. No SD write was attempted. The run was
 intentionally stopped after geometry; the full tail benchmark is incomplete,
 and its diagnostic cart-staging comparison also reported a mismatch. Raw
 output and pinned inputs are private; neither event is an SD-bank decode pass.
+
+The G3 wrapper accepts `--g3-sd-base LBA` as a compile-time **contiguous**
+bank extent (default 8192). It stages the same configured hash header into
+the guest and host replay and writes the actual base, end and sentinel to its
+manifest. It rejects overflowing LBAs and the incompatible ROWS12 mode. The
+file must be independently proven contiguous and its exact physical base
+verified; changing a build parameter does not allocate storage. File-backed
+production job tests exercise base 8192 and 1000000, including token 8192 vs
+the 16384 missing-context sentinel. Trained banks require matching export.

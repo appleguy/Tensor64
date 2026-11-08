@@ -12,5 +12,9 @@ def take(a,b):
 open(sys.argv[2],'w').write(take('static void sd_compute_lbas(', '#if X5V6_SD_BRAM\n/* Raw asynchronous') + take('static bool sd_service(bool force) {', '#if !X5V6_ENGRAM_REAL\n/* Engram stand-in'))
 PY
 cp "$here/input_row.h" "$work/g3_input_row.h"
-cc -O2 -std=c11 -I "$work" -I "$here" -I "$repo/benchmarks/n64/heldout_x5_v6" "$here/test_sd_jobs.c" -o "$work/test"
+mkdir -p "$work/benchmarks/n64/heldout_x5_v6" "$work/benchmarks/n64/kernels"
+cp "$repo/benchmarks/n64/heldout_x5_v6/"{x5v6_engram.h,x5v6_engram_real.h} "$work/benchmarks/n64/heldout_x5_v6/"
+cp "$repo/benchmarks/n64/kernels/t64_kernels.h" "$work/benchmarks/n64/kernels/"
+python3 "$here/configure_sol11.py" "$work/benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h" "${G3_SD_BASE:-8192}"
+cc -O2 -std=c11 -I "$work" -I "$here" -I "$work/benchmarks/n64/heldout_x5_v6" -I "$repo/benchmarks/n64/heldout_x5_v6" "$here/test_sd_jobs.c" -o "$work/test"
 "$work/test" "$@"
