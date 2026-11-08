@@ -431,7 +431,7 @@ def main() -> None:
     # Both entrypoints use the same checked CPU-only G2-B fixture implementation.
     # All other G2-B paths retain the production launch refusal below.  Never
     # reinterpret a fixture as approved source-qualified training data.
-    if "--g2b-cpu-fixture-train" in sys.argv[1:]:
+    if "--g2b-cpu-fixture-train" in sys.argv[1:] or any(a == "--g2b-production-bundle" or a.startswith("--g2b-production-bundle=") for a in sys.argv[1:]):
         from experiments.t64_quality.train_t64cs import main as fixture_main
         return fixture_main()
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")

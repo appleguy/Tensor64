@@ -288,6 +288,15 @@ def g2b_fixture_update_contract(args, arch_config: Dict[str, Any], active_opt_fl
     return result
 
 
+def validate_g2b_production_schedule(args, ap):
+    if (args.seed not in (1996, 1997) or args.steps != 22900 or args.batch_size != 32
+            or args.seq_len != 256 or args.grad_accum != 16 or args.warmup != 100
+            or args.lr != 0.002 or args.lr_schedule != "wsd" or args.wsd_cooldown_frac != 0.15
+            or args.min_lr_frac != 0.1 or args.qat_bits != 4 or args.qat_scale != "q15"
+            or args.optimizer != "adamw" or args.weight_decay != 0.1
+            or args.engram_lr_mult != 5.0 or args.aux_coef != 0.01):
+        ap.error("G2-B production arguments differ from frozen PREREG schedule")
+
 def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
     """Make each rank/microbatch reproducible and reconstructible from step alone."""
     seed = (args.seed + rank * 1_000_003 + step * 97 + micro) % (2**63 - 1)
@@ -775,6 +784,8 @@ def host_mem_gib() -> Dict[str, float]:
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--g2b-production-bundle", type=Path, default=None)
+    ap.add_argument("--g2b-production-bundle-sha", default=None)
     ap.add_argument("--g2b-cpu-fixture-train", type=Path, default=None,
                     help="Experimental small CPU-only G2-B fixture manifest (synthetic or labelled mixed canary); not a production launch path")
     ap.add_argument("--g2b-cpu-fixture-train-sha", default=None)
@@ -1075,6 +1086,18 @@ def main() -> None:
                        args.g2b_cpu_fixture_dev, args.g2b_cpu_fixture_dev_sha,
                        args.g2b_cpu_fixture_tokenizer_sha)
     fixture = any(value is not None for value in fixture_options)
+    production = args.g2b_production_bundle is not None or args.g2b_production_bundle_sha is not None
+    if production and (fixture or not args.g2b_production_bundle or not args.g2b_production_bundle_sha):
+        ap.error("G2-B production requires a bundle and SHA, without fixture options")
+    if production:
+        if (is_distributed or not args.no_persona_eval or args.mix != "general=1"
+                or args.v2_corpus_root is not None or args.window_replay is not None
+                or args.kd_cache is not None or args.val_record is not None or args.kd_record is not None
+                or args.accum_ramp is not None or args.reset_optimizer or args.rewarm_steps != 0):
+            ap.error("G2-B production requires single-process original DEV, no legacy replay, KD or optimizer reset")
+        validate_g2b_production_schedule(args, ap)
+        from experiments.g2b_sft_design.production_replay import load_bundle
+        production_binding = load_bundle(args.g2b_production_bundle, args.g2b_production_bundle_sha, tokenizer_file)
     if not fixture and (args.g2b_cpu_fixture_p2_original_dev or args.g2b_cpu_fixture_decay is not None or args.g2b_cpu_fixture_decay_sha is not None
                         or args.g2b_cpu_fixture_resume_branch or args.g2b_cpu_fixture_chat_store is not None
                         or args.g2b_cpu_fixture_chat_store_sha is not None
@@ -1128,9 +1151,9 @@ def main() -> None:
     if tokenizer_file.exists():
         from tokenizers import Tokenizer
         is_g2b_tokenizer = Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None
-        if is_g2b_tokenizer and not fixture:
+        if is_g2b_tokenizer and not fixture and not production:
             raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
-        if fixture and not is_g2b_tokenizer:
+        if (fixture or production) and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     runtime_vocab_size = len(tokenizer)
@@ -1357,7 +1380,12 @@ def main() -> None:
     adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
     print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
-    if fixture:
+    if production:
+        from experiments.g2b_sft_design.production_replay import ProductionReplay
+        from experiments.g2b_sft_design.boundaries import Boundaries
+        sampler = ProductionReplay(production_binding, tokenizer._t, args.seq_len, seed=args.seed, left_len=left_ctx_len)
+        fixture_boundaries = Boundaries()
+    elif fixture:
         from experiments.g2b_sft_design.source_catalog import load_fixture_manifests
         from experiments.g2b_sft_design.mapped_fixture_replay import MappedFixtureReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
@@ -1551,9 +1579,9 @@ def main() -> None:
     nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
-    if fixture and args.no_resume and any((save / name).exists() for name in
+    if (fixture or production) and args.no_resume and any((save / name).exists() for name in
                                            ("latest.pt", "latest.pt.tmp", "latest.prev.pt",
-                                            "g2b_fixture_branch.pt", "g2b_fixture_unique.pt")):
+                                            "g2b_fixture_branch.pt", "g2b_fixture_unique.pt", "g2b_production_branch.pt", "g2b_production_unique.pt")):
         raise RuntimeError("fixture checkpoints already exist; use a new save directory for a fresh run")
     ck, resume_path = (None, None) if args.no_resume else load_resume_checkpoint(latest)
     if not args.no_resume and ck is None and any(
@@ -1577,11 +1605,14 @@ def main() -> None:
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
         if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
             raise ValueError("checkpoint LR schedule differs from requested run")
-        if fixture and ck.get("qat_scale") != args.qat_scale:
+        if (fixture or production) and ck.get("qat_scale") != args.qat_scale:
             raise ValueError("fixture checkpoint QAT scale differs from requested run")
         if fixture and ck.get("g2b_cpu_fixture_update_contract") != g2b_fixture_update_contract(
                 args, run_meta["arch_config"], active_opt_flags):
             raise ValueError("fixture checkpoint update contract differs from requested run")
+        if production and (ck.get("g2b_production_bundle_sha256") != args.g2b_production_bundle_sha
+                or ck.get("g2b_production_update_contract") != g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)):
+            raise ValueError("G2-B production checkpoint binding or update contract differs")
         if args.kd_cache is not None:
             saved_kd_contract = ck.get("kd_lambda_contract")
             expected_kd_contract = kd_lambda_contract(args)
@@ -1614,6 +1645,21 @@ def main() -> None:
                 else:
                     sampler.transition("decay", decay_manifest, dev_manifest, tokenizer._t, store=decay_chat_store)
             sampler.set_state(ck["sampler_state"])
+            if production:
+                saved = ck.get("g2b_production_boundaries")
+                if not isinstance(saved, dict):
+                    raise ValueError("G2-B production checkpoint lacks boundaries")
+                fixture_boundaries = Boundaries(**saved)
+                if (fixture_boundaries.branch_step != 19465 or fixture_boundaries.unique_target != 5000000
+                        or fixture_boundaries.branch_saved != (ck["step"] >= 19465)
+                        or fixture_boundaries.milestone_saved != (sampler.ledger.unique_chat_labels >= 5000000)):
+                    raise ValueError("G2-B production checkpoint boundary mismatch")
+                if fixture_boundaries.branch_saved:
+                    raise RuntimeError("G2-B branch held: pinned decay and SFT admissions and branch resume are required")
+                if device.type == "cuda":
+                    if "cuda_rng" not in ck:
+                        raise ValueError("G2-B production checkpoint lacks CUDA RNG")
+                    torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), device)
             if fixture:
                 saved_boundaries = ck.get("g2b_cpu_fixture_boundaries")
                 if not isinstance(saved_boundaries, dict):
@@ -1675,6 +1721,12 @@ def main() -> None:
             d["g2b_cpu_fixture_boundaries"] = vars(fixture_boundaries).copy()
             d["g2b_cpu_fixture_update_contract"] = g2b_fixture_update_contract(
                 args, run_meta["arch_config"], active_opt_flags)
+        if production:
+            d["g2b_production_bundle_sha256"] = args.g2b_production_bundle_sha
+            d["g2b_production_boundaries"] = vars(fixture_boundaries).copy()
+            d["g2b_production_update_contract"] = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)
+            if with_opt and device.type == "cuda":
+                d["cuda_rng"] = torch.cuda.get_rng_state(device)
         if args.kd_cache is not None:
             d["kd_lambda_contract"] = kd_lambda_contract(args)
             d.update(kd_evidence)
@@ -1804,7 +1856,7 @@ def main() -> None:
             raise ValueError("sharded KD resume requires a checkpoint with a pinned cache cursor")
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
-    qat_step = fixture_boundaries.branch_step if fixture else int(args.steps * args.qat_start_frac)
+    qat_step = fixture_boundaries.branch_step if (fixture or production) else int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
     last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
@@ -1870,7 +1922,7 @@ def main() -> None:
                 x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
             else:
                 x, y, left = sampler.batch(args.batch_size, device)
-            if fixture:
+            if fixture or production:
                 sampler.ledger.require_eos_floor(sampler.phase)
             if byte_order_mode and not torch.any(y != -100):
                 continue
@@ -1935,7 +1987,7 @@ def main() -> None:
                             loss = (nll + args.aux_coef * aux) / eff_accum
                 if args.finite_guard != "off":  # counts each micro-batch once if nll or the combined (aux/KD) loss is non-finite
                     nf_dev += (~(torch.isfinite(nll.detach()) & torch.isfinite(loss.detach()))).long()
-                if fixture and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
+                if (fixture or production) and not (torch.isfinite(nll.detach()).item() and torch.isfinite(loss.detach()).item()):
                     raise FloatingPointError("non-finite G2-B fixture loss before backward")
                 loss.backward()
         if prefetched is not None:
@@ -1951,7 +2003,7 @@ def main() -> None:
                     if parameter.grad is not None:
                         parameter.grad.mul_(factor)
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        if fixture and not torch.isfinite(gnorm.detach()).item():
+        if (fixture or production) and not torch.isfinite(gnorm.detach()).item():
             raise FloatingPointError("non-finite G2-B fixture gradient before optimizer step")
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
@@ -1961,16 +2013,16 @@ def main() -> None:
         tokens_seen += tok_per_step
         done = step + 1
         fixture_hold = False
-        if fixture:
+        if fixture or production:
             boundary_decisions = fixture_boundaries.decisions(done, sampler.ledger.unique_chat_labels)
             # Both checkpoints can be due on this same optimizer boundary.
             # Each payload must capture the whole decision, so that resuming
             # either one cannot pass the branch hold or repeat the milestone.
             fixture_boundaries.mark_saved(boundary_decisions)
             if "unique_checkpoint" in boundary_decisions:
-                atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_unique.pt")
+                atomic_save(checkpoint_payload(done, with_opt=True), save / ("g2b_production_unique.pt" if production else "g2b_fixture_unique.pt"))
             if "branch_checkpoint" in boundary_decisions:
-                atomic_save(checkpoint_payload(done, with_opt=True), save / "g2b_fixture_branch.pt")
+                atomic_save(checkpoint_payload(done, with_opt=True), save / ("g2b_production_branch.pt" if production else "g2b_fixture_branch.pt"))
                 save_latest(done)
                 fixture_hold = True
         while pending_token_checkpoints and tokens_seen >= pending_token_checkpoints[0]:
@@ -2041,9 +2093,9 @@ def main() -> None:
                     rec["pruned"] = removed
         if is_main and rec is not None:
             rec.update(kd_evidence)
-            if fixture:
+            if fixture or production:
                 counts = sampler.ledger.counts[sampler.phase]
-                rec["g2b_cpu_fixture"] = {
+                rec["g2b_production" if production else "g2b_cpu_fixture"] = {
                     "phase": sampler.phase,
                     "general_targets": counts["general"], "chat_targets": counts["chat"],
                     "masked_targets": counts["masked"], "chat_eos": counts["eos"],
@@ -2060,7 +2112,7 @@ def main() -> None:
             (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
             print(line, flush=True)
         if fixture_hold:
-            print(f"[hold] G2-B CPU fixture branch checkpoint at step {done}", flush=True)
+            print(f"[hold] G2-B branch checkpoint at step {done}", flush=True)
             paused = True
             break
         if is_main and done < args.steps and last_latest_step != done:
