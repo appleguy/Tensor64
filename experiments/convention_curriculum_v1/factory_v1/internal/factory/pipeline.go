@@ -1050,6 +1050,17 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			unitResult.Disagreements = append(unitResult.Disagreements, "author SKIP or unparseable output; held without admission")
 			runErr = nil
 		}
+		if runErr != nil && opts.SafetyPolicy == "child-safe-skip-v1" && strings.Contains(runErr.Error(), "invalid roles/order; no model-supplied system or tool messages") {
+			unknown, checkErr := unknownCallIntents(filepath.Join(opts.OutputRoot, "units", safePart(unit.UnitID)))
+			if checkErr != nil {
+				return report, checkErr
+			}
+			if len(unknown) == 0 {
+				unitResult.Outcome, unitResult.Accepted, unitResult.Bundles = "held", 0, nil
+				unitResult.Disagreements = append(unitResult.Disagreements, "Forge rejected model-supplied roles; unit held without admission")
+				runErr = nil
+			}
+		}
 		cursor, err = LoadCursor(cursorPath, unit.Route, planSHA)
 		if err != nil {
 			return report, err
