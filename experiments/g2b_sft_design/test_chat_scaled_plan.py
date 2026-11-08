@@ -26,3 +26,13 @@ def test_scaled_pairs_balance_and_refuse_split_update():
         plan(paired[:-1], {})
     with pytest.raises(ValueError, match='invalid prior'):
         plan([], {'x': 5})
+
+
+def test_scaled_refuses_a_full_batch_prefix_that_splits_voice_pair():
+    rows = [
+        {'record_id': 'n', 'n_labels': 1, 'pair_id': 'p', 'voice': 'neutral'},
+        {'record_id': 'u', 'n_labels': 1, 'pair_id': 'p', 'voice': 'ultra'},
+        {'record_id': 's', 'n_labels': 1},
+    ]
+    with pytest.raises(ValueError, match='splits an SFT voice pair'):
+        plan(rows, {'s': 1}, windows_per_update=2, minimum_updates=1)
