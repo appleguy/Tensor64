@@ -1,0 +1,57 @@
+"""Fail-closed staging of the 128-prompt/128-output real SD decoder loop."""
+
+
+def stage(s: str) -> str:
+    before = '    unsigned traffic_steps = 0;\n'
+    after = '\nfail:\n'
+    if s.count(before) != 1 or s.count(after) != 1:
+        raise ValueError('sustained guest run_case source drift')
+    left, remainder = s.split(before, 1)
+    _, right = remainder.split(after, 1)
+    body = r'''    /* All 128 prompt inputs and 127 generated inputs use real SD Engram. */
+    static uint8_t history[512];
+    static struct { uint32_t id, in, crc, total, sd_job, sd_pi_wait; } rec[128];
+    if (!sd || prompt_len != 128 || E_CTX < 255) { X5_STEP_FAIL("sustained_shape", "ctx=%u,prompt=%u", E_CTX,prompt_len); goto fail; }
+    memcpy(history,prompt_ids,256); sd_ids=history;
+    eng_timed=false; eng_apply=true; e_stage_hook=stage_hook;
+    for (unsigned pos=0; pos<255; ++pos) {
+        unsigned id=((unsigned)history[2*pos]<<8)|history[2*pos+1];
+        stream.model_pass_index=pos; stream.tok_pass=0;
+        sd_stats_reset();
+        uint32_t t0=TICKS_READ();
+        bool ok=sd_token_start(&stream,pos);
+        int next=ok ? e_step(&model,&state,&rsp_backend,id,pos>=127) : -1;
+        uint32_t elapsed=TICKS_READ()-t0;
+        if (next<0 || sd_pending || !sd_done || sd_failed || sd_jobs != 1) {
+            X5_STEP_FAIL("sustained_step", "pos=%u,rc=%d,pending=%u,done=%u,sd_failed=%u,jobs=%u",pos,next,(unsigned)sd_pending,(unsigned)sd_done,(unsigned)sd_failed,(unsigned)sd_jobs); goto fail;
+        }
+        if (pos>=127) {
+            unsigned j=pos-127;
+            rec[j].id=(unsigned)next; rec[j].in=id;
+            rec[j].crc=e_crc32_be_floats(state.logits,E_VOCAB);
+            rec[j].total=elapsed; rec[j].sd_job=sd_job_ticks; rec[j].sd_pi_wait=sd_pi_wait_ticks;
+            history[2*(pos+1)]=(uint8_t)((unsigned)next>>8); history[2*(pos+1)+1]=(uint8_t)next;
+        }
+        sample_heap(); sc64aux_poll();
+        if (sc64aux_halted()) { X5_STEP_FAIL("sustained_aux_halted", "pos=%u",pos); goto fail; }
+        if ((pos+1)%16==0 && pos<127) {
+            if (!chain_quiesce()) { X5_STEP_FAIL("sustained_quiesce", "pos=%u",pos); goto fail; }
+            x5_progress(name,rep,pos+1); chain_resume();
+        }
+    }
+    e_stage_hook=NULL; eng_apply=false;
+    if (!chain_quiesce()) { X5_STEP_FAIL("sustained_finish_quiesce", "rep=%u",rep); goto fail; }
+    if (stream.transfers != stream.total_loads * 2u || chain.max_in_flight != 1 || chain.in_flight != 0 || !guards_ok()) {
+        X5_STEP_FAIL("sustained_accounting", "transfers=%llu,loads=%u,max_in_flight=%u,in_flight=%u",(unsigned long long)stream.transfers,(unsigned)stream.total_loads,chain.max_in_flight,chain.in_flight); goto fail;
+    }
+    if (rdram_peak > X5V6_RDRAM_LIMIT) { X5_STEP_FAIL("rdram_limit", "peak=%u,limit=%u",rdram_peak,(unsigned)X5V6_RDRAM_LIMIT); goto fail; }
+    for (unsigned j=0;j<128;j++)
+        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x,total_ticks=%u,sd_job_ticks=%u,sd_pi_wait_ticks=%u,ticks_per_sec=%u\n",j,rec[j].in,rec[j].id,rec[j].crc,rec[j].total,rec[j].sd_job,rec[j].sd_pi_wait,(unsigned)TICKS_PER_SECOND);
+    w7_log("T64BENCH,G3_SUSTAINED_DONE,tokens=128,prompt=128,kv_positions=%u,rdram_highwater_bytes=%u,heap_peak_used_bytes=%u,transfers=%llu,synthetic=1\n",state.pos,rdram_peak,heap_peak,(unsigned long long)stream.transfers);
+    if (irq) p5_stop();
+    free_case_memory(&resident);
+    return CASE_OK;
+'''
+    left = left.replace('stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;',
+                        'stream.total_loads = (uint64_t)LOADS_PER_STEP * 255u;')
+    return left + body + after + right

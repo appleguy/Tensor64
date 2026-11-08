@@ -1,0 +1,25 @@
+"""Narrow source/stream contract checks for the sustained guest and host."""
+import importlib.util
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from scripts import build_g3_stream_decoder_v1 as builder
+
+builder.PHYSICAL = True
+builder.SUSTAINED = True
+s = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert 'LOADS_PER_STEP * 255u' in s
+assert 'pos<255' in s and 'pos>=127' in s
+assert 'eng_timed=false; eng_apply=true' in s
+assert 'sd_token_start(&stream,pos)' in s
+assert 'history[2*(pos+1)]' in s
+assert 'G3_SUSTAINED_TOKEN' in s and 'G3_SUSTAINED_DONE' in s
+assert s.count('"p5_sd8_hold_steady", "p5_sd8_hold"') == 1
+if len(sys.argv) > 1:
+    lines = [line.split() for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
+    assert len(lines) == 128 and all(len(x) == 9 for x in lines)
+    for i, row in enumerate(lines):
+        assert int(row[0]) == i and 0 <= int(row[1]) < 16384 and 0 <= int(row[2]) < 16384
+        if i: assert row[1] == lines[i-1][2]
+print('sustained staging and optional full autoregressive replay: PASS')

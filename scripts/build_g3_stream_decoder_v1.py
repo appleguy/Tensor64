@@ -25,9 +25,17 @@ spec.loader.exec_module(stage)
 spec = importlib.util.spec_from_file_location('g3_sol11', HERE / 'configure_sol11.py')
 sol11 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sol11)
+spec = importlib.util.spec_from_file_location('g3_sustained_host', HERE / 'stage_sustained_host.py')
+sustained_host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sustained_host)
+spec = importlib.util.spec_from_file_location('g3_sustained_guest', HERE / 'stage_sustained_guest.py')
+sustained_guest = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sustained_guest)
 SD_BASE = 8192
 SD_EXTENTS = None
 PHYSICAL = False
+SUSTAINED_HOST = False
+SUSTAINED = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -109,6 +117,9 @@ def staged(source, *args, **kwargs):
         stage.replace_once(host, 'int main(int argc, char **argv) {', '#include "host_binding.h"\nint main(int argc, char **argv) {')
         stage.replace_once(host, '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;',
                            '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G) || !g3_host_setup(&m)) return 4;')
+    if SUSTAINED_HOST:
+        sustained_host.stage(cdir / 'host_engram_replay.c')
+        hashes['g3_source:sustained_host'] = hashlib.sha256((HERE / 'stage_sustained_host.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
     hashes['g3_overlay'] = hashlib.sha256((HERE / 'stage_decoder.py').read_bytes() + Path(__file__).read_bytes()).hexdigest()
     return hashes
@@ -171,10 +182,16 @@ def main_bytes(*args, **kwargs):
         if s.count(old) != 1:
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
+    if SUSTAINED:
+        s = sustained_guest.stage(s)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    SUSTAINED = '--g3-sustained' in sys.argv[1:]
+    if SUSTAINED: sys.argv.remove('--g3-sustained')
+    SUSTAINED_HOST = SUSTAINED or '--g3-sustained-host' in sys.argv[1:]
+    if '--g3-sustained-host' in sys.argv: sys.argv.remove('--g3-sustained-host')
     PHYSICAL = '--g3-physical' in sys.argv[1:]
     if PHYSICAL: sys.argv.remove('--g3-physical')
     extent_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-extents']
@@ -204,6 +221,12 @@ if __name__ == '__main__':
     fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab', '--engram-rows12'}
     if any(arg.split('=', 1)[0] in fixed for arg in sys.argv[1:]):
         raise SystemExit('G3 wrapper fixes model geometry and real Engram; do not override them')
+    if SUSTAINED_HOST and ('--ctx' not in sys.argv or sys.argv[sys.argv.index('--ctx')+1] != '256'):
+        raise SystemExit('sustained mode requires --ctx 256 (128 prompt plus 127 generated inputs)')
+    if SUSTAINED != PHYSICAL and SUSTAINED_HOST and PHYSICAL:
+        raise SystemExit('physical sustained build requires --g3-sustained')
+    if SUSTAINED and not PHYSICAL:
+        raise SystemExit('--g3-sustained requires --g3-physical')
     if PHYSICAL:
         if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
             raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
