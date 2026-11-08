@@ -241,14 +241,17 @@ class ProductionReplay(VerifiedReplay):
             if voice in group:
                 raise ValueError("duplicate SFT pair voice")
             ordinal = store._db.execute("SELECT rowid FROM chat WHERE record_id=?", (record["record_id"],)).fetchone()[0] - 1
-            group[voice] = (ordinal, record["turns"])
+            group[voice] = (ordinal, record)
         pairs = {}
         for group in groups.values():
             if set(group) != {"neutral", "ultra"}:
                 raise ValueError("incomplete SFT voice pair")
             n, u = group["neutral"], group["ultra"]
-            if n[1][:-1] != u[1][:-1] or n[1][-1][0] != "assistant" or u[1][-1][0] != "assistant":
-                raise ValueError("paired SFT questions differ")
+            nr, ur = n[1], u[1]
+            if (nr["turns"][:-1] != ur["turns"][:-1] or nr["turns"][-1][0] != "assistant"
+                    or ur["turns"][-1][0] != "assistant" or nr["source_family"] != ur["source_family"]
+                    or nr.get("p2_doc_ids") != ur.get("p2_doc_ids")):
+                raise ValueError("paired SFT question or grounding differs")
             pairs[n[0]], pairs[u[0]] = u[0], n[0]
         return pairs
 
