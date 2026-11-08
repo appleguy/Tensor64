@@ -581,6 +581,18 @@ func reviewDisposition(bundle reviewBundle) (accepted int, repairable bool, disa
 	return accepted, repairable, disagreements
 }
 
+func modelOutputRejection(err error) bool {
+	if err == nil || !strings.Contains(err.Error(), "existing forge.py command failed") {
+		return false
+	}
+	for _, problem := range []string{"invalid roles/order; no model-supplied system or tool messages", "evidence target span not in answer", "fabricated evidence quote", "unknown evidence source", "nonfiction output needs source evidence", "invalid JSON at line", "record schema mismatch or untrusted metadata injection"} {
+		if strings.Contains(err.Error(), problem) {
+			return true
+		}
+	}
+	return false
+}
+
 func quotaError(err error) bool {
 	if err == nil {
 		return false
@@ -1050,14 +1062,14 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 			unitResult.Disagreements = append(unitResult.Disagreements, "author SKIP or unparseable output; held without admission")
 			runErr = nil
 		}
-		if runErr != nil && opts.SafetyPolicy == "child-safe-skip-v1" && strings.Contains(runErr.Error(), "invalid roles/order; no model-supplied system or tool messages") {
+		if opts.SafetyPolicy == "child-safe-skip-v1" && modelOutputRejection(runErr) {
 			unknown, checkErr := unknownCallIntents(filepath.Join(opts.OutputRoot, "units", safePart(unit.UnitID)))
 			if checkErr != nil {
 				return report, checkErr
 			}
 			if len(unknown) == 0 {
 				unitResult.Outcome, unitResult.Accepted, unitResult.Bundles = "held", 0, nil
-				unitResult.Disagreements = append(unitResult.Disagreements, "Forge rejected model-supplied roles; unit held without admission")
+				unitResult.Disagreements = append(unitResult.Disagreements, "Forge rejected completed model output; unit held without admission: "+runErr.Error())
 				runErr = nil
 			}
 		}

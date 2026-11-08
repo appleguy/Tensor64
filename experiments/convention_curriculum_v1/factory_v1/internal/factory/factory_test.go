@@ -286,3 +286,12 @@ func TestQuotaErrorClassification(t *testing.T) {
 		t.Fatal("transport failure classified as quota")
 	}
 }
+
+func TestModelOutputRejectionIsNarrow(t *testing.T) {
+	if !modelOutputRejection(errors.New("existing forge.py command failed: ERROR: evidence target span not in answer")) {
+		t.Fatal("model evidence failure not classified")
+	}
+	if modelOutputRejection(errors.New("existing forge.py command failed: missing packet")) || modelOutputRejection(errors.New("socket disconnected")) {
+		t.Fatal("non-output failure classified as model rejection")
+	}
+}
