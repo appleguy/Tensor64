@@ -28,6 +28,9 @@ spec.loader.exec_module(sol11)
 spec = importlib.util.spec_from_file_location('g3_sustained_host', HERE / 'stage_sustained_host.py')
 sustained_host = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_host)
+spec = importlib.util.spec_from_file_location('g3_sustained_kv', HERE / 'stage_sustained_kv.py')
+sustained_kv = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sustained_kv)
 spec = importlib.util.spec_from_file_location('g3_sustained_guest', HERE / 'stage_sustained_guest.py')
 sustained_guest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sustained_guest)
@@ -119,6 +122,9 @@ def staged(source, *args, **kwargs):
         stage.replace_once(host, '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;',
                            '    if (!e_model_load(&m, weights, wn) || (m.n_layers != 3 && m.n_layers != 2 * X5V6_G) || !g3_host_setup(&m)) return 4;')
     if SUSTAINED_HOST:
+        kv = source / upstream.N64 / 'kernels/kv_store.c'
+        kv.write_text(sustained_kv.patch(kv.read_text()))
+        hashes['g3_source:sustained_kv'] = hashlib.sha256(kv.read_bytes()).hexdigest()
         sustained_host.stage(cdir / 'host_engram_replay.c')
         hashes['g3_source:sustained_host'] = hashlib.sha256((HERE / 'stage_sustained_host.py').read_bytes()).hexdigest()
     hashes['g3_source:rank_head.h'] = hashlib.sha256((HERE / 'rank_head.h').read_bytes()).hexdigest()
