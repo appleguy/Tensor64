@@ -325,9 +325,36 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		}
 		calls = append(calls, call)
 		currentDrafts = nextDrafts
+		if stage == "qa" {
+			responsePath, err = normalizeMissingQAParent(responsePath)
+			if err != nil {
+				return bundleRun{}, err
+			}
+		}
 		if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 			"--generator", opts.RouteBinding.Author.Model); err != nil {
-			return bundleRun{}, err
+			if !strings.Contains(err.Error(), "invalid JSON at line") {
+				return bundleRun{}, err
+			}
+			raw, readErr := os.ReadFile(responsePath)
+			if readErr != nil {
+				return bundleRun{}, readErr
+			}
+			jsonPrompt := string(repairPrompt) + "\nThe preceding completed response was invalid JSON. Return a complete corrected JSON response matching the output contract, without markdown. Do not omit any record. Previous response follows:\n" + string(raw)
+			repaired, repairCall, callErr := invokeRecorded(ctx, opts, unit.AuthorFamily, "author", jsonPrompt, outputSchema(stage), repairCallDir(base, repair)+"-json-repair")
+			if callErr != nil {
+				return bundleRun{}, callErr
+			}
+			calls = append(calls, repairCall)
+			if stage == "qa" {
+				repaired, callErr = normalizeMissingQAParent(repaired)
+				if callErr != nil {
+					return bundleRun{}, callErr
+				}
+			}
+			if _, callErr := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", repaired, "--generator", opts.RouteBinding.Author.Model); callErr != nil {
+				return bundleRun{}, callErr
+			}
 		}
 	}
 	return bundleRun{}, errors.New("unreachable review state")
