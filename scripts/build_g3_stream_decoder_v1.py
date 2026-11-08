@@ -27,6 +27,7 @@ sol11 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sol11)
 SD_BASE = 8192
 SD_EXTENTS = None
+PHYSICAL = False
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -137,7 +138,7 @@ def write_json(path, data):
         data['rdram_estimate_kind'] = 'UNVERIFIED legacy heuristic plus actual G3 factor payload; not linked or measured high-water'
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
                               'resident_dense_input_bytes': 0, 'synthetic': True,
-                              'physical_fit': 'not established'}
+                              'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
     return old_json(path, data)
 upstream.w7.json_write = write_json
 
@@ -145,6 +146,11 @@ old_main = upstream.staged_main_bytes
 def main_bytes(*args, **kwargs):
     s = old_main(*args, **kwargs).decode()
     s = s.replace('context=128,', 'context=configured,')
+    if PHYSICAL:
+        import re
+        s, n = re.subn(r'(?s)static const case_cfg CASES\[\] = \{.*?\n\};',
+                       'static const case_cfg CASES[] = {\n    {"p5_sd8_hold_steady", "p5_sd8_hold", POL_SD_HOLD, true},\n};', s, count=1)
+        if n != 1: raise ValueError('physical case list source drift')
     changes = [
         ('sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256', 'sz[0] != 0 || sz[1] != 0'),
         ('static void chain_resume(void)', '#include "guest_binding.h"\nstatic void chain_resume(void)'),
@@ -169,6 +175,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    PHYSICAL = '--g3-physical' in sys.argv[1:]
+    if PHYSICAL: sys.argv.remove('--g3-physical')
     extent_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-sd-extents']
     if len(extent_args) > 1: raise SystemExit('duplicate --g3-sd-extents')
     if extent_args:
@@ -196,7 +204,11 @@ if __name__ == '__main__':
     fixed = {'--builds', '--moe-e', '--moe-shared', '--moe-expert', '--engram', '--vocab', '--engram-rows12'}
     if any(arg.split('=', 1)[0] in fixed for arg in sys.argv[1:]):
         raise SystemExit('G3 wrapper fixes model geometry and real Engram; do not override them')
+    if PHYSICAL:
+        if SD_EXTENTS is None or '--emu' in sys.argv[1:]:
+            raise SystemExit('physical mode requires explicit checked extents and forbids --emu')
+        upstream.CASES = upstream.SD_CASES = upstream.STEADY_CASES = ['p5_sd8_hold_steady']
     # Restrict this wrapper to the shape its factor ABI and guest binding implement.
     sys.argv[1:1] = ['--builds', 'g5l2', '--moe-e', '10', '--moe-shared', '704', '--moe-expert', '640',
-                     '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384', '--emu']
+                     '--moe-router-gemv', '--a2-router-defer', '--engram', 'real', '--vocab', '16384'] + ([] if PHYSICAL else ['--emu'])
     upstream.main()
