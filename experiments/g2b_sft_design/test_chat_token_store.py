@@ -54,3 +54,32 @@ def test_chat_store_fails_closed_without_partial_publication(tmp_path, catalog):
         build_chat_token_store(path, sha, TOKENIZER, TOKENIZER_SHA, 2, output)
     assert not output.exists()
     assert not list(tmp_path.glob(".g2b-chat-*"))
+
+
+def test_manifest_chat_store_append_only_and_original_source_binding(tmp_path):
+    import hashlib
+    import json
+    from experiments.g2b_sft_design.chat_token_store import build_manifest_chat_store
+    from experiments.g2b_sft_design.test_source_manifest import fixture
+
+    if not TOKENIZER.exists():
+        pytest.skip("candidate tokenizer unavailable")
+    train, train_sha = fixture(tmp_path, 'TRAIN', chat_record(), 'train')
+    first = tmp_path / 'stable.sqlite'
+    dev_sha = 'd' * 64
+    receipt = build_manifest_chat_store(train, train_sha, TOKENIZER, TOKENIZER_SHA, dev_sha, 128, first)
+    assert receipt['admission_verified'] is False
+    record = chat_record(record_id='second', turns=[['user', 'another'], ['assistant', 'reply']])
+    next_manifest, next_sha = fixture(tmp_path, 'TRAIN', record, 'new')
+    second = tmp_path / 'decay.sqlite'
+    with ChatTokenStore(first, receipt['store_sha256']) as base:
+        ext = build_manifest_chat_store(next_manifest, next_sha, TOKENIZER, TOKENIZER_SHA,
+                                        dev_sha, 128, second, base_store=base)
+        with ChatTokenStore(second, ext['store_sha256']) as enlarged:
+            assert enlarged.extends(base) and enlarged.count == 2
+            assert enlarged.get('train') == base.get('train')
+        changed, changed_sha = fixture(tmp_path, 'TRAIN', chat_record(turns=[['user', 'tampered'],
+                                                                              ['assistant', 'reply']]), 'changed')
+        with pytest.raises(ValueError, match='identity changed'):
+            build_manifest_chat_store(changed, changed_sha, TOKENIZER, TOKENIZER_SHA, dev_sha,
+                                      128, tmp_path / 'bad.sqlite', base_store=base)

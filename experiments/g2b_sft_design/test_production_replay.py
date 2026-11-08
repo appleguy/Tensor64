@@ -9,6 +9,7 @@ import torch
 
 from experiments.g2b_sft_design import production_replay as production
 from experiments.g2b_sft_design.p2_general_store import P2GeneralStore, build
+from experiments.g2b_sft_design.chat_token_store import ChatTokenStore, build_manifest_chat_store
 from experiments.g2b_sft_design.source_manifest import read_manifest
 from experiments.t64_quality import train_t64cs as trainer
 
@@ -35,7 +36,12 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     storepath = tmp_path / 'test.sqlite'
     meta = build(P2, production.P2_RECEIPT, TOK, production.TOKENIZER, storepath, limit=4)
     store = P2GeneralStore(storepath, meta['store_sha256'])
-    binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'root': P2,
+    dev_sha = json.loads((P2 / 'receipt.json').read_text())['output_files']['DEV.jsonl']['sha256']
+    chatpath = tmp_path / 'chat-store.sqlite'
+    chat_meta = build_manifest_chat_store(tmp_path / 'manifest.json', d(raw), TOK, production.TOKENIZER,
+                                          dev_sha, 32, chatpath)
+    chat_store = ChatTokenStore(chatpath, chat_meta['store_sha256'])
+    binding = {'sha256': 'a' * 64, 'manifest': manifest, 'store': store, 'chat_store': chat_store, 'root': P2,
                'schedule': {'branch_step': 19465, 'unique_target': 5000000, 'updates': 3,
                             'warmup': 1, 'lr': 0.002, 'wsd_cooldown_frac': 0.15}}
     # Test-only injection: no CLI or environment switch can relax production
@@ -85,10 +91,10 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     original = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
     original.set_state(a['sampler_state'])
     decay = dict(manifest, phase='decay', manifest_sha256='d' * 64)
-    original.transition_decay(decay, tok)
+    original.transition_decay(decay, tok, chat_store)
     state = original.state()
     continued = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
-    continued.transition_decay(decay, tok)
+    continued.transition_decay(decay, tok, chat_store)
     continued.set_state(state)
     for _ in range(3):
         for x, y in zip(original.batch(2, torch.device('cpu')), continued.batch(2, torch.device('cpu'))):
@@ -97,8 +103,22 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     changed['records'][0]['turns'] = [['user', 'changed identity'], ['assistant', 'answer']]
     wrong = production.ProductionReplay(binding, tok, 32, seed=1996, left_len=2)
     wrong.set_state(a['sampler_state'])
-    with pytest.raises(ValueError, match='identity changed'):
-        wrong.transition_decay(changed, tok)
+    with pytest.raises(ValueError, match='token store differs'):
+        wrong.transition_decay(changed, tok, chat_store)
+    # One record reaches the cap across phases, rather than restarting its
+    # exposure count when a new source-qualified view is bound.
+    one = dict(manifest, records=manifest['records'][:1], manifest_sha256='f' * 64)
+    one_binding = dict(binding, manifest=one)
+    capped = production.ProductionReplay(one_binding, tok, 32, seed=1996, left_len=2)
+    for _ in range(3):
+        assert capped._draw('chat') is not None
+    capped.transition_decay(dict(one, phase='decay', manifest_sha256='d' * 64), tok, chat_store)
+    assert capped._draw('chat') is not None
+    capped.transition_sft(dict(one, phase='sft', manifest_sha256='e' * 64), tok, chat_store)
+    assert capped._draw('chat') is None
+    assert capped.ledger.chat_exposures == 4
+    assert capped.ledger.unique_chat_labels == capped._chat.unique_labels
+    assert not any(v.get('kind') == 'chat' for v in capped.ledger.records.values())
     # Test-only early branch: hold, refuse absent branch binding, then resume
     # the same trainer with decay/SFT admission injected and saved by hash.
     binding['schedule']['branch_step'] = 1
@@ -108,7 +128,8 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match='pinned decay and SFT admission bundle'):
         run(branch_dir)
     branch = {'sha256': 'c' * 64, 'decay': decay,
-              'sft': dict(manifest, phase='sft', manifest_sha256='e' * 64)}
+              'sft': dict(manifest, phase='sft', manifest_sha256='e' * 64),
+              'decay_store': chat_store, 'sft_store': chat_store}
     monkeypatch.setattr(production, 'load_branch_bundle', lambda *args: branch)
     run(branch_dir, ['--g2b-branch-bundle', str(tmp_path / 'unused-branch'),
                      '--g2b-branch-bundle-sha', 'c' * 64])
@@ -152,6 +173,8 @@ def test_production_training_consumer_resume(tmp_path, monkeypatch):
                    else v == sr['optimizer']['state'][k][name] for name, v in state.items())
     with pytest.raises(ValueError, match='main checkpoint hash mismatch'):
         run(tmp_path / 'bad-sft', [*sft_args, '--g2b-sft-from-sha', '0' * 64])
+    with pytest.raises(ValueError, match='binding or update contract'):
+        run(sft_resumed, [*sft_args, '--lr', '0.0002'])
 
 
 def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path, monkeypatch):
@@ -187,12 +210,20 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         def _connect(self):
             return DB()
     monkeypatch.setattr(production, 'open_production_p2', lambda **kwargs: Store())
+    class Chat:
+        seq_len = 256
+        tokenizer_sha = production.TOKENIZER
+        dev_sha = 'd' * 64
+        def extends(self, previous):
+            return True
+    monkeypatch.setattr(production, 'ChatTokenStore', lambda *args: Chat())
+    monkeypatch.setattr(production, 'receipt_dev_sha', lambda *args: 'd' * 64)
     schedule = {'seeds': [1996, 1997], 'updates': 22900, 'branch_step': 19465,
                 'batch_size': 32, 'seq_len': 256, 'grad_accum': 16, 'warmup': 100,
                 'lr': 0.002, 'min_lr_frac': 0.1, 'wsd_cooldown_frac': 0.15,
                 'qat_bits': 4, 'qat_scale': 'q15', 'unique_target': 5000000}
     bundle = {'schema': 't64-g2b-production-bundle-v1', 'status': 'UNCLEAN', 'schedule': schedule,
-              'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage},
+              'stable_chat': {'shard': 1, 'manifest': manifest, 'rights': rights, 'leakage': leakage, 'chat_store': dummy},
               'branch_rules': rule, 'architecture': dummy, 'p2': {'root': '.', 'store': dummy, 'audit': dummy}}
     b = write('bundle.json', bundle)
     loaded = production.load_bundle(tmp_path / b['path'], b['sha256'], tok)
@@ -206,7 +237,7 @@ def test_bundle_pins_stable_sources_and_requires_real_receipt_bindings(tmp_path,
         l = write(name + '-leakage.json', {'schema': 't64-g2b-chat-leakage-v1', 'status': 'PASS',
             'role': 'TRAIN', 'manifest_sha256': m['sha256'],
             'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels', 'references']})
-        return {'manifest': m, 'rights': r, 'leakage': l}
+        return {'manifest': m, 'rights': r, 'leakage': l, 'chat_store': dummy}
     branch = {'schema': 't64-g2b-branch-bundle-v1', 'stable_bundle_sha256': b['sha256'],
               'decay': phase('decay'), 'sft': phase('sft')}
     ref = write('branch.json', branch)

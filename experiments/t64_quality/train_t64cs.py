@@ -1435,6 +1435,9 @@ def main() -> None:
         from experiments.g2b_sft_design.production_replay import ProductionReplay
         from experiments.g2b_sft_design.boundaries import Boundaries
         sampler = ProductionReplay(production_binding, tokenizer._t, args.seq_len, seed=args.seed, left_len=left_ctx_len)
+        # Source bytes were checked against the immutable compact snapshot; do
+        # not retain stable chat records or packed token arrays in the trainer.
+        production_binding = {**production_binding, "manifest": {k: v for k, v in production_binding["manifest"].items() if k != "records"}}
         fixture_boundaries = Boundaries(branch_step=production_binding["schedule"]["branch_step"],
                                         unique_target=production_binding["schedule"]["unique_target"])
     elif fixture:
@@ -1726,12 +1729,12 @@ def main() -> None:
             if production and ck["sampler_state"]["phase"] in ("decay", "sft"):
                 if branch_binding is None or ck.get("g2b_branch_bundle_sha256") != branch_binding["sha256"]:
                     raise ValueError("G2-B decay resume requires the pinned decay and SFT branch bundle")
-                sampler.transition_decay(branch_binding["decay"], tokenizer._t)
+                sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"])
                 if ck["sampler_state"]["phase"] == "sft":
-                    sampler.transition_sft(branch_binding["sft"], tokenizer._t)
+                    sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"])
             sampler.set_state(ck["sampler_state"])
             if main_to_sft:
-                sampler.transition_sft(branch_binding["sft"], tokenizer._t)
+                sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"])
                 model.enable_qat(True)
             if production:
                 saved = ck.get("g2b_production_boundaries")
@@ -1746,7 +1749,7 @@ def main() -> None:
                 if fixture_boundaries.branch_saved and sampler.phase == "stable":
                     if branch_binding is None:
                         raise RuntimeError("G2-B branch held: pinned decay and SFT admission bundle required")
-                    sampler.transition_decay(branch_binding["decay"], tokenizer._t)
+                    sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"])
                 if device.type == "cuda":
                     if "cuda_rng" not in ck:
                         raise ValueError("G2-B production checkpoint lacks CUDA RNG")
@@ -1790,6 +1793,10 @@ def main() -> None:
         if is_main:
             print(f"[*] Resumed from {resume_path} at step {start_step}")
         del ck  # Release temporary model weights and any discarded optimizer state.
+    if production and branch_binding is not None:
+        # All phase views are now validated and bound; retain only the frozen
+        # bundle digest, not the source records, during training.
+        branch_binding = {"sha256": branch_binding["sha256"]}
     pending_token_checkpoints = ([threshold for threshold in (args.ckpt_at_tokens or ())
                                   if threshold > tokens_seen])
     if is_main:

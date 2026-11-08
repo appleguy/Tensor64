@@ -5,7 +5,7 @@ provisional T-55 format, not the pending SCO-873 admission manifest format.
 """
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import os
@@ -197,3 +197,103 @@ def iter_chat_tokens(path, expected_sha):
     """Stream stored TRAIN chat records after verifying the store hash."""
     with ChatTokenStore(path, expected_sha) as store:
         yield from store
+
+
+def build_manifest_chat_store(manifest_path, manifest_sha, tokenizer_path, tokenizer_sha,
+                              dev_sha, seq_len, output_path, *, base_store=None):
+    """Create a compact snapshot directly from a pinned TRAIN source_manifest.
+
+    This is tokenization, not an admission or leakage check. Existing rows are
+    append-only across the supplied base snapshot; no EVAL bytes are read.
+    """
+    from experiments.g2b_sft_design.source_manifest import read_manifest
+
+    for digest in (manifest_sha, tokenizer_sha, dev_sha):
+        _check_sha(digest)
+    if type(seq_len) is not int or seq_len < 2:
+        raise ValueError("invalid sequence length")
+    if _sha256(Path(tokenizer_path)) != tokenizer_sha:
+        raise ValueError("tokenizer hash mismatch")
+    manifest = read_manifest(Path(manifest_path), manifest_sha, "TRAIN")
+    if not manifest["records"] or any(row["kind"] != "chat" for row in manifest["records"]):
+        raise ValueError("manifest requires TRAIN chat records")
+    if base_store is not None and (not isinstance(base_store, ChatTokenStore)
+            or base_store.seq_len != seq_len or base_store.tokenizer_sha != tokenizer_sha
+            or base_store.dev_sha != dev_sha):
+        raise ValueError("base chat store configuration differs")
+    tokenizer = load_tokenizer(Path(tokenizer_path))
+    output = Path(output_path)
+    fd, name = tempfile.mkstemp(prefix=".g2b-chat-", suffix=".sqlite", dir=output.parent)
+    os.close(fd)
+    temporary = Path(name)
+    try:
+        with closing(sqlite3.connect(temporary)) as db:
+            if base_store is None:
+                db.executescript("""
+                CREATE TABLE metadata(catalog_sha TEXT NOT NULL, tokenizer_sha TEXT NOT NULL,
+                                      seq_len INTEGER NOT NULL, role TEXT NOT NULL, dev_sha256 TEXT NOT NULL);
+                CREATE TABLE chat(record_id TEXT PRIMARY KEY, source_id TEXT NOT NULL,
+                                  inputs BLOB NOT NULL, labels BLOB NOT NULL,
+                                  n_tokens INTEGER NOT NULL, n_labels INTEGER NOT NULL,
+                                  record_sha256 BLOB NOT NULL);
+                """)
+            else:
+                base_store._db.backup(db)
+            db.execute("BEGIN IMMEDIATE")
+            if base_store is None:
+                db.execute("INSERT INTO metadata VALUES (?, ?, ?, 'TRAIN', ?)",
+                           (manifest_sha, tokenizer_sha, seq_len, dev_sha))
+            else:
+                db.execute("UPDATE metadata SET catalog_sha=?", (manifest_sha,))
+            for record in manifest["records"]:
+                x, y = chat(tokenizer, record["turns"], max_tokens=seq_len)
+                audit = ReplayLedger(manifest_sha)
+                audit.bind_phase("stable", manifest_sha)
+                audit.consume_chat(phase="stable", record_id=record["record_id"],
+                                   source_id=record["source_id"], role=record["role"], inputs=x, labels=y)
+                if any(v < 0 or v > 65535 for v in x) or any(v != IGNORE and not 0 <= v <= 32767 for v in y):
+                    raise ValueError("token out of packed 16-bit range")
+                digest = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True,
+                                                   separators=(",", ":")).encode("utf-8")).digest()
+                row = (record["record_id"], record["source_id"], struct.pack(f"<{len(x)}H", *x),
+                       struct.pack(f"<{len(y)}h", *y), len(x), sum(v != IGNORE for v in y), digest)
+                old = db.execute("SELECT record_id,source_id,inputs,labels,n_tokens,n_labels,record_sha256 "
+                                 "FROM chat WHERE record_id=?", (record["record_id"],)).fetchone()
+                if old is not None and old != row:
+                    raise ValueError("chat record identity changed across stores")
+                if old is None:
+                    db.execute("INSERT INTO chat VALUES (?, ?, ?, ?, ?, ?, ?)", row)
+            db.commit()
+        digest = _sha256(temporary)
+        os.link(temporary, output)
+        return {"store_sha256": digest, "manifest_sha256": manifest_sha,
+                "tokenizer_sha256": tokenizer_sha, "dev_manifest_sha256": dev_sha,
+                "admission_verified": False}
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Build an unadmitted compact G2-B TRAIN chat snapshot")
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--manifest-sha", required=True)
+    parser.add_argument("--tokenizer", type=Path, required=True)
+    parser.add_argument("--tokenizer-sha", required=True)
+    parser.add_argument("--dev-sha", required=True, help="original P2 DEV manifest SHA")
+    parser.add_argument("--seq-len", type=int, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--base", type=Path)
+    parser.add_argument("--base-sha")
+    args = parser.parse_args()
+    if bool(args.base) != bool(args.base_sha):
+        parser.error("--base and --base-sha are required together")
+    with (closing(ChatTokenStore(args.base, args.base_sha)) if args.base else nullcontext(None)) as base:
+        result = build_manifest_chat_store(args.manifest, args.manifest_sha, args.tokenizer,
+                                           args.tokenizer_sha, args.dev_sha, args.seq_len,
+                                           args.output, base_store=base)
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

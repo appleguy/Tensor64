@@ -9,16 +9,18 @@ checks containing 13gram, minhash, dev, eval, panels and references. These are i
 contracts, not assertions generated here. The bundle also pins branch_rules (an
 existing frozen document): decay/SFT membership is not needed until the hold.
 Bundle v1 fields: status UNCLEAN, exact PREREG schedule, architecture ref,
-stable_chat {shard: 1, manifest, rights, leakage}, branch_rules ref, and p2
+stable_chat {shard: 1, manifest, rights, leakage, chat_store}, branch_rules ref, and p2
 {root, store, audit}. A ref is {path, sha256}; hashes bind file bytes, paths
 are relative to the bundle (absolute paths are also allowed). The branch bundle
 contains stable_bundle_sha256 and decay/sft descriptors of the same manifest,
-rights and leakage refs. The P2 admission and checker hashes are fixed in
+rights, leakage and append-only chat_store refs. Chat stores are derived using
+build_manifest_chat_store and must be frozen by their own SHA. The P2 admission and checker hashes are fixed in
 production_p2_binding; its independently audited full-store hash is frozen by
 the bundle. Decay/SFT actual membership is deliberately absent at stable step 0.
 All outputs remain UNCLEAN; no launch authorization is conferred by this code.
 """
 from contextlib import closing
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -31,6 +33,14 @@ from experiments.g2b_sft_design.p2_general_replay import P2GeneralReplay
 from experiments.g2b_sft_design.replay_ledger import ReplayLedger
 from experiments.g2b_sft_design.source_manifest import _read_pinned, read_manifest
 from experiments.g2b_sft_design.verified_replay import VerifiedReplay
+from experiments.g2b_sft_design.chat_token_store import ChatTokenStore
+from experiments.g2b_sft_design.compact_chat_replay import CompactChatReplay
+from experiments.g2b_sft_design.templates import PAD, chat
+
+
+def receipt_dev_sha(root):
+    from experiments.g2b_sft_design.production_p2_binding import _pinned_json
+    return _pinned_json(Path(root) / "receipt.json", P2_RECEIPT)["output_files"]["DEV.jsonl"]["sha256"]
 
 
 def load_bundle(path, digest, tokenizer_path):
@@ -101,7 +111,12 @@ def load_bundle(path, digest, tokenizer_path):
         admitted = {row[0] for row in db.execute("SELECT DISTINCT source_family FROM documents")}
     if not families.issubset(admitted):
         raise ValueError("G2-B stable-chat source family is not in admitted P2 TRAIN")
-    return {"sha256": digest, "manifest": manifest, "store": store,
+    chat_path, chat_sha = item("chat_store", stable)
+    chat_store = ChatTokenStore(chat_path, chat_sha)
+    if (chat_store.seq_len != schedule["seq_len"] or chat_store.tokenizer_sha != TOKENIZER
+            or chat_store.dev_sha != receipt_dev_sha(path.parent / root)):
+        raise ValueError("G2-B stable chat store configuration mismatch")
+    return {"sha256": digest, "manifest": manifest, "store": store, "chat_store": chat_store,
             "root": (path.parent / root).resolve(strict=True), "schedule": schedule,
             "architecture_sha256": arch_sha}
 
@@ -157,12 +172,18 @@ def load_branch_bundle(path, digest, stable_binding):
             if record["record_id"] in identities and identities[record["record_id"]] != identity:
                 raise ValueError("G2-B chat record identity differs across phases")
             identities[record["record_id"]] = identity
+        store_path, store_sha = get("chat_store")
+        store = ChatTokenStore(store_path, store_sha)
+        previous = stable_binding["chat_store"] if phase == "decay" else result["decay_store"]
+        if not store.extends(previous):
+            raise ValueError(f"G2-B {phase} chat store is not an append-only extension")
         result[phase] = manifest
+        result[phase + "_store"] = store
     return result
 
 
 class ProductionReplay(VerifiedReplay):
-    """Compact P2 windows and source-bound complete chat; original P2 DEV only."""
+    """Compact P2/general and chat replay with original P2 DEV validation."""
     def __init__(self, binding, tokenizer, seq_len, *, seed, left_len):
         train = binding["manifest"]
         self.seq_len, self.left_len, self.phase = seq_len, left_len, "stable"
@@ -172,46 +193,72 @@ class ProductionReplay(VerifiedReplay):
         self.dev_sha = self.g2b_p2_dev.dev_sha
         self.ledger = ReplayLedger(self.train_sha)
         self.ledger.bind_phase("stable", self.train_sha)
-        self.rng = np.random.default_rng(seed)
-        self.uses, self.reduced_chat_draws = {}, 0
-        self.train = self._pack(train, tokenizer)
-        self.dev = {"general": [], "chat": []}
-        self.record_identities = self._identities(self.train)
-        self._reset_eligible()
-        self._bind_packed()
-        if not self.train["chat"] or self.train["general"]:
-            raise ValueError("production stable phase requires source-bound chat only")
+        self.reduced_chat_draws = 0
+        self._chat = CompactChatReplay(binding["chat_store"], seed=seed)
+        self._chat.set_phase("stable", self._chat_view(train, tokenizer, binding["chat_store"]), self.train_sha)
         self.p2 = P2GeneralReplay(binding["store"], seq_len, self.train_sha, seed=seed, left_len=left_len)
         self.val = self.g2b_p2_dev.val
         self.val_batches = self.g2b_p2_dev.val_batches
 
-    def transition_decay(self, train, tokenizer):
-        self._transition_chat("decay", train, tokenizer)
+    def _chat_view(self, manifest, tokenizer, store):
+        if (store.seq_len != self.seq_len or store.tokenizer_sha != self.tokenizer_sha
+                or store.dev_sha != self.dev_sha or not manifest["records"]):
+            raise ValueError("G2-B chat store configuration mismatch")
+        ordinals = []
+        for record in manifest["records"]:
+            if record["kind"] != "chat":
+                raise ValueError("G2-B phase contains non-chat record")
+            found = store._db.execute("SELECT rowid, record_sha256 FROM chat WHERE record_id=?",
+                                      (record["record_id"],)).fetchone()
+            if found is None:
+                raise ValueError("G2-B chat record absent from token store")
+            ordinal = found[0] - 1
+            digest = hashlib.sha256(json.dumps(record, ensure_ascii=False, sort_keys=True,
+                                               separators=(",", ":")).encode("utf-8")).digest()
+            row = store.get_ordinal(ordinal)
+            x, y = chat(tokenizer, record["turns"], max_tokens=self.seq_len)
+            audit = ReplayLedger(manifest["manifest_sha256"])
+            audit.bind_phase("stable", manifest["manifest_sha256"])
+            audit.consume_chat(phase="stable", record_id=record["record_id"], source_id=record["source_id"],
+                               role=record["role"], inputs=x, labels=y)
+            if (found[1] != digest or row["source_id"] != record["source_id"]
+                    or row["inputs"] != x or row["labels"] != y):
+                raise ValueError("G2-B chat token store differs from source manifest")
+            ordinals.append(ordinal)
+        return np.asarray(sorted(ordinals), dtype=np.uint32)
 
-    def transition_sft(self, train, tokenizer):
-        self._transition_chat("sft", train, tokenizer)
+    def transition_decay(self, train, tokenizer, store):
+        self._transition_chat("decay", train, tokenizer, store)
 
-    def _transition_chat(self, phase, train, tokenizer):
+    def transition_sft(self, train, tokenizer, store):
+        self._transition_chat("sft", train, tokenizer, store)
+
+    def _transition_chat(self, phase, train, tokenizer, store):
         if (self.phase, phase) not in {("stable", "decay"), ("decay", "sft")} or train.get("phase") != phase:
             raise ValueError("invalid G2-B chat phase transition")
-        packed = self._pack(train, tokenizer)
-        if not packed["chat"] or packed["general"]:
-            raise ValueError("decay requires source-bound chat")
-        identities = self._identities(packed)
-        for key, identity in identities.items():
-            if key in self.record_identities and self.record_identities[key] != identity:
-                raise ValueError("chat record identity changed across phases")
+        if not store.extends(self._chat.store):
+            raise ValueError("G2-B chat store is not an append-only extension")
+        view = self._chat_view(train, tokenizer, store)
+        self._chat.extend_store(store)
+        self._chat.set_phase(phase, view, train["manifest_sha256"])
         self.ledger.bind_phase(phase, train["manifest_sha256"])
-        self.record_identities.update(identities)
-        self.train, self.train_sha, self.phase = packed, train["manifest_sha256"], phase
-        self._reset_eligible()
-        self._bind_packed()
+        self.train_sha, self.phase = train["manifest_sha256"], phase
         if phase == "decay":
             self.p2.pool.set_view(np.arange(len(self.p2.pool.exposures), dtype=np.uint32), binding=self.train_sha)
 
     def _draw(self, kind):
-        if kind != "general":
-            return super()._draw(kind)
+        if kind == "chat":
+            if not self._chat.remaining:
+                return None
+            row = self._chat.draw()
+            counts = self._chat.counts[self.phase]
+            self.ledger.counts[self.phase]["chat"] = counts["labels"]
+            self.ledger.counts[self.phase]["eos"] = counts["eos"]
+            self.ledger.counts[self.phase]["masked"] += self.seq_len - row["n_labels"]
+            self.ledger.blocks[self.phase] = copy.deepcopy(self._chat.blocks[self.phase])
+            self.ledger.unique_chat_labels = self._chat.unique_labels
+            self.ledger.chat_exposures += 1
+            return {"x": row["inputs"], "y": row["labels"], "left": [PAD] * self.left_len}
         if not self.p2.pool.remaining:
             return None
         row = self.p2.draw()
@@ -222,19 +269,41 @@ class ProductionReplay(VerifiedReplay):
         return {"x": row["x"][:n].tolist(), "y": row["y"][:n].tolist(), "left": row["left"].tolist()}
 
     def state(self):
-        result = super().state()
         p2 = self.p2.state()
         p2["pool"]["exposures"] = p2["pool"]["exposures"].tobytes()
         p2["pool"]["active"] = p2["pool"]["active"].astype("<u4", copy=False).tobytes()
-        result["p2_general"] = p2
-        return result
+        compact = self._chat.state()
+        compact["exposures"] = compact["exposures"].tobytes()
+        compact["active"] = compact["active"].astype("<u4", copy=False).tobytes()
+        return {"version": 2, "train_sha": self.train_sha, "root_train_sha": self.root_train_sha,
+                "dev_sha": self.dev_sha, "phase": self.phase, "seq_len": self.seq_len,
+                "left_len": self.left_len, "tokenizer_sha": self.tokenizer_sha,
+                "ledger": self.ledger.state(), "p2_general": p2, "compact_chat": compact}
 
     def set_state(self, state):
+        if (state.get("version") != 2 or
+                (state.get("train_sha"), state.get("root_train_sha"), state.get("dev_sha"), state.get("phase"),
+                 state.get("seq_len"), state.get("left_len"), state.get("tokenizer_sha")) !=
+                (self.train_sha, self.root_train_sha, self.dev_sha, self.phase,
+                 self.seq_len, self.left_len, self.tokenizer_sha)):
+            raise ValueError("G2-B replay configuration changed during resume")
         p2 = dict(state["p2_general"])
         p2["pool"] = dict(p2["pool"])
         p2["pool"]["exposures"] = np.frombuffer(p2["pool"]["exposures"], dtype=np.uint8).copy()
         p2["pool"]["active"] = np.frombuffer(p2["pool"]["active"], dtype="<u4").astype(np.uint32, copy=True)
         self.p2.set_state(p2)
-        super().set_state(state)
-        if sum(self.ledger.counts[p]["general"] for p in ("stable", "decay")) != self.p2.consumed_targets():
-            raise ValueError("P2 replay exposure and ledger disagree")
+        compact = dict(state["compact_chat"])
+        compact["exposures"] = np.frombuffer(compact["exposures"], dtype=np.uint8).copy()
+        compact["active"] = np.frombuffer(compact["active"], dtype="<u4").astype(np.uint32, copy=True)
+        self._chat.set_state(compact)
+        self.ledger = ReplayLedger.from_state(state["ledger"], self.root_train_sha)
+        if (self.ledger.phase_manifests != self._chat.phase_bindings
+                or self.ledger.unique_chat_labels != self._chat.unique_labels
+                or self.ledger.chat_exposures != int(np.sum(self._chat.exposures, dtype=np.uint64))
+                or sum(self.ledger.counts[p]["general"] for p in ("stable", "decay")) != self.p2.consumed_targets()):
+            raise ValueError("G2-B replay exposures disagree with ledger")
+        for phase in ("stable", "decay", "sft"):
+            if (self.ledger.counts[phase]["chat"] != self._chat.counts[phase]["labels"]
+                    or self.ledger.counts[phase]["eos"] != self._chat.counts[phase]["eos"]
+                    or self.ledger.blocks[phase] != self._chat.blocks[phase]):
+                raise ValueError("G2-B compact chat accounting disagrees with ledger")
