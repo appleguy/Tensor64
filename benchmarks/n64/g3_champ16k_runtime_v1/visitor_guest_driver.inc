@@ -34,6 +34,12 @@ static bool visitor_guest_reset(void *opaque) {
     unsigned rep=0; bool irq=policy_irq(cfg->policy), sd=policy_sd(cfg->policy);
     size_t resident_n=0;
     if (visitor_ready || visitor_resident || core_buffer) return false;
+    /* AUX keyboard IRQs deliberately restore boot PI timing.  All typing
+     * has finished and no model DMA is active at reset: re-establish the
+     * proven normal profile before SD bring-up and any model asset read. */
+#if X5V6_PI_FAST
+    if (!x5_pi_fast_set(false)) return false;
+#endif
 #define resident visitor_resident
     /* VISITOR_RESET_BODY */
 #undef resident
