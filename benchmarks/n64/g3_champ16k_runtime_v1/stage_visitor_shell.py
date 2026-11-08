@@ -62,12 +62,20 @@ def stage(s):
     return s
 
 
+def stage_demo(s):
+    # The ordinary shell only understands EOS; keep context exhaustion distinct.
+    return once(s, '        else if(rc==2) finish(d,"EOS");',
+                '        else if(rc==2) finish(d,"EOS");\n'
+                '        else if(rc==3) finish(d,"Context limit");')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('source', type=Path)
     p.add_argument('output', type=Path)
+    p.add_argument('--demo-state', action='store_true', help='stage demo.c instead of screen main.c')
     a = p.parse_args()
-    a.output.write_text(stage(a.source.read_text()))
+    a.output.write_text((stage_demo if a.demo_state else stage)(a.source.read_text()))
 
 
 if __name__ == '__main__':
