@@ -245,3 +245,30 @@ def test_paired_sft_balanced_and_resumes_mid_pair(store):
     assert ids.count(ids[0]) == 4
     assert all(ids[i] != ids[i + 1] for i in range(0, 8, 2))
     assert replay.remaining == 0
+
+
+def test_decay_reservation_limit_survives_resume_and_preserves_sft_capacity(store):
+    view = np.array([0, 1, 2], dtype=np.uint32)
+    def fresh(limits):
+        r = CompactChatReplay(store, seed=9)
+        r.set_phase('stable', np.array([0], dtype=np.uint32), 'a' * 64)
+        r.draw()
+        r.set_phase('decay', view, 'b' * 64, max_exposures=limits)
+        return r
+    limits = np.array([1, 3, 0], dtype=np.uint8)
+    r = fresh(limits)
+    r.draw()
+    saved = r.state()
+    clone = fresh(limits)
+    clone.set_state(saved)
+    assert [r.draw() for _ in range(2)] == [clone.draw() for _ in range(2)]
+    assert r.exposures.tolist() == [1, 3, 0]
+    with pytest.raises(RuntimeError, match='exhausted'):
+        r.draw()
+    wrong = fresh(np.array([1, 4, 0], dtype=np.uint8))
+    with pytest.raises(ValueError, match='binding changed'):
+        wrong.set_state(saved)
+    r.set_phase('sft', view, 'c' * 64)
+    for _ in range(8):
+        r.draw()
+    assert r.exposures.tolist() == [4, 4, 4]

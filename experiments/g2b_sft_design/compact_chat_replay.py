@@ -24,6 +24,7 @@ class CompactChatReplay:
         self.store_history = [store.sha256]
         self.pending_extension = False
         self.exposures = np.zeros(store.count, dtype=np.uint8)
+        self.phase_limits = np.full(store.count, 4, dtype=np.uint8)
         self.active = np.empty(store.count, dtype=np.uint32)
         self.remaining = 0
         self.view = None
@@ -48,10 +49,11 @@ class CompactChatReplay:
         active = np.empty(store.count, dtype=np.uint32)
         active[:self.remaining] = self.active[:self.remaining]
         self.store, self.exposures, self.active = store, exposures, active
+        self.phase_limits = np.full(store.count, 4, dtype=np.uint8)
         self.store_history.append(store.sha256)
         self.pending_extension = True
 
-    def set_phase(self, phase, ordinals, binding, pairs=None):
+    def set_phase(self, phase, ordinals, binding, pairs=None, *, max_exposures=None):
         """Bind a sorted store-ordinal view; preserve exposures across phases."""
         _check_sha(binding)
         if (phase not in self.counts or (self.phase, phase) not in
@@ -61,6 +63,16 @@ class CompactChatReplay:
                 or (len(ordinals) and int(ordinals[-1]) >= self.store.count)
                 or np.any(ordinals[1:] <= ordinals[:-1])):
             raise ValueError("invalid sorted chat phase view")
+        if max_exposures is None:
+            limits = np.full(self.store.count, 4, dtype=np.uint8)
+            limit_bytes = b""
+        else:
+            if (phase != "decay" or not isinstance(max_exposures, np.ndarray)
+                    or max_exposures.dtype != np.uint8 or max_exposures.shape != self.exposures.shape
+                    or np.any(max_exposures > 4) or np.any(self.exposures > max_exposures)):
+                raise ValueError("invalid phase chat reservation limits")
+            limits = max_exposures.copy()
+            limit_bytes = b"\x00reservation-v1" + limits.tobytes()
         pairs = {} if pairs is None else dict(pairs)
         members = set(map(int, ordinals))
         if pairs and (phase != "sft" or any(not isinstance(k, int) or not isinstance(v, int)
@@ -68,12 +80,13 @@ class CompactChatReplay:
                 for k, v in pairs.items())):
             raise ValueError("invalid paired chat view")
         self.pairs = pairs
+        self.phase_limits = limits
         self.pending_pair = None
         self.phase, self.phase_binding = phase, binding
         self.phase_bindings[phase] = binding
         self.view = ordinals.copy()
         pair_bytes = b"".join(int(k).to_bytes(4, "little") + int(v).to_bytes(4, "little") for k, v in sorted(pairs.items()))
-        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes() + pair_bytes).hexdigest()
+        self.view_digest = hashlib.sha256(ordinals.astype("<u4", copy=False).tobytes() + pair_bytes + limit_bytes).hexdigest()
         eligible = self._eligible(self.exposures)
         self.active[:len(eligible)] = eligible
         self.remaining = len(eligible)
@@ -81,9 +94,9 @@ class CompactChatReplay:
         self.pending_extension = False
 
     def _eligible(self, exposures):
-        eligible = self.view[exposures[self.view] < 4]
+        eligible = self.view[exposures[self.view] < self.phase_limits[self.view]]
         if self.pairs:
-            eligible = np.asarray([int(x) for x in eligible if int(x) not in self.pairs or exposures[self.pairs[int(x)]] < 4], dtype=np.uint32)
+            eligible = np.asarray([int(x) for x in eligible if int(x) not in self.pairs or exposures[self.pairs[int(x)]] < self.phase_limits[self.pairs[int(x)]]], dtype=np.uint32)
         return eligible
 
     def _remove(self, ordinal):
@@ -118,12 +131,12 @@ class CompactChatReplay:
             self.unique_labels += len(supervised)
         self.exposures[ordinal] += 1
         if self.pairs:
-            if finishing_pair and (self.exposures[ordinal] == 4 or self.exposures[self.pairs[ordinal]] == 4):
+            if finishing_pair and (self.exposures[ordinal] == self.phase_limits[ordinal] or self.exposures[self.pairs[ordinal]] == self.phase_limits[self.pairs[ordinal]]):
                 self._remove(ordinal)
                 self._remove(self.pairs[ordinal])
-            elif ordinal not in self.pairs and self.exposures[ordinal] == 4:
+            elif ordinal not in self.pairs and self.exposures[ordinal] == self.phase_limits[ordinal]:
                 self._remove(ordinal)
-        elif self.exposures[ordinal] == 4:
+        elif self.exposures[ordinal] == self.phase_limits[ordinal]:
             self.remaining -= 1
             self.active[slot] = self.active[self.remaining]
         counts = self.counts[self.phase]
@@ -164,14 +177,14 @@ class CompactChatReplay:
             raise ValueError("chat replay binding changed")
         counts, active = state.get("exposures"), state.get("active")
         if (not isinstance(counts, np.ndarray) or counts.dtype != np.uint8
-                or counts.shape != self.exposures.shape or np.any(counts > 4)
+                or counts.shape != self.exposures.shape or np.any(counts > self.phase_limits)
                 or not isinstance(active, np.ndarray) or active.dtype != np.uint32 or active.ndim != 1):
             raise ValueError("invalid chat exposure state")
         pending = state.get("pending_pair")
-        if pending is not None and (not isinstance(pending, int) or pending not in self.pairs or counts[pending] >= 4):
+        if pending is not None and (not isinstance(pending, int) or pending not in self.pairs or counts[pending] >= self.phase_limits[pending]):
             raise ValueError("invalid pending chat pair")
         expected = self._eligible(counts)
-        if pending is not None and counts[self.pairs[pending]] == 4:
+        if pending is not None and counts[self.pairs[pending]] == self.phase_limits[self.pairs[pending]]:
             expected = np.sort(np.append(expected, np.asarray([pending, self.pairs[pending]], dtype=np.uint32)))
         if not np.array_equal(np.sort(active), expected):
             raise ValueError("invalid chat exposure state")
