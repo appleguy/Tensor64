@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -631,9 +632,26 @@ func safetyAuthorResponse(response string) error {
 	return nil
 }
 
+var refusedRetryName = regexp.MustCompile(`^(.+)-refused-retry-([0-9]{3})$`)
+
+func nextRefusedAttempt(dir string) (string, error) {
+	base := filepath.Base(dir)
+	original, count := base, 0
+	if match := refusedRetryName.FindStringSubmatch(base); match != nil {
+		original = match[1]
+		count, _ = strconv.Atoi(match[2])
+	}
+	if count >= 999 {
+		return "", errors.New("pre-start retry limit exceeded")
+	}
+	return filepath.Join(filepath.Dir(dir), fmt.Sprintf("%s-refused-retry-%03d", original, count+1)), nil
+}
+
+const childSafetyInstruction = "\nCHILD SAFETY: If the source is unsuitable for children, including violence, abuse, trafficking, sexual content, self-harm, drugs or similar adult themes, do not generate any examples: return SKIP as exactly the JSON object {\"records\":[]}. Otherwise return the requested records.\n"
+
 func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, prompt string, schema []byte, dir string) (string, CallReceipt, error) {
 	if role == "author" && opts.SafetyPolicy == "child-safe-skip-v1" {
-		prompt += "\nCHILD SAFETY: If the source is unsuitable for children, including violence, abuse, trafficking, sexual content, self-harm, drugs or similar adult themes, do not generate any examples: return SKIP as exactly the JSON object {\"records\":[]}. Otherwise return the requested records.\n"
+		prompt += childSafetyInstruction
 	}
 
 	if opts.Invoker == nil {
@@ -695,6 +713,29 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		return "", CallReceipt{}, err
 	}
 	if _, err := os.Stat(intentPath); err == nil {
+		var saved CallReceipt
+		if err := readJSON(intentPath, &saved); err != nil {
+			return "", CallReceipt{}, err
+		}
+		if saved.PromptSHA256 != promptHash || saved.SchemaSHA256 != schemaHash || saved.Family != family || saved.Model != binding.Model || saved.Route != binding.Route || saved.AuthorFamily != opts.RouteBinding.Author.Family || saved.CriticFamilyClass != opts.RouteBinding.ReviewClass() || saved.Role != role {
+			return "", CallReceipt{}, errors.New("saved intent does not match this request")
+		}
+		class, err := ClassifyNARAttempt(dir)
+		if err != nil {
+			return "", CallReceipt{}, err
+		}
+		if class == "refused_before_start" {
+			// A new sibling retains the refused journal and immutable intent; it
+			// receives a fresh scratch directory and a separately budgeted intent.
+			next, nextErr := nextRefusedAttempt(dir)
+			if nextErr != nil {
+				return "", CallReceipt{}, nextErr
+			}
+			if role == "author" && opts.SafetyPolicy == "child-safe-skip-v1" {
+				prompt = strings.TrimSuffix(prompt, childSafetyInstruction)
+			}
+			return invokeRecorded(ctx, opts, family, role, prompt, schema, next)
+		}
 		return "", CallReceipt{}, errors.New("model call has an intent but no completion receipt; refusing to repeat an unknown effect")
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", CallReceipt{}, err
@@ -751,6 +792,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		if opts.GlobalStopPath != "" && quotaError(err) {
 			if stopErr := writeNew(opts.GlobalStopPath, []byte("quota-or-rate-limit\n")); stopErr != nil && !errors.Is(stopErr, os.ErrExist) {
 				return "", CallReceipt{}, fmt.Errorf("quota failure %v; global stop write failed: %w", err, stopErr)
+			}
+		}
+		if strings.Contains(err.Error(), "Remote Control not connected") {
+			if class, checkErr := ClassifyNARAttempt(dir); checkErr == nil && class == "refused_before_start" {
+				return "", CallReceipt{}, fmt.Errorf("refused_before_start: Remote Control not connected; no provider effect: %w", err)
 			}
 		}
 		return "", CallReceipt{}, err
@@ -1316,7 +1362,13 @@ func unknownCallIntents(root string) ([]string, error) {
 		if !d.IsDir() && d.Name() == "intent.json" {
 			_, err := os.Stat(filepath.Join(filepath.Dir(path), "receipt.json"))
 			if errors.Is(err, os.ErrNotExist) {
-				unknown = append(unknown, path)
+				class, checkErr := ClassifyNARAttempt(filepath.Dir(path))
+				if checkErr != nil {
+					return checkErr
+				}
+				if class != "refused_before_start" {
+					unknown = append(unknown, path)
+				}
 			} else if err != nil {
 				return err
 			}

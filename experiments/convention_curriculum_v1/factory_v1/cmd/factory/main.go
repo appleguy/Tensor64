@@ -35,6 +35,25 @@ func run(args []string) error {
 		return errors.New("usage: factory inspect|plan|run")
 	}
 	cmd := args[0]
+	if cmd == "classify-call" {
+		fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+		dir := fs.String("call-dir", "", "private durable call directory")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *dir == "" || fs.NArg() != 0 {
+			return errors.New("classify-call requires --call-dir")
+		}
+		if err := factory.RequirePrivateOutput(*dir); err != nil {
+			return err
+		}
+		class, err := factory.ClassifyNARAttempt(*dir)
+		if err != nil {
+			return err
+		}
+		fmt.Println(class)
+		return nil
+	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	repo := fs.String("repo", defaultRepo, "canonical Tensor64 repo")
 	p2Packet := fs.String("p2-passages", "", "private P2 passage packet for a manifest-bound plan")

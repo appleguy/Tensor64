@@ -12,7 +12,7 @@ trap 'rmdir "$ROOT/restart.lock"' EXIT
 if tmux has-session -t "$SESSION" 2>/dev/null; then echo 'worker session already exists' >&2; exit 1; fi
 if [ -e "$ROOT/worker.lock" ]; then echo 'worker lock exists; verify no process before manual intervention' >&2; exit 1; fi
 "$PY" - "$RUN" <<'PY'
-import json, sys
+import json, sys, subprocess
 from pathlib import Path
 root = Path(sys.argv[1])
 if not root.is_dir():
@@ -28,12 +28,16 @@ unsafe = []
 for path in unknown:
     rel = path.relative_to(root)
     unit = rel.parts[1]
-    print(f'unknown intent: {rel} ({"explicitly held" if unit in held else "NOT HELD"})')
-    if unit not in held:
+    binary = '/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v18'
+    classed = subprocess.run([binary, 'classify-call', '--call-dir', str(path.parent)], capture_output=True, text=True, check=False)
+    classification = classed.stdout.strip() if classed.returncode == 0 else 'unknown_effect'
+    allowed = unit in held or classification == 'refused_before_start'
+    print(f'incomplete intent: {rel} ({classification}; {"explicitly held" if unit in held else "unheld"})')
+    if not allowed:
         unsafe.append(rel)
 if unsafe:
     raise SystemExit('unheld unknown effects: refusing restart; do not replay')
-print(f'checked unknown effects: {len(unknown)}; all are explicitly held')
+print(f'checked incomplete effects: {len(unknown)}; all held or refused before start')
 PY
 # Recheck immediately before launch; the worker itself acquires its durable lock.
 if [ -e "$STOP" ] || tmux has-session -t "$SESSION" 2>/dev/null || [ -e "$ROOT/worker.lock" ]; then echo 'stop or concurrent worker appeared' >&2; exit 1; fi

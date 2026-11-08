@@ -14,9 +14,10 @@ cd "$REPO" || exit 1
 # A rejected completed output may be re-entered once to let the current binary
 # record its hold. Never loop on an unrecognized/infrastructure Forge failure.
 LAST_FORGE_UNIT=""
+REMOTE_REFUSAL_START=0
 check_unknowns() {
   "$PY" - "$ROOT/run" <<'PYCODE'
-import json, sys
+import json, sys, subprocess
 from pathlib import Path
 root = Path(sys.argv[1])
 completed = set()
@@ -25,8 +26,14 @@ for path in (root/'cursors').glob('*.json'):
 report = json.loads((root/'run-report.json').read_bytes())
 held = {u['unit_id'] for u in report.get('unit_results', []) if u.get('outcome') == 'held_unknown_effect'} & completed
 unknown = [p for p in root.glob('units/*/*/calls/*/intent.json') if not (p.parent/'receipt.json').is_file()]
-unsafe = [p for p in unknown if p.relative_to(root).parts[1] not in held]
-for path in unknown: print(f'unknown effect: {path.relative_to(root)}')
+unsafe = []
+for path in unknown:
+    command = ['/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v18', 'classify-call', '--call-dir', str(path.parent)]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    classification = result.stdout.strip() if result.returncode == 0 else 'unknown_effect'
+    print(f'incomplete effect: {path.relative_to(root)} ({classification})')
+    if classification != 'refused_before_start' and path.relative_to(root).parts[1] not in held:
+        unsafe.append(path)
 if unsafe: raise SystemExit('unheld unknown effects; do not retry')
 PYCODE
 }
@@ -38,6 +45,14 @@ while :; do
   RC=$?
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
   if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then
+    if grep -Fq 'refused_before_start: Remote Control not connected' "$BATCH/factory.log"; then
+      check_unknowns || exit 1
+      if [ "$REMOTE_REFUSAL_START" -eq 0 ]; then REMOTE_REFUSAL_START=$SECONDS; fi
+      if [ "$((SECONDS - REMOTE_REFUSAL_START))" -ge 1800 ]; then echo 'Remote Control unavailable for 30 minutes; stopping'; exit 1; fi
+      echo 'Remote Control pre-start refusal: wait up to 2 minutes before safe new attempt'
+      for unused in {1..12}; do [ -e "$STOP" ] && { echo 'shared stop set'; exit 0; }; sleep 10; done
+      continue
+    fi
     if grep -Fq 'existing forge.py command failed: exit status 2; stderr="ERROR: ' "$BATCH/factory.log"; then
       check_unknowns || exit 1
       UNIT=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("current_unit", ""))' "$ROOT/run/cursors/luna-terra.json") || exit 1
@@ -50,6 +65,7 @@ while :; do
     echo "factory stopped rc=$RC; inspect $BATCH/factory.log"; exit 1
   fi
   check_unknowns || exit 1
+  REMOTE_REFUSAL_START=0
   "$PY" -m experiments.convention_curriculum_v1.compile_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --out-dir "$BATCH/native" >"$BATCH/compile.log" 2>&1 || { echo "compile failed; inspect $BATCH/compile.log"; exit 1; }
   M="$BATCH/native/pilot-manifest.json"; H=$(shasum -a 256 "$M" | awk '{print $1}')
   "$PY" -m experiments.convention_curriculum_v1.qualify_p2_qa_v1 --plan "$PLAN" --run-root "$ROOT/run" --manifest "$M" --manifest-sha256 "$H" --out-dir "$BATCH/qualified" >"$BATCH/qualify.log" 2>&1 || { echo "qualification failed; inspect $BATCH/qualify.log"; exit 1; }
