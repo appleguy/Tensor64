@@ -15,7 +15,12 @@ if [ "$INVOKER" = local ]; then
     *) echo "unsupported local route marker: $ROUTE_PLAN" >&2; exit 1 ;;
   esac
   INV_ARGS=(--invoker local --route-plan "$ROUTE_PLAN" --local-pool "$Q/local-slots")
-  # Sabi author deployment: WRX tp2 (8 slots, Tensor64 may use 6). W680 is back with the fleet.
+  # Sabi author deployment. qa-pilot/shard1-sabi-profile (lines: base, model, slots) picks the
+  # live server when present; otherwise WRX tp2 (8 slots, Tensor64 may use 6).
+  if [ -s "$Q/shard1-sabi-profile" ]; then
+    { read -r PB; read -r PM; read -r PS; } < "$Q/shard1-sabi-profile"
+    export T64_SABI_BASE="$PB" T64_SABI_MODEL="$PM" T64_SABI_SLOTS="$PS"
+  fi
   export T64_SABI_BASE="${T64_SABI_BASE:-http://127.0.0.1:19360/v1}"
   export T64_SABI_MODEL="${T64_SABI_MODEL:-wrx80/sabi-llama-tp2}"
   export T64_SABI_SLOTS="${T64_SABI_SLOTS:-6}"
