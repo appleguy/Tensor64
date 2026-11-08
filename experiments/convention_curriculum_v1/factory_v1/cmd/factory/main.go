@@ -37,6 +37,7 @@ func run(args []string) error {
 	cmd := args[0]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	repo := fs.String("repo", defaultRepo, "canonical Tensor64 repo")
+	p2Packet := fs.String("p2-passages", "", "private P2 passage packet for a manifest-bound plan")
 	panel := fs.String("source-panel", defaultPanel, "reviewed source metadata JSONL")
 	units := fs.Int("units", 40, "required distinct concept units")
 	out := fs.String("out", "", "private JSON output path (plan only)")
@@ -65,7 +66,7 @@ func run(args []string) error {
 		return fmt.Errorf("unknown command %q", cmd)
 	}
 	if cmd == "run" {
-		if *authorModel != "" || *criticModel != "" {
+		if *authorModel != "" || *criticModel != "" || *p2Packet != "" {
 			return errors.New("run uses saved plan bindings; route overrides are prohibited")
 		}
 		if *planPath == "" || *outRoot == "" {
@@ -107,17 +108,21 @@ func run(args []string) error {
 	}
 	base := filepath.Join(*repo, "experiments", "convention_curriculum_v1")
 	contract := filepath.Join(base, "contract_v1")
-	catalog, err := factory.LoadCatalog(
-		filepath.Join(contract, "SOURCE_FAMILY_REGISTRY_v1.json"),
-		filepath.Join(base, "starter_sources.jsonl"),
-		*panel,
-	)
+	var catalog factory.Catalog
+	if *p2Packet != "" {
+		catalog, err = factory.LoadP2Catalog(*p2Packet)
+	} else {
+		catalog, err = factory.LoadCatalog(filepath.Join(contract, "SOURCE_FAMILY_REGISTRY_v1.json"), filepath.Join(base, "starter_sources.jsonl"), *panel)
+	}
 	if err != nil {
 		return err
 	}
 	plan, err := factory.BuildPlan(*units, catalog, filepath.Join(contract, "DEFICIT_MATRIX_v1.json"), route)
 	if err != nil {
 		return err
+	}
+	if *p2Packet != "" {
+		plan.SourceStatus = "p2_train_bound_unreviewed"
 	}
 	type sourceSummary struct {
 		SourceID    string `json:"source_id"`

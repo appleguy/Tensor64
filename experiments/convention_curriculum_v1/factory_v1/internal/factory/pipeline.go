@@ -75,6 +75,7 @@ type PipelineOptions struct {
 	Timeout         time.Duration
 	Invoker         ModelInvoker
 	RouteBinding    RouteBinding
+	verifiedPlanSHA string
 }
 
 // RunUnit executes the existing Forge author/critic/repair contract for one
@@ -89,8 +90,8 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 		return UnitResult{}, errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
 	}
 	// Direct unit calls must not bypass the P2 source-admission hold.
-	if err := requireP2SourceAdmission(Plan{}); err != nil {
-		return UnitResult{}, err
+	if opts.verifiedPlanSHA != planSHA || planSHA == "" {
+		return UnitResult{}, errors.New("P2 TRAIN plan must be verified by RunPlan")
 	}
 	if err := opts.RouteBinding.Validate(); err != nil {
 		return UnitResult{}, err
@@ -716,6 +717,7 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 		return PlanRunReport{}, err
 	}
 	planSHA := shaText(string(planData))
+	opts.verifiedPlanSHA = planSHA
 	start := time.Now()
 	reportPath := filepath.Join(filepath.Clean(opts.OutputRoot), "run-report.json")
 	report := PlanRunReport{Schema: "t64-factory-run-v1", PlanSHA256: planSHA, RequestedUnits: plan.RequestedUnits,

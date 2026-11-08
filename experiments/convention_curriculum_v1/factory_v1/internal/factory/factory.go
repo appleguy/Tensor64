@@ -23,20 +23,21 @@ const (
 )
 
 type Source struct {
-	SourceID            string `json:"source_id"`
-	SourceGroup         string `json:"source_group"`
-	FactCluster         string `json:"fact_cluster"`
-	Topic               string `json:"topic"`
-	Kind                string `json:"kind"`
-	Title               string `json:"title"`
-	Locator             string `json:"locator"`
-	Role                string `json:"role"`
-	ApprovedForTraining bool   `json:"approved_for_training"`
-	FixtureOnly         bool   `json:"fixture_only"`
-	Text                string `json:"text"`
-	SourceSHA256        string `json:"source_sha256"`
-	RightsClass         string `json:"rights_class"`
-	CreditState         string `json:"credit_state"`
+	P2                  *P2Binding `json:"p2,omitempty"`
+	SourceID            string     `json:"source_id"`
+	SourceGroup         string     `json:"source_group"`
+	FactCluster         string     `json:"fact_cluster"`
+	Topic               string     `json:"topic"`
+	Kind                string     `json:"kind"`
+	Title               string     `json:"title"`
+	Locator             string     `json:"locator"`
+	Role                string     `json:"role"`
+	ApprovedForTraining bool       `json:"approved_for_training"`
+	FixtureOnly         bool       `json:"fixture_only"`
+	Text                string     `json:"text"`
+	SourceSHA256        string     `json:"source_sha256"`
+	RightsClass         string     `json:"rights_class"`
+	CreditState         string     `json:"credit_state"`
 }
 
 type Cell struct {
@@ -239,6 +240,11 @@ func BuildPlan(requested int, catalog Catalog, matrixPath string, route RouteBin
 		}
 		neutral := topCell(byTopicFormat[s.Topic+"\x00grounded_dialogue"])
 		ultra := topCell(byTopicFormat[s.Topic+"\x00persona_dialogue"])
+		// The frozen matrix has no conversation/persona cell: allocate its
+		// Ultra rewrite to the existing persona deficit, never invent a cell.
+		if ultra == nil && s.P2 != nil {
+			ultra = topCell(byTopicFormat["ultra_persona\x00persona_dialogue"])
+		}
 		if neutral == nil || ultra == nil {
 			continue
 		}

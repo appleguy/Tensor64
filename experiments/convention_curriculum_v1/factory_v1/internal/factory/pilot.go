@@ -305,7 +305,7 @@ func RunSmoke(ctx context.Context, opts PipelineOptions, smoke SmokeOptions) (Sm
 	if err := requireFiles(filepath.Join(exportDir, "examples.jsonl"), filepath.Join(exportDir, "report.json")); err != nil {
 		return report, fmt.Errorf("incomplete existing provisional export: %w", err)
 	}
-	qualified, drops, err := qualifyExamples(ctx, opts.RepoRoot, filepath.Join(exportDir, "examples.jsonl"), smoke, profile)
+	qualified, drops, err := qualifyExamples(ctx, opts.RepoRoot, filepath.Join(exportDir, "examples.jsonl"), smoke, profile, plan, run)
 	if err != nil {
 		return report, err
 	}
@@ -331,7 +331,7 @@ type dropSummary struct {
 	ByReason map[string]int
 }
 
-func qualifyExamples(ctx context.Context, repoRoot, path string, smoke SmokeOptions, profile TokenizerProfile) ([]byte, dropSummary, error) {
+func qualifyExamples(ctx context.Context, repoRoot, path string, smoke SmokeOptions, profile TokenizerProfile, plan Plan, run PlanRunReport) ([]byte, dropSummary, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, dropSummary{}, err
@@ -398,6 +398,9 @@ func qualifyExamples(ctx context.Context, repoRoot, path string, smoke SmokeOpti
 		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
 			return nil, summary, err
 		}
+		if err := annotatePilotRecord(row, plan, run); err != nil {
+			return nil, summary, err
+		}
 		row["pilot_label"] = smoke.Label
 		row["provisional_eos_token_id"] = smoke.EOSID
 		row["encode_special_tokens_requested"] = smoke.EncodeSpecialTokens
@@ -433,6 +436,8 @@ func summarizeSmokeRoutes(run PlanRunReport, admitted []exportedExample) map[str
 		switch {
 		case example.Generator == "codex/gpt-6-luna" && example.Reviewer == "native-fleet/qwen@qwen3.8-27b-3090":
 			route = "gpt-qwen"
+		case example.Generator == "codex/gpt-6-luna" && example.Reviewer == "codex/gpt-6.1-terra":
+			route = "luna-terra"
 		case example.Generator == "native-fleet/qwen@qwen3.8-27b-3090" && example.Reviewer == "codex/gpt-6-luna":
 			route = "qwen-gpt"
 		default:
@@ -482,4 +487,61 @@ func saveSmokeReport(root string, report SmokeReport) error {
 		return err
 	}
 	return atomicfile.Write(reportPath, append(data, '\n'), 0o600)
+}
+
+// Annotate only from saved, plan-bound call receipts, never inferred controls.
+func annotatePilotRecord(row map[string]any, plan Plan, run PlanRunReport) error {
+	raw, ok := row["source_ids"].([]any)
+	if !ok || len(raw) != 1 {
+		return errors.New("pilot row must cite exactly one P2 source")
+	}
+	id, ok := raw[0].(string)
+	if !ok {
+		return errors.New("invalid source id")
+	}
+	var unit *Unit
+	for i := range plan.Units {
+		if plan.Units[i].Source.SourceID == id {
+			unit = &plan.Units[i]
+			break
+		}
+	}
+	if unit == nil || unit.Source.P2 == nil {
+		return errors.New("pilot row source not bound to P2 plan")
+	}
+	var result *UnitResult
+	for i := range run.UnitResults {
+		if run.UnitResults[i].UnitID == unit.UnitID {
+			result = &run.UnitResults[i]
+			break
+		}
+	}
+	if result == nil {
+		return errors.New("pilot row has no matching unit receipts")
+	}
+	var author, critic *CallReceipt
+	for i := range result.CallReceipts {
+		r := &result.CallReceipts[i]
+		if r.Role == "author" {
+			author = r
+		}
+		if r.Role == "critic" {
+			critic = r
+		}
+	}
+	if author == nil || critic == nil || author.Isolation == nil || critic.Isolation == nil || author.Model != plan.RouteBinding.Author.Model || critic.Model != plan.RouteBinding.Critic.Model || author.CriticFamilyClass != plan.RouteBinding.ReviewClass() || critic.CriticFamilyClass != plan.RouteBinding.ReviewClass() {
+		return errors.New("pilot row lacks matching model and isolation receipts")
+	}
+	row["p2_doc_ids"] = []string{id}
+	row["p2_source_family"] = unit.Source.P2.SourceFamily
+	row["critic_family"] = plan.RouteBinding.ReviewClass()
+	row["author_model"] = author.Model
+	row["critic_model"] = critic.Model
+	row["author_route"] = author.Route
+	row["critic_route"] = critic.Route
+	row["author_isolation"] = author.Isolation
+	row["critic_isolation"] = critic.Isolation
+	row["accepted_for_training"] = false
+	row["admission_status"] = "unreviewed_requires_independent_family_and_screening"
+	return nil
 }

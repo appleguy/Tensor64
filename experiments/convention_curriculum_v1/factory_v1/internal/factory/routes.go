@@ -77,7 +77,7 @@ func ValidatePlan(p Plan) error {
 	if p.Schema != "t64-factory-plan-v2" {
 		return errors.New("legacy or invalid plan schema: create a v2 plan with explicit non-Claude route")
 	}
-	if p.SourceStatus != "unverified_p2_train_membership" {
+	if p.SourceStatus != "unverified_p2_train_membership" && p.SourceStatus != "p2_train_bound_unreviewed" {
 		return errors.New("invalid source status: P2 membership has not been verified")
 	}
 	if err := p.RouteBinding.Validate(); err != nil {
@@ -96,8 +96,14 @@ func ValidatePlan(p Plan) error {
 	return nil
 }
 
-// No current registry flag or caller-provided boolean proves membership and
-// independent screening. This must be replaced by receipt-bound P2 verification.
-func requireP2SourceAdmission(Plan) error {
-	return errors.New("P2 TRAIN source membership and screened source binding are not implemented; authoring held")
+// P2 source identity is checked against pinned receipt, full TRAIN manifest and original bytes.
+func requireP2SourceAdmission(p Plan) error {
+	if p.SourceStatus != "p2_train_bound_unreviewed" {
+		return errors.New("P2 TRAIN source membership not bound; authoring held")
+	}
+	sources := make([]Source, 0, len(p.Units))
+	for _, u := range p.Units {
+		sources = append(sources, u.Source)
+	}
+	return verifyP2Sources(sources, p2Root, p2ReceiptSHA, p2TrainSHA)
 }
