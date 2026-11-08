@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,5 +29,31 @@ func TestCallBudgetCountsUnknownIntents(t *testing.T) {
 	}
 	if err := checkCallBudget(root, 2); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRootQANullParentPreservesOriginal(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "response.json")
+	raw := []byte(`{"records":[{"candidate_id":"x"}]}`)
+	if err := os.WriteFile(p, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := normalizeMissingQAParent(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b, []byte(`"parent_candidate_id":null`)) {
+		t.Fatal(string(b))
+	}
+	original, _ := os.ReadFile(p)
+	if !bytes.Equal(raw, original) {
+		t.Fatal("original mutated")
+	}
+	if again, err := normalizeMissingQAParent(p); err != nil || again != out {
+		t.Fatal(again, err)
 	}
 }

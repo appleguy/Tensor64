@@ -216,6 +216,12 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		return bundleRun{}, err
 	}
 	calls = append(calls, call)
+	if stage == "qa" {
+		responsePath, err = normalizeMissingQAParent(responsePath)
+		if err != nil {
+			return bundleRun{}, err
+		}
+	}
 	if _, err := runForgeFile(ctx, opts.RepoRoot, currentDrafts, "normalize", "--packet", packetPath, "--response", responsePath,
 		"--generator", opts.RouteBinding.Author.Model); err != nil {
 		return bundleRun{}, err
@@ -1001,4 +1007,44 @@ func checkCallBudget(root string, max int) error {
 		return fmt.Errorf("NAR call budget exhausted (%d/%d durable intents); cursor saved", count, max)
 	}
 	return nil
+}
+
+// In a root QA packet there can be no parent; preserve the original response
+// and explicitly materialize an omitted null before Forge's strict validator.
+func normalizeMissingQAParent(path string) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return path, nil
+	}
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(obj["records"], &rows); err != nil {
+		return path, nil
+	}
+	changed := false
+	for _, row := range rows {
+		if _, ok := row["parent_candidate_id"]; !ok {
+			row["parent_candidate_id"] = json.RawMessage("null")
+			changed = true
+		}
+	}
+	if !changed {
+		return path, nil
+	}
+	obj["records"], err = json.Marshal(rows)
+	if err != nil {
+		return "", err
+	}
+	result, err := json.Marshal(obj)
+	if err != nil {
+		return "", err
+	}
+	derived := filepath.Join(filepath.Dir(path), "response-root-qa-null-parent.json")
+	if err := writeNewOrVerify(derived, append(result, '\n')); err != nil {
+		return "", err
+	}
+	return derived, nil
 }
