@@ -1,3 +1,5 @@
+**Active amendment:** [Supply-scaled all-chat SFT](PREREG_AMENDMENT_sft_chat_scaled.md).
+
 # G2-B preregistration: 16K short-answer training
 
 **Design in parallel; freeze before execution. UNCLEAN.** This revision supersedes commit `cad5dcc2` wherever its former 8K control, logit KD, 200M main budget or QAT 0.20 conflicts with the current SCO-869 brief and SCO-864 `plan-nov30`. No training or GPU job was launched in this issue. SCO-873 split IDs, exact byte counts, tokenizer and runnable commands are placeholders to bind before execution, not a reason to delay the design. Never train or score the lockbox role. Existing unresolved residuals include 178 legacy train / 4 validation hits and 297 train / 2 selection lexical exclusions; semantic, near-duplicate, source-family and all-turn disjointness are unproven. Label outputs UNCLEAN and make no clean-data claim. Training and scoring are authorized subject to fresh resource admission and the canonical lease.

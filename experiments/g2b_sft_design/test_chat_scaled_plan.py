@@ -28,11 +28,13 @@ def test_scaled_pairs_balance_and_refuse_split_update():
         plan([], {'x': 5})
 
 
-def test_scaled_refuses_a_full_batch_prefix_that_splits_voice_pair():
+def test_scaled_records_a_full_batch_prefix_that_splits_voice_pair():
     rows = [
         {'record_id': 'n', 'n_labels': 1, 'pair_id': 'p', 'voice': 'neutral'},
         {'record_id': 'u', 'n_labels': 1, 'pair_id': 'p', 'voice': 'ultra'},
         {'record_id': 's', 'n_labels': 1},
     ]
-    with pytest.raises(ValueError, match='splits an SFT voice pair'):
-        plan(rows, {'s': 1}, windows_per_update=2, minimum_updates=1)
+    result = plan(rows, {'s': 1}, windows_per_update=2, minimum_updates=1)
+    assert result['updates'] == 5
+    assert result['split_pair'] == {'first': 'n', 'dropped_mate': 'u', 'first_uses': 4, 'mate_uses': 3}
+    assert result['reservation']['u'] == 4
