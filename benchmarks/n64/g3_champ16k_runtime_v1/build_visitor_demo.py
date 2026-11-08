@@ -30,8 +30,13 @@ def main():
         raise ValueError('base is not the validated ctx256 T75 trained-format path')
     if digest(base/meta['rom_file'])!=meta['rom_sha256'] or digest(base/meta['elf_file'])!=meta['elf_sha256']:
         raise ValueError('base build identity mismatch')
+    source_fs=base/'build/obj/fsroot'
+    for name in meta['asset_layout']:
+        expected=meta['source_hashes'].get('g3_asset:'+name,meta['source_hashes'].get('asset:'+name))
+        if not expected or digest(source_fs/name)!=expected:
+            raise ValueError('base asset SHA mismatch: '+name)
     out.mkdir(parents=True); shutil.copytree(base/'source',out/'source')
-    fs=out/'build/obj/fsroot'; fs.parent.mkdir(parents=True); shutil.copytree(base/'build/obj/fsroot',fs)
+    fs=out/'build/obj/fsroot'; fs.parent.mkdir(parents=True); shutil.copytree(source_fs,fs)
     c=out/'source/benchmarks/n64/e2e_decoder_v1'
     (c/'main.c').write_text(stage_guest((c/'main.c').read_text(),(HERE/'visitor_guest_driver.inc').read_text()))
     for name in ('visitor_backend.c','visitor_backend.h','visitor_template.c','visitor_template.h',
