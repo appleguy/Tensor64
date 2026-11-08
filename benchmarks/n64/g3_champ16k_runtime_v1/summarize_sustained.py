@@ -17,13 +17,13 @@ def main():
     args = p.parse_args()
     results = []
     runs = []
-    roms = set()
+    identities = set()
     for path in args.trials:
         r = json.loads((path/'result.json').read_text())
         inputs = json.loads((path/'inputs.json').read_text())
         if not r.get('passed') or not r.get('physical') or not r.get('synthetic_untrained') or len(r['tokens']) != 128:
             raise ValueError(f'{path}: not a passed synthetic physical trial')
-        roms.add(inputs['rom_sha256'])
+        identities.add((inputs['rom_sha256'], inputs['expected_sha256'], inputs['bank_sha256'], inputs['model_sha256']))
         all_tokens = []
         for i, row in enumerate(r['tokens']):
             if int(row['index']) != i: raise ValueError('missing or reordered tokens')
@@ -36,9 +36,10 @@ def main():
                                'sd_job_ms':job*factor,'sd_pi_wait_ms':wait*factor,'other_ms':other*factor})
         results.extend(all_tokens)
         runs.append({'path':str(path),'total_ms':summary([t['total_ms'] for t in all_tokens]),'done':r['done']})
-    if len(roms)!=1: raise ValueError('cannot aggregate different ROMs')
+    if len(identities)!=1: raise ValueError('cannot aggregate different ROM, CPU oracle, bank or model')
+    rom, expected, bank, model = next(iter(identities))
     print(json.dumps({'synthetic_untrained':True,'physical':True,'trial_count':len(runs),
-                      'generated_tokens':len(results),'rom_sha256':next(iter(roms)),
+                      'generated_tokens':len(results),'rom_sha256':rom,'expected_sha256':expected,'bank_sha256':bank,'model_sha256':model,
                       'control_ms_per_token':478,
                       'timing_note':'Instrumented compute includes accelerator/PI waits; other includes uninstrumented compute, DMA stalls and scheduling. SD wait is job plus PI arbitration; CRC/logging excluded.',
                       'aggregate_ms':{k:summary([t[k] for t in results]) for k in results[0]}, 'trials':runs},indent=2))
