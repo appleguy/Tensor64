@@ -1,6 +1,6 @@
 """Stage the existing G3 host replay against exported checkpoint assets."""
 from pathlib import Path
-import os, struct, shutil, subprocess, json
+import os, struct, shutil, subprocess, json, hashlib
 import numpy as np
 from scripts import build_heldout_x5_v6 as up, build_heldout_x5_pingpong_v3 as base, x5v6_moe as moe, build_g3_champ16k_runtime_v1 as assets
 from benchmarks.n64.g3_champ16k_runtime_v1 import stage_decoder, stage_trained_router, configure_sol11, stage_sustained_host, stage_sustained_kv
@@ -42,13 +42,17 @@ def stage(out, checkpoint, arch, p, *, sampler_header=None):
     stage_decoder.stage(src); stage_trained_router.stage(src)
     cdir=src/up.CORE; here=Path('benchmarks/n64/g3_champ16k_runtime_v1')
     configure_sol11.configure(cdir/'x5v6_engram_real.h',8192,geometry=geometry)
-    for f in ('input_row.h','host_binding.h'):
+    t75_pins={'t75_sampler.c':'82141bdeefa9f88c9f1786b9804eddca0fd2a3ee83a4685608e5e1a3432fd35f',
+              't75_sampler.h':'e74ab8d79972838602749f0a810aea5c3130b7c76c2dc643f54bf4a74b24b7fe'}
+    for name,digest in t75_pins.items():
+        if hashlib.sha256((here/name).read_bytes()).hexdigest()!=digest: raise ValueError('T75 sampler binding mismatch')
+    for f in ('input_row.h','host_binding.h','t75_sampler.c','t75_sampler.h'):
         shutil.copyfile(here/f,cdir/('g3_input_row.h' if f=='input_row.h' else f))
     host=cdir/'host_engram_replay.c'; s=host.read_text()
     def once(s, old, new):
         if s.count(old)!=1: raise ValueError('host staging source drift')
         return s.replace(old,new,1)
-    s=once(s,'int main(int argc, char **argv) {','#define G3_TRAINED_ROUTER 1\n#include "host_binding.h"\nint main(int argc, char **argv) {')
+    s=once(s,'int main(int argc, char **argv) {','#define G3_TRAINED_ROUTER 1\n#include "host_binding.h"\n#include "t75_sampler.c"\nint main(int argc, char **argv) {')
     s=once(s,'|| (m.n_layers != 3 && m.n_layers != 2 * X5V6_G)) return 4;','|| (m.n_layers != 3 && m.n_layers != 2 * X5V6_G) || !g3_host_setup(&m)) return 4;')
     host.write_text(s)
     kv=src/up.N64/'kernels/kv_store.c'; kv.write_text(stage_sustained_kv.patch(kv.read_text())); stage_sustained_host.stage(host)
