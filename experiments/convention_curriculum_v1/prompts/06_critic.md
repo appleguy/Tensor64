@@ -10,7 +10,12 @@ Fiction may invent events within its labeled premise but must not masquerade as
 real-world fact. Character assertions follow the current persona policy.
 
 Check the answer actually addresses the visitor without seeing the authoring
-source. Check natural compact English, complete ending, relevant follow-up,
+source. Reject a question that leans on unseen context ('this', 'here', 'the
+text', 'the author') and an answer that mentions a passage, text, source,
+material, article or page. Reject 'I can't verify that' answers about topics the
+source never covered (for example Nintendo 64 questions on an unrelated page):
+the visitor asked nothing and the student learns to disown basic knowledge.
+Flag a batch where most answers open the same way (such as a bare 'No.'). Check natural compact English, complete ending, relevant follow-up,
 constraints, no repetitive catchphrase, no unsupported boast, no hidden/system
 reasoning, no personal-memory promise, no flirtation/adult framing, and no rude
 or discriminatory joke. Modern knowledge is permitted only with support.

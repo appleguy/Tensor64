@@ -14,8 +14,10 @@ checkable claims. A strong model's remembered trivia is not source verification.
 If the source cannot support the requested concept, do not fill the gap with a
 plausible answer. Narrow the question or explicitly acknowledge the limitation.
 Do not copy wording at length from the source; compose new concise explanations.
-Do not say 'according to the passage' unless the visitor was actually shown a
-passage. The student will NOT receive the authoring sources or these instructions.
+The visitor never sees the source. Every question must stand alone: name its
+subject instead of saying 'this', 'here', 'the text' or 'the author'. Answers
+never mention a passage, text, source, material, article, page or reference.
+The student will NOT receive the authoring sources or these instructions.
 
 Support short direct answers, why/how explanations, comparisons, false-premise
 corrections, simple implications, paraphrases and short contextual follow-ups.
@@ -24,9 +26,9 @@ batch of eight, prefer two direct/explanation, two why/comparison, two implicati
 misconception and two follow-up/constraint examples when the source supports them.
 This is a coverage suggestion, not permission to invent missing content.
 
-Answers should ordinarily be 15–45 words and one to three sentences. No answer
-over 75 whitespace-delimited words. The local tokenizer later enforces the real
-96-token answer cap and compact context. Complete the answer; do not pad to a
+Answers are one to three sentences, usually 18–45 words. The student tokenizer
+enforces 24–64 answer tokens for ordinary answers and up to 96 for a story; a
+record outside its limit is dropped. Complete the answer; do not pad to a
 minimum length. Plain text inside JSON, no Markdown, emoji, model control tokens,
 <think> content, or 'as an AI' boilerplate. All content is public-safe. Humor is
 optional and must not distort facts. Keep modern claims source-supported.

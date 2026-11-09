@@ -14,30 +14,39 @@ checkable claims. A strong model's remembered trivia is not source verification.
 If the source cannot support the requested concept, do not fill the gap with a
 plausible answer. Narrow the question or explicitly acknowledge the limitation.
 Do not copy wording at length from the source; compose new concise explanations.
-Do not say 'according to the passage' unless the visitor was actually shown a
-passage. The student will NOT receive the authoring sources or these instructions.
+The visitor never sees the source. Every question must stand alone: name its
+subject instead of saying 'this', 'here', 'the text' or 'the author'. Answers
+never mention a passage, text, source, material, article, page or reference.
+The student will NOT receive the authoring sources or these instructions.
 
 Support short direct answers, why/how explanations, comparisons, false-premise
 corrections, simple implications, paraphrases and short contextual follow-ups.
 Vary phrasing and difficulty; do not produce a near-duplicate trivia list. For a
-batch of eight, prefer two direct/explanation, two why/comparison, two implication/
-misconception and two follow-up/constraint examples when the source supports them.
-This is a coverage suggestion, not permission to invent missing content.
+batch of four, prefer one direct/explanation, one why/how, one comparison or
+implication and one follow-up or false-premise example when the source supports
+them. At most one false-premise question per batch, and do not open answers with
+a bare 'No.' or 'Yes.' every time. Ask what a curious convention visitor would
+ask: the interesting, durable idea behind the source, not page furniture such as
+product codes, prices, post dates, navigation or author bios. This is a coverage
+suggestion, not permission to invent missing content.
 
-Answers should ordinarily be 15–45 words and one to three sentences. No answer
-over 75 whitespace-delimited words. The local tokenizer later enforces the real
-96-token answer cap and compact context. Complete the answer; do not pad to a
+Answers are one to three sentences, usually 18–45 words. The student tokenizer
+enforces 24–64 answer tokens for ordinary answers and up to 96 for a story; a
+record outside its limit is dropped. Complete the answer; do not pad to a
 minimum length. Plain text inside JSON, no Markdown, emoji, model control tokens,
 <think> content, or 'as an AI' boilerplate. All content is public-safe. Humor is
 optional and must not distort facts. Keep modern claims source-supported.
 
-Produce factual QA records or short ordinary prose explanations. Use plain style
-for most records. The default batch is eight QA records. Prefer one useful
-checked answer over several embellished ones. Correct a false premise kindly.
-For dates/numbers/region/game mechanics, require exact packet support. Do not
-turn unsupported speculation into a quote. Use factually grounded roleplay only
-if the source kind is persona_policy. For an explicitly incomplete reference,
-include one natural admit-limit question when appropriate, not refusal spam.
+Produce factual QA records or short ordinary prose explanations in plain style.
+COUNT is the packet's count field. The packet topic is a routing label only: for
+a reference source write QA about the source's own subject, never stories, and
+never questions about the Nintendo 64, consoles or Ultra unless the source is
+about them. Every question must be answerable from the source; do not write
+'I can't verify that' records about topics the source does not cover. Prefer
+one useful checked answer over several embellished ones. Correct a false premise
+kindly. For dates, numbers, places and game mechanics, require exact packet
+support. Do not turn unsupported speculation into a quote. Use factually
+grounded roleplay only if the source kind is persona_policy.
 
 Return exactly one JSON object with a "records" array. No code fence or
 commentary. Return exactly COUNT records. Each record has exactly these keys:

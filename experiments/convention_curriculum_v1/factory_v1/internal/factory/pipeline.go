@@ -55,7 +55,13 @@ type BundleResult struct {
 	Accepted         int    `json:"accepted"`
 	RepairRounds     int    `json:"repair_rounds"`
 	Held             bool   `json:"held"`
+	CriticDeferred   bool   `json:"critic_deferred,omitempty"`
 }
+
+// criticDeferred reports the owner-allowed author-only mode (T64_QA_CRITIC=deferred):
+// normalized drafts and their prompt hashes are kept for a later critic pass,
+// and nothing is admitted until that pass runs.
+func criticDeferred() bool { return os.Getenv("T64_QA_CRITIC") == "deferred" }
 
 type UnknownEffectHold struct {
 	IntentPath string   `json:"intent_path"`
@@ -192,6 +198,10 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 	if persona.bundle.Held {
 		return result, nil
 	}
+	if neutral.bundle.CriticDeferred && persona.bundle.CriticDeferred {
+		result.Outcome = "drafted_critic_deferred"
+		return result, nil
+	}
 	if result.Accepted != DraftsPerUnit {
 		return result, fmt.Errorf("unit %s has %d accepted of %d paired drafts", unit.UnitID, result.Accepted, DraftsPerUnit)
 	}
@@ -309,6 +319,10 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 	}
 	if _, err := os.Stat(currentDrafts); err != nil {
 		return bundleRun{}, fmt.Errorf("normalized %s drafts unavailable: %w", label, err)
+	}
+	if criticDeferred() {
+		return bundleRun{bundle: BundleResult{Stage: stage, DraftCount: count, DraftsPath: currentDrafts, CriticDeferred: true},
+			calls: calls, disagreements: disagreements}, nil
 	}
 
 	for repair := 0; repair <= opts.Config.MaxRepairRounds; repair++ {
