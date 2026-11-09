@@ -86,6 +86,12 @@ func (l LocalChatInvoker) endpoint(r ModelRequest) (string, string, int, error) 
 			base = defaultSabi
 		}
 		return strings.TrimRight(base, "/") + "/chat/completions", "author-sabi", sabiSlots(), nil
+	case r.Model == "local/deepseek-v4.1-flash-maya-s-4090" && r.Role == "critic":
+		base := l.AuthorBase
+		if base == "" {
+			base = defaultDeepSeek
+		}
+		return strings.TrimRight(base, "/") + "/chat/completions", "critic-maya-s", 1, nil
 	case r.Model == "local/glm-5.3-flash" && r.Role == "critic":
 		base := l.CriticBase
 		if base == "" {
@@ -129,6 +135,9 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 	if role == "critic" {
 		wireModel = "glm-5.3-flash"
 	}
+	if role == "critic-maya-s" {
+		wireModel = "deepseek-v4.1-flash-maya-s-4090"
+	}
 	if role == "author-sabi" {
 		wireModel = sabiWireModel()
 		maxTokens = sabiFirstMaxTokens
@@ -165,7 +174,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		}
 		serveStart := time.Now()
 		timeout := localRequestTimeout
-		if role == "critic" {
+		if r.Role == "critic" {
 			timeout = criticRequestTimeout
 		}
 		reqCtx, cancel := context.WithTimeout(ctx, timeout)

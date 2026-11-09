@@ -1604,7 +1604,7 @@ func unknownHoldDetails(root string, paths []string) ([]UnknownEffectHold, error
 
 func validLocalEndpoint(model, endpoint string) bool {
 	switch model {
-	case "local/deepseek-v4.1-flash":
+	case "local/deepseek-v4.1-flash", "local/deepseek-v4.1-flash-maya-s-4090":
 		return endpoint == defaultDeepSeek+"/chat/completions"
 	case "local/w680-sabi-noema":
 		return endpoint == defaultSabi+"/chat/completions"

@@ -276,3 +276,37 @@ func TestLocalDroppedConnectionRetries(t *testing.T) {
 		t.Fatalf("%+v %v calls=%d", r, err, calls.Load())
 	}
 }
+
+func TestMayaCriticBindingAndWire(t *testing.T) {
+	route, err := NewRouteBinding("local/w680-sabi-noema", "local/deepseek-v4.1-flash-maya-s-4090")
+	if err != nil || route.ReviewClass() != "cross-family" {
+		t.Fatalf("route %+v: %v", route, err)
+	}
+	if _, err := NewRouteBinding("local/deepseek-v4.1-flash", "local/deepseek-v4.1-flash-maya-s-4090"); err == nil {
+		t.Fatal("same-family review allowed")
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model string `json:"model"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.Model != "deepseek-v4.1-flash-maya-s-4090" {
+			t.Errorf("model = %s", body.Model)
+		}
+		fmt.Fprint(w, serverJSON("ok"))
+	}))
+	defer s.Close()
+	req := localRequest(t, "critic")
+	req.Model, req.Route, req.Family = route.Critic.Model, route.Critic.Route, route.Critic.Family
+	req.AuthorModel, req.AuthorFamily = route.Author.Model, route.Author.Family
+	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: s.URL + "/v1"}
+	_, pool, slots, err := l.endpoint(req)
+	if err != nil || pool != "critic-maya-s" || slots != 1 {
+		t.Fatalf("pool=%s slots=%d err=%v", pool, slots, err)
+	}
+	if _, err := l.Invoke(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+}
