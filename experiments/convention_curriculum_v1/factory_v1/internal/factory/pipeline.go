@@ -126,6 +126,17 @@ func leadAuditNote(unitID string) (string, error) {
 	return leadAuditLookup("T64_QA_NOTE_FILE", unitID)
 }
 
+// leadAuditSuperseded returns the replacement run root for a unit whose drafts
+// in outputRoot were redone elsewhere (T64_QA_SUPERSEDED_FILE, unit_id<TAB>root).
+// Export skips superseded units everywhere except in their replacement root.
+func leadAuditSuperseded(unitID, outputRoot string) (string, error) {
+	root, err := leadAuditLookup("T64_QA_SUPERSEDED_FILE", unitID)
+	if err != nil || root == "" || filepath.Clean(root) == filepath.Clean(outputRoot) {
+		return "", err
+	}
+	return root, nil
+}
+
 func leadAuditLookup(env, unitID string) (string, error) {
 	path := os.Getenv(env)
 	if path == "" {

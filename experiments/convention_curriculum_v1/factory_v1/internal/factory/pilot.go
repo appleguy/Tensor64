@@ -277,6 +277,13 @@ func RunSmoke(ctx context.Context, opts PipelineOptions, smoke SmokeOptions) (Sm
 
 	reviewed := make([]string, 0)
 	for _, unit := range run.UnitResults {
+		superseded, err := leadAuditSuperseded(unit.UnitID, opts.OutputRoot)
+		if err != nil {
+			return report, err
+		}
+		if superseded != "" {
+			continue
+		}
 		for _, bundle := range unit.Bundles {
 			if bundle.ReviewedPath != "" && bundle.Accepted > 0 {
 				reviewed = append(reviewed, bundle.ReviewedPath)

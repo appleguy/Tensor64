@@ -37,3 +37,20 @@ func TestLeadAuditNote(t *testing.T) {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }
+
+func TestLeadAuditSuperseded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "superseded.tsv")
+	if err := os.WriteFile(path, []byte("g1-1\t/q/redo/run\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("T64_QA_SUPERSEDED_FILE", path)
+	if got, err := leadAuditSuperseded("g1-1", "/q/shard1-w2/run"); err != nil || got != "/q/redo/run" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if got, _ := leadAuditSuperseded("g1-1", "/q/redo/run/"); got != "" {
+		t.Fatalf("replacement root excluded itself: %q", got)
+	}
+	if got, _ := leadAuditSuperseded("g1-2", "/q/shard1-w2/run"); got != "" {
+		t.Fatalf("unlisted unit superseded: %q", got)
+	}
+}
