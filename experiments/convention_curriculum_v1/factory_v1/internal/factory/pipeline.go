@@ -114,6 +114,26 @@ type PipelineOptions struct {
 // claims semantic safety; it prevents persona generation on flagged excerpts.
 var unsuitableSource = regexp.MustCompile(`(?i)\b(?:violence|violent|murder|homicide|rape|raped|sexual|sexually|pornograph\w*|traffick\w*|abus\w*|self[ -]harm|suicide|suicidal|drugs?|narcotics?|cocaine|heroin|methamphetamine|torture|terroris\w*|genocide)\b`)
 
+// leadAuditSkip returns the Lead's recorded reason for skipping a unit, read
+// from the tab-separated file named by T64_QA_SKIP_FILE (unit_id<TAB>reason).
+func leadAuditSkip(unitID string) (string, error) {
+	path := os.Getenv("T64_QA_SKIP_FILE")
+	if path == "" {
+		return "", nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("lead-audit skip file: %w", err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		id, reason, ok := strings.Cut(line, "\t")
+		if ok && strings.TrimSpace(id) == unitID {
+			return strings.TrimSpace(reason), nil
+		}
+	}
+	return "", nil
+}
+
 // RunUnit executes the existing Forge author/critic/repair contract for one
 // source-bound concept unit. It stores every prompt, raw model reply and Forge
 // bundle under the private output root. A recorded in-flight NAR call without a
@@ -168,6 +188,24 @@ func RunUnit(ctx context.Context, opts PipelineOptions, planSHA string, unit Uni
 		}
 		result.CallReceipts = calls
 		result.Disagreements = []string{"child_safety_keyword: " + strings.ToLower(match) + "; source held before persona generation"}
+		return result, nil
+	}
+	if reason, err := leadAuditSkip(unit.UnitID); err != nil {
+		return result, err
+	} else if reason != "" {
+		unknown, err := unknownCallIntents(root)
+		if err != nil {
+			return result, err
+		}
+		if len(unknown) != 0 {
+			return result, errors.New("lead-audit skipped source has unknown-effect intent; explicit hold required")
+		}
+		calls, err := collectUnitCallReceipts(opts.OutputRoot, unit.UnitID)
+		if err != nil {
+			return result, err
+		}
+		result.CallReceipts = calls
+		result.Disagreements = []string{"lead_audit_skip: " + reason + "; source held before generation"}
 		return result, nil
 	}
 	sourcePath := filepath.Join(root, "source.jsonl")

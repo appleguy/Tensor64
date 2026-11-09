@@ -1,0 +1,266 @@
+# Lead personal source audit of the 636 queued shard-1 units (tensor64-lead, 2026-11-09). unit_id<TAB>reason; held before any model call.
+g1-658596	medical
+g1-632435	medical
+g1-660180	medical
+g1-666150	medical
+g1-673371	medical
+g1-771405	medical
+g1-668571	medical
+g1-666964	medical
+g1-664326	medical
+g1-711119	drugs
+g1-663526	chemicals
+g1-664532	politics
+g1-787318	war/politics
+g1-745883	politics
+g1-661565	military crisis
+g1-757185	adult-adjacent
+g1-744804	occult
+g1-740267	adult themes
+g1-774679	sensitive (autism harm)
+g1-672325	ghost/death
+g1-754137	child death poem
+g1-728531	horror
+g1-664132	non-English
+g1-734175	non-English
+g1-764603	code manual
+g1-726308	code/protocol
+g1-659500	course boilerplate
+g1-729703	boilerplate
+g1-775589	essay mill
+g1-627250	essay mill
+g1-698061	course catalogue
+g1-720197	course catalogue
+g1-682336	course catalogue
+g1-735365	course catalogue
+g1-732649	school page
+g1-657286	school page
+g1-739566	boilerplate
+g1-666635	boilerplate
+g1-686030	boilerplate
+g1-625949	spreadsheet
+g1-762840	wiki boilerplate
+g1-767427	boilerplate
+g1-720813	product page
+g1-660652	abstract academic
+g1-665679	abstract academic
+g1-645663	abstract philosophy
+g1-693100	abstract philosophy
+g1-658974	religious doctrine
+g1-772272	religious text, death
+g1-721801	religious doctrine
+g1-657858	creationist misinformation
+g1-792021	legal jargon
+g1-793595	formatting boilerplate
+g1-665304	medical
+g1-665698	politics
+g1-666447	boilerplate
+g1-666723	medical
+g1-668081	medical
+g1-668398	medical
+g1-627525	religious doctrine
+g1-627852	occult
+g1-628382	essay mill
+g1-632758	academic review
+g1-633701	boilerplate
+g1-637836	boilerplate
+g1-642721	boilerplate
+g1-645863	boilerplate
+g1-647548	course catalogue
+g1-664565	obscure conlang
+g1-665596	boilerplate
+g1-666367	paywalled academic
+g1-670357	code
+g1-673590	policy boilerplate
+g1-674946	essay mill
+g1-675750	non-English
+g1-676973	drugs
+g1-677486	boilerplate
+g1-679735	essay mill
+g1-691094	code
+g1-692277	code
+g1-696591	dictionary
+g1-707909	religious text
+g1-709990	religious prophecy
+g1-713427	garbled
+g1-721320	code
+g1-721854	satire, false facts
+g1-723108	pandemic
+g1-724847	abstract academic
+g1-733183	politics
+g1-735468	non-English
+g1-740937	politics/legal
+g1-744469	boilerplate
+g1-744838	disease
+g1-745610	crime
+g1-749782	atrocity
+g1-752129	garbled
+g1-752853	non-English
+g1-757449	boilerplate
+g1-764046	crime
+g1-765808	politics
+g1-766917	war
+g1-767598	religious sermon
+g1-769456	race politics
+g1-770695	race politics
+g1-776467	adult themes
+g1-777221	code
+g1-777596	abstract academic
+g1-782908	boilerplate
+g1-788651	adult themes
+g1-789179	weapons
+g1-792375	boilerplate
+g1-793710	dictionary
+g1-648843	abstract academic
+g1-650069	boilerplate
+g1-652786	death, religious
+g1-653385	boilerplate
+g1-655567	medical
+g1-656841	fake history
+g1-658747	boilerplate
+g1-659063	military
+g1-659553	medical
+g1-661011	course catalogue
+g1-662361	boilerplate
+g1-663677	boilerplate
+g1-664021	boilerplate
+g1-664663	race pseudoscience
+g1-665204	weapons
+g1-665610	war/politics
+g1-665814	garbled
+g1-666523	medical
+g1-667411	drugs
+g1-668594	non-English
+g1-628517	essay mill
+g1-630346	essay mill
+g1-631882	boilerplate
+g1-633082	opinion economics
+g1-633821	medical
+g1-637955	war
+g1-642838	catalogue
+g1-650729	code/protocol
+g1-656040	war
+g1-656834	essay mill
+g1-658412	religious
+g1-659603	weapons
+g1-662429	abstract philosophy
+g1-664395	war propaganda
+g1-664831	essay mill
+g1-665777	ideology
+g1-666741	politics
+g1-667549	abstract academic
+g1-669266	essay mill
+g1-686346	crime/policing
+g1-688867	boilerplate
+g1-690027	essay mill
+g1-691115	war
+g1-692424	suicide theme
+g1-693803	abstract academic
+g1-698562	medical
+g1-699694	disaster deaths
+g1-708002	medical
+g1-712579	non-English
+g1-713531	non-English
+g1-714139	race politics
+g1-715604	pandemic
+g1-717895	adult themes
+g1-718994	abstract philosophy
+g1-721474	religious catalogue
+g1-723326	boilerplate
+g1-724995	medical
+g1-727053	abstract academic
+g1-728100	religious opinion
+g1-733186	reference data
+g1-744045	abstract academic
+g1-745297	medical
+g1-745766	boilerplate
+g1-748390	boilerplate
+g1-749153	religious
+g1-752394	religious text
+g1-753812	politics
+g1-758631	non-English
+g1-760369	medical
+g1-761568	non-English
+g1-767378	non-English
+g1-767627	adult themes
+g1-770993	suicide theme
+g1-771796	opinion essay
+g1-773130	medical
+g1-774773	medical
+g1-776821	politics/religion
+g1-777957	horror, murder
+g1-779772	medical
+g1-781361	abstract academic
+g1-782722	medical
+g1-783106	boilerplate
+g1-784101	murder, religious
+g1-789882	boilerplate
+g1-792912	race politics
+g1-659641	technical botany
+g1-660521	religious
+g1-663688	politics
+g1-664210	medical misinformation
+g1-666559	code/protocol
+g1-666876	boilerplate
+g1-667790	essay mill
+g1-668260	boilerplate
+g1-668595	medical
+g1-627165	essay mill
+g1-629035	weapons/war
+g1-633629	boilerplate
+g1-634580	death
+g1-642996	opinion
+g1-644998	boilerplate
+g1-648574	code
+g1-650242	politics
+g1-651254	policing
+g1-656050	boilerplate
+g1-658864	medical ethics
+g1-661204	alcohol
+g1-664529	suicide
+g1-666804	gore
+g1-668830	medical
+g1-671926	war/politics
+g1-674438	politics
+g1-675526	legal code
+g1-676716	boilerplate
+g1-687130	medical
+g1-692472	crime
+g1-693865	boilerplate
+g1-696404	religious
+g1-699264	adult-adjacent
+g1-699955	medical
+g1-702313	medical
+g1-706869	extremist source
+g1-709888	adult themes
+g1-714624	boilerplate
+g1-718474	boilerplate
+g1-720679	sensitive mental health
+g1-722682	technical app note
+g1-723441	non-English
+g1-725072	medical
+g1-728309	adult themes
+g1-733940	code
+g1-735282	abstract academic
+g1-736850	opinion
+g1-744376	vague
+g1-746955	abstract academic
+g1-748647	religious
+g1-751799	abstract academic
+g1-757814	war/politics
+g1-767038	war
+g1-768444	boilerplate
+g1-770464	weapons
+g1-771311	essay mill
+g1-771912	boilerplate
+g1-774666	religious
+g1-775101	boilerplate
+g1-776152	religious catalogue
+g1-776928	religious
+g1-777520	doom opinion
+g1-779005	weapons
+g1-781804	garbled
+g1-782782	atrocity
+g1-784837	dictionary
+g1-788883	catalogue
+g1-793990	garbled

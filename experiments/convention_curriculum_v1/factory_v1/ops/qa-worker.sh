@@ -27,6 +27,8 @@ if [ "$INVOKER" = local ]; then
   # Critic mode: qa-pilot/shard1-critic-mode holding "deferred" keeps author drafts and
   # prompt hashes for a later critic pass instead of waiting on the shared GLM slot.
   if [ -s "$Q/shard1-critic-mode" ]; then export T64_QA_CRITIC=$(head -1 "$Q/shard1-critic-mode"); fi
+  # Lead source audit: units listed in ops/shard1-lead-skip.tsv are held before any call.
+  export T64_QA_SKIP_FILE="$(cd "$(dirname "$0")" && pwd)/shard1-lead-skip.tsv"
 elif [ "$INVOKER" = nar ]; then
   INV_ARGS=(--invoker nar)
 else
@@ -53,7 +55,7 @@ held = {u['unit_id'] for u in report.get('unit_results', []) if u.get('outcome')
 unknown = [p for p in root.glob('units/*/*/calls/*/intent.json') if not (p.parent/'receipt.json').is_file()]
 unsafe = []
 for path in unknown:
-    command = ['/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v19', 'classify-call', '--call-dir', str(path.parent)]
+    command = ['/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v20', 'classify-call', '--call-dir', str(path.parent)]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     classification = result.stdout.strip() if result.returncode == 0 else 'unknown_effect'
     print(f'incomplete effect: {path.relative_to(root)} ({classification})')
@@ -66,7 +68,7 @@ while :; do
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
   BATCH=$(mktemp -d "$ROOT/batch.XXXXXXXX") || exit 1
   echo "factory invocation in $BATCH"
-  "$BIN/factory-nar-v19" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" "${INV_ARGS[@]}" >"$BATCH/factory.log" 2>&1
+  "$BIN/factory-nar-v20" run --plan-file "$PLAN" --out-root "$ROOT/run" --tokenizer "$TOKEN" --tokenizer-sha256 21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c --max-calls 400 --renewable-budget --global-stop "$STOP" "${INV_ARGS[@]}" >"$BATCH/factory.log" 2>&1
   RC=$?
   if [ -e "$STOP" ]; then echo 'shared stop set'; exit 0; fi
   if [ "$RC" -ne 0 ] && ! grep -q 'NAR invocation call budget exhausted (400/400); cursor saved' "$BATCH/factory.log"; then
