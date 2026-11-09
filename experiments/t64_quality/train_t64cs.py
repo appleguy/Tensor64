@@ -923,6 +923,8 @@ def main() -> None:
     ap.add_argument("--window-replay", type=Path, default=None,
                     help="Corpus-free training: replay the windows recorded by --kd-record (x.npy/y.npy/left.npy) and val.npz from --val-record in this dir; "
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
+    ap.add_argument("--g2b-window-replay-sha", default=None,
+                    help="SHA256 of <window-replay>/g2b_replay_manifest.json: verifies all replay and validation files, tokenizer and architecture; UNCLEAN diagnostic only")
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
     ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache directory or immutable t64-kd-shards-v1 JSON; draw index counts from the record start step, including after pause/resume")
@@ -1030,6 +1032,11 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    if args.g2b_window_replay_sha is not None and any(
+        a.split("=", 1)[0].startswith(("--g2b-cpu-fixture-", "--g2b-production-", "--g2b-general-canary-",
+                                      "--g2b-sft-", "--g2b-branch-")) for a in sys.argv[1:]
+    ):
+        ap.error("G2-B window replay cannot be combined with G2-B fixture, production, canary, SFT or branch flags")
     if args.kd_head_chunk_size < 0:
         ap.error("--kd-head-chunk-size must be 0 (off) or a positive number of positions")
     if args.kd_head_chunk_size and (args.kd_cache is None or args.kd_semantics != "per-position"):
@@ -1246,10 +1253,22 @@ def main() -> None:
     if tokenizer_file.exists():
         from tokenizers import Tokenizer
         is_g2b_tokenizer = Tokenizer.from_file(str(tokenizer_file)).token_to_id("<|t64_bos|>") is not None
-        if is_g2b_tokenizer and not fixture and not production and not canary:
+        replay_binding = args.g2b_window_replay_sha is not None
+        if replay_binding:
+            if (not is_g2b_tokenizer or args.window_replay is None or is_distributed or fixture or production or canary
+                    or sft or args.g2b_branch_bundle is not None or args.g2b_branch_bundle_sha is not None
+                    or args.g2b_general_canary_stop_at is not None or args.kd_record is not None or args.val_record is not None):
+                ap.error("G2-B replay binding requires single-process G2-B window replay without production, canary, fixture, SFT, branch or record modes")
+            from experiments.g2b_sft_design.g2b_window_replay_binding import verify
+            verify(args.window_replay, args.g2b_window_replay_sha, tokenizer_file, args.arch_file,
+                   batch_size=args.batch_size, seq_len=args.seq_len, grad_accum=args.grad_accum)
+            print("[G2-B REPLAY] SHA-bound UNCLEAN diagnostic; not production admission", flush=True)
+        if is_g2b_tokenizer and not fixture and not production and not canary and not replay_binding:
             raise RuntimeError("G2-B missing stable-chat admission binding; production replay, DEV and resume path is not yet wired; refusing training")
         if (fixture or production or canary) and not is_g2b_tokenizer:
             raise ValueError("G2-B CPU fixture requires the G2-B tokenizer ABI")
+    if args.g2b_window_replay_sha is not None and not tokenizer_file.exists():
+        ap.error("G2-B replay binding requires an existing G2-B tokenizer")
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     runtime_vocab_size = len(tokenizer)
     runtime_max_seq_len = max(512, args.seq_len)
