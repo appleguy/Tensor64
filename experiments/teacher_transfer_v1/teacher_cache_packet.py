@@ -104,7 +104,7 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
     sha = np.load(record / "sha.npy")
     student_vocab = student.get_vocab_size(with_added_tokens=True)
     n_micro = n_micro or x.shape[0]
-    assert x.shape == y.shape and x.shape[1:] == (32, 256) and left.shape[:2] == x.shape[:2] and n_micro <= x.shape[0]
+    assert x.ndim == 3 and x.shape == y.shape and x.shape[1] in (16, 32) and x.shape[2] == 256 and left.shape[:2] == x.shape[:2] and n_micro <= x.shape[0]
     bad = [i for i in range(n_micro) if not np.array_equal(sha[i], np.frombuffer(micro_sha(x[i]), dtype=np.uint8))]
     assert not bad, f"micro_sha mismatches {len(bad)}"
     index = np.full((n_micro,) + x.shape[1:], -1, dtype=np.int32)
@@ -112,7 +112,7 @@ def build_plan(record: Path, student: Tokenizer, teacher: Tokenizer, bos_t: int,
     reasons, by_chunk, labelled, mismatches = Counter(), {}, 0, 0
     for micro in range(n_micro):
         bucket = by_chunk.setdefault(micro // chunk_micro, [])
-        for row in range(32):
+        for row in range(x.shape[1]):
             yy = np.asarray(y[micro, row])
             lab = yy != PAD_LABEL
             labelled += int(lab.sum())

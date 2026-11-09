@@ -221,3 +221,20 @@ def test_spec_and_label_check_follow_the_actual_student_vocab(wide_toks, tmp_pat
     np.save(rec / "y.npy", y)
     with pytest.raises(ValueError, match="invalid_label_id"):
         cp.main(_packet_argv(tmp_path, teacher, tp, sp, rec, "bad"))
+
+
+def test_packet_accepts_production_microbatch_16(toks, tmp_path):
+    teacher, student, _, _ = toks
+    rec = _record(tmp_path, student)
+    for name in ("x", "y", "left", "y_len"):
+        path = rec / (name + ".npy")
+        arr = np.load(path)[:, :16].copy()
+        np.save(path, arr)
+    x = np.load(rec / "x.npy")
+    np.save(rec / "sha.npy", np.stack([np.frombuffer(cp.micro_sha(row), dtype=np.uint8) for row in x]))
+    out = tmp_path / "packet"
+    plan = cp.build_plan(rec, student, teacher, BOS, EOS, out, log=lambda *_: None)
+    assert np.load(out / "valid.npy").shape == (2, 16, 256)
+    assert plan["aligned_labelled_positions"] > 0
+    req = json.loads((out / "requests" / "chunk-000.json").read_text())
+    assert max(int(s["sample_id"].split(":")[1]) for s in req["samples"]) == 15
