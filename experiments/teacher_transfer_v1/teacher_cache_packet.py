@@ -43,6 +43,8 @@ def plan_window(ids, student: Tokenizer, teacher: Tokenizer, bos_t: int, eos_t: 
     """Returns (teacher prompt ids, teacher prompt index per student token or -1). Student EOS is translated, not rendered."""
     eos_s = student.token_to_id("<|endoftext|>")
     if eos_s is None:
+        eos_s = student.token_to_id("<|t64_eos|>")
+    if eos_s is None:
         raise ValueError("student EOS missing")
     specials = set(student.get_added_tokens_decoder())
     vocab = student.get_vocab_size(with_added_tokens=True)

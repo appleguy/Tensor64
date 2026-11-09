@@ -238,3 +238,13 @@ def test_packet_accepts_production_microbatch_16(toks, tmp_path):
     assert plan["aligned_labelled_positions"] > 0
     req = json.loads((out / "requests" / "chunk-000.json").read_text())
     assert max(int(s["sample_id"].split(":")[1]) for s in req["samples"]) == 15
+
+
+def test_g2b_student_eos_translates_in_prompt(toks):
+    teacher = toks[0]
+    student = Tokenizer.from_file(str(Path(__file__).resolve().parents[2] / 'g2b_tokenizer' / 'p1_v1' / 'tokenizer.json'))
+    eos = student.token_to_id('<|t64_eos|>')
+    assert eos == 1
+    ids = student.encode('ordinary text', add_special_tokens=False).ids + [eos]
+    prompt, locations = cp.plan_window(ids, student, teacher, BOS, EOS)
+    assert prompt[-1] == EOS and locations[-1] == len(prompt) - 1
