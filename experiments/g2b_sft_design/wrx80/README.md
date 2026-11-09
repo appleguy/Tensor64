@@ -12,7 +12,7 @@ Example, the SHA below is for the conditional chat-scaled v6 candidate; choose a
 Set-Location R:\Tensor64
 # After the owner decision, choose exactly one: 'frozen' or 'ffnA'. Never reuse a staged directory across choices.
 $choice = 'frozen'  # change this one line to 'ffnA' only if owner approves
-$source,$sha = if ($choice -eq 'frozen') { 'P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v6\bundle.json', '27a240c806a54c83eb4eedf1d151821ecb6e2c916d1d46056f85f3b3f4944bd1' } elseif ($choice -eq 'ffnA') { 'P:\working\g2b-production-freeze-ffnA-v1\fallback-chat-scaled\bundle.json', 'c780c4c5dc8a5fee999482ba3e364530d7c652d0f7b467080f67fe42278e95e3' } else { throw 'Unknown architecture selection' }
+$source,$sha = if ($choice -eq 'frozen') { 'P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v7-16x32\bundle.json', '5ef6bf54498d547198f1fb0574723e28e30b7b70bb7cbe3da3dbcb07a99ad096' } elseif ($choice -eq 'ffnA') { 'P:\working\g2b-production-freeze-ffnA-v1\fallback-chat-scaled\bundle.json', 'c780c4c5dc8a5fee999482ba3e364530d7c652d0f7b467080f67fe42278e95e3' } else { throw 'Unknown architecture selection' }
 $stage = "E:\Tensor64\g2b-prod-$choice"
 $runs = "E:\Tensor64\g2b-runs-$choice"
 $seed = 1996  # example only; must be in owner-frozen list
@@ -32,7 +32,7 @@ For automatic restart **after reboot**, register the appropriate script as a Win
 
 ```powershell
 $cred = Get-Credential  # approved task account; do not put the password in a script
-$arg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\main.ps1" -SourceBundle "P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v6\bundle.json" -SourceSha 27a240c806a54c83eb4eedf1d151821ecb6e2c916d1d46056f85f3b3f4944bd1 -StageDir "E:\Tensor64\g2b-prod-v6" -RunRoot "E:\Tensor64\g2b-runs-v6" -Seed <OWNER_SEED> -Gpu 1 -Authorized'
+$arg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\main.ps1" -SourceBundle "P:\working\g2b-production-freeze-v1\candidate-general-only-chat-scaled-v7-16x32\bundle.json" -SourceSha 5ef6bf54498d547198f1fb0574723e28e30b7b70bb7cbe3da3dbcb07a99ad096 -StageDir "E:\Tensor64\g2b-prod-v7-16x32" -RunRoot "E:\Tensor64\g2b-runs-v7-16x32" -Seed <OWNER_SEED> -Gpu 1 -Authorized'
 $act = New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument $arg
 $trigger = New-ScheduledTaskTrigger -AtStartup
 Register-ScheduledTask -TaskName 'T64-G2B-main-seed' -Action $act -Trigger $trigger -User $cred.UserName -Password $cred.GetNetworkCredential().Password
@@ -42,7 +42,7 @@ Run the command once interactively to stage while source mounts are available; s
 
 ```powershell
 Disable-ScheduledTask -TaskName 'T64-G2B-main-seed'
-$branchArg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\branch.ps1" -StageDir "E:\Tensor64\g2b-prod-v6" -RunRoot "E:\Tensor64\g2b-runs-v6" -DraftBranch "E:\Tensor64\g2b-admission\draft-branch.json" -DraftSha <INDEPENDENTLY_VERIFIED_DRAFT_SHA> -Seed <OWNER_SEED> -Gpu 1 -Authorized'
+$branchArg = '-NoProfile -NonInteractive -File "R:\Tensor64\experiments\g2b_sft_design\wrx80\branch.ps1" -StageDir "E:\Tensor64\g2b-prod-v7-16x32" -RunRoot "E:\Tensor64\g2b-runs-v7-16x32" -DraftBranch "E:\Tensor64\g2b-admission\draft-branch.json" -DraftSha <INDEPENDENTLY_VERIFIED_DRAFT_SHA> -Seed <OWNER_SEED> -Gpu 1 -Authorized'
 $branchAct = New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument $branchArg
 Register-ScheduledTask -TaskName 'T64-G2B-branch-seed' -Action $branchAct -Trigger $trigger -User $cred.UserName -Password $cred.GetNetworkCredential().Password
 ```
