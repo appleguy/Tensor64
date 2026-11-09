@@ -1032,6 +1032,18 @@ def main() -> None:
     ap.add_argument("--adamw-capturable", action="store_true",
                     help="Opt-in: set capturable=True on fused CUDA AdamW (default off)")
     args = ap.parse_args()
+    sdpa_env = os.environ.get("T64_SDPA_BACKEND")
+    if sdpa_env is not None:
+        from experiments.t64_quality.sdpa_override import apply_sdpa_override, parse_sdpa_override
+        try:
+            sdpa_selected = parse_sdpa_override(sdpa_env)
+            if sdpa_selected and (args.sdpa_backend != "auto" or any(
+                    flag.strip() in {"sdpa_flash", "sdpa_mem_efficient", "sdpa_math", "sdpa_cudnn"}
+                    for flag in args.opt_flags.split(","))):
+                raise ValueError("T64_SDPA_BACKEND conflicts with --sdpa-backend/--opt-flags")
+            apply_sdpa_override(sdpa_env, torch.backends.cuda)
+        except ValueError as exc:
+            ap.error(str(exc))
     if args.g2b_window_replay_sha is not None and any(
         a.split("=", 1)[0].startswith(("--g2b-cpu-fixture-", "--g2b-production-", "--g2b-general-canary-",
                                       "--g2b-sft-", "--g2b-branch-")) for a in sys.argv[1:]
@@ -1676,6 +1688,8 @@ def main() -> None:
         "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
         "started": dt.datetime.now().astimezone().isoformat(),
     }
+    if sdpa_env is not None:
+        run_meta["t64_sdpa_backend"] = sdpa_env
     if active_opt_flags:
         run_meta["active_opt_flags"] = sorted(set(active_opt_flags))
     if fact_exposure_profile is not None:
