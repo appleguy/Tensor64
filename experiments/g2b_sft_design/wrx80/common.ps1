@@ -2,6 +2,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Set before launching CUDA/PyTorch, for both main and branch processes.
 $env:PYTORCH_CUDA_ALLOC_CONF = 'expandable_segments:True'
+# Make CUDA device indices match nvidia-smi indices (CUDA defaults to fastest-first).
+$env:CUDA_DEVICE_ORDER = 'PCI_BUS_ID'
 function Assert-GpuIdle([int]$Gpu, [int]$MaxMemoryMiB) {
     $rows = @(& nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits)
     if ($LASTEXITCODE -ne 0) { throw 'nvidia-smi failed' }
