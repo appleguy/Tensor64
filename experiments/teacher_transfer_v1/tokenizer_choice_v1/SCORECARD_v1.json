@@ -1,0 +1,141 @@
+{
+  "status": "partial; selection not justified",
+  "selection_and_measurement_same_answers": true,
+  "teacher": "Nemotron 3.5 Lightning post-trained",
+  "teacher_tokenizer_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+  "candidates": {
+    "nemotron-2048": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "912df2e65ba9b9695702a6ac5a56767374054a6dbfdbec7393565267676a1bd9",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 2089,
+        "bytes_per_token": 4.402106270943035
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 2872,
+        "bytes_per_token": 2.6413649025069637
+      }
+    },
+    "nemotron-4096": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "ba16e7d60622b8e863c306f3b754914f31972e409eb48abb85839116e9f820bb",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 1933,
+        "bytes_per_token": 4.757371960682876
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 2300,
+        "bytes_per_token": 3.2982608695652176
+      }
+    },
+    "nemotron-8192": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "931fc4d4db0fc0a7b19c9924292fe866b7dd643d5f567ad55d7d2a8530e6fac2",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 1889,
+        "bytes_per_token": 4.8681842244573845
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 2078,
+        "bytes_per_token": 3.650625601539942
+      }
+    },
+    "nemotron-12288": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "586ade5134e199beed96cbb29d456af49ad4ef5378e77447bc3f1902df905009",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 1873,
+        "bytes_per_token": 4.909770421783236
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 2008,
+        "bytes_per_token": 3.7778884462151394
+      }
+    },
+    "nemotron-16384": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "55982e7138ef4ca180183aafd20b22a4cb9a902222ac07a69eb38e026ceaf9ec",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 1855,
+        "bytes_per_token": 4.957412398921833
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 1948,
+        "bytes_per_token": 3.8942505133470227
+      }
+    },
+    "nemotron-24576": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "d8b3a571acdfe4a2ad998cda1dbff953720f5ee57e327952ab937de8afcdd6ab",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 1849,
+        "bytes_per_token": 4.973499188750676
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 1868,
+        "bytes_per_token": 4.0610278372591
+      }
+    },
+    "p1": {
+      "schema": "tokenizer-choice-compression-v1",
+      "pairs_sha256": "3715665583d016e6e1b0f73e48f18294f6d7c01ecd250abcd09c51da628c5dee",
+      "p1_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "tokenizer_sha256": "21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c",
+      "outputs": {
+        "documents": 48,
+        "bytes": 9196,
+        "tokens": 2012,
+        "bytes_per_token": 4.570576540755467
+      },
+      "inputs": {
+        "documents": 48,
+        "bytes": 7586,
+        "tokens": 1832,
+        "bytes_per_token": 4.140829694323144
+      }
+    }
+  },
+  "not_measured": [
+    "posterior KD",
+    "N64 latency",
+    "training data",
+    "other teachers",
+    "native-trained controls"
+  ]
+}
