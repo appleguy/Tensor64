@@ -90,7 +90,7 @@ func TestLocalSuccessIgnoresReasoningAndRecordsIsolation(t *testing.T) {
 	}
 }
 
-func TestLocalRetries5xxThenSuccess(t *testing.T) {
+func TestLocal5xxDoesNotReplay(t *testing.T) {
 	var calls atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if calls.Add(1) < 3 {
@@ -103,12 +103,12 @@ func TestLocalRetries5xxThenSuccess(t *testing.T) {
 	defer s.Close()
 	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: s.URL + "/v1", RetryDelay: time.Millisecond}
 	r, err := l.Invoke(t.Context(), localRequest(t, "author"))
-	if err != nil || r.Response != "ok" || calls.Load() != 3 {
+	if err == nil || calls.Load() != 1 {
 		t.Fatalf("%+v %v calls=%d", r, err, calls.Load())
 	}
 }
 
-func TestLocal5xxExhaustionHolds(t *testing.T) {
+func TestLocal5xxRemainsUnknown(t *testing.T) {
 	var calls atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
@@ -119,7 +119,7 @@ func TestLocal5xxExhaustionHolds(t *testing.T) {
 	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: s.URL + "/v1", RetryDelay: time.Millisecond}
 	_, err := l.Invoke(t.Context(), localRequest(t, "author"))
 	var held *LocalRetryExhausted
-	if !errors.As(err, &held) || calls.Load() != localAttempts || held.Endpoint != s.URL+"/v1/chat/completions" || len(held.RequestSHA256) != 64 {
+	if err == nil || errors.As(err, &held) || calls.Load() != 1 {
 		t.Fatalf("%v attempts=%d", err, calls.Load())
 	}
 }
@@ -257,7 +257,7 @@ func TestLocalHTTPQuotaWordsNeverSetCodexGlobalStop(t *testing.T) {
 	}
 }
 
-func TestLocalDroppedConnectionRetries(t *testing.T) {
+func TestLocalDroppedConnectionDoesNotReplay(t *testing.T) {
 	var calls atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if calls.Add(1) == 1 {
@@ -272,7 +272,7 @@ func TestLocalDroppedConnectionRetries(t *testing.T) {
 	defer s.Close()
 	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: s.URL + "/v1", RetryDelay: time.Millisecond}
 	r, err := l.Invoke(t.Context(), localRequest(t, "author"))
-	if err != nil || r.Response != "ok" || calls.Load() != 2 {
+	if err == nil || calls.Load() != 1 {
 		t.Fatalf("%+v %v calls=%d", r, err, calls.Load())
 	}
 }
@@ -309,4 +309,25 @@ func TestMayaCriticBindingAndWire(t *testing.T) {
 	if _, err := l.Invoke(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestReviewerPoolSelectsFreeReviewer(t *testing.T) {
+	pool := t.TempDir()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	first, releaseFirst, err := acquireReviewer(ctx, pool, "")
+	if err != nil || first != "critic" {
+		t.Fatalf("first %q %v", first, err)
+	}
+	second, releaseSecond, err := acquireReviewer(ctx, pool, "")
+	if err != nil || second != "critic-maya-s" {
+		t.Fatalf("second %q %v", second, err)
+	}
+	releaseFirst()
+	third, releaseThird, err := acquireReviewer(ctx, pool, "")
+	if err != nil || third != "critic" {
+		t.Fatalf("third %q %v", third, err)
+	}
+	releaseSecond()
+	releaseThird()
 }

@@ -167,7 +167,11 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 	requestHashes := []string{requestSHA}
 	for {
 		queueStart := time.Now()
-		release, err := acquireLocalSlot(ctx, pool, role, slots)
+		release := func() {}
+		var err error
+		if held, _ := ctx.Value(heldLocalSlotKey{}).(string); held != role {
+			release, err = acquireLocalSlot(ctx, pool, role, slots)
+		}
 		queueNanos += time.Since(queueStart).Nanoseconds()
 		if err != nil {
 			return ModelResult{}, err
@@ -199,12 +203,9 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 		cancel()
 		serveNanos += time.Since(serveStart).Nanoseconds()
 		release()
-		// Local requests carry no hidden side effects, so transport failures are safe
-		// to resend: refused, reset or dropped connections and a per-request
-		// deadline (but not cancellation of the whole run).
-		retryable := status >= 500 && status <= 599 || errors.Is(callErr, syscall.ECONNREFUSED) ||
-			errors.Is(callErr, syscall.ECONNRESET) || errors.Is(callErr, io.EOF) || errors.Is(callErr, io.ErrUnexpectedEOF) ||
-			(errors.Is(callErr, context.DeadlineExceeded) && ctx.Err() == nil)
+		// Only a refused connection proves the server did not receive the call.
+		// A reset, timeout, EOF or server error can have an unknown effect.
+		retryable := errors.Is(callErr, syscall.ECONNREFUSED)
 		if callErr == nil && status >= 200 && status < 300 {
 			var response struct {
 				Choices []struct {

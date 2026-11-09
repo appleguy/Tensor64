@@ -325,7 +325,7 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 					return bundleRun{}, err
 				}
 				criticPrompt = append(criticPrompt, []byte("\nPILOT LENGTH GATE: accept only ordinary assistant answers within 24–64 tokens under the selected student tokenizer; stories may use up to 96. Do not accept padded or EOS-marked text.\n")...)
-				responsePath, call, err := invokeRecorded(ctx, opts, unit.CriticFamily, "critic", string(criticPrompt), outputSchema("critic"), filepath.Join(base, "calls", fmt.Sprintf("critic-v%d", repair)))
+				responsePath, call, err := invokePooledCritic(ctx, opts, string(criticPrompt), outputSchema("critic"), filepath.Join(base, "calls", fmt.Sprintf("critic-v%d", repair)))
 				if err != nil {
 					return bundleRun{}, err
 				}
@@ -337,6 +337,20 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 				return bundleRun{}, err
 			}
 			reviewer := opts.RouteBinding.Critic.Model
+			// A refused-before-start retry has a sibling receipt; the original
+			// intent still pins the same model for every retry.
+			var reviewIntent CallReceipt
+			intentPath := filepath.Join(base, "calls", fmt.Sprintf("critic-v%d", repair), "intent.json")
+			if err := readJSON(intentPath, &reviewIntent); err != nil {
+				return bundleRun{}, fmt.Errorf("review intent: %w", err)
+			}
+			if reviewIntent.Model != reviewer {
+				maya := reviewIntent.Model == "local/deepseek-v4.1-flash-maya-s-4090" && reviewIntent.Route == "local/deepseek-maya-s" && opts.RouteBinding.ID() == "local-sabi-author/glm-critic"
+				if !maya {
+					return bundleRun{}, errors.New("review intent differs from allowed reviewers")
+				}
+				reviewer = reviewIntent.Model
+			}
 			if _, err := RunForge(ctx, opts.RepoRoot, "bind-review", "--drafts", currentDrafts, "--reviews", reviewPath,
 				"--reviewer", reviewer, "--out", reviewedPath); err != nil {
 				return bundleRun{}, wrapForgeModelRejection(err)
@@ -1377,7 +1391,11 @@ func unitHasSelectedRouteIntents(root string, binding RouteBinding) (bool, error
 		case "author":
 			mismatch = mismatch || intent.Model != binding.Author.Model || intent.Route != binding.Author.Route
 		case "critic":
-			mismatch = mismatch || intent.Model != binding.Critic.Model || intent.Route != binding.Critic.Route
+			allowed := intent.Model == binding.Critic.Model && intent.Route == binding.Critic.Route
+			if binding.Author.Model == "local/w680-sabi-noema" && binding.Critic.Model == "local/glm-5.3-flash" {
+				allowed = allowed || (intent.Model == "local/deepseek-v4.1-flash-maya-s-4090" && intent.Route == "local/deepseek-maya-s")
+			}
+			mismatch = mismatch || !allowed
 		default:
 			mismatch = true
 		}
