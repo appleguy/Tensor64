@@ -29,7 +29,7 @@ unsafe = []
 for path in unknown:
     rel = path.relative_to(root)
     unit = rel.parts[1]
-    binary = '/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v20'
+    binary = '/Volumes/NVM/Tensor64-Private/working/convention_curriculum_factory_v1/factory-nar-v21'
     classed = subprocess.run([binary, 'classify-call', '--call-dir', str(path.parent)], capture_output=True, text=True, check=False)
     classification = classed.stdout.strip() if classed.returncode == 0 else 'unknown_effect'
     allowed = unit in held or classification in ('refused_before_start', 'local_retry_held')

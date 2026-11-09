@@ -23,3 +23,17 @@ func TestLeadAuditSkip(t *testing.T) {
 		t.Fatalf("unset file still skipped: %q", got)
 	}
 }
+
+func TestLeadAuditNote(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.tsv")
+	if err := os.WriteFile(path, []byte("g1-1\tAsk about lodestone; no healing claims.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("T64_QA_NOTE_FILE", path)
+	if got, err := leadAuditNote("g1-1"); err != nil || got != "Ask about lodestone; no healing claims." {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if got, err := leadAuditNote("g1-2"); err != nil || got != "" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

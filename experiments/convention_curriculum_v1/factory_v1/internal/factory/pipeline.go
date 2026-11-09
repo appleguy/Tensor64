@@ -117,13 +117,23 @@ var unsuitableSource = regexp.MustCompile(`(?i)\b(?:violence|violent|murder|homi
 // leadAuditSkip returns the Lead's recorded reason for skipping a unit, read
 // from the tab-separated file named by T64_QA_SKIP_FILE (unit_id<TAB>reason).
 func leadAuditSkip(unitID string) (string, error) {
-	path := os.Getenv("T64_QA_SKIP_FILE")
+	return leadAuditLookup("T64_QA_SKIP_FILE", unitID)
+}
+
+// leadAuditNote returns the Lead's per-source author note for a unit, read
+// from T64_QA_NOTE_FILE (unit_id<TAB>note); it is appended to author prompts.
+func leadAuditNote(unitID string) (string, error) {
+	return leadAuditLookup("T64_QA_NOTE_FILE", unitID)
+}
+
+func leadAuditLookup(env, unitID string) (string, error) {
+	path := os.Getenv(env)
 	if path == "" {
 		return "", nil
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("lead-audit skip file: %w", err)
+		return "", fmt.Errorf("lead-audit %s: %w", env, err)
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		id, reason, ok := strings.Cut(line, "\t")
@@ -296,6 +306,14 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		return bundleRun{}, errors.New("Forge packet is empty")
 	}
 	budgetPrompt := string(prompt) + "\nPILOT LENGTH GATE: each ordinary assistant answer must encode to 24–64 tokens under the explicitly selected student tokenizer. Do not pad an answer to meet the minimum. Stories may use up to 96 tokens. Never type an EOS marker into answer text; the native compiler appends the configured EOS token. Any record outside the applicable token limit will be dropped.\n"
+	note, err := leadAuditNote(unit.UnitID)
+	if err != nil {
+		return bundleRun{}, err
+	}
+	// A unit resumed after its first author call keeps that call's prompt.
+	if _, statErr := os.Stat(filepath.Join(base, "calls", "author-v0", "prompt.txt")); note != "" && errors.Is(statErr, os.ErrNotExist) {
+		budgetPrompt += "\nLEAD NOTE FOR THIS SOURCE: " + note + "\n"
+	}
 	packetDoc := filepath.Join(base, "packet.sha256")
 	if err := writeNewOrVerify(packetDoc, []byte(shaText(string(packet)))); err != nil {
 		return bundleRun{}, err
