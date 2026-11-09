@@ -61,5 +61,11 @@ function Base-Args($Bundle,[string]$BundlePath,[string]$BundleSha,[int]$Seed) {
         '--seed',"$Seed",'--device','cuda','--no-persona-eval','--mix','general=1','--batch-size',"$($s.batch_size)",'--seq-len',"$($s.seq_len)",
         '--grad-accum',"$($s.grad_accum)",'--lr-schedule','wsd','--min-lr-frac','0.1','--qat-bits','4','--qat-scale','q15',
         '--finite-guard','abort','--ckpt-every','500','--ckpt-every-minutes','20','--latest-generations','2',
-        '--ckpt-at-tokens','500000000,1500000000')
+        '--ckpt-at-tokens','500000000,1500000000') + $PerfArgs
 }
+# Screened on GPU0 2026-11-09 (t-train.6): ~78k tok/s vs ~25k eager at 16x32x256; matches torch 2.14 eager
+# within ~0.05 NLL at 120 updates, but torch 2.14 itself trails torch 2.3.1 by ~0.19 at 100 (t-train.6.2, open;
+# not SDPA: 2.14 default already picks mem-efficient and every backend shows the same ~2.3% step-1 grad gap).
+# Needs the torch 2.14 + triton venv (T:\z-scratch\t64q1\torch_upgrade_20261020\venv); torch 2.3.1 cannot compile.
+$PerfArgs = @('--compile','model','--defer-telemetry','--fused-ce','chunked','--pinned-prefetch','--moe-fast','compact',
+    '--engram-vector-hash','--device-telemetry','--defer-stats','--moe-telemetry-log-only','--s2-no-sync','--moe-dispatch','static')
