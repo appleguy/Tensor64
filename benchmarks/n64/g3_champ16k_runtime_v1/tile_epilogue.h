@@ -1,0 +1,46 @@
+/* Guest-only experimental tile epilogue. The fenced overlay publishes a count
+ * only after each 128-byte output DMA is idle. This word is in the overlay's
+ * saved DMEM, not RDRAM; the init command and its syncpoint make its ownership
+ * unambiguous even after a different overlay ran. */
+#define G3_TILE_COUNTER ((volatile uint32_t *)0xA4000F24u)
+static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float *out) {
+    (void)ctx;
+    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) {
+        int32_t *dots = state.q6;
+        if (!rsp_gemv(ctx,m,q,dots)) return false;
+        float f=q->scale/64.0f;
+        for (unsigned i=0;i<m->rows;i++) out[i]=(float)dots[i]*f;
+        return true;
+    }
+    uint64_t waited=0;
+    rspq_write(scaled_overlay,2,0);
+    rspq_syncpoint_t init=w7_sp_new();
+    if (!G3_TILE_SP_WAIT(init,&waited) || *G3_TILE_COUNTER != 0) return false;
+    kernel_cache_wb(q->act,m->cols*sizeof(q->act[0]));
+    kernel_cache_wb(q->sums,(m->cols/64)*sizeof(q->sums[0]));
+    rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(q->act),w7_phys24(raw),m->rows,
+               w7_phys24(m->scales),w7_phys24(q->sums),m->cols/64,0);
+    rspq_flush();
+    float f=q->scale/64.0f;
+    for (unsigned tile=0;tile<m->rows/32;tile++) {
+        uint32_t start=TICKS_READ();
+        G3_TILE_WAIT_BEGIN();
+        while (*G3_TILE_COUNTER < tile+1) {
+            if (w7_expired(start,(uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) {
+                G3_TILE_WAIT_END(); return false;
+            }
+        }
+        G3_TILE_WAIT_END();
+        kernel_cache_inv(raw+tile*64,128);
+        int32_t dots[32];
+        unpack_dots(raw+tile*64,32,dots);
+        for (unsigned j=0;j<32;j++) out[tile*32+j]=(float)dots[j]*f;
+    }
+    /* The output DMA finished, but keep the overlay live until the command
+     * itself has returned before another overlay can reuse its DMEM. */
+    rspq_syncpoint_t done=w7_sp_new();
+    if (!G3_TILE_SP_WAIT(done,&waited)) return false;
+    if (stream.policy == POL_SD_SCHED && sd_pending &&
+        w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;
+    return true;
+}
