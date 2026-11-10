@@ -56,6 +56,7 @@ def main():
     p.add_argument('--verify-rom',type=Path,required=True); p.add_argument('--bank',type=Path,required=True)
     p.add_argument('--bank-sha256',required=True); p.add_argument('--output',type=Path,required=True)
     p.add_argument('--prompt',required=True); p.add_argument('--verify-timeout',type=int,default=1200)
+    p.add_argument('--wait-lock',type=float,default=3600)
     a=p.parse_args(); prompt=a.prompt.encode('ascii')
     if not prompt or len(prompt)>128 or any(c<32 or c>=127 for c in prompt): raise ValueError('ASCII printable prompt, 1..128 bytes required')
     identity=json.loads((a.build/'build_identity.json').read_text()); base=json.loads((a.base/'manifest.json').read_text())
@@ -66,7 +67,7 @@ def main():
     out=a.output; out.mkdir(parents=True,exist_ok=False)
     (out/'inputs.json').write_text(json.dumps({'rom':sha(rom),'elf':sha(elf),'bank':a.bank_sha256,'extents':extents,'prompt':a.prompt,'synthetic':True},indent=2)+'\n')
     live.guard()
-    with sc64_session('synthetic visitor live demo',wait_timeout=60,hold_timeout=2400,preflight_ping=True,teardown_reboot=True):
+    with sc64_session('synthetic visitor live demo',wait_timeout=a.wait_lock,hold_timeout=2400,preflight_ping=True,teardown_reboot=True):
         ftdi,serial=discover_ports()
         r=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(r.stdout+r.stderr)
