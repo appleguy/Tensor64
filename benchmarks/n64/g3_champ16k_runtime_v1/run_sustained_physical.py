@@ -76,6 +76,7 @@ def main():
     ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
     ap.add_argument('--wait-timeout', type=int, default=60, help='seconds to queue for the SC64 lease')
     ap.add_argument('--edge-timer', choices=('off','on'), help='SRAM boot control for an edge-trace ROM')
+    ap.add_argument('--edge-capture', choices=('off','on'), default='on', help='gate edge observations in an edge-trace ROM')
     a = ap.parse_args()
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
@@ -123,7 +124,7 @@ def main():
         upload_args=[str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow']
         if a.edge_timer is not None:
             import struct
-            mode=int(a.edge_timer=='on')
+            mode=int(a.edge_timer=='on') | (2 if a.edge_capture=='off' else 0)
             save=out/'edge_config.sav'
             save.write_bytes(struct.pack('>III',0x47334544,mode,mode^0xffffffff)+bytes(32768-12))
             upload_args += ['--save',str(save)]

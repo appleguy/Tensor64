@@ -604,7 +604,7 @@ def main_bytes(*args, **kwargs):
         s = s.replace(anchor, anchor + '\n#include "g3_edge_capture.h"', 1)
         anchor = '        uint32_t t0=TICKS_READ();'
         if s.count(anchor) != 1: raise ValueError('edge start drift')
-        s = s.replace(anchor, '        g3_edge_capture=(pos==127); g3_edge_active=(pos>=127);\n' + anchor, 1)
+        s = s.replace(anchor, '        g3_edge_capture=g3_edge_enabled && (pos==127); g3_edge_active=g3_edge_enabled && (pos>=127);\n' + anchor, 1)
         anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
         if s.count(anchor) != 1: raise ValueError('edge stop drift')
         s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false;', 1)
