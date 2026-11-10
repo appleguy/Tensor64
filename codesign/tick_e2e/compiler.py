@@ -45,7 +45,10 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if expand_dma:
         from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:
-            if prefix.endswith(('.wg', '.wu')):
+            if '.attention.' in prefix:
+                from .sp_attention import expand_half
+                graph = expand_half(graph, prefix)
+            elif prefix.endswith(('.wg', '.wu')):
                 graph = expand_g3_tiled(graph, prefix)
             elif prefix.endswith(('.eg', '.eu')):
                 graph = expand_g3_expert(graph, prefix)
