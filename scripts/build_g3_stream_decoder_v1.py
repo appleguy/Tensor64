@@ -44,6 +44,7 @@ t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_s
 T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
+FFN_OVERLAP = False
 SD_BASE = 8192
 SD_EXTENTS = None
 SD_GEOMETRY = None
@@ -163,6 +164,25 @@ def staged(source, *args, **kwargs):
             }
             memset(s->wcodes + h * E_CTX + n, 0, (E_CTX - n) * sizeof(s->wcodes[0]));''')
         hashes['g3_source:attention_tail_clear'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if FFN_OVERLAP:
+        content = (HERE / 'ffn_overlap.h').read_bytes()
+        (cdir / 'g3_ffn_overlap.h').write_bytes(content)
+        hashes['g3_source:ffn_overlap'] = hashlib.sha256(content).hexdigest()
+        path = cdir / 'e2e_core.h'
+        stage.replace_once(path, '    bool (*ffn_gate_up)(void *ctx, const void *model, void *state, unsigned layer);',
+            '    bool (*ffn_gate_up)(void *ctx, const void *model, void *state, unsigned layer);\n'
+            '    bool (*ffn_expert_cached)(void *ctx, const void *model, void *state, unsigned layer);')
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, '''            if (!gemv_with_quant(s, be, &EX[0], &s->quant, s->gate) ||
+                !gemv_with_quant(s, be, &EX[1], &s->quant, s->up)) return -1;
+            TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));''',
+            '''            if (be->ffn_expert_cached) {
+                if (!be->ffn_expert_cached(be->ctx,m,s,layer)) return -1;
+            } else {
+                if (!gemv_with_quant(s, be, &EX[0], &s->quant, s->gate) ||
+                    !gemv_with_quant(s, be, &EX[1], &s->quant, s->up)) return -1;
+                TICK(s, S_ACT, t64_swiglu(s->gate, s->up, X5V6_MOE_EXPERT, s->ff));
+            }''')
     if ATTN_PIPELINE:
         content = (HERE / 'attention_pipeline.h').read_bytes()
         (cdir / 'g3_attention_pipeline.h').write_bytes(content)
@@ -250,6 +270,7 @@ def write_json(path, data):
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
+        data['g3_runtime']['ffn_expert_overlap'] = FFN_OVERLAP
         data['g3_runtime']['attention_pipeline'] = ATTN_PIPELINE
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
@@ -312,6 +333,14 @@ def main_bytes(*args, **kwargs):
         old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
         if s.count(old) != 1: raise ValueError('attention backend source drift')
         s = s.replace(old, '    .attention_core = g3_attention_pipeline,\n' + old, 1)
+    if FFN_OVERLAP:
+        marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+        if s.count(marker) != 1: raise ValueError('FFN overlap source drift')
+        wait = 'g3_prof_sp_wait' if SUSTAINED_PROFILE else 'w7_sp_wait'
+        s = s.replace(marker, '#define G3_FFN_SP_WAIT ' + wait + '\n#include "g3_ffn_overlap.h"\n' + marker, 1)
+        old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
+        if s.count(old) != 1: raise ValueError('FFN overlap backend drift')
+        s = s.replace(old, '    .ffn_gate_up = g3_ffn_overlap, .ffn_expert_cached = g3_ffn_expert_cached,\n' + old, 1)
     if NO_TRACE_BUFFER:
         old = '''    trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
     if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
@@ -337,6 +366,8 @@ if __name__ == '__main__':
         packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
         ROUTER_PAYLOAD = packer.pack(Path(sys.argv[i+1]))
         del sys.argv[i:i+2]
+    FFN_OVERLAP = '--g3-ffn-expert-overlap' in sys.argv[1:]
+    if FFN_OVERLAP: sys.argv.remove('--g3-ffn-expert-overlap')
     ATTN_PIPELINE = '--g3-attention-pipeline' in sys.argv[1:]
     if ATTN_PIPELINE: sys.argv.remove('--g3-attention-pipeline')
     ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]
@@ -420,6 +451,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
     if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG):
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
+    if FFN_OVERLAP and not SUSTAINED:
+        raise SystemExit('--g3-ffn-expert-overlap requires sustained physical mode')
     if ATTN_PIPELINE and not SUSTAINED:
         raise SystemExit('--g3-attention-pipeline requires sustained physical mode')
     if TWO_SLOT_RING and not SUSTAINED:

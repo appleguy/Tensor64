@@ -62,6 +62,12 @@ assert '#include "g3_attention_pipeline.h"' in pipe
 assert '.attention_core = g3_attention_pipeline' in pipe
 assert 'static bool g3_prof_sp_wait(' in pipe
 builder.ATTN_PIPELINE = False
+builder.FFN_OVERLAP = True
+ffn = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert '#define G3_FFN_SP_WAIT g3_prof_sp_wait' in ffn
+assert '#include "g3_ffn_overlap.h"' in ffn
+assert '.ffn_gate_up = g3_ffn_overlap, .ffn_expert_cached = g3_ffn_expert_cached' in ffn
+builder.FFN_OVERLAP = False
 builder.T75 = False
 builder.NO_TRACE_BUFFER = False
 builder.SUSTAINED_PROFILE = False
