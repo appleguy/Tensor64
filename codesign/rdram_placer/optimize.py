@@ -15,6 +15,10 @@ PHYSICAL = 8_388_608
 TIERS = ('rdram', 'cart_rom')
 
 
+class InfeasiblePlacement(ValueError):
+    """The solver proved that the given placement constraints are infeasible."""
+
+
 def solve(spec):
     """Minimize a supplied event DAG's makespan, or serialized PI service.
 
@@ -185,6 +189,8 @@ def solve(spec):
         objective = sum(costs[i] * x[i,'cart_rom'] for i in range(len(objects)))
     h.minimize(objective)
     if h.getModelStatus() != highspy.HighsModelStatus.kOptimal:
+        if h.getModelStatus() == highspy.HighsModelStatus.kInfeasible:
+            raise InfeasiblePlacement('placement is infeasible')
         raise ValueError('placement infeasible or solver did not prove optimality: ' + str(h.getModelStatus()))
     best = h.val(objective)
     # Keep the primary optimum, then prefer fewer transferred bytes and compact offsets.
