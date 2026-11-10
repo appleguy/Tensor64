@@ -70,6 +70,7 @@ GUARD_PROFILE = False
 RING_REGIONS = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
+ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -319,7 +320,7 @@ def staged(source, *args, **kwargs):
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
-    if EDGE_TRACE:
+    if EDGE_TRACE or ATTN_ALIGN_1024:
         path = cdir / 'e2e_core.c'
         stage.replace_once(path, 'static bool __attribute__((aligned(4096), noinline)) attention(',
                            'static bool __attribute__((aligned(1024), noinline)) attention(')
@@ -643,6 +644,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    ATTN_ALIGN_1024 = '--g3-attn-align1024' in sys.argv[1:]
+    if ATTN_ALIGN_1024: sys.argv.remove('--g3-attn-align1024')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
