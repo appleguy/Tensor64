@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/t64.tick.arch.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "model",
+    "layers",
+    "engram",
+    "execution",
+    "storage",
+    "hardware",
+    "evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "t64.tick.arch.v1"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hidden_width",
+        "vocab_size",
+        "context_length",
+        "groups",
+        "layers_per_group",
+        "visits",
+        "kv_share_visits",
+        "quantization",
+        "head"
+      ],
+      "properties": {
+        "hidden_width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vocab_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "context_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "groups": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "layers_per_group": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "visits": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kv_share_visits": {
+          "type": "boolean"
+        },
+        "quantization": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "format"
+          ],
+          "properties": {
+            "format": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "head": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "kind",
+            "rank",
+            "packing"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "rank": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "packing": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "dimensions",
+          "recurrence",
+          "routing",
+          "kernels"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "attention",
+              "swiglu",
+              "moe",
+              "ssm",
+              "custom"
+            ]
+          },
+          "dimensions": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "recurrence": {
+            "type": "object"
+          },
+          "routing": {
+            "type": "object"
+          },
+          "kernels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "engram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation",
+        "geometry",
+        "sd_layout"
+      ],
+      "properties": {
+        "implementation": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "geometry": {
+          "type": "object"
+        },
+        "sd_layout": {
+          "type": "object"
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numeric_order",
+        "routing_policy",
+        "prefetch_policy",
+        "kernel_variants",
+        "ring_modes",
+        "tokenizer_mode",
+        "output_mode",
+        "geometry_contract"
+      ],
+      "properties": {
+        "numeric_order": {
+          "const": "strict"
+        },
+        "routing_policy": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "prefetch_policy": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "kernel_variants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "ring_modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "tokenizer_mode": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "output_mode": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "geometry_contract": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backing_assets",
+        "residence_candidates",
+        "transfer_buffers",
+        "pinned_runtime",
+        "layout_candidates"
+      ],
+      "properties": {
+        "backing_assets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "residence_candidates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "transfer_buffers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "pinned_runtime": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "layout_candidates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "resource_capacities",
+        "rdram_policy",
+        "rom_reserved_ranges"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "resource_capacities": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "rdram_policy": {
+          "type": "object"
+        },
+        "rom_reserved_ranges": {
+          "type": "object"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_manifest",
+        "calibration_manifest",
+        "route_scenarios"
+      ],
+      "properties": {
+        "source_manifest": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "calibration_manifest": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "route_scenarios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}
