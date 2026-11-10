@@ -46,6 +46,24 @@ instruction stream, not every possible mathematically equivalent kernel.
 | Ideal vector DMEM path (128-bit/16-byte transfers) | at least 80 cycles for the 80 aligned vector transfers, ignoring scalar loads and contention |
 | SP DMA, one K group | 1,024 bytes packed weights + 8 bytes scales; at least 129 cycles at the documented peak 8 bytes/cycle, excluding setup and contention |
 | Emulator execution | 803 Ares cycles/tile; **9.10% above the 736-cycle issue bound** |
+| Composite-nibble scratch body | 1,147 Ares cycles/tile; 344 more than the scheduled body (see scope below) |
+
+The composite experiment packs two output rows into each byte and uses
+separate composite and masked-low dot-product chains, because `vand` overwrites
+ACC_LO. Its RSP body reconstructs both dots, subtracts the activation-sum
+zero point, applies the same per-group scale/floor, and adds prior outputs.
+It matched 10,059 tiles including both C references with the pinned Ares
+equivalence engine. On the same T-23 profiler, excluding initial constant
+loads and BREAK, it took 1,147 cycles (271 vector-result and 28 branch stall
+cycles). Masking forces the low chain into eight-column chunks, each followed
+by accumulator extraction and 32-bit partial summation; reconstruction and
+two output scales add more work. This particular schedule is not competitive,
+not a lower bound on all composite designs. The prototype assumes prearranged
+scale/zero-point vectors and writes even/odd rows separately; packing those
+inputs and converting its output to the production layout are not timed, so
+the comparison favors the prototype. DMA and dispatch are excluded for both.
+Scratch source and measurement: `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-rsp-dualissue-pass6/proto_complete.py`
+and `profile_complete.py`; no composite kernel is enabled.
 
 The SP transfer also includes 128 bytes of activations per K group, amortized
 across output chunks when cached (`K <= 8`), 4 bytes of sums per K group
