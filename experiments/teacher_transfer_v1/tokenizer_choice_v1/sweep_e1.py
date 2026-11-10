@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""E1 CPU tokenizer sweep. The current implementation builds BPE and Unigram arms.
-
-The fixed input hashes are checked before writing any candidate artifacts. This is
-not yet the complete E1 screen; see the lane RESULT for remaining work.
-"""
+"""E1 CPU tokenizer sweep and host-counted encoder work models."""
 import argparse
 import hashlib
 import json
@@ -23,6 +19,7 @@ OUT = Path('/Volumes/Vault/Agentic/Tensor64/working/tokenizer_choice_v3')
 FIT_SHA = 'c002bf0f22fe715ee505040c805f04f810a24c8b32fd656c0d524bdf0f2b4a19'
 PANEL_SHA = '3fd4d49e6c55d3750052a54bb96646e2cabcb421bbab687d4036044a8264b957'
 NORMALIZED_SHA = '95e59258a726265191b23afcfd64dd4ff14bd548b9380b894a9b70b4b2837050'
+P1_SHA = '21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c'
 
 
 def normalize(text):
@@ -187,9 +184,133 @@ def screen_candidate(name, path, rows, unigram=False):
     return {'name': name, 'sha256': file_sha(path), 'vocab': size,
             'bytes_per_token': total_bytes / sum(answers),
             'answer_p50': percentile(answers, .5), 'answer_p95': percentile(answers, .95),
+            'answer_mean': sum(answers) / len(answers),
+            'answer_ms_estimate': sum(answers) / len(answers) *
+                (957 + 44.152 * (size / 16384 - 1) + 145 * size / 16384),
             'prompt_clip_count': sum(n > 256 for n in prompts), 'panel_count': len(rows),
             'head_bytes_estimate': int(33024 + 64.5 * size), 'adversarial_tokens': adversarial,
             'roundtrip_and_control_check': 'pass'}
+
+
+class BPEScanModel:
+    """Visitor-style exhaustive adjacent-pair scans after host pretokenization."""
+    def __init__(self, path):
+        from tokenizers import Tokenizer
+        spec = json.loads(path.read_text())['model']
+        self.vocab = spec['vocab']
+        self.ranks = {tuple(m.split(' ') if isinstance(m, str) else m): i
+                      for i, m in enumerate(spec['merges'])}
+        self.tok = Tokenizer.from_file(str(path))
+        self.tok.encode_special_tokens = True
+
+    def count(self, text):
+        ops, output = 0, []
+        for segment, _ in self.tok.pre_tokenizer.pre_tokenize_str(text):
+            symbols = list(segment)
+            while len(symbols) > 1:
+                best, at = len(self.ranks), None
+                for i in range(len(symbols) - 1):
+                    ops += 1
+                    rank = self.ranks.get((symbols[i], symbols[i + 1]), len(self.ranks))
+                    if rank < best:
+                        best, at = rank, i
+                if at is None:
+                    break
+                symbols[at:at + 2] = [symbols[at] + symbols[at + 1]]
+            output.extend(self.vocab[x] for x in symbols)
+        expected = self.tok.encode(text, add_special_tokens=False).ids
+        if output != expected:
+            raise ValueError(f'BPE scan differs from tokenizer: {text[:100]!r}')
+        return ops
+
+
+class UnigramTrieModel:
+    """Count candidate trie probes for an ASCII SentencePiece Viterbi lattice.
+
+    Every matching piece is an edge; all endpoints are reachable due to byte
+    fallback. This counts dictionary edge probes, not score arithmetic or I/O.
+    """
+    def __init__(self, path):
+        import sentencepiece as spm
+        self.tok = spm.SentencePieceProcessor(model_file=str(path))
+        self.trie = {}
+        for i in range(self.tok.get_piece_size()):
+            if self.tok.is_control(i) or self.tok.is_unknown(i) or self.tok.is_byte(i):
+                continue
+            node = self.trie
+            for c in self.tok.id_to_piece(i):
+                node = node.setdefault(c, {})
+            node[None] = (i, self.tok.get_score(i))
+
+    def count(self, text):
+        ids = self.tok.encode(text, out_type=int)
+        text = text.replace(' ', '▁')
+        # Verify the actual SentencePiece segmentation is a path through the
+        # modeled lattice (or an ASCII byte-fallback edge).
+        pos = 0
+        for i in ids:
+            piece = self.tok.id_to_piece(i)
+            if self.tok.is_byte(i):
+                byte = int(piece[3:5], 16)
+                if byte >= 128 or pos >= len(text) or ord(text[pos]) != byte:
+                    raise ValueError('non-ASCII byte fallback or lattice mismatch')
+                pos += 1
+                continue
+            node = self.trie
+            for c in piece:
+                node = node[c]
+            if node.get(None, (None,))[0] != i or not text.startswith(piece, pos):
+                raise ValueError('SentencePiece output is not a lattice edge')
+            pos += len(piece)
+        if pos != len(text):
+            raise ValueError('SentencePiece lattice path incomplete')
+        ops = 0
+        for start in range(len(text)):
+            node = self.trie
+            for c in text[start:]:
+                ops += 1
+                node = node.get(c)
+                if node is None:
+                    break
+        return ops
+
+
+def count_encoder_ops(output):
+    rows = [json.loads(line) for line in (DATA / 'lockbox.jsonl').open(encoding='utf-8')]
+    candidates = [('p1-16384', ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json', False)]
+    candidates += [(f'bpe-{n}', OUT / f'bpe-{n}/tokenizer.json', False)
+                   for n in (4096, 8192, 12288, 16384, 24576, 32768)]
+    candidates += [(f'unigram-{n}', OUT / f'unigram-{n}/tokenizer.model', True)
+                   for n in (8192, 12288, 16384)]
+    candidates += [(f'superbpe-{n}', OUT / f'superbpe-{n}/stage2/tokenizer.json', False)
+                   for n in (8192, 16384, 24576)]
+    records = []
+    for name, path, unigram in candidates:
+        if name.startswith('p1-'):
+            if file_sha(path) != P1_SHA:
+                raise ValueError('p1 control hash mismatch')
+        else:
+            verify_receipt(name, path)
+        print(f'counting {name}', flush=True)
+        model = UnigramTrieModel(path) if unigram else BPEScanModel(path)
+        values, ops_sum, byte_sum = [], 0, 0
+        for row in rows:
+            text = normalize(row['prompt'])
+            if not text:
+                continue
+            ops, n = model.count(text), len(text.encode('ascii'))
+            ops_sum += ops
+            byte_sum += n
+            values.append(ops / n)
+        records.append({'name': name, 'sha256': file_sha(path), 'input_bytes': byte_sum,
+                        'lookup_count': ops_sum, 'lookups_per_byte': ops_sum / byte_sum,
+                        'p50_lookups_per_byte': percentile(values, .5),
+                        'p95_lookups_per_byte': percentile(values, .95),
+                        'model': 'unigram-trie' if unigram else 'bpe-pair-scan'})
+    path = OUT / output
+    if path.exists():
+        raise FileExistsError(path)
+    path.write_text(json.dumps({'panel_sha256': PANEL_SHA, 'results': records}, indent=2) + '\n')
 
 
 def verify_receipt(name, path):
@@ -213,10 +334,13 @@ def screen(output):
     candidates += [(f'unigram-{n}', OUT / f'unigram-{n}/tokenizer.model', True)
                    for n in (8192, 12288, 16384)]
     candidates += [(f'superbpe-{n}', OUT / f'superbpe-{n}/stage2/tokenizer.json', False)
-                   for n in (8192, 16384, 24576) if (OUT / f'superbpe-{n}/receipt.json').exists()]
+                   for n in (8192, 16384, 24576)]
     results = []
     for name, path, unigram in candidates:
-        if not name.startswith('p1-'):
+        if name.startswith('p1-'):
+            if file_sha(path) != P1_SHA:
+                raise ValueError('p1 control hash mismatch')
+        else:
             verify_receipt(name, path)
         print(f'screening {name}', flush=True)
         results.append(screen_candidate(name, path, rows, unigram))
@@ -231,7 +355,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--sizes', nargs='+', type=int)
     parser.add_argument('--screen-output', default='screen-v2.json')
-    parser.add_argument('--family', choices=('bpe', 'unigram', 'superbpe', 'screen'), default='bpe')
+    parser.add_argument('--family', choices=('bpe', 'unigram', 'superbpe', 'screen', 'ops'), default='bpe')
     args = parser.parse_args()
     fit, panel = DATA / 'fit.jsonl', DATA / 'lockbox.jsonl'
     if file_sha(fit) != FIT_SHA or file_sha(panel) != PANEL_SHA:
@@ -241,6 +365,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if args.family == 'screen':
         screen(args.screen_output)
+        return
+    if args.family == 'ops':
+        count_encoder_ops(args.screen_output)
         return
     sizes = args.sizes or {'bpe': [4096, 8192, 12288, 16384, 24576, 32768],
                            'unigram': [8192, 12288, 16384],

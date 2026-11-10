@@ -1,7 +1,9 @@
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from sweep_e1 import CONTROLS, OUT, ROOT, load_candidate, normalize, percentile, screen_candidate
+from sweep_e1 import (BPEScanModel, CONTROLS, OUT, ROOT, UnigramTrieModel,
+                      load_candidate, normalize, percentile, screen_candidate)
 
 
 class SweepTest(unittest.TestCase):
@@ -23,6 +25,27 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(result['answer_p50'], 2)
         self.assertEqual(result['answer_p95'], 4)
         self.assertEqual(result['bytes_per_token'], 1)
+
+    def test_exhaustive_pair_scan_count(self):
+        model = BPEScanModel.__new__(BPEScanModel)
+        model.vocab = {'a': 1, 'aa': 2}
+        model.ranks = {('a', 'a'): 0}
+        pretok = SimpleNamespace(pre_tokenize_str=lambda text: [(text, (0, len(text)))])
+        model.tok = SimpleNamespace(pre_tokenizer=pretok,
+                                    encode=lambda *a, **k: SimpleNamespace(ids=[2, 1]))
+        self.assertEqual(model.count('aaa'), 3)  # two probes, then one terminating probe
+        model.tok.encode = lambda *a, **k: SimpleNamespace(ids=[1, 2])
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            model.count('aaa')
+
+    def test_real_bpe_and_unigram_probe_models(self):
+        bpe = BPEScanModel(ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json')
+        self.assertGreater(bpe.count("don't <|t64_eot|>\n"), 0)
+        path = OUT / 'unigram-8192/tokenizer.model'
+        if not path.exists():
+            self.skipTest('run the 8K unigram fit to test its artifact')
+        model = UnigramTrieModel(path)
+        self.assertGreater(model.count('hello  world\n<|t64_eot|>\0'), 0)
 
     def test_p1_ordinary_control_text(self):
         encode, _ = load_candidate(ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json')
