@@ -1,6 +1,9 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
 import torch
-from experiments.teacher_transfer_v1.tokenizer_choice_v1.generate_panel_answers import generate
+from experiments.teacher_transfer_v1.tokenizer_choice_v1.generate_panel_answers import generate, completed_ids
 
 
 class Tokenizer:
@@ -41,3 +44,18 @@ class GenerationTests(unittest.TestCase):
         self.assertFalse(result['stopped_at_eos'])
         self.assertFalse(result['clipped'])
         self.assertTrue(generate(Model([12]), Tokenizer(), 'q', 'cpu', limit=1)['clipped'])
+
+
+class ResumeTests(unittest.TestCase):
+    def test_resume_and_duplicates(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'answers.jsonl'
+            row = {'prompt_id': 'a', 'model_seed': 1996, 'arm': '12k'}
+            self.assertEqual(completed_ids(path, [{'id': 'a'}], 1996, '12k'), set())
+            path.write_text(json.dumps(row) + '\n', encoding='utf8')
+            self.assertEqual(completed_ids(path, [{'id': 'a'}], 1996, '12k'), {'a'})
+            self.assertEqual(completed_ids(path, [{'id': 'a'}], 1997, '12k'), set())
+            with path.open('a', encoding='utf8') as f:
+                f.write(json.dumps(row) + '\n')
+            with self.assertRaises(ValueError):
+                completed_ids(path, [{'id': 'a'}], 1996, '12k')

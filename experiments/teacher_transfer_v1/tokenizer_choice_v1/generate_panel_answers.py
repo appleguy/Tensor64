@@ -36,6 +36,22 @@ def generate(model, tok, prompt, device, context=256, limit=96):
             'prompt_clipped': len(ids) - len(generated) > context}
 
 
+def completed_ids(path, rows, seed, arm):
+    """Validate the append log before resuming this arm; never discard bad data."""
+    valid = {r['id'] for r in rows}
+    seen = set()
+    if path.exists():
+        with path.open(encoding='utf8') as f:
+            for line in f:
+                record = json.loads(line)
+                if record['model_seed'] == seed and record['arm'] == arm:
+                    key = record['prompt_id']
+                    if key not in valid or key in seen:
+                        raise ValueError('unknown or duplicate prompt id in answer log')
+                    seen.add(key)
+    return seen
+
+
 def main():
     p = argparse.ArgumentParser()
     for name in ('panel', 'checkpoint', 'tokenizer', 'output'):
@@ -43,9 +59,14 @@ def main():
     p.add_argument('--seed', type=int, choices=(1996, 1997), required=True)
     p.add_argument('--arm', choices=('12k', '16k'), required=True)
     p.add_argument('--max-rows', type=int)
+    p.add_argument('--threads', type=int, default=8, choices=range(1, 9))
     a = p.parse_args()
+    torch.set_num_threads(a.threads)
+    torch.set_num_interop_threads(1)
     if sha(a.panel) != PANEL_SHA:
         raise ValueError('panel SHA mismatch')
+    rows = [json.loads(line) for line in a.panel.read_text(encoding='utf8').splitlines() if line.strip()]
+    seen = completed_ids(a.output, rows, a.seed, a.arm)
     tok = t.load_tokenizer(a.tokenizer)
     ck = torch.load(a.checkpoint, map_location='cpu', weights_only=False)
     if ck.get('g2b_replay_tokenizer_sha256') != sha(a.tokenizer):
@@ -55,9 +76,10 @@ def main():
     model.enable_qat(bool(ck.get('qat_enabled')))
     model.eval()
     del ck
-    rows = [json.loads(line) for line in a.panel.read_text(encoding='utf8').splitlines() if line.strip()]
-    with a.output.open('x', encoding='utf8') as out:
+    with a.output.open('a', encoding='utf8') as out:
         for row in rows[:a.max_rows]:
+            if row['id'] in seen:
+                continue
             answer = generate(model, tok, row['prompt'], 'cpu')
             answer.update(prompt_id=row['id'], model_seed=a.seed, arm=a.arm)
             out.write(json.dumps(answer, ensure_ascii=False) + '\n')
