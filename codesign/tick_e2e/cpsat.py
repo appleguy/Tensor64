@@ -8,8 +8,9 @@ from typing import Mapping
 
 from ortools.sat.python import cp_model
 
-from .event_ir import Graph
+from .event_ir import Graph, IncompleteGraphError
 from .inventory import Quantity
+from .spec import UnpricedService
 from .verify_schedule import Interval, verify_schedule
 
 
@@ -20,32 +21,66 @@ class ScheduleResult:
     makespan: int | None
     objective_bound: float | None
     optimal: bool
+    choices: Mapping[str, str] | None = None
 
 
 def solve(graph: Graph, prices: Mapping[str, Quantity], *,
           choices: Mapping[str, str] | None = None,
           time_limit_seconds: float | None = None) -> ScheduleResult:
-    """Optimize a fixed alternative selection, failing closed on ISR semantics.
+    """Optimize alternatives, optionally fixing a subset; reject ISR semantics.
 
     Absent events remain zero-duration dependency pass-throughs. The witness
     includes those events, so it is directly checkable against the projected IR.
     """
-    selected = project_fixed_choices(graph, choices)
-    if any(e.kind == 'isr' or e.interruptible_at for e in selected.events):
+    if not graph.complete:
+        raise IncompleteGraphError('partial graph: ' + ', '.join(graph.omissions))
+    groups = {}
+    for e in graph.events:
+        if e.alt_group is not None:
+            groups.setdefault(e.alt_group, set()).add(e.alt_choice)
+    choices = {} if choices is None else dict(choices)
+    if any(g not in groups or c not in groups[g] for g, c in choices.items()):
+        raise ValueError('unknown alternative choice')
+    possible = lambda e: e.alt_group is None or e.alt_group not in choices or choices[e.alt_group] == e.alt_choice
+    if any(possible(e) and (e.kind == 'isr' or e.interruptible_at) for e in graph.events):
         raise ValueError('CP-SAT interrupt semantics not yet supported')
-    durations = selected.bind_services(prices)
-    lengths = {e.id: durations[e.id].value if e.service_ref else 0 for e in selected.events}
+    lengths = {}
+    for e in graph.events:
+        if not possible(e) or e.service_ref is None:
+            lengths[e.id] = 0
+            continue
+        price = prices.get(e.service_ref)
+        if not isinstance(price, Quantity) or price.unit != 'cp0_tick':
+            raise UnpricedService(e.service_ref)
+        lengths[e.id] = price.value
     horizon = sum(lengths.values())
     model = cp_model.CpModel()
+    literals = {}
+    for group, options in groups.items():
+        for option in sorted(options):
+            literals[group, option] = model.new_bool_var(f'choice:{group}:{option}')
+        model.add_exactly_one(literals[group, option] for option in options)
+        if group in choices:
+            model.add(literals[group, choices[group]] == 1)
+    def present(e):
+        return 1 if e.alt_group is None else literals[e.alt_group, e.alt_choice]
+    events = {e.id: e for e in graph.events}
+    for lease in graph.leases:
+        model.add(present(events[lease.acquire]) == present(events[lease.release]))
     starts, ends, claims = {}, {}, {}
-    for e in selected.events:
+    for e in graph.events:
         starts[e.id] = model.new_int_var(0, horizon, f'start:{e.id}')
         ends[e.id] = model.new_int_var(0, horizon, f'end:{e.id}')
-        interval = model.new_interval_var(starts[e.id], lengths[e.id], ends[e.id], f'event:{e.id}')
+        if e.alt_group is None:
+            interval = model.new_interval_var(starts[e.id], lengths[e.id], ends[e.id], f'event:{e.id}')
+        else:
+            literal = present(e)
+            interval = model.new_optional_interval_var(starts[e.id], lengths[e.id], ends[e.id], literal, f'event:{e.id}')
+            model.add(ends[e.id] == starts[e.id]).only_enforce_if(literal.Not())
         if lengths[e.id]:
             for resource in e.resources:
                 claims.setdefault(resource, []).append(interval)
-    for e in selected.events:
+    for e in graph.events:
         for dep in e.prerequisites:
             model.add(starts[e.id] >= ends[dep])
     for intervals in claims.values():
@@ -65,11 +100,14 @@ def solve(graph: Graph, prices: Mapping[str, Quantity], *,
     name = solver.status_name(status)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return ScheduleResult(name, None, None, None, False)
+    picked = {g: next(c for c in opts if solver.boolean_value(literals[g, c]))
+              for g, opts in groups.items()}
+    selected = project_fixed_choices(graph, picked)
     witness = {e.id: Interval(solver.value(starts[e.id]), solver.value(ends[e.id]))
-               for e in selected.events}
+               for e in graph.events}
     value = verify_schedule(selected, prices, witness)
     return ScheduleResult(name, witness, value, solver.best_objective_bound,
-                          status == cp_model.OPTIMAL)
+                          status == cp_model.OPTIMAL, picked)
 
 
 def project_fixed_choices(graph: Graph, choices: Mapping[str, str] | None = None) -> Graph:

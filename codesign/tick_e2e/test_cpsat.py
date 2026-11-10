@@ -27,8 +27,11 @@ class CPSATTest(unittest.TestCase):
         self.assertEqual(solve(graph, {'cpu': prices['cpu'], 'rsp': prices['rsp']}, choices={'path': 'resident'}).makespan, 5)
         with self.assertRaises(UnpricedService):
             solve(graph, {}, choices={'path': 'cart'})
-        with self.assertRaises(ValueError):
-            solve(graph, prices)
+        result = solve(graph, prices)
+        self.assertEqual(result.choices, {'path': 'resident'})
+        self.assertEqual(result.makespan, 5)
+        with self.assertRaises(UnpricedService):
+            solve(graph, {'cpu': prices['cpu'], 'rsp': prices['rsp']})
 
     def test_interrupts_fail_closed(self):
         graph = Graph((Event('pi', 'transfer', (), ('pi',), 'test', 'pi'),
