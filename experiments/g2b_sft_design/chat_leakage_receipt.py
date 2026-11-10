@@ -36,11 +36,18 @@ def filter_records(records, screen):
     return kept, dropped
 
 
+def screen_status(obj, original_records, kept):
+    """An explicit empty SFT is a skip, never a filtered-away chat PASS."""
+    empty_sft = (obj.get('phase') == 'sft' and obj.get('empty_sft') is True
+                 and obj.get('sources') == [] and not original_records)
+    return ('PASS' if empty_sft or (kept and all(r.get('accepted_for_training') is True for r in kept)) else 'FAIL', empty_sft)
+
+
 def build(manifest, manifest_sha, output_manifest, output_receipt, p2_root, argv):
     manifest, root, output_manifest, output_receipt = map(Path, (manifest, p2_root, output_manifest, output_receipt))
     if root.resolve() != Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1').resolve():
         raise ValueError('P2 checker has a fixed original-data root')
-    chat = read_manifest(manifest, manifest_sha, 'TRAIN', allow_unaccepted=True)
+    chat = read_manifest(manifest, manifest_sha, 'TRAIN', allow_unaccepted=True, allow_empty_sft=True)
     admission_path = root / 'receipt.json'
     if sha(admission_path) != P2_RECEIPT:
         raise ValueError('P2 receipt hash mismatch')
@@ -94,14 +101,16 @@ def build(manifest, manifest_sha, output_manifest, output_receipt, p2_root, argv
     obj['sources'] = sources
     output_manifest.write_text(json.dumps(obj, indent=2, sort_keys=True) + '\n')
     out_sha = sha(output_manifest)
-    # An empty or unaccepted output cannot be mistaken for an admissible PASS.
-    status = 'PASS' if kept and all(r.get('accepted_for_training') is True for r in kept) else 'FAIL'
+    # An explicitly empty SFT is a bound skip, not admission of empty decay or
+    # a PASS when screening removed all nonempty inputs. The pinned screen and
+    # holdout checks above still execute for this zero-record case.
+    status, empty_sft = screen_status(obj, chat['records'], kept)
     result = {'schema': 't64-g2b-chat-leakage-v1', 'status': status, 'role': 'TRAIN',
               'manifest_sha256': out_sha, 'input_manifest_sha256': manifest_sha,
               'checks': ['13gram', 'minhash', 'dev', 'eval', 'panels', 'references'],
               'tool_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
               'arguments': argv, 'inputs_sha256': inputs, 'dropped_records': dropped,
-              'input_records': len(chat['records']), 'remaining_records': len(kept),
+              'input_records': len(chat['records']), 'remaining_records': len(kept), 'empty_sft': empty_sft,
               'limitations': 'P2 lexical thresholds only; not semantic review, rights or admission'}
     output_receipt.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
     return result

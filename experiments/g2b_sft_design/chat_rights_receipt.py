@@ -51,7 +51,7 @@ def check_records(records, roles):
 
 def build(manifest, manifest_sha, root, argv):
     manifest, root = Path(manifest), Path(root)
-    chat = read_manifest(manifest, manifest_sha, 'TRAIN', allow_unaccepted=True)
+    chat = read_manifest(manifest, manifest_sha, 'TRAIN', allow_unaccepted=True, allow_empty_sft=True)
     receipt_path = root / 'receipt.json'
     if sha(receipt_path) != P2_RECEIPT:
         raise ValueError('P2 receipt hash mismatch')
