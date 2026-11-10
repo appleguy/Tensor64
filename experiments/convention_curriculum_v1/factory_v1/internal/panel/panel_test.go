@@ -53,6 +53,9 @@ func TestNearDuplicates(t *testing.T) {
 	if !Near("the blue green yellow brown dog", "the blue green yellow brown dog today") {
 		t.Fatal("near miss")
 	}
+	if !Near("Cartridge", "cartridges") {
+		t.Fatal("short fuzzy miss")
+	}
 	if Near("yes", "yep") || Near("the blue dog", "the blue cat") {
 		t.Fatal("overbroad near match")
 	}
@@ -102,5 +105,45 @@ func TestPersonaUniqueAfterFiltering(t *testing.T) {
 	}
 	if len(accepted) < 40 {
 		t.Fatalf("only %d distinct persona/greeting templates", len(accepted))
+	}
+}
+
+func TestContextRawAndBounds(t *testing.T) {
+	s := "Navigation: skip\nBefore. The\u00a0tower is in Paris. Next."
+	w, e := Context(s, "The\u00a0tower is in Paris.")
+	if e != nil || w != "The\u00a0tower is in Paris." {
+		t.Fatal(w, e)
+	}
+	if _, e = Context(s, "The tower is in Paris."); e == nil {
+		t.Fatal("normalized evidence accepted")
+	}
+	if _, e = Context(s, "Navigation: skip"); e == nil {
+		t.Fatal("boilerplate evidence accepted")
+	}
+	if _, e = Context(strings.Repeat("word ", 121)+"end.", "end."); e == nil {
+		t.Fatal("oversized context accepted")
+	}
+	if got := UserContent(w, " Where? "); got != "Context:\n"+w+"\n\nQuestion: Where?" {
+		t.Fatal(got)
+	}
+}
+
+func TestCorrectnessPersona(t *testing.T) {
+	items := CorrectnessPersona("spec")
+	if len(items) != 20 {
+		t.Fatal(len(items))
+	}
+	ids := map[string]bool{}
+	for i, x := range items {
+		if ids[x.ID] || x.SourceSHA != "spec" || len(words(x.Reference)) > 25 {
+			t.Fatal(x)
+		}
+		ids[x.ID] = true
+		if i < 12 && (x.Category != "persona" || x.Rubric != "") {
+			t.Fatal(x)
+		}
+		if i >= 12 && (x.Category != "greeting" || x.Rubric == "") {
+			t.Fatal(x)
+		}
 	}
 }

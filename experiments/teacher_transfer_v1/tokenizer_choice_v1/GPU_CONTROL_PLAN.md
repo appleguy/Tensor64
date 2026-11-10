@@ -127,7 +127,7 @@ foreach ($seed in 1996,1997) {
   --t12-1997 (Join-Path $Root 'wrx-main-1997-refit-12k\answer-bpb.json')
 ```
 
-Future fresh correctness panel: `correctness_panel/panel.jsonl` under the staged control root, separately arranged by the factory, ≥600 unique `id` fields. Freeze prompt/reference SHA first. Obtain independent blind ratings, adjudicate disagreements and retain the blind mapping; unblind only after ratings freeze. The scorer expects exactly one `{prompt_id, model_seed, arm, correct}` record for every prompt × seed × arm; `arm` is `12k` or `16k`, `correct` is Boolean. After unblinding:
+Future fresh correctness panel: `correctness_panel/panel.jsonl` under the staged control root, separately arranged by the factory, ≥600 unique `id` fields. Fact items are open-book: the `prompt` is the user-turn text containing a sentence-aligned source context and its question. Render it as native `[BOS, USER, prompt, EOT, ASSISTANT]` using `experiments/g2b_sft_design/templates.py`; do not treat these facts as closed-book recall. Freeze prompt/reference SHA first. Obtain independent blind ratings, adjudicate disagreements and retain the blind mapping; unblind only after ratings freeze. The scorer expects exactly one `{prompt_id, model_seed, arm, correct}` record for every prompt × seed × arm; `arm` is `12k` or `16k`, `correct` is Boolean. After unblinding:
 
 ```powershell
 & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.score_correctness `

@@ -73,8 +73,21 @@ The response JSONL has `{ "id": "<source id>", "response": {"pairs": [...]} }`
 (one row per completed source); `response` may instead be the raw JSON string.
 It writes `candidates.jsonl` and `drops.jsonl`. Exact normalized token sequences
 and token-set Jaccard >= 0.8 for strings of at least five words are duplicate
-matches; shorter strings match only exactly. Evidence-substring checking does
+matches; shorter strings also match at one normalized-character edit when 6–40 runes long. Evidence-substring checking does
 not prove entailment: mechanically accepted candidates are **not** a verified
 final panel. Independent review and training/lockbox disjointness checks remain
 necessary. Missing responses are reported, not fabricated; story continuations
 are not generated. There is no model-launch subcommand in this path.
+
+For the audited correctness run, `qa-panel-author` revalidates all 240 original
+P1 plans, the exact template and request bytes before dispatching through the
+shared four-slot Sabi pool. Intent files without completed receipts are held,
+not replayed. `qa-panel-collect` converts completed receipts into unreviewed
+open-book candidates: it checks raw verbatim evidence, strips recognized
+navigation lines, retains only sentence-aligned contexts of at most 120 words,
+and applies deterministic screening. Its user text must be wrapped with the
+native controls from `experiments/g2b_sft_design/templates.py` at inference.
+`qa-panel-review` independently checks each factual candidate through the
+shared DeepSeek critic pool; missing, malformed and unknown-effect reviews stay
+held. These programs do not freeze a panel or claim that a model verdict proves
+entailment. A final exact/near lockbox screen and reviewed assembly are required.

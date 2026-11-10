@@ -18,6 +18,7 @@ type Item struct {
 	Reference string `json:"reference"`
 	SourceSHA string `json:"source_sha"`
 	Category  string `json:"category"`
+	Rubric    string `json:"rubric,omitempty"`
 }
 type Pair struct {
 	Question string `json:"question"`
@@ -39,8 +40,8 @@ func SHA(s string) string     { h := sha256.Sum256([]byte(s)); return hex.Encode
 func words(s string) []string { return wordRE.FindAllString(strings.ToLower(s), -1) }
 
 // Near uses exact normalized word sequences or word-set Jaccard >= .8 with
-// at least five words on both sides. Short answers only match exactly; this
-// avoids treating ubiquitous one-word answers as fuzzy matches.
+// at least five words on both sides. Short strings also match at one
+// normalized-character edit for strings of 6–40 runes.
 func Near(a, b string) bool {
 	x, y := words(a), words(b)
 	if len(x) == 0 || len(y) == 0 {
@@ -50,7 +51,7 @@ func Near(a, b string) bool {
 		return true
 	}
 	if len(x) < 5 || len(y) < 5 {
-		return false
+		return shortNear(strings.Join(x, " "), strings.Join(y, " "))
 	}
 	m := map[string]bool{}
 	n := map[string]bool{}
@@ -67,6 +68,34 @@ func Near(a, b string) bool {
 		}
 	}
 	return in*5 >= (len(m)+len(n)-in)*4
+}
+func shortNear(a, b string) bool {
+	x, y := []rune(a), []rune(b)
+	if len(x) < 6 || len(y) < 6 || len(x) > 40 || len(y) > 40 || len(x)-len(y) > 1 || len(y)-len(x) > 1 {
+		return false
+	}
+	i, j, edits := 0, 0, 0
+	for i < len(x) && j < len(y) {
+		if x[i] == y[j] {
+			i++
+			j++
+			continue
+		}
+		edits++
+		if edits > 1 {
+			return false
+		}
+		if len(x) > len(y) {
+			i++
+		} else if len(y) > len(x) {
+			j++
+		} else {
+			i++
+			j++
+		}
+	}
+	edits += (len(x) - i) + (len(y) - j)
+	return edits <= 1
 }
 func Duplicate(i Item, existing []Item) bool {
 	for _, e := range existing {
