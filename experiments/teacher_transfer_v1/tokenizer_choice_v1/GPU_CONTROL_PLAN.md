@@ -1,5 +1,7 @@
 # Two-vocabulary GPU control — execution blocked pending data/replay binding
 
+**Pass-4 update:** the intended 12K GPU arm is now `V:\Agentic\Tensor64\working\tokenizer_control_v1\refit-v3\bpe-12288\tokenizer.json`, SHA-256 `cb3f7457546e9428971eacca16bed3a334be7a782944fb154469877dd4dcb48b`, not the pass-3b tokenizer referenced below. Its fit and source pins are in `tokenizer_control_v1/refit-v3/NOTE.md`; the style cap covers identified factory generators only, not P1 authors or the single-generator TinyStories source. The 150M byte-matched replays, real-architecture CPU canary, CE/SeqKD fork bindings, correctness scoring command and runnable WRX plan are still missing. Do not launch the commands below; this is not the pass-4 executable control.
+
 No GPU or WRX was used in this lane. This specifies the control, **not permission or an executable production launch**. `BAKEOFF_v2.md` identifies the selected refit 12K and p1 16K but also records that the selection panel is mostly document continuations, is already consumed, and the output-shaped fit's story and style-cap requirements were missed. Obtain an independent, source-family/near-duplicate-disjoint ≥600-prompt correctness lockbox with grounded references and actual stories; bind the stable, decay and SFT phase manifests and recheck all lockboxes. Do not use this tokenizer fitting corpus or deferred-critic drafts as admitted weight-training data.
 
 ## Geometry and inputs
