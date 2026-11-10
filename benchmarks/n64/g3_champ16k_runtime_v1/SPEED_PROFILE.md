@@ -80,3 +80,20 @@ Opt-in `--g3-input-priority` keeps new weight issues held at SD token start unti
 With the completed-tile fence and both scheduled kernels, synthetic ROM `ac4a405e7d5d` (`t75_pass23_input_priority_run_v1` / `_v2`) reverified the full bank SHA/extents in each session, matched 128/128 IDs and full-logit CRCs against CPU, and parked. Mean instrumented latency **877.089244 / 877.090235 ms/token** (mean 877.089739), versus 939.438155 for the preceding two fenced control runs; the 62.348 ms difference compares different binaries, not an interleaved matched A/B or a trained workload. Busy bins: 95.898789 / 67.756945 / 410.094323 / 303.347403 ms/token, then 95.897606 / 67.755070 / 410.096601 / 303.349206. Both sampled 7,592,120 B against strict 7,597,480 B, a 5,360-byte sampled margin, **not** a static fit proof.
 
 `audit_rdram_peak.py` checks ELF/map consistency, allocated sections, `-fstack-usage` records, direct disassembly call edges, indirect callers and candidate allocation sites, and binds any sampled value to the physical run's ELF SHA. For this ROM the linked prefix to `__bss_end=0x8015bf28` is 1,425,192 B; 285 direct call targets lack stack records and 39 functions contain indirect calls. The tool deliberately returns OPEN (exit 2): third-party/assembly and interrupt stack bounds/indirect targets, and allocator/library-internal sizes, alignment, fragmentation and simultaneous lifetimes remain unbounded. It does **not** establish a worst-case RDRAM or stack peak. Default and its physical confirmations remain conditional on closing those bounds.
+
+### Paired-row GEMV (synthetic physical, 2026-11-10)
+
+The centered paired layout measured 514 Ares body cycles/tile vs 803; production
+RSP text is 3,808 bytes. Two guarded physical sessions on the scheduled-attention,
+FFN-overlap configuration measured **858.905786** and **858.906127 ms/token**
+vs the prior 957.157423 mean, with 128/128 IDs and logit CRCs matching the CPU
+in each. The full synthetic SD bank hash and extent were verified each session;
+both sessions parked the console. These builds used text pad 38,912 vs 34,816
+in the baseline and predate the later tile-fence change, so the difference is
+not isolated to the RSP kernel and is not a trained-checkpoint result. Sampled
+RDRAM high-water was 7,583,224 B. Paired GEMV and the new tile-fence mode are
+not yet combined; tile-fence builds retain the legacy layout.
+
+Default-mode confirmation after rebasing through `742bb2f6`: **858.902759 ms/token**,
+128/128 IDs and CRCs exact, bank reverified and console parked; same sampled
+7,583,224 B high-water, not a strict worst-case RDRAM proof.

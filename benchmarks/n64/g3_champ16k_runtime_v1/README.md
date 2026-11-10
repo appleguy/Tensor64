@@ -304,9 +304,10 @@ not needed for this demo on this measurement. The sampled RDRAM high-water
 was 7,697,896 bytes in each run, above the 7,597,480-byte strict threshold;
 this sampled figure is not a proof of deployment fit.
 
-`--g3-rsp-gemv-paired` is an experimental, default-off centered row-pair
-GEMV build. It repacks streamed matrices, rank-head factors, and the fused
+Centered row-pair GEMV is the default (`--g3-rsp-gemv-paired` also
+selects it explicitly; `--g3-rsp-gemv-legacy` selects the old layout). It repacks streamed matrices, rank-head factors, and the fused
 Engram projection without changing their size or scale order; the CPU replay
 retains legacy-format weights. It is incompatible with the legacy dense
-`--overlap` and CPU GEMV split. The linked RSP overlay is 3,808 IMEM bytes.
-This is an experimental build flag, not a claim of verified console speed.
+`--overlap`, CPU GEMV split and tile epilogue; these options select the legacy
+layout automatically. The linked RSP overlay is 3,808 IMEM bytes. Two synthetic
+physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md.

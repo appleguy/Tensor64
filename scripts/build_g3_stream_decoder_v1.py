@@ -494,10 +494,16 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
-    RSP_GEMV_PAIRED = '--g3-rsp-gemv-paired' in sys.argv[1:]
-    if RSP_GEMV_PAIRED: sys.argv.remove('--g3-rsp-gemv-paired')
-    if RSP_GEMV_PAIRED and (CPU_GEMV_SPLIT or TILE_EPILOGUE or '--overlap' in sys.argv):
+    paired_requested = '--g3-rsp-gemv-paired' in sys.argv[1:]
+    legacy_requested = '--g3-rsp-gemv-legacy' in sys.argv[1:]
+    if paired_requested: sys.argv.remove('--g3-rsp-gemv-paired')
+    if legacy_requested: sys.argv.remove('--g3-rsp-gemv-legacy')
+    if paired_requested and legacy_requested:
+        raise SystemExit('choose paired or legacy GEMV, not both')
+    legacy_only = CPU_GEMV_SPLIT or TILE_EPILOGUE or '--overlap' in sys.argv
+    if paired_requested and legacy_only:
         raise SystemExit('paired GEMV is incompatible with CPU split, tile epilogue, and legacy --overlap')
+    RSP_GEMV_PAIRED = not (legacy_requested or legacy_only)
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:] or RSP_GEMV_PAIRED
     if '--g3-rsp-gemv-sched' in sys.argv: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
