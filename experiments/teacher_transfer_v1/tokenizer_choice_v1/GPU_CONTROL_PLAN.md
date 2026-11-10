@@ -1,47 +1,129 @@
-# Two-vocabulary GPU control — execution blocked pending data/replay binding
+# Paired tokenizer control — WRX execution
 
-**Pass-4 update:** the intended 12K GPU arm is now `V:\Agentic\Tensor64\working\tokenizer_control_v1\refit-v3\bpe-12288\tokenizer.json`, SHA-256 `cb3f7457546e9428971eacca16bed3a334be7a782944fb154469877dd4dcb48b`, not the pass-3b tokenizer referenced below. Its fit and source pins are in `tokenizer_control_v1/refit-v3/NOTE.md`; the style cap covers identified factory generators only, not P1 authors or the single-generator TinyStories source. The 150M byte-matched replays, real-architecture CPU canary, CE/SeqKD fork bindings, correctness scoring command and runnable WRX plan are still missing. Do not launch the commands below; this is not the pass-4 executable control.
+No GPU was used to prepare this. Both are owner-authorized diagnostic arms, not a tokenizer freeze. Main 12K is `cb3f7457546e9428971eacca16bed3a334be7a782944fb154469877dd4dcb48b`; p1 16K is `21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`. The story-inclusive refit NOTE is `V:\Agentic\Tensor64\working\tokenizer_control_v1\refit-v3\NOTE.md`; the 50% style cap is limited to identified factory generators, not P1 authors or TinyStories. Architecture is the seed-1996 d512 MoE + Engram-v2 rank-128 file `experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json` SHA `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`; the per-seed 12K architecture changes only vocabulary size. `use_engram=false` is the legacy switch, not an Engram-v2 disable.
 
-No GPU or WRX was used in this lane. This specifies the control, **not permission or an executable production launch**. `BAKEOFF_v2.md` identifies the selected refit 12K and p1 16K but also records that the selection panel is mostly document continuations, is already consumed, and the output-shaped fit's story and style-cap requirements were missed. Obtain an independent, source-family/near-duplicate-disjoint ≥600-prompt correctness lockbox with grounded references and actual stories; bind the stable, decay and SFT phase manifests and recheck all lockboxes. Do not use this tokenizer fitting corpus or deferred-critic drafts as admitted weight-training data.
+## Exposure, audit and CPU evidence
 
-## Geometry and inputs
+Each `seed1996-v2` or `seed1997-v2` manifest binds both replay arms, byte count and ordered source list. Both arms use identical *full original UTF-8 documents in the G2-B sampled-window document order*, including repeat draws; document hashes are checked against the frozen full P2 token store. **This expands each original production window draw to the entire selected document: it is not the original production window stream or weighting.** It is a paired tokenizer experiment, not a G2-B production replay. Extra masked windows align document boundaries and updates; neither arm has an all-masked microbatch. Replay files are UNCLEAN diagnostic, not a new rights/admission verdict. P1 EVAL and story selection disjointness limitations in `BAKEOFF_v2.md` still apply.
 
-Use the actual seed-1996 G2-B main-run architecture, `experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json` (SHA-256 `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`), identical to `g2b-production-freeze-v1/pending/architecture.json`. It is d512, five groups × two physical layers × two loops, 10 top-1 experts, rank-128 untied output, and `engram_v2` order-2/3 tables. The config's `use_engram=false` disables the legacy implementation, **not** `engram_v2`. Run sequence length 256, notwithstanding architecture max 512. For 12K derive a separately hashed config changing only `vocab_size` to 12,288; reinitialize embedding/head and token-ID-dependent Engram state, never reinterpret 16K token IDs. Verify checkpoint/export/sampler and controls for each vocabulary.
+| seed | paired bytes | P1 labels | 12K labels | steps each | order SHA-256 |
+|---|---:|---:|---:|---:|---|
+|1996|634,014,362|151,867,674|157,849,995|1254|`5481abbc119f1f2ceb6cd6933f3c7a8f6929fba7fd3a3c345f68d72e14347012`|
+|1997|626,143,669|150,068,812|155,977,189|1239|`a5d012707ecd36142b7b2d02726594a19bc80fa8a3c17dbde0c4ed0bdc9efa9c`|
 
-Source tokenizer files on Vault:
-- `tokenizer_choice_v2/bpe-12288/tokenizer.json`, SHA `a4c4fcb5e4fe13ab566a87dbb3596cdc9addefc665f7f49cc8dbcf33d7eb7a97`.
-- repository `experiments/g2b_tokenizer/p1_v1/tokenizer.json`, SHA `21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`.
-- Screen panel `tokenizer_choice_v2/lockbox.jsonl`, SHA `3fd4d49e6c55d3750052a54bb96646e2cabcb421bbab687d4036044a8264b957`, is **not** the required fresh independent correctness panel.
+Each CE fork uses 89,600 aligned windows / 175 updates; roughly 5.02M P1 nonpadding input positions and 3.52M assistant/EOS labels, repeating the 2,133 filter-v1 kept records (~42 uses each). This is deliberately high exposure, not evidence of generalization or a new admission. `ce-kept-v2/manifest.json` pins all source reviews; critic-passed shard-1 additions are not included. New kept data requires rebuilding both arms. CE+Nemotron hard SeqKD is **deferred**, exact request and admission specification in `SEQKD_GENERATION.md`. The four main runs do not depend on it.
 
-The correct base path for Vault assets is `/Volumes/Vault/Agentic/Tensor64/working/`; stage SHA-verified copies under a newly allocated WRX directory after admission, preserving raw-byte corpus and tokenizers. Path mappings and validated production manifests must be bound before commands can be final. `experiments/g2b_sft_design/PREREG.md` explicitly says the trainer command is a sketch pending loader, replay, source and SFT bindings. Its `E:\Tensor64\g2b\A\seed1996` and tokenizer paths are 16K production paths and must **not** be relabeled as 12K.
+CPU `train_t64cs.py`, actual d512/Engram-v2/rank128/12K file, 4 steps at sequence 64: losses 9.3475, 8.6266, 8.3173, 8.2032; no nonfinite. Role-masked user/control labels, supervised explicit EOS and literal-control safety checked. This is a short CPU behavior canary, not a 256-context throughput estimate. Logs: `tokenizer_control_v1/cpu-canary-v1/train-v3.log`. Packed smoke reconstructed all 503 documents' original SHAs in *both* vocabularies.
 
-## Arms and execution
+## PowerShell: probe and main
 
-Use two seeds 1996/1997, paired by seed across vocabularies: four main runs of approximately 150M 16K-equivalent token positions each. Pin identical original UTF-8 source documents in identical per-seed order; match raw bytes as primary exposure and log actual student tokens, supervised labels, FLOPs, updates and wall time. Body initialization, MoE routing, Engram geometry, optimizer, schedules and curricula are identical. Fork each main checkpoint twice for approximately 5M tokens: (a) CE on accepted ordinary answers, (b) CE plus hard sequence KD replacing a fixed fraction with accepted Nemotron 3.5 Lightning post-trained answers, thinking off. Match prompts, byte exposure and optimizer work. Hard SeqKD is ordinary CE on vetted teacher text, **not** soft-logit loss; no thinking output or soft KD here. Save eight fork checkpoints.
-
-Required pre-launch commands, executable after staging and environment setup (they inspect existing CLI and pin architecture; they do not launch training):
+Run from the deployed merged Tensor64 checkout, with the same WRX Python/environment as the G2-B prereg. Verify `N:` and `V:` and available space first. The commands below never read or write the canonical checkout on the Mac; they are WRX instructions. Each main is a **fresh** run in a new output directory. The tokenizer folder, not the JSON file, is passed to the trainer. The replay manifest hashes all files, tokenizer, architecture and geometry. `val.npz` is intentionally empty: score the frozen answer panel explicitly, not training replay.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 'E:\Tensor64\experiments\teacher_transfer_v1\lightning16k_moe_engram_rank128_arch_draft_v1.json'
-& 'F:\z-tools\python315\python.exe' 'E:\Tensor64\experiments\t64_quality\train_t64cs.py' --help
+$ErrorActionPreference = 'Stop'
+$Repo = 'N:\AI_Coding_Projects\Tensor64'
+$Py = 'F:\z-tools\python315\python.exe'
+$Root = 'V:\Agentic\Tensor64\working\tokenizer_control_v1'
+$Trainer = Join-Path $Repo 'experiments\t64_quality\train_t64cs.py'
+$Arch16 = Join-Path $Repo 'experiments\teacher_transfer_v1\lightning16k_moe_engram_rank128_arch_draft_v1.json'
+$Tok16 = Join-Path $Repo 'experiments\g2b_tokenizer\p1_v1'
+$Tok12 = Join-Path $Root 'refit-v3\bpe-12288'
+Set-Location $Repo
+function MainArgs([int]$seed, [string]$arm, [string]$save, [bool]$screen) {
+  $pair = Join-Path $Root "seed$seed-v2"
+  $replay = Join-Path $pair $arm
+  $m = Get-Content (Join-Path $replay 'summary.json') -Raw | ConvertFrom-Json
+  $steps = if ($screen) { (Get-Content (Join-Path $pair 'screen.json') -Raw | ConvertFrom-Json).steps } else { $m.steps }
+  $tok = if ($arm -eq 'p1-16k') { $Tok16 } else { $Tok12 }
+  $arch = if ($arm -eq 'p1-16k') { $Arch16 } else { Join-Path $pair 'architecture-12k.json' }
+  return @($Trainer,'--data-dir',$replay,'--save-dir',$save,'--tokenizer',$tok,
+    '--arch-file',$arch,'--window-replay',$replay,'--g2b-window-replay-sha',$m.replay_manifest_sha256,
+    '--seed',"$seed",'--steps',"$steps",'--batch-size','16','--seq-len','256','--grad-accum','32',
+    '--mix','general=1','--no-persona-eval','--device','cuda','--lr','0.002',
+    '--lr-schedule','wsd','--wsd-cooldown-frac','0.15','--min-lr-frac','0.1',
+    '--warmup','100','--qat-start-frac','0.85','--qat-bits','4','--qat-scale','q15',
+    '--log-every','1','--val-every','999999','--ckpt-every','999999','--finite-guard','abort','--step-timing')
+}
+# Two-minute sustained probe, on the actual 12K model/replay, separate directory.
+# Timed after first progress record; stop cleanly at the next optimizer boundary.
+$probe = Join-Path $Root 'wrx-probe-12k-1996'
+$pause = Join-Path $Root 'wrx-probe-12k-1996.pause'
+if ((Test-Path $probe) -or (Test-Path $pause)) { throw 'choose a new probe and pause path' }
+$probeArgs = (MainArgs 1996 'refit-12k' $probe $false) + @('--pause-file',$pause,'--qat-start-frac','0', '--torch-profile-dir',(Join-Path $probe 'profile'),'--torch-profile-step','20')
+$proc = Start-Process -FilePath $Py -ArgumentList $probeArgs -NoNewWindow -PassThru
+while (-not (Test-Path (Join-Path $probe 'progress.jsonl'))) { if ($proc.HasExited) { throw 'probe exited before first progress' }; Start-Sleep 1; $proc.Refresh() }
+Start-Sleep 120
+New-Item -ItemType File -Path $pause | Out-Null
+$proc.WaitForExit(); if ($proc.ExitCode -ne 0) { throw 'probe failed' }
+# Measure exact valid labels in the timed replay interval, not padded slots.
+$probeReplay = Join-Path $Root 'seed1996-v2\refit-12k'
+$rate = & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.probe_rate --progress (Join-Path $probe 'progress.jsonl') --replay $probeReplay | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $null -eq $rate) { throw 'probe rate measurement failed' }
+$rate | ConvertTo-Json | Set-Content (Join-Path $probe 'measured-rate.json')
+$Screen = [bool]$rate.screen  # true iff actual label rate <55,000/s
+foreach ($seed in 1996,1997) {
+  foreach ($arm in 'p1-16k','refit-12k') {
+    $save = Join-Path $Root "wrx-main-$seed-$arm"
+    $args = (MainArgs $seed $arm $save $Screen) + @('--torch-profile-dir',(Join-Path $save 'profile'),'--torch-profile-step','20')
+    & $Py @args
+    if ($LASTEXITCODE -ne 0) { throw "main failed: $seed $arm" }
+  }
+}
 ```
 
-The following is the **existing upstream command shape only**, not an executable complete experiment; its data and replay must first be built independently for each vocabulary with the same ordered raw documents, and `--steps` adjusted for matched bytes. Do not run it unchanged or claim that it implements the paired forks:
+The shrink prefixes end at identical complete-document, 512-window update boundaries: 1996 step **917**, 463,395,148 paired bytes, 111,033,516 P1 labels; 1997 step **909**, 459,200,785 paired bytes, 110,103,281 P1 labels. Both same-seed arms use the same prefix. The screen is not the 150M experiment; extend if incoherent or imprecise. The QAT-enabled two-minute probe is conservative for the non-QAT portion; log this choice and compare actual throughput by phase.
+
+## CE forks, answer BPB, correctness
+
+The trainer's `--g2b-replay-from` creates a fresh optimizer and resets replay/step to zero from a **SHA-pinned complete main latest.pt**; it checks same tokenizer, seed, architecture and a distinct bound replay. The parent must have been generated by the updated trainer in this commit. Resuming a fork keeps the parent hash and replay binding. Run after *all four* mains; never use the QAT probe as a parent.
 
 ```powershell
-& 'F:\z-tools\python315\python.exe' 'E:\Tensor64\experiments\t64_quality\train_t64cs.py' `
-  --data-dir 'E:\Tensor64\g2b\A\seed1996' --save-dir 'E:\Tensor64\runs\g2b_A_seed1996' `
-  --tokenizer 'E:\Tensor64\g2b\tokenizer.json' --window-replay 'E:\Tensor64\g2b\A\seed1996\replay' `
-  --arch-file 'E:\Tensor64\experiments\teacher_transfer_v1\lightning16k_moe_engram_rank128_arch_draft_v1.json' `
-  --seed 1996 --steps 22900 --batch-size 32 --seq-len 256 --grad-accum 16
+foreach ($seed in 1996,1997) {
+  foreach ($arm in 'p1-16k','refit-12k') {
+    $pair = Join-Path $Root "ce-seed$seed-v1"
+    $replay = Join-Path $pair $arm
+    $m = Get-Content (Join-Path $replay 'summary.json') -Raw | ConvertFrom-Json
+    $tok = if ($arm -eq 'p1-16k') { $Tok16 } else { $Tok12 }
+    $arch = if ($arm -eq 'p1-16k') { $Arch16 } else { Join-Path $pair 'architecture-12k.json' }
+    $parent = Join-Path $Root "wrx-main-$seed-$arm\latest.pt"
+    $parentSha = (Get-FileHash -Algorithm SHA256 $parent).Hash.ToLowerInvariant()
+    $save = Join-Path $Root "wrx-ce-$seed-$arm"
+    & $Py $Trainer --data-dir $replay --save-dir $save --tokenizer $tok --arch-file $arch `
+      --window-replay $replay --g2b-window-replay-sha $m.replay_manifest_sha256 `
+      --g2b-replay-from $parent --g2b-replay-from-sha $parentSha --seed $seed --steps $m.steps `
+      --batch-size 16 --seq-len 256 --grad-accum 32 --mix general=1 --no-persona-eval --device cuda `
+      --lr 0.0001 --lr-schedule wsd --wsd-cooldown-frac 0.10 --min-lr-frac 0.1 --warmup 128 `
+      --qat-start-frac 0 --qat-bits 4 --qat-scale q15 --log-every 1 --val-every 999999 `
+      --ckpt-every 999999 --finite-guard abort --step-timing --torch-profile-dir (Join-Path $save 'profile') --torch-profile-step 20
+    if ($LASTEXITCODE -ne 0) { throw "CE fork failed: $seed $arm" }
+  }
+}
+# Main model answer BPB, no EOS/control in numerator; repeat for the CE outputs if desired.
+$panel = 'V:\Agentic\Tensor64\working\tokenizer_choice_v2\lockbox.jsonl'
+foreach ($seed in 1996,1997) {
+  foreach ($arm in 'p1-16k','refit-12k') {
+    $tok = if ($arm -eq 'p1-16k') { $Tok16 } else { $Tok12 }
+    $dir = Join-Path $Root "wrx-main-$seed-$arm"
+    & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.score_answer_bpb --panel $panel `
+      --checkpoint (Join-Path $dir 'final.pt') --tokenizer (Join-Path $tok 'tokenizer.json') --device cuda > (Join-Path $dir 'answer-bpb.json')
+    if ($LASTEXITCODE -ne 0) { throw 'BPB evaluation failed' }
+  }
+}
+& $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.compare_answer_bpb `
+  --p1-1996 (Join-Path $Root 'wrx-main-1996-p1-16k\answer-bpb.json') `
+  --p1-1997 (Join-Path $Root 'wrx-main-1997-p1-16k\answer-bpb.json') `
+  --t12-1996 (Join-Path $Root 'wrx-main-1996-refit-12k\answer-bpb.json') `
+  --t12-1997 (Join-Path $Root 'wrx-main-1997-refit-12k\answer-bpb.json')
 ```
 
-The exact complete, safe four-main/eight-fork command lines and their paths cannot be supplied until the byte-matched replay, fork checkpoint bindings and SFT manifests exist and are tested. The line above is copied from the repo prereg only to identify the real entrypoint and must not be mistaken for a 150M-token schedule or fork implementation. Obtain a CPU canary for role masks, explicit EOS, literal control safety, tokenizer binding, rank/Engram geometry, resume, replay identity and source SHA before GPU admission.
+Future fresh correctness panel: `V:\Agentic\Tensor64\working\tokenizer_control_v1\correctness_panel\panel.jsonl`, separately arranged by the factory, ≥600 unique `id` fields. Freeze prompt/reference SHA first. Obtain independent blind ratings, adjudicate disagreements and retain the blind mapping; unblind only after ratings freeze. The scorer expects exactly one `{prompt_id, model_seed, arm, correct}` record for every prompt × seed × arm; `arm` is `12k` or `16k`, `correct` is Boolean. After unblinding:
 
-Benchmark sustained tokens/s on this exact architecture and final data path first. If below 55K tokens/s, reduce initial main runs to 100–120M equivalent tokens, classify them as a screen and extend if still incoherent. For nominal 640M total tokens, 75K tokens/s gives 2.37 GPU-hours and 55K gives 3.23 GPU-hours, excluding startup, retokenization, checkpoints, evaluation and variability. The historical J4 reference in the prereg is only 25,600 positions/s; at that rate 640M positions take 6.94 GPU-hours, before overhead. Measure rather than assume rates, and obtain resource and any spend admission separately.
+```powershell
+& $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.score_correctness `
+  --panel (Join-Path $Root 'correctness_panel\panel.jsonl') `
+  --ratings (Join-Path $Root 'correctness_panel\ratings-unblinded.jsonl')
+```
 
-## Metrics and decision
+Selection lockbox SHA is `3fd4d49e6c55d3750052a54bb96646e2cabcb421bbab687d4036044a8264b957`. Its rows are mostly document continuations and it is not the fresh correctness panel. Paired bootstrap resamples prompts jointly across both seeds. Also report EOS, length compliance, clipping, calibrated N64 ms per answer and full RDRAM high-water. Log source bytes, labels, padded slots, steps and wall time; `profile/summary_step20.json` includes a torch-profiler FLOP estimate, explicitly incomplete for unsupported/fused kernels. Do not report that estimate as complete FLOPs; obtain hardware FLOP counts if needed.
 
-Score held-out answer bits per original UTF-8 byte: total answer NLL divided by `ln(2)` times answer bytes; controls excluded. Blind correctness on at least 600 fresh prompts, reporting matched-prompt paired intervals and each seed. Also measure EOS, early stops, length compliance and repetition; rendered-context clipping at 256; generated-token count multiplied by newly calibrated per-vocabulary N64 decoder and sampler latency; and complete RDRAM high-water including head, KV, scratch and tokenizer state.
-
-A win requires the **same direction in both seeds** plus either ≥0.01 BPB improvement with paired interval excluding zero, ≥3 percentage points correctness improvement with supporting uncertainty, or ≥2% calibrated latency improvement without meaningful quality regression. Safety, stopping and memory fit remain hard constraints. A practical tie ships 12K only after noninferiority and fit are established. Wide intervals are inconclusive, not a tie; incoherent models or insufficient precision require extending both candidates, not forcing a winner.
+A win requires same direction in both seeds plus ≥0.01 BPB with paired interval excluding zero, or ≥3 percentage points correctness, or ≥2% calibrated latency with no quality regression. A practical tie ships 12K; incoherent/wide-interval results require extending, not forcing a winner. Full 4 mains plus 4 CE forks process about 745M padded slots: ~2.76 GPU-hours at 75K slots/s or ~3.76 at 55K, excluding startup, profiling, saves and scoring. Throughput is measured, not promised; SeqKD generation/forks add cost and are not included.

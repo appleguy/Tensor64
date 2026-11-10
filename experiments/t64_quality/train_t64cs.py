@@ -925,6 +925,10 @@ def main() -> None:
                          "no --v2-corpus-root is needed (cloud pods). Single-process only.")
     ap.add_argument("--g2b-window-replay-sha", default=None,
                     help="SHA256 of <window-replay>/g2b_replay_manifest.json: verifies all replay and validation files, tokenizer and architecture; UNCLEAN diagnostic only")
+    ap.add_argument("--g2b-replay-from", type=Path, default=None,
+                    help="Start a new diagnostic replay fork from a complete hash-bound replay checkpoint")
+    ap.add_argument("--g2b-replay-from-sha", default=None,
+                    help="SHA256 of --g2b-replay-from")
     ap.add_argument("--val-record", type=Path, default=None,
                     help="Dump sampler.val_batches(name, --val-seqs, 16) for every val family to <dir>/val.npz and exit (run next to --kd-record with the same live sampler args)")
     ap.add_argument("--kd-cache", type=Path, default=None, help="Offline top-k KD cache directory or immutable t64-kd-shards-v1 JSON; draw index counts from the record start step, including after pause/resume")
@@ -1049,6 +1053,14 @@ def main() -> None:
                                       "--g2b-sft-", "--g2b-branch-")) for a in sys.argv[1:]
     ):
         ap.error("G2-B window replay cannot be combined with G2-B fixture, production, canary, SFT or branch flags")
+    replay_fork = args.g2b_replay_from is not None or args.g2b_replay_from_sha is not None
+    if replay_fork:
+        if (args.g2b_replay_from is None or args.g2b_replay_from_sha is None
+                or args.g2b_window_replay_sha is None or args.kd_cache is not None):
+            ap.error("diagnostic replay fork requires parent file, SHA and bound replay; soft KD is unsupported")
+        from experiments.g2b_sft_design.g2b_window_replay_binding import sha as replay_file_sha
+        if replay_file_sha(args.g2b_replay_from) != args.g2b_replay_from_sha:
+            raise ValueError("diagnostic replay fork parent SHA mismatch")
     if args.kd_head_chunk_size < 0:
         ap.error("--kd-head-chunk-size must be 0 (off) or a positive number of positions")
     if args.kd_head_chunk_size and (args.kd_cache is None or args.kd_semantics != "per-position"):
@@ -1615,6 +1627,11 @@ def main() -> None:
         if args.v2_corpus_root is not None or is_distributed:
             ap.error("--window-replay is corpus-free and single-process: omit --v2-corpus-root and DDP")
         sampler = ReplaySampler(args.window_replay, args.batch_size)
+        if args.g2b_window_replay_sha is not None:
+            replay_meta = json.loads((args.window_replay / "record_meta.json").read_text())
+            if (replay_meta.get("seed") != args.seed or sampler.xs.shape[2] != args.seq_len
+                    or args.steps * args.grad_accum > len(sampler.xs)):
+                raise ValueError("bound replay seed, sequence length or planned steps mismatch")
     elif args.v2_corpus_root is not None:
         family_roots = {f: v[0] for f, v in extra.items()}
         if args.general_root is not None:
@@ -1720,7 +1737,7 @@ def main() -> None:
     nf_cov_start = start_step  # first step the guard covers; moved back only by a checkpoint that was itself guarded
     nf_dev = torch.zeros((), device=device, dtype=torch.long)
     latest = save / "latest.pt"
-    if (fixture or production or canary) and args.no_resume and any((save / name).exists() for name in
+    if (fixture or production or canary or replay_fork) and args.no_resume and any((save / name).exists() for name in
                                            ("latest.pt", "latest.pt.tmp", "latest.prev.pt",
                                             "g2b_fixture_branch.pt", "g2b_fixture_unique.pt", "g2b_production_branch.pt", "g2b_production_unique.pt")):
         raise RuntimeError("fixture checkpoints already exist; use a new save directory for a fresh run")
@@ -1737,6 +1754,21 @@ def main() -> None:
                 or ck.get("sampler_state", {}).get("phase") != "decay"
                 or ck.get("qat_enabled") is not True or ck.get("g2b_sft_main_sha256") is not None):
             raise ValueError("G2-B SFT requires a complete QAT-enabled main checkpoint")
+    main_to_replay = False
+    if replay_fork and ck is None:
+        ck = torch.load(args.g2b_replay_from, map_location="cpu", weights_only=False)
+        resume_path = args.g2b_replay_from
+        main_to_replay = True
+        from experiments.g2b_sft_design.g2b_window_replay_binding import sha as replay_file_sha
+        if (ck.get("g2b_replay_seed") != args.seed
+                or ck.get("g2b_replay_tokenizer_sha256") != replay_file_sha(tokenizer_file)
+                or not ck.get("g2b_replay_binding_sha256")
+                or ck.get("g2b_replay_from_sha256") is not None
+                or ck.get("g2b_replay_binding_sha256") == args.g2b_window_replay_sha
+                or ck.get("step") != ck.get("g2b_replay_planned_steps", ck.get("g2b_replay_n_micro", 0) // args.grad_accum)
+                or ck.get("sampler_state", {}).get("replay_idx") != ck.get("step", 0) * args.grad_accum
+                or not ck.get("step")):
+            raise ValueError("parent must be a complete, distinct bound replay with the same tokenizer")
     trajectory_rule = production_binding.get("trajectory") if production else None
     trajectory_state = {}
     if trajectory_rule is not None and ck is not None:
@@ -1757,9 +1789,19 @@ def main() -> None:
                 raise ValueError("DDP checkpoint world/batch/seed/sampler/compression contract differs from this run")
         elif saved_ddp is not None:
             raise ValueError("refusing to resume a DDP checkpoint in the single-process path")
+        if args.g2b_window_replay_sha is not None and not main_to_replay:
+            # Older standalone replay checkpoints predate these fields. Preserve
+            # their resume path, but never accept them as a fork parent.
+            bound = ck.get("g2b_replay_binding_sha256") is not None
+            if (not bound and replay_fork) or (bound and (
+                    ck.get("g2b_replay_binding_sha256") != args.g2b_window_replay_sha
+                    or ck.get("g2b_replay_from_sha256") != args.g2b_replay_from_sha
+                    or ck.get("g2b_replay_seed") != args.seed
+                    or ck.get("g2b_replay_planned_steps") != args.steps)):
+                raise ValueError("diagnostic replay checkpoint binding or parent differs")
         saved_schedule = ck.get("lr_schedule", "cosine")
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
-        if not main_to_sft and (saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac)):
+        if not (main_to_sft or main_to_replay) and (saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac)):
             raise ValueError("checkpoint LR schedule differs from requested run")
         if (fixture or production) and ck.get("qat_scale") != args.qat_scale:
             raise ValueError("fixture checkpoint QAT scale differs from requested run")
@@ -1807,10 +1849,10 @@ def main() -> None:
         elif args.arch_file is not None:
             raise ValueError("architecture-file resume requires a checkpoint pinned to its design and normalized override hashes")
         model.load_state_dict(ck["model_state_dict"], strict=True)
-        if not args.reset_optimizer and not main_to_sft:
+        if not args.reset_optimizer and not main_to_sft and not main_to_replay:
             opt.load_state_dict(ck["optimizer"])
         elif is_main:
-            print("[*] fresh SFT optimizer" if main_to_sft else "[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
+            print("[*] fresh fork optimizer" if (main_to_sft or main_to_replay) else "[*] --reset-optimizer: optimizer state NOT restored from the checkpoint")
         if not is_distributed:
             if fixture and ("stored_chat" in ck["sampler_state"]) != (args.g2b_cpu_fixture_chat_store is not None):
                 raise ValueError("fixture checkpoint chat store mode differs")
@@ -1830,7 +1872,10 @@ def main() -> None:
                 sampler.transition_decay(branch_binding["decay"], tokenizer._t, branch_binding["decay_store"], max_exposures=limits)
                 if ck["sampler_state"]["phase"] == "sft":
                     sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"], ordered=scaled is not None)
-            sampler.set_state(ck["sampler_state"])
+            if not main_to_replay:
+                sampler.set_state(ck["sampler_state"])
+            if main_to_replay and ck.get("qat_enabled"):
+                model.enable_qat(True)
             if main_to_sft:
                 sampler.transition_sft(branch_binding["sft"], tokenizer._t, branch_binding["sft_store"], ordered=scaled is not None)
                 model.enable_qat(True)
@@ -1896,7 +1941,8 @@ def main() -> None:
             torch.set_rng_state(ck["torch_rng"].cpu())
             if "python_rng" in ck:  # elastic-depth loop-count draws; absent in flat-depth and older checkpoints
                 random.setstate(ck["python_rng"])
-        start_step, tokens_seen = (0 if main_to_sft else ck["step"]), ck["tokens_seen"]
+        start_step, tokens_seen = ((0, 0) if main_to_replay else
+                                   (0 if main_to_sft else ck["step"], ck["tokens_seen"]))
         if ck.get("finite_guard", "off") != "off" and args.finite_guard != "off" and ck.get("finite_guard_start_step") is not None:
             nf_base = int(ck.get("nonfinite_total", 0))
             nf_cov_start = int(ck["finite_guard_start_step"])
@@ -1935,6 +1981,14 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if args.g2b_window_replay_sha is not None:
+            from experiments.g2b_sft_design.g2b_window_replay_binding import sha as replay_file_sha
+            d["g2b_replay_binding_sha256"] = args.g2b_window_replay_sha
+            d["g2b_replay_tokenizer_sha256"] = replay_file_sha(tokenizer_file)
+            d["g2b_replay_from_sha256"] = args.g2b_replay_from_sha
+            d["g2b_replay_seed"] = args.seed
+            d["g2b_replay_n_micro"] = len(sampler.xs)
+            d["g2b_replay_planned_steps"] = args.steps
         if canary:
             d["g2b_general_canary_bundle_sha256"] = args.g2b_general_canary_bundle_sha
             d["g2b_general_canary_update_contract"] = g2b_fixture_update_contract(args, run_meta["arch_config"], active_opt_flags)

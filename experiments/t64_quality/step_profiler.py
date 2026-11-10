@@ -52,7 +52,7 @@ class StepProfiler:
         self.opt.step = ostep
         torch.cuda.synchronize()
         self.t0 = time.perf_counter()
-        self.prof = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], record_shapes=False)
+        self.prof = profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], record_shapes=True, with_flops=True)
         self.prof.__enter__()
 
     def stop(self, step):
@@ -72,12 +72,15 @@ class StepProfiler:
             if cuda_t is None:
                 cuda_t = getattr(e, "self_cuda_time_total", 0)
             rows.append({"name": e.key, "count": e.count, "self_cuda_us": cuda_t,
-                         "self_cpu_us": e.self_cpu_time_total, "cpu_total_us": e.cpu_time_total})
+                         "self_cpu_us": e.self_cpu_time_total, "cpu_total_us": e.cpu_time_total,
+                         "estimated_flops": int(getattr(e, "flops", 0) or 0)})
         kern = sorted([r for r in rows if r["self_cuda_us"] > 0 and not r["name"].startswith("MOD/")],
                       key=lambda r: -r["self_cuda_us"])
         total_cuda = sum(r["self_cuda_us"] for r in kern)
         mods = {r["name"]: {"count": r["count"], "cpu_total_ms": r["cpu_total_us"] / 1e3} for r in rows if r["name"].startswith("MOD/")}
         summary = {"step": step, "wall_ms": wall * 1e3, "total_kernel_cuda_ms": total_cuda / 1e3,
+                   "estimated_flops": sum(r["estimated_flops"] for r in rows),
+                   "flops_note": "torch profiler estimate; excludes unsupported/fused operations, not a complete hardware FLOP count",
                    "gpu_busy_frac_of_wall": total_cuda / 1e6 / wall,
                    "top_kernels": kern[:40], "modules_cpu_ms": mods,
                    "all_rows": sorted(rows, key=lambda r: -r["self_cuda_us"])[:200]}
