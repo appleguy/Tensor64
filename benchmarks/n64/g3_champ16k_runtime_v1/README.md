@@ -314,20 +314,22 @@ physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md
 
 `--g3-ffn-tile` additionally applies the fenced epilogue to shared gate/up
 in the expert-overlap path; it requires `--g3-ffn-expert-overlap` and
-`--g3-tile-epilogue` and remains opt-in. See SPEED_PROFILE.md.
+`--g3-tile-epilogue` and is enabled by default for guarded physical sustained builds. See SPEED_PROFILE.md.
 ### Lean sustained default
 
 Physical non-debug `--g3-sustained` builds now enable the lean scheduled
-attention/GEMV, tile epilogue, input cache and PI input priority, plus the
+attention, paired GEMV and tile epilogue, expert overlap with tiled shared
+FFN, split ring retirement, input cache and PI input priority, plus the
 per-token heap/stack boundary guard. `--g3-legacy-runtime` keeps the previous
-opt-in behavior. For the ctx256 synthetic binding, use `--text-pad 26624`
+opt-in behavior. For the ctx256 synthetic binding, use `--text-pad 22528`
 with the architecture, trained-router intermediate and SD extents as before;
 other link layouts require their own memory and exactness validation. This
 is a synthetic workload, not a trained-model result. The guard detects
 boundary corruption at token checks; it is not a worst-case stack/heap proof.
 
-For the sustained tile-epilogue default, the incompatible paired GEMV layout
-above automatically falls back to the legacy scheduled GEMV layout. The
-experimental `--g3-ring-regions` enables split shared/expert slot retirement
-on the three-slot guarded sustained path; it is not a default. See the speed
-profile for its exactness, memory sample, and differently linked timings.
+The components can be disabled with `--g3-no-ring-regions`,
+`--g3-no-ffn-tile`, `--g3-no-tile-epilogue`,
+`--g3-no-ffn-expert-overlap`, `--g3-no-input-priority`, or
+`--g3-rsp-gemv-legacy`. Disabling either FFN-tile prerequisite also disables
+the automatic FFN-tile default. Other link layouts and opt-outs need their own
+I-cache and memory validation. See SPEED_PROFILE.md for physical results.
