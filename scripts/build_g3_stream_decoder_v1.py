@@ -66,6 +66,7 @@ TILE_EPILOGUE = False
 INPUT_PRIORITY = False
 RUNTIME_GUARD = False
 GUARD_PROFILE = False
+RING_REGIONS = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -262,6 +263,19 @@ def staged(source, *args, **kwargs):
         content = (HERE / 'attention_pipeline.h').read_bytes()
         (cdir / 'g3_attention_pipeline.h').write_bytes(content)
         hashes['g3_source:attention_pipeline'] = hashlib.sha256(content).hexdigest()
+    if RING_REGIONS:
+        path = cdir / 'x5v6_chain.h'
+        path.write_text('#define G3_RING_REGIONS 1\n' + path.read_text())
+        hashes['g3_source:ring_regions_chain'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        path = cdir / 'e2e_core.h'
+        stage.replace_once(path, '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);',
+            '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);\n'
+            '    void (*shared_retire)(void *ctx);')
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, '            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;',
+            '            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;\n'
+            '            if (be->shared_retire) be->shared_retire(be->ctx);')
+        hashes['g3_source:ring_regions_core'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if TWO_SLOT_RING:
         path = cdir / 'x5v6_ring_sched.h'
         stage.replace_once(path, '#define RING_SLOTS 3u', '#define RING_SLOTS 2u')
@@ -463,6 +477,22 @@ def main_bytes(*args, **kwargs):
         if GUARD_PROFILE:
             s = s.replace(marker, '    w7_log("T64BENCH,G3_GUARD_PROFILE,control_ticks=%llu,active_ticks=%llu,checks=%u\\n", (unsigned long long)g3_guard_control_ticks, (unsigned long long)g3_guard_active_ticks, g3_guard_checks);\n' + marker, 1)
         s = s.replace(marker, '    w7_log("T64BENCH,G3_MEMORY_GUARD,checks=%u,heap=ok,stack=ok\\n", g3_guard_checks);\n' + marker, 1)
+    if RING_REGIONS:
+        marker = 'static void chain_pass_start(unsigned step, unsigned group, unsigned loop, unsigned layer) {'
+        if s.count(marker) != 1: raise ValueError('ring regions callback drift')
+        callback = '''static void g3_shared_retire(void *ctx) {
+    stream_context *s = ctx;
+    if (s != &stream || !policy_irq(s->policy)) return;
+    disable_interrupts();
+    ring_retire_shared(&chain.ring);
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
+}
+'''
+        s = s.replace(marker, callback + marker, 1)
+        marker = '    .sync_out = rsp_sync, .stream_group = stream_group,'
+        if s.count(marker) != 1: raise ValueError('ring regions backend drift')
+        s = s.replace(marker, '    .shared_retire = g3_shared_retire,\n' + marker, 1)
     if TILE_EPILOGUE:
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
         if s.count(marker) != 1: raise ValueError('tile epilogue source drift')
@@ -523,11 +553,14 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    RING_REGIONS = '--g3-ring-regions' in sys.argv[1:]
+    if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
+    if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
     if RUNTIME_GUARD:
         for flag in ('--g3-input-priority', '--g3-tile-epilogue', '--g3-rsp-gemv-sched',
