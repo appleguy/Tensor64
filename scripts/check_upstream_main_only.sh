@@ -14,6 +14,29 @@
 # T64_ALLOW_ISOLATED_WORKTREE is accepted and ignored (the lease replaced it).
 set -euo pipefail
 
+# Launcher-created lane worktrees supersede the retired agent/* lease scheme.
+# Scope this fast path to the configured Tensor64 lane root and its own branch;
+# unrelated concurrent lanes and origin state must not block a pinned session.
+top_lane="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+branch_lane="$(git branch --show-current 2>/dev/null || true)"
+case "$top_lane" in
+  /Volumes/NVM/AI_Coding_Projects/.lane-worktrees/Tensor64/*)
+    seat="${top_lane##*/}"
+    case "$branch_lane" in
+      "lane/${seat}-"*)
+        if ! git diff --quiet || ! git diff --cached --quiet; then
+          echo "error: launcher lane has tracked source changes" >&2; exit 1
+        fi
+        if [ -n "$(git ls-files -u)" ] || [ -f "$(git rev-parse --git-path MERGE_HEAD)" ] || [ -f "$(git rev-parse --git-path CHERRY_PICK_HEAD)" ]; then
+          echo "error: launcher lane has an unresolved operation" >&2; exit 1
+        fi
+        echo "ok: launcher worktree branch=$branch_lane head=$(git rev-parse HEAD)"
+        exit 0
+        ;;
+    esac
+    ;;
+esac
+
 refs="$(GIT_TERMINAL_PROMPT=0 git ls-remote --heads origin 2>/dev/null || true)"
 if [ -z "$refs" ]; then
   if [[ "${T64_OFFLINE_PREFLIGHT:-0}" == "1" ]] || [[ "${T64_ALLOW_OFFLINE:-0}" == "1" ]]; then
