@@ -802,8 +802,9 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 	}
 	if err := opts.RouteBinding.Validate(); err != nil {
 		a, aerr := knownModel("codex/gpt-6-luna")
-		c, cerr := knownModel("local/glm-5.3-flash")
-		if !opts.criticPass || role != "critic" || aerr != nil || cerr != nil || opts.RouteBinding.Author != a || opts.RouteBinding.Critic != c {
+		c, cerr := knownModel(opts.RouteBinding.Critic.Model)
+		allowed := c.Model == "local/glm-5.3-flash" || c.Model == "local/deepseek-v4.1-flash-maya-s-4090"
+		if !opts.criticPass || role != "critic" || aerr != nil || cerr != nil || !allowed || opts.RouteBinding.Author != a || opts.RouteBinding.Critic != c {
 			return "", CallReceipt{}, err
 		}
 	}

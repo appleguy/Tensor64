@@ -20,7 +20,7 @@ type CriticPassReport struct {
 }
 
 // RunCriticPass preserves earlier results, drafts, and cursors. Unknown effects are held.
-func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelInvoker, timeout time.Duration, limit int) (CriticPassReport, error) {
+func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelInvoker, timeout time.Duration, limit int, critic string) (CriticPassReport, error) {
 	var report CriticPassReport
 	for _, root := range roots {
 		root, _ = filepath.Abs(root)
@@ -65,16 +65,9 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 			default:
 				return report, fmt.Errorf("unknown author family %q for %s", u.AuthorFamily, u.UnitID)
 			}
-			var route RouteBinding
-			if author == "codex/gpt-6-luna" {
-				a, _ := knownModel(author)
-				c, _ := knownModel("local/glm-5.3-flash")
-				route = RouteBinding{Author: a, Critic: c}
-			} else {
-				route, err = NewRouteBinding(author, "local/glm-5.3-flash")
-				if err != nil {
-					return report, err
-				}
+			route, err := criticPassRoute(author, critic)
+			if err != nil {
+				return report, err
 			}
 			for _, b := range u.Bundles {
 				if b.Stage != "qa" && b.Stage != "persona" {
@@ -85,7 +78,7 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 					return report, fmt.Errorf("draft path outside unit: %s", b.DraftsPath)
 				}
 				final := filepath.Join(dir, "qa-critic-reviewed.json")
-				held := filepath.Join(dir, "qa-critic-held.json")
+				held := filepath.Join(dir, "qa-critic-held-v3.json")
 				if _, err := os.Stat(final); errors.Is(err, os.ErrNotExist) {
 					if data, err := os.ReadFile(held); err == nil {
 						var h struct {
@@ -137,7 +130,7 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 						return report, err
 					}
 					opts := PipelineOptions{RepoRoot: repo, OutputRoot: root, RouteBinding: route, Invoker: inv, Timeout: timeout, MaxCalls: 400, RenewableBudget: true, sessionStartCalls: n, criticPass: true}
-					response, _, err := invokeRecorded(ctx, opts, route.Critic.Family, "critic", string(prompt), outputSchema("critic"), filepath.Join(dir, "calls", "qa-critic-pass"))
+					response, _, err := invokeRecorded(ctx, opts, route.Critic.Family, "critic", string(prompt), outputSchema("critic"), filepath.Join(dir, "calls", "qa-critic-pass-v3-"+critic))
 					if err != nil {
 						outcome := "critic_error"
 						if errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "timeout") {
@@ -238,4 +231,30 @@ func criticRejectionReasons(path string) error {
 		}
 	}
 	return nil
+}
+
+// Critic-only historical gpt drafts use the catalog identity and a cross-family local reviewer.
+func criticPassRoute(author, selection string) (RouteBinding, error) {
+	model := "local/glm-5.3-flash"
+	switch selection {
+	case "glm":
+	case "deepseek-4090":
+		if author != "local/deepseek-v4.1-flash" {
+			model = "local/deepseek-v4.1-flash-maya-s-4090"
+		}
+	default:
+		return RouteBinding{}, fmt.Errorf("unknown critic %q", selection)
+	}
+	if author == "codex/gpt-6-luna" {
+		a, err := knownModel(author)
+		if err != nil {
+			return RouteBinding{}, err
+		}
+		c, err := knownModel(model)
+		if err != nil {
+			return RouteBinding{}, err
+		}
+		return RouteBinding{Author: a, Critic: c}, nil
+	}
+	return NewRouteBinding(author, model)
 }

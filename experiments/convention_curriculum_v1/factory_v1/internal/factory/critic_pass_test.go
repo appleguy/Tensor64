@@ -93,3 +93,20 @@ func TestCriticPassRejectRequiresReason(t *testing.T) {
 		t.Fatal("missing reject reason accepted")
 	}
 }
+
+func TestCriticPassRouteChoice(t *testing.T) {
+	for _, tc := range []struct{ author, choice, critic string }{
+		{"local/w680-sabi-noema", "deepseek-4090", "local/deepseek-v4.1-flash-maya-s-4090"},
+		{"codex/gpt-6-luna", "deepseek-4090", "local/deepseek-v4.1-flash-maya-s-4090"},
+		{"local/deepseek-v4.1-flash", "deepseek-4090", "local/glm-5.3-flash"},
+		{"local/w680-sabi-noema", "glm", "local/glm-5.3-flash"},
+	} {
+		r, err := criticPassRoute(tc.author, tc.choice)
+		if err != nil || r.Critic.Model != tc.critic || r.Author.Family == r.Critic.Family {
+			t.Fatalf("%+v: %+v %v", tc, r, err)
+		}
+	}
+	if _, err := criticPassRoute("local/w680-sabi-noema", "bad"); err == nil {
+		t.Fatal("unknown critic accepted")
+	}
+}
