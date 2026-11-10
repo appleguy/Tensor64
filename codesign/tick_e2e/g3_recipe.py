@@ -2,8 +2,8 @@
 
 Source: codesign/event_sim/g3_sim.py _simulate, _pass, _gemv, _attention.
 The execution recipe is unpriced and models the steady-state cache-miss path.
-First-token initialization, optional UI, and alternate cache paths are outside
-its scope and must not be assumed free.
+Optional UI, alternate cache paths, and some memory lifetimes are outside its
+scope and must not be assumed free.
 """
 from __future__ import annotations
 
@@ -99,19 +99,27 @@ def _runtime_pass(builder, idx, load, cfg):
     full = builder.add(prefix + '.retired', 'cpu', deps=(ed,), kind='cpu')
     return shared, full
 
-def compile_g3_reference() -> Graph:
+def compile_g3_reference(*, first_token: bool = False) -> Graph:
     """Recreate default legacy G3 recipe with explicit route input gating.
 
-    External route input represents the *previous token's* published choices;
-    the first-token route setup is a separate, currently unimplemented path.
+    In steady state route input represents the previous token's published
+    choices. First-token mode includes the router's explicit initial pass;
+    setup-prefetch publication is a separate external startup dependency.
     """
+    if type(first_token) is not bool:
+        raise ValueError('first_token must be boolean')
     cfg = g3.PASS26
     registry = KernelRegistry()
     registry.register('g3.pass', _runtime_pass)
     registry.register('g3.gemv', g3._gemv)
     b = _Builder()
     begin = b.add('token.begin', (), deps=(), kind='fence')
-    routes = b.external('token.prior_routes_published', ROUTE_SOURCE)
+    if first_token:
+        setup = b.external('token.setup_routes_published', INPUT_SOURCE)
+        initial = b.add('token.initial_router', 'cpu', deps=(begin,), kind='trained_router', source=ROUTE_SOURCE)
+        routes = b.add('token.initial_routes_published', 'cpu', deps=(initial, setup), kind='route_publish', source=ROUTE_SOURCE)
+    else:
+        routes = b.external('token.prior_routes_published', ROUTE_SOURCE)
     sd = b.add('token.sd_usb', ('pi', 'sd_usb'), deps=(begin,), kind='sd_usb', size=g3.SD_BYTES)
     clean = b.add('token.input_cache_prepare', 'cpu', deps=(sd,), kind='cache_writeback_invalidate', source=INPUT_SOURCE)
     row = b.add('token.input_pi', 'pi', deps=(clean,), kind='input_pi', size=g3.INPUT_ROW_BYTES)

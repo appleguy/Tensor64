@@ -27,6 +27,15 @@ class EventIRTest(unittest.TestCase):
         self.assertIn('load00.cache_finalize', self.events['pass02.ready'].prerequisites)
         self.assertIn('load00.expert', self.events['load00.cache_finalize'].prerequisites)
 
+    def test_first_token_route_initialization(self):
+        graph = compile_g3_reference(first_token=True)
+        events = {event.id: event for event in graph.events}
+        self.assertNotIn('token.prior_routes_published', events)
+        self.assertIn('token.initial_router', events['token.initial_routes_published'].prerequisites)
+        self.assertIn('token.initial_routes_published', events['load00.expert_address'].prerequisites)
+        with self.assertRaises(ValueError):
+            compile_g3_reference(first_token=1)
+
     def test_fences_and_reduction_order(self):
         self.assertIn('p00.q.rsp0', self.events['p00.q.sp0'].prerequisites)
         self.assertIn('p00.q.sp0', self.events['p00.q.epi0'].prerequisites)
