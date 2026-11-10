@@ -1,0 +1,167 @@
+{
+  "corpus_sha256": "6f9d451dc0878df256b11d0df28664bed18b50800f8f7cedb9c03db6a09ba409",
+  "kept_sha256": "f3d14657583c5ca6028a4629a0854b9c9fa306634bc59b7fc55e5756cc6b1491",
+  "counts": [
+    713,
+    2133
+  ],
+  "fit_and_eval_same_text": true,
+  "teachers": {
+    "Nemotron": {
+      "source_sha256": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "selection": {
+        "direct_observed": 10777,
+        "direct_filler": 0,
+        "closure": 5342,
+        "observed_pieces": 13628,
+        "unobserved_pieces": 2491
+      },
+      "summary": {
+        "combined": {
+          "coverage": 0.9473690884804626,
+          "conditional": 0.947221141977918,
+          "bytes_per_token": 4.59260605650711,
+          "delta_vs_nemotron_ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "ascii": {
+          "coverage": 0.9493746622404077,
+          "conditional": 0.9491880902750971,
+          "bytes_per_token": 4.512680460125067,
+          "delta_vs_nemotron_ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "answers": {
+          "coverage": 0.9435269177676987,
+          "conditional": 0.9434529678564386,
+          "bytes_per_token": 4.745723230132124,
+          "delta_vs_nemotron_ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "Qwen3.6": {
+      "source_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "selection": {
+        "direct_observed": 11125,
+        "direct_filler": 0,
+        "closure": 4994,
+        "observed_pieces": 13615,
+        "unobserved_pieces": 2504
+      },
+      "summary": {
+        "combined": {
+          "coverage": 0.9437665894248999,
+          "conditional": 0.943598061933853,
+          "bytes_per_token": 4.577552138192543,
+          "delta_vs_nemotron_ci95": [
+            -0.0044790147578931405,
+            -0.002671811337247254
+          ]
+        },
+        "ascii": {
+          "coverage": 0.9449983753719124,
+          "conditional": 0.9448645824705815,
+          "bytes_per_token": 4.468893150440561,
+          "delta_vs_nemotron_ci95": [
+            -0.005593183819532999,
+            -0.0032135931413214136
+          ]
+        },
+        "answers": {
+          "coverage": 0.9413615952034432,
+          "conditional": 0.9411252503389683,
+          "bytes_per_token": 4.789702827430931,
+          "delta_vs_nemotron_ci95": [
+            -0.003265468333835675,
+            -0.0010101547137376654
+          ]
+        }
+      }
+    },
+    "LFM2.5": {
+      "source_sha256": "695be7802a0e4b8a81048f0ff5ebb7fc811a0ba5a6be63dbb24deb5a81096f41",
+      "selection": {
+        "direct_observed": 11136,
+        "direct_filler": 0,
+        "closure": 4983,
+        "observed_pieces": 13992,
+        "unobserved_pieces": 2127
+      },
+      "summary": {
+        "combined": {
+          "coverage": 0.9522211008860456,
+          "conditional": 0.9520714310150183,
+          "bytes_per_token": 4.646103451814854,
+          "delta_vs_nemotron_ci95": [
+            0.004043237594199889,
+            0.005678539306916419
+          ]
+        },
+        "ascii": {
+          "coverage": 0.9545487216011186,
+          "conditional": 0.954352698261273,
+          "bytes_per_token": 4.5832413112654615,
+          "delta_vs_nemotron_ci95": [
+            0.004083122846151976,
+            0.006205472796616762
+          ]
+        },
+        "answers": {
+          "coverage": 0.947812635356723,
+          "conditional": 0.9477507579976486,
+          "bytes_per_token": 4.7651630468411605,
+          "delta_vs_nemotron_ci95": [
+            0.003247573180514385,
+            0.005339854584973547
+          ]
+        }
+      }
+    },
+    "Granite": {
+      "source_sha256": "e2bad66439538cb4d5a7580680932432ed9ece9d3b8577e675512bdf11599253",
+      "selection": {
+        "direct_observed": 11189,
+        "direct_filler": 0,
+        "closure": 4930,
+        "observed_pieces": 13699,
+        "unobserved_pieces": 2420
+      },
+      "summary": {
+        "combined": {
+          "coverage": 0.9423827161023678,
+          "conditional": 0.9422282116539272,
+          "bytes_per_token": 4.662952837517113,
+          "delta_vs_nemotron_ci95": [
+            -0.005934132915475732,
+            -0.004010434994076051
+          ]
+        },
+        "ascii": {
+          "coverage": 0.9432177068689312,
+          "conditional": 0.943093471082486,
+          "bytes_per_token": 4.586477915454278,
+          "delta_vs_nemotron_ci95": [
+            -0.007428355333965797,
+            -0.004896743471130782
+          ]
+        },
+        "answers": {
+          "coverage": 0.9407878303442074,
+          "conditional": 0.9405755108158066,
+          "bytes_per_token": 4.8090248288954385,
+          "delta_vs_nemotron_ci95": [
+            -0.0038517150643259113,
+            -0.0015400274787978896
+          ]
+        }
+      }
+    }
+  }
+}

@@ -30,4 +30,20 @@ class ChoiceTests(unittest.TestCase):
             for text in texts + ['\x00\n東京😀 <|t64_bos|>']:
                 self.assertEqual(tok.decode(tok.encode(text, add_special_tokens=False).ids, skip_special_tokens=False), text)
 
+    def test_late_merge_operand_and_shortcut(self):
+        vocab = {t: i for i, t in enumerate(byte_alphabet().values())}
+        vocab['bc'] = len(vocab); vocab['abc'] = len(vocab)
+        teacher = Tokenizer(models.BPE(vocab=vocab, merges=[('a', 'bc'), ('b', 'c')], ignore_merges=True))
+        teacher.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+        teacher.decoder = decoders.ByteLevel()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'teacher.json'; teacher.save(str(path))
+            doc = build(path, ['abc'] * 4, len(vocab) + 9)
+            self.assertTrue(doc['model']['ignore_merges'])
+            self.assertIn(['a', 'bc'], doc['model']['merges'])
+            tok = Tokenizer.from_str(json.dumps(doc))
+            self.assertEqual(tok.encode('abc', add_special_tokens=False).tokens, ['abc'])
+            self.assertEqual(tok.encode('abcd', add_special_tokens=False).tokens, ['abc', 'd'])
+            self.assertEqual(tok.decode(tok.encode('e\u0301 🦊', add_special_tokens=False).ids), 'e\u0301 🦊')
+
 if __name__ == '__main__': unittest.main()

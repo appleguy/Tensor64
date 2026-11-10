@@ -18,11 +18,13 @@ from train import CONTROLS, byte_alphabet
 from tokenizers import Tokenizer
 
 
-def build(source, texts, size):
+def build(source, texts, size, stats=None):
     doc = json.loads(Path(source).read_text())
     model = doc['model']
-    if model['type'] != 'BPE' or doc.get('normalizer') is not None:
-        raise ValueError('requires byte-level BPE without normalization')
+    if model['type'] != 'BPE':
+        raise ValueError('requires byte-level BPE')
+    # A student must preserve all UTF-8, even when the teacher normalizes.
+    doc['normalizer'] = None
     if model.get('continuing_subword_prefix') or model.get('end_of_word_suffix'):
         raise ValueError('unsupported BPE semantics')
     teacher = Tokenizer.from_file(str(source))
@@ -38,33 +40,58 @@ def build(source, texts, size):
     # First source-ranked derivation is deterministic. Multiple source merges can
     # yield the same piece; retain all eligible ones in their original order.
     parents = {}
-    for a, b in merges:
+    for rank, (a, b) in enumerate(merges):
         if a+b in model['vocab'] and a+b not in specials:
-            parents.setdefault(a+b, (a, b))
+            parents.setdefault(a+b, []).append((rank, a, b))
     selected = set(bases)
     capacity = size - len(CONTROLS)
     if capacity < len(bases):
         raise ValueError('vocabulary too small for ABI')
+    # Only ASCII learned pieces; byte bases remain available for every UTF-8 byte.
+    inv = {v: k for k, v in byte_alphabet().items()}
+    def english(t):
+        return all(c in inv and (inv[c] in (9, 10, 13) or 32 <= inv[c] <= 126) for c in t)
     def ancestry(token):
-        todo, found = [token], set()
-        while todo:
-            t = todo.pop()
-            if t in selected or t in found:
-                continue
-            if t not in parents:
-                return None
-            found.add(t)
-            todo.extend(parents[t])
-        return found
-    # Include unobserved source pieces in source-ID order to fill available slots.
-    ranked = sorted((t for t in model['vocab'] if t not in specials and t not in bases),
+        found, active = set(), set()
+        def visit(t, before_rank, strict):
+            if t in bases:
+                return True
+            if t in active or not english(t):
+                return False
+            active.add(t)
+            for rank, a, b in parents.get(t, ()):
+                if strict and rank >= before_rank:
+                    break
+                before = found.copy()
+                if visit(a, rank, strict) and visit(b, rank, strict):
+                    found.add(t)
+                    active.remove(t)
+                    return True
+                found.clear(); found.update(before)
+            active.remove(t)
+            return False
+        if visit(token, len(merges), True):
+            return found - selected
+        found.clear(); active.clear()
+        return found - selected if visit(token, len(merges), False) else None
+    ranked = sorted((t for t in model['vocab'] if t not in specials and t not in bases and english(t)),
                     key=lambda t: (-freq[t], model['vocab'][t]))
+    direct = set()
     for token in ranked:
+        if token in selected:
+            continue
         closure = ancestry(token)
         if closure is not None and len(selected) + len(closure) <= capacity:
             selected.update(closure)
+            direct.add(token)
         if len(selected) == capacity:
             break
+    if stats is not None:
+        stats.update(direct_observed=sum(freq[t] > 0 for t in direct),
+                     direct_filler=sum(freq[t] == 0 for t in direct),
+                     closure=len(selected - bases - direct),
+                     observed_pieces=sum(freq[t] > 0 for t in selected - bases),
+                     unobserved_pieces=sum(freq[t] == 0 for t in selected - bases))
     if len(selected) != capacity:
         raise ValueError(f'cannot fill target size: {len(selected)+len(CONTROLS)}')
     vocab = {t: i for i, t in enumerate(CONTROLS)}
@@ -73,8 +100,8 @@ def build(source, texts, size):
     model['vocab'] = vocab
     model['merges'] = [[a,b] for a,b in merges if a in selected and b in selected and a+b in selected]
     model['unk_token'] = None
-    # Explicit restricted merge algorithm, not teacher's whole-piece shortcut.
-    model['ignore_merges'] = False
+    # Retain the source whole-pretoken shortcut where present.
+    model['ignore_merges'] = bool(model.get('ignore_merges', False))
     doc['added_tokens'] = [dict(id=i, content=t, single_word=False, lstrip=False, rstrip=False, normalized=False, special=True) for i,t in enumerate(CONTROLS)]
     doc['post_processor'] = None
     return doc
