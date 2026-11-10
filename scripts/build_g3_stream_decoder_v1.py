@@ -320,6 +320,11 @@ def staged(source, *args, **kwargs):
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
     if EDGE_TRACE:
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, 'static bool __attribute__((aligned(4096), noinline)) attention(',
+                           'static bool __attribute__((aligned(1024), noinline)) attention(')
+        hashes['g3_source:edge_attention_alignment'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if EDGE_TRACE:
         for src, dst in (('edge_ring.h', 'g3_edge_ring.h'), ('edge_capture.h', 'g3_edge_capture.h')):
             content = (HERE / src).read_bytes()
             (cdir / dst).write_bytes(content)
