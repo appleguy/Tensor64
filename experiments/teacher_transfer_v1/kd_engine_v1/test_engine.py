@@ -21,6 +21,15 @@ class TestEngine(unittest.TestCase):
         self.assertEqual(b.decodes, 5)
         self.assertEqual(b.states, {})
 
+    def test_shared_runs_are_batched_and_rows_delivered(self):
+        b = Backend(); out = []
+        score(b, [Request((1, 2, 3, 4), (0, 2, 3)),
+                  Request((1, 2, 3, 5, 6), (1, 2, 4))], lambda *v: out.append(v))
+        self.assertEqual(b.decodes, 3)
+        self.assertEqual([(i, row) for i, row, _ in out],
+                         [(0, 0), (1, 1), (0, 2), (1, 2), (0, 3), (1, 4)])
+        self.assertEqual(b.states, {})
+
     def test_invalid_and_cleanup(self):
         b = Backend()
         with self.assertRaises(ValueError): score(b, [Request((1,), (0, 0))], lambda *x: None)

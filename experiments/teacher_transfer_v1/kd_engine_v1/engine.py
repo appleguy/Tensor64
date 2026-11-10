@@ -54,13 +54,23 @@ def score(backend: Backend, requests: Sequence[Request], reduce: Callable[[int, 
                 active.add(dst)
             branches.append((token, members, dst))
         for token, members, dst in branches:
-            requested = [i for i in members if pos in requests[i].rows]
-            result = backend.decode(dst, pos, (token,), (pos,) if requested else ())
-            if len(result) != bool(requested) or (requested and result[0][0] != pos):
+            # Decode the maximal shared run in one call. A request ending here
+            # is dropped from later groups but still receives its final heads.
+            end = pos + 1
+            while all(end < len(requests[i].tokens) for i in members):
+                next_token = requests[members[0]].tokens[end]
+                if any(requests[i].tokens[end] != next_token for i in members[1:]):
+                    break
+                end += 1
+            requested = sorted({row for i in members for row in requests[i].rows if pos <= row < end})
+            result = backend.decode(dst, pos, requests[members[0]].tokens[pos:end], requested)
+            if [row for row, _ in result] != requested:
                 raise RuntimeError('backend returned incorrect head rows')
-            for i in requested:
-                reduce(i, pos, result[0][1])
-            walk(members, pos + 1, dst)
+            for row, head in result:
+                for i in members:
+                    if row in requests[i].rows:
+                        reduce(i, row, head)
+            walk(members, end, dst)
             if dst != seq:
                 backend.clear(dst)
                 active.remove(dst)
