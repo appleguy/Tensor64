@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Inventory the Q&A factory's full source documents for E0 containment.
+
+This is only the source-inventory stage: it does not build or certify an eval set.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+QA = Path('/Volumes/NVM/Tensor64-Private/working/qa-pilot')
+STORE = Path('/Volumes/NVM/Tensor64-Private/working/corpus_admission_p2_v1/TRAIN.utf8.bin')
+
+
+def add_source(sources, doc_id, digest, offset, length, family):
+    if not isinstance(doc_id, str) or not doc_id or not isinstance(digest, str) or len(digest) != 64:
+        raise ValueError('missing document identity or digest')
+    if not isinstance(offset, int) or offset < 0 or not isinstance(length, int) or length <= 0 or not family:
+        raise ValueError(f'invalid span or family for {doc_id}')
+    value = (digest, offset, length, family)
+    if doc_id in sources and sources[doc_id] != value:
+        raise ValueError(f'conflicting source records: {doc_id}')
+    sources[doc_id] = value
+
+
+def inventory(qa):
+    sources = {}
+    files = sorted(qa.glob('shard1*/**/source.jsonl'))
+    plans = sorted(qa.glob('shard2-plan-*/plan-s2.json'))
+    if not files or not plans:
+        raise ValueError('missing shard1 source records or shard2 plans')
+    for path in files:
+        with path.open() as f:
+            for line in f:
+                p = json.loads(line)['p2']
+                add_source(sources, p['doc_id'], p['document_sha256'], p['document_offset'],
+                           p['document_length'], p['source_family'])
+    for path in plans:
+        for unit in json.loads(path.read_text())['units']:
+            src = unit.get('source')
+            if unit.get('pool') == 'persona':
+                continue  # persona fact cards are not P2 documents
+            if not src:
+                raise ValueError(f"missing source: {unit.get('unit_id')}")
+            add_source(sources, src['doc_id'], src['sha256'], src['offset'], src['length'], src['source_family'])
+    return sources
+
+
+def export(sources, store, out):
+    """Verify each full UTF-8 document against its recorded hash before export."""
+    rows = []
+    with store.open('rb') as inp:
+        for doc_id, (digest, offset, length, family) in sorted(sources.items()):
+            inp.seek(offset)
+            data = inp.read(length)
+            if len(data) != length or hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f'document hash mismatch: {doc_id}')
+            rows.append({'id': doc_id, 'source_family': family, 'sha256': digest, 'text': data.decode('utf-8')})
+    with out.open('x', encoding='utf-8') as dest:
+        for row in rows:
+            dest.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--qa', type=Path, default=QA)
+    p.add_argument('--store', type=Path, default=STORE)
+    p.add_argument('--out', type=Path, required=True)
+    args = p.parse_args()
+    sources = inventory(args.qa)
+    export(sources, args.store, args.out)
+    print(f'exported {len(sources)} verified factory documents to {args.out}')
+
+
+if __name__ == '__main__':
+    main()
