@@ -191,7 +191,8 @@ def run_main_arm(arm, prompts, system, base, key, markers, out, workers):
             'file_bytes': path.stat().st_size}
 
 
-def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
+def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source_out=None):
+    source_out = source_out or out
     paths = {arm: (out / f'full-vocab-{arm}.f32le', out / f'full-vocab-{arm}.jsonl')
              for arm in ('bare', 'ultra')}
     for data, meta in paths.values():
@@ -200,6 +201,7 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
         data.touch(exist_ok=False)
         meta.touch(exist_ok=False)
     seen = 0
+    mismatches = []
     for row in prompts:
         if row['id'] not in full_ids:
             continue
@@ -207,7 +209,7 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
             messages = ([{'role': 'system', 'content': systems}] if arm == 'ultra' else [])
             messages.append({'role': 'user', 'content': row['question']})
             prefix = tokenize(base, key, apply_template(base, key, messages))
-            generated_path = out / f'top{WIDTH}-{arm}.jsonl'
+            generated_path = source_out / f'top{WIDTH}-{arm}.jsonl'
             target = None
             for line in generated_path.open(encoding='utf-8'):
                 item = json.loads(line)
@@ -221,8 +223,13 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
                 for pos, expected in enumerate(generated):
                     head = gen_request(base, key, prefix, VOCAB)
                     parsed = token_rows(head, VOCAB)
-                    if len(parsed) != 1 or parsed[0]['id'] != expected:
-                        raise RuntimeError(f'Full-vocab greedy replay mismatch for {row["id"]}/{arm}/{pos}')
+                    if len(parsed) != 1:
+                        raise RuntimeError(f'Full-vocab request returned an unexpected row count for {row["id"]}/{arm}/{pos}')
+                    replay_match = parsed[0]['id'] == expected
+                    if not replay_match:
+                        mismatches.append({'prompt_id': row['id'], 'arm': arm, 'position': pos,
+                                           'target_token_id': expected,
+                                           'replay_sample_token_id': parsed[0]['id']})
                     full = parsed[0]['top']
                     if len(full) != VOCAB or len({x[0] for x in full}) != VOCAB:
                         raise RuntimeError('Full-vocabulary response contains missing or duplicate IDs')
@@ -235,7 +242,10 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
                         arr.byteswap()
                     arr.tofile(binary)
                     meta.write(json.dumps({'prompt_id': row['id'], 'arm': arm, 'position': pos,
-                                           'target_token_id': expected, 'top_logprob_count': len(full)},
+                                           'target_token_id': expected,
+                                           'replay_sample_token_id': parsed[0]['id'],
+                                           'replay_match': replay_match,
+                                           'top_logprob_count': len(full)},
                                           separators=(',', ':')) + '\n')
                     meta.flush()
                     binary.flush()
@@ -244,6 +254,8 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids):
                     if seen % 10 == 0:
                         print(json.dumps({'full_vocab_heads': seen}), flush=True)
     return {'heads': seen, 'bytes_per_head': VOCAB * 4,
+            'encoding': 'max-centered float32 log probabilities, little-endian',
+            'replay_mismatch_count': len(mismatches), 'replay_mismatches': mismatches,
             'bare_bytes': paths['bare'][0].stat().st_size,
             'ultra_bytes': paths['ultra'][0].stat().st_size,
             'bare_metadata_bytes': paths['bare'][1].stat().st_size,
@@ -261,6 +273,8 @@ def main():
     p.add_argument('--skip-full', action='store_true')
     p.add_argument('--smoke', action='store_true')
     p.add_argument('--full-head-smoke', action='store_true')
+    p.add_argument('--full-only', action='store_true')
+    p.add_argument('--source-out', type=Path)
     args = p.parse_args()
     if args.model.stat().st_size != MODEL_BYTES or sha256(args.model) != MODEL_SHA:
         raise RuntimeError('Vendor Q4 model size or SHA256 does not match pinned LiquidAI artifact')
@@ -363,6 +377,22 @@ def main():
                 print(json.dumps({'smoke': 'PASS', 'marker_ids': markers,
                                   'response_keys': sorted(response),
                                   'sample_token_id': parsed[0]['id']}), flush=True)
+                return
+            if args.full_only:
+                if args.source_out is None:
+                    raise ValueError('--source-out is required with --full-only')
+                full_ids = {row['id'] for row in prompts[:10]} | {row['id'] for row in prompts[120:130]}
+                full_stats = full_head_subset(base, key, prompts, system, markers, args.out,
+                                              full_ids, args.source_out)
+                log_text = server_err.read_text(encoding='utf-8', errors='replace')
+                if re.search(r'offloaded\s+[1-9]\d*/', log_text, re.IGNORECASE):
+                    raise RuntimeError('llama-server log shows one or more GPU-offloaded layers')
+                if 'initializing, n_slots =' not in log_text or 'CUDA' in log_text:
+                    raise RuntimeError('CPU-only server placement could not be confirmed from its log')
+                with (args.out / 'full-vocab-summary.json').open('x', encoding='utf-8') as f:
+                    json.dump({'full_vocab': full_stats, 'source_out': str(args.source_out)},
+                              f, indent=2, allow_nan=False)
+                print(json.dumps({'full_vocab_complete': full_stats}, separators=(',', ':')), flush=True)
                 return
             timings = []
             for arm in ('bare', 'ultra'):
