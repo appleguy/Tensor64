@@ -311,3 +311,7 @@ retains legacy-format weights. It is incompatible with the legacy dense
 `--overlap` and CPU GEMV split; these options select the legacy layout
 automatically. Tile epilogue supports the paired layout. The linked RSP overlay is 3,808 IMEM bytes. Two synthetic
 physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md.
+
+`--g3-ffn-tile` additionally applies the fenced epilogue to shared gate/up
+in the expert-overlap path; it requires `--g3-ffn-expert-overlap` and
+`--g3-tile-epilogue` and remains opt-in. See SPEED_PROFILE.md.

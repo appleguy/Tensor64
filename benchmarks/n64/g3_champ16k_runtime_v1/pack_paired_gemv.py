@@ -1,4 +1,4 @@
-"""Opt-in packer for the centered two-row RSP GEMV tile layout.
+"""Packer for the centered two-row RSP GEMV tile layout.
 
 Scales and output order are unchanged. The legacy input is K-group-major,
 then eight-row groups, with sixteen BE words per group. Output is still

@@ -97,3 +97,43 @@ not yet combined; tile-fence builds retain the legacy layout.
 Default-mode confirmation after rebasing through `742bb2f6`: **858.902759 ms/token**,
 128/128 IDs and CRCs exact, bank reverified and console parked; same sampled
 7,583,224 B high-water, not a strict worst-case RDRAM proof.
+
+### Paired tile fence and shared-FFN epilogue (2026-11-10)
+
+The existing 4-byte FenceInit and per-chunk DMA-idle counter work with the
+paired Batch overlay; linked RSP text is 3,840 B. In the synthetic sustained
+128-token configuration with input priority, attention pipeline and expert
+FFN overlap, paired+tile fence measured **788.753556 / 788.765495 ms/token**.
+All IDs and logit CRCs matched CPU, each bank was reverified, and each session
+parked. The 128-token high-water sample was 7,587,896 B; this is not a static
+allocator/stack fit proof. Both the streamed core (Q/K/V/O, shared and expert
+gate/up/down), rank-128 head factors, and fused Engram projection use paired
+Batch. The FP32 router is not an INT4 GEMV; explicit legacy and CPU-split/dense
+overlap compatibility modes still use the old layout. ScaledGemv_Run remains
+legacy and is not used by this G3 runtime; only Batch is paired.
+
+A separate instrumented synthetic run of that configuration (different text
+pad, trace allocation and counters; 128/128 exact, parked) measured 791.557
+ms/token. Ranked **observed synchronous call buckets**, not pure RSP command
+walls, are below; their waits overlap other work and cannot be added to obtain
+RSP occupancy or a definitive all-kernel ranking.
+
+| Measured bucket | CPU call wall ms/token | observed RSP queue wait ms/token |
+|---|---:|---:|
+| shared gate/up (the two synchronous calls) | 90.254 | 80.681 |
+| rank-128 head factors | 18.906 | 13.409 |
+| Engram projection | 3.328 | 2.924 |
+| key vs value, tiled Q/K/V/O/down and queued expert gate/up | not separately measured | not separately measured |
+
+The existing profiler assigns pipelined attention and tiled/overlapped work to
+an undifferentiated stage, and tile-counter spins are not charged as queue waits;
+it cannot recover individual command walls or separate key/value waits. Its
+129.423 ms/token unclassified syncpoint/queue waits overlap the table. CPU
+queue wait with observed chain PI idle was 25.145 ms/token; chain PI busy and
+CPU waiting was 244.494. These bins cover chain DMA only, not all PI traffic.
+
+The opt-in `--g3-ffn-tile` applies the fenced epilogue to shared gate/up in the
+expert-overlap path. Two synthetic runs on the same text pad as the control
+measured **783.899262 / 783.893065 ms/token**, 128/128 IDs and CRCs exact,
+verified bank, parked; roughly 4.86 ms/token below the paired-fence control.
+This is an observed end-to-end difference, not an isolated RSP cycle count.

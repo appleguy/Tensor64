@@ -356,6 +356,7 @@ def write_json(path, data):
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
         data['g3_runtime']['ffn_expert_overlap'] = FFN_OVERLAP
+        data['g3_runtime']['ffn_tile'] = FFN_TILE
         if RSP_GEMV_PAIRED:
             data['g3_runtime']['gemv_layout'] = 'paired-centered-v1'
             data['engram_layout']['kv_sha256'] = hashlib.sha256(payload['engram_kv_fused.bin']).hexdigest()
