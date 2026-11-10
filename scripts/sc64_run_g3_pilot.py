@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the pinned G3 pilot once; never retry a failed hardware trial."""
+import fcntl
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ BANK = PRIVATE / 'sol11_synthetic_trained_geometry_v1.bin'
 VERIFY = PRIVATE / 'sd_verify_ffna_trainedgeom_v1/sd_file_verify.z64'
 EXPECTED = PRIVATE / 't75_frozen_physical_v2/replay.log'
 OUTPUT = Path('/Volumes/NVM/Tensor64-Private/working/sabi-sc64-runs')
+INBOX = Path('/Volumes/NVM/Paperclip/workspaces/platform-lead-outside/lanes/t64-hw-sonnet/INBOX.md')
 PINS = {
     'rom_sha256': '3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c',
     'elf_sha256': '2dcc96e7c9192ac4aa65e6841670ba07f7ddca531f36cc150a33a6a75cc26841',
@@ -34,7 +36,21 @@ def digest(path):
     return h.hexdigest()
 
 
-def run():
+def escalate(result):
+    # Lock the inbox itself and archive its previous text before appending.
+    with INBOX.open('a+') as inbox:
+        fcntl.flock(inbox, fcntl.LOCK_EX)
+        inbox.seek(0)
+        old = inbox.read()
+        with tempfile.NamedTemporaryFile(mode='w', prefix='INBOX.before-sabi-', dir=INBOX.parent, delete=False) as backup:
+            backup.write(old)
+        inbox.seek(0, os.SEEK_END)
+        inbox.write(f'\nc-sabi-sc64: blocked; see {result}\n')
+        inbox.flush()
+        os.fsync(inbox.fileno())
+
+
+def run(build_only=False):
     OUTPUT.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='g3-', dir=OUTPUT))
     result = out / 'RESULT.txt'
@@ -49,18 +65,30 @@ def run():
         build = out / 'build'
         shutil.copytree(BUILD, build, symlinks=True)
         meta = json.loads((build / 'manifest.json').read_text())
-        cmd = [str(x).replace(str(BUILD / 'source'), str(build / 'source')) for x in meta['build_command']]
+        cmd = list(meta['build_command'])
         cmd.insert(1, '-B')
         env = os.environ.copy()
-        env['N64_INST'] = env.get('N64_INST', str(Path.home() / '.local/share/n64-toolchain'))
+        env['N64_INST'] = meta['toolchain']['prefix']
+        toolchain = Path(env['N64_INST'])
+        for rel, pin in (('include/n64.mk', 'n64_mk_sha256'), ('bin/mips64-elf-gcc', 'mips64_elf_gcc_sha256'), ('mips64-elf/lib/libdragon.a', 'libdragon_archive_sha256')):
+            if digest(toolchain / rel) != meta['toolchain'][pin]:
+                raise ValueError(f'toolchain mismatch: {rel}')
         env['PATH'] = str(Path(env['N64_INST']) / 'bin') + os.pathsep + env.get('PATH', '')
         with (out / 'build.log').open('w') as log:
             subprocess.run(cmd, cwd=build / 'build', env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=1800)
         rom, elf = build / 'build/e2e_decoder_v1.z64', build / 'build/obj/e2e_decoder_v1.elf'
+        subprocess.run([sys.executable, str(ROOT / 'benchmarks/n64/patch_telemetry_rom_header.py'), str(rom)], check=True, stdout=subprocess.DEVNULL)
+        with rom.open('r+b') as f:
+            f.write(bytes.fromhex('801f0705'))
         if digest(rom) != PINS['rom_sha256'] or digest(elf) != PINS['elf_sha256']:
             raise ValueError('rebuilt ROM/ELF differs from pinned reference')
         shutil.copyfile(rom, build / meta['rom_file'])
         shutil.copyfile(elf, build / meta['elf_file'])
+        if build_only:
+            result.write_text('PASS: rebuilt ROM and ELF match pinned reference; no console operation\n')
+            print(result.read_text().strip())
+            print(f'Result: {result}')
+            return 0
         trial = out / 'trial'
         cmd = [sys.executable, str(ROOT / 'benchmarks/n64/g3_champ16k_runtime_v1/run_sustained_physical.py'),
                '--build', str(build), '--verify-rom', str(VERIFY), '--bank', str(BANK), '--expected', str(EXPECTED),
@@ -78,6 +106,11 @@ def run():
         result.write_text(f'PASS: 128/128 IDs and CRCs; guard 255/255; bank and park verified; {ms:.6f} ms/token\n')
     except Exception as exc:
         result.write_text(f'Blocked: {type(exc).__name__}: {exc}\n')
+        if not build_only:
+            try:
+                escalate(result)
+            except OSError as notify_error:
+                print(f'Escalation failed: {notify_error}', file=sys.stderr)
         print(result.read_text().strip())
         print(f'Result: {result}')
         return 1
@@ -87,4 +120,6 @@ def run():
 
 
 if __name__ == '__main__':
-    sys.exit(run())
+    if sys.argv[1:] not in ([], ['--check-build']):
+        sys.exit('usage: sc64_run_g3_pilot.py [--check-build]')
+    sys.exit(run(build_only=bool(sys.argv[1:])))
