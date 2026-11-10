@@ -39,10 +39,15 @@ def loads(data: str) -> Graph:
             raise ValueError('invalid event graph envelope')
         events = []
         fields = set(Event.__dataclass_fields__)
+        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice'}
         for row in doc['events']:
-            if not isinstance(row, dict) or set(row) != fields:
+            if not isinstance(row, dict) or not (fields - optional <= set(row) <= fields):
                 raise ValueError('invalid event fields')
             row = dict(row)
+            if 'interruptible_at' in row:
+                if not isinstance(row['interruptible_at'], list):
+                    raise ValueError('invalid interrupt checkpoints')
+                row['interruptible_at'] = tuple(row['interruptible_at'])
             for key in ('prerequisites', 'resources', 'reads', 'writes'):
                 if not isinstance(row[key], list) or any(not isinstance(x, str) or not x for x in row[key]):
                     raise ValueError('invalid event references')
