@@ -35,6 +35,12 @@ func run(args []string) error {
 		return errors.New("usage: factory inspect|plan|run")
 	}
 	cmd := args[0]
+	if cmd == "p1-eval-packet" {
+		if len(args) != 2 {
+			return errors.New("usage: factory p1-eval-packet OUTPUT")
+		}
+		return factory.WriteP1EvalPacket(args[1])
+	}
 	if cmd == "classify-call" {
 		fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 		dir := fs.String("call-dir", "", "private durable call directory")
@@ -56,6 +62,7 @@ func run(args []string) error {
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	repo := fs.String("repo", defaultRepo, "canonical Tensor64 repo")
+	p1Packet := fs.String("p1-eval-passages", "", "private P1 EVAL packet")
 	p2Packet := fs.String("p2-passages", "", "private P2 passage packet for a manifest-bound plan")
 	panel := fs.String("source-panel", defaultPanel, "reviewed source metadata JSONL")
 	units := fs.Int("units", 40, "required distinct concept units")
@@ -93,7 +100,7 @@ func run(args []string) error {
 		return fmt.Errorf("unknown command %q", cmd)
 	}
 	if cmd == "run" {
-		if *authorModel != "" || *criticModel != "" || *p2Packet != "" {
+		if *authorModel != "" || *criticModel != "" || *p2Packet != "" || *p1Packet != "" {
 			return errors.New("run uses saved plan bindings; route overrides are prohibited")
 		}
 		if *planPath == "" || *outRoot == "" {
@@ -174,7 +181,12 @@ func run(args []string) error {
 	base := filepath.Join(*repo, "experiments", "convention_curriculum_v1")
 	contract := filepath.Join(base, "contract_v1")
 	var catalog factory.Catalog
-	if *p2Packet != "" {
+	if *p2Packet != "" && *p1Packet != "" {
+		return errors.New("choose one passage packet")
+	}
+	if *p1Packet != "" {
+		catalog, err = factory.LoadP1EvalCatalog(*p1Packet)
+	} else if *p2Packet != "" {
 		catalog, err = factory.LoadP2Catalog(*p2Packet)
 	} else {
 		catalog, err = factory.LoadCatalog(filepath.Join(contract, "SOURCE_FAMILY_REGISTRY_v1.json"), filepath.Join(base, "starter_sources.jsonl"), *panel)
@@ -185,6 +197,9 @@ func run(args []string) error {
 	plan, err := factory.BuildPlan(*units, catalog, filepath.Join(contract, "DEFICIT_MATRIX_v1.json"), route)
 	if err != nil {
 		return err
+	}
+	if *p1Packet != "" {
+		plan.SourceStatus = "p1_eval_bound_unreviewed"
 	}
 	if *p2Packet != "" {
 		plan.SourceStatus = "p2_train_bound_unreviewed"

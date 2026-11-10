@@ -35,18 +35,30 @@ func partition(data []byte, n int) ([][]byte, error) {
 		counts[i] = map[string]int{}
 	}
 	docs, families, topicCount := map[string]bool{}, map[string]bool{}, map[string]int{}
+	var schema string
+	_ = json.Unmarshal(packet["schema"], &schema)
+	familyPartition := map[string]int{}
 	for _, raw := range rows {
 		var p passage
 		if json.Unmarshal(raw, &p) != nil || p.DocID == "" || p.Family == "" || p.Topic == "" {
 			return nil, errors.New("invalid passage identity")
 		}
-		if docs[p.DocID] || families[p.Family] {
+		if docs[p.DocID] || (families[p.Family] && schema != "t64-p1-eval-qa-passages-v1") {
 			return nil, errors.New("duplicate document or family")
 		}
 		docs[p.DocID] = true
 		families[p.Family] = true
 		i := topicCount[p.Topic] % n
-		topicCount[p.Topic]++
+		if schema == "t64-p1-eval-qa-passages-v1" {
+			if prev, ok := familyPartition[p.Family]; ok {
+				i = prev
+			} else {
+				familyPartition[p.Family] = i
+				topicCount[p.Topic]++
+			}
+		} else {
+			topicCount[p.Topic]++
+		}
 		groups[i] = append(groups[i], raw)
 		counts[i][p.Topic]++
 	}

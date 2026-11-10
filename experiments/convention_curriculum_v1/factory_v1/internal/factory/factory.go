@@ -23,6 +23,7 @@ const (
 )
 
 type Source struct {
+	P1Eval              *P2Binding `json:"p1_eval,omitempty"`
 	P2                  *P2Binding `json:"p2,omitempty"`
 	SourceID            string     `json:"source_id"`
 	SourceGroup         string     `json:"source_group"`
@@ -243,7 +244,7 @@ func BuildPlan(requested int, catalog Catalog, matrixPath string, route RouteBin
 		ultra := topCell(byTopicFormat[s.Topic+"\x00persona_dialogue"])
 		// The frozen matrix has no conversation/persona cell: allocate its
 		// Ultra rewrite to the existing persona deficit, never invent a cell.
-		if ultra == nil && s.P2 != nil {
+		if ultra == nil && (s.P2 != nil || s.P1Eval != nil) {
 			ultra = topCell(byTopicFormat["ultra_persona\x00persona_dialogue"])
 		}
 		if neutral == nil || ultra == nil {

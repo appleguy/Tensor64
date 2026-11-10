@@ -291,8 +291,12 @@ func runReviewedBundle(ctx context.Context, opts PipelineOptions, unit Unit, pla
 		} else if !errors.Is(dirErr, os.ErrNotExist) {
 			return bundleRun{}, dirErr
 		}
+		purpose := "training"
+		if unit.Source.P1Eval != nil {
+			purpose = "evaluation"
+		}
 		args := []string{"prepare", "--sources", sourcePath, "--source-id", unit.Source.SourceID, "--stage", stage,
-			"--count", fmt.Sprint(count), "--purpose", "training", "--batch-label", safePart(unit.UnitID + "-" + label), "--out-dir", packetDir}
+			"--count", fmt.Sprint(count), "--purpose", purpose, "--batch-label", safePart(unit.UnitID + "-" + label), "--out-dir", packetDir}
 		if parentsPath != "" {
 			args = append(args, "--parents", parentsPath)
 		}
@@ -1159,6 +1163,12 @@ func RunPlan(ctx context.Context, opts PipelineOptions, planPath string, allowPa
 				RequestedUnits: plan.RequestedUnits, AvailableUnits: len(plan.Units), AllowPartial: allowPartial,
 				UnitResults: []UnitResult{}, Routes: map[string]RouteStats{}},
 			errors.New("authorized Paperclip NAR ModelInvoker is required; direct model CLI execution is disabled")
+	}
+	// The existing Forge prompts target training and a 24-token minimum, and its
+	// persona prompts depend on future model output. Never run them as a fresh
+	// correctness evaluation without a separate purpose-specific authoring path.
+	if plan.SourceStatus == "p1_eval_bound_unreviewed" {
+		return PlanRunReport{}, errors.New("P1 EVAL authoring held: evaluation-specific prompts and output path are not implemented")
 	}
 	// Source flags/legacy registry credits are not proof of SCO-873/P2 membership.
 	// Do not let a future invoker accidentally author from those sources.
