@@ -1,0 +1,101 @@
+"""Static event-order RDRAM placement; not a timed schedule or deployment layout.
+
+Events are a *chosen* topological order. Lifetimes include both endpoints, so
+reuse at the release event itself is forbidden. Cart choices account for bytes,
+not a presumed transfer frequency, destination buffer, or execution time.
+"""
+from dataclasses import dataclass
+
+from ortools.sat.python import cp_model
+
+
+@dataclass(frozen=True)
+class Buffer:
+    name: str
+    size: int
+    align: int
+    birth: str
+    last_use: str
+    movable: bool = False
+    fixed_address: int | None = None
+    code: bool = False
+
+
+def _validate(graph, order, buffers, capacity):
+    ids = {e.id for e in graph.events}
+    if len(order) != len(ids) or set(order) != ids:
+        raise ValueError('order must contain every event exactly once')
+    pos = {event: i for i, event in enumerate(order)}
+    if any(pos[d] >= pos[e.id] for e in graph.events for d in e.prerequisites):
+        raise ValueError('order violates dependency')
+    if type(capacity) is not int or capacity <= 0:
+        raise ValueError('invalid capacity')
+    names = set()
+    for b in buffers:
+        if not isinstance(b, Buffer) or not b.name or b.name in names:
+            raise ValueError('invalid or duplicate buffer')
+        names.add(b.name)
+        if (type(b.size) is not int or b.size <= 0 or type(b.align) is not int or b.align <= 0
+                or b.birth not in pos or b.last_use not in pos or pos[b.birth] > pos[b.last_use]
+                or type(b.movable) is not bool or type(b.code) is not bool):
+            raise ValueError('invalid buffer geometry or lifetime')
+        if b.fixed_address is not None and (type(b.fixed_address) is not int or b.fixed_address < 0
+                                             or b.fixed_address % b.align):
+            raise ValueError('invalid fixed address')
+        # No checked linker layout is accepted by this interface: fail closed.
+        if b.code and (b.movable or b.fixed_address is None):
+            raise ValueError('code relocation requires a checked linker layout')
+    return pos
+
+
+def solve(graph, order, buffers, capacity):
+    """Minimize cart bytes, returning a static witness (None means cart)."""
+    pos = _validate(graph, order, buffers, capacity)
+    m = cp_model.CpModel()
+    xs, ys, addresses, resident = [], [], {}, {}
+    for i, b in enumerate(buffers):
+        present = m.new_bool_var(f'resident_{i}')
+        if not b.movable:
+            m.add(present == 1)
+        q = m.new_int_var(0, capacity // b.align, f'align_{i}')
+        a = m.new_int_var(0, capacity, f'address_{i}')
+        m.add(a == q * b.align)
+        m.add(a + b.size <= capacity).only_enforce_if(present)
+        if b.fixed_address is not None:
+            m.add(a == b.fixed_address).only_enforce_if(present)
+        x = m.new_optional_fixed_size_interval_var(a, b.size, present, f'x_{i}')
+        y = m.new_optional_fixed_size_interval_var(pos[b.birth], pos[b.last_use] - pos[b.birth] + 1, present, f'y_{i}')
+        xs.append(x); ys.append(y); addresses[b.name] = a; resident[b.name] = present
+    if xs:
+        m.add_no_overlap_2d(xs, ys)
+    m.minimize(sum(b.size * (1 - resident[b.name]) for b in buffers))
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    status = solver.solve(m)
+    if status != cp_model.OPTIMAL:
+        raise ValueError('placement not proven optimal: ' + solver.status_name(status))
+    result = {b.name: solver.value(addresses[b.name]) if solver.value(resident[b.name]) else None for b in buffers}
+    verify(graph, order, buffers, capacity, result)
+    return result
+
+
+def verify(graph, order, buffers, capacity, placement):
+    """Independently check bounds, alignment, selected alternatives and aliases."""
+    pos = _validate(graph, order, buffers, capacity)
+    if set(placement) != {b.name for b in buffers}:
+        raise ValueError('placement buffer set mismatch')
+    for i, a in enumerate(buffers):
+        x = placement[a.name]
+        if x is None:
+            if not a.movable:
+                raise ValueError('mandatory buffer is not resident')
+            continue
+        if (type(x) is not int or x < 0 or x % a.align or x + a.size > capacity
+                or (a.fixed_address is not None and x != a.fixed_address)):
+            raise ValueError('invalid address: ' + a.name)
+        for b in buffers[:i]:
+            y = placement[b.name]
+            if (y is not None and pos[a.birth] <= pos[b.last_use] and pos[b.birth] <= pos[a.last_use]
+                    and x < y + b.size and y < x + a.size):
+                raise ValueError('live address alias: ' + a.name + ', ' + b.name)
+    return sum(b.size for b in buffers if placement[b.name] is None)
