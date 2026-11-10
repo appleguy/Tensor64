@@ -151,6 +151,8 @@ def staged(source, *args, **kwargs):
         asm = target.read_text()
         old = ' RSPQ_DefineCommand ScaledGemv_Batch, 32\n'
         if asm.count(old) != 1: raise ValueError('tile fence header drift')
+        # rspq_write(overlay, 2, 0) emits one word: arg0 is embedded in it.
+        # An 8-byte descriptor consumes the following syncpoint command.
         asm = asm.replace(old, old + ' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n', 1)
         old = ' bnez t2, .Lbatch_chunk_wait_idle\n nop\n vxor $v00'
         if asm.count(old) != 1: raise ValueError('tile fence loop drift')
@@ -436,8 +438,6 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
-    # Experimental only: the descriptor must consume exactly the single word
-    # emitted by rspq_write(scaled_overlay, 2, 0), including arg0.
 
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:]
     if RSP_GEMV_SCHED: sys.argv.remove('--g3-rsp-gemv-sched')
