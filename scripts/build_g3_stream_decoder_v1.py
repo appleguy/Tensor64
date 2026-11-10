@@ -68,6 +68,7 @@ INPUT_PRIORITY = False
 RUNTIME_GUARD = False
 GUARD_PROFILE = False
 RING_REGIONS = False
+RESOURCE_SAMPLE = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -317,6 +318,26 @@ def staged(source, *args, **kwargs):
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if RESOURCE_SAMPLE:
+        # SIG0 is not used by this pinned libdragon RSPQ. The CPU samples it;
+        # this is deliberately not claimed as a lossless command trace.
+        for name, commands in (('rsp_scaled_i4.S', ('ScaledGemv_Run', 'ScaledGemv_Batch', 'ScaledGemv_FenceInit')),
+                               ('rsp_attention_kv.S', ('KeyDot_Run', 'ValueDot_Run'))):
+            path = cdir / name
+            asm = path.read_text()
+            for command in commands:
+                start = command + ':\n'
+                if asm.count(start) != 1: raise ValueError('resource marker entry drift: ' + command)
+                a, b = asm.split(start, 1)
+                end = ' jr ra\n nop'
+                if end not in b: raise ValueError('resource marker return drift: ' + command)
+                body, tail = b.split(end, 1)
+                asm = a + start + ' li t0, 0x400\n mtc0 t0, COP0_SP_STATUS\n' + body + ' li t0, 0x200\n mtc0 t0, COP0_SP_STATUS\n' + end + tail
+            path.write_text(asm)
+            hashes['g3_source:resource_markers:' + name] = hashlib.sha256(asm.encode()).hexdigest()
+        content = (HERE / 'resource_sample.h').read_bytes()
+        (cdir / 'g3_resource_sample.h').write_bytes(content)
+        hashes['g3_source:resource_sample'] = hashlib.sha256(content).hexdigest()
     if RUNTIME_GUARD:
         content = (HERE / 'runtime_guard.h').read_bytes()
         (cdir / 'g3_runtime_guard.h').write_bytes(content)
@@ -383,6 +404,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
         data['g3_runtime']['ring_regions'] = RING_REGIONS
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
@@ -554,10 +576,32 @@ def main_bytes(*args, **kwargs):
             if body.count(old) != 1: raise ValueError('CPU split fragment drift: ' + old)
             body = body.replace(old, new, 1)
         s = left + '#include "g3_cpu_split.h"\n' + start + body + end + right
+    if RESOURCE_SAMPLE:
+        s = s.replace('static bool g3_busy_on, g3_busy_pi, g3_busy_wait;',
+                      'static bool g3_busy_on, g3_busy_pi; static volatile bool g3_busy_wait;', 1)
+        s = s.replace('static unsigned g3_prof_layer=E_LAYERS, g3_prof_stage=S_NSTAGE;',
+                      'static volatile unsigned g3_prof_layer=E_LAYERS, g3_prof_stage=S_NSTAGE;', 1)
+        marker = 'static case_result run_case('
+        if s.count(marker) != 1: raise ValueError('resource sample include drift')
+        s = s.replace(marker, '#include "g3_resource_sample.h"\n' + marker, 1)
+        marker = '        uint32_t t0=TICKS_READ();'
+        if s.count(marker) != 1: raise ValueError('resource sample token start drift')
+        s = s.replace(marker, '        g3_sample_token=pos>=127 ? pos-127 : 128; g3_sample_on=(pos>=127);\n' + marker, 1)
+        marker = '        uint32_t elapsed=TICKS_READ()-t0;'
+        if s.count(marker) != 1: raise ValueError('resource sample token stop drift')
+        s = s.replace(marker, marker + '\n        g3_sample_on=0;', 1)
+        marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        if s.count(marker) != 1: raise ValueError('resource sample dump drift')
+        s = s.replace(marker, '    g3_sample_dump();\n' + marker, 1)
+        marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();'
+        if s.count(marker) != 1: raise ValueError('resource sample timer drift')
+        s = s.replace(marker, marker + '\n    timer_init(); if (!new_timer(TIMER_TICKS(G3_SAMPLE_PERIOD_US), TF_CONTINUOUS, g3_sample_tick)) goto failed;', 1)
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
+    if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
@@ -586,6 +630,7 @@ if __name__ == '__main__':
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
     CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
@@ -621,6 +666,8 @@ if __name__ == '__main__':
     if FFN_OVERLAP: sys.argv.remove('--g3-ffn-expert-overlap')
     FFN_TILE = '--g3-ffn-tile' in sys.argv[1:]
     if FFN_TILE: sys.argv.remove('--g3-ffn-tile')
+    if RESOURCE_SAMPLE and (not RSP_GEMV_PAIRED or not RSP_ATTN_SCHED or not TILE_EPILOGUE):
+        raise SystemExit('--g3-resource-sample requires paired GEMV, attention schedule and tile epilogue')
     if FFN_TILE and (not FFN_OVERLAP or not TILE_EPILOGUE):
         raise SystemExit('--g3-ffn-tile requires --g3-ffn-expert-overlap and --g3-tile-epilogue')
     ATTN_PIPELINE = '--g3-attention-pipeline' in sys.argv[1:]
