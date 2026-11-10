@@ -42,6 +42,7 @@ spec.loader.exec_module(sustained_guest)
 spec = importlib.util.spec_from_file_location('g3_t75', HERE / 'stage_t75.py')
 t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_stage)
 T75 = False
+ATTN_TAIL_CLEAR = False
 SD_BASE = 8192
 SD_EXTENTS = None
 SD_GEOMETRY = None
@@ -149,6 +150,18 @@ def staged(source, *args, **kwargs):
                 '    if (!m || !m->g3_router_asset) return -1; /* no synthetic-router fallback */')
         hashes['g3_source:trained_router'] = hashlib.sha256((HERE / 'trained_router.h').read_bytes() + (HERE / 'stage_trained_router.py').read_bytes()).hexdigest()
     cdir = source / upstream.CORE
+    if ATTN_TAIL_CLEAR:
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, '''            for (unsigned t = 0; t < E_CTX; t++) {
+                long c = 0;
+                if (t < n) { c = lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767; }
+                s->wcodes[h * E_CTX + t] = (int16_t)c;
+            }''', '''            for (unsigned t = 0; t < n; t++) {
+                long c = lrintf(sc[t] / ws); if (c < 0) c = 0; if (c > 32767) c = 32767;
+                s->wcodes[h * E_CTX + t] = (int16_t)c;
+            }
+            memset(s->wcodes + h * E_CTX + n, 0, (E_CTX - n) * sizeof(s->wcodes[0]));''')
+        hashes['g3_source:attention_tail_clear'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if TWO_SLOT_RING:
         path = cdir / 'x5v6_ring_sched.h'
         stage.replace_once(path, '#define RING_SLOTS 3u', '#define RING_SLOTS 2u')
@@ -232,6 +245,7 @@ def write_json(path, data):
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
+        data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
         if TWO_SLOT_RING:
@@ -309,6 +323,8 @@ if __name__ == '__main__':
         packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
         ROUTER_PAYLOAD = packer.pack(Path(sys.argv[i+1]))
         del sys.argv[i:i+2]
+    ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]
+    if ATTN_TAIL_CLEAR: sys.argv.remove('--g3-attn-tail-clear')
     T75 = '--g3-t75' in sys.argv[1:]
     if T75: sys.argv.remove('--g3-t75')
     TRAINED_ROUTER_ONLY = '--g3-trained-router-only' in sys.argv[1:]
