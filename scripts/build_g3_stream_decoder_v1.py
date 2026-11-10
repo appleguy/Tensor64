@@ -376,7 +376,7 @@ if __name__ == '__main__':
         raise SystemExit('--g3-sustained requires --g3-physical')
     if TRAINED_ROUTER_ONLY and ROUTER_PAYLOAD is None:
         raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
-    if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG or SUSTAINED_PROFILE):
+    if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG):
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
     if TWO_SLOT_RING and not SUSTAINED:
         raise SystemExit('--g3-two-slot-ring requires sustained physical mode')

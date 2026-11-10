@@ -39,6 +39,17 @@ builder.SUSTAINED_PROFILE = True
 profile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'G3_PROFILE_IO' in profile and 'G3_PROFILE_STAGE' in profile and 'G3_PROFILE_TOTAL' in profile
 assert profile.count('g3_prof_rspq_wait(); x5t') == 3
+# The deployment's no-trace, sampled profile must compose; profiling has
+# its own counters and must not silently allocate the large trace buffers.
+builder.NO_TRACE_BUFFER = True
+builder.T75 = True
+lean_profile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert 'G3_PROFILE_IO' in lean_profile and 'G3_T75_SUMMARY,count=' in lean_profile
+assert 'Sustained-only: x5t_on remains zero' in lean_profile
+assert 'trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP)' not in lean_profile
+assert lean_profile.count('g3_prof_rspq_wait(); x5t') == 3
+builder.T75 = False
+builder.NO_TRACE_BUFFER = False
 builder.SUSTAINED_PROFILE = False
 if len(sys.argv) > 1:
     lines = [line.split() for line in Path(sys.argv[1]).read_text().splitlines() if line.strip()]
