@@ -91,6 +91,7 @@ func run() error {
 	lockfile := flag.String("lockbox", "", "lockbox")
 	persona := flag.String("persona", "", "persona spec")
 	out := flag.String("out", "", "new private output directory")
+	extraOf := flag.String("extra-of", "", "original candidates.jsonl; collect extra windows deduplicated against it")
 	flag.Parse()
 	if *reqfile == "" || *root == "" || *lockfile == "" || *persona == "" || *out == "" || flag.NArg() != 0 {
 		return errors.New("requires --requests --run-root --lockbox --persona --out")
@@ -132,6 +133,22 @@ func run() error {
 		} else {
 			candidates = append(candidates, candidate{Item: i})
 			seen = append(seen, i)
+		}
+	}
+	if *extraOf != "" {
+		if e = lines(*extraOf, func(b []byte) error {
+			var c candidate
+			if err := json.Unmarshal(b, &c); err != nil {
+				return err
+			}
+			q := c.Question
+			if q == "" {
+				q = c.Prompt
+			}
+			seen = append(seen, panel.Item{Prompt: strings.TrimSpace(q), Reference: c.Reference})
+			return nil
+		}); e != nil {
+			return e
 		}
 	}
 	n, completed := 0, 0
@@ -191,7 +208,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if n != 240 {
+	if (*extraOf == "" && n != 240) || n == 0 {
 		return errors.New("request set not 240 units")
 	}
 	if e = os.Mkdir(*out, 0700); e != nil {
