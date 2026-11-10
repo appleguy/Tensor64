@@ -8,7 +8,11 @@ from .g3_recipe import compile_g3_reference
 from .spec import Spec, UnpricedService, compile_inventory
 
 
-def compile_token_graph(spec: Spec, *, first_token: bool = False):
+def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = ()):
+    if not isinstance(expand_dma, tuple) or any(not isinstance(x, str) for x in expand_dma):
+        raise TypeError('expand_dma must be a tuple of kernel ids')
+    if len(set(expand_dma)) != len(expand_dma):
+        raise ValueError('duplicate DMA expansion')
     if not isinstance(spec, Spec):
         raise TypeError('expected validated architecture Spec')
     inventory = compile_inventory(spec)
@@ -38,4 +42,8 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False):
     expected = [item.size.value for item in inventory.transfers]
     if [item.size.value for item in transfers] != expected:
         raise ValueError('inventory and graph transfer geometry disagree')
+    if expand_dma:
+        from .dma_expansion import expand_g3_gemv
+        for prefix in expand_dma:
+            graph = expand_g3_gemv(graph, prefix)
     return graph

@@ -1,0 +1,49 @@
+import unittest
+
+from .dma_expansion import expand_g3_gemv
+from .g3_recipe import compile_g3_reference
+from .compiler import compile_token_graph
+from .spec import Spec
+from .test_compiler import supported
+from .codec import dumps, loads
+from .spec import UnpricedService
+
+
+class DmaExpansionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.original = compile_g3_reference()
+        cls.graph = expand_g3_gemv(cls.original, 'p00.q')
+        cls.events = {e.id: e for e in cls.graph.events}
+
+    def test_canonical_expansion_and_buffers(self):
+        e = self.events
+        self.assertEqual(('p00.q.submit',), e['p00.q.sp.begin'].prerequisites)
+        self.assertEqual(('p00.q.sp.complete',), e['p00.q.execute'].prerequisites)
+        self.assertEqual(e['p00.q.execute'].resources, ())
+        self.assertIn('ring0.shared@0', e['p00.q.sp.chunk0.weight0'].reads)
+        self.assertIn('p00.q.activation@0', e['p00.q.sp.activation_cached'].reads)
+        self.assertIn('p00.q.raw@0', e['p00.q.sp.chunk0.output'].writes)
+        self.assertEqual(128, sum(x.operation == 'sp_input_dma_weight' and x.id.startswith('p00.q.sp.') for x in self.graph.events))
+        self.assertFalse(self.graph.complete)
+        with self.assertRaises(UnpricedService):
+            self.graph.bind_services({})
+
+    def test_compiler_opt_in_and_codec(self):
+        spec = Spec.from_dict(supported())
+        graph = compile_token_graph(spec, expand_dma=('p00.q',))
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            compile_token_graph(spec, expand_dma=('p00.q', 'p00.q'))
+        with self.assertRaises(TypeError):
+            compile_token_graph(spec, expand_dma=['p00.q'])
+
+    def test_refuses_unknown_or_duplicate_expansion(self):
+        for graph, name in ((self.original, 'p00.wg'), (self.original, 'p00.eg'),
+                            (self.original, 'p99.q'), (self.graph, 'p00.q')):
+            with self.assertRaises(ValueError):
+                expand_g3_gemv(graph, name)
+
+
+if __name__ == '__main__':
+    unittest.main()
