@@ -45,6 +45,17 @@ enum { G3_AC = 128 * 512 / 2, G3_AS = 128 * 512 / 256,
        G3_BC = 16384 * 128 / 2, G3_BS = 16384 * 128 / 256,
        G3_FACTOR_BYTES = G3_AC + G3_AS + G3_BC + G3_BS };
 
+#if G3_INPUT_PRIORITY
+/* Cache hits require no PI access. Keep a pending SD job held, otherwise
+ * release the token-start hold so the weight ISR can make progress. */
+static void g3_input_priority_release(void) {
+    if (stream.policy == POL_SD_HOLD || stream.policy == POL_SD_SCHED) {
+        disable_interrupts();
+        if (!sd_pending) { chain.sd_hold = 0; w7_chain_poll(&chain, &chain_hw); }
+        enable_interrupts();
+    }
+}
+#endif
 static bool g3_read_input(void *ctx, unsigned token, float *out) {
     (void)ctx;
     if (token >= E_VOCAB || !g3_rows_rom) return false;
@@ -53,12 +64,18 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
         /* No PI ownership is needed. A pending SD job is still consumed by
          * stream_prepare_layer/sd_pass1_ready before Engram executes. */
         g3_input_decode(g3_row, out);
+#if G3_INPUT_PRIORITY
+        g3_input_priority_release();
+#endif
         return true;
     }
 #if G3_INPUT_CACHE_WAYS > 1
     for (unsigned i=0;i<G3_INPUT_CACHE_WAYS-1;i++) {
         if (token == g3_cache_tokens[i]) {
             g3_input_decode(g3_cache_rows[i],out);
+#if G3_INPUT_PRIORITY
+            g3_input_priority_release();
+#endif
             return true;
         }
     }
@@ -89,6 +106,9 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
     if (sd_pending && !sd_service(true)) {
         if (irq) {
             disable_interrupts(); chain.stopped = was_stopped;
+#if G3_INPUT_PRIORITY
+            if (stream.policy == POL_SD_HOLD || stream.policy == POL_SD_SCHED) chain.sd_hold = 0;
+#endif
             w7_chain_poll(&chain, &chain_hw); enable_interrupts();
         }
         return false;
@@ -111,6 +131,9 @@ static bool g3_read_input(void *ctx, unsigned token, float *out) {
 #endif
     if (irq) {
         disable_interrupts(); chain.stopped = was_stopped;
+#if G3_INPUT_PRIORITY
+        if (stream.policy == POL_SD_HOLD || stream.policy == POL_SD_SCHED) chain.sd_hold = 0;
+#endif
         w7_chain_poll(&chain, &chain_hw); enable_interrupts();
     }
     return ok;
