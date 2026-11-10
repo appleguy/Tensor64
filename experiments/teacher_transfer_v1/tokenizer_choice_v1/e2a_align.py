@@ -18,6 +18,9 @@ TEACHERS = {
     'Qwen3.6': TP / 'teacher_landscape_20261023/downloads/qwen3.6-35B-A3B/tokenizer.json',
     'LFM2.5': P / 'teacher_instruction_transfer_20261101/lfm-post/tokenizer.json',
     'Granite4.1': TP / 'teacher_landscape_20261023/downloads/granite-4.1-8b-base/tokenizer.json',
+    'Mellum2': P / 'teacher_tokenizers_20261110/Mellum2-12B-A2.5B-Instruct.tokenizer.json',
+    'Gemma4': P / 'teacher_tokenizers_20261110/gemma-4-26B-A4B-it.tokenizer.json',
+    'Xing4.0': P / 'teacher_tokenizers_20261110/Xing4.0-29B-A4B.tokenizer.model',
     'Ling3.0': TP / 'lfm24_teacher_public_tokenizers_v1/Ling3tiny_ORIGINAL.tokenizer.json',
 }
 STUDENTS = {
@@ -34,14 +37,26 @@ def normalize(t):
 
 
 def ends(tok, text):
+    if hasattr(tok, 'IdToPiece'):  # SentencePiece: byte offsets from pieces
+        pr = tok.encode(text, return_type='proto')
+        out = [p.end for p in pr.pieces if p.end > p.begin]
+        if not out or out[-1] != len(text.encode()):
+            raise ValueError('spm offsets')
+        return out
     e = tok.encode(text, add_special_tokens=False)
-    out, n = [], 0
-    for t in e.tokens:
-        n += len(bytes(INV[c] for c in t))
-        out.append(n)
-    if n != len(text.encode()):
-        raise ValueError('byte mismatch')
-    return out
+    try:  # ByteLevel vocab: exact raw bytes per token
+        out, n = [], 0
+        for t in e.tokens:
+            n += len(bytes(INV[c] for c in t))
+            out.append(n)
+        if n != len(text.encode()):
+            raise ValueError('byte mismatch')
+        return out
+    except KeyError:  # non-ByteLevel (e.g. Gemma): ASCII char offsets == byte offsets
+        out = [o[1] for o in e.offsets if o[1] > o[0]]
+        if not out or out[-1] != len(text.encode()):
+            raise ValueError('offset mismatch')
+        return sorted(set(out))
 
 
 def pct(v, f):
@@ -102,7 +117,11 @@ def main():
     for tn, tp in TEACHERS.items():
         if not tp.exists():
             skipped[tn] = str(tp); continue
-        tt = Tokenizer.from_file(str(tp))
+        if tp.suffix == '.model':
+            import sentencepiece as spm
+            tt = spm.SentencePieceProcessor(model_file=str(tp))
+        else:
+            tt = Tokenizer.from_file(str(tp))
         for sn, st in studs.items():
             res[f'{tn}|{sn}'] = audit(tt, st, texts)
     out.write_text(json.dumps({'panel': str(PANEL), 'texts': len(texts), 'results': res, 'skipped': skipped}, indent=1))

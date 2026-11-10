@@ -1,6 +1,8 @@
 # E2a: byte-span alignment audit (CPU, tokenizers only)
 
-Panel: /Volumes/Vault/Agentic/Tensor64/working/tokenizer_choice_v2/lockbox.jsonl (2214 NFKD-ASCII-normalized prompt/answer texts; E1's inspected panel, tokenization only, not a quality lockbox). Script: `e2a_align.py`. Spans are minimal byte ranges ending at a token boundary in both tokenizations; byte equality of offsets checked on every text (0 failures); the full-text end is always shared, so byte coverage is 100% by construction and the informative numbers are span shape and N_T/N_S.
+Panel: /Volumes/Vault/Agentic/Tensor64/working/tokenizer_choice_v2/lockbox.jsonl (2214 NFKD-ASCII-normalized prompt/answer texts; E1's inspected panel, tokenization only, not a quality lockbox). Script: `e2a_align.py`. Spans are minimal byte ranges ending at a token boundary in both tokenizations; offsets checked byte-equal on every text (0 failures). The full-text end is always shared, so byte coverage is 100% by construction; the informative numbers are span shape and N_T/N_S.
+
+8 teacher tokenizers x 3 students. Byte-level vocabularies (Nemotron, Qwen3.6, LFM2.5, Granite4.1, Ling3.0, Mellum2) use exact raw bytes per token; Gemma4 (non-ByteLevel HF) uses char offsets, which equal byte offsets for ASCII; Xing4.0 uses SentencePiece piece begin/end offsets.
 
 | Teacher | Student | spans/student tok | N_T/N_S | span teacher tok p50/p95/p99 | span student tok p50/p95/p99 | 1:1 | 1:many | many:1 | many:many | bytes in spans >16 tok | cache B per 1M student tok |
 |---|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|
@@ -16,12 +18,21 @@ Panel: /Volumes/Vault/Agentic/Tensor64/working/tokenizer_choice_v2/lockbox.jsonl
 | Granite4.1 | p1-16K | 0.8827 | 0.9072 | 1/1/2 | 1/2/3 | 61739 | 6818 | 640 | 1057 | 0.0 | 32,070,811 |
 | Granite4.1 | bpe-12K | 0.8419 | 0.8637 | 1/1/2 | 1/2/3 | 58880 | 9912 | 578 | 1012 | 0.0 | 30,569,269 |
 | Granite4.1 | superbpe-16K | 0.836 | 1.0045 | 1/2/3 | 1/2/3 | 41045 | 8195 | 9234 | 1621 | 0.0 | 32,118,806 |
+| Mellum2 | p1-16K | 0.8861 | 0.9373 | 1/1/2 | 1/2/3 | 60784 | 6523 | 2399 | 820 | 0.0 | 32,513,469 |
+| Mellum2 | bpe-12K | 0.8448 | 0.8923 | 1/1/2 | 1/2/3 | 57916 | 9531 | 2436 | 742 | 0.0 | 30,982,369 |
+| Mellum2 | superbpe-16K | 0.8211 | 1.0378 | 1/2/3 | 1/2/3 | 38265 | 8303 | 10565 | 1892 | 0.0 | 32,160,875 |
+| Gemma4 | p1-16K | 0.8704 | 0.9022 | 1/1/2 | 1/2/3 | 59587 | 7959 | 1220 | 510 | 0.0 | 31,715,901 |
+| Gemma4 | bpe-12K | 0.8292 | 0.8589 | 1/1/2 | 1/2/3 | 56742 | 10850 | 1228 | 505 | 0.0 | 30,208,703 |
+| Gemma4 | superbpe-16K | 0.8117 | 0.999 | 1/2/3 | 1/2/3 | 37524 | 8920 | 10159 | 1741 | 0.0 | 31,467,739 |
+| Xing4.0 | p1-16K | 0.906 | 0.9453 | 1/1/2 | 1/2/3 | 64246 | 5614 | 1411 | 842 | 0.0 | 33,088,803 |
+| Xing4.0 | bpe-12K | 0.8641 | 0.9 | 1/1/2 | 1/2/3 | 61280 | 8761 | 1407 | 792 | 0.0 | 31,538,145 |
+| Xing4.0 | superbpe-16K | 0.8438 | 1.0467 | 1/2/3 | 1/2/3 | 40516 | 7694 | 10672 | 1772 | 0.0 | 32,811,942 |
 | Ling3.0 | p1-16K | 0.8949 | 0.9265 | 1/1/2 | 1/2/3 | 62931 | 6557 | 1195 | 543 | 0.0 | 32,595,336 |
 | Ling3.0 | bpe-12K | 0.8531 | 0.8821 | 1/1/2 | 1/2/3 | 59946 | 9672 | 1209 | 490 | 0.0 | 31,058,013 |
 | Ling3.0 | superbpe-16K | 0.836 | 1.0259 | 1/2/3 | 1/2/3 | 40057 | 8400 | 10228 | 1410 | 0.0 | 32,375,059 |
 
 Cache = 12 B per teacher token + 24 B per span (decision-aid section 2).
 
-Not covered: Mellum2, Gemma4 and Xing4.0 original teacher tokenizers are not on local disk (only the Ling, Nemotron, Qwen3.6, LFM2.5 and Granite4.1 tokenizer JSONs were found); add them to `TEACHERS` once staged. Teacher-side normalizers are not applied beyond the NFKD-ASCII rule; ASCII input only.
+Tokenizer files for Mellum2, Gemma4 and Xing4.0 come from the vendors' official HF repos (none gated); repo, revision and SHA-256 are in /Volumes/NVM/Tensor64-Private/working/teacher_tokenizers_20261110/MANIFEST.md. Teacher-side normalizers beyond the NFKD-ASCII rule are not applied; ASCII input only.
 
-Reading: with ASCII-normalized text the spans are short (p95 1-2 tokens per side), none exceeds 16 tokens, and N_T/N_S is 0.86-0.93 for p1/BPE-12K (student emits more tokens than the teacher) and about 1.0-1.03 for SuperBPE-16K. ALM spans are therefore cheap and nearly 1:1 or 1:2 for every pair.
+Reading: with ASCII-normalized text every teacher gives short spans (p95 1-2 tokens per side), none exceeds 16 tokens, and N_T/N_S is 0.86-0.95 for p1 and BPE-12K (the student emits more tokens than the teacher) and about 1.0-1.05 for SuperBPE-16K. ALM spans are cheap and nearly 1:1 or 1:2 for every pair, so teacher choice does not change the E2 alignment cost; it changes only teacher-pass cost and head size.
