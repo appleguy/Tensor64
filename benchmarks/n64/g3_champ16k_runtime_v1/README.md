@@ -311,3 +311,14 @@ retains legacy-format weights. It is incompatible with the legacy dense
 `--overlap`, CPU GEMV split and tile epilogue; these options select the legacy
 layout automatically. The linked RSP overlay is 3,808 IMEM bytes. Two synthetic
 physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md.
+
+### Lean sustained default
+
+Physical non-debug `--g3-sustained` builds now enable the lean scheduled
+attention/GEMV, tile epilogue, input cache and PI input priority, plus the
+per-token heap/stack boundary guard. `--g3-legacy-runtime` keeps the previous
+opt-in behavior. For the ctx256 synthetic binding, use `--text-pad 26624`
+with the architecture, trained-router intermediate and SD extents as before;
+other link layouts require their own memory and exactness validation. This
+is a synthetic workload, not a trained-model result. The guard detects
+boundary corruption at token checks; it is not a worst-case stack/heap proof.

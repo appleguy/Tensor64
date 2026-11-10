@@ -97,3 +97,9 @@ not yet combined; tile-fence builds retain the legacy layout.
 Default-mode confirmation after rebasing through `742bb2f6`: **858.902759 ms/token**,
 128/128 IDs and CRCs exact, bank reverified and console parked; same sampled
 7,583,224 B high-water, not a strict worst-case RDRAM proof.
+
+### Pass 24 guarded default
+
+Physical non-debug sustained builds now select the lean tile-fence and PI-input-priority configuration by default (override: `--g3-legacy-runtime`). The libdragon heap boundary is reduced by 64 bytes and canaries are checked at the heap/stack-reserve boundaries after every consumed token; init or corruption fails closed. The runner requires 255 successful guard checks. The guard does not close the allocator, library/IRQ/indirect stack static bounds above.
+
+Synthetic ROM `e0a23aa9787d` with `--text-pad 26624` (`t75_pass24_guard_compact_run_v1` / `_v2`): **898.697246 / 898.683744 ms/token**, both 128/128 IDs and logit CRCs exact, each full bank SHA/extents verified and console parked; guard 255/255 heap and stack OK in each. Sampled RDRAM 7,593,528 B (3,952 B below 7,597,480 strict), not a static proof. The larger former `--text-pad 34816` layout produced exact guarded 881.197799 / 881.192952 ms but sampled 7,601,720 B, 4,240 B above strict; it is not the fitting configuration. These are different binaries/layouts on synthetic untrained weights, not a controlled A/B.
