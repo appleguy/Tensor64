@@ -60,6 +60,7 @@ NO_TRACE_BUFFER = False
 TWO_SLOT_RING = False
 RSP_ATTN_SCHED = False
 RSP_GEMV_SCHED = False
+RSP_GEMV_PAIRED = False
 CPU_GEMV_SPLIT = False
 TILE_EPILOGUE = False
 INPUT_PRIORITY = False
@@ -115,7 +116,9 @@ subprocess.run = native_run
 
 old_generate = upstream.generate_inputs
 payload = {}
+host_head = None
 def generate(*args, **kwargs):
+    global host_head
     widths = (SD_GEOMETRY['shared_ffn_hidden'], SD_GEOMETRY['expert_ffn_hidden']) if SD_GEOMETRY else (704, 640)
     if tuple(args[2:7]) != (5, 2, 10, *widths):
         raise ValueError('G3 runtime geometry disagrees with architecture')
@@ -127,7 +130,14 @@ def generate(*args, **kwargs):
     rng = np.random.default_rng(args[0] + 70)
     ac, asc = assets.rand_mat(rng, 128, 512, 0.5 / np.sqrt(512))
     bc, bsc = assets.rand_mat(rng, 16384, 128, 0.5 / np.sqrt(128))
-    payload['z3_head.bin'] = ac + asc + bc + bsc
+    host_head = ac + asc + bc + bsc
+    if RSP_GEMV_PAIRED:
+        from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
+        result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
+                              for blob in result['x5_cores']]
+        payload['z3_head.bin'] = pack_matrix(ac, 128, 512) + asc + pack_matrix(bc, 16384, 128) + bsc
+    else:
+        payload['z3_head.bin'] = host_head
     if ROUTER_PAYLOAD is not None: payload['g3_router.bin'] = ROUTER_PAYLOAD
     result['x5_resident'] = compact_resident(resident)
     return result
@@ -143,6 +153,11 @@ def staged(source, *args, **kwargs):
         blob = (HERE / 'rsp_scaled_i4_sched.S').read_bytes()
         target.write_bytes(blob)
         hashes['g3_source:rsp_scaled_i4_sched.S'] = hashlib.sha256(blob).hexdigest()
+        if RSP_GEMV_PAIRED:
+            blob = (HERE / 'rsp_scaled_i4_paired.S').read_bytes()
+            target.write_bytes(blob)
+            hashes['g3_source:rsp_scaled_i4_paired.S'] = hashlib.sha256(blob).hexdigest()
+            hashes['g3_source:pack_paired_gemv.py'] = hashlib.sha256((HERE / 'pack_paired_gemv.py').read_bytes()).hexdigest()
         if CPU_GEMV_SPLIT:
             blob = (HERE / 'rsp_scaled_i4_split.S').read_bytes()
             target.write_bytes(blob)
@@ -249,15 +264,28 @@ def staged(source, *args, **kwargs):
     hashes['g3_source:configured_sol11'] = hashlib.sha256((cdir / 'x5v6_engram_real.h').read_bytes()).hexdigest()
     hashes['g3_source:configure_sol11'] = hashlib.sha256((HERE / 'configure_sol11.py').read_bytes()).hexdigest()
     fs = source.parent / 'build/obj/fsroot'
+    if RSP_GEMV_PAIRED:
+        from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix
+        # Keep the host replay's top-level fused asset legacy; only the ROM
+        # payload is transformed. Its Q15 scales stay at the original offset.
+        raw = (fs / 'engram_kv_fused.bin').read_bytes()
+        if len(raw) != 264192: raise ValueError('unexpected fused Engram geometry')
+        payload['engram_kv_fused.bin'] = pack_matrix(raw[:262144], 1024, 512) + raw[262144:]
     for name, data in payload.items():
         (fs / name).write_bytes(data)
         hashes['g3_asset:' + name] = hashlib.sha256(data).hexdigest()
+    if RSP_GEMV_PAIRED:
+        (fs.parent / 'z3_head_host.bin').write_bytes(host_head)
+        hashes['g3_host_asset:z3_head_host.bin'] = hashlib.sha256(host_head).hexdigest()
     os.environ['T64_G3_ASSETS'] = str(fs.resolve())
     for name in ('input_row.h', 'guest_binding.h', 'host_binding.h'):
         target = cdir / ('g3_' + name if name == 'input_row.h' else name)
         content = (HERE / name).read_bytes()
         if name == 'guest_binding.h' and INPUT_PRIORITY:
             content = b'#define G3_INPUT_PRIORITY 1\n' + content
+        if name == 'host_binding.h' and RSP_GEMV_PAIRED:
+            if content.count(b'z3_head.bin') != 1: raise ValueError('host head asset anchor drift')
+            content = content.replace(b'z3_head.bin', b'../z3_head_host.bin')
         if name == 'guest_binding.h' and INPUT_ROW_CACHE:
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
@@ -299,8 +327,14 @@ upstream.extra_state_bytes = extra_state
 
 old_layout = upstream.w7.find_asset_layout
 def layout(image, files):
+    # The builder later exports this asset for the CPU replay. Locate the
+    # transformed ROM copy without replacing the caller's legacy host copy.
+    host_kv = files.get('engram_kv_fused.bin') if RSP_GEMV_PAIRED else None
     files.update(payload)
-    found = old_layout(image, files)
+    try:
+        found = old_layout(image, files)
+    finally:
+        if host_kv is not None: files['engram_kv_fused.bin'] = host_kv
     for name in payload:
         start = found[name]['rom_offset']; end = start + found[name]['bytes']
         if start < 0x3900000 and end > 0x3800000 or end > 0x3fe0000:
@@ -321,6 +355,10 @@ def write_json(path, data):
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
         data['g3_runtime']['ffn_expert_overlap'] = FFN_OVERLAP
+        if RSP_GEMV_PAIRED:
+            data['g3_runtime']['gemv_layout'] = 'paired-centered-v1'
+            data['engram_layout']['kv_sha256'] = hashlib.sha256(payload['engram_kv_fused.bin']).hexdigest()
+            data['engram_layout']['host_kv_layout'] = 'legacy-group-major'
         data['g3_runtime']['attention_pipeline'] = ATTN_PIPELINE
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
@@ -456,9 +494,12 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
-
-    RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:]
-    if RSP_GEMV_SCHED: sys.argv.remove('--g3-rsp-gemv-sched')
+    RSP_GEMV_PAIRED = '--g3-rsp-gemv-paired' in sys.argv[1:]
+    if RSP_GEMV_PAIRED: sys.argv.remove('--g3-rsp-gemv-paired')
+    if RSP_GEMV_PAIRED and (CPU_GEMV_SPLIT or TILE_EPILOGUE or '--overlap' in sys.argv):
+        raise SystemExit('paired GEMV is incompatible with CPU split, tile epilogue, and legacy --overlap')
+    RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:] or RSP_GEMV_PAIRED
+    if '--g3-rsp-gemv-sched' in sys.argv: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
     if RSP_ATTN_SCHED: sys.argv.remove('--g3-rsp-attention-sched')
     router_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-router-intermediate']

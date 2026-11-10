@@ -303,3 +303,10 @@ SD job plus arbitration is about 0.63% of total, so an async BRAM handoff is
 not needed for this demo on this measurement. The sampled RDRAM high-water
 was 7,697,896 bytes in each run, above the 7,597,480-byte strict threshold;
 this sampled figure is not a proof of deployment fit.
+
+`--g3-rsp-gemv-paired` is an experimental, default-off centered row-pair
+GEMV build. It repacks streamed matrices, rank-head factors, and the fused
+Engram projection without changing their size or scale order; the CPU replay
+retains legacy-format weights. It is incompatible with the legacy dense
+`--overlap` and CPU GEMV split. The linked RSP overlay is 3,808 IMEM bytes.
+This is an experimental build flag, not a claim of verified console speed.
