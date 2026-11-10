@@ -25,8 +25,11 @@ static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
 static void g3_edge_timer(int overflow) { (void)overflow; }
 static bool g3_edge_startup(void) {
     static uint32_t config[4] __attribute__((aligned(16)));
-    dma_read(config,0x08000000u,sizeof(config));
-    if (config[0]!=0x47334544u || config[1]>1 || config[2]!=(config[1]^0xffffffffu)) return false;
+    dma_read_async(config,0x08000000u,sizeof(config)); dma_wait();
+    if (config[0]!=0x47334544u || config[1]>1 || config[2]!=(config[1]^0xffffffffu)) {
+        debugf("T64EDGE,CONFIG_FAIL,magic=%08x,mode=%08x,check=%08x\n",(unsigned)config[0],(unsigned)config[1],(unsigned)config[2]);
+        return false;
+    }
     g3_edge_timer_on=config[1];
     g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,128);
     timer_init();
