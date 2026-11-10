@@ -190,7 +190,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     prep = b.add('token.head_rank_quant', 'cpu', deps=(head_a,), kind='cpu')
     head_b = registry.expand('g3.gemv', b, 'token.rank_b', 16384, 128, prep, cfg)
     head = b.add('token.logits_and_argmax', 'cpu', deps=(head_b,), kind='logits_conversion', source=HEAD_SOURCE)
-    sample = b.add('token.sample_t75', 'cpu', deps=(head,), kind='sampler', source=SAMPLER_SOURCE)
+    sample = b.add('token.sample_t75', 'cpu', deps=(head,), kind='sampler', source=SAMPLER_SOURCE, size=16384 * 4)
     history_out = b.add('token.history_observe', 'cpu', deps=(sample, history), kind='sampler_history', source=SAMPLER_SOURCE)
     b.add('token.bookkeeping_and_sync', (), deps=(history_out, 'token.next_routes_published'), kind='fence')
     leases = []

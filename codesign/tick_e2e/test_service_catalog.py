@@ -26,11 +26,25 @@ class CatalogTest(unittest.TestCase):
     def test_partial_and_provenance(self):
         result = price_graph(self.graph)
         self.assertFalse(result.graph_complete)
-        self.assertEqual(len(result.prices), 20)
+        self.assertEqual(len(result.prices), 21)
         self.assertTrue(result.unpriced)
-        self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for q in result.prices.values()))
+        sampler = result.prices['token.sample_t75']
+        self.assertEqual(sampler.value, 299951)
+        self.assertIn('guest-0.log', sampler.source)
+        self.assertIn('guest-1.log', sampler.uncertainty)
+        self.assertIn('synthetic', sampler.calibration_domain)
+        self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for k, q in result.prices.items() if k != 'token.sample_t75'))
         self.assertTrue(all(x['reason'] == 'UNPRICED_SERVICE' for x in result.unpriced))
         with self.assertRaisesRegex(ValueError, 'contention'): price_graph(self.graph, contention='stress')
+
+    def test_sampler_binding_is_strict(self):
+        event = next(e for e in self.graph.events if e.id == 'token.sample_t75')
+        for changed in (replace(event, size=None), replace(event, source='other'),
+                        replace(event, operation='sampler_history')):
+            graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+            result = price_graph(graph)
+            self.assertNotIn(event.id, result.prices)
+            self.assertTrue(any(item['event_id'] == event.id for item in result.unpriced))
 
     def test_strict_trace(self):
         data, p = fixture()

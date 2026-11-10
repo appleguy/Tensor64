@@ -1,0 +1,65 @@
+"""Fit a piecewise sampler service curve from two pinned physical captures."""
+import hashlib
+import json
+import re
+from fractions import Fraction
+from pathlib import Path
+from statistics import median
+
+ROOT = Path('/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2')
+SIZES = (2048, 4096, 8192, 12288, 16384, 16384, 12288, 8192, 4096, 2048)
+TRAIN = (2048, 8192, 16384)
+PATTERN = re.compile(r'T64BENCH,G3_SAMPLER,block=(\d+),n=(\d+),pattern=(\d+),rep=(\d+),ticks=(\d+),winner=(\d+)')
+
+
+def capture(path):
+    data = path.read_bytes()
+    text = data.decode('utf-8')
+    if 'T64BENCH,G3_SAMPLER_DONE,1' not in text or 'T64BENCH,G3_SAMPLER_FAIL,' in text or 'T64BENCH,CRASH,' in text:
+        raise ValueError('capture incomplete or failed')
+    samples, seen = {}, set()
+    for m in PATTERN.finditer(text):
+        block, n, pattern, rep, ticks, winner = map(int, m.groups())
+        key = block, pattern, rep
+        if (block >= len(SIZES) or n != SIZES[block] or pattern not in (0, 1) or rep not in range(9)
+                or ticks <= 0 or winner != n // 2 or key in seen):
+            raise ValueError('invalid or duplicate sample')
+        seen.add(key)
+        if rep:
+            samples.setdefault((n, pattern), []).append(ticks)
+    if len(seen) != 180:
+        raise ValueError('incomplete capture')
+    return {key: Fraction(median(values)) for key, values in samples.items()}, hashlib.sha256(data).hexdigest()
+
+
+def predict(nodes, n):
+    if n in nodes:
+        return nodes[n]
+    for lo, hi in zip(TRAIN, TRAIN[1:]):
+        if lo < n < hi:
+            return nodes[lo] + (nodes[hi] - nodes[lo]) * Fraction(n - lo, hi - lo)
+    raise ValueError('outside measured range')
+
+
+def main():
+    first, sha0 = capture(ROOT / 'guest-0.log')
+    second, sha1 = capture(ROOT / 'guest-1.log')
+    nodes = {n: first[n, 0] for n in TRAIN}
+    heldout = []
+    for (n, pattern), measured in sorted(second.items()):
+        estimate = predict(nodes, n)
+        heldout.append({'vocab': n, 'pattern': pattern, 'measured_ticks': float(measured),
+                        'predicted_ticks': float(estimate),
+                        'relative_error': float(abs(estimate - measured) / measured)})
+    out = {'operation': 'sampler', 'model': 'piecewise linear median, cold rep excluded',
+           'training_log': str(ROOT / 'guest-0.log'), 'training_sha256': sha0,
+           'heldout_log': str(ROOT / 'guest-1.log'), 'heldout_sha256': sha1,
+           'train_pattern': 0, 'nodes': {str(n): float(nodes[n]) for n in TRAIN},
+           'heldout': heldout, 'max_relative_error': max(x['relative_error'] for x in heldout),
+           'domain': 'synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU',
+           'limitation': 'data-dependent branches; not a bound or validation on real logits/history'}
+    print(json.dumps(out, indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

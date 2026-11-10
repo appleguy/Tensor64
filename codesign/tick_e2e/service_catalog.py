@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+import json
+from pathlib import Path
 from typing import Mapping
 
 from codesign.event_sim import g3_edges
@@ -16,6 +18,8 @@ from .inventory import Quantity
 
 PI_SOURCE = 'docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md'
 PI_DOMAIN = 'fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention'
+SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
+SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 
 
 def pi_v2_ticks(size: int) -> int:
@@ -45,6 +49,18 @@ def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
             prices[e.id] = Quantity(pi_v2_ticks(e.size.value), 'cp0_tick',
                                     'ANALYTIC-from-MEASURED-PHYS', PI_SOURCE,
                                     PI_DOMAIN, 'single-session fit; rounded upward; extrapolation possible')
+        elif (e.id == 'token.sample_t75' and e.operation == 'sampler' and
+              e.source == SAMPLER_SOURCE and e.resources == ('cpu',) and e.size and
+              e.size.unit == 'byte' and e.size.value == 16384 * 4):
+            # The reference graph has a fixed 16384-entry head. This is a
+            # conditional synthetic-input estimate, not a real-logit bound.
+            ticks = Fraction(str(SAMPLER_RECORD['nodes']['16384']))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', SAMPLER_RECORD['training_log'],
+                                    SAMPLER_RECORD['domain'],
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        SAMPLER_RECORD['max_relative_error'], SAMPLER_RECORD['limitation'],
+                                        SAMPLER_RECORD['heldout_log']))
         else:
             missing.append({'event_id': e.id, 'service_ref': e.service_ref,
                             'operation': e.operation, 'resources': list(e.resources),

@@ -1,0 +1,89 @@
+{
+  "domain": "synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU",
+  "heldout": [
+    {
+      "measured_ticks": 30701.5,
+      "pattern": 0,
+      "predicted_ticks": 30694.0,
+      "relative_error": 0.00024428773838411805,
+      "vocab": 2048
+    },
+    {
+      "measured_ticks": 30697.5,
+      "pattern": 1,
+      "predicted_ticks": 30694.0,
+      "relative_error": 0.00011401579933219318,
+      "vocab": 2048
+    },
+    {
+      "measured_ticks": 75096.0,
+      "pattern": 0,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.06156342104328681,
+      "vocab": 4096
+    },
+    {
+      "measured_ticks": 75111.5,
+      "pattern": 1,
+      "predicted_ticks": 70472.83333333333,
+      "relative_error": 0.061757076701525956,
+      "vocab": 4096
+    },
+    {
+      "measured_ticks": 150042.5,
+      "pattern": 0,
+      "predicted_ticks": 150030.5,
+      "relative_error": 7.997733975373644e-05,
+      "vocab": 8192
+    },
+    {
+      "measured_ticks": 150048.5,
+      "pattern": 1,
+      "predicted_ticks": 150030.5,
+      "relative_error": 0.00011996121254127832,
+      "vocab": 8192
+    },
+    {
+      "measured_ticks": 224991.5,
+      "pattern": 0,
+      "predicted_ticks": 224990.5,
+      "relative_error": 4.444612352022188e-06,
+      "vocab": 12288
+    },
+    {
+      "measured_ticks": 224987.0,
+      "pattern": 1,
+      "predicted_ticks": 224990.5,
+      "relative_error": 1.5556454372919323e-05,
+      "vocab": 12288
+    },
+    {
+      "measured_ticks": 299936.0,
+      "pattern": 0,
+      "predicted_ticks": 299950.5,
+      "relative_error": 4.834364664461752e-05,
+      "vocab": 16384
+    },
+    {
+      "measured_ticks": 299926.0,
+      "pattern": 1,
+      "predicted_ticks": 299950.5,
+      "relative_error": 8.168681608130005e-05,
+      "vocab": 16384
+    }
+  ],
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log",
+  "heldout_sha256": "141b7df495666f7cad9a6910a2dfae78c2867c0d90f46fdfd8be491e51c462bc",
+  "limitation": "data-dependent branches; not a bound or validation on real logits/history",
+  "max_relative_error": 0.061757076701525956,
+  "model": "piecewise linear median, cold rep excluded",
+  "nodes": {
+    "16384": 299950.5,
+    "2048": 30694.0,
+    "8192": 150030.5
+  },
+  "operation": "sampler",
+  "train_pattern": 0,
+  "training_log": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-0.log",
+  "training_sha256": "c88bde6a82813dedea255502c12b23d0136d05ed69d71e4c97894cc10b049c24"
+}
