@@ -11,6 +11,18 @@
 #include <stdint.h>
 #include "x5v6_ring_sched.h"
 
+/* Optional observer: timestamps are supplied by the observer at the call
+ * site. COMPLETE is software-observed PI idle, not the physical bus edge.
+ * Calls execute under the existing chain lock, including in the PI ISR. */
+enum { W7_EDGE_SHARED_ISSUE = 1, W7_EDGE_EXPERT_ISSUE,
+       W7_EDGE_SHARED_COMPLETE, W7_EDGE_EXPERT_COMPLETE,
+       W7_EDGE_NO_ISSUE };
+enum { W7_NO_PENDING = 1, W7_NO_STOPPED, W7_NO_SD_HOLD,
+       W7_NO_ALL_ISSUED, W7_NO_SLOT, W7_NO_HW_REFUSED };
+#ifndef W7_CHAIN_OBSERVE
+#define W7_CHAIN_OBSERVE(event, id, detail) ((void)0)
+#endif
+
 typedef struct {
     void *hw;
     bool (*dma_start)(void *hw, uint64_t k);   /* false defers issue if either PI busy bit is set */
@@ -39,6 +51,7 @@ static inline void w7_chain_init(w7_chain *c, uint32_t total_loads) {
 static inline bool w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
     uint32_t k = c->next_load;
     if (!h->dma_start(h->hw, k)) return false;
+    W7_CHAIN_OBSERVE(W7_EDGE_SHARED_ISSUE, k, 0);
     c->pending_k = k; c->next_load = k + 1;
     c->pending = 1; c->dma_phase = 0;
     if (++c->in_flight > c->max_in_flight) c->max_in_flight = c->in_flight;
@@ -66,6 +79,11 @@ static inline bool w7_chain_stalled(const w7_chain *c, uint32_t k) {
  * free the slot between shared and expert, even if the second start is deferred
  * by another PI owner. The extra transfer is issued from ISR when possible. */
 static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
+    /* phase 2/3 is a retry, not a second completion. */
+    if (c->dma_phase == 0)
+        W7_CHAIN_OBSERVE(W7_EDGE_SHARED_COMPLETE, c->pending_k, 0);
+    else if (c->dma_phase == 1)
+        W7_CHAIN_OBSERVE(W7_EDGE_EXPERT_COMPLETE, c->pending_k, 0);
     if (h->dma_second && c->dma_phase != 1) {
 #ifdef G3_RING_REGIONS
         /* A finished shared transfer may have reused the front while the old
@@ -75,19 +93,33 @@ static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
             return false;
         }
 #endif
-        if (h->dma_second(h->hw, c->pending_k)) c->dma_phase = 1;
+        if (h->dma_second(h->hw, c->pending_k)) {
+            W7_CHAIN_OBSERVE(W7_EDGE_EXPERT_ISSUE, c->pending_k, 0);
+            c->dma_phase = 1;
+        }
         else c->dma_phase = 2;
         return false;
     }
     w7_chain_complete(c, h);
     return true;
 }
+/* Called only at an issue decision, not continuously: it identifies the
+ * observed reason at that point, not a complete ready-since interval. */
+static inline void w7_chain_observe_no_issue(const w7_chain *c, bool refused) {
+    (void)c; (void)refused;
+    W7_CHAIN_OBSERVE(W7_EDGE_NO_ISSUE, c->next_load,
+        refused ? W7_NO_HW_REFUSED : c->pending ? W7_NO_PENDING :
+        c->stopped ? W7_NO_STOPPED : c->sd_hold ? W7_NO_SD_HOLD :
+        c->next_load >= c->total_loads ? W7_NO_ALL_ISSUED : W7_NO_SLOT);
+}
 /* PI completion interrupt. Returns true if it issued a load. */
 static inline bool w7_chain_isr(w7_chain *c, const w7_chain_hw *h) {
     if (!c->pending || h->dma_busy(h->hw)) { c->isr_stale++; return false; }
     if (!w7_chain_advance(c, h)) return false;
     c->isr_completed++;
-    if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) { c->isr_issued++; return true; }
+    bool eligible = w7_chain_may_issue(c);
+    if (eligible && w7_chain_issue(c, h)) { c->isr_issued++; return true; }
+    w7_chain_observe_no_issue(c, eligible);
     return false;
 }
 /* Main-thread poll point (caller masks interrupts around it). */
@@ -95,6 +127,8 @@ static inline void w7_chain_poll(w7_chain *c, const w7_chain_hw *h) {
     if (c->pending && !h->dma_busy(h->hw)) {
         if (w7_chain_advance(c, h)) c->poll_completed++;
     }
-    if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) c->poll_issued++;
+    bool eligible = w7_chain_may_issue(c);
+    if (eligible && w7_chain_issue(c, h)) c->poll_issued++;
+    else w7_chain_observe_no_issue(c, eligible);
 }
 #endif
