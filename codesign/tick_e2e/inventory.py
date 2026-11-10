@@ -12,6 +12,8 @@ class Quantity:
     unit: str
     evidence_class: str
     source: str
+    calibration_domain: str | None = None
+    uncertainty: str | None = None
 
     def __post_init__(self):
         if type(self.value) is not int or self.value < 0:
