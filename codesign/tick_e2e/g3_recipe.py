@@ -16,6 +16,7 @@ from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .kernels import Kernel, KernelRegistry
 from .tile_kernel import tiled_gemv
+from .gemv_kernel import gemv
 from . import ffn_overlap
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
@@ -67,18 +68,26 @@ class _Builder:
 
 
 
-def _inline_tiled(builder, prefix, rows, cols, dependency):
-    """Insert the actual fenced FFN recipe and its kernel-local lifetimes."""
-    graph = tiled_gemv(prefix, rows, cols)
+def _inline_kernel(builder, prefix, dependency, graph):
     for event in graph.events:
         if event.id == prefix + '.input':
             event = replace(event, operation='fence', prerequisites=(dependency,))
         if event.id in builder.names or any(dep not in builder.names for dep in event.prerequisites):
-            raise ValueError('invalid tiled kernel insertion: ' + event.id)
+            raise ValueError('invalid kernel insertion: ' + event.id)
         builder.events.append(event)
         builder.names.add(event.id)
     builder.extra_leases.extend(graph.leases)
     return prefix + '.complete'
+
+
+def _inline_tiled(builder, prefix, rows, cols, dependency):
+    """Insert the actual fenced FFN recipe and its kernel-local lifetimes."""
+    return _inline_kernel(builder, prefix, dependency, tiled_gemv(prefix, rows, cols))
+
+
+def _inline_gemv(builder, prefix, rows, cols, dependency, cfg=None, *, convert=True):
+    del cfg  # historical service costs are never imported
+    return _inline_kernel(builder, prefix, dependency, gemv(prefix, rows, cols, convert=convert))
 
 
 def _runtime_pass(builder, idx, load, cfg):
@@ -87,13 +96,13 @@ def _runtime_pass(builder, idx, load, cfg):
     step = builder.add(prefix + '.step_embedding', 'cpu', deps=(load,), kind='step_embedding')
     c = builder.add(prefix + '.norm_q', 'cpu', deps=(step,), kind='norm_quant')
     for name, rows, cols in g3.MATRICES[:(1 if (idx % 4) >= 2 else 3)]:
-        c = g3._gemv(builder, prefix + '.' + name, rows, cols, c, cfg)
+        c = _inline_gemv(builder, prefix + '.' + name, rows, cols, c, cfg)
     c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='rope')
     if (idx % 4) < 2:
         c = builder.add(prefix + '.kv_store', 'cpu', deps=(c,), kind='kv_store')
     c = g3._attention(builder, prefix + '.attention', c, cfg)
     c = builder.add(prefix + '.o_quant', 'cpu', deps=(c,), kind='activation_quant')
-    c = g3._gemv(builder, prefix + '.o', 512, 512, c, cfg)
+    c = _inline_gemv(builder, prefix + '.o', 512, 512, c, cfg)
     c = builder.add(prefix + '.attention_residual', 'cpu', deps=(c,), kind='residual_add')
     c = builder.add(prefix + '.norm_ffn', 'cpu', deps=(c,), kind='norm_quant')
     c = _inline_tiled(builder, prefix + '.wg', g3.F, 512, c)
@@ -104,14 +113,14 @@ def _runtime_pass(builder, idx, load, cfg):
     sw = builder.add(prefix + '.swiglu_shared', 'cpu', deps=(pending.syncpoint,), kind='cpu')
     wait = builder.add(prefix + '.expert_sync_done', (), deps=(sw, pending.up_done), kind='rsp_syncpoint_wait')
     shared_q = builder.add(prefix + '.shared_down_quant', 'cpu', deps=(wait,), kind='activation_quant')
-    down = g3._gemv(builder, prefix + '.wd', g3.D, g3.F, shared_q, cfg)
+    down = _inline_gemv(builder, prefix + '.wd', g3.D, g3.F, shared_q, cfg)
     shared = builder.add(prefix + '.shared_retired', (), deps=(down,), kind='ring_fence')
     requant_deps = (shared, 'token.next_routes_published') if idx == 0 else (shared,)
     requant = builder.add(prefix + '.expert_requant', 'cpu', deps=requant_deps, kind='activation_quant')
     expert_outputs = ffn_overlap.consume(builder, pending, requant)
     act = builder.add(prefix + '.swiglu_expert', 'cpu', deps=(expert_outputs,), kind='cpu')
     expert_down_q = builder.add(prefix + '.expert_down_quant', 'cpu', deps=(act,), kind='activation_quant')
-    ed = g3._gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, expert_down_q, cfg)
+    ed = _inline_gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, expert_down_q, cfg)
     residual = builder.add(prefix + '.ffn_residual', 'cpu', deps=(ed, shared), kind='routed_residual_add')
     full = builder.add(prefix + '.retired', (), deps=(residual,), kind='ring_fence')
     return shared, full
@@ -128,7 +137,8 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     cfg = g3.PASS26
     registry = KernelRegistry()
     registry.register(Kernel('g3.pass', '1', SOURCE, 'g3-layer-v1', _runtime_pass))
-    registry.register(Kernel('g3.gemv', '1', SOURCE, 'g3-tiled-gemv-v1', g3._gemv))
+    registry.register(Kernel('g3.gemv', '1', SOURCE, 'g3-gemv-v1',
+                             lambda b, p, r, c, d, cfg: _inline_gemv(b, p, r, c, d, cfg, convert=False)))
     b = _Builder()
     begin = b.add('token.begin', (), deps=(), kind='fence')
     token_id = b.external('token.input_id', INPUT_SOURCE)
@@ -205,14 +215,14 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         if not match:
             match = re.fullmatch(r'p(\d+)\.(wg|wu)\.tile\d+\.compute', event.id)
         if not match:
-            match = re.fullmatch(r'p(\d+)\.(eg|eu)\.execute', event.id)
+            match = re.fullmatch(r'p(\d+)\.(q|k|v|o|wd|ed|eg|eu)\.execute', event.id)
         if match:
             idx = int(match.group(1)); part = 'expert' if match.group(2) in ('eg', 'eu', 'ed') else 'shared'
             k = (idx // 4) * 2 + (idx % 2)
             event = replace(event, reads=event.reads + (f'ring{k % 3}.{part}@{k // 3}',))
         events.append(event)
     return Graph(tuple(events), tuple(leases), omissions=(
-        'non-tiled kernel DMA/cache coherency and activation buffer lifetimes',
+        'GEMV and attention internal SP DMA and shared scratch ownership',
         'expert queued-command internal SP DMA',
         'cross-token ring ownership and scheduling',
         'optional UI and tokenizer execution',

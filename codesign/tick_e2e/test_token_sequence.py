@@ -26,7 +26,7 @@ class TokenSequenceTest(unittest.TestCase):
     def test_ring_rotation_and_safety(self):
         self.assertEqual(self.events['t0.load09.shared'].writes, ('ring0.shared@3',))
         self.assertEqual(self.events['t1.load00.shared'].writes, ('ring1.shared@3',))
-        self.assertEqual(self.events['t1.p00.q.rsp0'].reads, ('ring1.shared@3',))
+        self.assertIn('ring1.shared@3', self.events['t1.p00.q.execute'].reads)
         # Cross-token overwrite with a forged lifetime is rejected.
         leases = list(self.graph.leases)
         i = next(i for i, lease in enumerate(leases) if lease.acquire == 't1.load00.shared')

@@ -14,7 +14,7 @@ def tiled_gemv(prefix: str, rows: int, cols: int) -> Graph:
     if not isinstance(prefix, str) or not prefix.strip():
         raise ValueError('kernel id required')
     if (type(rows) is not int or type(cols) is not int or rows <= 0 or cols <= 0
-            or rows % 32 or cols % 64):
+            or rows % 32 or cols % 64 or rows * 4 > 65536):
         raise ValueError('unsupported G3 fenced tile geometry')
     def ident(name):
         return prefix + '.' + name
