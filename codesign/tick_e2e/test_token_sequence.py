@@ -34,6 +34,18 @@ class TokenSequenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Graph(self.graph.events, tuple(leases))
 
+    def test_raw_scratch_generation_spans_tokens(self):
+        leases = [l for l in self.graph.leases if l.region == 'scratch.raw']
+        self.assertEqual([l.generation for l in leases], list(range(len(leases))))
+        second = next(i for i, l in enumerate(leases) if l.acquire.startswith('t1.'))
+        self.assertTrue(leases[second - 1].release.startswith('t0.'))
+        self.assertIn(f'scratch.raw@{second}', self.events[leases[second].acquire].writes)
+        events = tuple(replace(e, prerequisites=()) if e.id in ('t1.token.begin', 't1.token.input_id', 't1.token.input_history',
+                                   't1.token.prior_routes_published') else e
+                       for e in self.graph.events)
+        with self.assertRaisesRegex(ValueError, 'region reused before prior release'):
+            Graph(events, self.graph.leases, omissions=self.graph.omissions)
+
     def test_invalid(self):
         spec = Spec.from_dict(supported())
         for count in (0, -1, True):

@@ -17,7 +17,9 @@ _RING = re.compile(r'ring([0-2])\.(shared|expert)@(\d+)')
 LOADS_PER_TOKEN = 10  # 5 groups x 2 source-backed layers
 
 
-def _region(ref: str, token: int) -> str:
+def _region(ref: str, token: int, scratch_base: int = 0) -> str:
+    if ref.startswith('scratch.raw@'):
+        return f"scratch.raw@{scratch_base + int(ref.rsplit('@', 1)[1])}"
     match = _RING.fullmatch(ref)
     if not match:
         # Kernel-local activation/raw/DMEM lifetimes are namespaced rather
@@ -36,7 +38,7 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True) -> Gra
     graphs = [compile_token_graph(spec, first_token=first_token)]
     if count > 1:
         graphs.append(compile_token_graph(spec, first_token=False))
-    events = []; leases = []
+    events = []; leases = []; scratch_base = 0
     for token in range(count):
         graph = graphs[0] if token == 0 else graphs[1]
         prefix = f't{token}.'
@@ -58,12 +60,15 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True) -> Gra
             events.append(replace(event, id=prefix + event.id, operation=operation,
                                   prerequisites=dependencies,
                                   service_ref=(prefix + event.service_ref if event.service_ref else None),
-                                  reads=tuple(_region(x, token) for x in event.reads),
-                                  writes=tuple(_region(x, token) for x in event.writes)))
+                                  triggered_by=(prefix + event.triggered_by if event.triggered_by else None),
+                                  alt_group=(prefix + event.alt_group if event.alt_group else None),
+                                  reads=tuple(_region(x, token, scratch_base) for x in event.reads),
+                                  writes=tuple(_region(x, token, scratch_base) for x in event.writes)))
         for lease in graph.leases:
-            ref = _region(f'{lease.region}@{lease.generation}', token)
+            ref = _region(f'{lease.region}@{lease.generation}', token, scratch_base)
             region, gen = ref.rsplit('@', 1)
             leases.append(Lease(region, int(gen), prefix + lease.acquire, prefix + lease.release))
+        scratch_base += sum(lease.region == 'scratch.raw' for lease in graph.leases)
     omissions = tuple(x for x in graphs[0].omissions if x != 'cross-token ring ownership and scheduling')
     # The chosen serialized schedule is deliberately one legal conservative
     # scenario; it does not encode or optimize cross-token prefetch alternatives.
