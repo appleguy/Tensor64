@@ -35,3 +35,26 @@ must use explicitly identical parameters before interpreting schedule effects.
 Neither is a measurement of the visitor ROM. No visitor static-symbol baseline,
 dynamic arena addresses, matched physical latency, or sensitivity sweep has yet
 been reproduced. No generated addresses are safe to link or run yet.
+
+## Follow-up sensitivity (supersedes the missing-sweep statement above)
+
+`visitor_sensitivity.py` binds the input ledger to the visitor ELF SHA, extracts
+`state` and `model` with `nm -S`, and fixes their actual addresses, with a pinned
+linked prefix. This verifies those two symbols only, not the complete baseline.
+On visitor ELF `d4bcf079`, a deliberately artificial budget of 2,748,224 B
+admits either the 1,089,792 B head or the 208,896 B router after the fixed
+prefix. Omitted stack, guards, ring, other heap objects, cartridge backing and
+relocation mechanics make this **not a feasible visitor layout**.
+
+Estimated full-head/full-router reads of 1/1, 1/8 and 8/1 per token select,
+respectively, head, router and head as resident. Predicted **serial PI service
+for the displaced object only** is 10.735026, 55.998901 and 10.735026 ms/token;
+these are neither total token times nor physical measurements. Transfer counts
+assume independent 65,536 B chunks per full read. No coalescing, concurrency,
+or actual access-frequency evidence is implied. Script output is reproducible
+from the matching ELF and ledger, rather than embedding private artifacts.
+
+Both the visitor ledger `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-visitor-ledger.json`
+and the captured g5l2 ledger generated from the build/run in
+`2026-11-10_rdram_ledger_v1.md` pass `check_ledger.py` as partitions only.
+A partition pass does not establish high-water, relocatability or runtime fit.
