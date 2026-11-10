@@ -83,7 +83,12 @@ static bool visitor_guest_step(void *opaque,const unsigned *ids,unsigned pos,
         sc64aux_halted() || !guards_ok()) return false;
     sample_heap();
     if (rdram_peak>X5V6_RDRAM_LIMIT) return false;
-    if (logits) *q6=state.q6;
+    if (logits) {
+#ifdef VISITOR_VALIDATE_128
+        debugf("VISITOR,LOGITS,pos=%u,crc=%08x\n",pos,(unsigned)e_crc32_be_floats(state.logits,E_VOCAB));
+#endif
+        *q6=state.q6;
+    }
     return true;
 }
 static bool visitor_guest_configure(void) {

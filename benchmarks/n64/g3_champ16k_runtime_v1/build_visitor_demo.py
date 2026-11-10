@@ -62,6 +62,7 @@ def main():
     p.add_argument('base',type=Path); p.add_argument('out',type=Path); p.add_argument('--text-pad',type=int,default=8192)
     p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
     p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    p.add_argument('--validate-128',action='store_true',help='diagnostic 128 outputs with logits CRC')
     p.add_argument('--cart-tokenizer',action='store_true',help='experimental cart-resident tokenizer')
     p.add_argument('--cart-tokenizer-trace',action='store_true',help='log raw pieces, token IDs and PI timings')
     p.add_argument('--diagnostic-telemetry',action='store_true',help='retain full benchmark text log')
@@ -119,6 +120,7 @@ def main():
     names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard'.split()
     names += ['visitor_cart_pi','visitor_cart_encode','visitor_cart_reader'] if a.cart_tokenizer else ['visitor_tokenizer']
     extra=('CFLAGS += -DVISITOR_CART_TOKENIZER=1\nDFS_FILES += visitor_tok.bin\n' if a.cart_tokenizer else '')
+    if a.validate_128: extra+='CFLAGS += -DVISITOR_VALIDATE_128=1\n'
     if a.cart_tokenizer_trace: extra+='CFLAGS += -DVISITOR_CART_TRACE=1\n'
     extra+='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
     for n in names:
@@ -152,7 +154,7 @@ def main():
     (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
         'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
         'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,
-        'cart_tokenizer':a.cart_tokenizer,'cart_tokenizer_trace':a.cart_tokenizer_trace,
+        'cart_tokenizer':a.cart_tokenizer,'cart_tokenizer_trace':a.cart_tokenizer_trace,'validate_128':a.validate_128,
         'cart_tokenizer_sha256':digest(fs/'visitor_tok.bin') if a.cart_tokenizer else None,
         'telemetry_log_bytes':32768 if a.diagnostic_telemetry else 4096,
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
