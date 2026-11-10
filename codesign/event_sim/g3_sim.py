@@ -443,8 +443,9 @@ def score_heldouts(targets: dict[str, float], *,
                    cpu_scale: float | None = None) -> tuple[str, dict[str, dict[str, float]]]:
     """Score frozen configs, without reading results or changing calibration.
 
-    Call only AFTER the simulation parameters/configs are frozen. Threshold is
-    three independent targets within 3% absolute relative error.
+    Call only AFTER the simulation parameters/configs are frozen.
+    This legacy panel has no trace provenance and is never validation; use
+    g3_edges.validation_gate with independently ingested physical captures.
     """
     if set(targets) != set(HOLDOUT_CONFIGS):
         raise ValueError("held-out panel must contain exactly the seven named runs")
@@ -458,5 +459,6 @@ def score_heldouts(targets: dict[str, float], *,
         signed = 100 * (predicted - measured) / measured
         scored[name] = {"predicted_ms": predicted, "measured_ms": measured,
                         "error_ms": predicted - measured, "error_pct": signed}
-    passes = sum(abs(r["error_pct"]) <= 3 for r in scored.values())
-    return ("HELD-OUT-VALIDATED" if passes >= 3 else "EXTRAPOLATED"), scored
+    # This legacy numerical panel contains no run/ROM/trace provenance.
+    # It cannot satisfy g3_edges.validation_gate, regardless of error.
+    return "EXTRAPOLATED", scored
