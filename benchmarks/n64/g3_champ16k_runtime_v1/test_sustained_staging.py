@@ -39,6 +39,10 @@ builder.SUSTAINED_PROFILE = True
 profile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'G3_PROFILE_IO' in profile and 'G3_PROFILE_STAGE' in profile and 'G3_PROFILE_TOTAL' in profile
 assert profile.count('g3_prof_rspq_wait(); x5t') == 3
+assert 'G3_BUSY_CHAIN,bins_ticks=' in profile
+assert profile.count('g3_busy_update(true,g3_busy_wait);') == 2
+assert 'if (!busy && g3_busy_pi) g3_busy_update(false,g3_busy_wait);' in profile
+assert 'id=%u,crc=%08x,total_ticks=%u,sd_job_ticks=%u' in profile
 # The deployment's no-trace, sampled profile must compose; profiling has
 # its own counters and must not silently allocate the large trace buffers.
 builder.NO_TRACE_BUFFER = True

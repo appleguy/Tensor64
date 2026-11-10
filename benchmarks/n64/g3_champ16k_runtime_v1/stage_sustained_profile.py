@@ -8,7 +8,18 @@ def once(s, old, new):
 
 
 def stage(left, body):
-    left = once(left, 'static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;', r'''static bool g3_prof_on;
+    left = once(left, 'static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;', r'''/* PI completion is observed by the interrupt or the first idle poll.  These
+ * are chain-DMA intervals, not all PI traffic; a delayed observation is an
+ * upper bound on that transfer.  RSP queue wait is not RSP utilization. */
+static bool g3_busy_on, g3_busy_pi, g3_busy_wait;
+static uint32_t g3_busy_last;
+static uint64_t g3_busy_bins[4];
+static void g3_busy_update(bool pi, bool wait) {
+    uint32_t now=TICKS_READ();
+    if (g3_busy_on) g3_busy_bins[(g3_busy_pi?2:0)|(g3_busy_wait?1:0)] += (uint32_t)(now-g3_busy_last);
+    g3_busy_last=now; g3_busy_pi=pi; g3_busy_wait=wait;
+}
+static bool g3_prof_on;
 static unsigned g3_prof_layer=E_LAYERS, g3_prof_stage=S_NSTAGE;
 static uint32_t g3_prof_start;
 static uint64_t g3_prof_stage_ticks[E_LAYERS+1][S_NSTAGE];
@@ -27,13 +38,22 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
              g3_prof_stage=S_NSTAGE; } }''')
     anchor='static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
     left = once(left, anchor, r'''static void g3_prof_rspq_wait(void) {
+    disable_interrupts(); g3_busy_update(g3_busy_pi,true); enable_interrupts();
     uint32_t t=TICKS_READ(); rspq_wait();
+    disable_interrupts(); g3_busy_update(g3_busy_pi,false); enable_interrupts();
     if (g3_prof_on) {
         uint32_t dt=TICKS_READ()-t; g3_prof_rsp_wait[g3_prof_layer][g3_prof_stage]+=dt;
         if (g3_prof_op<7) g3_prof_op_wait[g3_prof_layer][g3_prof_op]+=dt;
     }
 }
 ''' + anchor)
+    # Chain callbacks run either in the PI ISR or with interrupts masked.
+    left = once(left, '    PI_REG_WR_LEN = bytes - 1u;',
+                '    PI_REG_WR_LEN = bytes - 1u;\n    g3_busy_update(true,g3_busy_wait);')
+    left = once(left, '    PI_REG_WR_LEN = im->expert_bytes[l] - 1u;',
+                '    PI_REG_WR_LEN = im->expert_bytes[l] - 1u;\n    g3_busy_update(true,g3_busy_wait);')
+    left = once(left, '    return (PI_REG_STATUS & PI_STATUS_BUSY) != 0 ||\n           (chain.pending && sc64aux_pi_reset_count() != stream.pi_reset_at_issue);',
+                '    bool busy = (PI_REG_STATUS & PI_STATUS_BUSY) != 0 ||\n           (chain.pending && sc64aux_pi_reset_count() != stream.pi_reset_at_issue);\n    if (!busy && g3_busy_pi) g3_busy_update(false,g3_busy_wait);\n    return busy;')
     start = anchor
     end = 'static uint16_t g3_val_second['
     if left.count(start)!=1 or left.count(end)!=1: raise ValueError('profile GEMV source drift')
@@ -66,21 +86,21 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
                 'static bool stream_token_end(void *ctx, e_model *m) {\n    g3_prof_layer=E_LAYERS;')
     body = once(body, '        uint64_t eng_begin=stream.engram_ticks;',
                 '''        g3_prof_on=(pos>=127); g3_prof_layer=E_LAYERS; g3_prof_stage=S_NSTAGE;
+        disable_interrupts();
+        g3_busy_on=g3_prof_on;
+        g3_busy_pi=chain.pending && (PI_REG_STATUS & PI_STATUS_BUSY);
+        g3_busy_wait=false; g3_busy_last=TICKS_READ();
+        enable_interrupts();
         uint64_t pi_wait_begin=stream.pi_wait_ticks, pi_window_begin=stream.pi_window_ticks, pi_bytes_begin=stream.pi_bytes;
         uint64_t eng_begin=stream.engram_ticks;''')
     body = once(body, '        uint32_t elapsed=TICKS_READ()-t0;', '''        uint32_t elapsed=TICKS_READ()-t0;
+        disable_interrupts(); g3_busy_update(g3_busy_pi,g3_busy_wait); g3_busy_on=false; enable_interrupts();
         if (g3_prof_on) { g3_prof_pi_wait+=stream.pi_wait_ticks-pi_wait_begin;
           g3_prof_pi_window+=stream.pi_window_ticks-pi_window_begin; g3_prof_pi_bytes+=stream.pi_bytes-pi_bytes_begin; }
         g3_prof_on=false;''')
-    start='    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
-    end='    w7_log("T64BENCH,G3_SUSTAINED_DONE,'
-    if body.count(start)!=1 or body.count(end)!=1: raise ValueError('profile telemetry source drift')
-    a, r=body.split(start,1); _, b=r.split(end,1)
-    body=a+r'''    for (unsigned j=0;j<128;j++)
-        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x\n",j,rec[j].in,rec[j].id,rec[j].crc);
-    uint64_t total=0,sd_total=0,eng=0,model_total=0;
-    for(unsigned j=0;j<128;j++) { total+=rec[j].total; sd_total+=rec[j].sd_job+rec[j].sd_pi_wait; eng+=rec[j].engram; model_total+=rec[j].model_stages; }
-    w7_log("T64BENCH,G3_PROFILE_TOTAL,tokens=128,total_ticks=%llu,sd_ticks=%llu,engram_ticks=%llu,model_ticks=%llu\n",(unsigned long long)total,(unsigned long long)sd_total,(unsigned long long)eng,(unsigned long long)model_total);
+    body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    w7_log("T64BENCH,G3_BUSY_CHAIN,bins_ticks=%llu:%llu:%llu:%llu,ticks_per_sec=%u\n",
+           (unsigned long long)g3_busy_bins[0],(unsigned long long)g3_busy_bins[1],
+           (unsigned long long)g3_busy_bins[2],(unsigned long long)g3_busy_bins[3],(unsigned)TICKS_PER_SECOND);
     w7_log("T64BENCH,G3_PROFILE_IO,tokens=128,pi_bytes=%llu,pi_wait_ticks=%llu,pi_window_ticks=%llu,ticks_per_sec=%u\n",
            (unsigned long long)g3_prof_pi_bytes,(unsigned long long)g3_prof_pi_wait,(unsigned long long)g3_prof_pi_window,(unsigned)TICKS_PER_SECOND);
     for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned st=0;st<=S_NSTAGE;st++) {
@@ -88,7 +108,8 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
         uint64_t w=g3_prof_rsp_wait[layer][st];
         if (t || w) w7_log("T64BENCH,G3_PROFILE_STAGE,layer=%u,stage=%u,ticks=%llu,rsp_wait_ticks=%llu\n",layer,st,(unsigned long long)t,(unsigned long long)w);
     }
-    w7_log("T64BENCH,G3_SUSTAINED_DONE,''' + b
+    w7_log("T64BENCH,G3_PROFILE_TOTAL,tokens=128,total_ticks=%llu\n",(unsigned long long)(g3_busy_bins[0]+g3_busy_bins[1]+g3_busy_bins[2]+g3_busy_bins[3]));
+    w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
     body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned op=0;op<7;op++)
         if (g3_prof_op_ticks[layer][op]) w7_log("T64BENCH,G3_PROFILE_OP,layer=%u,op=%u,ticks=%llu,rsp_wait_ticks=%llu\n",layer,op,(unsigned long long)g3_prof_op_ticks[layer][op],(unsigned long long)g3_prof_op_wait[layer][op]);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
