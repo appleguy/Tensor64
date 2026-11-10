@@ -184,6 +184,10 @@ func run() error {
 		}
 		for i, p := range pairs {
 			id := fmt.Sprintf("%s-%02d", r.ID, i+1)
+			if factory.MetadataQuestion(p.Question, p.Answer) {
+				drops = append(drops, panel.Drop{ID: id, Reasons: []string{"metadata_question"}})
+				continue
+			}
 			existing := append(append([]panel.Item{}, lb...), seen...)
 			item, drop := panel.Validate(id, r.Passage, r.SourceSHA, p, existing)
 			if drop != nil {

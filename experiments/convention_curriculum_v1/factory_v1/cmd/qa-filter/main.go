@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"tensor64/curriculum-factory-v1/internal/factory"
 )
 
 type message struct {
@@ -86,6 +87,9 @@ func defects(c candidate) []string {
 		case "assistant":
 			a += m.Content + "\n"
 		}
+	}
+	if factory.MetadataQuestion(q, a) {
+		out = append(out, "metadata_question")
 	}
 	if cantVerify.MatchString(a) {
 		out = append(out, "cant_verify")
