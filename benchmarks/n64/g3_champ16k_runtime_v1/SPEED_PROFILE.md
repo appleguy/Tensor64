@@ -289,3 +289,11 @@ edge, and a no-issue reason is only an observation at a decision point, not a
 continuous blocked-state or eligibility proof. No recorded reason does not
 mean eligible. Thus no eligible-but-unissued duration or definitive physical
 bus-idle cause can be inferred here.
+
+The rebuilt default ROM `3ceabcfba7370b635c4b6bb438931f76129ce6db16fb37bcef1cf98a8a25447c`
+was separately bank-verified and run on console: 777.092261 ms/token,
+128/128 IDs and full-logit CRCs exact, 255/255 guards OK, parked. Its linked
+`.text` bytes are identical to the twice-tested 1024-alignment opt-in image;
+ROM build identifiers differ. `rdram_ledger.py` ran against this ELF and
+physical receipt; it does not supply a complete library/interrupt/stack
+bound and therefore does not prove strict worst-case fit.
