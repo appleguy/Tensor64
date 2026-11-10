@@ -47,6 +47,8 @@ with tempfile.TemporaryDirectory() as d:
     invoke([], ReachedSession)
     invoke(['--bank-sha256', '0'*64], ValueError)
     invoke(['--verify-timeout', '900'], ValueError)
+    invoke(['--wait-timeout', '0'], ValueError)
+    invoke(['--wait-timeout', '1800'], ReachedSession)
     manifest['engram_layout']['sectors_needed'] = 4
     invoke([], ValueError)
     manifest['engram_layout']['sectors_needed'] = 3

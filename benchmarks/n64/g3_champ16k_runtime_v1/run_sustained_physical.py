@@ -74,13 +74,14 @@ def main():
     ap.add_argument('--bank-sha256', default=EXPECTED_SHA, help='full expected bank SHA-256 (legacy synthetic bank by default)')
     ap.add_argument('--verify-timeout', type=int, default=300, help='seconds for full SD SHA verification')
     ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
+    ap.add_argument('--wait-timeout', type=int, default=60, help='seconds to queue for the SC64 lease')
     a = ap.parse_args()
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
     expected_sha = a.bank_sha256.lower()
     if not re.fullmatch(r'[0-9a-f]{64}', expected_sha):
         raise ValueError('bank SHA must be 64 hexadecimal characters')
-    if a.verify_timeout < 1 or a.hold_timeout < a.verify_timeout + 900:
+    if a.wait_timeout < 1 or a.verify_timeout < 1 or a.hold_timeout < a.verify_timeout + 900:
         raise ValueError('hold timeout must cover verification plus 900 seconds for decode and teardown')
     bank_size = a.bank.stat().st_size
     if not bank_size or bank_size % 512:
@@ -100,7 +101,7 @@ def main():
         'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
         'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':True},indent=2)+'\n')
     live.guard()
-    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=60,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True):
+    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True):
         ftdi, serial = discover_ports()
         verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
