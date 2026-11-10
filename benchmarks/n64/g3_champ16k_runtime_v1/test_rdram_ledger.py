@@ -1,0 +1,36 @@
+import unittest
+import rdram_ledger as l
+
+
+class LedgerTest(unittest.TestCase):
+    def setUp(self):
+        self.sec = l.sections('''  [ 1] .intvectors PROGBITS 80000000 001000 000004 00 AX 0 0 1
+  [ 2] .text PROGBITS 80000400 001400 000010 00 AX 0 0 4
+  [ 3] .bss NOBITS 80000410 001410 000010 00 WA 0 0 4''')
+        self.map = '''discarded
+Linker script and memory map
+ .intvectors 0x80000000 0x4 libdragon.a(inthandler.o)
+ .text.foo
+                0x80000400 0x8 obj/main.o
+ *fill*         0x80000408 0x8
+ .bss.state     0x80000410 0x10 obj/main.o
+'''
+
+    def test_partition_and_wrapped_map(self):
+        parts = l.contributions(self.map, self.sec)
+        total = l.END-65536-64-0x80000420
+        rows = l.ledger(self.sec, parts, 42, total)
+        self.assertEqual(sum(r['size_bytes'] for r in rows), 8388608)
+        self.assertFalse(any(r['name'] == 'UNACCOUNTED' for r in rows))
+        self.assertEqual(next(r for r in rows if r['name'] == '.text.foo')['size_bytes'], 8)
+        self.assertEqual(next(r for r in rows if r['name'] == 'HEAP')['sampled_free_bytes'], total-42)
+
+    def test_missing_and_overlap_fail_closed(self):
+        parts = l.contributions(self.map, self.sec)
+        total = l.END-65536-64-0x80000420
+        rows = l.ledger(self.sec, parts[:-1], 42, total)
+        self.assertEqual(sum(r['size_bytes'] for r in rows if r['name'] == 'UNACCOUNTED'), 16)
+        with self.assertRaises(ValueError): l.ledger(self.sec, parts+[parts[0]], 42, total)
+        with self.assertRaises(ValueError): l.ledger(self.sec, parts, 42, total+1)
+
+if __name__ == '__main__': unittest.main()

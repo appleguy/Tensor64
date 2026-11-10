@@ -584,6 +584,9 @@ def main_bytes(*args, **kwargs):
         marker = 'static case_result run_case('
         if s.count(marker) != 1: raise ValueError('resource sample include drift')
         s = s.replace(marker, '#include "g3_resource_sample.h"\n' + marker, 1)
+        marker = '    for (unsigned pos=0; pos<255; ++pos) {'
+        if s.count(marker) != 1: raise ValueError('stack paint start drift')
+        s = s.replace(marker, '    if (!g3_stack_paint()) { X5_STEP_FAIL("stack_paint", "range=invalid"); goto fail; }\n' + marker, 1)
         marker = '        uint32_t t0=TICKS_READ();'
         if s.count(marker) != 1: raise ValueError('resource sample token start drift')
         s = s.replace(marker, '        g3_sample_token=pos>=127 ? pos-127 : 128; g3_sample_on=(pos>=127);\n' + marker, 1)
@@ -592,7 +595,7 @@ def main_bytes(*args, **kwargs):
         s = s.replace(marker, marker + '\n        g3_sample_on=0;', 1)
         marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(marker) != 1: raise ValueError('resource sample dump drift')
-        s = s.replace(marker, '    g3_sample_dump();\n' + marker, 1)
+        s = s.replace(marker, '    g3_stack_paint_dump();\n    g3_sample_dump();\n' + marker, 1)
         marker = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();'
         if s.count(marker) != 1: raise ValueError('resource sample timer drift')
         s = s.replace(marker, marker + '\n    timer_init(); if (!new_timer(TIMER_TICKS(G3_SAMPLE_PERIOD_US), TF_CONTINUOUS, g3_sample_tick)) goto failed;', 1)
