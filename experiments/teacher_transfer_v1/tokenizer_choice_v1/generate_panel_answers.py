@@ -33,7 +33,8 @@ def generate(model, tok, prompt, device, context=256, limit=96):
     return {'answer': tok.decode(generated, skip_special_tokens=True),
             'answer_tokens': len(generated), 'stopped_at_eos': stop == t.EOS,
             'stopped_at_eot': stop == t.EOT, 'clipped': stop is None,
-            'prompt_clipped': len(ids) - len(generated) > context}
+            'prompt_clipped': len(ids) - len(generated) > context,
+            'context_clipped': len(ids) > context}
 
 
 def completed_ids(path, rows, seed, arm):

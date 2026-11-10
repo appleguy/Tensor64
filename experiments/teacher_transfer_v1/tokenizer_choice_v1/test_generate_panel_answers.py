@@ -35,11 +35,13 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(result['answer_tokens'], 1)
         self.assertTrue(result['stopped_at_eos'])
         self.assertFalse(result['clipped'])
+        self.assertFalse(result['context_clipped'])
     def test_eot_and_clip_and_left_context(self):
         model = Model([12, 2])
         result = generate(model, Tokenizer(), 'q', 'cpu', context=4)
         self.assertEqual(model.inputs[0], ([10, 11, 2, 6], [0, 5]))
         self.assertTrue(result['prompt_clipped'])
+        self.assertTrue(result['context_clipped'])
         self.assertTrue(result['stopped_at_eot'])
         self.assertFalse(result['stopped_at_eos'])
         self.assertFalse(result['clipped'])
