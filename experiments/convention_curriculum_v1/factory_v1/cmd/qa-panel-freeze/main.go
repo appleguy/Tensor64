@@ -27,6 +27,7 @@ type candidate struct {
 type verdict struct {
 	Entailed   *bool `json:"entailed"`
 	Answerable *bool `json:"answerable"`
+	Meaningful *bool `json:"meaningful"`
 }
 type receipt struct {
 	ID           string              `json:"id"`
@@ -198,14 +199,14 @@ func run() error {
 			if e = json.Unmarshal(rb, &r); e != nil {
 				return e
 			}
-			if r.ID != c.ID || r.CandidateSHA != panel.SHA(string(b)) || r.Result.Model != "local/deepseek-v4.1-flash-maya-s-4090" || r.Verdict.Entailed == nil || r.Verdict.Answerable == nil {
+			if r.ID != c.ID || r.CandidateSHA != panel.SHA(string(b)) || r.Result.Model != "local/deepseek-v4.1-flash-maya-s-4090" || r.Verdict.Entailed == nil || r.Verdict.Answerable == nil || r.Verdict.Meaningful == nil {
 				return errors.New("critic receipt binding mismatch")
 			}
 			var actual verdict
-			if err := json.Unmarshal([]byte(r.Result.Response), &actual); err != nil || actual.Entailed == nil || actual.Answerable == nil || *actual.Entailed != *r.Verdict.Entailed || *actual.Answerable != *r.Verdict.Answerable {
+			if err := json.Unmarshal([]byte(r.Result.Response), &actual); err != nil || actual.Entailed == nil || actual.Answerable == nil || actual.Meaningful == nil || *actual.Meaningful != *r.Verdict.Meaningful || *actual.Entailed != *r.Verdict.Entailed || *actual.Answerable != *r.Verdict.Answerable {
 				return errors.New("critic verdict differs from response")
 			}
-			if !*r.Verdict.Entailed || !*r.Verdict.Answerable {
+			if !*r.Verdict.Entailed || !*r.Verdict.Answerable || !*r.Verdict.Meaningful {
 				reject++
 				return nil
 			}

@@ -18,13 +18,17 @@ func (f *fake) Invoke(_ context.Context, _ factory.ModelRequest) (factory.ModelR
 	if f.fail {
 		return factory.ModelResult{}, errors.New("unknown")
 	}
-	return factory.ModelResult{Response: `{"entailed":true,"answerable":true,"reason":"supported"}`}, nil
+	return factory.ModelResult{Response: `{"entailed":true,"answerable":true,"meaningful":true,"reason":"supported"}`}, nil
 }
 func TestVerdictAndResume(t *testing.T) {
-	for _, s := range []string{`{"entailed":true}`, `{"entailed":true,"answerable":true,"reason":"ok"} junk`, `{"entailed":true,"answerable":true,"reason":"ok","extra":1}`} {
+	for _, s := range []string{`{"entailed":true}`, `{"entailed":true,"answerable":true,"reason":"ok"}`, `{"entailed":true,"answerable":true,"reason":"ok"} junk`, `{"entailed":true,"answerable":true,"reason":"ok","extra":1}`} {
 		if _, e := parseVerdict(s); e == nil {
 			t.Fatal(s)
 		}
+	}
+	v, err := parseVerdict(`{"entailed":true,"answerable":true,"meaningful":false,"reason":"page title"}`)
+	if err != nil || v.Meaningful == nil || *v.Meaningful {
+		t.Fatal("expected meaningful=false", err)
 	}
 	c := candidate{Item: panel.Item{ID: "g1-123-01", Reference: "Paris"}, Question: "Where?", Context: "In Paris.", Evidence: "Paris"}
 	r := t.TempDir()
