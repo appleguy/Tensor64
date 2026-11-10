@@ -28,6 +28,53 @@ high-water. Emulator completion does not establish physical fit or performance.
 The build-time CPU oracle uses 124 prompt prefill steps and compares four
 teacher-forced decoder outputs; it is not a sustained autoregressive test.
 
+## Scheduled scaled-i4 GEMV tile: issue and traffic bounds
+
+`--g3-rsp-gemv-sched` selects `rsp_scaled_i4_sched.S`. The measured
+T-23 body is one 32-output × 64-input tile (2,048 MACs), four executions
+of `.Lbatch_inner_block`; it **excludes** the prelude, DMA setup/waits,
+command dispatch and final writeback. Counts and bounds describe this exact
+instruction stream, not every possible mathematically equivalent kernel.
+
+| Per tile, steady-state inner body | Count / ideal lower bound |
+| --- | ---: |
+| Vector arithmetic instructions (184 × 4) | 736; **736 cycles** at one VU instruction/cycle |
+| Scalar-side instructions (34 × 4, including vector memory and transfers) | 136; 136 cycles if every one pairs with a VU operation |
+| Vector DMEM instructions (18 `lqv` + 2 `sqv`) × 4 | 72 loads + 8 stores; 1,280 bytes, including next-block prefetches and intermediate outputs |
+| Scalar scale loads (`lhu` × 4) | 4 loads, 8 bytes |
+| Ideal vector DMEM path (128-bit/16-byte transfers) | at least 80 cycles for the 80 aligned vector transfers, ignoring scalar loads and contention |
+| SP DMA, one K group | 1,024 bytes packed weights + 8 bytes scales; at least 129 cycles at the documented peak 8 bytes/cycle, excluding setup and contention |
+| Emulator execution | 803 Ares cycles/tile; **9.10% above the 736-cycle issue bound** |
+
+The SP transfer also includes 128 bytes of activations per K group, amortized
+across output chunks when cached (`K <= 8`), 4 bytes of sums per K group
+(amortized across chunks), and a 128-byte output DMA per 32-row chunk
+(amortized across K groups). Input is instead fetched per chunk when `K > 8`.
+The body byte count excludes the four initial weight vector loads, eight
+activation loads, initialization, and writeback; the final prefetch reads the
+next in-DMEM block even when its value is not used. Thus these are separate
+lower bounds, not an end-to-end command timing or a measured bandwidth claim.
+DMEM is single-ported and SP DMA contends with local accesses, so its ideal
+bound cannot be added to the issue bound without a calibrated contention model.
+
+The existing kernel already launches the next 1,024-byte weight DMA to the
+alternate `GV_W0`/`GV_W1` buffer before computing this group, and interleaves
+unpack with MACs. Scale/round and accumulate semantics apply per K group;
+keeping a raw accumulator across groups is not equivalent. The full two-command
+overlay occupies 3,664 of 4,096 IMEM bytes. The T-23 whole-overlay ×2 loop
+expansion needs 4,528 bytes (×4 needs 6,264), so those candidates do not fit;
+the narrower permutation-domain weighted dependency floor is 795 cycles,
+but is model-dependent rather than a universal lower bound. The 736-cycle
+issue bound and the 803 Ares result are body-only; the physical sessions
+reported with the opt-in also include all other runtime work.
+
+Sources: SGI *Nintendo Ultra64 RSP Programmer's Guide*, Ch. 2 pp. 39–44
+(SU/VU issue), Ch. 3 pp. 48–56 (DMEM), Ch. 4 p. 96 (DMA rate/setup):
+<https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf>;
+`codesign/rsp_superopt/search/frontier.md` and `bound.json` (Ares/body and
+whole-overlay IMEM measurements). Neither emulator timings nor documented peak
+rates are physical-console measurements.
+
 ## SD handoff and allocation boundaries
 
 The row callback now fences the real two-phase weight chain, then runs a pending
