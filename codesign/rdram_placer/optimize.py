@@ -26,8 +26,12 @@ def solve(spec):
     sample. Addresses are tier-relative; no runtime relocation is implied.
     """
     objects = spec['objects']
-    phases = set(spec['phases'])
-    if not objects or not phases or len({o['id'] for o in objects}) != len(objects):
+    phase_order = spec['phases']
+    if not isinstance(phase_order, list) or any(not isinstance(p, str) or not p for p in phase_order):
+        raise ValueError('phases must be a list of nonempty strings')
+    phases = set(phase_order)
+    if (not objects or not phases or len(phases) != len(phase_order) or
+        len({o['id'] for o in objects}) != len(objects)):
         raise ValueError('nonempty unique objects and phases required')
     capacities = spec['capacities']
     policy = spec.get('rdram_policy_bytes', POLICY)
@@ -159,6 +163,9 @@ def solve(spec):
         counts = {o['id']: [0, 0] for o in objects}
         ends, resource_end = {}, {}
         makespan = h.addVariable(lb=0, name='makespan')
+        phase_indices = {phase: i for i, phase in enumerate(phase_order)}
+        last_phase_index = -1
+        phase_end = previous_phase_end = None
         for event in events:
             eid, resource = event['id'], event['resource']
             if not isinstance(eid, str) or not eid or eid in ends or not isinstance(resource, str) or not resource:
@@ -174,6 +181,18 @@ def solve(spec):
                 raise ValueError(eid + ': duration_ticks must be a nonnegative integer')
             if event['phase'] not in phases:
                 raise ValueError(eid + ': unknown phase')
+            phase_index = phase_indices[event['phase']]
+            if phase_index < last_phase_index:
+                raise ValueError(eid + ': event phases must follow declared order')
+            if phase_index != last_phase_index:
+                previous_phase_end = phase_end
+                phase_end = h.addVariable(lb=0, name='phase_end_' + str(phase_index))
+                last_phase_index = phase_index
+            uses = event.get('uses', [])
+            if (not isinstance(uses, list) or any(not isinstance(oid, str) for oid in uses) or
+                len(uses) != len(set(uses)) or any(oid not in indices for oid in uses) or
+                any(event['phase'] not in objects[indices[oid]]['live_phases'] for oid in uses)):
+                raise ValueError(eid + ': invalid object use or lifetime')
             start = h.addVariable(lb=0, name='event_start_' + eid)
             duration = fixed
             if 'pi_object' in event:
@@ -192,8 +211,14 @@ def solve(spec):
                 h.addConstr(start >= ends[dep])
             if resource in resource_end:
                 h.addConstr(start >= resource_end[resource])
+            # A phase denotes an exclusive lifetime epoch, not merely a label.
+            # Explicit barriers make disjoint-phase address overlays safe even
+            # when different resources would otherwise execute concurrently.
+            if previous_phase_end is not None:
+                h.addConstr(start >= previous_phase_end)
             ends[eid] = start + duration
             resource_end[resource] = ends[eid]
+            h.addConstr(phase_end >= ends[eid])
             h.addConstr(makespan >= ends[eid])
         for obj in objects:
             if counts[obj['id']] != [obj['bytes_per_token'], obj['requests_per_token']]:
@@ -234,21 +259,27 @@ def solve(spec):
         # solver slack variables it has a deterministic, directly auditable start.
         placement = {r['id']: r['tier'] for r in result}
         finished, resource_finished, schedule = {}, {}, []
+        current_phase = None
+        phase_floor, current_phase_end = 0, 0
         for event in events:
+            if event['phase'] != current_phase:
+                phase_floor = current_phase_end
+                current_phase = event['phase']
             dependencies = list(event.get('after', [])) + sorted(stage_dependencies.get(event['id'], set()) - set(event.get('after', [])))
-            start = max([0, resource_finished.get(event['resource'], 0)] +
+            start = max([phase_floor, resource_finished.get(event['resource'], 0)] +
                         [finished[dep] for dep in dependencies])
             duration = event['duration_ticks']
             if 'pi_object' in event and placement[event['pi_object']] == 'cart_rom':
                 duration += event['requests'] * SETUP_TICKS + event['bytes'] * BYTE_TICKS
             end = start + duration
+            current_phase_end = max(current_phase_end, end)
             finished[event['id']] = resource_finished[event['resource']] = end
             schedule.append({'id': event['id'], 'resource': event['resource'], 'phase': event['phase'],
                              'start_ticks': start, 'end_ticks': end})
         total = max(finished.values())
         output.update(event_schedule=schedule, critical_path_ticks=total,
                       critical_path_ms=total * 1000 / COUNT_HZ,
-                      warning='EXTRAPOLATED critical path for supplied ordered DAG only; not verified runtime behavior or deployable layout')
+                      warning='EXTRAPOLATED supplied ordered DAG with conservative phase barriers; not verified runtime behavior or deployable layout')
         if stages is not None:
             output['stage_holds'] = holds
     return output

@@ -99,6 +99,28 @@ class OptimizerTests(unittest.TestCase):
         self.assertGreaterEqual(e['load_b']['start_ticks'], e['consume_a']['end_ticks'])
         self.assertGreater(e['load_b']['start_ticks'], e['load_a']['end_ticks'])
 
+    def test_disjoint_phase_aliases_require_epoch_barrier(self):
+        def obj(id, phase):
+            return dict(id=id, size_bytes=64, alignment_bytes=64, live_phases=[phase],
+                        bytes_per_token=0, requests_per_token=0, access_evidence='STATIC',
+                        pinned=True, fixed_tier='rdram', fixed_offset=0)
+        spec = dict(phases=['decode','head'], capacities={'rdram':64,'cart_rom':1024},
+                    objects=[obj('a','decode'),obj('b','head')],
+                    events=[dict(id='use_a', resource='cpu', phase='decode', duration_ticks=5000, uses=['a']),
+                            dict(id='use_b', resource='rsp', phase='head', duration_ticks=2000, uses=['b'])])
+        r = solve(spec)
+        self.assertEqual([p['offset_bytes'] for p in r['placements']], [0, 0])
+        self.assertEqual(r['event_schedule'][1]['start_ticks'], 5000)
+        self.assertEqual(r['critical_path_ticks'], 7000)
+        spec['events'][1]['uses'] = ['a']
+        with self.assertRaises(ValueError): solve(spec)
+        spec['events'][1]['uses'] = ['b']
+        spec['events'].reverse()
+        with self.assertRaises(ValueError): solve(spec)
+        spec['events'].reverse()
+        spec['phases'].append('head')
+        with self.assertRaises(ValueError): solve(spec)
+
     def test_invalid_stage_schedules_fail_closed(self):
         spec = self.stage_spec(); spec['stage_holds'].pop()
         with self.assertRaises(ValueError): solve(spec)
