@@ -41,9 +41,15 @@ var (
 	cantVerify     = regexp.MustCompile(`(?i)\b(?:can(?:no|')?t|cannot|unable to|not able to|won't)\s+(?:verify|confirm|tell|say|establish|invent)\b|\b(?:doesn't|does not|don't|do not|didn't|did not)\s+(?:say|mention|cover|state|provide|describe|identify|explain|name|specify)\b|\b(?:isn't|is not|aren't|are not|wasn't|not)\s+(?:covered|mentioned|stated|described|included|named|given)\s+(?:in|by|here)\b|\bends before\b`)
 	sourceMention  = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|reading|snippet|fragment|write-up|guidance|description|author|writer|example)\b|\b(?:the|this) information (?:here|available|I have)\b|\bavailable information\b|\b(?:mentioned|named|described|given|listed|shown|stated|discussed|presented)\s+here\b|\b(?:evidence|information)\s+here\b`)
 	contextLeaning = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:text|source|passage|material|article|excerpt|page|document|author|writer|reading|snippet|fragment|study|write-up|guidance|description|information|example)\b|\b(?:described|mentioned|shown|discussed|listed|given|above|available)\s+here\b|\bmentioned above\b|\baccording to\b|\bfrom the information\b`)
-	n64Probe       = regexp.MustCompile(`(?i)\b(?:N64|Nintendo 64)\b`)
-	bareNo         = regexp.MustCompile(`^\s*No[.,!;:]`)
-	reviewedName   = regexp.MustCompile(`^reviewed-v(\d+)\.json$`)
+	// Unseen-document references the patterns above miss (Lead audit of shard 1 kept, 2026-11-10):
+	// "the book/guide/checklist/lesson", "this final exam", "the card activity", "the notes say".
+	docLeaning = regexp.MustCompile(`(?i)\b(?:the|this|that)\s+(?:book|guide|checklist|chart|report|lesson|handout|worksheet|manual|leaflet|brochure|pamphlet|chapter|notes)\b|\bthis\s+(?:final\s+)?(?:exam|quiz|course|unit|module)\b|\b(?:the|this)\s+[\w-]+\s+activity\b`)
+	docCites   = regexp.MustCompile(`(?i)\b(?:the|this)\s+(?:book|guide|checklist|chart|report|lesson|account|notes|handout|worksheet|manual|leaflet|entry|dictionary)\s+(?:says|said|names|notes|describes|mentions|lists|recommends|explains|distinguishes|gives|states|suggests)\b`)
+	// A persona tic: one adjective in about 1 of 20 persona answers teaches the student a verbal habit.
+	tic          = regexp.MustCompile(`(?i)\btidy\b`)
+	n64Probe     = regexp.MustCompile(`(?i)\b(?:N64|Nintendo 64)\b`)
+	bareNo       = regexp.MustCompile(`^\s*No[.,!;:]`)
+	reviewedName = regexp.MustCompile(`^reviewed-v(\d+)\.json$`)
 )
 
 func readList(path string) (map[string]string, error) {
@@ -94,10 +100,10 @@ func defects(c candidate) []string {
 	if cantVerify.MatchString(a) {
 		out = append(out, "cant_verify")
 	}
-	if sourceMention.MatchString(a) {
+	if sourceMention.MatchString(a) || docCites.MatchString(a) {
 		out = append(out, "source_mention")
 	}
-	if contextLeaning.MatchString(q) {
+	if contextLeaning.MatchString(q) || docLeaning.MatchString(q) {
 		out = append(out, "context_question")
 	}
 	// No queued source is about the N64, so an N64 question is an off-source probe.
@@ -112,6 +118,9 @@ func defects(c candidate) []string {
 			break
 		}
 	}
+	if tic.MatchString(a) {
+		out = append(out, "tic")
+	}
 	return out
 }
 
@@ -121,6 +130,7 @@ func main() {
 	supPath := flag.String("superseded", "", "superseded list (unit_id<TAB>replacement run root)")
 	criticRoots := flag.String("critic-roots", "", "comma-separated run roots requiring the new critic pass")
 	noShare := flag.Float64("bare-no-share", 0.05, "largest share of kept answers that may open with a bare No.")
+	ticShare := flag.Float64("tic-share", 0.01, "largest share of kept answers that may use the persona tic word")
 	flag.Parse()
 	if *out == "" || flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: qa-filter --out DIR [--skip TSV] [--superseded TSV] RUN_ROOT...")
@@ -142,7 +152,7 @@ func main() {
 	}
 	type row struct{ text, sha string }
 	var kept, dropped []string
-	var bareNoOnly []row
+	capped := map[string][]row{}
 	counts := map[string]int{}
 	accepted := 0
 	required := map[string]bool{}
@@ -196,10 +206,10 @@ func main() {
 					kept = append(kept, line)
 					continue
 				}
-				// A bare "No." is a tic across the set, not a defect in one answer:
-				// such answers are capped below, not dropped outright.
-				if len(reasons) == 1 && reasons[0] == "bare_no" {
-					bareNoOnly = append(bareNoOnly, row{line, r.SHA})
+				// A bare "No." or the tic word is a habit across the set, not a defect in
+				// one answer: such answers are capped below, not dropped outright.
+				if len(reasons) == 1 && (reasons[0] == "bare_no" || reasons[0] == "tic") {
+					capped[reasons[0]] = append(capped[reasons[0]], row{line, r.SHA})
 					continue
 				}
 				for _, why := range reasons {
@@ -209,16 +219,23 @@ func main() {
 			}
 		}
 	}
-	// Admit bare-No answers in candidate-SHA order up to the share cap.
-	sort.Slice(bareNoOnly, func(i, j int) bool { return bareNoOnly[i].sha < bareNoOnly[j].sha })
-	limit := int(*noShare * float64(len(kept)) / (1 - *noShare))
-	for i, r := range bareNoOnly {
-		if i < limit {
-			kept = append(kept, r.text)
-			continue
+	// Admit capped answers in candidate-SHA order up to each share of the clean set.
+	clean := len(kept)
+	for _, c := range []struct {
+		why   string
+		share float64
+	}{{"bare_no", *noShare}, {"tic", *ticShare}} {
+		rows := capped[c.why]
+		sort.Slice(rows, func(i, j int) bool { return rows[i].sha < rows[j].sha })
+		limit := int(c.share * float64(clean) / (1 - c.share))
+		for i, r := range rows {
+			if i < limit {
+				kept = append(kept, r.text)
+				continue
+			}
+			counts[c.why+"_over_cap"]++
+			dropped = append(dropped, r.text+"\t"+c.why+"_over_cap")
 		}
-		counts["bare_no_over_cap"]++
-		dropped = append(dropped, r.text+"\tbare_no_over_cap")
 	}
 	write := func(name string, rows []string) {
 		if err := os.WriteFile(filepath.Join(*out, name), []byte(strings.Join(rows, "\n")+"\n"), 0o644); err != nil {
