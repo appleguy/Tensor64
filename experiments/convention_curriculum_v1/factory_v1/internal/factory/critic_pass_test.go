@@ -149,3 +149,23 @@ func TestCriticPassDraftAuthor(t *testing.T) {
 		t.Fatal("accepted mislabeled author")
 	}
 }
+
+func TestCriticPassCalibrationTokenLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			MaxTokens int `json:"max_tokens"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.MaxTokens != 16384 {
+			t.Error(body.MaxTokens)
+		}
+		fmt.Fprint(w, serverJSON(`{"reviews":[]}`))
+	}))
+	defer server.Close()
+	l := LocalChatInvoker{PoolDir: t.TempDir(), CriticBase: server.URL + "/v1", CriticMaxTokens: 16384}
+	if _, err := l.Invoke(t.Context(), localRequest(t, "critic")); err != nil {
+		t.Fatal(err)
+	}
+}

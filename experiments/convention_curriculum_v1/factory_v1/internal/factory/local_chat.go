@@ -58,6 +58,7 @@ type LocalChatInvoker struct {
 	RetryDelay       time.Duration
 	DisableThinking  bool // optional per-request fast review; does not change server settings
 	WaitOnRouterBusy bool // only retry explicit llama-swap concurrency rejections
+	CriticMaxTokens  int  // optional calibration output cap
 }
 
 type LocalRetryExhausted struct {
@@ -143,6 +144,9 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 	if role == "author-sabi" {
 		wireModel = sabiWireModel()
 		maxTokens = sabiFirstMaxTokens
+	}
+	if r.Role == "critic" && l.CriticMaxTokens > 0 {
+		maxTokens = l.CriticMaxTokens
 	}
 	requestBody, err := localChatBody(wireModel, r.Prompt, maxTokens)
 	if err != nil {
