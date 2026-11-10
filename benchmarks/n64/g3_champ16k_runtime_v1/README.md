@@ -28,6 +28,20 @@ high-water. Emulator completion does not establish physical fit or performance.
 The build-time CPU oracle uses 124 prompt prefill steps and compares four
 teacher-forced decoder outputs; it is not a sustained autoregressive test.
 
+## Trained export mode
+
+`build_g3_stream_decoder_v1.py --trained-export EXPORT --trained-checkpoint
+CHECKPOINT --g3-architecture ARCH --ctx 256 --g3-sustained-host` validates the
+export against the checkpoint and architecture before consuming any assets.
+Use a fresh private output root. The manifest lists source tensor names and
+SHA-256 for the export sections; the existing build hashes describe the actual
+staged assets, including any GEMV repacking or cartridge padding. The bank
+remains external and its path and digest are bound in the manifest. Set
+`T64_G3_ASSETS` to the generated `g5l2/build/obj/fsroot` when invoking the
+CPU replay, and pass the full exported bank as its rows argument. Hash and ABI
+validation do not prove checkpoint provenance or numerical equivalence.
+The trainer-versus-oracle comparison remains required before deployment.
+
 ## Scheduled scaled-i4 GEMV tile: issue and traffic bounds
 
 `--g3-rsp-gemv-sched` selects `rsp_scaled_i4_sched.S`. The measured

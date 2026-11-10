@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Differential-check actual staged e_step router and residual against torch."""
-import os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 import torch
 
 if len(sys.argv)!=3:
     raise SystemExit('usage: test_trained_router_e2e.py BUILD_DIR FULL_BANK')
-build,bank=map(Path,sys.argv[1:]); source=build/'source/benchmarks/n64'; cdir=source/'e2e_decoder_v1'
+build,bank=map(Path,sys.argv[1:]); meta=json.loads((build/'manifest.json').read_text()); source=build/'source/benchmarks/n64'; cdir=source/'e2e_decoder_v1'
 asset=build/'build/obj/fsroot/g3_router.bin'
 a=np.frombuffer(asset.read_bytes(),dtype='>f4').astype(np.float32)
 default=torch.from_numpy(a[:512].copy()); norm=torch.from_numpy(a[512:1024].copy()); weights=torch.from_numpy(a[1024:].copy().reshape(10,10,512))
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as td:
  for n in ('e2e_core.h','x5v6_moe.h','g3_rank_head.h','g3_trained_router.h'):(staged/n).symlink_to(cdir/n)
  (staged/'e2e_core.c').write_text(src)
  exe=p/'replay'
- cmd=['cc','-O2','-std=c11','-fno-fast-math','-ffp-contract=off','-DE_F_CFG=448','-DE_LOOPS_CFG=4','-DX5V6_G=5','-DX5V6_R=2','-DX5V6_MOE_E=10','-DX5V6_MOE_EXPERT=384','-DX5V6_MOE_ROUTER_GEMV=1','-DX5V6_A2=1','-DX5V6_VOCAB=16384','-DX5V6_CTX=256','-I'+str(cdir),str(cdir/'host_engram_replay.c'),str(staged/'e2e_core.c'),'-lm','-o',str(exe)]
+ cmd=['cc','-O2','-std=c11','-fno-fast-math','-ffp-contract=off',f"-DE_F_CFG={meta['moe_shared']}",'-DE_LOOPS_CFG=4','-DX5V6_G=5','-DX5V6_R=2','-DX5V6_MOE_E=10',f"-DX5V6_MOE_EXPERT={meta['moe_expert']}",'-DX5V6_MOE_ROUTER_GEMV=1','-DX5V6_A2=1','-DX5V6_VOCAB=16384','-DX5V6_CTX=256','-I'+str(cdir),str(cdir/'host_engram_replay.c'),str(staged/'e2e_core.c'),'-lm','-o',str(exe)]
  subprocess.run(cmd,check=True)
  env=dict(os.environ,T64_G3_ASSETS=str(asset.parent))
  run=subprocess.run([str(exe),str(build/'oracle/weights_full.bin'),str(build/'oracle/prompts.bin'),str(build/'engram_kv_fused.bin'),str(build/'engram_norms.bin'),str(bank),str(build/'oracle/moe_experts.bin')],env=env,capture_output=True,text=True,check=True)

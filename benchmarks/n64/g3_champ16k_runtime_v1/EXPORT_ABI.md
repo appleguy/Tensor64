@@ -1,5 +1,14 @@
 # G3 exporter interface (work in progress; not yet a trained deployment)
 
+**Implementation update:** the builder has an opt-in trained export mode that
+validates and consumes all export sections, including the full external bank.
+The trained-format CPU path carries selected softmax gates (commit 25deb3f5).
+The synthetic/default path described below still uses its historical routing.
+Neither structural validation nor a successful host replay establishes
+trainer equivalence; the 16-prompt comparison is still required. References
+below to ingestion and trained CPU gating being unimplemented describe the older
+synthetic-only build.
+
 Source of truth: frozen `architecture.json` SHA-256 `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`. All exports must bind the exact checkpoint SHA, architecture SHA, each source/asset SHA and quantization metadata. A SHA binding by itself does **not** prove that rows came from that checkpoint. Do not substitute synthetic weights or prompt-only rows. This describes the current staged consumer interface, not proof that its quantization reproduces the trainer; a trained checkpoint-to-runtime equivalence test is still required.
 
 ## Eight full Engram tables

@@ -72,6 +72,8 @@ RESOURCE_SAMPLE = False
 EDGE_TRACE = False
 ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
+TRAINED_EXPORT = None
+TRAINED_MANIFEST = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
 # manifest before it is serialized so the build records its actual SD ABI.
@@ -131,6 +133,32 @@ def generate(*args, **kwargs):
         raise ValueError('G3 runtime geometry disagrees with architecture')
     if kwargs.get('vocab', 8192) != 16384:
         raise ValueError('G3 runtime requires vocab 16384')
+    if TRAINED_EXPORT is not None:
+        from scripts.g3_trained_assets import oracle_inputs
+        result = oracle_inputs(TRAINED_EXPORT, widths[0], widths[1], args[1])
+        for g, gap in upstream.MOE_GAPS.items():
+            if gap:
+                blob = bytearray(result['x5_cores'][g])
+                records = upstream.moe.validate_group(blob, 10, widths[1])
+                offset = records[1]['shared_off']
+                blob[offset:offset] = bytes(gap)
+                for header_offset in (32, 40):
+                    struct.pack_into('>I', blob, header_offset, struct.unpack_from('>I', blob, header_offset)[0] + gap)
+                upstream.moe.validate_group(blob, 10, widths[1])
+                result['x5_cores'][g] = bytes(blob)
+        payload['g3_rows.bin'] = (TRAINED_EXPORT / 'g3_rows.bin').read_bytes()
+        host_head = (TRAINED_EXPORT / 'z3_head.bin').read_bytes()
+        ac, asc = host_head[:32768], host_head[32768:33024]
+        bc, bsc = host_head[33024:1081600], host_head[1081600:]
+        if RSP_GEMV_PAIRED:
+            from benchmarks.n64.g3_champ16k_runtime_v1.pack_paired_gemv import pack_matrix, pack_core
+            result['x5_cores'] = [pack_core(blob, upstream.base.MAT_SHAPE, args[4], args[6], upstream.moe)
+                                  for blob in result['x5_cores']]
+            payload['z3_head.bin'] = pack_matrix(ac,128,512) + asc + pack_matrix(bc,16384,128) + bsc
+        else:
+            payload['z3_head.bin'] = host_head
+        payload['g3_router.bin'] = ROUTER_PAYLOAD
+        return result
     result = old_generate(*args, **kwargs)
     resident = result['x5_resident']
     payload['g3_rows.bin'] = assets.packed_rows(assets.section(resident, 0), assets.section(resident, 1))
@@ -149,6 +177,14 @@ def generate(*args, **kwargs):
     result['x5_resident'] = compact_resident(resident)
     return result
 upstream.generate_inputs = generate
+
+old_engram_assets = upstream.engram_real_assets
+def engram_assets(seed):
+    if TRAINED_EXPORT is None:
+        return old_engram_assets(seed)
+    return {name: (TRAINED_EXPORT / name).read_bytes()
+            for name in ('engram_kv_fused.bin', 'engram_norms.bin')}
+upstream.engram_real_assets = engram_assets
 
 old_stage = upstream.staged_source
 def staged(source, *args, **kwargs):
@@ -418,8 +454,10 @@ def write_json(path, data):
     if isinstance(data, dict) and data.get('schema') == 'tensor64-x5v6-build-v1':
         data['rdram_estimate_kind'] = 'UNVERIFIED legacy heuristic plus actual G3 factors and router asset; not linked or measured high-water'
         data['g3_runtime'] = {'input': 'g3_rows.bin', 'head': 'z3_head.bin',
-                              'resident_dense_input_bytes': 0, 'synthetic': True,
+                              'resident_dense_input_bytes': 0, 'synthetic': TRAINED_EXPORT is None,
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
+        if TRAINED_MANIFEST is not None:
+            data['g3_runtime']['trained_export'] = TRAINED_MANIFEST
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
@@ -454,7 +492,7 @@ def write_json(path, data):
             data['moe_router_schedule'] = 'synchronous_prev_token_early_full_fp32_v1'
         data['g3_runtime']['router_asset_bytes'] = len(ROUTER_PAYLOAD or b'')
         if SD_GEOMETRY is not None:
-            data['g3_runtime']['architecture_compatibility'] = ('not established: synthetic weights and configured context may be shorter' if ROUTER_PAYLOAD is not None else 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter')
+            data['g3_runtime']['architecture_compatibility'] = ('trained export validated structurally; numerical equivalence not established' if TRAINED_EXPORT is not None else ('not established: synthetic weights and configured context may be shorter' if ROUTER_PAYLOAD is not None else 'not established: synthetic router/weights, raw top-1 gate not implemented, configured context may be shorter'))
     return old_json(path, data)
 upstream.w7.json_write = write_json
 
@@ -645,6 +683,48 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    def take_option(name):
+        indices = [i for i, x in enumerate(sys.argv) if x == name]
+        if len(indices) > 1: raise SystemExit('duplicate ' + name)
+        if not indices: return None
+        i = indices[0]
+        if i+1 >= len(sys.argv): raise SystemExit(name + ' requires a path')
+        value = Path(sys.argv[i+1]); del sys.argv[i:i+2]
+        return value
+    trained = take_option('--trained-export')
+    checkpoint = take_option('--trained-checkpoint')
+    if bool(trained) != bool(checkpoint):
+        raise SystemExit('--trained-export and --trained-checkpoint are required together')
+    if trained:
+        if '--g3-sustained-host' not in sys.argv and '--g3-sustained' not in sys.argv:
+            raise SystemExit('trained export requires --g3-sustained-host for full-bank CPU replay')
+        unsupported = ('--wcheck', '--wcheck-inject', '--overlap', '--ffn-data-pad', '--sd-bram')
+        if any(arg.split('=', 1)[0] in unsupported for arg in sys.argv[1:]):
+            raise SystemExit('trained export does not support legacy synthetic-layout options')
+        import json
+        from benchmarks.n64.g3_champ16k_runtime_v1.validate_export import validate, sha
+        from scripts.g3_trained_manifest import section_table
+        if '--g3-router-intermediate' in sys.argv:
+            raise SystemExit('trained export cannot use a different router')
+        if '--g3-architecture' not in sys.argv or '--ctx' not in sys.argv:
+            raise SystemExit('trained export requires --g3-architecture and --ctx')
+        architecture = Path(sys.argv[sys.argv.index('--g3-architecture')+1])
+        manifest = json.loads((trained / 'manifest.json').read_text())
+        if int(sys.argv[sys.argv.index('--ctx')+1]) != manifest.get('context'):
+            raise SystemExit('trained export context mismatch')
+        table = section_table(manifest)
+        missing = [entry['section'] for entry in table
+                   if entry['status'] == 'MISSING' or not (trained / entry['section']).is_file()]
+        if missing:
+            raise SystemExit('trained export missing sections: ' + ', '.join(missing))
+        validate(trained, checkpoint, architecture)
+        TRAINED_EXPORT = trained.resolve()
+        TRAINED_MANIFEST = {'checkpoint_sha256': sha(checkpoint), 'architecture_sha256': sha(architecture),
+                            'export_manifest_sha256': sha(trained / 'manifest.json'),
+                            'bank_path': str((trained / 'sol11_bank.bin').resolve()),
+                            'sections': table}
+        ROUTER_PAYLOAD = (trained / 'g3_router.bin').read_bytes()
+        sys.argv.append('--g3-trained-router-only')
     ATTN_ALIGN_1024 = '--g3-attn-align1024' in sys.argv[1:]
     no_attn_align = '--g3-no-attn-align1024' in sys.argv[1:]
     if ATTN_ALIGN_1024 and no_attn_align: raise SystemExit('choose only one attention alignment')
