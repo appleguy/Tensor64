@@ -423,6 +423,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
         data['g3_runtime']['ring_regions'] = RING_REGIONS
@@ -645,7 +646,10 @@ upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
     ATTN_ALIGN_1024 = '--g3-attn-align1024' in sys.argv[1:]
+    no_attn_align = '--g3-no-attn-align1024' in sys.argv[1:]
+    if ATTN_ALIGN_1024 and no_attn_align: raise SystemExit('choose only one attention alignment')
     if ATTN_ALIGN_1024: sys.argv.remove('--g3-attn-align1024')
+    if no_attn_align: sys.argv.remove('--g3-no-attn-align1024')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
@@ -655,6 +659,8 @@ if __name__ == '__main__':
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
+    if RUNTIME_GUARD and not no_attn_align: ATTN_ALIGN_1024 = True
+    if EDGE_TRACE and no_attn_align: raise SystemExit('edge trace requires 1024-byte attention alignment')
     # Explicit opt-outs suppress the corresponding guarded default. Reject
     # contradictory requests rather than silently changing an experiment.
     optional = ('--g3-input-priority', '--g3-tile-epilogue',
