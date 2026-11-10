@@ -55,20 +55,6 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 				return report, nil
 			}
 			report.Units++
-			author := "codex/gpt-6-luna"
-			switch u.AuthorFamily {
-			case "qwen":
-				author = "local/w680-sabi-noema"
-			case "deepseek":
-				author = "local/deepseek-v4.1-flash"
-			case "gpt":
-			default:
-				return report, fmt.Errorf("unknown author family %q for %s", u.AuthorFamily, u.UnitID)
-			}
-			route, err := criticPassRoute(author, critic)
-			if err != nil {
-				return report, err
-			}
 			for _, b := range u.Bundles {
 				if b.Stage != "qa" && b.Stage != "persona" {
 					return report, fmt.Errorf("unexpected stage %q", b.Stage)
@@ -77,8 +63,16 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 				if filepath.Dir(dir) != filepath.Join(root, "units", u.UnitID) {
 					return report, fmt.Errorf("draft path outside unit: %s", b.DraftsPath)
 				}
+				author, err := criticDraftAuthor(b.DraftsPath, u.AuthorFamily)
+				if err != nil {
+					return report, err
+				}
+				route, err := criticPassRoute(author, critic)
+				if err != nil {
+					return report, err
+				}
 				final := filepath.Join(dir, "qa-critic-reviewed.json")
-				held := filepath.Join(dir, "qa-critic-held-v3.json")
+				held := filepath.Join(dir, "qa-critic-held-v4.json")
 				if _, err := os.Stat(final); errors.Is(err, os.ErrNotExist) {
 					if data, err := os.ReadFile(held); err == nil {
 						var h struct {
@@ -116,7 +110,7 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 					} else if !errors.Is(err, os.ErrNotExist) {
 						return report, err
 					}
-					promptPath := filepath.Join(dir, "qa-critic-prompt.txt")
+					promptPath := filepath.Join(dir, "qa-critic-prompt-v4.txt")
 					if _, err := runForgeFile(ctx, repo, promptPath, "critic", "--drafts", b.DraftsPath); err != nil {
 						return report, err
 					}
@@ -130,7 +124,7 @@ func RunCriticPass(ctx context.Context, repo string, roots []string, inv ModelIn
 						return report, err
 					}
 					opts := PipelineOptions{RepoRoot: repo, OutputRoot: root, RouteBinding: route, Invoker: inv, Timeout: timeout, MaxCalls: 400, RenewableBudget: true, sessionStartCalls: n, criticPass: true}
-					response, _, err := invokeRecorded(ctx, opts, route.Critic.Family, "critic", string(prompt), outputSchema("critic"), filepath.Join(dir, "calls", "qa-critic-pass-v3-"+critic))
+					response, _, err := invokeRecorded(ctx, opts, route.Critic.Family, "critic", string(prompt), outputSchema("critic"), filepath.Join(dir, "calls", "qa-critic-pass-v4-"+critic))
 					if err != nil {
 						outcome := "critic_error"
 						if errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "timeout") {
@@ -257,4 +251,34 @@ func criticPassRoute(author, selection string) (RouteBinding, error) {
 		return RouteBinding{Author: a, Critic: c}, nil
 	}
 	return NewRouteBinding(author, model)
+}
+
+// Read the generator bound to the actual normalized drafts; never infer Sabi
+// from a shard name or silently relabel historic Luna-authored examples.
+func criticDraftAuthor(path, reportedFamily string) (string, error) {
+	var drafts struct {
+		Candidates []struct {
+			Generator string `json:"generator"`
+		} `json:"candidates"`
+	}
+	if err := readJSON(path, &drafts); err != nil {
+		return "", err
+	}
+	if len(drafts.Candidates) == 0 {
+		return "", errors.New("drafts have no candidates")
+	}
+	author := drafts.Candidates[0].Generator
+	for _, c := range drafts.Candidates {
+		if c.Generator != author {
+			return "", errors.New("mixed generators in critic batch")
+		}
+	}
+	binding, err := knownModel(author)
+	if err != nil {
+		return "", err
+	}
+	if binding.Family != reportedFamily {
+		return "", fmt.Errorf("draft generator %s family %s differs from run report %s", author, binding.Family, reportedFamily)
+	}
+	return author, nil
 }

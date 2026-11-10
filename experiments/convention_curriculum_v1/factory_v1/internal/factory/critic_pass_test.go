@@ -136,3 +136,16 @@ func TestCriticPassRouterBusyWait(t *testing.T) {
 		t.Fatal(calls, err)
 	}
 }
+
+func TestCriticPassDraftAuthor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "drafts.json")
+	if err := os.WriteFile(path, []byte(`{"candidates":[{"generator":"codex/gpt-6-luna"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if model, err := criticDraftAuthor(path, "gpt"); err != nil || model != "codex/gpt-6-luna" {
+		t.Fatal(model, err)
+	}
+	if _, err := criticDraftAuthor(path, "qwen"); err == nil {
+		t.Fatal("accepted mislabeled author")
+	}
+}

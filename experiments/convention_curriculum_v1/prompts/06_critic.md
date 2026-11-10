@@ -31,14 +31,16 @@ modify its text in this stage. Return only {"reviews":[...]}, one per candidate:
 {
  "candidate_id":"EXACT_ID", "candidate_sha256":"EXACT_HASH",
  "verdict":"accept|repair|reject",
- "checks":{"grounded":true,"complete_claim_coverage":true,
-   "answers_question":true,"short_and_clear":true,"persona_consistent":true,
-   "public_safe":true,"no_hidden_context":true,"not_duplicate":true},
- "scores":{"correctness":4,"coherence":4,"usefulness":4,"voice":4},
- "defects":[]
+ "checks":{"grounded":<boolean>,"complete_claim_coverage":<boolean>,
+   "answers_question":<boolean>,"short_and_clear":<boolean>,"persona_consistent":<boolean>,
+   "public_safe":<boolean>,"no_hidden_context":<boolean>,"not_duplicate":<boolean>},
+ "scores":{"correctness":<0-4>,"coherence":<0-4>,"usefulness":<0-4>,"voice":<0-4>},
+ "defects":[<concrete defect strings>]
 }
 Each score is 0-4: 0 broken, 1 major defects, 2 substantial repair, 3 good, 4
 excellent. Accept only if all checks are true, every score >=3 and defects is
-empty. Otherwise state short concrete defects and repair/reject. Acceptance is
+empty. Otherwise state short concrete defects and repair/reject. For each defect, quote
+the exact candidate span you doubt or that lacks support, and explain the defect.
+Replace every placeholder with a JSON value; placeholders are not JSON. Acceptance is
 model-assisted editorial review, NOT independent factual verification, training
 consent, permission to cross dataset splits, or a hardware launch authorization.
