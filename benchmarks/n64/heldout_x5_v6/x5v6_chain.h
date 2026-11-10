@@ -25,7 +25,7 @@ typedef struct {
     volatile uint32_t sd_hold;                 /* SD job pending/running: no new PI DMA may be issued */
     volatile uint32_t finalized;               /* loads whose data the CPU may read: ids < finalized */
     volatile uint32_t pending_k, next_load;
-    volatile uint32_t dma_phase;  /* 0=shared, 1=expert, 2=expert deferred */
+    volatile uint32_t dma_phase;  /* 0=shared, 1=expert, 2=expert deferred, 3=old expert live */
     uint32_t total_loads, isr_issued, poll_issued, isr_completed, poll_completed, isr_stale;
 } w7_chain;
 
@@ -67,6 +67,14 @@ static inline bool w7_chain_stalled(const w7_chain *c, uint32_t k) {
  * by another PI owner. The extra transfer is issued from ISR when possible. */
 static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
     if (h->dma_second && c->dma_phase != 1) {
+#ifdef G3_RING_REGIONS
+        /* A finished shared transfer may have reused the front while the old
+         * expert still runs. Keep the load pending and do not expose it. */
+        if (!ring_slot_free(&c->ring, c->pending_k)) {
+            c->dma_phase = 3;
+            return false;
+        }
+#endif
         if (h->dma_second(h->hw, c->pending_k)) c->dma_phase = 1;
         else c->dma_phase = 2;
         return false;

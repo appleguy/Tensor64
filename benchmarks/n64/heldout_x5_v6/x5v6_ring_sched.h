@@ -25,23 +25,42 @@
 
 typedef struct {
     volatile int32_t finished[RING_SLOTS];   /* highest load id whose last pass has finished, per slot; -1 = none */
+#ifdef G3_RING_REGIONS
+    volatile int32_t shared_finished[RING_SLOTS]; /* prefix safe before the expert rear */
+#endif
     bool prev_valid, prev_last;     /* the pass that started most recently, and whether it was its layer's last pass */
     uint64_t prev_load;
 } ring_sched;
 
 static inline void ring_init(ring_sched *r) {
     for (unsigned i = 0; i < RING_SLOTS; ++i) r->finished[i] = -1;
+#ifdef G3_RING_REGIONS
+    for (unsigned i = 0; i < RING_SLOTS; ++i) r->shared_finished[i] = -1;
+#endif
     r->prev_valid = r->prev_last = false; r->prev_load = 0;
 }
 static inline uint64_t ring_load_id(unsigned step, unsigned group, unsigned layer) {
     return (uint64_t)step * RING_LOADS_PER_STEP + group * RING_LAYERS_PER_GROUP + layer;
 }
 static inline unsigned ring_slot(uint64_t load) { return (unsigned)(load % RING_SLOTS); }
+#ifdef G3_RING_REGIONS
+/* Called only after the last shared RSP consumer of the current pass has
+ * completed. The expert rear is still live until normal pass retirement. */
+static inline void ring_retire_shared(ring_sched *r) {
+    if (r->prev_valid && r->prev_last) {
+        volatile int32_t *f = &r->shared_finished[ring_slot(r->prev_load)];
+        if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+    }
+}
+#endif
 /* The previously started layer-pass has now completed. */
 static inline void ring_retire_prev(ring_sched *r) {
     if (r->prev_valid && r->prev_last) {
         volatile int32_t *f = &r->finished[ring_slot(r->prev_load)];
         if ((int64_t)r->prev_load > (int64_t)*f) *f = (int32_t)r->prev_load;
+#ifdef G3_RING_REGIONS
+        ring_retire_shared(r);
+#endif
     }
     r->prev_valid = false;
 }
@@ -57,6 +76,11 @@ static inline bool ring_slot_free(const ring_sched *r, uint64_t load) {
     return load < RING_SLOTS || r->finished[ring_slot(load)] >= (int64_t)load - (int64_t)RING_SLOTS;
 }
 static inline bool ring_may_issue(const ring_sched *r, uint64_t next_load, uint64_t total_loads, bool pending) {
+#ifdef G3_RING_REGIONS
+    return !pending && next_load < total_loads && (next_load < RING_SLOTS ||
+        r->shared_finished[ring_slot(next_load)] >= (int64_t)next_load - (int64_t)RING_SLOTS);
+#else
     return !pending && next_load < total_loads && ring_slot_free(r, next_load);
+#endif
 }
 #endif
