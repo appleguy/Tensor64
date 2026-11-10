@@ -21,7 +21,11 @@ func CriticCalibration(ctx context.Context, repo, input, out, extra string, time
 	if err != nil {
 		return "", err
 	}
-	prompt := string(rubric) + "\n\nCALIBRATION OUTPUT OVERRIDE: Review every numbered item independently against its own source. Return only a JSON object with key reviews containing one object per item. Each object must contain id (the given three-digit id as a string), verdict (accept, repair, or reject), scores (object with correctness, coherence, usefulness, voice, each an integer from 0 to 4), and defects (array of strings; quote the exact faulty span for every non-accept). Do not return candidate hashes or any extra keys. The complete input follows.\n" + extra + "\n" + string(blind)
+	persona, err := os.ReadFile(filepath.Join(repo, "experiments/convention_curriculum_v1/PERSONA.md"))
+	if err != nil {
+		return "", err
+	}
+	prompt := string(rubric) + "\n\n# PERSONA\n" + string(persona) + "\n\nCALIBRATION OUTPUT OVERRIDE: Review every numbered item independently against its own source. Return only a JSON object with key reviews containing one object per item. Each object must contain id (the given three-digit id as a string), verdict (accept, repair, or reject), scores (object with correctness, coherence, usefulness, voice, each an integer from 0 to 4), and defects (array of strings; quote the exact faulty span for every non-accept). Do not return candidate hashes or any extra keys. The complete input follows.\n" + extra + "\n" + string(blind)
 	schema := []byte(`{"type":"object","additionalProperties":false,"required":["reviews"],"properties":{"reviews":{"type":"array","items":{"type":"object"}}}}`)
 	route, err := criticPassRoute("codex/gpt-6-luna", "deepseek-4090")
 	if err != nil {
