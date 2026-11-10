@@ -11,14 +11,14 @@ static bool g3_guard_init(void) {
     uintptr_t sp;
     __asm__ volatile ("move %0, $sp" : "=r"(sp));
     uintptr_t top = (uintptr_t)0x80000000u + (unsigned)get_memory_size();
-    uintptr_t old_end = __heap_end;
+    uintptr_t old_end = __heap_top;
     if (top < G3_STACK_RESERVE || old_end != top - G3_STACK_RESERVE ||
-        (old_end & 63u) || __heap_top < (uintptr_t)__bss_end ||
-        __heap_top > old_end - G3_GUARD_RESERVE ||
+        (old_end & 63u) || __heap_end < (uintptr_t)__bss_end ||
+        __heap_end > old_end - G3_GUARD_RESERVE ||
         __heap_total_size != old_end - (uintptr_t)__bss_end ||
         sp < old_end + 64u || sp > top) return false;
     disable_interrupts();
-    __heap_end = old_end - G3_GUARD_RESERVE;
+    __heap_top = old_end - G3_GUARD_RESERVE;
     __heap_total_size -= G3_GUARD_RESERVE;
     g3_guard_heap = old_end - G3_GUARD_RESERVE;
     g3_guard_stack = old_end;
@@ -33,7 +33,7 @@ static bool g3_guard_check(void) {
     /* Write back CPU stack stores before reading through the uncached alias. */
     kernel_cache_wbi((void *)g3_guard_heap, 128);
     ++g3_guard_checks;
-    return __heap_end == g3_guard_heap && __heap_top <= g3_guard_heap &&
+    return __heap_top == g3_guard_heap && __heap_end <= g3_guard_heap &&
         *(volatile uint32_t *)(g3_guard_heap | 0x20000000u) == G3_HEAP_CANARY &&
         *(volatile uint32_t *)(g3_guard_stack | 0x20000000u) == G3_STACK_CANARY;
 }
