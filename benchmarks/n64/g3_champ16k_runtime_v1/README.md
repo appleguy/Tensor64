@@ -39,6 +39,7 @@ instruction stream, not every possible mathematically equivalent kernel.
 | Per tile, steady-state inner body | Count / ideal lower bound |
 | --- | ---: |
 | Vector arithmetic instructions (184 × 4) | 736; **736 cycles** at one VU instruction/cycle |
+| VU roles per inner iteration | 96 nibble-unpack (`48 vand`, `48 vmudl`); 64 MAC (`4 vmudh`, `60 vmadh`); 24 scale, extraction and accumulation (`10 vsar`, `4 vaddc`, `4 vadd`, and 6 other) |
 | Scalar-side instructions (34 × 4, including vector memory and transfers) | 136; 136 cycles if every one pairs with a VU operation |
 | Vector DMEM instructions (18 `lqv` + 2 `sqv`) × 4 | 72 loads + 8 stores; 1,280 bytes, including next-block prefetches and intermediate outputs |
 | Scalar scale loads (`lhu` × 4) | 4 loads, 8 bytes |

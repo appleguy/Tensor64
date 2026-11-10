@@ -60,6 +60,7 @@ NO_TRACE_BUFFER = False
 TWO_SLOT_RING = False
 RSP_ATTN_SCHED = False
 RSP_GEMV_SCHED = False
+CPU_GEMV_SPLIT = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -140,6 +141,10 @@ def staged(source, *args, **kwargs):
         blob = (HERE / 'rsp_scaled_i4_sched.S').read_bytes()
         target.write_bytes(blob)
         hashes['g3_source:rsp_scaled_i4_sched.S'] = hashlib.sha256(blob).hexdigest()
+        if CPU_GEMV_SPLIT:
+            blob = (HERE / 'rsp_scaled_i4_split.S').read_bytes()
+            target.write_bytes(blob)
+            hashes['g3_source:rsp_scaled_i4_split.S'] = hashlib.sha256(blob).hexdigest()
     if RSP_ATTN_SCHED:
         target = source / upstream.CORE / 'rsp_attention_kv.S'
         if hashlib.sha256(target.read_bytes()).hexdigest() != 'a4c7f3c0d6456b5582393906d964e4b63ba892e832d2d3a4ab87f6cf985969f0':
@@ -148,6 +153,10 @@ def staged(source, *args, **kwargs):
         target.write_bytes(blob)
         hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
     stage.stage(source)
+    if CPU_GEMV_SPLIT:
+        blob = (HERE / 'g3_cpu_split.h').read_bytes()
+        (source / upstream.CORE / 'g3_cpu_split.h').write_bytes(blob)
+        hashes['g3_source:g3_cpu_split.h'] = hashlib.sha256(blob).hexdigest()
     if ROUTER_PAYLOAD is not None:
         spec = importlib.util.spec_from_file_location('g3_trained_router_stage', HERE / 'stage_trained_router.py')
         router_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(router_stage)
@@ -359,10 +368,34 @@ def main_bytes(*args, **kwargs):
         if s.count(old) != 1 or not assignments or any(x.strip() != '0' for x in assignments):
             raise ValueError('sustained trace-disable source drift')
         s = s.replace(old, '    /* Sustained-only: x5t_on remains zero, so no trace buffers are allocated. */', 1)
+    if CPU_GEMV_SPLIT:
+        start = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
+        end = 'static bool rsp_key('
+        if s.count(start) != 1 or s.count(end) != 1: raise ValueError('CPU split source drift')
+        left, rest = s.split(start, 1)
+        body, right = rest.split(end, 1)
+        changes = [
+            ('    (void)ctx;', '    (void)ctx;\n    unsigned rsp_rows = m->rows;\n    if (m->rows >= 64 && m->rows < 65536 && g3_cpu_split_matrix(m)) rsp_rows -= 32;'),
+            ('w7_phys24(raw), m->rows,', 'w7_phys24(raw), rsp_rows | (m->rows << 16),'),
+            ('    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);',
+             '    rspq_flush();\n    bool cpu_ok = rsp_rows == m->rows || g3_cpu_suffix(m, q, rsp_rows, out);\n    x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);\n    if (!cpu_ok) return false;'),
+            ('    kernel_cache_inv(raw, m->rows * 4u);\n    unpack_dots(raw, m->rows, out);',
+             '    kernel_cache_inv(raw, rsp_rows * 4u);\n    unpack_dots(raw, rsp_rows, out);'),
+            ('        for (unsigned row = 0; row < m->rows; ++row) {',
+             '        for (unsigned row = 0; row < rsp_rows; ++row) {'),
+        ]
+        for old, new in changes:
+            if body.count(old) != 1: raise ValueError('CPU split fragment drift: ' + old)
+            body = body.replace(old, new, 1)
+        s = left + '#include "g3_cpu_split.h"\n' + start + body + end + right
     return s.encode()
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
+    if CPU_GEMV_SPLIT: sys.argv.remove('--g3-cpu-gemv-split')
+    if CPU_GEMV_SPLIT and '--g3-rsp-gemv-sched' not in sys.argv: raise SystemExit('--g3-cpu-gemv-split requires --g3-rsp-gemv-sched')
+    if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:]
     if RSP_GEMV_SCHED: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
