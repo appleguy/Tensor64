@@ -79,3 +79,18 @@ Read `frontier.md` for the conditional lower-bound proof and its limits. The
 five patches are verified permutations. Cross-branch modulo scheduling, local
 SSA renaming and algebraic rewriting are beyond the verifier's proof domain;
 no universal under-5% impossibility claim is made for them.
+
+### Centered row-pair prototype
+
+`paired_gemv.py` is a standalone encoded 32×64 tile experiment, not an
+integrated overlay or a selectable runtime kernel. It transforms a legacy
+1,024-byte tile to centered row-pair bytes, saves/restores ACC_LO between
+masked batches, and uses the seeded signed `vmacf` chain. Its output retains
+the original row order and applies each group's scale/floor on the RSP.
+With the pinned T-22 Ares and reference libraries, `N=10000` checks the 10,059
+tile corpus plus eight all-zero/all-fifteen code and max-valid-scale edge tiles.
+With the T-23 `PROFILE_LIBRARY`, it measures 514 body cycles (803 for the
+scheduled baseline); prelude, dispatch and DMA are excluded. Its standalone
+image is 1,092 bytes, including setup and BREAK; this is **not** a linked
+production-overlay size. Runtime packing, overlay integration and hardware
+validation remain necessary before this result can be used in a ROM.

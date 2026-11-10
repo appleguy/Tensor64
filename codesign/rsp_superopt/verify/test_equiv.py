@@ -157,6 +157,26 @@ class EngineTests(unittest.TestCase):
         # Without the mask the two full products would sum to 0x11000.
         self.assertNotEqual(py.acc, (0x11000,) * 8)
 
+    def test_mask_then_vor_restores_full_accumulator(self):
+        # SGI RSP Programmer's Guide, VAND/VOR Operations, pp. 239/300:
+        # logical results write ACC[15:0] only, retaining ACC[47:16].
+        d = bytearray(4096)
+        d[:16] = b'\xff\xff' * 8
+        d[16:32] = b'\x7f\xff' * 8
+        d[32:48] = b'\x0f\x00' * 8
+        pre = [base.mem('lqv', 1, 0, 0), base.mem('lqv', 2, 0, 16),
+               base.mem('lqv', 5, 0, 32)]
+        seed = pre + [base.vec('vmudn', 3, 1, 2)]
+        original = self.ares.execute(seed + [13], d)
+        words = seed + [base.vec('vsar', 6, e=10),
+                        base.vec('vand', 4, 1, 5), 13]
+        masked = self.ares.execute(words, d)
+        self.assertEqual(masked.acc, tuple((x & ~0xffff) | 0x0f00 for x in original.acc))
+        words[-1:] = [base.vec('vor', 4, 6, 6), 13]
+        restored = self.ares.execute(words, d)
+        self.assertEqual(restored.acc, original.acc)
+        self.assertIsNone(difference(execute(words, d), restored))
+
     def test_delay_slot_executes_on_both_outcomes(self):
         for value in (0,1):
             words=[base.alu('ori',1,0,value),base.branch('bne',1,0,2),base.alu('ori',2,0,7),base.alu('ori',3,0,9),13]
