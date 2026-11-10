@@ -21,7 +21,7 @@ repo=$(cd "$here/../../.." && pwd)
 # envelope, matching build ID, four oracle logits CRCs, and allocation record.
 set +e
 T64_ARES_RUN_ROOT="$root" ARES_PERSIST_TIMEOUT=20 \
-    bash "$repo/benchmarks/n64/tools/run_ares_mac.sh" "$build/x5v6_g5l2.z64" "$name" 100 --wait-sram-done \
+    bash "$repo/benchmarks/n64/tools/run_ares_mac.sh" "$build/x5v6_g5l2.z64" "$name" "${T64_G3_ARES_TIMEOUT:-100}" --wait-sram-done \
     > "$run/runner.log" 2>&1
 rc=$?
 set -e
