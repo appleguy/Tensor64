@@ -558,21 +558,34 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
-    RING_REGIONS = '--g3-ring-regions' in sys.argv[1:]
-    if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
     if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
-    if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
-    if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    # Explicit opt-outs suppress the corresponding guarded default. Reject
+    # contradictory requests rather than silently changing an experiment.
+    optional = ('--g3-input-priority', '--g3-tile-epilogue',
+                '--g3-ffn-expert-overlap', '--g3-ffn-tile', '--g3-ring-regions')
+    disabled = set()
+    for flag in optional:
+        off = flag.replace('--g3-', '--g3-no-', 1)
+        if off in sys.argv[1:]:
+            if flag in sys.argv[1:]: raise SystemExit('choose ' + flag + ' or ' + off + ', not both')
+            sys.argv.remove(off); disabled.add(flag)
     if RUNTIME_GUARD:
         for flag in ('--g3-input-priority', '--g3-tile-epilogue', '--g3-rsp-gemv-sched',
                      '--g3-rsp-attention-sched', '--g3-attention-pipeline', '--g3-ffn-expert-overlap',
                      '--g3-attn-tail-clear', '--g3-input-cache', '--g3-no-trace-buffer',
-                     '--g3-sustained-profile', '--g3-t75'):
-            if flag not in sys.argv[1:]: sys.argv.append(flag)
+                     '--g3-sustained-profile', '--g3-t75', '--g3-ring-regions'):
+            if flag not in disabled and flag not in sys.argv[1:]: sys.argv.append(flag)
+        if ('--g3-ffn-tile' not in disabled and '--g3-tile-epilogue' in sys.argv[1:]
+                and '--g3-ffn-expert-overlap' in sys.argv[1:] and '--g3-ffn-tile' not in sys.argv[1:]):
+            sys.argv.append('--g3-ffn-tile')
+    RING_REGIONS = '--g3-ring-regions' in sys.argv[1:]
+    if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
+    if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
+    if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
     CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
