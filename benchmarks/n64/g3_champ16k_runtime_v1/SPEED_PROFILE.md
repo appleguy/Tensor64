@@ -154,3 +154,37 @@ One synthetic `--g3-guard-profile` ROM (`e9f83d81`, pad 26624) measured 255 pair
 Combined paired Batch GEMV, tile fence, expert overlap, tiled shared FFN, input priority and split ring under the token-end guard. Synthetic ROM `cc2933a04998`, text pad 22528 (`t75_pass26_combined_run_v2` / `_v3`), measured **817.796197 / 817.775789 ms/token**, each 128/128 IDs and logit CRCs exact against CPU, 255/255 guard checks OK, full bank SHA/extents reverified, and console parked. Both sampled **7,585,560 B**, 11,920 B below the 7,597,480 B strict limit; sampling is not a static peak proof. This is faster than the prior 898.7 ms guarded default but not an isolated comparison of each component, and uses synthetic untrained weights.
 
 These components are now the guarded physical non-debug sustained default. A separately built default ROM `170d1f2a39db`, with no component flags and the same text pad, confirmed **817.759069 ms/token**, 128/128 exact, all guards OK, identical sampled RDRAM, bank verified and parked. Its ELF `.text` exactly matches the twice-tested explicit configuration; embedded build identifiers differ. `--g3-legacy-runtime` and the documented per-component opt-outs remain available; opt-outs may require a different text pad to pass the existing I-cache alias check.
+
+### Pass 27: sampled resource diagnostic (not the requested edge trace)
+
+`--g3-resource-sample` is an opt-in diagnostic, not the sustained default.
+It marks execution of the custom paired GEMV Run/Batch/FenceInit and attention
+Key/Value commands with RSP SIG0 and samples that signal, hardware PI busy and
+SP DMA busy from a nominal 2 ms CPU timer interrupt. The fourth bit means CPU
+is **not in an instrumented RSPQ wait**, not CPU busy: other spins, interrupts,
+and uninstrumented waits count in it. It excludes RSPQ internal execution. The
+RSP has no available cycle counter in this implementation; each observation is
+timestamped with the CPU CP0 timer, not the actual transition time. Markers can
+rise and fall between observations. Interrupt masking and catch-up callbacks can
+bias sample counts; there is no established timing error bound.
+
+Synthetic diagnostic ROM `4675ebad152e`, pad 22528, capture
+`runtime_binding/t75_pass27_sample_run_v1`: 128/128 IDs and logit CRCs exact,
+255/255 guards OK, full bank SHA/extents verified, parked; **786.654150 ms/token**.
+This is a differently linked, timer-instrumented ROM, not a speedup comparison.
+Sampled RDRAM high-water was 7,594,040 B (3,440 B below 7,597,480 strict),
+not a static peak proof. Across 50,343 observations, the PI, marked-RSP and
+SP-DMA bits were set in 90.77%, 47.97%, and 15.16%; CPU-not-instrumented-wait
+was set in 67.51%. These are biased point-sample proportions, **not measured
+resource busy fractions**. The first token's 404 timestamped observations are
+in `resource_samples.perfetto.json` beside the receipt; the file contains point
+events, not inferred continuous intervals. Its 403 sample gaps range from
+1.664 microseconds to 4.714 ms; 20 are outside 1.5–2.5 ms.
+
+The first token has 48 PI-idle observations; the largest stage/layer tags are
+unclassified stage 15 at layers 10, 0 and 1 (26, 10 and 8 observations).
+They cannot distinguish head, sampler, token-start and boundary time, nor rank
+serial segments in ms/token. Per-command start/end and SP-DMA issue/completion
+records, real CPU running/ISR/spin attribution, a full per-token resource
+timeline, ranked idle spans, and two exact tests of an overlap change remain
+outstanding. Do not feed these samples to Tick as lossless edge data.
