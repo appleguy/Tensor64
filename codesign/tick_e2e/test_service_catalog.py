@@ -1,0 +1,49 @@
+import unittest
+from dataclasses import replace
+
+from codesign.event_sim import g3_edges
+from codesign.event_sim.test_g3_edges import fixture, resign
+from codesign.tick_e2e.compiler import compile_token_graph
+from codesign.tick_e2e.spec import Spec
+from codesign.tick_e2e.test_compiler import supported
+from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE
+
+
+class CatalogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.graph = compile_token_graph(Spec.from_dict(supported()))
+
+    def test_source_points(self):
+        points = [(512,1286),(1024,2511),(2048,4990),(4096,9932),
+                  (8192,19771),(16384,39510),(32768,78962),(65536,157854),
+                  (131072,315685),(262144,631204),(1048576,2524786)]
+        for size, measured in points:
+            self.assertLessEqual(abs(pi_v2_ticks(size) - measured), 38)
+        for invalid in (0, -1, True, 1.5):
+            with self.assertRaises(ValueError): pi_v2_ticks(invalid)
+
+    def test_partial_and_provenance(self):
+        result = price_graph(self.graph)
+        self.assertFalse(result.graph_complete)
+        self.assertEqual(len(result.prices), 20)
+        self.assertTrue(result.unpriced)
+        self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for q in result.prices.values()))
+        self.assertTrue(all(x['reason'] == 'UNPRICED_SERVICE' for x in result.unpriced))
+        with self.assertRaisesRegex(ValueError, 'contention'): price_graph(self.graph, contention='stress')
+
+    def test_strict_trace(self):
+        data, p = fixture()
+        capture = g3_edges.ingest(data, p)
+        mapping = {(s.name, s.ident): e.id for s, e in zip(capture.intervals, self.graph.events)}
+        joined = join_edges(self.graph, data, p, mapping)
+        self.assertEqual(len(joined), len(capture.intervals))
+        self.assertTrue(all(x['classification'] == 'inclusive_cpu_observed_wall' for x in joined.values()))
+        with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, data, replace(p, trace_sha256='bad'), mapping)
+        with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, data, p, {**mapping, ('absent', 9): self.graph.events[10].id})
+        with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, data, p, dict(list(mapping.items())[:-1]))
+        duplicate = dict(mapping); duplicate[next(iter(duplicate))] = list(duplicate.values())[1]
+        with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, data, p, duplicate)
+        with self.assertRaises(ValueError): join_edges(self.graph, data, p, mapping, contention='joint')
+        broken = data.replace(b'event=67,id=7', b'event=69,id=7')
+        with self.assertRaises(g3_edges.TraceError): join_edges(self.graph, broken, resign(broken, p), mapping)

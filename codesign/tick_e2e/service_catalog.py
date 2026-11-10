@@ -1,0 +1,111 @@
+"""Conditional PI-v2 pricing and strict, explicitly mapped edge-trace joins.
+
+Prices are raw DMA issue/poll fits, not complete CPU or bus occupation.  An
+unpriced event is never silently assigned zero; partial results are not a
+schedulable full-token prediction.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Mapping
+
+from codesign.event_sim import g3_edges
+from .event_ir import Graph
+from .inventory import Quantity
+
+PI_SOURCE = 'docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md'
+PI_DOMAIN = 'fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention'
+
+
+def pi_v2_ticks(size: int) -> int:
+    """Round the fitted raw-DMA law upward to integral CP0 ticks."""
+    if type(size) is not int or size <= 0:
+        raise ValueError('PI transfer requires positive integral bytes')
+    ticks = Fraction(57967, 1000) + Fraction(2407765, 1000000) * size
+    return -(-ticks.numerator // ticks.denominator)
+
+
+@dataclass(frozen=True)
+class Pricing:
+    prices: Mapping[str, Quantity]  # keyed by semantic event ID
+    unpriced: tuple[dict, ...]
+    graph_complete: bool
+    omissions: tuple[str, ...]
+
+
+def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
+    if contention != 'none':
+        raise ValueError('unsupported contention: no calibrated runtime model')
+    prices, missing = {}, []
+    for e in graph.events:
+        if e.service_ref is None:
+            continue
+        if e.operation == 'pi_weight' and e.resources == ('pi',) and e.size and e.size.unit == 'byte':
+            prices[e.id] = Quantity(pi_v2_ticks(e.size.value), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', PI_SOURCE,
+                                    PI_DOMAIN, 'single-session fit; rounded upward; extrapolation possible')
+        else:
+            missing.append({'event_id': e.id, 'service_ref': e.service_ref,
+                            'operation': e.operation, 'resources': list(e.resources),
+                            'source': e.source, 'reason': 'UNPRICED_SERVICE'})
+    return Pricing(prices, tuple(missing), graph.complete, graph.omissions)
+
+
+def join_edges(graph: Graph, data: bytes, provenance: g3_edges.Provenance,
+               mapping: Mapping[tuple[str, int], str], *, contention: str = 'none') -> dict:
+    """Join all edge intervals to IR IDs using an explicit, one-to-one mapping.
+
+    Edge serializer identifiers are not semantic IR IDs.  The caller must supply
+    a justified mapping; no inference by stage order is safe. Values remain
+    inclusive observed walls, never exclusive service prices.
+    """
+    if contention != 'none':
+        raise ValueError('unsupported contention: no calibrated runtime model')
+    capture = g3_edges.ingest(data, provenance)
+    ids = {e.id for e in graph.events}
+    if not mapping or any(not isinstance(k, tuple) or len(k) != 2 or
+                          not isinstance(k[0], str) or type(k[1]) is not int or
+                          not isinstance(v, str) or v not in ids
+                          for k, v in mapping.items()):
+        raise g3_edges.TraceError('invalid semantic ID mapping')
+    if len(set(mapping.values())) != len(mapping):
+        raise g3_edges.TraceError('duplicate semantic ID mapping')
+    result = {}
+    seen = set()
+    for span in capture.intervals:
+        key = (span.name, span.ident)
+        if key in seen:
+            raise g3_edges.TraceError('duplicate span')
+        seen.add(key)
+        if key not in mapping:
+            raise g3_edges.TraceError('unmapped span')
+        result[mapping[key]] = {'begin_tick': span.begin_tick, 'end_tick': span.end_tick,
+                                'classification': 'inclusive_cpu_observed_wall',
+                                'span': span.name, 'ident': span.ident}
+    if seen != set(mapping):
+        raise g3_edges.TraceError('missing span')
+    return result
+
+
+def main() -> None:
+    """Emit a machine-readable calibration brief for the current G3 IR."""
+    import json
+    from .g3_recipe import compile_g3_reference
+    result = price_graph(compile_g3_reference())
+    groups = {}
+    for item in result.unpriced:
+        key = (item['operation'], tuple(item['resources']), item['source'])
+        groups.setdefault(key, []).append([item['event_id'], item['service_ref']])
+    unpriced = [{'operation': op, 'resources': resources, 'source': source,
+                 'reason': 'UNPRICED_SERVICE', 'events': events}
+                for (op, resources, source), events in sorted(groups.items())]
+    print(json.dumps({'graph_complete': result.graph_complete,
+                      'omissions': result.omissions,
+                      'priced_event_count': len(result.prices),
+                      'unpriced': unpriced}, separators=(',', ':')))
+
+
+
+if __name__ == '__main__':
+    main()
