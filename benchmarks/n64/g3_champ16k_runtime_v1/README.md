@@ -308,6 +308,6 @@ Centered row-pair GEMV is the default (`--g3-rsp-gemv-paired` also
 selects it explicitly; `--g3-rsp-gemv-legacy` selects the old layout). It repacks streamed matrices, rank-head factors, and the fused
 Engram projection without changing their size or scale order; the CPU replay
 retains legacy-format weights. It is incompatible with the legacy dense
-`--overlap`, CPU GEMV split and tile epilogue; these options select the legacy
-layout automatically. The linked RSP overlay is 3,808 IMEM bytes. Two synthetic
+`--overlap` and CPU GEMV split; these options select the legacy layout
+automatically. Tile epilogue supports the paired layout. The linked RSP overlay is 3,808 IMEM bytes. Two synthetic
 physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md.

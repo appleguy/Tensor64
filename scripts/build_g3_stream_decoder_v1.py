@@ -500,9 +500,9 @@ if __name__ == '__main__':
     if legacy_requested: sys.argv.remove('--g3-rsp-gemv-legacy')
     if paired_requested and legacy_requested:
         raise SystemExit('choose paired or legacy GEMV, not both')
-    legacy_only = CPU_GEMV_SPLIT or TILE_EPILOGUE or '--overlap' in sys.argv
+    legacy_only = CPU_GEMV_SPLIT or '--overlap' in sys.argv
     if paired_requested and legacy_only:
-        raise SystemExit('paired GEMV is incompatible with CPU split, tile epilogue, and legacy --overlap')
+        raise SystemExit('paired GEMV is incompatible with CPU split and legacy --overlap')
     RSP_GEMV_PAIRED = not (legacy_requested or legacy_only)
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:] or RSP_GEMV_PAIRED
     if '--g3-rsp-gemv-sched' in sys.argv: sys.argv.remove('--g3-rsp-gemv-sched')
