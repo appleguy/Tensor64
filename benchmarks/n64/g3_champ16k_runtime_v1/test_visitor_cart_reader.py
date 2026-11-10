@@ -16,7 +16,7 @@ READ = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_uint32, c.c_void_p, c.c_size_t)
 class Cart(c.Structure):
     _fields_ = [('read', READ), ('opaque', c.c_void_p)] + [(x, c.c_uint32) for x in
         ('size', 'count', 'merges', 'slots', 'byte_off', 'index_off', 'pool_off',
-         'hash_off', 'cached_block')] + [('block', c.c_uint8 * 512)]
+         'hash_off', 'cached_block', 'special_off', 'special_count')] + [('block', c.c_uint8 * 512)]
 
 
 def main():
@@ -69,7 +69,7 @@ def main():
         broken = Cart()
         assert not dll.visitor_cart_init(c.byref(broken), fail, None, len(blob))
         for offset, size in reads:
-            if offset >= cart.hash_off:
+            if cart.hash_off <= offset < cart.special_off:
                 assert size == 512 and (offset-cart.hash_off) % 512 == 0
     print('visitor cart C reader PASS (all byte IDs, pieces and merges)')
 

@@ -31,7 +31,13 @@ def build(doc):
     if not count or count >= EMPTY or set(vocab.values()) != set(range(count)):
         raise ValueError('vocabulary IDs must be contiguous')
     decoder = bytelevel_decoder()
-    special = {x['content'] for x in doc.get('added_tokens', []) if x['special']}
+    added = doc.get('added_tokens', [])
+    if any(not x.get('special') or x.get('single_word') or x.get('lstrip') or
+           x.get('rstrip') or x.get('normalized') or not x['content'].isascii() or
+           not x['content'] or '\0' in x['content'] or len(x['content']) > 512 or
+           x['id'] != vocab.get(x['content']) for x in added):
+        raise ValueError('unsupported added-token behavior')
+    special = {x['content'] for x in added}
     by_id = sorted(vocab, key=vocab.get)
     pool = bytearray()
     index = bytearray()
@@ -74,4 +80,7 @@ def build(doc):
     result.extend(pool)
     result.extend(b'\0' * (hash_off - len(result)))
     result.extend(table)
+    result.extend(struct.pack('>I', len(added)))
+    for token in added:
+        result.extend(struct.pack('>I', token['id']))
     return bytes(result)

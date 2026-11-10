@@ -24,7 +24,18 @@ int visitor_cart_init(visitor_cart *c, visitor_cart_read read, void *opaque, uin
         c->pool_off != c->index_off+c->count*8 ||
         c->hash_off < c->pool_off || (c->hash_off & 511) ||
         c->hash_off > size || c->slots*16 > size-c->hash_off) return 0;
+    c->special_off=c->hash_off+c->slots*16;
+    uint8_t raw[4];
+    if (!fetch(c,c->special_off,raw,4)) return 0;
+    c->special_count=be32(raw);
+    if (c->special_off>size-4 || c->special_count>(size-c->special_off-4)/4) return 0;
     return 1;
+}
+int visitor_cart_special_id(visitor_cart *c, uint32_t index, uint32_t *id) {
+    uint8_t raw[4];
+    if (!c || !id || index>=c->special_count ||
+        !fetch(c,c->special_off+4+index*4,raw,4)) return 0;
+    *id=be32(raw); return *id<c->count;
 }
 int visitor_cart_byte_id(visitor_cart *c, uint8_t byte, uint32_t *id) {
     uint8_t raw[4];

@@ -10,11 +10,12 @@ typedef struct {
     visitor_cart_read read;
     void *opaque;
     uint32_t size, count, merges, slots, byte_off, index_off, pool_off, hash_off;
-    uint32_t cached_block;
+    uint32_t cached_block, special_off, special_count;
     uint8_t block[512];
 } visitor_cart;
 
 int visitor_cart_init(visitor_cart *, visitor_cart_read, void *, uint32_t size);
+int visitor_cart_special_id(visitor_cart *, uint32_t index, uint32_t *id);
 int visitor_cart_byte_id(visitor_cart *, uint8_t byte, uint32_t *id);
 /* Returns 1 when present, 0 when absent, -1 on read or format error. */
 int visitor_cart_pair(visitor_cart *, uint32_t a, uint32_t b, uint32_t *out, uint32_t *rank);

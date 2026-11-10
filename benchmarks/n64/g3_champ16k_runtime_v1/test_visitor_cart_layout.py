@@ -16,7 +16,7 @@ def test_cart_layout():
     magic, count, nmerge, slots, byte_off, index_off, pool_off, hash_off = HEADER.unpack_from(blob)
     assert magic == MAGIC and count == len(doc['model']['vocab'])
     assert slots & (slots - 1) == 0 and hash_off % BLOCK == 0
-    assert len(blob) == hash_off + slots * RECORD.size
+    assert len(blob) == hash_off + slots * RECORD.size + 4 + 4 * len(doc['added_tokens'])
     vocab = doc['model']['vocab']
     decoder = bytelevel_decoder()
     special = {x['content'] for x in doc['added_tokens'] if x['special']}
