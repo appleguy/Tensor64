@@ -31,6 +31,9 @@ $Arch16 = Join-Path $Root 'repo-inputs\arch16.json'
 $Tok16 = Join-Path $Root 'repo-inputs\p1_v1'
 $Tok12 = Join-Path $Root 'refit-v3\bpe-12288'
 Set-Location $Repo
+$PerfArgs = @('--compile','model','--defer-telemetry','--fused-ce','chunked','--pinned-prefetch',
+  '--moe-fast','compact','--engram-vector-hash','--device-telemetry','--defer-stats',
+  '--moe-telemetry-log-only','--s2-no-sync','--moe-dispatch','static')
 function MainArgs([int]$seed, [string]$arm, [string]$save, [bool]$screen) {
   $pair = Join-Path $Root "seed$seed-v2"
   $replay = Join-Path $pair $arm
@@ -44,22 +47,28 @@ function MainArgs([int]$seed, [string]$arm, [string]$save, [bool]$screen) {
     '--mix','general=1','--no-persona-eval','--device','cuda','--lr','0.002',
     '--lr-schedule','wsd','--wsd-cooldown-frac','0.15','--min-lr-frac','0.1',
     '--warmup','100','--qat-start-frac','0.85','--qat-bits','4','--qat-scale','q15',
-    '--log-every','1','--val-every','999999','--ckpt-every','999999','--finite-guard','abort','--step-timing')
+    '--log-every','1','--val-every','999999','--ckpt-every','999999','--finite-guard','abort','--step-timing') + $PerfArgs
 }
 # Two-minute sustained probe, on the actual 12K model/replay, separate directory.
-# Timed after first progress record; stop cleanly at the next optimizer boundary.
-$probe = Join-Path $Root 'wrx-probe-12k-1996'
-$pause = Join-Path $Root 'wrx-probe-12k-1996.pause'
+# Time after optimizer step 21 (post-compile and step-20 profile); stop cleanly at the next optimizer boundary.
+$probe = Join-Path $Root 'wrx-probe-compiled-12k-1996'
+$pause = Join-Path $Root 'wrx-probe-compiled-12k-1996.pause'
 if ((Test-Path $probe) -or (Test-Path $pause)) { throw 'choose a new probe and pause path' }
 $probeArgs = (MainArgs 1996 'refit-12k' $probe $false) + @('--pause-file',$pause,'--qat-start-frac','0', '--torch-profile-dir',(Join-Path $probe 'profile'),'--torch-profile-step','20')
 $proc = Start-Process -FilePath $Py -ArgumentList $probeArgs -NoNewWindow -PassThru
-while (-not (Test-Path (Join-Path $probe 'progress.jsonl'))) { if ($proc.HasExited) { throw 'probe exited before first progress' }; Start-Sleep 1; $proc.Refresh() }
+while ($true) {
+  $proc.Refresh(); if ($proc.HasExited) { throw 'probe exited before warm-up' }
+  $progress = Join-Path $probe 'progress.jsonl'
+  if ((Test-Path $progress) -and ((Get-Content $progress -Tail 1 | ConvertFrom-Json).step -ge 21)) { break }
+  Start-Sleep 2
+}
 Start-Sleep 120
 New-Item -ItemType File -Path $pause | Out-Null
 $proc.WaitForExit(); if ($proc.ExitCode -ne 0) { throw 'probe failed' }
 # Measure exact valid labels in the timed replay interval, not padded slots.
 $probeReplay = Join-Path $Root 'seed1996-v2\refit-12k'
-$rate = & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.probe_rate --progress (Join-Path $probe 'progress.jsonl') --replay $probeReplay | ConvertFrom-Json
+Get-Content (Join-Path $probe 'progress.jsonl') | Where-Object { ($_ | ConvertFrom-Json).step -ge 21 } | Set-Content (Join-Path $probe 'progress-warm.jsonl')
+$rate = & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.probe_rate --progress (Join-Path $probe 'progress-warm.jsonl') --replay $probeReplay | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $null -eq $rate) { throw 'probe rate measurement failed' }
 $rate | ConvertTo-Json | Set-Content (Join-Path $probe 'measured-rate.json')
 $Screen = [bool]$rate.screen  # true iff actual label rate <55,000/s
@@ -96,7 +105,7 @@ foreach ($seed in 1996,1997) {
       --batch-size 16 --seq-len 256 --grad-accum 32 --mix general=1 --no-persona-eval --device cuda `
       --lr 0.0001 --lr-schedule wsd --wsd-cooldown-frac 0.10 --min-lr-frac 0.1 --warmup 128 `
       --qat-start-frac 0 --qat-bits 4 --qat-scale q15 --log-every 1 --val-every 999999 `
-      --ckpt-every 999999 --finite-guard abort --step-timing --torch-profile-dir (Join-Path $save 'profile') --torch-profile-step 20
+      --ckpt-every 999999 --finite-guard abort --step-timing --torch-profile-dir (Join-Path $save 'profile') --torch-profile-step 20 @PerfArgs
     if ($LASTEXITCODE -ne 0) { throw "CE fork failed: $seed $arm" }
   }
 }
