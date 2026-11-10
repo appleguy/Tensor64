@@ -46,6 +46,13 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
         if (g3_prof_op<7) g3_prof_op_wait[g3_prof_layer][g3_prof_op]+=dt;
     }
 }
+static bool g3_prof_sp_wait(rspq_syncpoint_t sp, uint64_t *acc) {
+    disable_interrupts(); g3_busy_update(g3_busy_pi,true); enable_interrupts();
+    uint32_t t=TICKS_READ(); bool ok=w7_sp_wait(sp,acc);
+    disable_interrupts(); g3_busy_update(g3_busy_pi,false); enable_interrupts();
+    if (g3_prof_on) g3_prof_rsp_wait[g3_prof_layer][g3_prof_stage]+=(uint32_t)(TICKS_READ()-t);
+    return ok;
+}
 ''' + anchor)
     # Chain callbacks run either in the PI ISR or with interrupts masked.
     left = once(left, '    PI_REG_WR_LEN = bytes - 1u;',

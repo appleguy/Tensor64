@@ -43,6 +43,7 @@ spec = importlib.util.spec_from_file_location('g3_t75', HERE / 'stage_t75.py')
 t75_stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(t75_stage)
 T75 = False
 ATTN_TAIL_CLEAR = False
+ATTN_PIPELINE = False
 SD_BASE = 8192
 SD_EXTENTS = None
 SD_GEOMETRY = None
@@ -162,6 +163,10 @@ def staged(source, *args, **kwargs):
             }
             memset(s->wcodes + h * E_CTX + n, 0, (E_CTX - n) * sizeof(s->wcodes[0]));''')
         hashes['g3_source:attention_tail_clear'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if ATTN_PIPELINE:
+        content = (HERE / 'attention_pipeline.h').read_bytes()
+        (cdir / 'g3_attention_pipeline.h').write_bytes(content)
+        hashes['g3_source:attention_pipeline'] = hashlib.sha256(content).hexdigest()
     if TWO_SLOT_RING:
         path = cdir / 'x5v6_ring_sched.h'
         stage.replace_once(path, '#define RING_SLOTS 3u', '#define RING_SLOTS 2u')
@@ -245,6 +250,7 @@ def write_json(path, data):
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
+        data['g3_runtime']['attention_pipeline'] = ATTN_PIPELINE
         data['g3_runtime']['attention_tail_clear'] = ATTN_TAIL_CLEAR
         data['g3_runtime']['trace_buffer_omitted'] = NO_TRACE_BUFFER
         data['g3_runtime']['ring_slots'] = 2 if TWO_SLOT_RING else 3
@@ -298,6 +304,14 @@ def main_bytes(*args, **kwargs):
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
+    if ATTN_PIPELINE:
+        marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+        if s.count(marker) != 1: raise ValueError('attention pipeline source drift')
+        wait = 'g3_prof_sp_wait' if SUSTAINED_PROFILE else 'w7_sp_wait'
+        s = s.replace(marker, '#define G3_ATTN_SP_WAIT ' + wait + '\n#include "g3_attention_pipeline.h"\n' + marker, 1)
+        old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
+        if s.count(old) != 1: raise ValueError('attention backend source drift')
+        s = s.replace(old, '    .attention_core = g3_attention_pipeline,\n' + old, 1)
     if NO_TRACE_BUFFER:
         old = '''    trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
     if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
@@ -323,6 +337,8 @@ if __name__ == '__main__':
         packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
         ROUTER_PAYLOAD = packer.pack(Path(sys.argv[i+1]))
         del sys.argv[i:i+2]
+    ATTN_PIPELINE = '--g3-attention-pipeline' in sys.argv[1:]
+    if ATTN_PIPELINE: sys.argv.remove('--g3-attention-pipeline')
     ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]
     if ATTN_TAIL_CLEAR: sys.argv.remove('--g3-attn-tail-clear')
     T75 = '--g3-t75' in sys.argv[1:]
@@ -404,6 +420,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
     if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG):
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
+    if ATTN_PIPELINE and not SUSTAINED:
+        raise SystemExit('--g3-attention-pipeline requires sustained physical mode')
     if TWO_SLOT_RING and not SUSTAINED:
         raise SystemExit('--g3-two-slot-ring requires sustained physical mode')
     if PHYSICAL:

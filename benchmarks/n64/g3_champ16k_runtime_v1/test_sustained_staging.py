@@ -55,6 +55,13 @@ assert 'id=%u,crc=%08x,total_ticks=%u,sd_job_ticks=%u' in lean_profile
 assert 'Sustained-only: x5t_on remains zero' in lean_profile
 assert 'trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP)' not in lean_profile
 assert lean_profile.count('g3_prof_rspq_wait(); x5t') == 3
+builder.ATTN_PIPELINE = True
+pipe = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert '#define G3_ATTN_SP_WAIT g3_prof_sp_wait' in pipe
+assert '#include "g3_attention_pipeline.h"' in pipe
+assert '.attention_core = g3_attention_pipeline' in pipe
+assert 'static bool g3_prof_sp_wait(' in pipe
+builder.ATTN_PIPELINE = False
 builder.T75 = False
 builder.NO_TRACE_BUFFER = False
 builder.SUSTAINED_PROFILE = False
