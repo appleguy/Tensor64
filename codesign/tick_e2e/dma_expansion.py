@@ -1,7 +1,8 @@
 """Opt-in replacement of a canonical G3 GEMV command with SP DMA events.
 
 The expansion is a conservative serialized execution scenario, not a model of
-actual DMA overlap. Only source-known non-tiled G3 geometries are accepted.
+actual DMA overlap. Only source-known G3 geometries are accepted; fenced tiles retain their
+output DMA and counter ordering.
 """
 from dataclasses import replace
 import re
@@ -60,4 +61,63 @@ def expand_g3_gemv(graph: Graph, prefix: str) -> Graph:
                    if l.acquire == target and (l.region == prefix + '.raw' or l.region == 'scratch.raw')
                    else l for l in graph.leases)
     return replace(graph, events=tuple(events), leases=leases, complete=False,
+                   omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
+
+
+def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
+    """Expand fenced gate/up tiles without moving output/counter fences."""
+    if not isinstance(graph, Graph) or not isinstance(prefix, str):
+        raise TypeError('graph and kernel prefix required')
+    if not re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(wg|wu)', prefix):
+        raise ValueError('unknown G3 tiled GEMV')
+    by_id = {e.id: e for e in graph.events}
+    chunks = g3_sim.F // 32
+    first = by_id.get(prefix + '.tile0.compute')
+    if first is None or first.operation != 'rsp_tile_compute':
+        raise ValueError('missing or already expanded tiled GEMV')
+    activation = prefix + '.activation@0'
+    if activation not in first.reads:
+        raise ValueError('missing activation ownership')
+    weights = tuple(x for x in first.reads if x.startswith('ring'))
+    inner = sp_gemv.expand(prefix + '.sp', g3_sim.F, g3_sim.D)
+    buckets = [[] for _ in range(chunks)]
+    tile = 0
+    last_compute = {}
+    for e in inner.events:
+        if e.id == prefix + '.sp.complete':
+            continue
+        chunk = re.match(re.escape(prefix) + r'\.sp\.chunk(\d+)\.', e.id)
+        if chunk:
+            tile = int(chunk.group(1))
+        if e.operation == 'sp_output_dma':
+            if not e.prerequisites:
+                raise ValueError('missing tile computation')
+            last_compute[tile] = e.prerequisites[0]
+            continue
+        deps = []
+        for dep in e.prerequisites:
+            out = re.fullmatch(re.escape(prefix) + r'\.sp\.chunk(\d+)\.output', dep)
+            deps.append(f'{prefix}.tile{out.group(1)}.counter' if out else dep)
+        if e.id == prefix + '.sp.begin':
+            e = replace(e, operation='fence', prerequisites=first.prerequisites)
+        else:
+            e = replace(e, prerequisites=tuple(deps))
+        if e.operation in ('sp_input_dma_activation', 'sp_input_dma_sums'):
+            e = replace(e, reads=e.reads + (activation,))
+        if e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d'):
+            e = replace(e, reads=e.reads + weights)
+        buckets[tile].append(e)
+    result = []
+    for e in graph.events:
+        match = re.fullmatch(re.escape(prefix) + r'\.tile(\d+)\.compute', e.id)
+        if not match:
+            result.append(e)
+            continue
+        tile = int(match.group(1))
+        if tile >= chunks or e.operation != 'rsp_tile_compute' or tile not in last_compute:
+            raise ValueError('invalid tile command geometry')
+        result.extend(buckets[tile])
+        result.append(replace(e, operation='fence', prerequisites=(last_compute[tile],),
+                              resources=(), service_ref=None))
+    return replace(graph, events=tuple(result), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))

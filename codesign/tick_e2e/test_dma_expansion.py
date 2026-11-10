@@ -1,6 +1,6 @@
 import unittest
 
-from .dma_expansion import expand_g3_gemv
+from .dma_expansion import expand_g3_gemv, expand_g3_tiled
 from .g3_recipe import compile_g3_reference
 from .compiler import compile_token_graph
 from .spec import Spec
@@ -37,6 +37,24 @@ class DmaExpansionTest(unittest.TestCase):
             compile_token_graph(spec, expand_dma=('p00.q', 'p00.q'))
         with self.assertRaises(TypeError):
             compile_token_graph(spec, expand_dma=['p00.q'])
+
+    def test_tiled_dma_preserves_fences_and_ring(self):
+        graph = expand_g3_tiled(self.original, 'p00.wg')
+        e = {event.id: event for event in graph.events}
+        self.assertEqual(('p00.wg.submit',), e['p00.wg.sp.begin'].prerequisites)
+        self.assertIn('ring0.shared@0', e['p00.wg.sp.chunk0.weight0'].reads)
+        self.assertEqual(('p00.wg.sp.chunk0.compute7',), e['p00.wg.tile0.compute'].prerequisites)
+        self.assertEqual(('p00.wg.tile0.dma',), e['p00.wg.tile0.counter'].prerequisites)
+        self.assertEqual(('p00.wg.tile0.counter',), e['p00.wg.sp.chunk1.weight0'].prerequisites)
+        self.assertEqual(22 * 8, sum(x.operation == 'sp_input_dma_weight' and x.id.startswith('p00.wg.sp.') for x in graph.events))
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            expand_g3_tiled(graph, 'p00.wg')
+        spec = Spec.from_dict(supported())
+        compiled = compile_token_graph(spec, expand_dma=('p00.wg',))
+        self.assertEqual(graph, compiled)
+        both = compile_token_graph(spec, expand_dma=('p00.wg', 'p00.wu'))
+        self.assertIn('p00.wu.sp.chunk0.weight0', {event.id for event in both.events})
 
     def test_refuses_unknown_or_duplicate_expansion(self):
         for graph, name in ((self.original, 'p00.wg'), (self.original, 'p00.eg'),
