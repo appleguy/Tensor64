@@ -1,7 +1,15 @@
 /* Overlap the shared FFN activation with the independent routed-expert
  * gate/up GEMVs. The latter use a separate output buffer; their input is
  * checked against the normal later requantization before results are used. */
-static uint16_t g3_expert_raw[2][X5V6_MOE_EXPERT*2] __attribute__((aligned(64)));
+/* Attention scratch is dead from FFN entry through the expert projections.
+ * Reuse it for both DMA outputs; keep each start and end cache-line aligned. */
+#define G3_EXPERT_RAW_BYTES ((X5V6_MOE_EXPERT * 4u + 63u) & ~63u)
+_Static_assert(sizeof(((e_state *)0)->kdots) >= 2u * G3_EXPERT_RAW_BYTES + 63u,
+               "attention scratch too small for expert outputs");
+static uint16_t *g3_expert_raw(e_state *s, unsigned k) {
+    uintptr_t p = ((uintptr_t)s->kdots + 63u) & ~(uintptr_t)63u;
+    return (uint16_t *)(p + k * G3_EXPERT_RAW_BYTES);
+}
 static int16_t g3_expert_act[E_D] __attribute__((aligned(64)));
 static int32_t g3_expert_sums[E_D/64];
 static float g3_expert_scale;
@@ -28,7 +36,7 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     kernel_cache_wb(q->sums,(E_D/64)*sizeof(q->sums[0]));
     for (unsigned k=0;k<2;k++)
         rspq_write(scaled_overlay,1,w7_phys24(ex[k].codes),w7_phys24(q->act),
-                   w7_phys24(g3_expert_raw[k]),ex[k].rows,w7_phys24(ex[k].scales),
+                   w7_phys24(g3_expert_raw(s,k)),ex[k].rows,w7_phys24(ex[k].scales),
                    w7_phys24(q->sums),E_D/64,0);
     rspq_syncpoint_t done=w7_sp_new();
     t64_swiglu(s->gate,s->up,E_F,s->ff);
@@ -48,8 +56,8 @@ static bool g3_ffn_expert_cached(void *ctx, const void *model_ptr, void *state_p
     g3_expert_pending=false;
     float f=q->scale/64.0f;
     for (unsigned k=0;k<2;k++) {
-        kernel_cache_inv(g3_expert_raw[k],sizeof g3_expert_raw[k]);
-        unpack_dots(g3_expert_raw[k],X5V6_MOE_EXPERT,s->q6);
+        kernel_cache_inv(g3_expert_raw(s,k),G3_EXPERT_RAW_BYTES);
+        unpack_dots(g3_expert_raw(s,k),X5V6_MOE_EXPERT,s->q6);
         float *dst=k?s->up:s->gate;
         for (unsigned i=0;i<X5V6_MOE_EXPERT;i++) dst[i]=(float)s->q6[i]*f;
     }
