@@ -40,7 +40,7 @@ type receipt struct {
 	Verdict      verdict             `json:"verdict"`
 }
 
-var safe = regexp.MustCompile(`^g1-[0-9]+-[0-9]{2}$`)
+var safe = regexp.MustCompile(`^g1-[0-9]+(-w2)?-[0-9]{2}$`)
 
 func parseVerdict(s string) (verdict, error) {
 	var v verdict

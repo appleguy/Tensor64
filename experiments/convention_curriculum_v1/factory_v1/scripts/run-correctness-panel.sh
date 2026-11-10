@@ -12,10 +12,10 @@ mkdir -p "$base/sabi-w680-v2/units"
 for d in "$base"/sabi-w680-v1/units/*; do
   if [[ -f "$d/receipt.json" ]]; then cp -nR "$d" "$base/sabi-w680-v2/units/"; fi
 done
-"$runtime/qa-panel-collect-v6" --requests "$requests" --run-root "$base/sabi-w680-v2" --lockbox "$lockbox" --persona "$runtime/PERSONA.md" --out "$base/collect-v6-initial"
+"$runtime/qa-panel-collect-v7" --requests "$requests" --run-root "$base/sabi-w680-v2" --lockbox "$lockbox" --persona "$runtime/PERSONA.md" --out "$base/collect-v6-initial"
 "$runtime/qa-panel-author-v6" --plans "$base/partitions" --requests "$requests" --template "$runtime/panel_author_prompt.md" --out-root "$base/sabi-w680-v2"
-"$runtime/qa-panel-collect-v6" --requests "$requests" --run-root "$base/sabi-w680-v2" --lockbox "$lockbox" --persona "$runtime/PERSONA.md" --out "$base/collect-v6-final"
-"$runtime/qa-panel-review-v6" --candidates "$base/collect-v6-final/candidates.jsonl" --out-root "$base/critic-deepseek-v6"
-# Fail closed on a shortfall: never silently omit the approved extra-window pass.
-"$runtime/qa-panel-freeze-v6" --candidates "$base/collect-v6-final/candidates.jsonl" --review-root "$base/critic-deepseek-v6" --lockbox "$lockbox" --requests "$requests" --author-root "$base/sabi-w680-v2" --out "$out"
+"$runtime/panel-collect-with-extra.sh"
+"$runtime/qa-panel-review-v7" --candidates "$base/collect-v6-final/candidates.jsonl" --out-root "$base/critic-deepseek-v6"
+# Freeze a shortfall only after all available second windows have completed.
+"$runtime/panel-freeze-with-extra.sh" --candidates "$base/collect-v6-final/candidates.jsonl" --review-root "$base/critic-deepseek-v6" --lockbox "$lockbox" --requests "$requests" --author-root "$base/sabi-w680-v2" --out "$out"
 printf 'panel complete\n' > "$runtime/panel.done"

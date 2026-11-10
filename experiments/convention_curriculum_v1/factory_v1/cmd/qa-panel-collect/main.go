@@ -37,7 +37,7 @@ type candidate struct {
 	AuthorResponseSHA string `json:"author_response_sha256,omitempty"`
 }
 
-var safe = regexp.MustCompile(`^g1-[0-9]+$`)
+var safe = regexp.MustCompile(`^g1-[0-9]+(-w2)?$`)
 
 func lines(path string, fn func([]byte) error) error {
 	f, e := os.Open(path)

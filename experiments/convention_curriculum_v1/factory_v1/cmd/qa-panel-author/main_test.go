@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"tensor64/curriculum-factory-v1/internal/factory"
+	"tensor64/curriculum-factory-v1/internal/panel"
 	"testing"
 )
 
@@ -42,5 +44,21 @@ func TestIntentAndResume(t *testing.T) {
 	}
 	if _, e := os.Stat(filepath.Join(root, "units", r.ID, "held.json")); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestSecondWindowOffsetsAndBoundaries(t *testing.T) {
+	text := strings.Repeat("éword ", 1600)
+	w, start, end := secondWindow(text)
+	if start != len(panel.Window(text)) || end != start+len(w) || text[start:end] != w || len(strings.Fields(w)) != 100 {
+		t.Fatal(start, end, len(strings.Fields(w)))
+	}
+	if w, _, _ := secondWindow(strings.Repeat("word ", 1000)); w != "" {
+		t.Fatal("overlapping second window")
+	}
+	text = strings.Repeat("word ", 3200)
+	w, start, end = secondWindow(text)
+	if start != len(panel.Window(text)) || end != start+len(w) || len(strings.Fields(w)) != 1500 {
+		t.Fatal(start, end, len(strings.Fields(w)))
 	}
 }

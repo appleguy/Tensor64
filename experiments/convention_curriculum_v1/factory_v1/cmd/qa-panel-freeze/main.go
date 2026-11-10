@@ -75,6 +75,8 @@ func run() error {
 	lock := flag.String("lockbox", "", "lockbox jsonl")
 	requests := flag.String("requests", "", "audited requests")
 	author := flag.String("author-root", "", "author root")
+	extraRequests := flag.String("extra-requests", "", "second window requests")
+	extraAuthor := flag.String("extra-author-root", "", "second window author root")
 	out := flag.String("out", "", "new correctness panel directory")
 	short := flag.Bool("allow-shortfall", false, "freeze fewer than 600 only after additional windows have been exhausted")
 	flag.Parse()
@@ -86,6 +88,16 @@ func run() error {
 			return e
 		}
 	}
+	if (*extraRequests == "") != (*extraAuthor == "") {
+		return errors.New("both extra paths required")
+	}
+	if *extraRequests != "" {
+		for _, p := range []string{*extraRequests, *extraAuthor} {
+			if e := factory.RequirePrivateOutput(p); e != nil {
+				return e
+			}
+		}
+	}
 	reqbytes, e := os.ReadFile(*requests)
 	if e != nil {
 		return e
@@ -95,45 +107,59 @@ func run() error {
 	passages := map[string]string{}
 	sources := map[string]string{}
 	responses := map[string]string{}
-	if e = each(*requests, func(b []byte) error {
-		var r struct {
-			ID        string `json:"id"`
-			PromptSHA string `json:"prompt_sha256"`
-			Passage   string `json:"passage"`
-			SourceSHA string `json:"source_sha"`
-		}
-		if e := json.Unmarshal(b, &r); e != nil {
-			return e
-		}
-		if r.ID == "" || docs[r.ID] || strings.ContainsAny(r.ID, "/\\") {
-			return errors.New("invalid request ID")
-		}
-		docs[r.ID] = true
-		passages[r.ID] = r.Passage
-		sources[r.ID] = r.SourceSHA
-		rb, e := os.ReadFile(filepath.Join(*author, "units", r.ID, "receipt.json"))
-		if e != nil {
-			return fmt.Errorf("author receipt %s missing", r.ID)
-		}
-		var ar struct {
-			ID        string              `json:"id"`
-			PromptSHA string              `json:"prompt_sha256"`
-			SetSHA    string              `json:"request_set_sha256"`
-			Result    factory.ModelResult `json:"result"`
-		}
-		if e = json.Unmarshal(rb, &ar); e != nil {
-			return e
-		}
-		if ar.ID != r.ID || ar.PromptSHA != r.PromptSHA || ar.SetSHA != reqSHA || ar.Result.Endpoint != "http://10.0.0.101:19129/v1/chat/completions" {
-			return errors.New("invalid author receipt")
-		}
-		responses[r.ID] = ar.Result.Response
-		return nil
-	}); e != nil {
+	loadRequests := func(path, root, setSHA string) error {
+		return each(path, func(b []byte) error {
+			var r struct {
+				ID        string `json:"id"`
+				PromptSHA string `json:"prompt_sha256"`
+				Passage   string `json:"passage"`
+				SourceSHA string `json:"source_sha"`
+			}
+			if e := json.Unmarshal(b, &r); e != nil {
+				return e
+			}
+			if r.ID == "" || docs[r.ID] || strings.ContainsAny(r.ID, "/\\") {
+				return errors.New("invalid request ID")
+			}
+			docs[r.ID] = true
+			passages[r.ID] = r.Passage
+			sources[r.ID] = r.SourceSHA
+			rb, e := os.ReadFile(filepath.Join(root, "units", r.ID, "receipt.json"))
+			if e != nil {
+				return fmt.Errorf("author receipt %s missing", r.ID)
+			}
+			var ar struct {
+				ID        string              `json:"id"`
+				PromptSHA string              `json:"prompt_sha256"`
+				SetSHA    string              `json:"request_set_sha256"`
+				Result    factory.ModelResult `json:"result"`
+			}
+			if e = json.Unmarshal(rb, &ar); e != nil {
+				return e
+			}
+			if ar.ID != r.ID || ar.PromptSHA != r.PromptSHA || ar.SetSHA != setSHA || ar.Result.Endpoint != "http://10.0.0.101:19129/v1/chat/completions" {
+				return errors.New("invalid author receipt")
+			}
+			responses[r.ID] = ar.Result.Response
+			return nil
+		})
+	}
+	if e = loadRequests(*requests, *author, reqSHA); e != nil {
 		return e
 	}
 	if len(docs) != 240 {
 		return errors.New("expected 240 completed author units")
+	}
+	extraCount := 0
+	if *extraRequests != "" {
+		raw, err := os.ReadFile(*extraRequests)
+		if err != nil {
+			return err
+		}
+		if err = loadRequests(*extraRequests, *extraAuthor, panel.SHA(string(raw))); err != nil {
+			return err
+		}
+		extraCount = len(docs) - 240
 	}
 	lb := []panel.Item{}
 	lockDocs := map[string]bool{}
@@ -154,7 +180,7 @@ func run() error {
 	}
 	overlap := 0
 	for id := range docs {
-		if lockDocs[id] {
+		if !strings.HasSuffix(id, "-w2") && lockDocs[id] {
 			overlap++
 		}
 	}
@@ -249,7 +275,7 @@ func run() error {
 	for _, k := range keys {
 		summary = append(summary, fmt.Sprintf("%s=%d", k, counts[k]))
 	}
-	note := fmt.Sprintf("# Correctness panel\n\nSHA-256: `%s`\n\nCounts: %s; total=%d; critic/screen rejects=%d.\n\nFact sources: P1 EVAL manifest and source byte spans, admitted UNCLEAN; persona source: `experiments/convention_curriculum_v1/PERSONA.md`. The 240 planned documents include %d tokenizer-lockbox source IDs; document reuse is evaluation-only. Source family and >=0.8 whole-document 13-word shingle checks found zero overlaps with checked P1 TRAIN, replay and shard-1 sources; 568 CE source units resolved with zero EVAL family/ID overlap. Shorter and semantic training overlap are not ruled out. Prompts and references were screened against the selection lockbox and each other with exact token normalization, >=0.8 token-set similarity, and one-character short-string matching (6–40 runes).\n\nFacts are open-book: native USER-turn content includes a <=120-word sentence-aligned evidence window; inference wraps it using `experiments/g2b_sft_design/templates.py`. Author: W680 Sabi-Noema (`http://10.0.0.101:19129/v1`), original audited request set SHA `%s`; critic: DeepSeek 4090. Story continuations were skipped.\n", sha, strings.Join(summary, ", "), len(rows), reject, overlap, reqSHA)
+	note := fmt.Sprintf("# Correctness panel\n\nSHA-256: `%s`\n\nCounts: %s; total=%d; critic/screen rejects=%d.\n\nFact sources: P1 EVAL manifest and source byte spans, admitted UNCLEAN; persona source: `experiments/convention_curriculum_v1/PERSONA.md`. The 240 planned documents include %d tokenizer-lockbox source IDs; document reuse is evaluation-only. Source family and >=0.8 whole-document 13-word shingle checks found zero overlaps with checked P1 TRAIN, replay and shard-1 sources; 568 CE source units resolved with zero EVAL family/ID overlap. Shorter and semantic training overlap are not ruled out. Prompts and references were screened against the selection lockbox and each other with exact token normalization, >=0.8 token-set similarity, and one-character short-string matching (6–40 runes).\n\nFacts are open-book: native USER-turn content includes a <=120-word sentence-aligned evidence window; inference wraps it using `experiments/g2b_sft_design/templates.py`. Author: W680 Sabi-Noema (`http://10.0.0.101:19129/v1`), original audited request set SHA `%s`; second non-overlapping windows: %d; critic: DeepSeek 4090. Story continuations were skipped.\n", sha, strings.Join(summary, ", "), len(rows), reject, overlap, reqSHA, extraCount)
 	if e = os.Mkdir(*out, 0700); e != nil {
 		return e
 	}

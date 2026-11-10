@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -32,6 +34,9 @@ type request struct {
 	PromptSHA    string `json:"prompt_sha256"`
 	TemplateSHA  string `json:"template_sha256"`
 	PlanSHA      string `json:"plan_sha256"`
+	Document     string `json:"document,omitempty"`
+	Start        int    `json:"start_byte,omitempty"`
+	End          int    `json:"end_byte,omitempty"`
 }
 type receipt struct {
 	ID            string              `json:"id"`
@@ -42,39 +47,70 @@ type receipt struct {
 
 var safeID = regexp.MustCompile(`^g1-[0-9]+$`)
 
-func verify(plans, path, template string) ([]request, string, error) {
+func secondWindow(text string) (string, int, int) {
+	first := panel.Window(text)
+	if len(strings.Fields(text)) <= 700 || len(first) >= len(text) {
+		return "", 0, 0
+	}
+	start := len(first)
+	second := panel.Window(text[start:])
+	if len(strings.Fields(second)) == 0 {
+		return "", 0, 0
+	}
+	return second, start, start + len(second)
+}
+
+func buildExpected(plans, template string, extra bool) (map[string]request, error) {
 	t, e := os.ReadFile(template)
 	if e != nil {
-		return nil, "", e
+		return nil, e
 	}
 	if panel.SHA(string(t)) != templateSHA {
-		return nil, "", errors.New("template differs from audited template")
+		return nil, errors.New("template differs from audited template")
 	}
 	expected := map[string]request{}
 	for n := 1; n <= 4; n++ {
 		b, e := os.ReadFile(filepath.Join(plans, fmt.Sprintf("plan-w%d.json", n)))
 		if e != nil {
-			return nil, "", e
+			return nil, e
 		}
 		var p factory.Plan
 		if e = json.Unmarshal(b, &p); e != nil {
-			return nil, "", e
+			return nil, e
 		}
 		if e = factory.VerifyP1EvalPlan(p); e != nil {
-			return nil, "", e
+			return nil, e
 		}
 		for _, u := range p.Units {
 			s := u.Source
 			if !safeID.MatchString(s.SourceID) || expected[s.SourceID].ID != "" {
-				return nil, "", errors.New("duplicate or invalid source")
+				return nil, errors.New("duplicate or invalid source")
 			}
 			passage := panel.Window(s.Text)
-			prompt, e := panel.Render(string(t), s.SourceID, passage)
-			if e != nil {
-				return nil, "", e
+			id := s.SourceID
+			start, end := 0, 0
+			document := ""
+			if extra {
+				passage, start, end = secondWindow(s.Text)
+				if passage == "" {
+					continue
+				}
+				document = s.SourceID
+				id += "-w2"
 			}
-			expected[s.SourceID] = request{s.SourceID, s.SourceSHA256, s.P1Eval.SourceFamily, s.Topic, passage, prompt, panel.SHA(prompt), templateSHA, panel.SHA(string(b))}
+			prompt, e := panel.Render(string(t), id, passage)
+			if e != nil {
+				return nil, e
+			}
+			expected[id] = request{ID: id, SourceSHA: s.SourceSHA256, SourceFamily: s.P1Eval.SourceFamily, Topic: s.Topic, Passage: passage, Prompt: prompt, PromptSHA: panel.SHA(prompt), TemplateSHA: templateSHA, PlanSHA: panel.SHA(string(b)), Document: document, Start: start, End: end}
 		}
+	}
+	return expected, nil
+}
+func verify(plans, path, template string, extra bool) ([]request, string, error) {
+	expected, e := buildExpected(plans, template, extra)
+	if e != nil {
+		return nil, "", e
 	}
 	b, e := os.ReadFile(path)
 	if e != nil {
@@ -99,7 +135,7 @@ func verify(plans, path, template string) ([]request, string, error) {
 	if e = sc.Err(); e != nil {
 		return nil, "", e
 	}
-	if len(rows) != 240 || len(rows) != len(expected) {
+	if (!extra && len(rows) != 240) || len(rows) != len(expected) {
 		return nil, "", errors.New("audited request count mismatch")
 	}
 	return rows, hash, nil
@@ -160,11 +196,17 @@ func run() error {
 	requests := flag.String("requests", "", "audited requests JSONL")
 	template := flag.String("template", "", "audited template")
 	root := flag.String("out-root", "", "new private run root")
+	extra := flag.Bool("extra", false, "use second non-overlapping windows")
+	prepare := flag.Bool("prepare-extra", false, "write deterministic extra request set")
 	flag.Parse()
-	if *plans == "" || *requests == "" || *template == "" || *root == "" || flag.NArg() != 0 {
+	if *plans == "" || *requests == "" || *template == "" || (!*prepare && *root == "") || flag.NArg() != 0 {
 		return errors.New("requires --plans --requests --template --out-root")
 	}
-	for _, p := range []string{*plans, *requests, *root} {
+	paths := []string{*plans, *requests}
+	if !*prepare {
+		paths = append(paths, *root)
+	}
+	for _, p := range paths {
 		if e := factory.RequirePrivateOutput(p); e != nil {
 			return e
 		}
@@ -178,7 +220,30 @@ func run() error {
 	if e := os.Setenv("T64_SABI_SLOTS", "4"); e != nil {
 		return e
 	}
-	rows, sha, e := verify(*plans, *requests, *template)
+	if *prepare {
+		expected, err := buildExpected(*plans, *template, true)
+		if err != nil {
+			return err
+		}
+		keys := make([]string, 0, len(expected))
+		for id := range expected {
+			keys = append(keys, id)
+		}
+		sort.Strings(keys)
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		for _, id := range keys {
+			if err := enc.Encode(expected[id]); err != nil {
+				return err
+			}
+		}
+		if err := writeNew(*requests, buf.Bytes()); err != nil {
+			return err
+		}
+		fmt.Printf("extra_windows=%d\n", len(keys))
+		return nil
+	}
+	rows, sha, e := verify(*plans, *requests, *template, *extra)
 	if e != nil {
 		return e
 	}
