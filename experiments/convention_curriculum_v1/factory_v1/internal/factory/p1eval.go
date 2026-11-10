@@ -171,3 +171,18 @@ func verifyP1EvalSources(sources []Source, root, receipt, manifest string) error
 	}
 	return nil
 }
+
+// VerifyP1EvalPlan rechecks every saved source against the pinned original view.
+func VerifyP1EvalPlan(p Plan) error {
+	if err := ValidatePlan(p); err != nil {
+		return err
+	}
+	if p.SourceStatus != "p1_eval_bound_unreviewed" {
+		return errors.New("not a P1 EVAL plan")
+	}
+	sources := make([]Source, 0, len(p.Units))
+	for _, u := range p.Units {
+		sources = append(sources, u.Source)
+	}
+	return verifyP1EvalSources(sources, p1Root, p1ReceiptSHA, p1EvalSHA)
+}

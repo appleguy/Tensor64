@@ -56,3 +56,25 @@ recompiles mixed historical and local units, independently binds each local HTTP
 request to its receipt, and runs the **same unchanged** leakage and rights builders.
 Cross-family results are labelled as such. Qualification is not automatic training
 admission. Do not bypass or rewrite unknown-effect NAR intents.
+
+## Evaluation-only correctness authoring
+
+`qa-panel prepare` verifies the four pinned P1 EVAL plans, writes immutable
+`requests.jsonl` (one exact source-window prompt per document), and filters the
+48 deterministic `PERSONA.md`-based persona/greeting candidates against the
+lockbox and each other. It never invokes a model or changes the training Forge
+path. `--out` must be a new directory under Tensor64-Private. Its template is
+`prompts/panel_author_prompt.md`; the prompt is not the training QA template.
+
+`qa-panel validate --prepared <dir> --plans <partitions> --template <file>
+--persona <PERSONA.md> --lockbox <lockbox.jsonl> --responses <jsonl> --out
+<new-dir>` verifies every prepared request against the bound P1 view and template.
+The response JSONL has `{ "id": "<source id>", "response": {"pairs": [...]} }`
+(one row per completed source); `response` may instead be the raw JSON string.
+It writes `candidates.jsonl` and `drops.jsonl`. Exact normalized token sequences
+and token-set Jaccard >= 0.8 for strings of at least five words are duplicate
+matches; shorter strings match only exactly. Evidence-substring checking does
+not prove entailment: mechanically accepted candidates are **not** a verified
+final panel. Independent review and training/lockbox disjointness checks remain
+necessary. Missing responses are reported, not fabricated; story continuations
+are not generated. There is no model-launch subcommand in this path.
