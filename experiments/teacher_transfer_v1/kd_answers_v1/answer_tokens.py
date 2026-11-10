@@ -13,14 +13,12 @@ class InvalidCompletion(ValueError):
 def extract(response):
     positions = response.get('completion_probabilities', response.get('probs'))
     tokens = response.get('tokens')
-    if not isinstance(positions, list) or not isinstance(tokens, list) or len(positions) != len(tokens):
+    if not isinstance(positions, list) or not isinstance(tokens, list):
         raise InvalidCompletion('token/probability position mismatch')
     pieces = []
-    for p, token_id in zip(positions, tokens):
-        if type(token_id) is not int or not isinstance(p, dict):
+    for p in positions:
+        if not isinstance(p, dict) or type(p.get('id')) is not int:
             raise InvalidCompletion('invalid sampled token')
-        if 'id' in p and p['id'] != token_id:
-            raise InvalidCompletion('sampled token id mismatch')
         piece = p.get('token')
         if not isinstance(piece, str):
             raise InvalidCompletion('missing token text')
@@ -43,6 +41,9 @@ def extract(response):
             break
     if first is None:
         raise InvalidCompletion('end-of-thinking marker shares an answer token')
+    answer_ids = [p['id'] for p in positions[first:]]
+    if not answer_ids or len(tokens) < len(answer_ids) or tokens[-len(answer_ids):] != answer_ids:
+        raise InvalidCompletion('answer sampled token id mismatch')
     thinking = text[:split]
     if thinking.startswith('<think>'):
         thinking = thinking[len('<think>'):]
@@ -65,5 +66,5 @@ def extract(response):
         if len(set(ids)) != 32:
             raise InvalidCompletion('duplicate top token')
         tops.append((ids, logps))
-    return {'thinking': thinking, 'thinking_tokens': first,
-            'answer': answer, 'answer_token_ids': tokens[first:], 'topk': tops}
+    return {'thinking': thinking, 'thinking_tokens': len(tokens) - len(answer_ids),
+            'answer': answer, 'answer_token_ids': answer_ids, 'topk': tops}

@@ -19,6 +19,16 @@ class AnswerTests(unittest.TestCase):
     def test_split_marker_across_tokens(self):
         self.assertEqual(extract(response(['reason</thi', 'nk>', ' yes']))['answer'], ' yes')
 
+    def test_thinking_hidden_token_and_answer_alignment(self):
+        r = response(['reason', '</think>', ' yes'])
+        r['tokens'].insert(1, 999)
+        x = extract(r)
+        self.assertEqual(x['thinking_tokens'], 3)
+        self.assertEqual(x['answer_token_ids'], [2])
+        r['tokens'][-1] = 998
+        with self.assertRaises(InvalidCompletion):
+            extract(r)
+
     def test_mixed_marker_answer_token_fails_closed(self):
         with self.assertRaises(InvalidCompletion):
             extract(response(['reason', '</think> yes']))
