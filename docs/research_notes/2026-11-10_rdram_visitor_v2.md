@@ -53,7 +53,11 @@ or erase gains. Every criterion and touch field in the JSON is source-derived,
 preliminary, and **not** proof that remaining bytes satisfy the owner policy;
 the mixed heap row and unmeasured linked state require deeper analysis.
 
-The visitor stack-paint ROM is opt-in via `build_visitor_demo.py --stack-paint`;
-it prints `VISITOR,STACK` before DONE. It sees stack writes after painting,
-not startup, untouched frames, or worst-case stack. **MEASURED: pending**;
-console time was requested from the Hardware Lead behind t64-stream-runtime.
+The opt-in stack-paint ROM `b9a6c302`, ELF `27915afb`, physical capture
+`runtime_binding/visitor_stack_ledger_16541`, used prompt `hi` and emitted the
+same 64 IDs as the reference (no full-logit CRC comparison). Painted writes
+reached **14,704 B**, after an initial 560 B frame, with 62,848 B painted;
+it sees neither startup nor untouched frames and is not a worst-case bound.
+This separately linked diagnostic has high-water 6,494,256 B, sampled heap free
+1,894,352 B, UNACCOUNTED 0; the table above is the original reference ELF.
+Full bank SHA/extents verified; console parked. Results are synthetic/untrained.

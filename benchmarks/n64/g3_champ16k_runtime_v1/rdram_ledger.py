@@ -165,7 +165,10 @@ def main():
             sample = result.get('stack_paint')
             if not sample or not 0 < sample['observed_bytes'] <= 65536:
                 raise ValueError('missing or invalid measured stack paint')
-            next(r for r in rows if r['name'] == 'stack reserve')['measured_highwater_bytes'] = sample['observed_bytes']
+            stack_row = next(r for r in rows if r['name'] == 'stack reserve')
+            stack_row['measured_highwater_bytes'] = sample['observed_bytes']
+            stack_row['measurement_scope'] = 'painted writes after startup, not a worst-case bound'
+            stack_row['criterion_reason'] = 'CPU and interrupt stack; paint observed post-startup writes'
         missing = sum(r['size_bytes'] for r in rows if r['name'] == 'UNACCOUNTED')
         move = sum(r['size_bytes'] for r in rows if r['criterion'].startswith('MOVE:'))
         arenas = [dict(name='framebuffer pixel plane', size_bytes=256*240*2, address=None,
