@@ -1,0 +1,9 @@
+# G3 trained CPU equivalence contract
+
+Reference: seed-1996 final checkpoint SHA-256 `81bf07a6c02f0086c2978d7c758e6ee64e724da0b8bacd165f2ede053d15d221`, trainer forward on CPU in eval mode with checkpoint INT4 QAT and Q15 scales enabled. Candidate: full-bank G3 CPU oracle from export manifest SHA-256 `d290f5513435786d8ac15ad4b5a863f98fd30fbbbb7aefcb36a656edd0fee1b0`, context 256. No arithmetic tuning.
+
+DEV is the P2 receipt-pinned original DEV manifest `d4110072779f5d012dc03a423f6931706f8a508fcd1f1ea36a079590f98a113c`. Select documents with at least 128 input tokens after the trainer's BOS/document template, sort by SHA-256 of UTF-8 `1996:` plus doc_id, take the first 16; each prompt is the first 128 tokens, with no left context. Ordered IDs:
+
+`g1-1140377`, `g1-1386911`, `g1-1117920`, `g1-1489812`, `g1-1311448`, `g1-1772471`, `g1-1347619`, `g1-1422543`, `g1-1318945`, `g1-1743282`, `g1-1710489`, `g1-759271`, `g1-1398964`, `g1-765153`, `g1-1079942`, `g1-1728458`.
+
+Teacher forcing compares full-vocabulary logits after each of the 128 identical input tokens per prompt; report global maximum and mean absolute logit error and top-1 token agreement over all 2048 positions, without rounding before comparison. Greedy independently decodes 32 tokens per model per prompt, comparing both exact full sequences and positional agreement. Every differing prediction records the prompt ID, position, both selected IDs and the trainer top-1 minus top-2 margin. On the first teacher-forced top-1 divergent position, compare the hidden vector at each execution step immediately before FFN normalization, in execution order, and report the first step with max absolute error exceeding 1e-5; preserve both vectors privately. The first greedy output is the prediction at the final prompt position. No pass threshold is asserted: these measurements determine whether equivalence holds.
