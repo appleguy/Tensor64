@@ -43,6 +43,15 @@ class StaticTests(unittest.TestCase):
         self.assertFalse(any(s.startswith('ACC:LO:') for s in r|w))
         self.assertIn('ACC:HI:0',r&w)
 
+    def test_composite_mask_clobbers_live_accumulator_low(self):
+        # A logical nibble mask cannot be moved inside a live VMADN chain:
+        # it replaces ACC_LO even when its vector destination is independent.
+        words = [base.vec('vmudn', 3, 1, 2), base.vec('vand', 4, 1, 5),
+                 base.vec('vmadn', 3, 1, 2)]
+        fs = footprints(words)
+        self.assertIn('ACC:LO:0', fs[1][1])
+        self.assertIn('ACC:LO:0', fs[2][0])
+
     def test_liveout_rewrite_does_not_pass_on_output_only(self):
         ws=self.t.words[:]
         # The final preload's scale may be unused for output; it remains a
@@ -132,6 +141,21 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(sat(-32769),32768)
         self.assertEqual(accsat((1<<47)-1),32767)
         self.assertEqual(accsat(1<<47),32768)
+
+    def test_composite_mask_replaces_accumulator_low(self):
+        d = bytearray(4096)
+        d[0:16] = b'\x88\x00' * 8   # unsigned packed bytes << 8
+        d[16:32] = b'\x00\x01' * 8  # signed activations
+        d[32:48] = b'\x0f\x00' * 8  # low nibble mask
+        pre = [base.mem('lqv', 1, 0, 0), base.mem('lqv', 2, 0, 16),
+               base.mem('lqv', 5, 0, 32)]
+        words = pre + [base.vec('vmudn', 3, 1, 2), base.vec('vand', 4, 1, 5),
+                       base.vec('vmadn', 3, 1, 2), 13]
+        py, emu = execute(words, d), self.ares.execute(words, d)
+        self.assertIsNone(difference(py, emu))
+        self.assertEqual(py.acc, (0x9000,) * 8)
+        # Without the mask the two full products would sum to 0x11000.
+        self.assertNotEqual(py.acc, (0x11000,) * 8)
 
     def test_delay_slot_executes_on_both_outcomes(self):
         for value in (0,1):
