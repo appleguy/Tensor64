@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestCriticPassEligibilityAndDisposition(t *testing.T) {
@@ -108,5 +109,30 @@ func TestCriticPassRouteChoice(t *testing.T) {
 	}
 	if _, err := criticPassRoute("local/w680-sabi-noema", "bad"); err == nil {
 		t.Fatal("unknown critic accepted")
+	}
+}
+
+func TestCriticPassRouterBusyWait(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(429)
+			fmt.Fprint(w, `{"src":"llama-swap","error":{"code":"concurrency_limit"}}`)
+			return
+		}
+		fmt.Fprint(w, serverJSON(`{"reviews":[]}`))
+	}))
+	defer server.Close()
+	l := LocalChatInvoker{PoolDir: t.TempDir(), AuthorBase: server.URL + "/v1", WaitOnRouterBusy: true, RetryDelay: time.Millisecond}
+	r := localRequest(t, "critic")
+	r.Model = "local/deepseek-v4.1-flash-maya-s-4090"
+	r.Route = "local/deepseek-maya-s"
+	r.Family = "deepseek"
+	r.AuthorFamily = "qwen"
+	r.AuthorModel = "local/w680-sabi-noema"
+	_, err := l.Invoke(t.Context(), r)
+	if err != nil || calls != 2 {
+		t.Fatal(calls, err)
 	}
 }

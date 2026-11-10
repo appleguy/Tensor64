@@ -50,13 +50,14 @@ func sabiSlots() int {
 // LocalChatInvoker sends exactly one user message, with no tools or prior turns.
 // Slots and FIFO wait tickets live on the shared filesystem, not in Go memory.
 type LocalChatInvoker struct {
-	PoolDir         string
-	AuthorBase      string
-	SabiBase        string
-	CriticBase      string
-	Client          *http.Client
-	RetryDelay      time.Duration
-	DisableThinking bool // optional per-request fast review; does not change server settings
+	PoolDir          string
+	AuthorBase       string
+	SabiBase         string
+	CriticBase       string
+	Client           *http.Client
+	RetryDelay       time.Duration
+	DisableThinking  bool // optional per-request fast review; does not change server settings
+	WaitOnRouterBusy bool // only retry explicit llama-swap concurrency rejections
 }
 
 type LocalRetryExhausted struct {
@@ -272,6 +273,22 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 			}, nil
 		}
 		if callErr == nil {
+			if l.WaitOnRouterBusy && status == http.StatusTooManyRequests {
+				var busy struct {
+					Src   string `json:"src"`
+					Error struct {
+						Code string `json:"code"`
+					} `json:"error"`
+				}
+				if json.Unmarshal(body, &busy) == nil && busy.Src == "llama-swap" && busy.Error.Code == "concurrency_limit" {
+					select {
+					case <-ctx.Done():
+						return ModelResult{}, ctx.Err()
+					case <-time.After(delay):
+						continue
+					}
+				}
+			}
 			callErr = fmt.Errorf("HTTP %d: %.300s", status, body)
 		}
 		if !retryable {

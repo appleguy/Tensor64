@@ -20,7 +20,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: qa-critic --repo WORKTREE [--timeout 4m] RUN_ROOT...")
 		os.Exit(2)
 	}
-	report, err := factory.RunCriticPass(context.Background(), *repo, flag.Args(), factory.LocalChatInvoker{DisableThinking: true}, *timeout, *limit, *critic)
+	report, err := factory.RunCriticPass(context.Background(), *repo, flag.Args(), factory.LocalChatInvoker{DisableThinking: true, WaitOnRouterBusy: true}, *timeout, *limit, *critic)
 	b, _ := json.MarshalIndent(report, "", "  ")
 	fmt.Println(string(b))
 	if err != nil {
