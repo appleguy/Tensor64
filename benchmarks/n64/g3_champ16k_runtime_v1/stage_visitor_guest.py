@@ -58,6 +58,23 @@ def stage(main, driver):
     goto failed;
 failed:
 '''+right
+    # Synthetic scripted prompts never feed the interactive driver: reset binds
+    # sd_ids to visitor_sd_history before the first token.
+    if main.count('sd_ids=visitor_sd_history;') != 1:
+        raise ValueError('visitor SD history binding drift')
+    prompts_start = '    void *prompts = NULL; size_t prompts_n = 0;'
+    prompts_end = '    sd_ids = pb + 20;\n'
+    if main.count(prompts_start) != 1 or main.count(prompts_end) != 1:
+        raise ValueError('visitor synthetic prompt bootstrap drift')
+    before, remainder = main.split(prompts_start, 1)
+    _, after = remainder.split(prompts_end, 1)
+    main = before + after
+    # The BE source is temporary; the native float copy is the live asset.
+    main = once(main, '    if (!engram_norms) goto failed;',
+                '    if (!engram_norms) { free(norms_raw); goto failed; }')
+    main = once(main,
+                '    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);',
+                '    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);\n    free(norms_raw);')
     return strip_visitor_engram_evidence(main)
 
 def main():

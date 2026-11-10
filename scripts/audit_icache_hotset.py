@@ -16,6 +16,12 @@ DEFAULT_ROOTS = [  # decode-path roots shared by ROM A / X5 / MoE (e2e_core.c, t
     'e_step', 'attention', 'gemv_with_quant', 'linear', 't64_norm_quant', 't64_rmsnorm', 't64_quantize_act', 't64_swiglu',
     't64_vec_add', 't64_kv_store', 't64_gemv_i4_q6', 't64_mat_get_code', 'rsp_gemv', 'rsp_key', 'rsp_val', 'cpu_key', 'cpu_val',
     't64_moe_ffn_override', 'route_pick', 'issue_expert', 'do_linear.isra.0', 'moe_issue', 't64_moe_after_layer']
+# G3 visitor uses an inlined MoE path and callback dispatch rather than the
+# legacy X5 MoE symbols. Callback roots must be explicit: jalr is invisible.
+G3_VISITOR_ROOTS = DEFAULT_ROOTS[:-6] + [
+    'g3_trained_route.constprop.0', 'moe_routes_ready', 'stream_prepare_layer',
+    'visitor_guest_step', 'stage_hook', 'p5_pi_isr', 'chain_hw_start',
+    'chain_hw_done', 'chain_hw_second']
 COLD = r'printf|puts|fwrite|fputs|fputc|putc|sflush|swrite|malloc|calloc|realloc|_free_r|dtoa|telemetry|assert|exception|console|sc64aux|crash|abort|__sf|__ss|debug_|cart_|dfs_|ctors|snprintf|Balloc'
 JAL = re.compile(r'^\s*([0-9a-f]+):\s+jal\s+([0-9a-f]+)\s+<([^>+]+)')
 FUNC = re.compile(r'^([0-9a-f]+) <([^>]+)>:$')
@@ -86,14 +92,22 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--elf', type=Path, required=True)
     ap.add_argument('--root', action='append', help='hot root symbol (repeatable); default = decode roots')
+    ap.add_argument('--profile', choices=['g3-visitor'], help='select explicit roots for this runtime')
+    ap.add_argument('--require-roots', action='store_true', help='fail when any requested root is absent')
     ap.add_argument('--cold', default=COLD, help='regex of callees excluded from the hot closure')
     ap.add_argument('--toolchain-prefix', default=TC)
     ap.add_argument('--exit-on-edge-conflict', action='store_true', help='exit 1 only for caller/callee conflicts')
     ap.add_argument('--exit-on-any-conflict', action='store_true')
     ap.add_argument('--baseline', type=Path, help='JSON list of accepted "a:b" call-edge conflicts; exit 1 only on new ones')
     a = ap.parse_args()
-    rep = audit(a.elf, a.root or DEFAULT_ROOTS, a.cold, a.toolchain_prefix)
+    if a.root and a.profile:
+        ap.error('--root and --profile are mutually exclusive')
+    roots = a.root or (G3_VISITOR_ROOTS if a.profile == 'g3-visitor' else DEFAULT_ROOTS)
+    rep = audit(a.elf, roots, a.cold, a.toolchain_prefix)
     print(json.dumps(rep, indent=1, sort_keys=True))
+    if a.require_roots and rep['missing_roots']:
+        print('Missing hot roots: ' + ', '.join(rep['missing_roots']), file=sys.stderr)
+        return 1
     if a.baseline:
         ok = set(json.loads(a.baseline.read_text()))
         new = [c for c in rep['call_edge_conflicts'] if f"{c['a']}:{c['b']}" not in ok and f"{c['b']}:{c['a']}" not in ok]
