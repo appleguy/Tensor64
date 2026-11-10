@@ -61,6 +61,7 @@ TWO_SLOT_RING = False
 RSP_ATTN_SCHED = False
 RSP_GEMV_SCHED = False
 CPU_GEMV_SPLIT = False
+TILE_EPILOGUE = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -145,6 +146,33 @@ def staged(source, *args, **kwargs):
             blob = (HERE / 'rsp_scaled_i4_split.S').read_bytes()
             target.write_bytes(blob)
             hashes['g3_source:rsp_scaled_i4_split.S'] = hashlib.sha256(blob).hexdigest()
+    if TILE_EPILOGUE:
+        target = source / upstream.CORE / 'rsp_scaled_i4.S'
+        asm = target.read_text()
+        old = ' RSPQ_DefineCommand ScaledGemv_Batch, 32\n'
+        if asm.count(old) != 1: raise ValueError('tile fence header drift')
+        asm = asm.replace(old, old + ' RSPQ_DefineCommand ScaledGemv_FenceInit, 8\n', 1)
+        old = ' bnez t2, .Lbatch_chunk_wait_idle\n nop\n vxor $v00'
+        if asm.count(old) != 1: raise ValueError('tile fence loop drift')
+        asm = asm.replace(old, ' bnez t2, .Lbatch_chunk_wait_idle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n vxor $v00', 1)
+        old = ' jal DMAWaitIdle\n nop\n move ra, s7\n jr ra\n nop'
+        if asm.count(old) != 1: raise ValueError('tile fence final drift')
+        asm = asm.replace(old, ' jal DMAWaitIdle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n move ra, s7\n jr ra\n nop', 1)
+        asm += '\nScaledGemv_FenceInit:\n li t0, GV_PARAM\n sw zero, 36(t0)\n jr ra\n nop\n'
+        target.write_text(asm)
+        hashes['g3_source:tile_fence'] = hashlib.sha256(asm.encode()).hexdigest()
+        cdir = source / upstream.CORE
+        content = (HERE / 'tile_epilogue.h').read_bytes()
+        (cdir / 'g3_tile_epilogue.h').write_bytes(content)
+        hashes['g3_source:tile_epilogue'] = hashlib.sha256(content).hexdigest()
+        path = cdir / 'e2e_core.h'
+        stage.replace_once(path, '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);',
+            '    void (*moe_routes_ready)(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n);\n'
+            '    bool (*gemv_tile)(void *ctx, const e_mat *m, const e_quant *q, float *out);')
+        path = cdir / 'e2e_core.c'
+        stage.replace_once(path, '    bool ok = true;\n    TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, m, q, s->q6));',
+            '    if (be->gemv_tile) return be->gemv_tile(be->ctx ? be->ctx : s,m,q,out);\n'
+            '    bool ok = true;\n    TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, m, q, s->q6));')
     if RSP_ATTN_SCHED:
         target = source / upstream.CORE / 'rsp_attention_kv.S'
         if hashlib.sha256(target.read_bytes()).hexdigest() != 'a4c7f3c0d6456b5582393906d964e4b63ba892e832d2d3a4ab87f6cf985969f0':
@@ -342,6 +370,16 @@ def main_bytes(*args, **kwargs):
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
+    if TILE_EPILOGUE:
+        marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
+        if s.count(marker) != 1: raise ValueError('tile epilogue source drift')
+        wait = 'g3_prof_sp_wait' if SUSTAINED_PROFILE else 'w7_sp_wait'
+        begin = 'do { disable_interrupts(); g3_busy_update(g3_busy_pi,true); enable_interrupts(); } while (0)' if SUSTAINED_PROFILE else '((void)0)'
+        end = 'do { disable_interrupts(); g3_busy_update(g3_busy_pi,false); enable_interrupts(); } while (0)' if SUSTAINED_PROFILE else '((void)0)'
+        s = s.replace(marker, '#define G3_TILE_SP_WAIT ' + wait + '\n#define G3_TILE_WAIT_BEGIN() ' + begin + '\n#define G3_TILE_WAIT_END() ' + end + '\n#include "g3_tile_epilogue.h"\n' + marker, 1)
+        old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
+        if s.count(old) != 1: raise ValueError('tile epilogue backend drift')
+        s = s.replace(old, '    .gemv_tile = g3_tile_epilogue,\n' + old, 1)
     if ATTN_PIPELINE:
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
         if s.count(marker) != 1: raise ValueError('attention pipeline source drift')
@@ -396,6 +434,8 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT: sys.argv.remove('--g3-cpu-gemv-split')
     if CPU_GEMV_SPLIT and '--g3-rsp-gemv-sched' not in sys.argv: raise SystemExit('--g3-cpu-gemv-split requires --g3-rsp-gemv-sched')
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
+    TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
+    if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:]
     if RSP_GEMV_SCHED: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
@@ -494,6 +534,10 @@ if __name__ == '__main__':
         raise SystemExit('--g3-trained-router-only requires --g3-router-intermediate')
     if NO_TRACE_BUFFER and (not SUSTAINED or SUSTAINED_DEBUG):
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
+    if TILE_EPILOGUE and CPU_GEMV_SPLIT:
+        raise SystemExit('tile epilogue and CPU GEMV split are incompatible')
+    if TILE_EPILOGUE and (not SUSTAINED or not RSP_GEMV_SCHED):
+        raise SystemExit('--g3-tile-epilogue requires sustained physical and scheduled GEMV')
     if FFN_OVERLAP and not SUSTAINED:
         raise SystemExit('--g3-ffn-expert-overlap requires sustained physical mode')
     if ATTN_PIPELINE and not SUSTAINED:
