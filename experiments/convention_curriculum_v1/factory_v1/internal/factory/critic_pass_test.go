@@ -184,3 +184,16 @@ func TestCriticPassCalibrationTokenLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUnwrapJSONFence(t *testing.T) {
+	for in, want := range map[string]string{
+		"```json\n{\"reviews\":[]}\n```": `{"reviews":[]}`,
+		"```\n{}\n```\n":                 "{}",
+		`{"reviews":[]}`:                 `{"reviews":[]}`,
+		"```python\nx\n```":              "```python\nx\n```",
+	} {
+		if got := unwrapJSONFence(in); got != want {
+			t.Errorf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}

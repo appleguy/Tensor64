@@ -40,6 +40,23 @@ func sabiWireModel() string {
 	return "w680/sabi-noema-native"
 }
 
+// Sabi wraps whole JSON replies in one Markdown fence; only that exact outer
+// wrapper is removed, so the JSON body reaches the strict parser unchanged.
+func unwrapJSONFence(s string) string {
+	t := strings.TrimSpace(s)
+	if !strings.HasPrefix(t, "```") || !strings.HasSuffix(t, "```") || len(t) < 6 {
+		return s
+	}
+	nl := strings.IndexByte(t, '\n')
+	if nl < 0 {
+		return s
+	}
+	if tag := strings.TrimSpace(t[3:nl]); tag != "" && tag != "json" {
+		return s
+	}
+	return strings.TrimSpace(t[nl+1 : len(t)-3])
+}
+
 func sabiSlots() int {
 	if n, err := strconv.Atoi(os.Getenv("T64_SABI_SLOTS")); err == nil && n >= 1 && n <= 8 {
 		return n
@@ -276,6 +293,9 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 					Cause:    fmt.Errorf("completed local chat returned empty message.content (finish_reason=%q); reasoning ignored", response.Choices[0].FinishReason),
 					Endpoint: endpoint, RequestSHA256: requestSHA,
 				}
+			}
+			if role == "critic-sabi" {
+				content = unwrapJSONFence(content)
 			}
 			return ModelResult{
 				Model: r.Model, Family: r.Family, Role: r.Role, Response: content, WallNanos: time.Since(start).Nanoseconds(),
