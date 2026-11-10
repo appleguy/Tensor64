@@ -1,10 +1,35 @@
 """Stage the proven sustained G3 guest scheduler as an interactive driver."""
 from pathlib import Path
 import argparse
+import re
 
 def once(s, old, new):
     if s.count(old)!=1: raise ValueError('guest source drift: '+old[:80])
     return s.replace(old,new)
+
+def strip_visitor_engram_evidence(main):
+    """Visitor never sets eng_timed: keep live math, discard benchmark snapshots."""
+    assignments = re.findall(r'\beng_timed\s*=(?!=)\s*([^;]+);', main)
+    if not assignments or any(value.strip() != 'false' for value in assignments):
+        raise ValueError('visitor Engram evidence may be live')
+    start = 'static bool engram_real(stream_context *s) {'
+    end = '\n#endif\n/* Called when layer-pass 1'
+    if main.count(start) != 1 or main.count(end) != 1:
+        raise ValueError('Engram source drift')
+    left, rest = main.split(start, 1)
+    body, right = rest.split(end, 1)
+    body = once(body, 'int32_t *q6 = eng_timed ? eng_q6[j] : eng_q6_pre;',
+                'int32_t *q6 = eng_q6_pre;')
+    body = once(body, 'float *xo = eng_timed ? eng_xa[j] : eng_xtmp;',
+                'float *xo = eng_xtmp;')
+    snapshot_start = '    if (eng_timed) {\n        for (unsigned r = 0; r < X5E_LOOKUPS; ++r) memcpy(eng_rows[j][r]'
+    snapshot_end = '    float *xo = eng_xtmp;'
+    if body.count(snapshot_start) != 1 or body.count(snapshot_end) != 1:
+        raise ValueError('Engram snapshot source drift')
+    before, after = body.split(snapshot_start, 1)
+    _, after = after.split(snapshot_end, 1)
+    body = before + snapshot_end + after
+    return left + start + body + end + right
 
 def stage(main, driver):
     start='    heap_peak = rdram_peak = heap_samples = 0; w7_window_prints = 0;'
@@ -33,7 +58,7 @@ def stage(main, driver):
     goto failed;
 failed:
 '''+right
-    return main
+    return strip_visitor_engram_evidence(main)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('guest',type=Path); p.add_argument('output',type=Path)
