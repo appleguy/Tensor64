@@ -29,11 +29,40 @@ def compact_group_gap(blob, count, width, remove):
     moe.validate_group(out,count,width)
     return bytes(out)
 
+def compact_visitor_telemetry(source):
+    """Bound the visitor text log; SRAM crash capsule and checkpoints stay intact."""
+    changes = (
+        ('#define HW_LOG_BYTES 32768u', '#define HW_LOG_BYTES 4096u'),
+        ('#define HW_PAYLOAD_CAP (T64_HW_PAYLOAD_END - HW_HEADER_BYTES)',
+         '#define HW_PAYLOAD_CAP (HW_LOG_BYTES - HW_HEADER_BYTES)'),
+        ("""    if (hw_log_truncated || hw_log_len > HW_PAYLOAD_CAP - truncated_bytes) {
+        hw_log_truncated = true;
+        return;
+    }""", """    if (hw_log_truncated || hw_log_len > HW_PAYLOAD_CAP - truncated_bytes) {
+        /* The saved log is explicitly incomplete, but never hide a later fault. */
+        char line[256];
+        va_list ap;
+        va_start(ap, fmt);
+        int n = vsnprintf(line, sizeof(line), fmt, ap);
+        va_end(ap);
+        if (n >= 0 && (!strncmp(line, "ERROR,", 6) || !strncmp(line, "STATUS,", 7)))
+            debugf("%s", line);
+        hw_log_truncated = true;
+        return;
+    }"""),
+    )
+    for old, new in changes:
+        if source.count(old) != 1:
+            raise ValueError('telemetry source drift: ' + old[:64])
+        source = source.replace(old, new)
+    return source
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('base',type=Path); p.add_argument('out',type=Path); p.add_argument('--text-pad',type=int,default=8192)
     p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
     p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    p.add_argument('--diagnostic-telemetry',action='store_true',help='retain full benchmark text log')
     p.add_argument('--compact-group4-gap',type=int,default=0,metavar='BYTES')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
     if out.exists(): raise ValueError('output must not already exist')
@@ -54,6 +83,9 @@ def main():
     if a.compact_group4_gap:
         path=fs/'x5v6_core_4.bin'
         path.write_bytes(compact_group_gap(path.read_bytes(),meta['moe_e'],meta['moe_expert'],a.compact_group4_gap))
+    telemetry=out/'source/benchmarks/n64/hardware_telemetry.c'
+    if not a.diagnostic_telemetry:
+        telemetry.write_text(compact_visitor_telemetry(telemetry.read_text()))
     c=out/'source/benchmarks/n64/e2e_decoder_v1'
     (c/'main.c').write_text(stage_guest((c/'main.c').read_text(),(HERE/'visitor_guest_driver.inc').read_text()))
     for name in ('visitor_backend.c','visitor_backend.h','visitor_template.c','visitor_template.h',
@@ -98,6 +130,7 @@ def main():
     (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
         'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
         'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,
+        'telemetry_log_bytes':32768 if a.diagnostic_telemetry else 4096,
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
         'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
     print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
