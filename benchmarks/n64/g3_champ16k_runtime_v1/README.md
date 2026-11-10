@@ -320,7 +320,9 @@ in the expert-overlap path; it requires `--g3-ffn-expert-overlap` and
 Physical non-debug `--g3-sustained` builds now enable the lean scheduled
 attention, paired GEMV and tile epilogue, expert overlap with tiled shared
 FFN, split ring retirement, input cache and PI input priority, plus the
-per-token heap/stack boundary guard. `--g3-legacy-runtime` keeps the previous
+per-token heap/stack boundary guard. Attention uses 1,024-byte alignment (and
+the resulting link layout); `--g3-no-attn-align1024` restores 4,096-byte
+alignment. `--g3-legacy-runtime` keeps the previous
 opt-in behavior. For the ctx256 synthetic binding, use `--text-pad 22528`
 with the architecture, trained-router intermediate and SD extents as before;
 other link layouts require their own memory and exactness validation. This

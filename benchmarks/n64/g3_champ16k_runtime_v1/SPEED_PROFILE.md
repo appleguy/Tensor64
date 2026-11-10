@@ -225,3 +225,67 @@ capacity; a lossless capture requires filtering/aggregation or reclaimed space.
 The first physical attempt used synchronous `dma_read`, which maps addresses
 into ROM space; boot control failed closed. The corrected image above uses
 `dma_read_async` for SRAM, and all four reported runs use that same image.
+
+### Pass 28c: layout bisect and filtered edge capture
+
+The earlier 817.759 ms default and 786.654 ms sampler ROM differed in more
+than a timer: the sampler adds the SIG0 markers, timer and sample logging,
+code and BSS, and alters placement. Pass 28's edge ROM adds chain/CPU/IRQ
+hooks, ring and aggregate storage and runtime timer control instead; it also
+changed attention alignment from 4096 to 1024 to pass the alias check. The
+builds use the same text padding (22528) and link order, but linked sizes and
+symbol PCs differ. Those earlier measurements cannot isolate a cause.
+
+In a matched no-edge, no-timer build pair, the only intended staged source
+change is attention alignment 4096 -> 1024; build flags, link order and text
+padding are the same. Each line below is two independent full-bank-verified,
+parked physical runs of the same ROM, synthetic/untrained, each 128/128 token
+IDs and full-logit CRCs exact, 255/255 guards, 5100 transfers and
+1,761,963,264 chain PI bytes:
+
+| Attention alignment / ROM SHA256 | ms/token runs | sampled high-water B |
+|---|---|---:|
+| 4096 `c940996eea82ff704fd32ec4343c0c14bb42d071cc5ec89d57c98a1c0e777592` | 813.798122, 813.792083 | 7,585,560 |
+| 1024 `21e8b016b31b69f4f42f72f9a74e1d1b537a5ddcddead4749cc6f9f9b1257c47` | 777.097163, 777.102643 | 7,581,464 |
+
+Mean improvement is 36.695 ms/token for **alignment and resulting linked
+layout**, not an isolated measurement of I-cache misses. For example,
+attention moved 0x80023000 -> 0x80022400, `t64_quantize_act` 0x80025000 ->
+0x80024000 and `e_step` 0x800277e0 -> 0x800267e0. Both pass the existing
+alias gate; changed cache behavior, code generation or PI scheduling are
+plausible but not identified by a cache-miss counter or continuous eligibility
+trace. ROM metadata and other addresses also change. Sampled high-water is
+below 7,597,480 B strict but is not a static stack/allocator peak proof. The
+1024 alignment is now the guarded physical non-debug sustained default;
+`--g3-no-attn-align1024` restores the older alignment.
+
+A separate same-ROM capture OFF/ON/ON/OFF test, timer OFF, used diagnostic
+ROM `df38803c4815559c91321685eddd13fc04e85f2acb97cb8c34ada2432d6618b3`:
+779.727883, 778.535000, 778.522303, 777.684243 ms/token respectively. All
+passed the same exactness, guard and bank checks. This diagnostic differs
+from the matched no-edge pair in ring/hooks/aggregates and runtime-control
+code and is not a same-ROM comparison to them. Capture-on token 0 had 590 main
+and 140 IRQ records, zero recorded loss in each capture-on run. Cache event
+kinds were filtered and optimized RSPQ coverage remains incomplete, so zero
+loss is only for enabled events, not full execution coverage. The first
+capture is `t75_pass28c_edge_abba_2_on/edges.perfetto.json` under the private
+runtime binding directory; it contains point observations, not bus spans.
+
+Ranked **single token** closed software-observed chain completion to next
+issue intervals (Count at 46.875 MHz); these are not per-token averages,
+physical PI-idle measurements, or necessarily eligible intervals:
+
+| Rank | ms | completion -> issue | first observed no-issue reason |
+|---:|---:|---|---|
+| 1 | 41.994389 | expert 1272 -> shared 1273 | shared slot blocked |
+| 2 | 7.779691 | expert 1271 -> shared 1272 | SD hold (includes eight SD reads) |
+| 3 | 0.039552 | 1277 -> 1278 | none recorded |
+| 4 | 0.039040 | 1280 -> 1281 | none recorded |
+| 5 | 0.038976 | 1278 -> 1279 (tied 1274 -> 1275) | none recorded |
+
+The 20 closed gaps sum to 50.291072 ms; initial and terminal unclosed
+intervals are excluded. Completion is CPU/ISR-observed, not a cartridge bus
+edge, and a no-issue reason is only an observation at a decision point, not a
+continuous blocked-state or eligibility proof. No recorded reason does not
+mean eligible. Thus no eligible-but-unissued duration or definitive physical
+bus-idle cause can be inferred here.

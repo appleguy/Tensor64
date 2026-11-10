@@ -44,5 +44,5 @@ def main():
     a.output.write_text(json.dumps({'traceEvents':events,'displayTimeUnit':'ms',
         'metadata':{'timer':mode,'main_events':main_n,'irq_events':irq_n,
                     'lost_main':lost_main,'lost_irq':lost_irq,
-                    'warning':'Lossy, partial first-token CPU observations; not PI bus or RSP execution spans.'}},separators=(',',':'))+'\n')
+                    'warning':'Partial first-token CPU observations; inspect loss counts; not PI bus or RSP execution spans.'}},separators=(',',':'))+'\n')
 if __name__=='__main__': main()
