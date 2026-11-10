@@ -42,7 +42,7 @@ def test_probe_uses_valid_labels_not_padding(tmp_path,monkeypatch,capsys):
  import json,sys
  from experiments.teacher_transfer_v1.tokenizer_choice_v1 import probe_rate
  (tmp_path/'record_meta.json').write_text(json.dumps({'grad_accum':1}))
- np.save(tmp_path/'y.npy',np.array([[[1,2]],[[3,65535]]],dtype=np.uint16))
+ np.save(tmp_path/'y.npy',np.array([[[1,2]],[[3,65535]],[[4,5]]],dtype=np.uint16))
  progress=tmp_path/'progress.jsonl';progress.write_text('\n'.join(json.dumps(x) for x in [dict(step=1,elapsed_s=5,tokens_seen=2),dict(step=2,elapsed_s=105,tokens_seen=4)]))
  monkeypatch.setattr(sys,'argv',['probe','--progress',str(progress),'--replay',str(tmp_path)])
  probe_rate.main();out=json.loads(capsys.readouterr().out)

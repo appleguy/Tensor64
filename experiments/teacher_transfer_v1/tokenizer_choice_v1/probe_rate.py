@@ -13,6 +13,6 @@ def main():
  meta=json.loads((a.replay/'record_meta.json').read_text());acc=meta['grad_accum'];y=np.load(a.replay/'y.npy',mmap_mode='r')
  start,end=first['step']*acc,last['step']*acc
  if not 0<=start<end<=len(y):raise ValueError('probe step range outside replay')
- labels=sum(int(np.count_nonzero(y[i:i+256]!=65535)) for i in range(start,end,256));slots=last['tokens_seen']-first['tokens_seen']
+ labels=sum(int(np.count_nonzero(y[i:min(i+256,end)]!=65535)) for i in range(start,end,256));slots=last['tokens_seen']-first['tokens_seen']
  print(json.dumps({'elapsed_s':seconds,'first_step':first['step'],'last_step':last['step'],'slots':slots,'labels':labels,'slots_per_s':slots/seconds,'labels_per_s':labels/seconds,'screen':labels/seconds<55000}))
 if __name__=='__main__':main()
