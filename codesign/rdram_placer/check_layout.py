@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / 'codesign/schemas'
 sys.path.insert(0, str(ROOT / 'scripts'))
 from emit_deployment_layout_v1 import validate_layout as validate_v1
+from audit_icache_hotset import lines_of
 
 
 def schema_validator():
@@ -45,6 +46,43 @@ def check(layout):
         bad('E_REFERENCE', 'tier IDs must be unique and cover all five tiers')
     if len(regions) != len(layout['regions']):
         bad('E_REFERENCE', 'duplicate region ID')
+    for name in ('transfers', 'rsp_commands', 'stream_windows'):
+        ids = [item['id'] for item in layout[name]]
+        if len(ids) != len(set(ids)):
+            bad('E_REFERENCE', 'duplicate ID in ' + name)
+    transfers = {t['id']: t for t in layout['transfers']}
+    sources = layout['sources']
+    for entry in [*layout['tiers'], *layout['regions'], *layout['transfers'],
+                  *layout['icache'], layout['dcache'], layout['pi_rate'], layout['rdram_policy'],
+                  *(x for tier in layout['tiers'] for x in tier['excluded_ranges'])]:
+        if entry['source_ref'] not in sources:
+            bad('E_REFERENCE', 'missing source ' + entry['source_ref'])
+    for layer in range(layout['model']['executed_layers']):
+        if f'decode_layer_{layer}' not in phases:
+            bad('E_REFERENCE', f'missing decode_layer_{layer}')
+    if layout['coverage'] == 'source_bound':
+        # Full build/asset/lifetime provenance checks are not implemented yet.
+        bad('E_COVERAGE', 'source-bound coverage cannot yet be certified')
+    if 'resource_manifest' in layout:
+        rs = layout['resource_manifest']['resources']
+        manifest = {r['id']: r for r in rs}
+        if len(manifest) != len(rs):
+            bad('E_REFERENCE', 'duplicate manifest resource ID')
+        for tier in layout['tiers']:
+            resource = manifest.get(tier['id'])
+            if not resource:
+                bad('E_REFERENCE', tier['id'] + ': missing manifest resource')
+                continue
+            constraints = resource.get('constraints', {})
+            if ('capacity_bytes' in constraints and tier['capacity_bytes'] > constraints['capacity_bytes']):
+                bad('E_TIER_BOUNDS', tier['id'] + ': exceeds manifest capacity')
+            if ('alignment_bytes' in constraints and tier['alignment_bytes'] % constraints['alignment_bytes']):
+                bad('E_ALIGNMENT', tier['id'] + ': manifest alignment')
+    bindings = {b['layout_id'] for b in layout.get('layout_overlay', {}).get('bindings', [])}
+    for r in layout['regions']:
+        for binding in r.get('layout_binding_ids', []):
+            if binding not in bindings:
+                bad('E_REFERENCE', r['id'] + ': missing layout binding ' + binding)
     def live(r):
         return phases if r['lifetime']['kind'] == 'static' else set(r['lifetime']['phases'])
     def offset(r):
@@ -59,7 +97,9 @@ def check(layout):
         pos, size = offset(r), r['reserved_bytes']
         if r['size_bytes'] > size:
             bad('E_REGION_SIZE', r['id'])
-        if pos % r['alignment_bytes'] or pos % tier['alignment_bytes']:
+        if (r['alignment_bytes'] & (r['alignment_bytes'] - 1) or
+            tier['alignment_bytes'] & (tier['alignment_bytes'] - 1) or
+            pos % r['alignment_bytes'] or pos % tier['alignment_bytes']):
             bad('E_ALIGNMENT', r['id'])
         if pos + size > tier['capacity_bytes']:
             bad('E_TIER_BOUNDS', r['id'])
@@ -105,21 +145,91 @@ def check(layout):
         if n > stride or needed > min(dst['size_bytes'], dst['reserved_bytes']):
             bad('E_DMA_SLOT', t['id'])
         alignment = {'PI': 2, 'SP': 8, 'SD': 512}[t['engine']]
-        if offset(src) % alignment or offset(dst) % (8 if t['engine'] == 'SD' else alignment) or n % alignment or stride % alignment:
+        if offset(src) % alignment or offset(dst) % 8 or n % alignment or stride % alignment:
             bad('E_DMA_ALIGNMENT', t['id'])
         allowed = {'PI': {('cart_rom','rdram')}, 'SD': {('sd','rdram')}, 'SP': {('rdram','rsp_dmem'),('rdram','rsp_imem'),('rsp_dmem','rdram')}}
         if (src['tier'], dst['tier']) not in allowed[t['engine']]:
             bad('E_DMA_TIER', t['id'])
-        source_need = n if t['engine'] == 'SP' else t['transfer_bytes']
+        source_need = n if t['engine'] == 'SP' else ((t['transfer_bytes'] + alignment - 1) // alignment) * alignment
         if source_need > src['size_bytes']:
             bad('E_DMA_SOURCE', t['id'])
+        if 'rate_ref' in t and (t['engine'] != 'PI' or t['rate_ref'] != layout['pi_rate']['id']):
+            bad('E_REFERENCE', 'unknown rate for transfer ' + t['id'])
+    for c in layout['rsp_commands']:
+        active = set(c['live_phases'])
+        if not active <= phases:
+            bad('E_LIFETIME', 'command ' + c['id'])
+        for rid, tier in [(c['imem_region'], 'rsp_imem'), *[(r, 'rsp_dmem') for r in c['dmem_regions']]]:
+            region = regions.get(rid)
+            if not region or region['tier'] != tier:
+                bad('E_REFERENCE', c['id'] + ': invalid command region ' + rid)
+            elif not active <= live(region):
+                bad('E_DMA_LIFETIME', c['id'] + ': ' + rid)
+        for tid in c['input_transfer_ids'] + c['output_transfer_ids']:
+            t = transfers.get(tid)
+            if not t or t['engine'] != 'SP':
+                bad('E_REFERENCE', c['id'] + ': invalid SP transfer ' + tid)
+            elif not active <= set(t['live_phases']):
+                bad('E_DMA_LIFETIME', c['id'] + ': ' + tid)
+        if not any(transfers.get(tid, {}).get('destination_region') == c['imem_region']
+                   for tid in c['input_transfer_ids']):
+            bad('E_REFERENCE', c['id'] + ': missing IMEM upload')
+    for w in layout['stream_windows']:
+        t = transfers.get(w['transfer_id'])
+        if (not t or w['backing_region'] not in regions or w['staging_region'] not in regions or
+            t['source_region'] != w['backing_region'] or t['destination_region'] != w['staging_region']):
+            bad('E_REFERENCE', 'invalid stream window ' + w['id'])
+    if 'kv_cache' in layout:
+        k = layout['kv_cache']
+        row = k['heads'] * (k['head_dim'] * k['code_bytes'] +
+              ((k['head_dim'] + k['scale_group_elements'] - 1) // k['scale_group_elements']) * k['scale_bytes'])
+        per = 2 * k['layers'] * row
+        expected = {'rings': 2*k['layers'], 'bytes_per_ring_row': row, 'bytes_per_position': per,
+                    'context_length': m['context_length'], 'committed_bytes': per*m['context_length'],
+                    'staged_bytes': per*k['max_staged_steps'], 'undo_bytes': per*k['max_staged_steps']}
+        if any(k[key] != value for key, value in expected.items()) or k['max_staged_steps'] > m['context_length']:
+            bad('E_KV_CACHE', 'KV geometry mismatch')
+        for kind in ('committed', 'staged', 'undo'):
+            required = k[kind + '_bytes']
+            bs = [b for b in layout['kv_regions'] if b['kind'] == kind]
+            if len(bs) != (1 if required else 0):
+                bad('E_KV_CACHE', kind + ': invalid bindings'); continue
+            if not bs:
+                continue
+            r = regions.get(bs[0]['region_id'])
+            if not r or r['tier'] != 'rdram' or r['size_bytes'] < required:
+                bad('E_KV_CACHE', kind + ': missing or undersized region')
+            elif kind == 'committed' and not {p for p in phases if p.startswith('decode_')} <= live(r):
+                bad('E_KV_CACHE', 'committed KV does not persist through decode')
+    expected_cache_phases = {p for p in phases if p.startswith('decode_')}
+    cache_phases = [a['phase'] for a in layout['icache']]
+    if set(cache_phases) != expected_cache_phases or len(cache_phases) != len(set(cache_phases)):
+        bad('E_ICACHE_REPORT', 'decode audit phase coverage')
     for audit in layout['icache']:
         lines = set()
-        for f in audit['report']['functions'].values():
+        report = audit['report']
+        occ = {}
+        for name, f in report['functions'].items():
             start = int(f['addr'], 16)
             lines.update(range(start // 32, (start + f['size'] + 31) // 32))
+            for index in lines_of(start, f['size']):
+                occ.setdefault(index, []).append(name)
         if len(lines) * 32 > 16384:
             bad('E_ICACHE_HOTSET', audit['phase'])
+        pairs = {}
+        for names in occ.values():
+            for a, b in itertools.combinations(sorted(names), 2):
+                pairs[a, b] = pairs.get((a, b), 0) + 1
+        stated = {(c['a'], c['b']): c['shared_lines'] for c in report['conflicts']}
+        edge = [c for c in report['conflicts'] if c['call_edge']]
+        if (report['missing_roots'] or report['hot_functions'] != len(report['functions']) or
+            report['hot_bytes'] != sum(f['size'] for f in report['functions'].values()) or
+            report['distinct_lines'] != len(occ) or report['footprint_bytes'] != len(occ)*32 or
+            report['footprint_fraction'] != round(len(occ)*32/16384, 3) or
+            report['lines_with_conflict'] != sum(len(names) > 1 for names in occ.values()) or
+            len(stated) != len(report['conflicts']) or stated != pairs or
+            report['call_edge_conflicts'] != edge):
+            bad('E_ICACHE_REPORT', audit['phase'] + ': inconsistent audit or missing roots')
     return {'verdict': 'FAIL' if errors else 'PASS_PARTIAL', 'errors': errors, 'tiers': totals,
             'coverage': 'partial: allocation and selected DMA/output/cache checks; not deployment certification'}
 
