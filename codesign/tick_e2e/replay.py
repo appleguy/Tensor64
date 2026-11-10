@@ -1,17 +1,13 @@
-"""Deterministic, non-preemptive replay of fully priced canonical graphs.
-
-CPU operations must already be split at interrupt checkpoints. This backend
-makes no claim to model interrupt arrival or priority.
-"""
+"""Deterministic, strictly priced replay of canonical event graphs."""
 from __future__ import annotations
 
-import heapq
 import json
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from typing import Mapping
 
-from .event_ir import Graph
+from .event_ir import Graph, IncompleteGraphError
+from .spec import UnpricedService
 from .inventory import Quantity
 
 
@@ -25,55 +21,127 @@ class Span:
     wait_reason: str | None
 
 
-def replay(graph: Graph, prices: Mapping[str, Quantity]) -> tuple[Span, ...]:
-    """Schedule eligible events in lexical ID order, with atomic resources.
+def replay(graph: Graph, prices: Mapping[str, Quantity], *,
+           choices: Mapping[str, str] | None = None) -> tuple[Span, ...]:
+    """Replay explicit choices; ISR arrivals preempt interruptible CPU work.
 
-    Prices are keyed by service reference, as in Graph.bind_services. Missing
-    prices and incomplete graphs fail closed rather than yielding predictions.
+    Nonempty interruptible_at declares preemptible work for Tick. Its offsets
+    are solver checkpoints; Tick models the exact interrupt arrival instead.
     """
-    bound = graph.bind_services(prices)
+    if not graph.complete:
+        raise IncompleteGraphError('partial graph: ' + ', '.join(graph.omissions))
     events = {e.id: e for e in graph.events}
+    groups = defaultdict(set)
+    for e in graph.events:
+        if e.alt_group is not None:
+            groups[e.alt_group].add(e.alt_choice)
+    choices = {} if choices is None else dict(choices)
+    if set(choices) != set(groups) or any(choices[g] not in opts for g, opts in groups.items()):
+        raise ValueError('missing or unknown alternative choice')
+    present = {e.id for e in graph.events if e.alt_group is None or choices[e.alt_group] == e.alt_choice}
+    for lease in graph.leases:
+        if (lease.acquire in present) != (lease.release in present):
+            raise ValueError('alternative leaves an unclosed lease')
+    durations = {}
+    for key in present:
+        e = events[key]
+        if e.service_ref is not None:
+            price = prices.get(e.service_ref)
+            if not isinstance(price, Quantity) or price.unit != 'cp0_tick':
+                raise UnpricedService(e.service_ref)
+            durations[key] = price.value
+        else:
+            durations[key] = 0
+    # Absent nodes are zero-cost dependency pass-throughs. Retain them in the
+    # dependency graph so their predecessors are inherited transitively.
+    triggers = defaultdict(list)
+    for e in graph.events:
+        if e.id in present and e.kind == 'isr':
+            if e.triggered_by not in present:
+                raise ValueError('present ISR has absent trigger')
+            triggers[e.triggered_by].append(e.id)
+    deps = {}
+    for e in graph.events:
+        ds = set(e.prerequisites)
+        if e.kind != 'isr':
+            for dep in e.prerequisites:
+                ds.update(triggers[dep])
+        deps[e.id] = ds
     children = defaultdict(list)
-    pending = {e.id: len(e.prerequisites) for e in graph.events}
-    for event in graph.events:
-        for dep in event.prerequisites:
-            children[dep].append(event.id)
-    ready = {key for key, count in pending.items() if not count}
-    running = []
-    occupied = set()
+    for key, ds in deps.items():
+        for dep in ds:
+            children[dep].append(key)
+    pending = {key: len(ds) for key, ds in deps.items()}
+    ready = {key for key, n in pending.items() if not n}
     dep_ready = defaultdict(int)
-    blocked = set()
+    remaining = {key: durations.get(key, 0) for key in events}
+    running = {}  # id -> (start, end)
+    occupied = {}
+    blocked = {}
     spans = []
     now = 0
-    while ready or running:
-        started = False
-        for key in sorted(ready):
-            event = events[key]
-            if occupied.intersection(event.resources):
-                blocked.add(key)
+    done = 0
+    def finish(key):
+        nonlocal done
+        done += 1
+        for child in children[key]:
+            pending[child] -= 1
+            dep_ready[child] = max(dep_ready[child], now)
+            if pending[child] == 0:
+                ready.add(child)
+    while done < len(events):
+        # Drain absent nodes before arbitration so an ISR made ready by a
+        # zero-cost dependency takes priority at this same tick.
+        absent = sorted(ready - present)
+        if absent:
+            for key in absent:
+                ready.remove(key)
+                finish(key)
+            continue
+        isrs = sorted(k for k in ready if events[k].kind == 'isr')
+        if isrs and 'cpu' in occupied:
+            current = occupied['cpu']
+            op = events[current]
+            if op.kind == 'op' and op.interruptible_at:
+                start, end = running.pop(current)
+                remaining[current] = end - now
+                occupied.pop('cpu')
+                spans.append(Span(current, start, now, op.resources, dep_ready[current], blocked.get(current)))
+                blocked[current] = 'preempted_by_isr'
+                ready.add(current)
+            elif op.kind == 'op':
+                for key in isrs:
+                    blocked[key] = 'isr_blocked_by_atomic'
+        issued_zero = False
+        for key in sorted(ready, key=lambda k: (-events[k].priority, k)):
+            e = events[key]
+            if any(r in occupied for r in e.resources):
+                blocked.setdefault(key, 'resource')
                 continue
             ready.remove(key)
-            occupied.update(event.resources)
-            duration = bound[key].value if key in bound else 0
-            spans.append(Span(key, now, now + duration, event.resources,
-                              dep_ready[key], 'resource' if key in blocked else
-                              ('dependency' if dep_ready[key] else None)))
-            heapq.heappush(running, (now + duration, key))
-            started = True
-        if running:
-            # Process all completions at this tick before arbitrating again.
-            now = running[0][0]
-            while running and running[0][0] == now:
-                _, key = heapq.heappop(running)
-                occupied.difference_update(events[key].resources)
-                for child in children[key]:
-                    pending[child] -= 1
-                    dep_ready[child] = max(dep_ready[child], now)
-                    if pending[child] == 0:
-                        ready.add(child)
-        elif not started:
-            raise RuntimeError('replay deadlock')
-    return tuple(spans)
+            start, end = now, now + remaining[key]
+            if end == now:
+                spans.append(Span(key, start, end, e.resources, dep_ready[key], blocked.get(key)))
+                finish(key)
+                issued_zero = True
+                break
+            running[key] = (start, end)
+            for resource in e.resources:
+                occupied[resource] = key
+        if issued_zero:
+            continue
+        if not running:
+            raise ValueError('dependency cycle introduced by ISR completion fence')
+        now = min(end for start, end in running.values())
+        for key in sorted(k for k, (_, end) in running.items() if end == now):
+            start, end = running.pop(key)
+            e = events[key]
+            for resource in e.resources:
+                del occupied[resource]
+            spans.append(Span(key, start, end, e.resources, dep_ready[key],
+                              blocked.get(key, 'dependency' if dep_ready[key] else None)))
+            finish(key)
+    return tuple(sorted(spans, key=lambda s: (s.start, -events[s.event_id].priority, s.event_id, s.end)))
 
 
 def timeline_json(spans: tuple[Span, ...]) -> str:

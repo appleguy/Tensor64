@@ -27,6 +27,12 @@ class Event:
     size: Quantity | None = None
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
+    kind: str = "op"
+    triggered_by: str | None = None
+    interruptible_at: tuple[int, ...] = ()
+    priority: int = 0
+    alt_group: str | None = None
+    alt_choice: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +70,22 @@ class Graph:
             for refs in (event.prerequisites, event.resources, event.reads, event.writes):
                 if not isinstance(refs, tuple) or any(not isinstance(x, str) or not x.strip() for x in refs):
                     raise ValueError('event references must be immutable nonempty strings')
+            if event.kind not in ('op', 'isr') or type(event.priority) is not int or event.priority != (1 if event.kind == 'isr' else 0):
+                raise ValueError('invalid event kind or priority')
+            if (not isinstance(event.interruptible_at, tuple) or
+                    any(type(x) is not int or x <= 0 for x in event.interruptible_at) or
+                    tuple(sorted(set(event.interruptible_at))) != event.interruptible_at or
+                    (event.interruptible_at and (event.kind != 'op' or event.resources != ('cpu',)))):
+                raise ValueError('invalid interrupt checkpoints')
+            if event.kind == 'isr':
+                if (event.resources != ('cpu',) or not event.triggered_by or
+                        event.prerequisites != (event.triggered_by,) or event.interruptible_at):
+                    raise ValueError('ISR requires only its trigger as prerequisite and CPU service')
+            elif event.triggered_by is not None:
+                raise ValueError('only ISR may have a trigger')
+            if ((event.alt_group is None) != (event.alt_choice is None) or
+                    any(not isinstance(x, str) or not x.strip() for x in (event.alt_group, event.alt_choice) if x is not None)):
+                raise ValueError('invalid alternative')
             if event.service_ref is not None and (not isinstance(event.service_ref, str) or not event.service_ref.strip()):
                 raise ValueError('invalid service reference')
             if event.size is not None and (not isinstance(event.size, Quantity) or event.size.unit != 'byte'):
