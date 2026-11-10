@@ -17,6 +17,8 @@ type Review struct {
 	Verdict string         `json:"verdict"`
 	Scores  map[string]int `json:"scores"`
 	Defects []string       `json:"defects"`
+	// CandidateID is the production critic schema's name for ID (prompts/06_critic.md).
+	CandidateID string `json:"candidate_id"`
 }
 type count struct {
 	Total    int `json:"total"`
@@ -57,6 +59,11 @@ func evaluate(key []Key, reviews []Review) (result, error) {
 	}
 	seen := map[string]bool{}
 	for _, r := range reviews {
+		if r.ID == "" {
+			r.ID = r.CandidateID
+		} else if r.CandidateID != "" && r.CandidateID != r.ID {
+			return out, fmt.Errorf("review id %q disagrees with candidate_id %q", r.ID, r.CandidateID)
+		}
 		c := classes[r.ID]
 		if c == "" || seen[r.ID] {
 			return out, fmt.Errorf("unknown or duplicate review %q", r.ID)

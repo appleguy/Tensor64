@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 )
@@ -18,12 +19,29 @@ func TestCalibrationThresholdsAndCompleteness(t *testing.T) {
 				v = "accept"
 				d = nil
 			}
-			rs = append(rs, Review{id, v, map[string]int{"correctness": 3, "coherence": 3, "usefulness": 3, "voice": 3}, d})
+			rs = append(rs, Review{ID: id, Verdict: v, Scores: map[string]int{"correctness": 3, "coherence": 3, "usefulness": 3, "voice": 3}, Defects: d})
 		}
 	}
 	got, e := evaluate(keys, rs)
 	if e != nil || !got.Pass {
 		t.Fatal(got, e)
+	}
+	// The production critic schema names the field candidate_id.
+	var prod []Review
+	for _, r := range rs {
+		b, _ := json.Marshal(map[string]any{"candidate_id": r.ID, "verdict": r.Verdict, "scores": r.Scores, "defects": r.Defects})
+		var pr Review
+		if e = json.Unmarshal(b, &pr); e != nil {
+			t.Fatal(e)
+		}
+		prod = append(prod, pr)
+	}
+	if got, e = evaluate(keys, prod); e != nil || !got.Pass {
+		t.Fatal("candidate_id reviews:", got, e)
+	}
+	prod[0].ID = "other"
+	if _, e = evaluate(keys, prod); e == nil {
+		t.Fatal("accepted id/candidate_id mismatch")
 	}
 	if _, e = evaluate(keys, rs[:89]); e == nil {
 		t.Fatal("accepted incomplete result")
