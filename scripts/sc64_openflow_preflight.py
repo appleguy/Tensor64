@@ -89,12 +89,67 @@ def audit_lpf(text):
     return unsupported
 
 
+def top_port_bits(verilog):
+    """Parse only the explicit, non-ANSI port form produced for SC64 top."""
+    match = re.search(r"(?ms)^module top\s*\((.*?)^\);(.*?)(?:^\s*wire clk;)", verilog)
+    if not match:
+        raise ValueError("cannot verify top port declarations")
+    names = [name.strip() for name in match.group(1).split(",") if name.strip()]
+    if not names or any(not re.fullmatch(r"\w+", name) for name in names):
+        raise ValueError("unexpected top port header")
+    declarations = re.findall(r"(?m)^\s*(?:input|output|inout)\s+(?:wire\s+)?(?:\[(\d+):(\d+)\]\s*)?(\w+)\s*;", match.group(2))
+    declared = [name for _, _, name in declarations]
+    if sorted(names) != sorted(declared) or len(set(declared)) != len(declared):
+        raise ValueError("top port header/declarations mismatch")
+    bits = set()
+    for msb, lsb, name in declarations:
+        if not msb:
+            bits.add(name)
+        else:
+            hi, lo = int(msb), int(lsb)
+            if hi < lo or hi - lo > 1024:
+                raise ValueError("unexpected top port range")
+            bits.update(f"{name}[{bit}]" for bit in range(lo, hi + 1))
+    return bits
+
+
+def normalize_allports(text, ports):
+    """Remove redundant default only with exact per-bit constraints verified.
+
+    Every other statement remains byte-for-byte unchanged, including unsupported
+    timing and electrical directives. The output still requires audit_lpf.
+    """
+    default = list(re.finditer(r"(?m)^\s*IOBUF\s+ALLPORTS\s+IO_TYPE=(\w+)\s*;", text))
+    if len(default) != 1 or not ports:
+        raise ValueError("expected exactly one ALLPORTS default and nonempty top")
+    matches = list(re.finditer(r'(?m)^\s*IOBUF\s+PORT\s+"([^"]+)"\s+([^;]*);', text))
+    names = [m.group(1) for m in matches]
+    if len(names) != len(set(names)) or set(names) != ports:
+        raise ValueError("per-port IOBUF coverage does not match top")
+    locations = re.findall(r'(?m)^\s*LOCATE\s+COMP\s+"([^"]+)"\s+SITE\s+"([^"]+)"\s*;', text)
+    pins = [name for name, _ in locations]
+    sites = [site for _, site in locations]
+    if len(pins) != len(set(pins)) or set(pins) != ports or len(sites) != len(set(sites)):
+        raise ValueError("LOCATE coverage or unique sites do not match top")
+    for item in matches:
+        attrs = re.findall(r'(?:^|\s)IO_TYPE=(\w+)(?=\s|$)', item.group(2))
+        if item.start() < default[0].start() or attrs != [default[0].group(1)]:
+            raise ValueError("ALLPORTS is not redundant for every port")
+    return text[:default[0].start()] + "\n# ALLPORTS is redundant: every top bit explicitly has the same IO_TYPE.\n" + text[default[0].end():]
+
+
+def unsupported_hardcells(verilog):
+    # These are explicit backend capability gaps, not black boxes to tie off.
+    return sorted(set(re.findall(r"(?m)^\s*(ODDRXE|EFB|EHXPLLJ)\s+\w+\s*\(", verilog)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=pathlib.Path, help="private SC64 source tree")
     parser.add_argument("output", type=pathlib.Path, help="new, private output directory (must not exist)")
     parser.add_argument("--sv2v", default="sv2v")
     parser.add_argument("--repair-sc64-inouts", action="store_true", help="experimentally replace verified SC64 links with Verilog tran primitives")
+    parser.add_argument("--normalize-allports", action="store_true", help="write a diagnostic LPF with verified redundant ALLPORTS removed; all other constraints retained")
     args = parser.parse_args()
     project = (args.source / "fw/project/lcmxo2").resolve()
     ldf = project / "sc64.ldf"
@@ -131,7 +186,12 @@ def main():
         print(f"BLOCKED: missing $readmemh input {name} (relative to {project})")
     lpf = project / "sc64.lpf"
     try:
-        unsupported = audit_lpf(lpf.read_text())
+        lpf_text = lpf.read_text()
+        if args.normalize_allports:
+            lpf_text = normalize_allports(lpf_text, top_port_bits(converted))
+            (args.output / "sc64-normalized-diagnostic.lpf").write_text(lpf_text)
+            print("Verified ALLPORTS redundant for every top bit; remaining LPF is not yet certified.")
+        unsupported = audit_lpf(lpf_text)
     except (OSError, ValueError) as exc:
         print(f"BLOCKED: cannot audit LPF: {exc}")
         return 1
@@ -139,7 +199,10 @@ def main():
         kinds = sorted({item.split()[0] for item in unsupported})
         print(f"BLOCKED: {len(unsupported)} LPF statements not safely handled: {', '.join(kinds)}")
         (args.output / "lpf-unsupported.txt").write_text(";\n".join(unsupported) + ";\n")
-    if broken or missing or unsupported:
+    hardcells = unsupported_hardcells(converted)
+    if hardcells:
+        print(f"BLOCKED: experimental MachXO2 backend lacks validated support for hard cells: {', '.join(hardcells)}")
+    if broken or missing or unsupported or hardcells:
         print("No synthesis, route, timing, or bitstream was attempted by this preflight.")
         return 1
     # Absence of known hazards is not proof of correctness; multiple other inouts

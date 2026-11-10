@@ -1,8 +1,9 @@
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
-from sc64_openflow_preflight import INOUT_LINKS, INOUT_WIDTHS, inspect_conversion, repair_inouts, audit_lpf
+from sc64_openflow_preflight import INOUT_LINKS, INOUT_WIDTHS, inspect_conversion, repair_inouts, audit_lpf, normalize_allports, top_port_bits, unsupported_hardcells
 
 
 def fixture():
@@ -75,6 +76,58 @@ class ConversionGuardTest(unittest.TestCase):
         self.assertEqual([x.split()[0] for x in audit_lpf(lpf)], ['IOBUF', 'INPUT_SETUP', 'BLOCK', 'BANK'])
         with self.assertRaises(ValueError):
             audit_lpf('LOCATE COMP "clk" SITE "3"')
+
+    def test_allports_requires_complete_matching_pin_and_type_coverage(self):
+        v = 'module top(\na, b\n);\ninput a;\ninout [1:0] b;\nwire clk;\nendmodule'
+        ports = top_port_bits(v)
+        self.assertEqual(ports, {'a', 'b[0]', 'b[1]'})
+        lpf = 'IOBUF ALLPORTS IO_TYPE=LVCMOS33;\n' + ''.join(
+            f'IOBUF PORT "{p}" IO_TYPE=LVCMOS33 PULLMODE=UP;\nLOCATE COMP "{p}" SITE "{i}";\n' for i, p in enumerate(sorted(ports))) + 'INPUT_SETUP GROUP "d" INPUT_DELAY 5 ns;\n'
+        result = normalize_allports(lpf, ports)
+        self.assertNotIn('IOBUF ALLPORTS', result)
+        self.assertIn('INPUT_SETUP GROUP "d" INPUT_DELAY 5 ns;', result)
+        self.assertEqual(len(audit_lpf(result)), 1)
+        for bad in [lpf.replace('LOCATE COMP "a" SITE "0";', ''),
+                    lpf.replace('IOBUF PORT "a"', 'IOBUF PORT "other"'),
+                    lpf.replace('LOCATE COMP "a" SITE "0"', 'LOCATE COMP "a" SITE "1"'),
+                    lpf.replace('IO_TYPE=LVCMOS33 PULLMODE', 'IO_TYPE=LVCMOS18 PULLMODE', 1),
+                    lpf + 'IOBUF PORT "a" IO_TYPE=LVCMOS33;\n',
+                    lpf.replace('ALLPORTS', 'OTHER')]:
+            with self.assertRaises(ValueError):
+                normalize_allports(bad, ports)
+        with self.assertRaises(ValueError):
+            top_port_bits(v.replace('input a;', 'input c;'))
+
+    def test_hard_blockers_are_not_tied_off(self):
+        self.assertEqual(unsupported_hardcells('ODDRXE d();\nEFB e();\nEHXPLLJ p();\n'), ['EFB', 'EHXPLLJ', 'ODDRXE'])
+
+    @unittest.skipUnless(os.environ.get('SC64_LATTICE_ODDRXE_MODEL'), 'private Lattice simulation model not provided')
+    def test_vendor_oddrxe_samples_both_data_on_rising_edge(self):
+        # Vendor library is supplied externally; never copied into this repo.
+        bench = """`timescale 1ns/1ps
+        module globals; wire GSRNET = 1'b1; wire PURNET = 1'b1; endmodule
+        module tb;
+          globals GSR_INST(); globals PUR_INST();
+          reg d0=0,d1=0,rst=1,clk=0; wire q;
+          ODDRXE dut(.D0(d0),.D1(d1),.RST(rst),.SCLK(clk),.Q(q));
+          initial begin
+            #3; if(q !== 0) $fatal(1,"reset");
+            rst=0; d0=1; d1=0; #2 clk=1; #2;
+            if(q !== 1) $fatal(1,"rise D0");
+            d0=0; d1=1; #2 clk=0; #2;
+            if(q !== 0) $fatal(1,"fall captures earlier D1");
+            #2 clk=1; #2; if(q !== 0) $fatal(1,"next rise D0");
+            d1=0; #2 clk=0; #2; if(q !== 1) $fatal(1,"next fall D1");
+            rst=1; #2; if(q !== 0) $fatal(1,"async reset");
+            $finish;
+          end
+        endmodule"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / 'tb.v'
+            path.write_text(bench)
+            exe = str(path.with_suffix('.out'))
+            subprocess.run(['iverilog', '-g2012', '-s', 'tb', '-o', exe, str(path), os.environ['SC64_LATTICE_ODDRXE_MODEL']], check=True)
+            subprocess.run(['vvp', exe], check=True)
 
     def test_tran_simulates_both_directions_and_release(self):
         source = '''module tb;
