@@ -1,0 +1,23 @@
+{
+  "status": "frozen before v2 measurement; predictions, not results",
+  "basis": {
+    "evidence": "MEASURED-PHYS from docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md; simple analytic extrapolation, not a fitted fixed-cost model",
+    "limitations": "64 KiB read observations only; no v2 held-out validation, write, contention, or warm-soak calibration"
+  },
+  "dma_size": {
+    "prediction": "At 64 KiB, fast and control read rates should be near 19.46 and 14.81 MB/s respectively; smaller transfers should have lower effective throughput, and larger transfers should approach the byte-rate asymptote.",
+    "uncertainty": "The apparent 0.22-0.23 ms residual at 64 KiB includes effects other than fixed DMA setup; its extrapolation as a per-DMA intercept is not justified without the sweep. No numerical token saving is predicted."
+  },
+  "contention": {
+    "prediction": "Concurrent SP DMA or cache-miss-heavy CPU traffic will not improve PI rate; the slowdown may be small if the PI bus remains the bottleneck.",
+    "uncertainty": "No numerical slowdown predicted: runtime SP duty cycle and arbitration response must be measured."
+  },
+  "writes": {
+    "prediction": "Both fast timings may be byte-exact for writes, but read exactness does not establish write safety; either may fail.",
+    "uncertainty": "Low confidence; 32 MiB exact readback per timing required."
+  },
+  "warm_soak": {
+    "prediction": "At least 1 GiB of fast reads will have zero mismatches on this console.",
+    "uncertainty": "Extrapolation from 128 MiB read exactness; temperature, correlation, and failures are unknown. If exactly 1 GiB yields zero bad bytes, the independent-byte rule-of-three upper bound is 2.7939677238464355e-9 per byte, not a guarantee."
+  }
+}
