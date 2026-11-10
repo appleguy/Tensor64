@@ -1,6 +1,7 @@
 """Differential-test cart BPE against the tokenizers library."""
 import ctypes as c
 import json
+import os
 import random
 import string
 import subprocess
@@ -12,7 +13,7 @@ from benchmarks.n64.g3_champ16k_runtime_v1.test_visitor_cart_reader import Cart,
 
 
 def main():
-    path = ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json'
+    path = Path(os.environ.get('T64_TEST_TOKENIZER', ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json'))
     doc = json.loads(path.read_text())
     blob = build(doc)
     tokenizer = Tokenizer.from_file(str(path))
