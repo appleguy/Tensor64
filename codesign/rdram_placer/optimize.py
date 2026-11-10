@@ -30,8 +30,18 @@ def solve(spec):
     if not objects or not phases or len({o['id'] for o in objects}) != len(objects):
         raise ValueError('nonempty unique objects and phases required')
     capacities = spec['capacities']
-    if set(capacities) != set(TIERS) or not 0 < capacities['rdram'] <= POLICY or not 0 < capacities['cart_rom'] <= 67108864:
-        raise ValueError('invalid tier capacities or strict RDRAM policy')
+    policy = spec.get('rdram_policy_bytes', POLICY)
+    if (set(capacities) != set(TIERS) or
+        any(isinstance(v, bool) or not isinstance(v, int) for v in capacities.values()) or
+        isinstance(policy, bool) or not isinstance(policy, int) or not 0 < policy <= POLICY or
+        not 0 < capacities['rdram'] <= (PHYSICAL if 'rdram_policy_bytes' in spec else POLICY) or
+        not 0 < capacities['cart_rom'] <= 67108864):
+        raise ValueError('invalid physical capacities or strict RDRAM policy')
+    def fixed_offset(obj):
+        value = obj['fixed_offset']
+        if obj.get('fixed_tier') == 'rdram' and 0x80000000 <= value < 0xc0000000:
+            return value & 0x1fffffff
+        return value
     for o in objects:
         for key in ('size_bytes', 'alignment_bytes', 'bytes_per_token', 'requests_per_token'):
             if isinstance(o[key], bool) or not isinstance(o[key], int) or o[key] < (1 if key in ('size_bytes', 'alignment_bytes') else 0):
@@ -40,7 +50,7 @@ def solve(spec):
             raise ValueError(f"{o['id']}: invalid phases")
         if o.get('fixed_tier') not in (None, *TIERS):
             raise ValueError(f"{o['id']}: invalid fixed tier")
-        if 'fixed_offset' in o and (o.get('fixed_tier') not in TIERS or not isinstance(o['fixed_offset'], int) or o['fixed_offset'] < 0 or o['fixed_offset'] % o['alignment_bytes']):
+        if 'fixed_offset' in o and (o.get('fixed_tier') not in TIERS or isinstance(o['fixed_offset'], bool) or not isinstance(o['fixed_offset'], int) or o['fixed_offset'] < 0 or fixed_offset(o) % o['alignment_bytes']):
             raise ValueError(f"{o['id']}: fixed offset requires aligned fixed tier")
         if o.get('pinned') and o.get('fixed_tier', 'rdram') != 'rdram':
             raise ValueError(f"{o['id']}: pinned object must reside in RDRAM")
@@ -65,7 +75,11 @@ def solve(spec):
         if 'fixed_tier' in o:
             h.addConstr(x[i, o['fixed_tier']] == 1)
         if 'fixed_offset' in o:
-            h.addConstr(address[i, o['fixed_tier']] == o['fixed_offset'])
+            h.addConstr(address[i, o['fixed_tier']] == fixed_offset(o))
+    for phase in phases:
+        active = [i for i, o in enumerate(objects) if phase in o['live_phases']]
+        if active:
+            h.addConstr(sum(objects[i]['size_bytes'] * x[i, 'rdram'] for i in active) <= policy)
     for i, a in enumerate(objects):
         for j in range(i + 1, len(objects)):
             b = objects[j]

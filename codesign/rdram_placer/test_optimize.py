@@ -29,6 +29,22 @@ class OptimizerTests(unittest.TestCase):
         self.spec['objects'][1]['access_evidence']='unknown'
         with self.assertRaises(ValueError): solve(self.spec)
 
+    def test_fixed_stack_above_policy_extent_and_alias_collision(self):
+        def obj(name, addr, size):
+            return dict(id=name, size_bytes=size, alignment_bytes=64, live_phases=['decode'],
+                        bytes_per_token=0, requests_per_token=0, access_evidence='STATIC',
+                        pinned=True, fixed_tier='rdram', fixed_offset=addr)
+        spec = dict(phases=['decode'], capacities={'rdram':8388608,'cart_rom':1024},
+                    rdram_policy_bytes=7597480, objects=[obj('code',0x80000000,64),
+                                                         obj('stack',0x807f0000,65536)])
+        result = solve(spec)
+        self.assertEqual(result['placements'][1]['offset_bytes'], 0x7f0000)
+        collision = copy.deepcopy(spec)
+        collision['objects'].append(obj('alias',0xa0000000,64))
+        with self.assertRaises(ValueError): solve(collision)
+        spec['rdram_policy_bytes'] = 65536
+        with self.assertRaises(ValueError): solve(spec)
+
     def test_critical_path_can_favor_smaller_unhidden_load(self):
         def asset(name, n):
             return dict(id=name, size_bytes=64, alignment_bytes=64, live_phases=['decode'],
