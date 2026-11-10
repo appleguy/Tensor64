@@ -1,0 +1,95 @@
+package factory
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestCriticPassEligibilityAndDisposition(t *testing.T) {
+	for outcome, want := range map[string]bool{"drafted_critic_deferred": true, "critic_accepted_unclean": true, "held": false, "": false} {
+		if got := criticEligible(outcome); got != want {
+			t.Fatalf("%s: %v", outcome, got)
+		}
+	}
+	for verdict, want := range map[string]bool{"accept": true, "repair": false, "reject": false} {
+		if got := criticAccepted(verdict); got != want {
+			t.Fatalf("%s: %v", verdict, got)
+		}
+	}
+}
+func TestCriticPassLists(t *testing.T) {
+	dir := t.TempDir()
+	skip := filepath.Join(dir, "skip")
+	sup := filepath.Join(dir, "sup")
+	if err := os.WriteFile(skip, []byte("a\treason\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sup, []byte("b\t/replacement/run\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("T64_QA_SKIP_FILE", skip)
+	t.Setenv("T64_QA_SUPERSEDED_FILE", sup)
+	if v, e := leadAuditSkip("a"); e != nil || v != "reason" {
+		t.Fatal(v, e)
+	}
+	if v, e := leadAuditSuperseded("b", "/old/run"); e != nil || v == "" {
+		t.Fatal(v, e)
+	}
+	if v, e := leadAuditSuperseded("b", "/replacement/run"); e != nil || v != "" {
+		t.Fatal(v, e)
+	}
+}
+func TestCriticPassResumeReceipt(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "qa-critic-reviewed.json")
+	data := []byte(`{"review_bundle_sha256":"bound","reviews":[{"candidate_id":"a","verdict":"accept"},{"candidate_id":"b","verdict":"repair","defects":["context"]}]}`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	b, e := readReviewBundle(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	n, _, why := reviewDisposition(b)
+	if n != 1 || len(why) != 1 {
+		t.Fatal(n, why)
+	}
+}
+
+func TestCriticPassNoThinkingRequest(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Template struct {
+				Enable *bool `json:"enable_thinking"`
+			} `json:"chat_template_kwargs"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.Template.Enable == nil || *body.Template.Enable {
+			t.Error("thinking was not disabled")
+		}
+		fmt.Fprint(w, serverJSON(`{"reviews":[]}`))
+	}))
+	defer server.Close()
+	l := LocalChatInvoker{PoolDir: t.TempDir(), CriticBase: server.URL + "/v1", DisableThinking: true}
+	result, err := l.Invoke(t.Context(), localRequest(t, "critic"))
+	if err != nil || len(result.RequestSHA256) != 64 {
+		t.Fatal(result, err)
+	}
+}
+
+func TestCriticPassRejectRequiresReason(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reply.json")
+	if err := os.WriteFile(path, []byte(`{"reviews":[{"verdict":"repair","defects":[]}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if criticRejectionReasons(path) == nil {
+		t.Fatal("missing reject reason accepted")
+	}
+}

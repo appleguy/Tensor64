@@ -50,12 +50,13 @@ func sabiSlots() int {
 // LocalChatInvoker sends exactly one user message, with no tools or prior turns.
 // Slots and FIFO wait tickets live on the shared filesystem, not in Go memory.
 type LocalChatInvoker struct {
-	PoolDir    string
-	AuthorBase string
-	SabiBase   string
-	CriticBase string
-	Client     *http.Client
-	RetryDelay time.Duration
+	PoolDir         string
+	AuthorBase      string
+	SabiBase        string
+	CriticBase      string
+	Client          *http.Client
+	RetryDelay      time.Duration
+	DisableThinking bool // optional per-request fast review; does not change server settings
 }
 
 type LocalRetryExhausted struct {
@@ -145,6 +146,17 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 	requestBody, err := localChatBody(wireModel, r.Prompt, maxTokens)
 	if err != nil {
 		return ModelResult{}, err
+	}
+	if l.DisableThinking && r.Role == "critic" {
+		var body map[string]any
+		if err := json.Unmarshal(requestBody, &body); err != nil {
+			return ModelResult{}, err
+		}
+		body["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
+		requestBody, err = json.Marshal(body)
+		if err != nil {
+			return ModelResult{}, err
+		}
 	}
 	digest := sha256.Sum256(requestBody)
 	requestSHA := hex.EncodeToString(digest[:])

@@ -115,6 +115,7 @@ func main() {
 	out := flag.String("out", "", "output directory (kept.tsv, dropped.tsv, summary.json)")
 	skipPath := flag.String("skip", "", "Lead skip list (unit_id<TAB>reason)")
 	supPath := flag.String("superseded", "", "superseded list (unit_id<TAB>replacement run root)")
+	criticRoots := flag.String("critic-roots", "", "comma-separated run roots requiring the new critic pass")
 	noShare := flag.Float64("bare-no-share", 0.05, "largest share of kept answers that may open with a bare No.")
 	flag.Parse()
 	if *out == "" || flag.NArg() == 0 {
@@ -140,12 +141,22 @@ func main() {
 	var bareNoOnly []row
 	counts := map[string]int{}
 	accepted := 0
+	required := map[string]bool{}
+	for _, r := range strings.Split(*criticRoots, ",") {
+		if r != "" {
+			required[filepath.Clean(r)] = true
+		}
+	}
 	for _, root := range flag.Args() {
 		root = filepath.Clean(root)
 		dirs, _ := filepath.Glob(filepath.Join(root, "units", "*", "*"))
 		sort.Strings(dirs)
 		for _, dir := range dirs {
-			path := latestReviewed(dir)
+			path, err := selectedReviewed(dir, required[root])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			if path == "" {
 				continue
 			}
@@ -216,4 +227,18 @@ func main() {
 	summary, _ := json.MarshalIndent(map[string]any{"accepted": accepted, "kept": len(kept), "dropped": len(dropped), "reasons": counts}, "", "  ")
 	write("summary.json", []string{string(summary)})
 	fmt.Println(string(summary))
+}
+
+// Required roots never fall back to a prior review when a pass is held or incomplete.
+func selectedReviewed(dir string, required bool) (string, error) {
+	if !required {
+		return latestReviewed(dir), nil
+	}
+	path := filepath.Join(dir, "qa-critic-reviewed.json")
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	return path, nil
 }

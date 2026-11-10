@@ -106,6 +106,7 @@ type PipelineOptions struct {
 	HoldOnly          bool
 	StopAfterCalls    int
 	sessionStartCalls int
+	criticPass        bool // permits re-review of historical Luna-authored drafts only
 	RouteBinding      RouteBinding
 	verifiedPlanSHA   string
 }
@@ -800,7 +801,11 @@ func invokeRecorded(ctx context.Context, opts PipelineOptions, family, role, pro
 		binding = opts.RouteBinding.Critic
 	}
 	if err := opts.RouteBinding.Validate(); err != nil {
-		return "", CallReceipt{}, err
+		a, aerr := knownModel("codex/gpt-6-luna")
+		c, cerr := knownModel("local/glm-5.3-flash")
+		if !opts.criticPass || role != "critic" || aerr != nil || cerr != nil || opts.RouteBinding.Author != a || opts.RouteBinding.Critic != c {
+			return "", CallReceipt{}, err
+		}
 	}
 	if binding.Family != family {
 		return "", CallReceipt{}, errors.New("call family differs from plan binding")

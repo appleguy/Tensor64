@@ -1,0 +1,29 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"tensor64/curriculum-factory-v1/internal/factory"
+	"time"
+)
+
+func main() {
+	repo := flag.String("repo", "", "lane worktree root")
+	timeout := flag.Duration("timeout", 4*time.Minute, "maximum time per critic call, including queue wait")
+	limit := flag.Int("max-units", 0, "stop after this many eligible units; zero means all")
+	flag.Parse()
+	if *repo == "" || flag.NArg() == 0 || *timeout <= 0 || *limit < 0 {
+		fmt.Fprintln(os.Stderr, "usage: qa-critic --repo WORKTREE [--timeout 4m] RUN_ROOT...")
+		os.Exit(2)
+	}
+	report, err := factory.RunCriticPass(context.Background(), *repo, flag.Args(), factory.LocalChatInvoker{DisableThinking: true}, *timeout, *limit)
+	b, _ := json.MarshalIndent(report, "", "  ")
+	fmt.Println(string(b))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
