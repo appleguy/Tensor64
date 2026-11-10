@@ -1,18 +1,21 @@
 """Opt-in replacement of a canonical G3 GEMV command with SP DMA events.
 
-The expansion is a conservative serialized execution scenario, not a model of
-actual DMA overlap. Only source-known G3 geometries are accepted; fenced tiles retain their
+The default is a conservative serialized scenario. Non-tiled GEMV optionally
+exposes the source prefetch partial order without pricing DMEM contention.
+Only source-known G3 geometries are accepted; fenced tiles retain their
 output DMA and counter ordering.
 """
 from dataclasses import replace
 import re
 
 from codesign.event_sim import g3_sim
-from . import sp_gemv
+from . import sp_gemv, sp_gemv_overlap
 from .event_ir import Graph
 
 
-def expand_g3_gemv(graph: Graph, prefix: str) -> Graph:
+def expand_g3_gemv(graph: Graph, prefix: str, *, overlap: bool = False) -> Graph:
+    if type(overlap) is not bool:
+        raise TypeError('overlap must be boolean')
     if not isinstance(graph, Graph) or not isinstance(prefix, str):
         raise TypeError('graph and kernel prefix required')
     match = re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(q|k|v|o|wd|ed)', prefix)
@@ -27,7 +30,7 @@ def expand_g3_gemv(graph: Graph, prefix: str) -> Graph:
     if (original is None or original.operation != 'rsp_command_opaque'
             or original.size is None or original.size.value != shape[0] * 4):
         raise ValueError('missing or mismatched GEMV command')
-    inner = sp_gemv.expand(prefix + '.sp', *shape)
+    inner = (sp_gemv_overlap if overlap else sp_gemv).expand(prefix + '.sp', *shape)
     activation = prefix + '.activation@0'
     raw = prefix + '.raw@0'
     if activation not in original.reads or raw not in original.writes:
@@ -60,7 +63,7 @@ def expand_g3_gemv(graph: Graph, prefix: str) -> Graph:
     leases = tuple(replace(l, acquire=first_output)
                    if l.acquire == target and (l.region == prefix + '.raw' or l.region == 'scratch.raw')
                    else l for l in graph.leases)
-    return replace(graph, events=tuple(events), leases=leases, complete=False,
+    return replace(graph, events=tuple(events), leases=leases + inner.leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
 
 

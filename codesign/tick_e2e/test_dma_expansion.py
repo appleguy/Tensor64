@@ -73,6 +73,17 @@ class DmaExpansionTest(unittest.TestCase):
         spec = Spec.from_dict(supported())
         self.assertEqual(graph, compile_token_graph(spec, expand_dma=('p00.eg', 'p00.eu')))
 
+    def test_overlap_variant_integrates_with_ring_and_raw_leases(self):
+        spec = Spec.from_dict(supported())
+        graph = compile_token_graph(spec, expand_dma=('p00.q',), dma_overlap=True)
+        events = {e.id: e for e in graph.events}
+        self.assertIn('ring0.shared@0', events['p00.q.sp.chunk0.weight1'].reads)
+        self.assertIn('p00.q.raw@0', events['p00.q.sp.chunk0.output'].writes)
+        self.assertEqual(128, len([l for l in graph.leases if l.region.startswith('p00.q.sp.weight')]))
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            compile_token_graph(spec, expand_dma=('p00.wg',), dma_overlap=True)
+
     def test_refuses_unknown_or_duplicate_expansion(self):
         for graph, name in ((self.original, 'p00.wg'), (self.original, 'p00.eg'),
                             (self.original, 'p99.q'), (self.graph, 'p00.q')):

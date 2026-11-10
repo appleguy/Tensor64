@@ -8,7 +8,11 @@ from .g3_recipe import compile_g3_reference
 from .spec import Spec, UnpricedService, compile_inventory
 
 
-def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = ()):
+def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False):
+    if type(dma_overlap) is not bool:
+        raise TypeError('dma_overlap must be boolean')
+    if dma_overlap and not expand_dma:
+        raise ValueError('dma_overlap requires expanded kernels')
     if not isinstance(expand_dma, tuple) or any(not isinstance(x, str) for x in expand_dma):
         raise TypeError('expand_dma must be a tuple of kernel ids')
     if len(set(expand_dma)) != len(expand_dma):
@@ -45,6 +49,8 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if expand_dma:
         from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:
+            if dma_overlap and ('.attention.' in prefix or prefix.endswith(('.wg', '.wu', '.eg', '.eu'))):
+                raise ValueError('overlap expansion only supports non-tiled GEMV')
             if '.attention.' in prefix:
                 from .sp_attention import expand_half
                 graph = expand_half(graph, prefix)
@@ -53,5 +59,5 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
             elif prefix.endswith(('.eg', '.eu')):
                 graph = expand_g3_expert(graph, prefix)
             else:
-                graph = expand_g3_gemv(graph, prefix)
+                graph = expand_g3_gemv(graph, prefix, overlap=dma_overlap)
     return graph
