@@ -8,7 +8,7 @@ from statistics import median
 
 ROOT = Path('/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2')
 SIZES = (2048, 4096, 8192, 12288, 16384, 16384, 12288, 8192, 4096, 2048)
-TRAIN = (2048, 8192, 16384)
+TRAIN = (2048, 4096, 8192, 12288, 16384)
 PATTERN = re.compile(r'T64BENCH,G3_SAMPLER,block=(\d+),n=(\d+),pattern=(\d+),rep=(\d+),ticks=(\d+),winner=(\d+)')
 
 
@@ -35,7 +35,8 @@ def capture(path):
 def predict(nodes, n):
     if n in nodes:
         return nodes[n]
-    for lo, hi in zip(TRAIN, TRAIN[1:]):
+    sizes = sorted(nodes)
+    for lo, hi in zip(sizes, sizes[1:]):
         if lo < n < hi:
             return nodes[lo] + (nodes[hi] - nodes[lo]) * Fraction(n - lo, hi - lo)
     raise ValueError('outside measured range')
@@ -46,18 +47,34 @@ def main():
     second, sha1 = capture(ROOT / 'guest-1.log')
     nodes = {n: first[n, 0] for n in TRAIN}
     heldout = []
-    for (n, pattern), measured in sorted(second.items()):
-        estimate = predict(nodes, n)
-        heldout.append({'vocab': n, 'pattern': pattern, 'measured_ticks': float(measured),
-                        'predicted_ticks': float(estimate),
-                        'relative_error': float(abs(estimate - measured) / measured)})
+    # Refit uses all measured sizes in the first capture.  Pattern 1 was not
+    # fitted, and the entire second capture is an independent repeat; the
+    # intermediate sizes are no longer held out as sizes after this refit.
+    for capture_name, data in (('guest-0', first), ('guest-1', second)):
+        for (n, pattern), measured in sorted(data.items()):
+            if capture_name == 'guest-0' and pattern == 0:
+                continue
+            estimate = predict(nodes, n)
+            heldout.append({'capture': capture_name, 'vocab': n, 'pattern': pattern,
+                            'measured_ticks': float(measured), 'predicted_ticks': float(estimate),
+                            'relative_error': float(abs(estimate - measured) / measured)})
+    # Preserve the pre-refit out-of-size validation; these points now train
+    # the replacement curve, so they cannot be presented as held out again.
+    old_nodes = {n: first[n, 0] for n in (2048, 8192, 16384)}
+    prior_size_holdout = []
+    for n in (4096, 12288):
+        for pattern in (0, 1):
+            measured = second[n, pattern]
+            estimate = predict(old_nodes, n)
+            prior_size_holdout.append({'vocab': n, 'pattern': pattern,
+                                       'relative_error': float(abs(estimate - measured) / measured)})
     out = {'operation': 'sampler', 'model': 'piecewise linear median, cold rep excluded',
            'training_log': str(ROOT / 'guest-0.log'), 'training_sha256': sha0,
            'heldout_log': str(ROOT / 'guest-1.log'), 'heldout_sha256': sha1,
-           'train_pattern': 0, 'nodes': {str(n): float(nodes[n]) for n in TRAIN},
-           'heldout': heldout, 'max_relative_error': max(x['relative_error'] for x in heldout),
+           'train_pattern': 0, 'heldout_split': 'pattern 1 in guest-0 and both patterns in guest-1; no sizes held out', 'nodes': {str(n): float(nodes[n]) for n in TRAIN},
+           'heldout': heldout, 'prior_fit_heldout_sizes': prior_size_holdout, 'max_relative_error': max(x['relative_error'] for x in heldout),
            'domain': 'synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU',
-           'limitation': 'data-dependent branches; not a bound or validation on real logits/history'}
+           'limitation': 'all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history'}
     print(json.dumps(out, indent=2, sort_keys=True))
 
 

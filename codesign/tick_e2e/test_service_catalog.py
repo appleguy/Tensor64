@@ -1,12 +1,14 @@
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 
 from codesign.event_sim import g3_edges
 from codesign.event_sim.test_g3_edges import fixture, resign
 from codesign.tick_e2e.compiler import compile_token_graph
 from codesign.tick_e2e.spec import Spec
 from codesign.tick_e2e.test_compiler import supported
-from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE
+from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE, SAMPLER_RECORD
+from codesign.tick_e2e.fit_sampler import predict
 
 
 class CatalogTest(unittest.TestCase):
@@ -36,6 +38,20 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for k, q in result.prices.items() if k != 'token.sample_t75'))
         self.assertTrue(all(x['reason'] == 'UNPRICED_SERVICE' for x in result.unpriced))
         with self.assertRaisesRegex(ValueError, 'contention'): price_graph(self.graph, contention='stress')
+
+    def test_sampler_refit_validation_scope(self):
+        record = SAMPLER_RECORD
+        self.assertEqual(set(record['nodes']), {'2048', '4096', '8192', '12288', '16384'})
+        self.assertIn('no sizes held out', record['heldout_split'])
+        self.assertEqual(len(record['heldout']), 15)
+        self.assertTrue(all(x['capture'] != 'guest-0' or x['pattern'] == 1 for x in record['heldout']))
+        self.assertLess(record['max_relative_error'], 0.03)
+        self.assertGreater(max(x['relative_error'] for x in record['prior_fit_heldout_sizes']
+                               if x['vocab'] == 4096), 0.03)
+        nodes = {2048: Fraction(10), 4096: Fraction(20)}
+        self.assertEqual(predict(nodes, 3072), 15)
+        with self.assertRaises(ValueError):
+            predict(nodes, 4097)
 
     def test_sampler_binding_is_strict(self):
         event = next(e for e in self.graph.events if e.id == 'token.sample_t75')

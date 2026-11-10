@@ -2,6 +2,47 @@
   "domain": "synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU",
   "heldout": [
     {
+      "capture": "guest-0",
+      "measured_ticks": 30715.5,
+      "pattern": 1,
+      "predicted_ticks": 30694.0,
+      "relative_error": 0.0006999723266754571,
+      "vocab": 2048
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 75108.0,
+      "pattern": 1,
+      "predicted_ticks": 75096.5,
+      "relative_error": 0.0001531128508281408,
+      "vocab": 4096
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 150049.0,
+      "pattern": 1,
+      "predicted_ticks": 150030.5,
+      "relative_error": 0.0001232930576011836,
+      "vocab": 8192
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 224982.0,
+      "pattern": 1,
+      "predicted_ticks": 224978.5,
+      "relative_error": 1.5556800099563522e-05,
+      "vocab": 12288
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 299949.5,
+      "pattern": 1,
+      "predicted_ticks": 299950.5,
+      "relative_error": 3.3338945389140505e-06,
+      "vocab": 16384
+    },
+    {
+      "capture": "guest-1",
       "measured_ticks": 30701.5,
       "pattern": 0,
       "predicted_ticks": 30694.0,
@@ -9,6 +50,7 @@
       "vocab": 2048
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 30697.5,
       "pattern": 1,
       "predicted_ticks": 30694.0,
@@ -16,20 +58,23 @@
       "vocab": 2048
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 75096.0,
       "pattern": 0,
-      "predicted_ticks": 70472.83333333333,
-      "relative_error": 0.06156342104328681,
+      "predicted_ticks": 75096.5,
+      "relative_error": 6.6581442420368595e-06,
       "vocab": 4096
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 75111.5,
       "pattern": 1,
-      "predicted_ticks": 70472.83333333333,
-      "relative_error": 0.061757076701525956,
+      "predicted_ticks": 75096.5,
+      "relative_error": 0.00019970310804603823,
       "vocab": 4096
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 150042.5,
       "pattern": 0,
       "predicted_ticks": 150030.5,
@@ -37,6 +82,7 @@
       "vocab": 8192
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 150048.5,
       "pattern": 1,
       "predicted_ticks": 150030.5,
@@ -44,20 +90,23 @@
       "vocab": 8192
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 224991.5,
       "pattern": 0,
-      "predicted_ticks": 224990.5,
-      "relative_error": 4.444612352022188e-06,
+      "predicted_ticks": 224978.5,
+      "relative_error": 5.777996057628844e-05,
       "vocab": 12288
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 224987.0,
       "pattern": 1,
-      "predicted_ticks": 224990.5,
-      "relative_error": 1.5556454372919323e-05,
+      "predicted_ticks": 224978.5,
+      "relative_error": 3.777996061994693e-05,
       "vocab": 12288
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 299936.0,
       "pattern": 0,
       "predicted_ticks": 299950.5,
@@ -65,6 +114,7 @@
       "vocab": 16384
     },
     {
+      "capture": "guest-1",
       "measured_ticks": 299926.0,
       "pattern": 1,
       "predicted_ticks": 299950.5,
@@ -74,15 +124,40 @@
   ],
   "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log",
   "heldout_sha256": "141b7df495666f7cad9a6910a2dfae78c2867c0d90f46fdfd8be491e51c462bc",
-  "limitation": "data-dependent branches; not a bound or validation on real logits/history",
-  "max_relative_error": 0.061757076701525956,
+  "heldout_split": "pattern 1 in guest-0 and both patterns in guest-1; no sizes held out",
+  "limitation": "all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history",
+  "max_relative_error": 0.0006999723266754571,
   "model": "piecewise linear median, cold rep excluded",
   "nodes": {
+    "12288": 224978.5,
     "16384": 299950.5,
     "2048": 30694.0,
+    "4096": 75096.5,
     "8192": 150030.5
   },
   "operation": "sampler",
+  "prior_fit_heldout_sizes": [
+    {
+      "pattern": 0,
+      "relative_error": 0.06156342104328681,
+      "vocab": 4096
+    },
+    {
+      "pattern": 1,
+      "relative_error": 0.061757076701525956,
+      "vocab": 4096
+    },
+    {
+      "pattern": 0,
+      "relative_error": 4.444612352022188e-06,
+      "vocab": 12288
+    },
+    {
+      "pattern": 1,
+      "relative_error": 1.5556454372919323e-05,
+      "vocab": 12288
+    }
+  ],
   "train_pattern": 0,
   "training_log": "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-0.log",
   "training_sha256": "c88bde6a82813dedea255502c12b23d0136d05ed69d71e4c97894cc10b049c24"
