@@ -436,6 +436,7 @@ if __name__ == '__main__':
     if CPU_GEMV_SPLIT and '--g3-sustained-profile' in sys.argv: raise SystemExit('CPU split does not support sustained profile')
     TILE_EPILOGUE = '--g3-tile-epilogue' in sys.argv[1:]
     if TILE_EPILOGUE: sys.argv.remove('--g3-tile-epilogue')
+    if TILE_EPILOGUE: raise SystemExit('tile epilogue unavailable: physical syncpoint timeout; do not deploy')
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:]
     if RSP_GEMV_SCHED: sys.argv.remove('--g3-rsp-gemv-sched')
     RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]

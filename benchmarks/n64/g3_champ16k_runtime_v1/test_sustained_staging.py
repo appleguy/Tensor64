@@ -78,3 +78,11 @@ if len(sys.argv) > 1:
         assert int(row[0]) == i and 0 <= int(row[1]) < 16384 and 0 <= int(row[2]) < 16384
         if i: assert row[1] == lines[i-1][2]
 print('sustained staging and optional full autoregressive replay: PASS')
+
+# Expert DMA reuses dead attention scratch and must flush it before launch.
+from pathlib import Path
+overlap = (Path(__file__).parent / "ffn_overlap.h").read_text()
+assert 'sizeof(((e_state *)0)->kdots)' in overlap
+assert 'kernel_cache_wbi(g3_expert_raw(s,0),2u * G3_EXPERT_RAW_BYTES)' in overlap
+assert overlap.index('kernel_cache_wbi(g3_expert_raw(s,0)') < overlap.index('rspq_write(scaled_overlay,1')
+assert 'static uint16_t g3_expert_raw[2]' not in overlap
