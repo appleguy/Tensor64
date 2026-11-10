@@ -1,0 +1,23 @@
+#ifndef VISITOR_CART_READER_H
+#define VISITOR_CART_READER_H
+#include <stddef.h>
+#include <stdint.h>
+
+/* Fetch exactly n bytes from the file-relative offset. Returns zero on error.
+ * The caller owns PI arbitration, alignment, and D-cache coherency. */
+typedef int (*visitor_cart_read)(void *opaque, uint32_t offset, void *dst, size_t n);
+typedef struct {
+    visitor_cart_read read;
+    void *opaque;
+    uint32_t size, count, merges, slots, byte_off, index_off, pool_off, hash_off;
+    uint32_t cached_block;
+    uint8_t block[512];
+} visitor_cart;
+
+int visitor_cart_init(visitor_cart *, visitor_cart_read, void *, uint32_t size);
+int visitor_cart_byte_id(visitor_cart *, uint8_t byte, uint32_t *id);
+/* Returns 1 when present, 0 when absent, -1 on read or format error. */
+int visitor_cart_pair(visitor_cart *, uint32_t a, uint32_t b, uint32_t *out, uint32_t *rank);
+/* Returns 1 on success, 0 on invalid ID, too-small buffer, or read error. */
+int visitor_cart_piece(visitor_cart *, uint32_t id, uint8_t *dst, size_t cap, size_t *length);
+#endif
