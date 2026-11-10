@@ -16,6 +16,7 @@ from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .kernels import Kernel, KernelRegistry
 from .tile_kernel import tiled_gemv
+from . import ffn_overlap
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
@@ -33,7 +34,7 @@ class _Builder:
         self.names = set()
         self.extra_leases = []
 
-    def add(self, name, resources, duration_ms=0, deps=(), kind='', size=0, source=SOURCE):
+    def add(self, name, resources, duration_ms=0, deps=(), kind='', size=0, source=SOURCE, reads=(), writes=()):
         # duration_ms is required by the legacy recipe interface but discarded:
         # the historical walls and fitted scale are not service prices.
         resources = (resources,) if isinstance(resources, str) else tuple(resources)
@@ -51,7 +52,7 @@ class _Builder:
             raise ValueError('invalid or out-of-order recipe event: ' + name)
         q = Quantity(size, 'byte', 'SIM-TICK', SOURCE) if size else None
         self.events.append(Event(name, kind or 'operation', deps, resources, source,
-                                 f'g3.{name}' if resources else None, q))
+                                 f'g3.{name}' if resources else None, q, tuple(reads), tuple(writes)))
         self.names.add(name)
         if name == 'p00.shared_retired':
             src = self.add('token.router_input', 'cpu', deps=(name,), kind='router_input', source=ROUTE_SOURCE)
@@ -99,15 +100,16 @@ def _runtime_pass(builder, idx, load, cfg):
     c = _inline_tiled(builder, prefix + '.wu', g3.F, 512, c)
     expert_q = builder.add(prefix + '.expert_snapshot', 'cpu', deps=(c,), kind='quantized_input_snapshot',
                            source='benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap')
-    eg = g3._gemv(builder, prefix + '.eg', g3.EXPERT_F, g3.D, expert_q, replace(cfg, tile_fence=False))
-    eu = g3._gemv(builder, prefix + '.eu', g3.EXPERT_F, g3.D, eg, replace(cfg, tile_fence=False))
-    sw = builder.add(prefix + '.swiglu_shared', 'cpu', deps=(c,), kind='cpu')
-    shared_q = builder.add(prefix + '.shared_down_quant', 'cpu', deps=(sw, eu), kind='activation_quant')
+    pending = ffn_overlap.submit(builder, prefix, expert_q)
+    sw = builder.add(prefix + '.swiglu_shared', 'cpu', deps=(pending.syncpoint,), kind='cpu')
+    wait = builder.add(prefix + '.expert_sync_done', (), deps=(sw, pending.up_done), kind='rsp_syncpoint_wait')
+    shared_q = builder.add(prefix + '.shared_down_quant', 'cpu', deps=(wait,), kind='activation_quant')
     down = g3._gemv(builder, prefix + '.wd', g3.D, g3.F, shared_q, cfg)
     shared = builder.add(prefix + '.shared_retired', (), deps=(down,), kind='ring_fence')
     requant_deps = (shared, 'token.next_routes_published') if idx == 0 else (shared,)
     requant = builder.add(prefix + '.expert_requant', 'cpu', deps=requant_deps, kind='activation_quant')
-    act = builder.add(prefix + '.swiglu_expert', 'cpu', deps=(eu, requant), kind='cpu')
+    expert_outputs = ffn_overlap.consume(builder, pending, requant)
+    act = builder.add(prefix + '.swiglu_expert', 'cpu', deps=(expert_outputs,), kind='cpu')
     expert_down_q = builder.add(prefix + '.expert_down_quant', 'cpu', deps=(act,), kind='activation_quant')
     ed = g3._gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, expert_down_q, cfg)
     residual = builder.add(prefix + '.ffn_residual', 'cpu', deps=(ed, shared), kind='routed_residual_add')
@@ -202,13 +204,16 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         match = re.fullmatch(r'p(\d+)\.(q|k|v|o|wg|wu|wd|eg|eu|ed)\.rsp\d+', event.id)
         if not match:
             match = re.fullmatch(r'p(\d+)\.(wg|wu)\.tile\d+\.compute', event.id)
+        if not match:
+            match = re.fullmatch(r'p(\d+)\.(eg|eu)\.execute', event.id)
         if match:
             idx = int(match.group(1)); part = 'expert' if match.group(2) in ('eg', 'eu', 'ed') else 'shared'
             k = (idx // 4) * 2 + (idx % 2)
             event = replace(event, reads=event.reads + (f'ring{k % 3}.{part}@{k // 3}',))
         events.append(event)
     return Graph(tuple(events), tuple(leases), omissions=(
-        'kernel DMA/cache coherency and activation buffer lifetimes',
+        'non-tiled kernel DMA/cache coherency and activation buffer lifetimes',
+        'expert queued-command internal SP DMA',
         'cross-token ring ownership and scheduling',
         'optional UI and tokenizer execution',
     ))
