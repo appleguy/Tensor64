@@ -1,7 +1,7 @@
 """Fail-closed staging of the 128-prompt/128-output real SD decoder loop."""
 
 
-def stage(s: str, diagnostic: bool = False, profiler=None) -> str:
+def stage(s: str, diagnostic: bool = False, profiler=None, compact_profile: bool = False) -> str:
     before = '    unsigned traffic_steps = 0;\n'
     after = '\nfail:\n'
     if s.count(before) != 1 or s.count(after) != 1:
@@ -179,5 +179,5 @@ static void stage_hook(unsigned stage, unsigned begin) {
 ''' + v)
 
     if profiler is not None:
-        left, body = profiler.stage(left, body)
+        left, body = profiler.stage(left, body, compact=compact_profile)
     return left + body + after + right

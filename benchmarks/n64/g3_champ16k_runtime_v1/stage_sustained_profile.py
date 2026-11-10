@@ -7,7 +7,7 @@ def once(s, old, new):
     return s.replace(old, new, 1)
 
 
-def stage(left, body):
+def stage(left, body, compact=False):
     left = once(left, 'static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;', r'''/* PI completion is observed by the interrupt or the first idle poll.  These
  * are chain-DMA intervals, not all PI traffic; a delayed observation is an
  * upper bound on that transfer.  RSP queue wait is not RSP utilization. */
@@ -113,4 +113,17 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
     body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned op=0;op<7;op++)
         if (g3_prof_op_ticks[layer][op]) w7_log("T64BENCH,G3_PROFILE_OP,layer=%u,op=%u,ticks=%llu,rsp_wait_ticks=%llu\n",layer,op,(unsigned long long)g3_prof_op_ticks[layer][op],(unsigned long long)g3_prof_op_wait[layer][op]);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
+    if compact:
+        # Keep the full 128 timed token rows needed by the physical runner;
+        # the 32 KiB SRAM receipt cannot also hold every per-layer profile row.
+        start = '    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned st=0;st<=S_NSTAGE;st++) {'
+        end = '    w7_log("T64BENCH,G3_PROFILE_TOTAL,'
+        if body.count(start) != 1 or body.count(end) != 1: raise ValueError('compact stage telemetry drift')
+        a, r = body.split(start, 1); _, b = r.split(end, 1)
+        body = a + end + b
+        start = '    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned op=0;op<7;op++)'
+        end = '    w7_log("T64BENCH,G3_SUSTAINED_DONE,'
+        if body.count(start) != 1 or body.count(end) != 1: raise ValueError('compact op telemetry drift')
+        a, r = body.split(start, 1); _, b = r.split(end, 1)
+        body = a + end + b
     return left, body

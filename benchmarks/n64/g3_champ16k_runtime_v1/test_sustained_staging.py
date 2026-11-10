@@ -49,6 +49,8 @@ builder.NO_TRACE_BUFFER = True
 builder.T75 = True
 lean_profile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'G3_PROFILE_IO' in lean_profile and 'G3_T75_SUMMARY,count=' in lean_profile
+assert 'G3_PROFILE_STAGE,layer=' not in lean_profile and 'G3_PROFILE_OP,layer=' not in lean_profile
+assert 'G3_BUSY_CHAIN,bins_ticks=' in lean_profile
 assert 'Sustained-only: x5t_on remains zero' in lean_profile
 assert 'trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP)' not in lean_profile
 assert lean_profile.count('g3_prof_rspq_wait(); x5t') == 3

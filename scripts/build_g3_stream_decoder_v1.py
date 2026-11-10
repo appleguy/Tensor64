@@ -282,7 +282,7 @@ def main_bytes(*args, **kwargs):
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
     if SUSTAINED:
-        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None)
+        s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
     if NO_TRACE_BUFFER:
         old = '''    trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
