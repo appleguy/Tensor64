@@ -99,3 +99,84 @@ def verify(graph, order, buffers, capacity, placement):
                     and x < y + b.size and y < x + a.size):
                 raise ValueError('live address alias: ' + a.name + ', ' + b.name)
     return sum(b.size for b in buffers if placement[b.name] is None)
+
+
+def buffers_from_leases(graph, geometry):
+    """Bind explicitly supplied region geometry to IR leases, by generation.
+
+    geometry maps region names to (size, alignment). No size is inferred from
+    traffic, and different generations are separate ownership intervals.
+    """
+    regions = {lease.region for lease in graph.leases}
+    if not set(geometry) <= regions:
+        raise ValueError('geometry references unknown region')
+    result = []
+    for lease in graph.leases:
+        if lease.region in geometry:
+            size, align = geometry[lease.region]
+            result.append(Buffer(f'{lease.region}@{lease.generation}', size, align,
+                                 lease.acquire, lease.release))
+    return result
+
+
+def visitor_static_buffers(ledger, birth, last_use):
+    """Bind the resolved visitor partition; report aggregate HEAP separately.
+
+    The partition checker proves the input coverage, not runtime heap layouts.
+    Existing linked addresses are preserved; MOVE annotations are hypotheses,
+    not permission to relocate code or static data.
+    """
+    from codesign.rdram_placer.check_ledger import BASE, check_ledger
+    if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
+        raise ValueError('invalid visitor ledger partition')
+    buffers = []
+    heap = None
+    for i, row in enumerate(ledger['rows']):
+        if row['name'] == 'HEAP':
+            heap = {'name': 'HEAP', 'size_bytes': row['size_bytes'],
+                    'sampled_used_bytes': row['sampled_used_bytes'],
+                    'reason': 'aggregate heap; individual arena addresses unresolved'}
+            continue
+        buffers.append(Buffer(f'ledger.{i}.{row["name"]}', row['size_bytes'], 1,
+                              birth, last_use, fixed_address=row['start'] - BASE))
+    return buffers, heap
+
+
+def attach_residency_alternative(graph, *, name, consumer, size, source):
+    """Insert an explicit caller-bound resident/cart choice before a consumer.
+
+    A cart fetch has a byte count but no invented duration. Its destination
+    and transfer-buffer lease must be modelled separately before scheduling.
+    The caller must establish that the consumer actually uses this asset.
+    """
+    from dataclasses import replace
+    from .event_ir import Event, Graph
+    from .inventory import Quantity
+    if not isinstance(name, str) or not name or type(size) is not int or size <= 0:
+        raise ValueError('invalid residency alternative')
+    events = {e.id: e for e in graph.events}
+    if consumer not in events or not isinstance(source, str) or not source:
+        raise ValueError('unknown consumer or source')
+    group = 'placement.' + name
+    r, c = group + '.resident', group + '.cart'
+    if r in events or c in events or any(e.alt_group == group for e in graph.events):
+        raise ValueError('duplicate placement alternative')
+    target = events[consumer]
+    if target.alt_group is not None:
+        raise ValueError('consumer is already an alternative')
+    resident = Event(r, 'resident', target.prerequisites, (), source,
+                     alt_group=group, alt_choice='resident')
+    cart = Event(c, 'cart_fetch', target.prerequisites, ('pi',), source,
+                 service_ref=c, size=Quantity(size, 'byte', 'STATIC', source),
+                 alt_group=group, alt_choice='cart')
+    target = replace(target, prerequisites=target.prerequisites + (r, c))
+    new_events = tuple(target if e.id == consumer else e for e in graph.events) + (resident, cart)
+    return Graph(new_events, graph.leases, graph.complete, graph.omissions)
+
+
+def residency_choices(buffers, placement):
+    """Convert movable placement results into alternative choices."""
+    if set(placement) != {b.name for b in buffers}:
+        raise ValueError('placement buffer set mismatch')
+    return {'placement.' + b.name: 'cart' if placement[b.name] is None else 'resident'
+            for b in buffers if b.movable}
