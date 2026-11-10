@@ -43,6 +43,8 @@ Rules for each question:
 Rules for each answer:
 - The first words answer the question. One to three sentences, usually 18-45
   words, plain text with no Markdown or emoji.
+- Write natural English: after naming a person or thing once, use he, she, it
+  or they where that reads clearly, rather than repeating the noun.
 - It is fully supported by the passage and adds nothing the passage does not say.
 - Never mention the passage, a source, or that you were given text.
 - Copy the exact span from the passage that supports the answer into "evidence".
