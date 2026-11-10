@@ -957,6 +957,121 @@ def report_hold(time_limit_s: float = 3600.0, modes: tuple[str, ...] = tuple(HOL
     return out
 
 
+@dataclass(frozen=True)
+class ResourceChoice:
+    """One explicitly priced implementation; ticks are service, not wall time."""
+    name: str
+    ticks: int
+    resources: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ChoiceTask:
+    name: str
+    choices: tuple[ResourceChoice, ...]
+    depends_on: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class BufferLease:
+    """A buffer remains live from the issue task's start to release task's end."""
+    issue: str
+    release: str
+    bytes: int
+
+
+def solve_resource_choices(tasks, leases=(), *, memory_limit, fixed_bytes=0,
+                           top=3, time_limit_s=10.0, workers=1):
+    """Optimize an explicitly priced DAG; returns distinct implementation assignments.
+
+    Units are arbitrary integer ticks. PI and SP DMA must be separate resources;
+    use an additional common resource when a measured contention model warrants it.
+    A lease covers DMA and all use, not just the transfer. A result is conditional
+    on caller-supplied timings and dependencies: no calibration is implied.
+    No promise of global top-k is made if any solve is only FEASIBLE.
+    """
+    from ortools.sat.python import cp_model
+    from .resource_dag import Task, _validate
+
+    if not tasks or type(top) is not int or top < 1:
+        raise CpsatError('nonempty tasks and positive top required')
+    if (type(memory_limit) is not int or type(fixed_bytes) is not int or
+            not 0 <= fixed_bytes <= memory_limit or time_limit_s <= 0 or workers < 1):
+        raise CpsatError('invalid memory budget, worker count, or time limit')
+    resources = set()
+    for task in tasks:
+        if not task.choices:
+            raise CpsatError('task without alternatives: ' + task.name)
+        if len({c.name for c in task.choices}) != len(task.choices):
+            raise CpsatError('duplicate choice: ' + task.name)
+        for c in task.choices:
+            if not c.name or type(c.ticks) is not int or c.ticks <= 0:
+                raise CpsatError('invalid choice for ' + task.name)
+            if len(c.resources) != len(set(c.resources)):
+                raise CpsatError('duplicate resource for ' + task.name)
+            resources.update(c.resources)
+    _validate([Task(t.name, 1, (), t.depends_on) for t in tasks],
+              {r: 1 for r in resources})
+    names = {t.name for t in tasks}
+    for lease in leases:
+        if lease.issue not in names or lease.release not in names or type(lease.bytes) is not int or lease.bytes <= 0:
+            raise CpsatError('invalid buffer lease')
+    horizon = sum(max(c.ticks for c in t.choices) for t in tasks)
+    model = cp_model.CpModel()
+    starts, ends, choices, by_resource = {}, {}, {}, defaultdict(list)
+    for t in tasks:
+        starts[t.name] = model.NewIntVar(0, horizon, t.name + '_start')
+        ends[t.name] = model.NewIntVar(0, horizon, t.name + '_end')
+        opts = []
+        for c in t.choices:
+            present = model.NewBoolVar(t.name + '_' + c.name)
+            interval = model.NewOptionalIntervalVar(starts[t.name], c.ticks,
+                                                     ends[t.name], present,
+                                                     t.name + '_' + c.name + '_span')
+            for r in c.resources:
+                by_resource[r].append(interval)
+            opts.append(present)
+        model.AddExactlyOne(opts)
+        choices[t.name] = opts
+    for intervals in by_resource.values():
+        model.AddNoOverlap(intervals)
+    for t in tasks:
+        for dep in t.depends_on:
+            model.Add(starts[t.name] >= ends[dep])
+    buf_spans, demands = [], []
+    for i, lease in enumerate(leases):
+        duration = model.NewIntVar(0, horizon, f'lease_{i}_duration')
+        model.Add(duration == ends[lease.release] - starts[lease.issue])
+        buf_spans.append(model.NewIntervalVar(starts[lease.issue], duration,
+                                             ends[lease.release], f'lease_{i}'))
+        demands.append(lease.bytes)
+    if buf_spans:
+        model.AddCumulative(buf_spans, demands, memory_limit - fixed_bytes)
+    end = model.NewIntVar(0, horizon, 'makespan')
+    model.AddMaxEquality(end, list(ends.values()))
+    model.Minimize(end)
+    results = []
+    for _ in range(top):
+        solver = cp_model.CpSolver()
+        solver.parameters.max_time_in_seconds = time_limit_s
+        solver.parameters.num_search_workers = workers
+        status = solver.Solve(model)
+        if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            if status != cp_model.INFEASIBLE:
+                raise CpsatError('CP-SAT: ' + solver.StatusName(status))
+            break
+        selected = {t.name: next(i for i, b in enumerate(choices[t.name]) if solver.Value(b)) for t in tasks}
+        spans = {t.name: {'start': solver.Value(starts[t.name]), 'end': solver.Value(ends[t.name]),
+                          'choice': t.choices[selected[t.name]].name,
+                          'resources': t.choices[selected[t.name]].resources} for t in tasks}
+        busy = {r: sum(t.choices[selected[t.name]].ticks for t in tasks
+                       if r in t.choices[selected[t.name]].resources) for r in resources}
+        results.append({'makespan_ticks': solver.Value(end), 'bound_ticks': solver.BestObjectiveBound(),
+                        'optimal': status == cp_model.OPTIMAL, 'spans': spans,
+                        'busy_ticks': busy, 'evidence': 'SIM-UNVALIDATED'})
+        model.AddBoolOr([choices[t.name][selected[t.name]].Not() for t in tasks])
+    return results
+
 if __name__ == "__main__":
     import json
     import sys

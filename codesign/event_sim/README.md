@@ -103,3 +103,20 @@ The further opt-in `resource_margin_table_markdown()` evaluates both control/fas
 ## Production-Q6 RSP event plan
 
 `q6_event_dag_v1.py` expands the exact eight-command 32x512 Q6 A/S/N schedule into CPU submit/flush/wait, RSP dispatch/return, SP-DMA issue/service/completion, Q6 compute, and final output-drain dependencies for M=1/2/4/8. `q6_multiposition_event_plan_v1.json` records symbolic physical-buffer offsets and the nontransferable anchor audit. It is intentionally **NOT_REGISTERABLE**: no command-overlap, direction/size/address DMA service, busy/full completion, or exact Q6 compute costs are assigned. `benchmarks/n64/rsp_multipos_i4_probe/verify_q6_capture.py` rejects runs until both the committed event plan and pre-run prediction are registered and bound to the built ROM/source manifest.
+
+## Conditional resource-choice scheduler
+
+`cpsat_schedule.solve_resource_choices` is an opt-in CP-SAT primitive for
+integer-duration DAGs with alternative implementations, separately named
+exclusive resources (e.g. CPU, PI, SP DMA, RSP), and RDRAM buffer leases
+from issue through last use. PI issue order is solver-selected subject to the
+DAG and resource exclusions; alternatives can represent fast PI or execution
+units only when their durations and dependencies are supplied. `fixed_bytes`
+must exclude every allocation represented by a lease, to avoid double-counting.
+The top results differ in implementation choices; different orders with the
+same choices are not enumerated. `optimal` applies to each solve; a time-limited
+FEASIBLE result is not a proven ranking. Results are SIM-UNVALIDATED and do
+not constitute a lean-decoder calibration or a strict-fit proof. The caller
+must provide ISR, timing-switch, shared-bus contention and buffer-lifetime
+constraints when relevant. No v13 overlapping wall or CPU wait measurement
+is treated as exclusive service time.
