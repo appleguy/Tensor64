@@ -17,7 +17,7 @@ def dumps(graph: Graph) -> str:
         raise TypeError('expected Graph')
     return json.dumps({'schema': SCHEMA, 'complete': graph.complete,
                        'events': [asdict(e) for e in graph.events],
-                       'leases': [asdict(x) for x in graph.leases]},
+                       'leases': [asdict(x) for x in graph.leases], 'omissions': list(graph.omissions)},
                       sort_keys=True, separators=(',', ':'), allow_nan=False)
 
 
@@ -31,9 +31,11 @@ def loads(data: str) -> Graph:
         return result
     try:
         doc = json.loads(data, object_pairs_hook=unique)
-        if (not isinstance(doc, dict) or set(doc) != {'schema', 'complete', 'events', 'leases'}
+        if (not isinstance(doc, dict) or set(doc) != {'schema', 'complete', 'events', 'leases', 'omissions'}
                 or doc['schema'] != SCHEMA or type(doc['complete']) is not bool
-                or not isinstance(doc['events'], list) or not isinstance(doc['leases'], list)):
+                or not isinstance(doc['events'], list) or not isinstance(doc['leases'], list)
+                or not isinstance(doc['omissions'], list)
+                or any(not isinstance(x, str) or not x.strip() for x in doc['omissions'])):
             raise ValueError('invalid event graph envelope')
         events = []
         fields = set(Event.__dataclass_fields__)
@@ -59,6 +61,6 @@ def loads(data: str) -> Graph:
             if any(not isinstance(row[k], str) or not row[k].strip() for k in ('region', 'acquire', 'release')):
                 raise ValueError('invalid lease identity')
             leases.append(Lease(**row))
-        return Graph(tuple(events), tuple(leases), doc['complete'])
+        return Graph(tuple(events), tuple(leases), doc['complete'], tuple(doc['omissions']))
     except (json.JSONDecodeError, TypeError, KeyError) as exc:
         raise ValueError('invalid event graph document') from exc

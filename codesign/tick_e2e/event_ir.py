@@ -43,15 +43,31 @@ class Graph:
     events: tuple[Event, ...]
     leases: tuple[Lease, ...] = ()
     complete: bool = False
+    omissions: tuple[str, ...] = ()
 
     def __post_init__(self):
+        if (not isinstance(self.events, tuple) or not isinstance(self.leases, tuple)
+                or type(self.complete) is not bool or not isinstance(self.omissions, tuple)
+                or any(not isinstance(x, str) or not x.strip() for x in self.omissions)
+                or (self.complete and self.omissions)
+                or any(not isinstance(e, Event) for e in self.events)
+                or any(not isinstance(lease, Lease) for lease in self.leases)):
+            raise ValueError('graph must contain immutable event and lease tuples')
         by_id = {e.id: e for e in self.events}
         if len(by_id) != len(self.events):
             raise ValueError('duplicate event id')
         indegree = {}; children = defaultdict(list)
         for event in self.events:
-            if not event.id or not event.operation or not event.source:
+            if any(not isinstance(x, str) or not x.strip() for x in
+                   (event.id, event.operation, event.source)):
                 raise ValueError('event requires id, operation and source')
+            for refs in (event.prerequisites, event.resources, event.reads, event.writes):
+                if not isinstance(refs, tuple) or any(not isinstance(x, str) or not x.strip() for x in refs):
+                    raise ValueError('event references must be immutable nonempty strings')
+            if event.service_ref is not None and (not isinstance(event.service_ref, str) or not event.service_ref.strip()):
+                raise ValueError('invalid service reference')
+            if event.size is not None and (not isinstance(event.size, Quantity) or event.size.unit != 'byte'):
+                raise ValueError('event size must be a byte quantity')
             if len(set(event.prerequisites)) != len(event.prerequisites):
                 raise ValueError('duplicate prerequisite')
             if len(set(event.resources)) != len(event.resources):
@@ -86,7 +102,8 @@ class Graph:
         regions = defaultdict(list)
         lease_ids = {}
         for lease in self.leases:
-            if (not lease.region or type(lease.generation) is not int or lease.generation < 0
+            if (any(not isinstance(x, str) or not x.strip() for x in (lease.region, lease.acquire, lease.release))
+                    or type(lease.generation) is not int or lease.generation < 0
                     or lease.acquire not in by_id or lease.release not in by_id):
                 raise ValueError('invalid lease')
             if not precedes(lease.acquire, lease.release):
@@ -139,5 +156,5 @@ class Graph:
                 raise UnpricedService(event.service_ref)
             result[event.id] = price
         if not self.complete:
-            raise IncompleteGraphError('partial graph is not a full-token execution')
+            raise IncompleteGraphError('partial graph is not a full-token execution: ' + ', '.join(self.omissions))
         return result

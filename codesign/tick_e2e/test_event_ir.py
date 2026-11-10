@@ -53,13 +53,21 @@ class EventIRTest(unittest.TestCase):
         self.assertIn('p00.v.rsp0', self.events)
         self.assertNotIn('p02.k.rsp0', self.events)
         self.assertNotIn('p02.v.rsp0', self.events)
-        self.assertIn('token.sample_t75', self.events['token.bookkeeping_and_sync'].prerequisites)
+        self.assertIn('p00.kv_store', self.events)
+        self.assertNotIn('p02.kv_store', self.events)
+        self.assertIn('p00.step_embedding', self.events['p00.norm_q'].prerequisites)
+        self.assertIn('p00.attention_residual', self.events['p00.norm_ffn'].prerequisites)
+        self.assertIn('p00.expert_down_quant', self.events['p00.ed.rsp0'].prerequisites)
+        self.assertIn('p00.ffn_residual', self.events['p00.retired'].prerequisites)
+        self.assertIn('token.history_observe', self.events['token.bookkeeping_and_sync'].prerequisites)
+        self.assertIn('token.sample_t75', self.events['token.history_observe'].prerequisites)
         self.assertIn('token.final_norm_quant', self.events['token.rank_a.rsp0'].prerequisites)
         self.assertIn('token.runtime_end', self.events['token.final_norm_quant'].prerequisites)
         self.assertIn('token.logits_and_argmax', self.events['token.sample_t75'].prerequisites)
 
     def test_reuse_leases_are_verified(self):
         self.assertEqual(len(self.graph.leases), 20)
+        self.assertTrue(self.graph.omissions)
         self.assertEqual(self.events['load00.shared'].writes, ('ring0.shared@0',))
         self.assertEqual(self.events['p00.q.rsp0'].reads, ('ring0.shared@0',))
         self.assertEqual(self.events['p00.eg.rsp0'].reads, ('ring0.expert@0',))
@@ -81,6 +89,12 @@ class EventIRTest(unittest.TestCase):
         prices = {e.service_ref: price for e in self.graph.events if e.service_ref}
         with self.assertRaises(IncompleteGraphError):
             self.graph.bind_services(prices)
+        with self.assertRaises(ValueError):
+            Graph((Event('a', 'x', (), (), '  '),))
+        with self.assertRaises(ValueError):
+            Graph((Event('a', 'x', (), (), 'test', size=Quantity(1, 'cp0_tick', 'test', 'test')),))
+        with self.assertRaises(ValueError):
+            Graph([Event('a', 'x', (), (), 'test')])
         a = Event('a', 'x', ('b',), (), 'test')
         b = Event('b', 'x', ('a',), (), 'test')
         with self.assertRaises(ValueError):

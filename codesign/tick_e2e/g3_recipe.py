@@ -67,23 +67,32 @@ class _Builder:
 def _runtime_pass(builder, idx, load, cfg):
     """G3 pass with second-visit KV reuse and the source FFN overlap order."""
     prefix = f'p{idx:02d}'
-    c = builder.add(prefix + '.norm_q', 'cpu', deps=(load,), kind='cpu')
+    step = builder.add(prefix + '.step_embedding', 'cpu', deps=(load,), kind='step_embedding')
+    c = builder.add(prefix + '.norm_q', 'cpu', deps=(step,), kind='norm_quant')
     for name, rows, cols in g3.MATRICES[:(1 if (idx % 4) >= 2 else 3)]:
         c = g3._gemv(builder, prefix + '.' + name, rows, cols, c, cfg)
-    c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='cpu')
+    c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='rope')
+    if (idx % 4) < 2:
+        c = builder.add(prefix + '.kv_store', 'cpu', deps=(c,), kind='kv_store')
     c = g3._attention(builder, prefix + '.attention', c, cfg)
+    c = builder.add(prefix + '.o_quant', 'cpu', deps=(c,), kind='activation_quant')
     c = g3._gemv(builder, prefix + '.o', 512, 512, c, cfg)
-    c = builder.add(prefix + '.norm_ffn', 'cpu', deps=(c,), kind='cpu')
+    c = builder.add(prefix + '.attention_residual', 'cpu', deps=(c,), kind='residual_add')
+    c = builder.add(prefix + '.norm_ffn', 'cpu', deps=(c,), kind='norm_quant')
     c = g3._gemv(builder, prefix + '.wg', g3.F, 512, c, cfg)
     c = g3._gemv(builder, prefix + '.wu', g3.F, 512, c, cfg)
-    eg = g3._gemv(builder, prefix + '.eg', g3.EXPERT_F, g3.D, c, replace(cfg, tile_fence=False))
+    expert_q = builder.add(prefix + '.expert_quant', 'cpu', deps=(c,), kind='activation_quant')
+    eg = g3._gemv(builder, prefix + '.eg', g3.EXPERT_F, g3.D, expert_q, replace(cfg, tile_fence=False))
     eu = g3._gemv(builder, prefix + '.eu', g3.EXPERT_F, g3.D, eg, replace(cfg, tile_fence=False))
     sw = builder.add(prefix + '.swiglu_shared', 'cpu', deps=(c,), kind='cpu')
-    down = g3._gemv(builder, prefix + '.wd', g3.D, g3.F, sw, cfg)
+    shared_q = builder.add(prefix + '.shared_down_quant', 'cpu', deps=(sw,), kind='activation_quant')
+    down = g3._gemv(builder, prefix + '.wd', g3.D, g3.F, shared_q, cfg)
     shared = builder.add(prefix + '.shared_retired', (), deps=(down,), kind='ring_fence')
     act = builder.add(prefix + '.swiglu_expert', 'cpu', deps=(eu, down), kind='cpu')
-    ed = g3._gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, act, cfg)
-    full = builder.add(prefix + '.retired', 'cpu', deps=(ed,), kind='cpu')
+    expert_down_q = builder.add(prefix + '.expert_down_quant', 'cpu', deps=(act,), kind='activation_quant')
+    ed = g3._gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, expert_down_q, cfg)
+    residual = builder.add(prefix + '.ffn_residual', 'cpu', deps=(ed, shared), kind='routed_residual_add')
+    full = builder.add(prefix + '.retired', (), deps=(residual,), kind='ring_fence')
     return shared, full
 
 def compile_g3_reference(*, first_token: bool = False) -> Graph:
@@ -101,13 +110,15 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     registry.register(Kernel('g3.gemv', '1', SOURCE, 'g3-tiled-gemv-v1', g3._gemv))
     b = _Builder()
     begin = b.add('token.begin', (), deps=(), kind='fence')
+    token_id = b.external('token.input_id', INPUT_SOURCE)
+    history = b.external('token.input_history', SAMPLER_SOURCE)
     if first_token:
         setup = b.external('token.setup_routes_published', 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup')
         initial = b.add('token.initial_router', 'cpu', deps=(begin,), kind='trained_router', source=ROUTE_SOURCE)
         routes = b.add('token.initial_routes_published', 'cpu', deps=(initial, setup), kind='route_publish', source=ROUTE_SOURCE)
     else:
         routes = b.external('token.prior_routes_published', ROUTE_SOURCE)
-    sd = b.add('token.sd_usb', ('pi', 'sd_usb'), deps=(begin,), kind='sd_usb', size=g3.SD_BYTES)
+    sd = b.add('token.sd_usb', ('pi', 'sd_usb'), deps=(begin, token_id, history), kind='sd_usb', size=g3.SD_BYTES)
     clean = b.add('token.input_cache_prepare', 'cpu', deps=(sd,), kind='cache_writeback_invalidate', source=INPUT_SOURCE)
     row = b.add('token.input_pi', 'pi', deps=(clean,), kind='input_pi', size=g3.INPUT_ROW_BYTES)
     invalidate = b.add('token.input_cache_invalidate', 'cpu', deps=(row,), kind='cache_invalidate', source=INPUT_SOURCE)
@@ -149,7 +160,8 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
     head_b = registry.expand('g3.gemv', b, 'token.rank_b', 16384, 128, prep, cfg)
     head = b.add('token.logits_and_argmax', 'cpu', deps=(head_b,), kind='logits_conversion', source=HEAD_SOURCE)
     sample = b.add('token.sample_t75', 'cpu', deps=(head,), kind='sampler', source=SAMPLER_SOURCE)
-    b.add('token.bookkeeping_and_sync', (), deps=(sample, 'token.next_routes_published'), kind='fence')
+    history_out = b.add('token.history_observe', 'cpu', deps=(sample, history), kind='sampler_history', source=SAMPLER_SOURCE)
+    b.add('token.bookkeeping_and_sync', (), deps=(history_out, 'token.next_routes_published'), kind='fence')
     leases = []
     for k in range(g3.GROUPS * 2):
         group, layer = divmod(k, 2)
@@ -173,4 +185,8 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
             k = (idx // 4) * 2 + (idx % 2)
             event = replace(event, reads=(f'ring{k % 3}.{part}@{k // 3}',))
         events.append(event)
-    return Graph(tuple(events), tuple(leases))
+    return Graph(tuple(events), tuple(leases), omissions=(
+        'kernel DMA/cache coherency and activation buffer lifetimes',
+        'cross-token ring ownership and scheduling',
+        'optional UI and tokenizer execution',
+    ))
