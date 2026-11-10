@@ -46,6 +46,22 @@ class Spec:
     # Store canonical JSON, not a mutable dict concealed in a frozen dataclass.
     _json: str
 
+    def __post_init__(self):
+        # Direct construction must not bypass the same validation as parse().
+        try:
+            doc = json.loads(self._json, object_pairs_hook=_unique)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ArchitectureError('invalid architecture JSON') from exc
+        errors = list(_VALIDATOR.iter_errors(doc))
+        if errors:
+            raise ArchitectureError(errors[0].message)
+        for key in ('hidden_width', 'vocab_size', 'context_length', 'groups', 'layers_per_group', 'visits'):
+            if type(doc['model'][key]) is not int:
+                raise ArchitectureError(f'model.{key}: expected integer')
+        if any(type(value) is not int for layer in doc['layers'] for value in layer['dimensions'].values()):
+            raise ArchitectureError('layer dimensions require integers')
+        object.__setattr__(self, '_json', json.dumps(doc, sort_keys=True, separators=(',', ':'), allow_nan=False))
+
     @classmethod
     def parse(cls, data: str) -> Spec:
         try:

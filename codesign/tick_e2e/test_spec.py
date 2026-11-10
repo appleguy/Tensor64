@@ -53,6 +53,8 @@ class SpecTest(unittest.TestCase):
             with self.subTest(section=section, field=field), self.assertRaises(ArchitectureError):
                 Spec.from_dict(doc)
         with self.assertRaises(ArchitectureError):
+            Spec('{}')
+        with self.assertRaises(ArchitectureError):
             Spec.parse('{"schema":1,"schema":2}')
         doc = fixture(); doc['layers'][0]['dimensions']['expert_ffn'] = 0
         with self.assertRaises(ArchitectureError):

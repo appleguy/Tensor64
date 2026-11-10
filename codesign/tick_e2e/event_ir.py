@@ -12,6 +12,10 @@ from .inventory import Quantity
 from .spec import UnpricedService
 
 
+class IncompleteGraphError(ValueError):
+    """Partial recipes must not be scheduled as full-token executions."""
+
+
 @dataclass(frozen=True)
 class Event:
     id: str
@@ -24,8 +28,19 @@ class Event:
 
 
 @dataclass(frozen=True)
+class Lease:
+    """One generation's ownership of an independently reusable region."""
+    region: str
+    generation: int
+    acquire: str
+    release: str
+
+
+@dataclass(frozen=True)
 class Graph:
     events: tuple[Event, ...]
+    leases: tuple[Lease, ...] = ()
+    complete: bool = False
 
     def __post_init__(self):
         by_id = {e.id: e for e in self.events}
@@ -56,6 +71,31 @@ class Graph:
                     ready.append(child)
         if visited != len(self.events):
             raise ValueError('dependency cycle')
+        def precedes(before, after):
+            todo = [after]; seen = set()
+            while todo:
+                current = todo.pop()
+                if current == before:
+                    return True
+                if current not in seen:
+                    seen.add(current)
+                    todo.extend(by_id[current].prerequisites)
+            return False
+        regions = defaultdict(list)
+        for lease in self.leases:
+            if (not lease.region or type(lease.generation) is not int or lease.generation < 0
+                    or lease.acquire not in by_id or lease.release not in by_id):
+                raise ValueError('invalid lease')
+            if not precedes(lease.acquire, lease.release):
+                raise ValueError('lease release does not follow acquisition')
+            regions[lease.region].append(lease)
+        for leases in regions.values():
+            leases.sort(key=lambda x: x.generation)
+            if len({x.generation for x in leases}) != len(leases):
+                raise ValueError('duplicate lease generation')
+            for earlier, later in zip(leases, leases[1:]):
+                if not precedes(earlier.release, later.acquire):
+                    raise ValueError('region reused before prior release')
 
     def bind_services(self, prices: Mapping[str, Quantity]) -> dict[str, Quantity]:
         """No scheduling is allowed when any required service is unpriced."""
@@ -67,4 +107,6 @@ class Graph:
             if not isinstance(price, Quantity) or price.unit != 'cp0_tick':
                 raise UnpricedService(event.service_ref)
             result[event.id] = price
+        if not self.complete:
+            raise IncompleteGraphError('partial graph is not a full-token execution')
         return result

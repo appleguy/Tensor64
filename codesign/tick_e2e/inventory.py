@@ -18,7 +18,7 @@ class Quantity:
     def __post_init__(self):
         if type(self.value) is not int or self.value < 0:
             raise ValueError("quantity must be a nonnegative integer")
-        if not all((self.unit, self.evidence_class, self.source)):
+        if not all(isinstance(x, str) and x.strip() for x in (self.unit, self.evidence_class, self.source)):
             raise ValueError("quantity requires unit, evidence class and source")
 
 

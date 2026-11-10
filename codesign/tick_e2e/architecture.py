@@ -1,4 +1,4 @@
-"""Declarative, source-bearing architecture input and packed asset ledger.
+"""Declarative, source-bearing packed asset ledger.
 
 The ledger counts backing objects separately from memory reservations. It does
 not infer a runtime, routing probabilities, or service times from dimensions.
@@ -11,7 +11,7 @@ import math
 
 from .inventory import Quantity, Transfer
 
-SCHEMA = "t64.tick.arch.v1"
+SCHEMA = "t64.tick.ledger.v1"
 
 
 def _positive_int(value: object, label: str) -> int:
@@ -31,7 +31,7 @@ class Packing:
     def __post_init__(self):
         _positive_int(self.elements_per_block, "elements_per_block")
         _positive_int(self.bytes_per_block, "bytes_per_block")
-        if not self.source or not self.evidence_class:
+        if not all(isinstance(x, str) and x.strip() for x in (self.source, self.evidence_class)):
             raise ValueError("packing requires source and evidence class")
 
 
@@ -78,7 +78,7 @@ class Architecture:
             raise ValueError("unsupported schema")
         for label in ("groups", "layers_per_group", "visits"):
             _positive_int(getattr(self, label), label)
-        if not self.source:
+        if not isinstance(self.source, str) or not self.source.strip():
             raise ValueError("architecture requires source")
         by_id = {a.id: a for a in self.assets}
         if len(by_id) != len(self.assets):

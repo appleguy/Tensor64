@@ -1,7 +1,8 @@
 import unittest
 from dataclasses import replace
 
-from codesign.tick_e2e.event_ir import Event, Graph
+from codesign.tick_e2e.event_ir import Event, Graph, IncompleteGraphError
+from codesign.tick_e2e.inventory import Quantity
 from codesign.tick_e2e.g3_recipe import KernelRegistry, compile_g3_reference
 from codesign.tick_e2e.spec import UnpricedService
 
@@ -23,7 +24,8 @@ class EventIRTest(unittest.TestCase):
                           self.events[f'load{k:02d}.expert_address'].prerequisites)
         self.assertIn('p02.shared_retired', self.events['load03.shared'].prerequisites)
         self.assertIn('p02.retired', self.events['load03.expert_allowed'].prerequisites)
-        self.assertIn('load00.expert', self.events['pass02.ready'].prerequisites)
+        self.assertIn('load00.cache_finalize', self.events['pass02.ready'].prerequisites)
+        self.assertIn('load00.expert', self.events['load00.cache_finalize'].prerequisites)
 
     def test_fences_and_reduction_order(self):
         self.assertIn('p00.q.rsp0', self.events['p00.q.sp0'].prerequisites)
@@ -32,9 +34,32 @@ class EventIRTest(unittest.TestCase):
         self.assertIn('token.rank_a.complete', self.events['token.head_rank_quant'].prerequisites)
         self.assertIn('token.head_rank_quant', self.events['token.rank_b.rsp0'].prerequisites)
 
+    def test_runtime_route_engram_and_kv(self):
+        self.assertIn('p00.shared_retired', self.events['token.router_input'].prerequisites)
+        self.assertIn('token.next_routes_published', self.events['p00.swiglu_expert'].prerequisites)
+        self.assertIn('token.engram_apply', self.events['pass01.ready'].prerequisites)
+        self.assertIn('p00.retired', self.events['token.engram_cpu'].prerequisites)
+        self.assertIn('p00.k.rsp0', self.events)
+        self.assertIn('p00.v.rsp0', self.events)
+        self.assertNotIn('p02.k.rsp0', self.events)
+        self.assertNotIn('p02.v.rsp0', self.events)
+        self.assertIn('token.sample_t75', self.events['token.bookkeeping_and_sync'].prerequisites)
+
+    def test_reuse_leases_are_verified(self):
+        self.assertEqual(len(self.graph.leases), 20)
+        altered = list(self.graph.events)
+        idx = next(i for i, event in enumerate(altered) if event.id == 'load03.shared')
+        altered[idx] = replace(altered[idx], prerequisites=('token.input_decode',))
+        with self.assertRaisesRegex(ValueError, 'region reused'):
+            Graph(tuple(altered), self.graph.leases)
+
     def test_invalid_graph_and_unpriced(self):
         with self.assertRaises(UnpricedService):
             self.graph.bind_services({})
+        price = Quantity(1, 'cp0_tick', 'fixture', 'fixture')
+        prices = {e.service_ref: price for e in self.graph.events if e.service_ref}
+        with self.assertRaises(IncompleteGraphError):
+            self.graph.bind_services(prices)
         a = Event('a', 'x', ('b',), (), 'test')
         b = Event('b', 'x', ('a',), (), 'test')
         with self.assertRaises(ValueError):

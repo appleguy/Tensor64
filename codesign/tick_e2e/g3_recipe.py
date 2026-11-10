@@ -1,21 +1,26 @@
 """G3 Tick recipe imported as unpriced graph structure, not as timing data.
 
 Source: codesign/event_sim/g3_sim.py _simulate, _pass, _gemv, _attention.
-This legacy model is not a complete runtime trace: in particular it omits
-next-token router work and individual transfer-coherency operations. Those must
-be added before this partial graph may be called a complete token DAG.
+The execution recipe is unpriced and models the steady-state cache-miss path.
+First-token initialization, optional UI, and alternate cache paths are outside
+its scope and must not be assumed free.
 """
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from codesign.event_sim import g3_sim as g3
 
-from .event_ir import Event, Graph
+from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
+STREAM_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize'
+INPUT_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input'
+ENGRAM_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real'
+SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 
 
 class KernelRegistry:
@@ -39,11 +44,13 @@ class _Builder:
         self.events = []
         self.names = set()
 
-    def add(self, name, resources, duration_ms=0, deps=(), kind='', size=0):
+    def add(self, name, resources, duration_ms=0, deps=(), kind='', size=0, source=SOURCE):
         # duration_ms is required by the legacy recipe interface but discarded:
         # the historical walls and fitted scale are not service prices.
         resources = (resources,) if isinstance(resources, str) else tuple(resources)
         deps = tuple(dict.fromkeys(x for x in deps if x is not None))
+        if name == 'p00.swiglu_expert':
+            deps += ('token.next_routes_published',)
         # CPU epilogues are serialized by the legacy Tick CPU queue; make
         # that numerical tile order explicit rather than relying on a queue.
         tile = re.fullmatch(r'(.+)\.epi(\d+)', name)
@@ -54,9 +61,13 @@ class _Builder:
         if name in self.names or any(x not in self.names for x in deps):
             raise ValueError('invalid or out-of-order recipe event: ' + name)
         q = Quantity(size, 'byte', 'SIM-TICK', SOURCE) if size else None
-        self.events.append(Event(name, kind or 'operation', deps, resources, SOURCE,
+        self.events.append(Event(name, kind or 'operation', deps, resources, source,
                                  f'g3.{name}' if resources else None, q))
         self.names.add(name)
+        if name == 'p00.shared_retired':
+            src = self.add('token.router_input', 'cpu', deps=(name,), kind='router_input', source=ROUTE_SOURCE)
+            routed = self.add('token.router_next', 'cpu', deps=(src,), kind='trained_router', source=ROUTE_SOURCE)
+            self.add('token.next_routes_published', 'cpu', deps=(routed,), kind='route_publish', source=ROUTE_SOURCE)
         return name
 
     def external(self, name, source):
@@ -64,6 +75,29 @@ class _Builder:
         self.names.add(name)
         return name
 
+
+
+def _runtime_pass(builder, idx, load, cfg):
+    """G3 pass with second-visit KV reuse and the source FFN overlap order."""
+    prefix = f'p{idx:02d}'
+    c = builder.add(prefix + '.norm_q', 'cpu', deps=(load,), kind='cpu')
+    for name, rows, cols in g3.MATRICES[:(1 if (idx % 4) >= 2 else 3)]:
+        c = g3._gemv(builder, prefix + '.' + name, rows, cols, c, cfg)
+    c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='cpu')
+    c = g3._attention(builder, prefix + '.attention', c, cfg)
+    c = g3._gemv(builder, prefix + '.o', 512, 512, c, cfg)
+    c = builder.add(prefix + '.norm_ffn', 'cpu', deps=(c,), kind='cpu')
+    c = g3._gemv(builder, prefix + '.wg', g3.F, 512, c, cfg)
+    c = g3._gemv(builder, prefix + '.wu', g3.F, 512, c, cfg)
+    eg = g3._gemv(builder, prefix + '.eg', g3.EXPERT_F, g3.D, c, replace(cfg, tile_fence=False))
+    eu = g3._gemv(builder, prefix + '.eu', g3.EXPERT_F, g3.D, eg, replace(cfg, tile_fence=False))
+    sw = builder.add(prefix + '.swiglu_shared', 'cpu', deps=(c,), kind='cpu')
+    down = g3._gemv(builder, prefix + '.wd', g3.D, g3.F, sw, cfg)
+    shared = builder.add(prefix + '.shared_retired', (), deps=(down,), kind='ring_fence')
+    act = builder.add(prefix + '.swiglu_expert', 'cpu', deps=(eu, down), kind='cpu')
+    ed = g3._gemv(builder, prefix + '.ed', g3.D, g3.EXPERT_F, act, cfg)
+    full = builder.add(prefix + '.retired', 'cpu', deps=(ed,), kind='cpu')
+    return shared, full
 
 def compile_g3_reference() -> Graph:
     """Recreate default legacy G3 recipe with explicit route input gating.
@@ -73,23 +107,27 @@ def compile_g3_reference() -> Graph:
     """
     cfg = g3.PASS26
     registry = KernelRegistry()
-    registry.register('g3.pass', g3._pass)
+    registry.register('g3.pass', _runtime_pass)
     registry.register('g3.gemv', g3._gemv)
     b = _Builder()
     begin = b.add('token.begin', (), deps=(), kind='fence')
     routes = b.external('token.prior_routes_published', ROUTE_SOURCE)
     sd = b.add('token.sd_usb', ('pi', 'sd_usb'), deps=(begin,), kind='sd_usb', size=g3.SD_BYTES)
-    row = b.add('token.input_pi', 'pi', deps=(sd,), kind='input_pi', size=g3.INPUT_ROW_BYTES)
-    inp = b.add('token.input_decode', 'cpu', deps=(row,), kind='cpu')
+    clean = b.add('token.input_cache_prepare', 'cpu', deps=(sd,), kind='cache_writeback_invalidate', source=INPUT_SOURCE)
+    row = b.add('token.input_pi', 'pi', deps=(clean,), kind='input_pi', size=g3.INPUT_ROW_BYTES)
+    invalidate = b.add('token.input_cache_invalidate', 'cpu', deps=(row,), kind='cache_invalidate', source=INPUT_SOURCE)
+    inp = b.add('token.input_decode', 'cpu', deps=(invalidate,), kind='cpu')
     load = {}
 
     def schedule_load(k, shared_release, full_release):
-        shared = b.add(f'load{k:02d}.shared', 'pi', deps=(shared_release,),
+        addr = b.add(f'load{k:02d}.expert_address', 'cpu', deps=(routes,), kind='expert_address', source=STREAM_SOURCE)
+        shared = b.add(f'load{k:02d}.shared', 'pi', deps=(shared_release, addr),
                        kind='pi_weight', size=g3.SHARED_BYTES)
-        addr = b.add(f'load{k:02d}.expert_address', 'cpu', deps=(routes,), kind='expert_address')
         allowed = b.add(f'load{k:02d}.expert_allowed', (), deps=(shared, full_release, addr), kind='ring_fence')
-        load[k] = b.add(f'load{k:02d}.expert', 'pi', deps=(allowed,),
-                        kind='pi_weight', size=g3.EXPERT_BYTES)
+        expert = b.add(f'load{k:02d}.expert', 'pi', deps=(allowed,),
+                       kind='pi_weight', size=g3.EXPERT_BYTES)
+        load[k] = b.add(f'load{k:02d}.cache_finalize', 'cpu', deps=(expert,),
+                        kind='cache_invalidate', source=STREAM_SOURCE)
 
     for k in range(3):
         schedule_load(k, inp, inp)
@@ -99,17 +137,29 @@ def compile_g3_reference() -> Graph:
             for layer in range(2):
                 k = group * 2 + layer
                 idx = 4 * group + 2 * visit + layer
+                if idx == 1:
+                    eng_cpu = b.add('token.engram_cpu', 'cpu', deps=(prior, sd), kind='cpu', source=ENGRAM_SOURCE)
+                    eng = registry.expand('g3.gemv', b, 'token.engram_projection', 1024, g3.D, eng_cpu, cfg)
+                    prior = b.add('token.engram_apply', 'cpu', deps=(eng,), kind='engram_apply', source=ENGRAM_SOURCE)
                 ready = b.add(f'pass{idx:02d}.ready', (), deps=(prior, load[k]), kind='fence')
                 if visit == 0:
                     ready = b.add(f'pass{idx:02d}.map', 'cpu', deps=(ready,), kind='cpu')
                 shared, prior = registry.expand('g3.pass', b, idx, ready, cfg)
                 if visit == 1 and k + 3 < g3.GROUPS * 2:
                     schedule_load(k + 3, shared, prior)
-    eng_cpu = b.add('token.engram_cpu', 'cpu', deps=(prior, sd), kind='cpu')
-    eng = registry.expand('g3.gemv', b, 'token.engram_projection', 1024, g3.D, eng_cpu, cfg)
-    head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, eng, cfg)
+    head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, prior, cfg)
     prep = b.add('token.head_rank_quant', 'cpu', deps=(head_a,), kind='cpu')
     head_b = registry.expand('g3.gemv', b, 'token.rank_b', 16384, 128, prep, cfg)
     head = b.add('token.head_cpu', 'cpu', deps=(head_b,), kind='cpu')
-    b.add('token.bookkeeping_and_sync', (), deps=(head,), kind='fence')
-    return Graph(tuple(b.events))
+    sample = b.add('token.sample_t75', 'cpu', deps=(head,), kind='sampler', source=SAMPLER_SOURCE)
+    b.add('token.bookkeeping_and_sync', (), deps=(sample, 'token.next_routes_published'), kind='fence')
+    leases = []
+    for k in range(g3.GROUPS * 2):
+        group, layer = divmod(k, 2)
+        last_pass = group * 4 + 2 + layer
+        for part, acquire, release in (
+            ('shared', f'load{k:02d}.shared', f'p{last_pass:02d}.shared_retired'),
+            ('expert', f'load{k:02d}.expert', f'p{last_pass:02d}.retired'),
+        ):
+            leases.append(Lease(f'ring{k % 3}.{part}', k // 3, acquire, release))
+    return Graph(tuple(b.events), tuple(leases))
