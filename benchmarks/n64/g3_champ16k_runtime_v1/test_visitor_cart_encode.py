@@ -24,7 +24,8 @@ def main():
                         '-o', lib], check=True)
         dll = c.CDLL(lib)
         dll.visitor_cart_init.argtypes = [c.POINTER(Cart), READ, c.c_void_p, c.c_uint32]
-        dll.visitor_cart_encode.argtypes = [c.POINTER(Cart), c.c_char_p, c.c_size_t,
+        encode = dll.visitor_cart_encode_superbpe if os.environ.get('T64_TEST_SUPERBPE') else dll.visitor_cart_encode
+        encode.argtypes = [c.POINTER(Cart), c.c_char_p, c.c_size_t,
                                                 c.POINTER(c.c_uint32), c.c_uint]
         dll.visitor_cart_piece.argtypes = [c.POINTER(Cart), c.c_uint32, c.c_void_p,
                                           c.c_size_t, c.POINTER(c.c_size_t)]
@@ -53,7 +54,7 @@ def main():
                 skipped+=1
                 continue
             raw=text.encode('ascii')
-            count=dll.visitor_cart_encode(c.byref(cart),raw,len(raw),ids,len(ids))
+            count=encode(c.byref(cart),raw,len(raw),ids,len(ids))
             assert count, repr(text)
             expected=tokenizer.encode(text,add_special_tokens=False).ids
             assert list(ids)[:count]==expected, repr(text)
@@ -63,9 +64,9 @@ def main():
                 result.extend(piece.raw[:length.value])
             assert result==raw, repr(text)
             tested+=1
-        assert dll.visitor_cart_encode(c.byref(cart),b'a',1,ids,0)==0
-        assert dll.visitor_cart_encode(c.byref(cart),b'\xff',1,ids,len(ids))==0
-        assert dll.visitor_cart_encode(c.byref(cart),b'\0',1,ids,len(ids))==0
+        assert encode(c.byref(cart),b'a',1,ids,0)==0
+        assert encode(c.byref(cart),b'\xff',1,ids,len(ids))==0
+        assert encode(c.byref(cart),b'\0',1,ids,len(ids))==0
         print(f'visitor cart encode/decode PASS: {tested} ASCII inputs, {skipped} skipped')
 
 

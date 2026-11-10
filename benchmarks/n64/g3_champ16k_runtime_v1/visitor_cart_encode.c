@@ -21,13 +21,45 @@ static unsigned segment(const uint8_t *s, unsigned n) {
     if (type==0 && i<n && i>1) i--;
     return i;
 }
+/* ASCII projection of SuperBPE's stage-two Split regex. Return the next
+ * isolated match or the unmatched prefix, preserving regex alternative order. */
+static unsigned super_match(const uint8_t *s, unsigned n) {
+    if (cls(s[0])==2) {
+        unsigned i=1; while (i<n && i<3 && cls(s[i])==2) i++;
+        return i;
+    }
+    unsigned p=(s[0]==' ' && n>1) ? 1 : 0, i=p;
+    while (i<n && cls(s[i])==3) i++;
+    if (i-p>=2) {
+        while (i<n && (s[i]=='\r' || s[i]=='\n' || s[i]=='/')) i++;
+        return i;
+    }
+    if (s[0]==' ') {
+        i=1; while (i<n && s[i]==' ') i++;
+        if (i==n || cls(s[i])==0) return i;
+        if (i>1) return i-1;
+    }
+    return 0;
+}
+static unsigned super_segment(const uint8_t *s, unsigned n) {
+    unsigned match=super_match(s,n);
+    if (match) return match;
+    for (unsigned i=1;i<n;i++) if (super_match(s+i,n-i)) return i;
+    return n;
+}
+static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
+                                  uint32_t *out, unsigned capacity, int superbpe);
 unsigned visitor_cart_encode_span(visitor_cart *cart, const uint8_t *s, size_t n,
                                   uint32_t *out, unsigned capacity) {
+    return encode_span_mode(cart,s,n,out,capacity,0);
+}
+static unsigned encode_span_mode(visitor_cart *cart, const uint8_t *s, size_t n,
+                                  uint32_t *out, unsigned capacity, int superbpe) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
     unsigned count=0, off=0;
     while (off<n) {
-        unsigned len=segment(s+off,(unsigned)n-off), used=len;
+        unsigned len=superbpe ? super_segment(s+off,(unsigned)n-off) : segment(s+off,(unsigned)n-off), used=len;
         uint32_t ids[512];
         for (unsigned j=0;j<len;j++)
             if (!visitor_cart_byte_id(cart,s[off+j],&ids[j])) return 0;
@@ -49,8 +81,8 @@ unsigned visitor_cart_encode_span(visitor_cart *cart, const uint8_t *s, size_t n
     return count;
 }
 
-unsigned visitor_cart_encode(visitor_cart *cart, const uint8_t *s, size_t n,
-                             uint32_t *out, unsigned capacity) {
+static unsigned encode_mode(visitor_cart *cart, const uint8_t *s, size_t n,
+                             uint32_t *out, unsigned capacity, int superbpe) {
     if (!cart || !s || !out || !n || n>512) return 0;
     for (size_t i=0;i<n;i++) if (!s[i] || s[i]>=128) return 0;
     unsigned count=0, off=0;
@@ -70,7 +102,7 @@ unsigned visitor_cart_encode(visitor_cart *cart, const uint8_t *s, size_t n,
             }
         }
         if (first>off) {
-            unsigned got=visitor_cart_encode_span(cart,s+off,first-off,out+count,capacity-count);
+            unsigned got=encode_span_mode(cart,s+off,first-off,out+count,capacity-count,superbpe);
             if (!got) return 0;
             count+=got; off=(unsigned)first;
         }
@@ -79,4 +111,11 @@ unsigned visitor_cart_encode(visitor_cart *cart, const uint8_t *s, size_t n,
         out[count++]=best_id; off+=(unsigned)best_len;
     }
     return count;
+}
+
+unsigned visitor_cart_encode(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
+    return encode_mode(c,s,n,out,cap,0);
+}
+unsigned visitor_cart_encode_superbpe(visitor_cart *c, const uint8_t *s, size_t n, uint32_t *out, unsigned cap) {
+    return encode_mode(c,s,n,out,cap,1);
 }
