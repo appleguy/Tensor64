@@ -11,15 +11,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.n64.generate_tokenizer_asset import bytelevel_decoder
+from benchmarks.n64.g3_champ16k_runtime_v1.visitor_cart_layout import build as build_cart
 
 
-def stage(path, expected, out, id_map=None, id_map_expected=None):
+def stage(path, expected, out, id_map=None, id_map_expected=None, cart_asset=None):
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError('tokenizer SHA-256 mismatch')
     doc = json.loads(data)
     model, pre = doc['model'], doc['pre_tokenizer']
-    if (model['type'] != 'BPE' or len(model['vocab']) != 16384 or
+    if (model['type'] != 'BPE' or (cart_asset is None and len(model['vocab']) != 16384) or
         pre != {'type':'ByteLevel','add_prefix_space':False,'trim_offsets':True,'use_regex':True} or
         doc['decoder']['type'] != 'ByteLevel' or doc.get('normalizer') is not None or
         model.get('dropout') is not None or model.get('continuing_subword_prefix') is not None or
@@ -42,12 +43,18 @@ def stage(path, expected, out, id_map=None, id_map_expected=None):
                 model['vocab'].get(control['text']) != control['id']):
                 raise ValueError('control disagrees with bound tokenizer: ' + name)
             ids.append(control['id'])
-        if len(set(ids)) != len(names) or any(not isinstance(i,int) or i<0 or i>=16384 for i in ids):
+        if len(set(ids)) != len(names) or any(not isinstance(i,int) or i<0 or i>=len(model['vocab']) for i in ids):
             raise ValueError('invalid control IDs')
         control_header = ('/* id_map SHA-256 ' + id_map_expected + '; tokenizer ' + expected + '. */\n'
                           '#include "visitor_template.h"\n'
                           'static const visitor_controls visitor_bound_controls={' +
                           ','.join(map(str,ids)) + '};\n')
+    if cart_asset is not None:
+        out.mkdir(parents=True,exist_ok=True)
+        if control_header is not None:
+            (out/'visitor_controls.h').write_text(control_header)
+        cart_asset.write_bytes(build_cart(doc))
+        return
     vocab = model['vocab']
     if set(vocab.values()) != set(range(16384)):
         raise ValueError('non-contiguous vocabulary')

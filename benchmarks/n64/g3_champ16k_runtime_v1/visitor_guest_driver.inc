@@ -87,6 +87,9 @@ static bool visitor_guest_step(void *opaque,const unsigned *ids,unsigned pos,
     return true;
 }
 static bool visitor_guest_configure(void) {
+#ifdef VISITOR_CART_TOKENIZER
+    if (!visitor_tokenizer_init()) return false;
+#endif
     visitor_driver d={visitor_guest_reset,visitor_guest_step,visitor_guest_cancel,
                       demo_token_bytes,NULL};
     return visitor_demo_configure(&d,&visitor_bound_controls,visitor_encode_ascii,NULL,0);

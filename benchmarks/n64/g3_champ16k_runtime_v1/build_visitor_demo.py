@@ -62,6 +62,7 @@ def main():
     p.add_argument('base',type=Path); p.add_argument('out',type=Path); p.add_argument('--text-pad',type=int,default=8192)
     p.add_argument('--tokenizer',type=Path,required=True); p.add_argument('--tokenizer-sha256',required=True)
     p.add_argument('--id-map',type=Path,required=True); p.add_argument('--id-map-sha256',required=True)
+    p.add_argument('--cart-tokenizer',action='store_true',help='experimental cart-resident tokenizer')
     p.add_argument('--diagnostic-telemetry',action='store_true',help='retain full benchmark text log')
     p.add_argument('--compact-group4-gap',type=int,default=0,metavar='BYTES')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
@@ -95,10 +96,17 @@ def main():
     shutil.copyfile(HERE/'visitor_assets.h',c/'assets.h')
     (c/'visitor_ui.c').write_text(stage_ui((SHELL/'main.c').read_text()))
     (c/'demo.c').write_text(stage_demo((SHELL/'demo.c').read_text()))
-    stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256)
+    stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256,
+                    fs/'visitor_tok.bin' if a.cart_tokenizer else None)
+    if a.cart_tokenizer:
+        for name in ('visitor_cart_pi.c','visitor_cart_encode.c','visitor_cart_encode.h',
+                     'visitor_cart_reader.c','visitor_cart_reader.h'):
+            shutil.copyfile(HERE/name,c/name)
     mk=c/'Makefile'; s=mk.read_text(); marker='$(BUILD_DIR)/e2e_decoder_v1.elf: $(OBJS)'
-    names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard visitor_tokenizer'.split()
-    extra='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
+    names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard'.split()
+    names += ['visitor_cart_pi','visitor_cart_encode','visitor_cart_reader'] if a.cart_tokenizer else ['visitor_tokenizer']
+    extra=('CFLAGS += -DVISITOR_CART_TOKENIZER=1\nDFS_FILES += visitor_tok.bin\n' if a.cart_tokenizer else '')
+    extra+='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
     for n in names:
         extra+=f'$(BUILD_DIR)/{n}.o: $(SOURCE_DIR)/{n}.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
     if s.count(marker)!=1: raise ValueError('makefile drift')
@@ -123,13 +131,15 @@ def main():
     layout=w7.find_asset_layout(bytes(image),files)
     reads={f'x5v6_core_{g}.bin':moe.read_ranges(files[f'x5v6_core_{g}.bin'],meta['moe_e'],meta['moe_expert']) for g in range(meta['groups'])}
     bad=moe.cart_window_violations(layout,reads)
-    for name in ('g3_rows.bin','z3_head.bin','g3_router.bin'):
+    for name in ('g3_rows.bin','z3_head.bin','g3_router.bin') + (('visitor_tok.bin',) if a.cart_tokenizer else ()):
         start=layout[name]['rom_offset']; end=start+layout[name]['bytes']
         if start<0x3900000 and end>0x3800000 or end>0x3fe0000: bad.append(name)
     if bad: raise ValueError('cart window gate failed: '+str(bad))
     (out/'build_identity.json').write_text(json.dumps({'rom_sha256':digest(rom),'elf_sha256':digest(elf),
         'base_rom_sha256':meta['rom_sha256'],'tokenizer_sha256':a.tokenizer_sha256,
         'id_map_sha256':a.id_map_sha256,'text_pad':a.text_pad,'group4_gap_removed':a.compact_group4_gap,
+        'cart_tokenizer':a.cart_tokenizer,
+        'cart_tokenizer_sha256':digest(fs/'visitor_tok.bin') if a.cart_tokenizer else None,
         'telemetry_log_bytes':32768 if a.diagnostic_telemetry else 4096,
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
         'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
