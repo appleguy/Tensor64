@@ -322,3 +322,9 @@ with the architecture, trained-router intermediate and SD extents as before;
 other link layouts require their own memory and exactness validation. This
 is a synthetic workload, not a trained-model result. The guard detects
 boundary corruption at token checks; it is not a worst-case stack/heap proof.
+
+For the sustained tile-epilogue default, the incompatible paired GEMV layout
+above automatically falls back to the legacy scheduled GEMV layout. The
+experimental `--g3-ring-regions` enables split shared/expert slot retirement
+on the three-slot guarded sustained path; it is not a default. See the speed
+profile for its exactness, memory sample, and differently linked timings.

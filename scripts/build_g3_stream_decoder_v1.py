@@ -382,6 +382,8 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['guard_profile'] = GUARD_PROFILE
+        data['g3_runtime']['ring_regions'] = RING_REGIONS
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
@@ -613,6 +615,7 @@ if __name__ == '__main__':
     if NO_TRACE_BUFFER: sys.argv.remove('--g3-no-trace-buffer')
     TWO_SLOT_RING = '--g3-two-slot-ring' in sys.argv[1:]
     if TWO_SLOT_RING: sys.argv.remove('--g3-two-slot-ring')
+    if RING_REGIONS and TWO_SLOT_RING: raise SystemExit('--g3-ring-regions requires the three-slot ring')
     INPUT_ROW_CACHE = '--g3-input-cache' in sys.argv[1:]
     if INPUT_ROW_CACHE: sys.argv.remove('--g3-input-cache')
     cache_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-input-cache-ways']
