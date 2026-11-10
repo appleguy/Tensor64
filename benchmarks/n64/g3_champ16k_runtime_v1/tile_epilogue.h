@@ -15,7 +15,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     uint64_t waited=0;
     rspq_write(scaled_overlay,2,0);
     rspq_syncpoint_t init=w7_sp_new();
-    if (!G3_TILE_SP_WAIT(init,&waited)) { X5_STEP_FAIL("tile_init_timeout", "rows=%u",m->rows); return false; }
+    if (!G3_TILE_SP_WAIT(init,&waited)) { X5_STEP_FAIL("tile_init_timeout", "rows=%u,sp_status=%08x,sp_pc=%08x",m->rows,*(volatile uint32_t *)0xA4040010u,*(volatile uint32_t *)0xA4080000u); return false; }
     if (*G3_TILE_COUNTER != 0) { X5_STEP_FAIL("tile_init_counter", "rows=%u,value=%u",m->rows,*G3_TILE_COUNTER); return false; }
     kernel_cache_wb(q->act,m->cols*sizeof(q->act[0]));
     kernel_cache_wb(q->sums,(m->cols/64)*sizeof(q->sums[0]));
