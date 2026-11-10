@@ -315,3 +315,13 @@ physical runs passed 128 IDs/CRCs at 858.906 ms/token each; see SPEED_PROFILE.md
 `--g3-ffn-tile` additionally applies the fenced epilogue to shared gate/up
 in the expert-overlap path; it requires `--g3-ffn-expert-overlap` and
 `--g3-tile-epilogue` and remains opt-in. See SPEED_PROFILE.md.
+### Lean sustained default
+
+Physical non-debug `--g3-sustained` builds now enable the lean scheduled
+attention/GEMV, tile epilogue, input cache and PI input priority, plus the
+per-token heap/stack boundary guard. `--g3-legacy-runtime` keeps the previous
+opt-in behavior. For the ctx256 synthetic binding, use `--text-pad 26624`
+with the architecture, trained-router intermediate and SD extents as before;
+other link layouts require their own memory and exactness validation. This
+is a synthetic workload, not a trained-model result. The guard detects
+boundary corruption at token checks; it is not a worst-case stack/heap proof.
