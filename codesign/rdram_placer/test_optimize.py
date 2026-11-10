@@ -29,4 +29,35 @@ class OptimizerTests(unittest.TestCase):
         self.spec['objects'][1]['access_evidence']='unknown'
         with self.assertRaises(ValueError): solve(self.spec)
 
+    def test_critical_path_can_favor_smaller_unhidden_load(self):
+        def asset(name, n):
+            return dict(id=name, size_bytes=64, alignment_bytes=64, live_phases=['decode'],
+                        bytes_per_token=n, requests_per_token=1, access_evidence='ESTIMATED')
+        spec = {'phases':['decode'], 'capacities':{'rdram':64,'cart_rom':1024},
+                'objects':[asset('large',1000), asset('late',100)]}
+        self.assertEqual(solve(spec)['placements'][0]['tier'], 'rdram')
+        spec['events'] = [
+            dict(id='compute', resource='cpu', phase='decode', duration_ticks=5000),
+            dict(id='load_large', resource='pi', phase='decode', duration_ticks=0, pi_object='large', bytes=1000, requests=1),
+            dict(id='load_late', resource='pi', phase='decode', duration_ticks=0, pi_object='late', bytes=100, requests=1, after=['compute'])]
+        result = solve(spec)
+        self.assertEqual(result['placements'][1]['tier'], 'rdram')
+        self.assertAlmostEqual(result['critical_path_ticks'], 5000)
+        self.assertLessEqual(result['event_schedule'][1]['end_ticks'], result['event_schedule'][2]['start_ticks'])
+        self.assertEqual(result, solve(spec))
+
+    def test_schedule_requires_all_loads_and_acyclic_dependencies(self):
+        spec = {'phases':['decode'], 'capacities':{'rdram':64,'cart_rom':1024},
+                'objects':[dict(id='x', size_bytes=64, alignment_bytes=64, live_phases=['decode'],
+                                bytes_per_token=100, requests_per_token=1, access_evidence='ESTIMATED')],
+                'events':[dict(id='load',resource='pi',phase='decode',duration_ticks=0,
+                               pi_object='x',bytes=99,requests=1)]}
+        with self.assertRaises(ValueError): solve(spec)
+        spec['events'][0]['bytes'] = 100
+        spec['events'][0]['after'] = ['load']
+        with self.assertRaises(ValueError): solve(spec)
+        spec['events'][0]['after'] = []
+        spec['events'][0]['resource'] = 'cpu'
+        with self.assertRaises(ValueError): solve(spec)
+
 if __name__ == '__main__': unittest.main()

@@ -58,3 +58,20 @@ Both the visitor ledger `/Volumes/NVM/AI_Agent_Runtime/tmp/t64-visitor-ledger.js
 and the captured g5l2 ledger generated from the build/run in
 `2026-11-10_rdram_ledger_v1.md` pass `check_ledger.py` as partitions only.
 A partition pass does not establish high-water, relocatability or runtime fit.
+
+## Ordered event-DAG extension (supersedes serial-only solver statement above)
+
+Optional input `events` supplies topologically ordered dependencies, a single
+exclusive resource per event, fixed Count ticks, and per-object PI requests.
+All bytes and requests in the object totals must appear in the DAG. PI duration
+is conditional on cartridge residency; each resource follows input order. The
+MILP minimizes the supplied DAG's makespan, then streamed bytes and address
+sum. The exported earliest schedule is recomputed deterministically. This does
+not infer dependencies, stage ownership, lifetime extension, safe relocation,
+or verified runtime overlap; incomplete event graphs yield optimistic results.
+
+A small CPU/PI overlap case compared with `codesign.event_sim.g3_sim.Tick`, using
+identical PI-v2 event durations: both critical paths are 5,000 Count ticks; PI
+completion is 2,465.732 versus Tick's integer-rounded 2,466. The older default
+Tick PI parameters still disagree as documented above. This is a host-only
+synthetic consistency check, not a visitor or physical prediction.

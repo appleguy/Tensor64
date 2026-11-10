@@ -16,7 +16,7 @@ TIERS = ('rdram', 'cart_rom')
 
 
 def solve(spec):
-    """Minimize serialized PI service for explicitly specified static candidates.
+    """Minimize a supplied event DAG's makespan, or serialized PI service.
 
     Fixed assignments and phase sets are input facts, not inferred from a heap
     sample. Addresses are tier-relative; no runtime relocation is implied.
@@ -72,14 +72,59 @@ def solve(spec):
                 M = capacities[tier] + max(a['size_bytes'], b['size_bytes'])
                 h.addConstr(address[i,tier] + a['size_bytes'] <= address[j,tier] + M*(3-x[i,tier]-x[j,tier]-order))
                 h.addConstr(address[j,tier] + b['size_bytes'] <= address[i,tier] + M*(2-x[i,tier]-x[j,tier]+order))
-    # Tick objective is serial PI occupancy only, not event critical-path latency.
     costs = [o['requests_per_token'] * SETUP_TICKS + o['bytes_per_token'] * BYTE_TICKS for o in objects]
-    objective = sum(costs[i] * x[i,'cart_rom'] for i in range(len(objects)))
+    events = spec.get('events')
+    if events is not None:
+        if not isinstance(events, list) or not events:
+            raise ValueError('events must be a nonempty topologically ordered list')
+        indices = {o['id']: i for i, o in enumerate(objects)}
+        counts = {o['id']: [0, 0] for o in objects}
+        ends, resource_end = {}, {}
+        makespan = h.addVariable(lb=0, name='makespan')
+        for event in events:
+            eid, resource = event['id'], event['resource']
+            if not isinstance(eid, str) or not eid or eid in ends or not isinstance(resource, str) or not resource:
+                raise ValueError('invalid or duplicate event ID/resource')
+            dependencies = event.get('after', [])
+            if not isinstance(dependencies, list) or len(dependencies) != len(set(dependencies)) or any(dep not in ends for dep in dependencies):
+                raise ValueError(eid + ': dependencies must be distinct earlier events')
+            fixed = event['duration_ticks']
+            if isinstance(fixed, bool) or not isinstance(fixed, int) or fixed < 0:
+                raise ValueError(eid + ': duration_ticks must be a nonnegative integer')
+            if event['phase'] not in phases:
+                raise ValueError(eid + ': unknown phase')
+            start = h.addVariable(lb=0, name='event_start_' + eid)
+            duration = fixed
+            if 'pi_object' in event:
+                oid = event['pi_object']
+                if oid not in indices or resource != 'pi' or event['phase'] not in objects[indices[oid]]['live_phases']:
+                    raise ValueError(eid + ': invalid PI object, resource or lifetime')
+                b, n = event['bytes'], event['requests']
+                if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (b, n)):
+                    raise ValueError(eid + ': PI bytes and requests must be positive integers')
+                counts[oid][0] += b
+                counts[oid][1] += n
+                duration += (n * SETUP_TICKS + b * BYTE_TICKS) * x[indices[oid], 'cart_rom']
+            elif resource == 'pi':
+                raise ValueError(eid + ': PI event requires a pi_object')
+            for dep in dependencies:
+                h.addConstr(start >= ends[dep])
+            if resource in resource_end:
+                h.addConstr(start >= resource_end[resource])
+            ends[eid] = start + duration
+            resource_end[resource] = ends[eid]
+            h.addConstr(makespan >= ends[eid])
+        for obj in objects:
+            if counts[obj['id']] != [obj['bytes_per_token'], obj['requests_per_token']]:
+                raise ValueError(obj['id'] + ': scheduled PI totals differ from input')
+        objective = makespan
+    else:
+        objective = sum(costs[i] * x[i,'cart_rom'] for i in range(len(objects)))
     h.minimize(objective)
     if h.getModelStatus() != highspy.HighsModelStatus.kOptimal:
         raise ValueError('placement infeasible or solver did not prove optimality: ' + str(h.getModelStatus()))
     best = h.val(objective)
-    # Keep the PI optimum, then prefer fewer transferred bytes, then compact offsets.
+    # Keep the primary optimum, then prefer fewer transferred bytes and compact offsets.
     h.addConstr(objective <= best + 1e-5)
     streamed = sum(o['bytes_per_token'] * x[i,'cart_rom'] for i,o in enumerate(objects))
     h.minimize(streamed)
@@ -98,9 +143,29 @@ def solve(spec):
     serial = [{'id': o['id'], 'bytes': o['bytes_per_token'], 'requests': o['requests_per_token'],
                'ticks': costs[i]} for i, o in enumerate(objects) if result[i]['tier'] == 'cart_rom']
     total_ticks = sum(row['ticks'] for row in serial)
-    return {'status': 'OPTIMAL_EXPERIMENTAL', 'placements': result, 'pi_serial_schedule': serial,
+    output = {'status': 'OPTIMAL_EXPERIMENTAL', 'placements': result, 'pi_serial_schedule': serial,
             'pi_ticks_per_token': total_ticks, 'pi_ms_per_token': total_ticks * 1000 / COUNT_HZ,
             'warning': 'EXTRAPOLATED serial PI service only; not whole-token critical path or deployable layout'}
+    if events is not None:
+        # Reconstruct the earliest schedule for the selected placement; unlike
+        # solver slack variables it has a deterministic, directly auditable start.
+        placement = {r['id']: r['tier'] for r in result}
+        finished, resource_finished, schedule = {}, {}, []
+        for event in events:
+            start = max([0, resource_finished.get(event['resource'], 0)] +
+                        [finished[dep] for dep in event.get('after', [])])
+            duration = event['duration_ticks']
+            if 'pi_object' in event and placement[event['pi_object']] == 'cart_rom':
+                duration += event['requests'] * SETUP_TICKS + event['bytes'] * BYTE_TICKS
+            end = start + duration
+            finished[event['id']] = resource_finished[event['resource']] = end
+            schedule.append({'id': event['id'], 'resource': event['resource'], 'phase': event['phase'],
+                             'start_ticks': start, 'end_ticks': end})
+        total = max(finished.values())
+        output.update(event_schedule=schedule, critical_path_ticks=total,
+                      critical_path_ms=total * 1000 / COUNT_HZ,
+                      warning='EXTRAPOLATED critical path for supplied ordered DAG only; not verified runtime behavior or deployable layout')
+    return output
 
 
 def main():
