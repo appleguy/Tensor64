@@ -8,6 +8,7 @@ from codesign.tick_e2e.test_spec import fixture
 def supported():
     doc = fixture()
     doc['model']['head']['packing'] = 'g3-int4-fp16'
+    doc['model']['context_length'] = 256
     doc['execution'].update(routing_policy='g3-trained-prior-token-v1',
                             prefetch_policy='g3-ring3-v1',
                             kernel_variants=['g3-pass26-v1'], ring_modes=['split3'],
@@ -27,6 +28,7 @@ class CompilerTest(unittest.TestCase):
     def test_unsupported_implementations_fail_closed(self):
         variants = [('model', 'kv_share_visits', False),
                     ('model', 'vocab_size', 123),
+                    ('model', 'context_length', 512),
                     ('execution', 'ring_modes', ['unknown']),
                     ('execution', 'routing_policy', 'unknown'),
                     ('engram', 'implementation', 'unknown')]

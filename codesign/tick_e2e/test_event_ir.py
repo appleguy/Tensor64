@@ -46,7 +46,9 @@ class EventIRTest(unittest.TestCase):
 
     def test_runtime_route_engram_and_kv(self):
         self.assertIn('p00.shared_retired', self.events['token.router_input'].prerequisites)
-        self.assertIn('token.next_routes_published', self.events['p00.swiglu_expert'].prerequisites)
+        self.assertIn('token.next_routes_published', self.events['p00.expert_requant'].prerequisites)
+        self.assertIn('p00.expert_requant', self.events['p00.swiglu_expert'].prerequisites)
+        self.assertIn('p00.eu.epi', self.events['p00.shared_down_quant'].prerequisites)
         self.assertIn('token.engram_apply', self.events['pass01.ready'].prerequisites)
         self.assertIn('p00.retired', self.events['token.engram_cpu'].prerequisites)
         self.assertIn('p00.k.rsp0', self.events)

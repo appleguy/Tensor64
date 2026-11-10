@@ -28,7 +28,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False):
     if doc['engram']['implementation'] != 'g3-sd-v1':
         raise UnpricedService('engram implementation')
     if ((model['groups'], model['layers_per_group'], model['visits']) != (5, 2, 2)
-            or model['vocab_size'] != 16384 or not model['kv_share_visits']
+            or model['vocab_size'] != 16384 or model['context_length'] != 256 or not model['kv_share_visits']
             or model['head']['kind'] != 'rank' or model['head']['rank'] != 128
             or model['head']['packing'] != 'g3-int4-fp16'):
         raise UnpricedService('g3 token graph geometry')
