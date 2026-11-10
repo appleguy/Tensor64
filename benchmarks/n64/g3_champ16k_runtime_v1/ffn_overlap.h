@@ -24,11 +24,16 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
         ex[0].rows!=X5V6_MOE_EXPERT || ex[1].rows!=X5V6_MOE_EXPERT ||
         ex[0].cols!=E_D || ex[1].cols!=E_D || E_D%64) return false;
     g3_expert_pending=false;
+#ifdef G3_FFN_TILE
+    if (!g3_tile_epilogue(ctx,&w[M_WG],q,s->gate)) return false;
+    if (!g3_tile_epilogue(ctx,&w[M_WU],q,s->up)) return false;
+#else
     if (!rsp_gemv(ctx,&w[M_WG],q,s->q6)) return false;
     float f=q->scale/64.0f;
     for (unsigned i=0;i<E_F;i++) s->gate[i]=(float)s->q6[i]*f;
     if (!rsp_gemv(ctx,&w[M_WU],q,s->q6)) return false;
     for (unsigned i=0;i<E_F;i++) s->up[i]=(float)s->q6[i]*f;
+#endif
     memcpy(g3_expert_act,q->act,sizeof g3_expert_act);
     memcpy(g3_expert_sums,q->sums,sizeof g3_expert_sums);
     g3_expert_scale=q->scale; g3_expert_layer=layer;

@@ -45,6 +45,7 @@ T75 = False
 ATTN_TAIL_CLEAR = False
 ATTN_PIPELINE = False
 FFN_OVERLAP = False
+FFN_TILE = False
 SD_BASE = 8192
 SD_EXTENTS = None
 SD_GEOMETRY = None
@@ -448,7 +449,8 @@ def main_bytes(*args, **kwargs):
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
         if s.count(marker) != 1: raise ValueError('FFN overlap source drift')
         wait = 'g3_prof_sp_wait' if SUSTAINED_PROFILE else 'w7_sp_wait'
-        s = s.replace(marker, '#define G3_FFN_SP_WAIT ' + wait + '\n#include "g3_ffn_overlap.h"\n' + marker, 1)
+        tile_define = '#define G3_FFN_TILE 1\n' if FFN_TILE else ''
+        s = s.replace(marker, '#define G3_FFN_SP_WAIT ' + wait + '\n' + tile_define + '#include "g3_ffn_overlap.h"\n' + marker, 1)
         old = '    .sync_out = rsp_sync, .stream_group = stream_group,'
         if s.count(old) != 1: raise ValueError('FFN overlap backend drift')
         s = s.replace(old, '    .ffn_gate_up = g3_ffn_overlap, .ffn_expert_cached = g3_ffn_expert_cached,\n' + old, 1)
@@ -519,6 +521,10 @@ if __name__ == '__main__':
         del sys.argv[i:i+2]
     FFN_OVERLAP = '--g3-ffn-expert-overlap' in sys.argv[1:]
     if FFN_OVERLAP: sys.argv.remove('--g3-ffn-expert-overlap')
+    FFN_TILE = '--g3-ffn-tile' in sys.argv[1:]
+    if FFN_TILE: sys.argv.remove('--g3-ffn-tile')
+    if FFN_TILE and (not FFN_OVERLAP or not TILE_EPILOGUE):
+        raise SystemExit('--g3-ffn-tile requires --g3-ffn-expert-overlap and --g3-tile-epilogue')
     ATTN_PIPELINE = '--g3-attention-pipeline' in sys.argv[1:]
     if ATTN_PIPELINE: sys.argv.remove('--g3-attention-pipeline')
     ATTN_TAIL_CLEAR = '--g3-attn-tail-clear' in sys.argv[1:]

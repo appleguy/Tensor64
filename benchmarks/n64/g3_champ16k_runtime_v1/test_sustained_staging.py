@@ -67,6 +67,13 @@ ffn = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).de
 assert '#define G3_FFN_SP_WAIT g3_prof_sp_wait' in ffn
 assert '#include "g3_ffn_overlap.h"' in ffn
 assert '.ffn_gate_up = g3_ffn_overlap, .ffn_expert_cached = g3_ffn_expert_cached' in ffn
+builder.TILE_EPILOGUE = True
+builder.FFN_TILE = True
+ffn_tile = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert '#define G3_FFN_TILE 1' in ffn_tile
+assert ffn_tile.index('#include "g3_tile_epilogue.h"') < ffn_tile.index('#include "g3_ffn_overlap.h"')
+builder.TILE_EPILOGUE = False
+builder.FFN_TILE = False
 builder.FFN_OVERLAP = False
 builder.T75 = False
 builder.NO_TRACE_BUFFER = False
