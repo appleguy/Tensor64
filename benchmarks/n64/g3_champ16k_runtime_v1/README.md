@@ -333,3 +333,9 @@ The components can be disabled with `--g3-no-ring-regions`,
 `--g3-rsp-gemv-legacy`. Disabling either FFN-tile prerequisite also disables
 the automatic FFN-tile default. Other link layouts and opt-outs need their own
 I-cache and memory validation. See SPEED_PROFILE.md for physical results.
+
+The opt-in `--g3-resource-sample` build emits a coarse, perturbing resource
+sample diagnostic; `resource_trace.py` converts its guest USB log into Perfetto
+point events. This is not a per-command edge trace or an unbiased utilization
+measurement; see the pass 27 section of `SPEED_PROFILE.md` for coverage,
+limitations, and the exact physical capture.
