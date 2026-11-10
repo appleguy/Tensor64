@@ -75,6 +75,7 @@ def main():
     ap.add_argument('--verify-timeout', type=int, default=300, help='seconds for full SD SHA verification')
     ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
     ap.add_argument('--wait-timeout', type=int, default=60, help='seconds to queue for the SC64 lease')
+    ap.add_argument('--park-readback', type=Path, help='require a matching park ROM readback at this new path')
     ap.add_argument('--edge-timer', choices=('off','on'), help='SRAM boot control for an edge-trace ROM')
     ap.add_argument('--edge-capture', choices=('off','on'), default='on', help='gate edge observations in an edge-trace ROM')
     a = ap.parse_args()
@@ -103,7 +104,8 @@ def main():
         'verify_rom_sha256':sha(a.verify_rom),'bank_sha256':expected_sha, 'bank_bytes':bank_size, 'verify_timeout':a.verify_timeout,'expected_sha256':sha(a.expected),
         'extents':extents,'model_sha256':sha(build/'oracle/weights_full.bin'), 'synthetic':True},indent=2)+'\n')
     live.guard()
-    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True):
+    with sc64_session('G3 sustained synthetic bank verification and generation',wait_timeout=a.wait_timeout,hold_timeout=a.hold_timeout,preflight_ping=True,teardown_reboot=True,
+                      park_readback_path=a.park_readback, fail_closed_teardown=a.park_readback is not None):
         ftdi, serial = discover_ports()
         verify = subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(a.verify_rom)],capture_output=True,text=True,timeout=120)
         (out/'verify-upload.log').write_text(verify.stdout+verify.stderr)
