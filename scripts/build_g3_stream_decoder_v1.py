@@ -65,6 +65,7 @@ CPU_GEMV_SPLIT = False
 TILE_EPILOGUE = False
 INPUT_PRIORITY = False
 RUNTIME_GUARD = False
+GUARD_PROFILE = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -451,9 +452,16 @@ def main_bytes(*args, **kwargs):
         s = s.replace(marker, '    if (!g3_guard_init()) { X5_STEP_FAIL("runtime_guard_init", "heap_end=%08x,heap_top=%08x", (unsigned)__heap_end, (unsigned)__heap_top); goto fail; }\n' + marker, 1)
         marker = '        sample_heap(); sc64aux_poll();'
         if s.count(marker) != 1: raise ValueError('runtime guard check drift')
-        s = s.replace(marker, '        if (!g3_guard_check()) { X5_STEP_FAIL("runtime_guard_corrupt", "pos=%u,heap=%08x,stack=%08x", pos, *(volatile uint32_t *)(g3_guard_heap | 0x20000000u), *(volatile uint32_t *)(g3_guard_stack | 0x20000000u)); goto fail; }\n' + marker, 1)
+        check = '        if (!g3_guard_check()) { X5_STEP_FAIL("runtime_guard_corrupt", "pos=%u,heap=%08x,stack=%08x", pos, *(volatile uint32_t *)(g3_guard_heap | 0x20000000u), *(volatile uint32_t *)(g3_guard_stack | 0x20000000u)); goto fail; }\n'
+        if GUARD_PROFILE:
+            check = ('        uint32_t g0=TICKS_READ(); __asm__ volatile ("" ::: "memory"); uint32_t g1=TICKS_READ();\n' +
+                     check + '        uint32_t g2=TICKS_READ(); g3_guard_control_ticks+=(uint32_t)(g1-g0); g3_guard_active_ticks+=(uint32_t)(g2-g1);\n')
+            s = s.replace('#include "g3_runtime_guard.h"', '#include "g3_runtime_guard.h"\nstatic uint64_t g3_guard_control_ticks, g3_guard_active_ticks;', 1)
+        s = s.replace(marker, check + marker, 1)
         marker = '    e_stage_hook=NULL; eng_apply=false;'
         if s.count(marker) != 1: raise ValueError('runtime guard log drift')
+        if GUARD_PROFILE:
+            s = s.replace(marker, '    w7_log("T64BENCH,G3_GUARD_PROFILE,control_ticks=%llu,active_ticks=%llu,checks=%u\\n", (unsigned long long)g3_guard_control_ticks, (unsigned long long)g3_guard_active_ticks, g3_guard_checks);\n' + marker, 1)
         s = s.replace(marker, '    w7_log("T64BENCH,G3_MEMORY_GUARD,checks=%u,heap=ok,stack=ok\\n", g3_guard_checks);\n' + marker, 1)
     if TILE_EPILOGUE:
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
@@ -515,9 +523,12 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
+    if GUARD_PROFILE: sys.argv.remove('--g3-guard-profile')
     legacy = '--g3-legacy-runtime' in sys.argv[1:]
     if legacy: sys.argv.remove('--g3-legacy-runtime')
     RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
+    if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
     if RUNTIME_GUARD:
         for flag in ('--g3-input-priority', '--g3-tile-epilogue', '--g3-rsp-gemv-sched',
                      '--g3-rsp-attention-sched', '--g3-attention-pipeline', '--g3-ffn-expert-overlap',
