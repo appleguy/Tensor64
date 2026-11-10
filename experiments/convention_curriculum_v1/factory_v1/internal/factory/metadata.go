@@ -2,28 +2,33 @@ package factory
 
 import "regexp"
 
-// MetadataQuestion identifies questions about the packaging of a source rather
-// than its subject. It examines only the question and answer, not the context.
+// MetadataQuestion detects questions about a source's packaging, not its subject.
+// Answers are inspected only for web addresses, never for ordinary content.
 func MetadataQuestion(question, answer string) bool {
-	s := question + "\n" + answer
+	if metadataURL.MatchString(question) || metadataURL.MatchString(answer) {
+		return true
+	}
 	for _, pattern := range metadataPatterns {
-		if pattern.MatchString(s) {
+		if pattern.MatchString(question) {
 			return true
 		}
 	}
 	return false
 }
 
+var metadataURL = regexp.MustCompile(`(?i)\b(?:https?://|www\.)`)
 var metadataPatterns = func() []*regexp.Regexp {
 	patterns := []string{
-		`(?i)\b(?:page|article|entry|editorial|post|listing|website|site|section|page's)\b[^?\n]{0,100}\b(?:title|heading|headline|username|commenter|posted|published|publication date|edit date|timestamp|identifier|navigation)\b`,
-		`(?i)\b(?:title|heading|headline|username|commenter|wiki user|forum post|word of the day|street date|sku|catalog(?:ue)?|reference code|identifier|url|web address|citation|page number|page range|volume number|issue number)\b`,
-		`(?i)\b(?:date|year|month|when|who)\b[^?\n]{0,100}\b(?:post(?:ed)?|edit(?:ed)?|entry|editorial|listed as active|listed for the publication|listed for the .{1,35} source)\b`,
-		`(?i)\b(?:how many|count)\b[^?\n]{0,100}\b(?:collections|records|items|ideas)\b[^?\n]{0,100}\b(?:heading|listed|catalog)\b`,
-		`(?i)\b(?:https?://|www\.)`,
-		`(?i)\b(?:which|what|who)\b[^?\n]{0,100}\b(?:principal|staff)\b[^?\n]{0,100}\b(?:description|page|listing)\b`,
-		`(?i)\b(?:cited|citation)\b[^?\n]{0,100}\b(?:pages?|volume|issue|year)\b|\bpages?\s+[0-9]+\s+(?:to|[-–])\s*[0-9]+\b`,
-		`(?i)\b(?:ask|asks|asked)\s+\w+\s+to\s+(?:source|cite)\b`,
+		`(?i)\b(?:title|heading|headline)\b[^?\n]{0,100}\b(?:page|article|entry|editorial|post|website|site|section)\b|\b(?:page|article|entry|editorial|post|website|site|section)\b[^?\n]{0,100}\b(?:title|heading|headline)\b|\b(?:in|under) the (?:title|heading|headline)\b`,
+		`(?i)\b(?:commenter|poster|username|wiki user|forum user)\b`,
+		`(?i)\b(?:author|writer)\b[^?\n]{0,80}\b(?:page|article|entry|editorial|post|website|site)\b|\b(?:page|article|entry|editorial|post|website|site)\b[^?\n]{0,80}\b(?:author|writer)\b`,
+		`(?i)\bheading\b`,
+		`(?i)\b(?:year|date)\b[^?\n]{0,100}\b(?:listed|given)\b[^?\n]{0,100}\b(?:reference|source|citation)\b`,
+		`(?i)\b(?:who|which|what)\b[^?\n]{0,100}\b(?:wrote|authored|posted)\b[^?\n]{0,100}\b(?:page|article|entry|editorial|post|wiki|forum)\b`,
+		`(?i)\b(?:date|year|month|when)\b[^?\n]{0,100}\b(?:post(?:ed)?|edit(?:ed)?|forum|page|entry|editorial)\b|\b(?:post|edit)\s+(?:date|timestamp)\b`,
+		`(?i)\b(?:citation|reference|source|cited)\b[^?\n]{0,100}\b(?:pages?|volume|issue|year|number|range)\b|\b(?:page|volume|issue)\s+(?:number|range)\b|\b(?:page|volume|issue)\b[^?\n]{0,100}\b(?:citation|reference|cited)\b`,
+		`(?i)\b(?:url|web address|site navigation|navigation link|navigation menu|link text|link label)\b`,
+		`(?i)\b(?:catalog(?:ue)?|sku|reference code|identifier)\b[^?\n]{0,100}\b(?:page|article|entry|listing|website|site|record|preview)\b|\b(?:page|article|entry|listing|website|site|record|preview)\b[^?\n]{0,100}\b(?:catalog(?:ue)?|sku|reference code|identifier)\b`,
 	}
 	out := make([]*regexp.Regexp, 0, len(patterns))
 	for _, p := range patterns {
