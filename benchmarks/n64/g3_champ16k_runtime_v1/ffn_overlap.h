@@ -34,6 +34,7 @@ static bool g3_ffn_overlap(void *ctx, const void *model_ptr, void *state_ptr, un
     g3_expert_scale=q->scale; g3_expert_layer=layer;
     kernel_cache_wb(q->act,E_D*sizeof(q->act[0]));
     kernel_cache_wb(q->sums,(E_D/64)*sizeof(q->sums[0]));
+    kernel_cache_wbi(g3_expert_raw(s,0),2u * G3_EXPERT_RAW_BYTES);
     for (unsigned k=0;k<2;k++)
         rspq_write(scaled_overlay,1,w7_phys24(ex[k].codes),w7_phys24(q->act),
                    w7_phys24(g3_expert_raw(s,k)),ex[k].rows,w7_phys24(ex[k].scales),
