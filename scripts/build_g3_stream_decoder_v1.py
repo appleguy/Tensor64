@@ -62,6 +62,7 @@ RSP_ATTN_SCHED = False
 RSP_GEMV_SCHED = False
 CPU_GEMV_SPLIT = False
 TILE_EPILOGUE = False
+INPUT_PRIORITY = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -255,6 +256,8 @@ def staged(source, *args, **kwargs):
     for name in ('input_row.h', 'guest_binding.h', 'host_binding.h'):
         target = cdir / ('g3_' + name if name == 'input_row.h' else name)
         content = (HERE / name).read_bytes()
+        if name == 'guest_binding.h' and INPUT_PRIORITY:
+            content = b'#define G3_INPUT_PRIORITY 1\n' + content
         if name == 'guest_binding.h' and INPUT_ROW_CACHE:
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
@@ -369,6 +372,19 @@ def main_bytes(*args, **kwargs):
         if s.count(old) != 1:
             raise ValueError('pinned main fragment drift: ' + old)
         s = s.replace(old, new, 1)
+    if INPUT_PRIORITY:
+        start = 'static bool sd_token_start(stream_context *s, unsigned tok) {'
+        end = '#if !X5V6_ENGRAM_REAL'
+        if s.count(start) != 1: raise ValueError('input priority token source drift')
+        left, rest = s.split(start, 1)
+        body, right = rest.split(end, 1)
+        old = '        if (tok == 0) {'
+        if body.count(old) != 1: raise ValueError('input priority hold drift')
+        body = body.replace(old, '        if (true) {', 1)
+        old = '            chain.sd_hold = 0;'
+        if body.count(old) != 1: raise ValueError('input priority release drift')
+        body = body.replace(old, '            /* Input read owns the handoff; leave weight issues held. */', 1)
+        s = left + start + body + end + right
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
@@ -432,6 +448,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
+    if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
     CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
     if CPU_GEMV_SPLIT: sys.argv.remove('--g3-cpu-gemv-split')
     if CPU_GEMV_SPLIT and '--g3-rsp-gemv-sched' not in sys.argv: raise SystemExit('--g3-cpu-gemv-split requires --g3-rsp-gemv-sched')
@@ -539,6 +557,8 @@ if __name__ == '__main__':
         raise SystemExit('--g3-no-trace-buffer requires non-diagnostic sustained mode')
     if TILE_EPILOGUE and CPU_GEMV_SPLIT:
         raise SystemExit('tile epilogue and CPU GEMV split are incompatible')
+    if INPUT_PRIORITY and (not SUSTAINED or not PHYSICAL):
+        raise SystemExit('--g3-input-priority requires physical sustained mode')
     if TILE_EPILOGUE and (not SUSTAINED or not RSP_GEMV_SCHED):
         raise SystemExit('--g3-tile-epilogue requires sustained physical and scheduled GEMV')
     if FFN_OVERLAP and not SUSTAINED:
