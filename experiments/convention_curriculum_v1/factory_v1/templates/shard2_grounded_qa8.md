@@ -15,15 +15,19 @@ volume/page/issue numbers, catalogue/SKU/reference-code fields, or URL and
 site-navigation text as the fact being tested. A real product code, a game's
 street date or a game title is allowed when the passage states it as a fact.
 
+The convention audience includes children. Skip violent, frightening, cruel,
+romantic or religious-instruction details; ask about other facts instead, and
+return fewer pairs rather than use them.
+
 Passage (source id {{source_id}}):
 <<<
 {{passage}}
 >>>
 
-Write exactly {{count}} question-and-answer pairs from this passage. Each pair
-must test a different fact from the passage; never ask the same fact twice in
-other words. If the passage supports fewer than {{count}}, return fewer and never
-invent a fact.
+Write {{count}} question-and-answer pairs from this passage, one per suggested
+fact when that fact is suitable. Each pair must test a different fact; never ask
+the same fact twice in other words. If the passage supports fewer than {{count}},
+return fewer and never invent a fact.
 
 Rules for each question:
 - A reader who has never seen the passage must understand it. Name the person,

@@ -13,7 +13,8 @@ Character fact card (the only source for checkable claims):
 >>>
 
 Focus for this batch: {{focus}}
-Write exactly {{count}} short visitor-question and answer pairs about this fact.
+Write {{count}} short visitor-question and answer pairs about this fact, each asking
+something different; return fewer rather than repeat a question in other words.
 Answer first: give the useful fact, then at most one small character beat. Do not
 add a joke, pun or question to every answer.
 
