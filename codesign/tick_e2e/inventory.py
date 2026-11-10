@@ -43,3 +43,45 @@ def g3_layer_inventory(groups: int, layers_per_group: int) -> tuple[Transfer, ..
                           Quantity(size, "byte", "SIM-TICK", SOURCE))
                  for g in range(groups) for l in range(layers_per_group)
                  for phase, size in (("shared", shared), ("expert", expert)))
+
+
+@dataclass(frozen=True)
+class LayerComponent:
+    """Logical selected-route component, not an inventory of all experts."""
+    id: str
+    phase: str
+    size: Quantity
+
+
+@dataclass(frozen=True)
+class G3Inventory:
+    components: tuple[LayerComponent, ...]
+    transfers: tuple[Transfer, ...]
+
+
+def compile_g3_inventory(groups: int, layers_per_group: int, visits: int) -> G3Inventory:
+    """Expand G3's per-layer source geometry without claiming timing or packing.
+
+    Only the source's two-visit reuse contract is represented. Selected-expert
+    bytes are per route, not an enumeration of all expert backing assets.
+    """
+    if type(visits) is not int or visits != 2:
+        raise ValueError("unsupported G3 visit reuse contract")
+    transfers = g3_layer_inventory(groups, layers_per_group)
+    phase_for = {'attention': 'shared', 'shared_ffn': 'shared',
+                 'norm_step': 'shared', 'selected_expert': 'expert'}
+    components = tuple(
+        LayerComponent(f'group{g}.layer{layer}.{name}', phase_for[name],
+                       Quantity(value // LAYERS_PER_GROUP, 'byte', 'SIM-TICK', SOURCE))
+        for g in range(groups) for layer in range(layers_per_group)
+        for name, value in GROUP_BYTES.items()
+    )
+    # Keep component reconciliation local to each phase; a matching grand
+    # total alone would not detect a shared/expert accounting swap.
+    counts = {t.id: 0 for t in transfers}
+    for component in components:
+        layer_id = component.id.rsplit('.', 1)[0]
+        counts[f'{layer_id}.{component.phase}'] += component.size.value
+    if any(counts[t.id] != t.size.value for t in transfers):
+        raise ValueError('component and transfer bytes disagree')
+    return G3Inventory(components, transfers)
