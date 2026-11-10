@@ -540,6 +540,7 @@ def parser():
     p=argparse.ArgumentParser(description="Tensor64 panelist event-SIM front door; no console, no writes outside --out")
     p.add_argument("--lean", action="store_true", help="opt-in calibrated G3 lean ring sensitivity model")
     p.add_argument("--lean-slots", type=int, choices=(2,3), default=3)
+    p.add_argument("--lean-prefetch-bytes", type=int, default=0)
     p.add_argument("--shapes",type=Path,help="CSV of proposal shapes; column names match CLI flag names")
     p.add_argument("--out",required=True,help="private output folder for this panelist")
     for key in ("groups","layers-per-group","loops","ffn","moe-shared",
@@ -564,16 +565,17 @@ def main(argv=None):
     if args.lean:
         if args.shapes or args.stage_check or any(getattr(args, k, None) is not None for k in FIELDS):
             raise ValueError("--lean is an exact opt-in workload, not a generic shape override")
-        from .lean_runtime import calibrate
+        from .lean_runtime import calibrate, prefetch_prediction
         cal = calibrate()
         variants = cal["variants"]
-        predicted = cal["lean_ms"] if args.lean_slots == 3 else variants[-1]["predicted_2slot_ms"]
-        band = [cal["lean_ms"] - 21.205159113963507, cal["lean_ms"] + 21.205159113963507] if args.lean_slots == 3 else sorted(v["predicted_2slot_ms"] for v in variants)
+        policy = prefetch_prediction(args.lean_slots, args.lean_prefetch_bytes)
+        predicted = policy["point_ms"]
+        band = policy["sensitivity_ms"]
         doc = {"schema": "Tensor64 lean coarse event SIM v1", "evidence": "EXTRAPOLATED",
                "configuration": {"architecture_sha256_prefix": "e86cfa93", "context": 256,
                                  "head": "rank128-16k", "engram": "real SD8", "shared_ffn": 704,
                                  "expert_ffn": 640, "top_k": 1, "ring_slots": args.lean_slots},
-               "wall_ms_per_token": predicted, "sensitivity_ms": band, "calibration": cal,
+               "wall_ms_per_token": predicted, "sensitivity_ms": band, "prefetch": policy, "calibration": cal,
                "disclaimer": "Uniform layer/PI costs, fitted CPU phase, baseline residual. Sensitivity is not CI; SP vs RSP service and contention are unmeasured."}
         output.mkdir(parents=True,exist_ok=True)
         temp = output / "predictions.json.tmp"
@@ -582,8 +584,8 @@ def main(argv=None):
         os.replace(temp, output / "predictions.json")
         print(f"lean slots={args.lean_slots}: {predicted:.3f} ms/token EXTRAPOLATED; sensitivity {band}")
         return 0
-    if args.lean_slots != 3:
-        raise ValueError("--lean-slots requires --lean")
+    if args.lean_slots != 3 or args.lean_prefetch_bytes:
+        raise ValueError("--lean-slots and --lean-prefetch-bytes require --lean")
     base={k:getattr(args,k,None) for k in FIELDS}
     base={k:v for k,v in base.items() if v is not None}
     if args.stage_check:base["stage_check"]=True

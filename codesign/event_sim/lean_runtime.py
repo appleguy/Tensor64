@@ -19,6 +19,8 @@ V13_FAST_MS = 1025.7873321666668
 FAST_RATIO = 0.7640554533489015
 STRICT = 7_597_480
 LEAN_HIGHWATER = 7_551_096
+# 4,136,064 B three-slot ring / 3, from the prior ctx256 builder report.
+SLOT_BYTES = 1_378_688
 
 @dataclass(frozen=True)
 class RingRun:
@@ -27,16 +29,19 @@ class RingRun:
 
 
 def simulate_ring(slots: int, cpu_ms: float, wait_ms: float, pi_ms: float,
-                  *, tokens: int = 20, cpu_before: float = 1.0, fast_loads=frozenset(range(10))) -> RingRun:
+                  *, tokens: int = 20, cpu_before: float = 1.0, fast_loads=frozenset(range(10)),
+                  extra_prefetch_bytes: int = 0) -> RingRun:
     """Event-driven G5 x 2 layers x R2 ring, equal cost per visit/load.
 
     One PI at a time. Loads are first-use ordered, slot k%slots can be
     overwritten only after its previous layer's second visit completes.
     The CPU issues a pass after its weight DMA completes, then executes CPU
-    work and waits for the RSP queue. A wait is *not* assigned to RSP or SP
+    work and waits for the RSP queue. An extra staging buffer may hold a
+    prefix of the next first-use load, even across token boundaries.
+    Copying the staged prefix into its final slot is assumed free. A wait is *not* assigned to RSP or SP
     service. Two-token warmup is excluded from returned periods/bins.
     """
-    if slots not in (2, 3) or min(cpu_ms, wait_ms, pi_ms) <= 0 or tokens < 6 or not 0 <= cpu_before <= 1:
+    if slots not in (2, 3) or min(cpu_ms, wait_ms, pi_ms) <= 0 or tokens < 6 or not 0 <= cpu_before <= 1 or type(extra_prefetch_bytes) is not int or not 0 <= extra_prefetch_bytes <= SLOT_BYTES:
         raise ValueError('invalid ring configuration')
     now = 0.0
     next_load = 0
@@ -44,27 +49,49 @@ def simulate_ring(slots: int, cpu_ms: float, wait_ms: float, pi_ms: float,
     completed = set()
     retired = set()
     pi = None
+    partial = 0
     bins = [0.0] * 4
     periods = []
     accounting = False
     wait = False
 
     def issue():
-        nonlocal next_load, pi
-        if pi is None and next_load < total and (next_load < slots or next_load - slots in retired):
-            pi = (next_load, now + pi_ms * (1.0 if next_load % 10 in fast_loads else 1.0 / FAST_RATIO))
-            next_load += 1
+        nonlocal next_load, pi, partial
+        while pi is None and next_load < total:
+            free = next_load < slots or next_load - slots in retired
+            if free and partial == SLOT_BYTES:
+                completed.add(next_load)
+                next_load += 1
+                partial = 0
+                continue
+            if free:
+                size = SLOT_BYTES - partial
+                kind = 'finish'
+            elif extra_prefetch_bytes and not partial:
+                size = min(extra_prefetch_bytes, SLOT_BYTES)
+                kind = 'partial'
+            else:
+                break
+            ratio = 1.0 if next_load % 10 in fast_loads else 1.0 / FAST_RATIO
+            pi = (next_load, now + pi_ms * ratio * size / SLOT_BYTES, size, kind)
+
 
     def advance(end):
-        nonlocal now, pi
+        nonlocal now, pi, partial, next_load
         while now < end - 1e-10:
             boundary = min(end, pi[1]) if pi else end
             if accounting:
                 bins[(2 if pi else 0) | int(wait)] += boundary - now
             now = boundary
             if pi and pi[1] <= now + 1e-10:
-                completed.add(pi[0])
+                load, _, size, kind = pi
                 pi = None
+                if kind == 'partial':
+                    partial += size
+                else:
+                    completed.add(load)
+                    next_load += 1
+                    partial = 0
                 issue()
 
     issue()
@@ -141,6 +168,28 @@ def calibrate():
             'lean_ms': LEAN_MS, 'cpu_before_fraction': fraction, 'v13_ms': V13_MS, 'v13_fast_ms': V13_FAST_MS,
             'fast_pi_ratio': FAST_RATIO, 'variants': variants,
             'strict_headroom_sampled_bytes': STRICT - LEAN_HIGHWATER}
+
+
+def prefetch_prediction(slots, extra_bytes):
+    """Partial weight prefix policy; optimistic free staging copy and no ISR cost."""
+    cal = calibrate()
+    predictions = []
+    for v in cal['variants']:
+        run = simulate_ring(slots, v['cpu_ms_per_visit'], v['wait_ms_per_visit'],
+                            v['pi_ms_per_load'], cpu_before=cal['cpu_before_fraction'],
+                            extra_prefetch_bytes=extra_bytes)
+        predictions.append(sum(run.periods)/len(run.periods) + v['residual_ms'])
+    sample = LEAN_HIGHWATER if slots == 3 else 6_172_392
+    return {'slots': slots, 'extra_bytes': extra_bytes,
+            'required_freed_bytes': max(0, sample + extra_bytes - STRICT),
+            'point_ms': predictions[-1], 'sensitivity_ms': [min(predictions),max(predictions)],
+            'saving_ms': LEAN_MS - predictions[-1], 'evidence': 'EXTRAPOLATED'}
+
+
+def prefetch_curve():
+    """Three-slot prefix curve; >headroom requires unproven memory releases."""
+    return [prefetch_prediction(3, extra) for extra in
+            (0, STRICT-LEAN_HIGHWATER, 128*1024, 256*1024, 512*1024, SLOT_BYTES)]
 
 
 def fast_scenario(fast_loads):

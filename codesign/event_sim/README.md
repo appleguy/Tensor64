@@ -179,3 +179,65 @@ scenario is repriced by the ring model and is not proven globally optimal.
 The search's saving sensitivity uses the width of the two-slot structural
 scenario as a deliberately rough scale, not a confidence interval or limit;
 unknown overheads and correctness constraints can invalidate a saving.
+
+## Prefix prefetch and chunk scheduling what-ifs
+
+`lean_runtime.prefetch_curve()` and `predict --lean --lean-prefetch-bytes N`
+model a single extra reusable buffer for a prefix of the next *first-use*
+layer load, including across token boundaries; the rest enters its ring slot
+only after that slot's previous occupant is retired. Prefix DMA time scales
+linearly with bytes, and staging copy, additional issue/interrupt work,
+alignment and router readiness are assumed free. The model allows up to one
+full 1,378,688-byte slot. Above 46,384 extra bytes in the 3-slot case requires
+other live memory to be freed, and neither the sampled high-water nor the
+free-space arithmetic proves strict-tier fit. `required_freed_bytes` reports
+this assumed minimum, not verified available memory.
+
+The 3-slot model predicts 1031.589 ms/token at each of 0, 46,384, 131,072,
+262,144, 524,288 and 1,378,688 extra bytes; **both coarse service scenarios
+also give the same point**, not zero real-world uncertainty. The homogeneous
+3-slot model already hides all weight-load latency; consequently the measured
+323 ms PI-chain-idle window does not translate into modeled savings. That
+failure to resolve PI idle vs useful CPU/RSP work is a model limitation, not
+proof earlier prefetch cannot help. The same mechanism improves the modeled
+2-slot case (1226.003 → 1214.022 ms at 46,384 bytes); no such partial-prefix
+physical capture exists. The sensitivity values are only the two assumed
+scenarios, not a prediction interval. The earlier ±21.205 ms remains the
+observed lean token SD, separate from those scenarios.
+
+`search_lean(extra_prefetch_bytes=N)` adds prefix and remainder PI jobs plus
+an exclusive staging-buffer lease to its CP-SAT DAG. It accepts a maximum of
+46,384 extra bytes at 3 slots unless `allow_above_strict=True`; that flag
+is only a conditional what-if. This is still a **single-token relaxed DAG**:
+its prefix decisions can relax real route/SD/ISR ordering, and it does not
+prove that the generated schedule is implementable or that its observed
+makespan is a steady token period. The separate sequential ring simulator is
+what handles the cross-token prefix.
+
+`search_lean_chunk_overlap(stage)` tests three hypothetical eight-chunk
+producer/consumer DAGs. It uses physical v13 aggregate stage walls divided
+across 20 visits, with RSP producers and CPU consumers, and preserves each
+chunk's producer-before-consumer and same-stream ordering. Softmax also waits
+for the corresponding key and precedes the matching value. CPU/RSP may
+execute concurrently only in the changed chunked backend, never by moving a
+consumer before its producer. **These are optimistic RSP/CPU pipeline
+what-ifs, not a complete CP-SAT token schedule and not specifically proven
+to overlap a PI window.** Whole-stage wall includes waits and overlap, so it
+is not independent service; zero-cost chunk submission, output staging,
+contention, cache maintenance, numerical ordering and runtime changes are
+assumed. Applying the per-visit difference 20 times to the lean point is a
+conditional calculation, not validation. `[0, saving]` is only an optimistic
+scenario comparison, not a bound: overhead can make the result slower.
+
+Potential memory work to investigate, **not additive free-space claims**:
+`benchmarks/n64/g3_champ16k_runtime_v1/README.md` reports older-build
+three-slot ring 4,136,064 B, resident head factors 1,089,792 B, Engram fused
+projection 264,192 B, raw/converted norms 4,096 B each, 4,096 B SD sector
+buffer and 320 B input stage. KV codes at ctx256 total 655,360 B and scales
+40,960 B from `e2e_core.h`; halving context would save 348,160 B but abandons
+ctx256. Streaming the head or Engram projection, or lifetime-sharing the raw
+norms/scratch, requires correctness, transport, alignment and peak-lifetime
+validation and may slow execution. The lean manifest has trace buffer omitted
+and one-way input row cache; do not count the old 278,528 B trace allocation
+as available relief. The old three-logits-snapshot maximum 196,608 B is a
+prior-build allocation, not established live in the lean sustained path.
