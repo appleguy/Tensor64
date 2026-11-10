@@ -1,0 +1,43 @@
+/* Included after x5v6_trace.h. A diagnostic only; timestamps are CPU
+ * observations, not hardware execution or physical bus edges. */
+#include "g3_edge_ring.h"
+static g3_edge g3_edge_main[640], g3_edge_irq[128];
+static g3_edge_ring g3_edges;
+static uint32_t g3_edge_counts[2][128];
+static volatile bool g3_edge_active, g3_edge_capture;
+static unsigned g3_edge_timer_on;
+static uint32_t g3_edge_last_noissue=UINT32_MAX;
+static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
+    if (!g3_edge_active || event>=128) return;
+    unsigned irq=x5t_in_isr != 0;
+    if (g3_edge_counts[irq][event]!=UINT32_MAX) ++g3_edge_counts[irq][event];
+    if (!g3_edge_capture) return;
+    if (event==64+W7_EDGE_NO_ISSUE) {
+        uint32_t key=(id<<8)|detail;
+        if (key==g3_edge_last_noissue) return;
+        g3_edge_last_noissue=key;
+    } else if (event==64+W7_EDGE_SHARED_ISSUE || event==64+W7_EDGE_EXPERT_ISSUE) {
+        g3_edge_last_noissue=UINT32_MAX;
+    }
+    g3_edge_append(irq ? &g3_edges.irq : &g3_edges.main,
+                   TICKS_READ(),(uint8_t)event,(uint16_t)id,(uint8_t)detail);
+}
+static void g3_edge_timer(int overflow) { (void)overflow; }
+static bool g3_edge_startup(void) {
+    static uint32_t config[4] __attribute__((aligned(16)));
+    dma_read(config,0x08000000u,sizeof(config));
+    if (config[0]!=0x47334544u || config[1]>1 || config[2]!=(config[1]^0xffffffffu)) return false;
+    g3_edge_timer_on=config[1];
+    g3_edge_init(&g3_edges,g3_edge_main,640,g3_edge_irq,128);
+    timer_init();
+    return !g3_edge_timer_on || new_timer(TIMER_TICKS(2000),TF_CONTINUOUS,g3_edge_timer)!=NULL;
+}
+static void g3_edge_dump(void) {
+    debugf("T64EDGE,META,timer=%u,main=%u,irq=%u,lost_main=%u,lost_irq=%u\n",
+           g3_edge_timer_on,(unsigned)g3_edges.main.used,(unsigned)g3_edges.irq.used,(unsigned)g3_edges.main.lost,(unsigned)g3_edges.irq.lost);
+    for (unsigned s=0;s<2;s++) for (unsigned e=0;e<128;e++)
+        if (g3_edge_counts[s][e]) debugf("T64EDGE,COUNT,src=%u,event=%u,count=%u\n",s,e,(unsigned)g3_edge_counts[s][e]);
+    uint32_t m=0,i=0; g3_edge e; bool irq;
+    while (g3_edge_next(&g3_edges,&m,&i,&e,&irq))
+        debugf("T64EDGE,EVENT,tick=%u,event=%u,id=%u,detail=%u,irq=%u\n",(unsigned)e.count,(unsigned)e.event,(unsigned)e.id,(unsigned)e.detail,(unsigned)irq);
+}

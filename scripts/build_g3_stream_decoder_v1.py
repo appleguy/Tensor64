@@ -69,6 +69,7 @@ RUNTIME_GUARD = False
 GUARD_PROFILE = False
 RING_REGIONS = False
 RESOURCE_SAMPLE = False
+EDGE_TRACE = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -318,6 +319,18 @@ def staged(source, *args, **kwargs):
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if EDGE_TRACE:
+        for src, dst in (('edge_ring.h', 'g3_edge_ring.h'), ('edge_capture.h', 'g3_edge_capture.h')):
+            content = (HERE / src).read_bytes()
+            (cdir / dst).write_bytes(content)
+            hashes['g3_source:' + src] = hashlib.sha256(content).hexdigest()
+        path = cdir / 'x5v6_trace.h'
+        text = path.read_text()
+        anchor = 'static inline void x5t(uint8_t type, uint16_t arg) {\n'
+        if text.count(anchor) != 1: raise ValueError('edge x5t drift')
+        text = text.replace(anchor, anchor + '    g3_edge_event(type, arg, 0);\n', 1)
+        path.write_text(text)
+        hashes['g3_source:edge_trace_header'] = hashlib.sha256(text.encode()).hexdigest()
     if RESOURCE_SAMPLE:
         # SIG0 is not used by this pinned libdragon RSPQ. The CPU samples it;
         # this is deliberately not claimed as a lossless command trace.
@@ -576,6 +589,28 @@ def main_bytes(*args, **kwargs):
             if body.count(old) != 1: raise ValueError('CPU split fragment drift: ' + old)
             body = body.replace(old, new, 1)
         s = left + '#include "g3_cpu_split.h"\n' + start + body + end + right
+    if EDGE_TRACE:
+        anchor = '#include "x5v6_chain.h"'
+        if s.count(anchor) != 1: raise ValueError('edge chain include drift')
+        s = s.replace(anchor, 'static void g3_edge_event(unsigned event, unsigned id, unsigned detail);\n'
+            '#define W7_CHAIN_OBSERVE(event,id,detail) g3_edge_event(64+(event),(id),(detail))\n' + anchor, 1)
+        anchor = '#include "x5v6_trace.h"'
+        if s.count(anchor) != 1: raise ValueError('edge trace include drift')
+        s = s.replace(anchor, anchor + '\n#include "g3_edge_capture.h"', 1)
+        anchor = '        uint32_t t0=TICKS_READ();'
+        if s.count(anchor) != 1: raise ValueError('edge start drift')
+        s = s.replace(anchor, '        g3_edge_capture=(pos==127); g3_edge_active=(pos>=127);\n' + anchor, 1)
+        anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
+        if s.count(anchor) != 1: raise ValueError('edge stop drift')
+        s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false;', 1)
+        anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        if s.count(anchor) != 1: raise ValueError('edge dump drift')
+        s = s.replace(anchor, '    g3_edge_dump();\n' + anchor, 1)
+        anchor = '    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();'
+        if s.count(anchor) != 1: raise ValueError('edge timer drift')
+        s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
+            '    if (!g3_edge_startup()) goto failed;\n'
+            '    t64_hwtelemetry_init(); sol5_video_init();', 1)
     if RESOURCE_SAMPLE:
         s = s.replace('static bool g3_busy_on, g3_busy_pi, g3_busy_wait;',
                       'static bool g3_busy_on, g3_busy_pi; static volatile bool g3_busy_wait;', 1)
@@ -603,6 +638,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
+    if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]
@@ -633,6 +670,7 @@ if __name__ == '__main__':
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    if EDGE_TRACE and (not RUNTIME_GUARD or RESOURCE_SAMPLE): raise SystemExit('--g3-edge-trace requires guarded sustained mode without resource sampling')
     if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')

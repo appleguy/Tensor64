@@ -75,6 +75,7 @@ def main():
     ap.add_argument('--verify-timeout', type=int, default=300, help='seconds for full SD SHA verification')
     ap.add_argument('--hold-timeout', type=int, default=1200, help='SC64 lease timeout, including verification and decode')
     ap.add_argument('--wait-timeout', type=int, default=60, help='seconds to queue for the SC64 lease')
+    ap.add_argument('--edge-timer', choices=('off','on'), help='SRAM boot control for an edge-trace ROM')
     a = ap.parse_args()
     build, out = a.build.resolve(), a.output.resolve()
     meta = json.loads((build/'manifest.json').read_text())
@@ -119,7 +120,14 @@ def main():
         if found!=extents or f'T64BENCH,G3_SD_FILE_SHA256,{expected_sha}' not in text or 'T64BENCH,G3_SD_FILE_DONE,release=0,reopen=0' not in text:
             raise RuntimeError('bank extent/SHA/release verification failed; decoder was not uploaded')
         print('Bank extent + SHA reverified in this session',flush=True)
-        up=subprocess.run([str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow',str(rom)],capture_output=True,text=True,timeout=120)
+        upload_args=[str(DEPLOYER),'-p',ftdi,'upload','--reboot','--save-type','sram','--no-shadow']
+        if a.edge_timer is not None:
+            import struct
+            mode=int(a.edge_timer=='on')
+            save=out/'edge_config.sav'
+            save.write_bytes(struct.pack('>III',0x47334544,mode,mode^0xffffffff)+bytes(32768-12))
+            upload_args += ['--save',str(save)]
+        up=subprocess.run(upload_args+[str(rom)],capture_output=True,text=True,timeout=120)
         (out/'upload.log').write_text(up.stdout+up.stderr)
         if up.returncode: raise RuntimeError('decoder upload failed')
         proc=live.debug_process(ftdi)
