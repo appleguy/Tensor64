@@ -141,6 +141,11 @@ def main():
         result['tokens'], mismatches = compare_tokens(lines, expected)
         result['done']=done[0];result['mismatches']=mismatches;result['passed']=not mismatches
         result['t75_sampler']=parse_t75_summary(payload, meta.get('g3_runtime',{}).get('sampler')=='t75-q6-rep13-full-history-v1')
+        if meta.get('g3_runtime',{}).get('runtime_guard'):
+            guards=[line for line in payload.splitlines() if line.startswith('T64BENCH,G3_MEMORY_GUARD,')]
+            if guards != ['T64BENCH,G3_MEMORY_GUARD,checks=255,heap=ok,stack=ok']:
+                raise RuntimeError(f'guard missing, corrupt, or not checked for all 255 tokens: {guards}')
+            result['runtime_guard']=guards[0]
         (out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
         if mismatches: raise RuntimeError(f'CPU mismatch at token {mismatches[0]["index"]}; {len(mismatches)} mismatches saved in result.json')
         print('PASS: 128 physical autoregressive token IDs and logit CRCs match CPU',flush=True)

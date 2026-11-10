@@ -65,6 +65,7 @@ RSP_GEMV_PAIRED = False
 CPU_GEMV_SPLIT = False
 TILE_EPILOGUE = False
 INPUT_PRIORITY = False
+RUNTIME_GUARD = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -147,6 +148,16 @@ upstream.generate_inputs = generate
 old_stage = upstream.staged_source
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
+    if RUNTIME_GUARD:
+        # Guard code changes link layout; keep the quantizer off lrintf's
+        # direct-mapped I-cache lines (the builder still checks the result).
+        norm = source / 'benchmarks/n64/kernels/norm_quant.c'
+        old = 'bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {'
+        body = norm.read_text()
+        if body.count(old) != 1: raise ValueError('guard quantizer alignment drift')
+        body = body.replace(old, 'bool __attribute__((aligned(4096))) t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {', 1)
+        norm.write_text(body)
+        hashes['g3_source:guard_quant_alignment'] = hashlib.sha256(body.encode()).hexdigest()
     if RSP_GEMV_SCHED:
         target = source / upstream.CORE / 'rsp_scaled_i4.S'
         if hashlib.sha256(target.read_bytes()).hexdigest() != '81edb30a260fa62bae6fa8ed41828e0ff0afd20c389b6a180032a0905365cdb7':
@@ -291,6 +302,10 @@ def staged(source, *args, **kwargs):
             content = f'#define G3_INPUT_ROW_CACHE 1\n#define G3_INPUT_CACHE_WAYS {INPUT_CACHE_WAYS}\n'.encode() + content
         target.write_bytes(content)
         hashes['g3_source:' + name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    if RUNTIME_GUARD:
+        content = (HERE / 'runtime_guard.h').read_bytes()
+        (cdir / 'g3_runtime_guard.h').write_bytes(content)
+        hashes['g3_source:runtime_guard'] = hashlib.sha256(content).hexdigest()
     if ROUTER_PAYLOAD is not None:
         for name in ('guest_binding.h', 'host_binding.h'):
             target=cdir/name
@@ -352,6 +367,7 @@ def write_json(path, data):
                               'physical_fit': 'not established', 'physical_sd_case_only': PHYSICAL}
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
+        data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
         data['g3_runtime']['input_row_cache'] = INPUT_ROW_CACHE
         data['g3_runtime']['input_cache_ways'] = INPUT_CACHE_WAYS if INPUT_ROW_CACHE else 0
         data['g3_runtime']['trained_router_only'] = TRAINED_ROUTER_ONLY
@@ -428,6 +444,19 @@ def main_bytes(*args, **kwargs):
     if SUSTAINED:
         s = sustained_guest.stage(s, diagnostic=SUSTAINED_DEBUG, profiler=sustained_profile if SUSTAINED_PROFILE else None, compact_profile=NO_TRACE_BUFFER)
     if T75 and SUSTAINED: s = t75_stage.guest(s)
+    if RUNTIME_GUARD:
+        marker = 'static case_result run_case('
+        if s.count(marker) != 1: raise ValueError('runtime guard include drift')
+        s = s.replace(marker, '#include "g3_runtime_guard.h"\n' + marker, 1)
+        marker = '    for (unsigned pos=0; pos<255; ++pos) {'
+        if s.count(marker) != 1: raise ValueError('runtime guard init drift')
+        s = s.replace(marker, '    if (!g3_guard_init()) { X5_STEP_FAIL("runtime_guard_init", "heap_end=%08x,heap_top=%08x", (unsigned)__heap_end, (unsigned)__heap_top); goto fail; }\n' + marker, 1)
+        marker = '        sample_heap(); sc64aux_poll();'
+        if s.count(marker) != 1: raise ValueError('runtime guard check drift')
+        s = s.replace(marker, '        if (!g3_guard_check()) { X5_STEP_FAIL("runtime_guard_corrupt", "pos=%u,heap=%08x,stack=%08x", pos, *(volatile uint32_t *)(g3_guard_heap | 0x20000000u), *(volatile uint32_t *)(g3_guard_stack | 0x20000000u)); goto fail; }\n' + marker, 1)
+        marker = '    e_stage_hook=NULL; eng_apply=false;'
+        if s.count(marker) != 1: raise ValueError('runtime guard log drift')
+        s = s.replace(marker, '    w7_log("T64BENCH,G3_MEMORY_GUARD,checks=%u,heap=ok,stack=ok\\n", g3_guard_checks);\n' + marker, 1)
     if TILE_EPILOGUE:
         marker = 'static void rsp_sync(void *ctx, const void *p, size_t n)'
         if s.count(marker) != 1: raise ValueError('tile epilogue source drift')
@@ -489,6 +518,15 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    legacy = '--g3-legacy-runtime' in sys.argv[1:]
+    if legacy: sys.argv.remove('--g3-legacy-runtime')
+    RUNTIME_GUARD = not legacy and '--g3-sustained' in sys.argv and '--g3-physical' in sys.argv and '--g3-sustained-debug' not in sys.argv
+    if RUNTIME_GUARD:
+        for flag in ('--g3-input-priority', '--g3-tile-epilogue', '--g3-rsp-gemv-sched',
+                     '--g3-rsp-attention-sched', '--g3-attention-pipeline', '--g3-ffn-expert-overlap',
+                     '--g3-attn-tail-clear', '--g3-input-cache', '--g3-no-trace-buffer',
+                     '--g3-sustained-profile', '--g3-t75'):
+            if flag not in sys.argv[1:]: sys.argv.append(flag)
     INPUT_PRIORITY = '--g3-input-priority' in sys.argv[1:]
     if INPUT_PRIORITY: sys.argv.remove('--g3-input-priority')
     CPU_GEMV_SPLIT = '--g3-cpu-gemv-split' in sys.argv[1:]
