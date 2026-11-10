@@ -17,7 +17,7 @@ from .inventory import Quantity
 from .kernels import Kernel, KernelRegistry
 from .tile_kernel import tiled_gemv
 from .gemv_kernel import gemv
-from . import ffn_overlap, attention
+from . import ffn_overlap, attention, shared_scratch
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
@@ -221,9 +221,9 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
             k = (idx // 4) * 2 + (idx % 2)
             event = replace(event, reads=event.reads + (f'ring{k % 3}.{part}@{k // 3}',))
         events.append(event)
-    return Graph(tuple(events), tuple(leases), omissions=(
+    return shared_scratch.attach(Graph(tuple(events), tuple(leases), omissions=(
         'GEMV and attention internal SP DMA and shared scratch ownership',
         'expert queued-command internal SP DMA',
         'cross-token ring ownership and scheduling',
         'optional UI and tokenizer execution',
-    ))
+    )))
