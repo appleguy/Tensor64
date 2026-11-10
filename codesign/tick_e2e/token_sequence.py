@@ -1,0 +1,69 @@
+"""Compose source-backed token graphs with globally rotating ring ownership.
+
+The reference sequence deliberately waits for token completion before starting
+the next token; it does not claim cross-token prefetch optimality. External input
+edges are replaced with the prior token's sampler, history and route outputs.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+import re
+
+from .compiler import compile_token_graph
+from .event_ir import Graph, Lease
+from .spec import Spec
+
+_RING = re.compile(r'ring([0-2])\.(shared|expert)@(\d+)')
+LOADS_PER_TOKEN = 10  # 5 groups x 2 source-backed layers
+
+
+def _region(ref: str, token: int) -> str:
+    match = _RING.fullmatch(ref)
+    if not match:
+        raise ValueError('unknown ring reference: ' + ref)
+    slot, phase, generation = int(match[1]), match[2], int(match[3])
+    absolute_load = token * LOADS_PER_TOKEN + generation * 3 + slot
+    return f'ring{absolute_load % 3}.{phase}@{absolute_load // 3}'
+
+
+def compile_sequence(spec: Spec, count: int, *, first_token: bool = True) -> Graph:
+    if type(count) is not int or count < 1:
+        raise ValueError('token count must be a positive integer')
+    if type(first_token) is not bool:
+        raise ValueError('first_token must be boolean')
+    graphs = [compile_token_graph(spec, first_token=first_token)]
+    if count > 1:
+        graphs.append(compile_token_graph(spec, first_token=False))
+    events = []; leases = []
+    for token in range(count):
+        graph = graphs[0] if token == 0 else graphs[1]
+        prefix = f't{token}.'
+        for event in graph.events:
+            dependencies = tuple(prefix + x for x in event.prerequisites)
+            operation = event.operation
+            if token:
+                prior = f't{token - 1}.'
+                boundary = {
+                    'token.begin': 'token.bookkeeping_and_sync',
+                    'token.prior_routes_published': 'token.next_routes_published',
+                    'token.input_id': 'token.sample_t75',
+                    'token.input_history': 'token.history_observe',
+                }
+                if event.id in boundary:
+                    dependencies += (prior + boundary[event.id],)
+                    if operation == 'external_input':
+                        operation = 'fence'
+            events.append(replace(event, id=prefix + event.id, operation=operation,
+                                  prerequisites=dependencies,
+                                  service_ref=(prefix + event.service_ref if event.service_ref else None),
+                                  reads=tuple(_region(x, token) for x in event.reads),
+                                  writes=tuple(_region(x, token) for x in event.writes)))
+        for lease in graph.leases:
+            ref = _region(f'{lease.region}@{lease.generation}', token)
+            region, gen = ref.rsplit('@', 1)
+            leases.append(Lease(region, int(gen), prefix + lease.acquire, prefix + lease.release))
+    omissions = tuple(x for x in graphs[0].omissions if x != 'cross-token ring ownership and scheduling')
+    # The chosen serialized schedule is deliberately one legal conservative
+    # scenario; it does not encode or optimize cross-token prefetch alternatives.
+    omissions += ('cross-token prefetch alternatives',)
+    return Graph(tuple(events), tuple(leases), omissions=omissions)
