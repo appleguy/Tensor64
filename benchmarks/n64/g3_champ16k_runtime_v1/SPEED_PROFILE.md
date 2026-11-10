@@ -37,3 +37,17 @@ The mutually exclusive buckets (ms/token): PI **weight-chain observed interval**
 ### Attention tail-clear experiment
 
 The opt-in `--g3-attn-tail-clear` replaces the 256-position branch-per-element weight-code loop with the same per-valid-position FP32 calculation and clamp followed by a zero-fill of the unused tail. CPU replay exactly matched the preceding profile's full 128-token replay. A separate physical synthetic lean T75 session reverified the full bank SHA/extents, matched 128/128 IDs and logit CRCs, and parked: ROM `badee924`, mean **1033.712 ms/token**, versus **1035.674 ms/token** for the instrumented control above, one session each. The 1.962 ms difference is not a replicated speedup and both builds include profiler overhead. Receipt: `/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t75_frozen_lean_tail_run_v2/telemetry.txt`. The observed chain/queue-wait buckets were 171.985 / 149.463 / 375.422 / 336.847 ms/token, in the same order and with the same limits as above. This small loop change does not establish the <=950 ms/token target.
+
+### CPU/RSP overlap experiments
+
+Single physical synthetic lean T75 sessions, all with the full bank SHA/extents reverified, 128/128 IDs and logit CRCs matching CPU replay, and console parked. They include profiling overhead; each difference is a single-run comparison, not a replicated estimate. Chain/queue-wait buckets are in the order inactive/nonwait, inactive/wait, active/nonwait, active/wait, and have the limitations above.
+
+| Variant | ms/token | chain/queue buckets, ms/token | Receipt under runtime_binding |
+|---|---:|---|---|
+| tail-clear control | 1033.712 | 171.985 / 149.463 / 375.422 / 336.847 | `t75_frozen_lean_tail_run_v2` |
+| per-head attention pipeline | 998.115 | 154.100 / 131.484 / 403.572 / 308.964 | `t75_attention_pipeline_run_v1` |
+| independent expert projection overlap | 998.672 | 156.467 / 129.808 / 393.404 / 319.000 | `t75_ffn_overlap_run_v1` |
+
+The FFN experiment overlaps shared SwiGLU with independent whole expert gate/up projections, not the requested gate/up chunking. It retains separate output buffers and checks that later requantized expert input is identical before using them. Both changes are opt-in and tested separately against the control; these figures cannot be added. The new paths bypass some legacy stage hooks, so their old per-stage timing breakdowns are not comparable. Timing excludes neither profiler costs nor sampler; source weights and prompts are synthetic, not a trained checkpoint.
+
+With both opt-in changes enabled, one further session (`t75_both_overlap_run_v1`, ROM `103d66cc`) again reverified the bank and matched all 128 IDs/CRCs before parking: **965.115 ms/token**, versus 998.115 for attention alone (33.000 ms difference in single runs). The chain/queue bins were **143.915 / 108.482 / 419.460 / 293.262 ms/token**. Its sampled RDRAM highwater was 7,596,664 B, just 816 B below the 7,597,480-B strict threshold, not a fit proof. The standard I-cache alias gate passed, but an additional `g3_ffn_expert_cached:t64_swiglu` check reported overlap; this can affect timing. True gate/up chunking and completed-tile epilogues are not implemented or measured. The RSP lane's independent scheduled-kernel commit has not been combined with this ROM.
