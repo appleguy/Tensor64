@@ -60,6 +60,13 @@ class Spec:
             e = errors[0]
             path = '.'.join(map(str, e.absolute_path)) or '<root>'
             raise ArchitectureError(f'{path}: {e.message}')
+        # JSON Schema treats 1.0 as an integer; this IR requires actual ints.
+        for key in ('hidden_width', 'vocab_size', 'context_length', 'groups', 'layers_per_group', 'visits'):
+            if type(document['model'][key]) is not int:
+                raise ArchitectureError(f'model.{key}: expected integer')
+        for layer in document['layers']:
+            if any(type(value) is not int for value in layer['dimensions'].values()):
+                raise ArchitectureError('layer dimensions require integers')
         # JSON serialisation rejects non-JSON types and isolates caller mutation.
         try:
             canonical = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False)
