@@ -17,7 +17,7 @@ from .inventory import Quantity
 from .kernels import Kernel, KernelRegistry
 from .tile_kernel import tiled_gemv
 from .gemv_kernel import gemv
-from . import ffn_overlap
+from . import ffn_overlap, attention
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
@@ -100,7 +100,7 @@ def _runtime_pass(builder, idx, load, cfg):
     c = builder.add(prefix + '.rope_kv', 'cpu', deps=(c,), kind='rope')
     if (idx % 4) < 2:
         c = builder.add(prefix + '.kv_store', 'cpu', deps=(c,), kind='kv_store')
-    c = g3._attention(builder, prefix + '.attention', c, cfg)
+    c = attention.pipeline(builder, prefix + '.attention', c)
     c = builder.add(prefix + '.o_quant', 'cpu', deps=(c,), kind='activation_quant')
     c = _inline_gemv(builder, prefix + '.o', 512, 512, c, cfg)
     c = builder.add(prefix + '.attention_residual', 'cpu', deps=(c,), kind='residual_add')
