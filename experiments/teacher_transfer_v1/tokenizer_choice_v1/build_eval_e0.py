@@ -46,6 +46,43 @@ def inventory(qa):
     return sources
 
 
+def persona_cards(qa):
+    """Collect fact cards from plan prompts, checking the bound source digest."""
+    plans = sorted(qa.glob('shard2-plan-*/plan-s2.json'))
+    if not plans:
+        raise ValueError('missing shard2 plans')
+    cards = {}
+    for path in plans:
+        for unit in json.loads(path.read_text())['units']:
+            if unit.get('pool') != 'persona':
+                continue
+            prompt = unit['prompt']
+            start = prompt.find('<<<')
+            end = prompt.find('>>>', start + 3)
+            if start < 0 or end < 0:
+                raise ValueError(f"missing fact card: {unit['unit_id']}")
+            text = prompt[start + 3:end].strip()
+            source = unit['source']
+            digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+            if not text or digest != source['sha256']:
+                raise ValueError(f"fact card hash mismatch: {unit['unit_id']}")
+            record = {'id': source['doc_id'], 'source_family': source['source_family'],
+                      'sha256': digest, 'text': text}
+            key = (record['id'], digest)
+            if key in cards and cards[key] != record:
+                raise ValueError(f"conflicting fact card metadata: {record['id']}")
+            cards[key] = record
+    if not cards:
+        raise ValueError('missing persona fact cards')
+    return cards
+
+
+def export_cards(cards, out):
+    with out.open('x', encoding='utf-8') as dest:
+        for key in sorted(cards):
+            dest.write(json.dumps(cards[key], ensure_ascii=False) + '\n')
+
+
 def export(sources, store, out):
     """Verify each full UTF-8 document against its recorded hash before export."""
     rows = []
@@ -66,10 +103,15 @@ def main():
     p.add_argument('--qa', type=Path, default=QA)
     p.add_argument('--store', type=Path, default=STORE)
     p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--persona-out', type=Path, required=True)
     args = p.parse_args()
     sources = inventory(args.qa)
+    cards = persona_cards(args.qa)
+    if args.out.exists() or args.persona_out.exists() or args.out == args.persona_out:
+        raise FileExistsError('refusing to overwrite output')
     export(sources, args.store, args.out)
-    print(f'exported {len(sources)} verified factory documents to {args.out}')
+    export_cards(cards, args.persona_out)
+    print(f'exported {len(sources)} verified documents and {len(cards)} verified persona cards')
 
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_eval_e0 import add_source, export, inventory
+from build_eval_e0 import add_source, export, inventory, persona_cards
 
 
 class FactoryInventoryTest(unittest.TestCase):
@@ -27,6 +27,28 @@ class FactoryInventoryTest(unittest.TestCase):
                 export(sources, store, out)
             with self.assertRaises(ValueError):
                 export({'bad': ('0' * 64, 1, len(data), 'family')}, store, root / 'bad')
+
+    def test_persona_cards_validate_hash_and_deduplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            qa = Path(tmp)
+            plan = qa / 'shard2-plan-v1'
+            plan.mkdir()
+            text = 'A fact written by a human.'
+            unit = {'pool': 'persona', 'unit_id': 'one', 'prompt': f'fact <<<{text}>>>',
+                    'source': {'doc_id': 'p1', 'source_family': 'persona',
+                               'sha256': hashlib.sha256(text.encode()).hexdigest()}}
+            path = plan / 'plan-s2.json'
+            path.write_text(json.dumps({'units': [unit, unit]}))
+            self.assertEqual(next(iter(persona_cards(qa).values()))['text'], text)
+            other = json.loads(json.dumps(unit))
+            other['prompt'] = 'fact <<<Another fact.>>>'
+            other['source']['sha256'] = hashlib.sha256(b'Another fact.').hexdigest()
+            path.write_text(json.dumps({'units': [unit, other]}))
+            self.assertEqual(len(persona_cards(qa)), 2)
+            unit['source']['sha256'] = '0' * 64
+            path.write_text(json.dumps({'units': [unit]}))
+            with self.assertRaises(ValueError):
+                persona_cards(qa)
 
     def test_missing_inventory_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
