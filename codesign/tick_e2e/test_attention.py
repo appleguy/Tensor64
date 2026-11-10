@@ -1,4 +1,7 @@
 import unittest
+from dataclasses import replace
+
+from .event_ir import Graph
 
 from .g3_recipe import compile_g3_reference
 
@@ -14,6 +17,19 @@ class AttentionTest(unittest.TestCase):
         self.assertIn(p + 'value7.execute', events[p + 'value.wait'].prerequisites)
         self.assertIn(p + 'value0.unpack_second', events[p + 'value0.reduce'].prerequisites)
         self.assertEqual(8, sum(l.region.startswith(p + 'key') for l in graph.leases))
+
+    def test_halves_and_buffer_lifetimes_are_enforced(self):
+        graph = compile_g3_reference()
+        events = {e.id: e for e in graph.events}
+        p = 'p00.attention.'
+        self.assertIn(p + 'key0.half0', events[p + 'key0.execute'].prerequisites)
+        self.assertIn(p + 'value0.half0', events[p + 'value0.execute'].prerequisites)
+        self.assertIn(p + 'weights0@0', events[p + 'value0.execute'].reads)
+        self.assertIn(p + 'value0.second@0', events[p + 'value0.unpack_second'].reads)
+        leases = tuple(replace(l, release=p + 'value0.half0')
+                       if l.region == p + 'weights0' else l for l in graph.leases)
+        with self.assertRaisesRegex(ValueError, 'access outside lease lifetime'):
+            Graph(graph.events, leases, omissions=graph.omissions)
 
 
 if __name__ == '__main__':
