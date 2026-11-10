@@ -1,6 +1,6 @@
 # Paired tokenizer control — WRX execution
 
-No GPU was used to prepare this. Both are owner-authorized diagnostic arms, not a tokenizer freeze. Main 12K is `cb3f7457546e9428971eacca16bed3a334be7a782944fb154469877dd4dcb48b`; p1 16K is `21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`. The story-inclusive refit NOTE is `V:\Agentic\Tensor64\working\tokenizer_control_v1\refit-v3\NOTE.md`; the 50% style cap is limited to identified factory generators, not P1 authors or TinyStories. Architecture is the seed-1996 d512 MoE + Engram-v2 rank-128 file `experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json` SHA `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`; the per-seed 12K architecture changes only vocabulary size. `use_engram=false` is the legacy switch, not an Engram-v2 disable.
+No GPU was used to prepare this. Both are owner-authorized diagnostic arms, not a tokenizer freeze. Main 12K is `cb3f7457546e9428971eacca16bed3a334be7a782944fb154469877dd4dcb48b`; p1 16K is `21e89114cd76327fb4e310f298cd1b9942c6ddc57eb0d2217dbf992c6ed83f4c`. The story-inclusive refit NOTE is `tokenizer_control_v1/refit-v3/NOTE.md` (Vault source); the 50% style cap is limited to identified factory generators, not P1 authors or TinyStories. Architecture is the seed-1996 d512 MoE + Engram-v2 rank-128 file `experiments/teacher_transfer_v1/lightning16k_moe_engram_rank128_arch_draft_v1.json` SHA `e86cfa9358593cb396837787cc88db2fc4add7fef69b553c808e1efa7c953e92`; the per-seed 12K architecture changes only vocabulary size. `use_engram=false` is the legacy switch, not an Engram-v2 disable.
 
 ## Exposure, audit and CPU evidence
 
@@ -17,16 +17,18 @@ CPU `train_t64cs.py`, actual d512/Engram-v2/rank128/12K file, 4 steps at sequenc
 
 ## PowerShell: probe and main
 
-Run from the deployed merged Tensor64 checkout, with the same WRX Python/environment as the G2-B prereg. Verify `N:` and `V:` and available space first. The commands below never read or write the canonical checkout on the Mac; they are WRX instructions. Each main is a **fresh** run in a new output directory. The tokenizer folder, not the JSON file, is passed to the trainer. The replay manifest hashes all files, tokenizer, architecture and geometry. `val.npz` is intentionally empty: score the frozen answer panel explicitly, not training replay.
+Run from the deployed merged Tensor64 checkout, with the same WRX Python/environment as the G2-B prereg. Verify the interactive-session `N:` staging share and available space first. Copy and SHA-verify packs, tokenizers, architecture and lockbox from `N:\AI_Agent_Runtime\tmp\t64-tok-gpu-control\stage\working` to local `E:\Tensor64\tok-control-v1`, and retain at least 20 GiB free on E:. The interactive task account can access N:; a noninteractive SSH session may not. The p1 tokenizer and 16K architecture are staged from the pinned checkout. Write all checkpoints locally and copy results back through an interactive task. The commands below never read or write the canonical checkout on the Mac; they are WRX instructions. Each main is a **fresh** run in a new output directory. The tokenizer folder, not the JSON file, is passed to the trainer. The replay manifest hashes all files, tokenizer, architecture and geometry. `val.npz` is intentionally empty: score the frozen answer panel explicitly, not training replay.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$Repo = 'N:\AI_Coding_Projects\Tensor64'
-$Py = 'F:\z-tools\python315\python.exe'
-$Root = 'V:\Agentic\Tensor64\working\tokenizer_control_v1'
+$env:CUDA_DEVICE_ORDER = 'PCI_BUS_ID'
+$env:CUDA_VISIBLE_DEVICES = '0' # verify GPU0 is idle and leased before launch
+$Repo = 'E:\z-src\tensor64-g2b-canary'
+$Py = 'T:\z-scratch\t64q1\torch_upgrade_20261020\venv\Scripts\python.exe'
+$Root = 'E:\Tensor64\tok-control-v1'
 $Trainer = Join-Path $Repo 'experiments\t64_quality\train_t64cs.py'
-$Arch16 = Join-Path $Repo 'experiments\teacher_transfer_v1\lightning16k_moe_engram_rank128_arch_draft_v1.json'
-$Tok16 = Join-Path $Repo 'experiments\g2b_tokenizer\p1_v1'
+$Arch16 = Join-Path $Root 'repo-inputs\arch16.json'
+$Tok16 = Join-Path $Root 'repo-inputs\p1_v1'
 $Tok12 = Join-Path $Root 'refit-v3\bpe-12288'
 Set-Location $Repo
 function MainArgs([int]$seed, [string]$arm, [string]$save, [bool]$screen) {
@@ -99,7 +101,7 @@ foreach ($seed in 1996,1997) {
   }
 }
 # Main model answer BPB, no EOS/control in numerator; repeat for the CE outputs if desired.
-$panel = 'V:\Agentic\Tensor64\working\tokenizer_choice_v2\lockbox.jsonl'
+$panel = Join-Path $Root 'tokenizer_choice_v2\lockbox.jsonl'
 foreach ($seed in 1996,1997) {
   foreach ($arm in 'p1-16k','refit-12k') {
     $tok = if ($arm -eq 'p1-16k') { $Tok16 } else { $Tok12 }
@@ -116,7 +118,7 @@ foreach ($seed in 1996,1997) {
   --t12-1997 (Join-Path $Root 'wrx-main-1997-refit-12k\answer-bpb.json')
 ```
 
-Future fresh correctness panel: `V:\Agentic\Tensor64\working\tokenizer_control_v1\correctness_panel\panel.jsonl`, separately arranged by the factory, ≥600 unique `id` fields. Freeze prompt/reference SHA first. Obtain independent blind ratings, adjudicate disagreements and retain the blind mapping; unblind only after ratings freeze. The scorer expects exactly one `{prompt_id, model_seed, arm, correct}` record for every prompt × seed × arm; `arm` is `12k` or `16k`, `correct` is Boolean. After unblinding:
+Future fresh correctness panel: `correctness_panel/panel.jsonl` under the staged control root, separately arranged by the factory, ≥600 unique `id` fields. Freeze prompt/reference SHA first. Obtain independent blind ratings, adjudicate disagreements and retain the blind mapping; unblind only after ratings freeze. The scorer expects exactly one `{prompt_id, model_seed, arm, correct}` record for every prompt × seed × arm; `arm` is `12k` or `16k`, `correct` is Boolean. After unblinding:
 
 ```powershell
 & $Py -m experiments.teacher_transfer_v1.tokenizer_choice_v1.score_correctness `
