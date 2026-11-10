@@ -981,7 +981,7 @@ class BufferLease:
 
 
 def solve_resource_choices(tasks, leases=(), *, memory_limit, fixed_bytes=0,
-                           top=3, time_limit_s=10.0, workers=1):
+                           top=3, time_limit_s=10.0, workers=1, lease_groups=()):
     """Optimize an explicitly priced DAG; returns distinct implementation assignments.
 
     Units are arbitrary integer ticks. PI and SP DMA must be separate resources;
@@ -1047,6 +1047,10 @@ def solve_resource_choices(tasks, leases=(), *, memory_limit, fixed_bytes=0,
         demands.append(lease.bytes)
     if buf_spans:
         model.AddCumulative(buf_spans, demands, memory_limit - fixed_bytes)
+    for group in lease_groups:
+        if len(set(group)) != len(group) or any(type(i) is not int or not 0 <= i < len(buf_spans) for i in group):
+            raise CpsatError('invalid exclusive lease group')
+        model.AddNoOverlap([buf_spans[i] for i in group])
     end = model.NewIntVar(0, horizon, 'makespan')
     model.AddMaxEquality(end, list(ends.values()))
     model.Minimize(end)
@@ -1072,7 +1076,8 @@ def solve_resource_choices(tasks, leases=(), *, memory_limit, fixed_bytes=0,
         model.AddBoolOr([choices[t.name][selected[t.name]].Not() for t in tasks])
     return results
 
-def search_lean(*, slots=3, top=3, time_limit_s=10, workers=4, fast=True):
+def search_lean(*, slots=3, top=3, time_limit_s=10, workers=4, fast=True,
+                extra_prefetch_bytes=0, allow_above_strict=False):
     """Search a coarse one-token lean DAG, not a correctness-certified runtime.
 
     Uniform service, unrestricted prefetch ordering and the PI-chain-as-service
@@ -1096,13 +1101,25 @@ def search_lean(*, slots=3, top=3, time_limit_s=10, workers=4, fast=True):
     rsp = round(wait) - sp
     slot_bytes = 1_378_704  # sampled 3-slot minus sampled 2-slot high-water
     fixed = LEAN_HIGHWATER - 3 * slot_bytes
-    memory = min(STRICT, fixed + slots * slot_bytes)
+    if type(extra_prefetch_bytes) is not int or not 0 <= extra_prefetch_bytes <= slot_bytes:
+        raise CpsatError('invalid prefix bytes')
+    memory = fixed + slots * slot_bytes + extra_prefetch_bytes
+    if memory > STRICT and not allow_above_strict:
+        raise CpsatError('sampled strict headroom exceeded; freeing memory requires proof')
     jobs = []
+    # Prefix staging is conditional on a free extra buffer. A second lease
+    # holds the prefix until the remainder has completed in the ring slot.
+    prefix_ticks = round(pi * extra_prefetch_bytes / slot_bytes)
     for i in range(10):
-        opts = (ResourceChoice('ctrl', round(pi / FAST_RATIO), ('PI',)),)
+        dep = ()
+        if extra_prefetch_bytes:
+            jobs.append(ChoiceTask(f'prefix{i}', (ResourceChoice('fast', max(1,prefix_ticks), ('PI',)),)))
+            dep = (f'prefix{i}',)
+        rest = max(1, pi-prefix_ticks)
+        opts = (ResourceChoice('ctrl', round(rest / FAST_RATIO), ('PI',)),)
         if fast:
-            opts += (ResourceChoice('fast', pi, ('PI',)),)
-        jobs.append(ChoiceTask(f'load{i}', opts))
+            opts += (ResourceChoice('fast', rest, ('PI',)),)
+        jobs.append(ChoiceTask(f'load{i}', opts, dep))
     prev = None
     last = {}
     for group in range(5):
@@ -1118,12 +1135,16 @@ def search_lean(*, slots=3, top=3, time_limit_s=10, workers=4, fast=True):
                 prev = p+'_post'
                 last[index] = prev
     leases = [BufferLease(f'load{i}', last[i], slot_bytes) for i in range(10)]
+    if extra_prefetch_bytes:
+        leases += [BufferLease(f'prefix{i}', f'load{i}', extra_prefetch_bytes) for i in range(10)]
     rows = solve_resource_choices(jobs, leases, memory_limit=memory, fixed_bytes=fixed,
-                                  top=top, time_limit_s=time_limit_s, workers=workers)
+                                  top=top, time_limit_s=time_limit_s, workers=workers,
+                                  lease_groups=(tuple(range(10,20)),) if extra_prefetch_bytes else ())
     for row in rows:
         row['resource_scope'] = 'conditional coarse one-token; SP/RSP split assumed 50/50'
         row['sampled_fixed_bytes'] = fixed
         row['sampled_slot_bytes'] = slot_bytes
+        row['extra_prefetch_bytes'] = extra_prefetch_bytes
     return rows
 
 def rank_lean_schedules(*, top=3, time_limit_s=10, workers=4):
@@ -1151,6 +1172,59 @@ def rank_lean_schedules(*, top=3, time_limit_s=10, workers=4):
                        'evidence': 'EXTRAPOLATED',
                        'caveat': 'Assumed v13-to-lean contention transfer; zero switching cost; structural sensitivity is not CI or bound; single-token CP order is not steady-state optimality.'})
     return sorted(result, key=lambda r: r['scenario_ms'])
+
+def search_lean_chunk_overlap(stage, *, time_limit_s=10, workers=4):
+    """CP-SAT chunk-pipeline ceiling for one of three measured stage walls.
+
+    Each chunk's producer must finish before its CPU consumer, and chunk order
+    is preserved separately for producer and consumer. For attention, each
+    key head precedes its own softmax and that softmax precedes its value
+    head; key and value jobs share one RSP. Unlike a real unmodified backend,
+    CPU may work while RSP is busy. This is an opt-in implementation-change
+    scenario, NOT the semantics of the current monolithic synchronous calls.
+    Physical stage walls are substituted for service; contention, extra RSP
+    dispatch, partial outputs and bit-exactness are not priced. Returned
+    savings are optimistic what-ifs, not validated predictions.
+    """
+    from .lean_runtime import LEAN_MS
+    choices = {'softmax': (42.244, 126.750, 36.491),
+               'activation': (179.771 + 163.365, 74.333, 0.0),
+               'epilogue': (444.453, 29.381, 0.0)}
+    if stage not in choices:
+        raise CpsatError('unknown movable stage')
+    producer, cpu, value = choices[stage]
+    # Twenty visits/token, eight chunks/visit; microsecond integer ticks.
+    n = 8
+    q = lambda ms: max(1, round(ms * 1000 / (20*n)))
+    p, c = q(producer), q(cpu)
+    v = q(value) if value else 0
+
+    def solve(pipeline):
+        jobs = []
+        for i in range(n):
+            pdeps = (f'p{i-1}',) if i else ()
+            jobs.append(ChoiceTask(f'p{i}', (ResourceChoice('rsp', p, ('RSP',)),), pdeps))
+            deps = (f'p{i}',) + ((f'c{i-1}',) if i else ())
+            if not pipeline:
+                deps += (f'p{n-1}',) if i != n-1 else ()
+            jobs.append(ChoiceTask(f'c{i}', (ResourceChoice('cpu', c, ('CPU',)),), deps))
+            if v:
+                deps = (f'c{i}',) + ((f'v{i-1}',) if i else ())
+                if not pipeline and i != n-1:
+                    deps += (f'c{n-1}',)
+                jobs.append(ChoiceTask(f'v{i}', (ResourceChoice('rsp', v, ('RSP',)),), deps))
+        return solve_resource_choices(jobs, memory_limit=0, top=1,
+                                      time_limit_s=time_limit_s, workers=workers)[0]
+    base, moved = solve(False), solve(True)
+    saving = max(0.0, (base['makespan_ticks'] - moved['makespan_ticks']) * 20 / 1000)
+    return {'stage': stage, 'baseline_chunk_ms': base['makespan_ticks']/1000,
+            'pipeline_chunk_ms': moved['makespan_ticks']/1000,
+            'optimistic_saving_ms': saving, 'optimistic_point_ms': LEAN_MS-saving,
+            'sensitivity_saving_ms': [0.0, saving],
+            'chunk_count': n, 'optimal': base['optimal'] and moved['optimal'],
+            'pipeline_busy_ticks': moved['busy_ticks'],
+            'evidence': 'EXTRAPOLATED',
+            'caveat': 'Hypothetical chunk-ready producer outputs; measured stage walls treated as service; zero scheduling, cache, PI contention and numerical overhead; range is optimistic scenarios, NOT a bound.'}
 
 if __name__ == "__main__":
     import json

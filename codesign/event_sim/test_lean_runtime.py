@@ -1,6 +1,6 @@
 """Synthetic schedule semantics and pinned physical aggregate checks."""
 import unittest
-from .lean_runtime import BINS_MS, LEAN_MS, V13_FAST_MS, calibrate, fast_scenario, simulate_ring
+from .lean_runtime import BINS_MS, LEAN_MS, V13_FAST_MS, calibrate, fast_scenario, prefetch_curve, prefetch_prediction, simulate_ring, SLOT_BYTES
 
 class LeanRuntimeTests(unittest.TestCase):
     def test_calibration_reproduces_observed_bins(self):
@@ -29,6 +29,39 @@ class LeanRuntimeTests(unittest.TestCase):
         b = simulate_ring(3, 27, 24, 71)
         self.assertGreater(sum(a.periods), sum(b.periods))
         self.assertGreaterEqual(min(a.bins_ms), 0)
+
+    def test_partial_prefetch_across_tokens_and_curve(self):
+        curve = prefetch_curve()
+        self.assertEqual([r['extra_bytes'] for r in curve],
+                         [0, 46384, 131072, 262144, 524288, SLOT_BYTES])
+        self.assertEqual(curve[-1]['required_freed_bytes'], 1332304)
+        for row in curve:
+            self.assertAlmostEqual(row['point_ms'], LEAN_MS, places=6)
+        # A 2-slot ring is actually bandwidth/lifetime constrained in this model.
+        plain = prefetch_prediction(2, 0)['point_ms']
+        partial = prefetch_prediction(2, 46384)['point_ms']
+        full = prefetch_prediction(2, SLOT_BYTES)['point_ms']
+        self.assertLess(full, partial)
+        self.assertLess(partial, plain)
+        self.assertAlmostEqual(full, LEAN_MS, places=6)
+
+    def test_chunk_overlap_preserves_producer_consumer_dag(self):
+        from .cpsat_schedule import search_lean_chunk_overlap
+        rows = [search_lean_chunk_overlap(x, workers=1) for x in
+                ('softmax', 'activation', 'epilogue')]
+        self.assertTrue(all(r['optimal'] for r in rows))
+        self.assertTrue(all(r['pipeline_chunk_ms'] <= r['baseline_chunk_ms'] for r in rows))
+        self.assertAlmostEqual(rows[0]['optimistic_saving_ms'], 68.88)
+        self.assertAlmostEqual(rows[1]['optimistic_saving_ms'], 65.1)
+        self.assertAlmostEqual(rows[2]['optimistic_saving_ms'], 25.76)
+
+    def test_prefix_uses_real_budget(self):
+        from .cpsat_schedule import CpsatError, search_lean
+        with self.assertRaises(CpsatError):
+            search_lean(extra_prefetch_bytes=46385, top=1)
+        sol = search_lean(extra_prefetch_bytes=46384, top=1, workers=1)[0]
+        self.assertEqual(sol['extra_prefetch_bytes'], 46384)
+        self.assertIn('prefix0', sol['spans'])
 
     def test_search_strict_footprint_and_separate_resources(self):
         from .cpsat_schedule import search_lean
