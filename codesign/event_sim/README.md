@@ -120,3 +120,62 @@ not constitute a lean-decoder calibration or a strict-fit proof. The caller
 must provide ISR, timing-switch, shared-bus contention and buffer-lifetime
 constraints when relevant. No v13 overlapping wall or CPU wait measurement
 is treated as exclusive service time.
+
+## Lean G3 ring sensitivity (opt-in, EXTRAPOLATED)
+
+`python -m codesign.event_sim.predict --lean --out /path/out` selects an
+**exact**, synthetic/untrained G5×2×R2, Fs704/Fe640 top-1, real SD Engram,
+ctx256, 16K rank-128 head and T-75 workload. `--lean-slots 2` selects the
+measured two-slot policy; it is not a generic MoE shape switch. Output is a
+coarse ring event model, not the general A2 model, and never alters frozen
+forecasts. It assigns equal duration to 20 visits and 10 PI-chain jobs,
+issues in ring order, and frees a buffer only after its last loop use.
+
+Calibration uses G3_BUSY_CHAIN `/Volumes/NVM/Tensor64-Private/working/
+g3_synth_champion_v1/runtime_binding/t75_frozen_lean_busy_run_v3/telemetry.txt`
+SHA-256 `178a293cfd85a09b557b0c6ddef5df29284c1292c5c0fbb6a5e527500e701fc1`,
+128 exact tokens, and fits the before/after-queue-wait phase position to all
+four aggregate bins. **PI-chain-pending is not PI hardware busy and CPU
+queue wait is not exclusive RSP service.** A homogeneous-stage fit is only
+one of many schedules consistent with the data. The v13 profile in
+`benchmarks/n64/g3_champ16k_runtime_v1/SPEED_PROFILE.md` identifies stage
+walls and 13,765,338 PI-chain bytes/token, but these overlapping walls are
+not added as independent service costs. SP DMA vs RSP busy is unidentified.
+
+The lean 3-slot point is fitted to `t75_frozen_lean_run_v1/summary.json`
+SHA `b900a85a340b7669465482741668767b118878ad96f093f7eca1556431e06418`;
+its reported ±21.205 ms is the physical within-run token SD, **not model
+uncertainty or a confidence interval**. A contention parameter is separately
+fit to the difference between v13 `summary5.json` SHA
+`df853c91a0936f249899e77b2e007063deae61d2a23665f3716d22c65ab93cd8`
+and `g3_sustained_fast_ctx256_run_v1/summary.json` SHA
+`ee5f088062cbeb51efa08a8f1f1c422f86f438113edba5a627b61b8602e60a90`.
+The lean baseline already uses fast PI (`X5V6_PI_FAST=1`, pinned lean
+manifest); applying the v13 coefficient to hypothetical normal-timing
+transfers is an **assumption**, not a measured lean timing delta. Fast timing ratio comes from the existing immutable pifast-v2
+freeze; timing-switch overhead and changes in SD service are not modeled.
+
+Two-slot held out from fitting: **1226.003 SIM ms/token**, vs **1246.104
+MEASURED-PHYS**, error **−20.101 ms (−1.61%)**. A separate low-CPU-work
+scenario gives **1312.762 ms**; the 1226.003–1312.762 sensitivity is a
+structural what-if, not a calibrated interval. The holdout was known in the
+assignment and not independently pre-registered. Do not interpret the
+observed match as validation of per-resource service, another context, or a
+trained checkpoint. The assumed range allows PI-idle/non-queue-wait time to
+be omitted or useful CPU work; other partitions and interactions are possible.
+
+`cpsat_schedule.rank_lean_schedules()` searches a **one-token** relaxed
+resource DAG with separately named CPU, PI, SP DMA and RSP, alternate fast
+transfers, and buffer leases. Install `ortools` into a Python version supported
+by its wheels (e.g. Python 3.13); Tick's ordinary runtime does not need it.
+Search timings optimistically allow PI load reordering; there is no verified
+router/SD/ISR, inter-token boundary, bus arbitration or timing-switch model.
+SP/RSP queue wait is arbitrarily split 50/50 solely to express separate
+resources, not a physical attribution. Buffer size is inferred from the
+sampled 3-slot/2-slot high-water difference, not an allocation map; even the
+observed 46,384 B strict headroom is not a peak-fit proof. Solver optimality
+is only for this DAG and implementation assignment; the reported steady
+scenario is repriced by the ring model and is not proven globally optimal.
+The search's saving sensitivity uses the width of the two-slot structural
+scenario as a deliberately rough scale, not a confidence interval or limit;
+unknown overheads and correctness constraints can invalidate a saving.

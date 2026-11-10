@@ -1072,6 +1072,86 @@ def solve_resource_choices(tasks, leases=(), *, memory_limit, fixed_bytes=0,
         model.AddBoolOr([choices[t.name][selected[t.name]].Not() for t in tasks])
     return results
 
+def search_lean(*, slots=3, top=3, time_limit_s=10, workers=4, fast=True):
+    """Search a coarse one-token lean DAG, not a correctness-certified runtime.
+
+    Uniform service, unrestricted prefetch ordering and the PI-chain-as-service
+    approximation are intentional optimistic assumptions. FIFO/ISR, router
+    publication, SD, per-transfer switching, inter-token state, bus contention,
+    and independent SP/RSP costs are not identified by the busy bins. Buffer
+    bytes are inferred from the difference in sampled high-water, not a map.
+    Results are conditional solver makespans, NOT whole-token predictions.
+    """
+    from .lean_runtime import BINS_MS, FAST_RATIO, LEAN_HIGHWATER, STRICT, calibrate
+    if slots not in (2, 3):
+        raise CpsatError('only measured two/three slot layouts are available')
+    # Milliticks = microseconds, so one returned tick is 0.001 ms.
+    pi = round((BINS_MS[2] + BINS_MS[3]) / 10 * 1000)
+    cpu = (BINS_MS[0] + BINS_MS[2]) / 20 * 1000
+    wait = (BINS_MS[1] + BINS_MS[3]) / 20 * 1000
+    f = calibrate()['cpu_before_fraction']
+    before, after = round(cpu*f), round(cpu*(1-f))
+    # Split is a placeholder; physical counters do not identify these parts.
+    sp = round(wait/2)
+    rsp = round(wait) - sp
+    slot_bytes = 1_378_704  # sampled 3-slot minus sampled 2-slot high-water
+    fixed = LEAN_HIGHWATER - 3 * slot_bytes
+    memory = min(STRICT, fixed + slots * slot_bytes)
+    jobs = []
+    for i in range(10):
+        opts = (ResourceChoice('ctrl', round(pi / FAST_RATIO), ('PI',)),)
+        if fast:
+            opts += (ResourceChoice('fast', pi, ('PI',)),)
+        jobs.append(ChoiceTask(f'load{i}', opts))
+    prev = None
+    last = {}
+    for group in range(5):
+        for loop in range(2):
+            for layer in range(2):
+                index = 2*group + layer
+                p = f'g{group}r{loop}l{layer}'
+                deps = (f'load{index}',) + ((prev,) if prev else ())
+                jobs.extend((ChoiceTask(p+'_pre', (ResourceChoice('cpu', before, ('CPU',)),), deps),
+                             ChoiceTask(p+'_sp', (ResourceChoice('sp', sp, ('CPU', 'SP_DMA')),), (p+'_pre',)),
+                             ChoiceTask(p+'_rsp', (ResourceChoice('rsp', rsp, ('CPU', 'RSP')),), (p+'_sp',)),
+                             ChoiceTask(p+'_post', (ResourceChoice('cpu', after, ('CPU',)),), (p+'_rsp',))))
+                prev = p+'_post'
+                last[index] = prev
+    leases = [BufferLease(f'load{i}', last[i], slot_bytes) for i in range(10)]
+    rows = solve_resource_choices(jobs, leases, memory_limit=memory, fixed_bytes=fixed,
+                                  top=top, time_limit_s=time_limit_s, workers=workers)
+    for row in rows:
+        row['resource_scope'] = 'conditional coarse one-token; SP/RSP split assumed 50/50'
+        row['sampled_fixed_bytes'] = fixed
+        row['sampled_slot_bytes'] = slot_bytes
+    return rows
+
+def rank_lean_schedules(*, top=3, time_limit_s=10, workers=4):
+    """Price the conditional CP-SAT candidates with the lean ring simulator.
+
+    CP-SAT solves a single token, but `scenario_ms` is a *steady* ring
+    counterfactual; consequently solver order is not a proof of steady-state
+    ranking. Mode switches have zero cost and the contention coefficient is
+    transferred from v13. Intervals are structural scenarios, not bounds/CI.
+    """
+    from .lean_runtime import LEAN_MS, calibrate, fast_scenario
+    c = calibrate()
+    vals = [v['predicted_2slot_ms'] for v in c['variants']]
+    spread = max(vals) - min(vals)
+    result = []
+    for row in search_lean(top=top, time_limit_s=time_limit_s, workers=workers):
+        fast = [i for i in range(10) if row['spans'][f'load{i}']['choice'] == 'fast']
+        estimate = fast_scenario(fast)
+        saving = LEAN_MS - estimate
+        result.append({'fast_loads': fast, 'scenario_ms': estimate, 'saving_ms': saving,
+                       'saving_sensitivity_ms': [saving-spread, saving+spread],
+                       'search_makespan_ms': row['makespan_ticks']/1000,
+                       'search_bound_ms': row['bound_ticks']/1000,
+                       'search_optimal': row['optimal'], 'busy_ticks': row['busy_ticks'],
+                       'evidence': 'EXTRAPOLATED',
+                       'caveat': 'Assumed v13-to-lean contention transfer; zero switching cost; structural sensitivity is not CI or bound; single-token CP order is not steady-state optimality.'})
+    return sorted(result, key=lambda r: r['scenario_ms'])
+
 if __name__ == "__main__":
     import json
     import sys
