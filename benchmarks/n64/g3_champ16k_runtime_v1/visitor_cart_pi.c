@@ -61,7 +61,11 @@ unsigned visitor_encode_ascii(const uint8_t *s,size_t n,unsigned *out,unsigned c
     uint64_t ticks=pi_ticks, reads=pi_reads, bytes=pi_bytes;
     uint32_t start=TICKS_READ();
 #endif
+#ifdef VISITOR_SUPERBPE
+    unsigned count=visitor_cart_encode_superbpe(&cart,s,n,(uint32_t *)out,capacity);
+#else
     unsigned count=visitor_cart_encode(&cart,s,n,(uint32_t *)out,capacity);
+#endif
 #ifdef VISITOR_CART_TRACE
     uint32_t elapsed=TICKS_READ()-start;
     debugf("VISITOR,TOK_ENCODE,bytes=%u,ids=%u,pi_ticks=%llu,pi_reads=%llu,pi_bytes=%llu,wall_ticks=%u,ticks_per_sec=%u\n",

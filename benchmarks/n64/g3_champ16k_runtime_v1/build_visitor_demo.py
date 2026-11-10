@@ -113,7 +113,7 @@ def main():
         ui=ui.replace('void visitor_ui_run(void) {','#include "visitor_stack_paint.h"\nvoid visitor_ui_run(void) {',1)
     (c/'visitor_ui.c').write_text(ui)
     (c/'demo.c').write_text(stage_demo((SHELL/'demo.c').read_text()))
-    stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256,
+    superbpe = stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256,
                     fs/'visitor_tok.bin' if a.cart_tokenizer else None)
     if a.cart_tokenizer:
         for name in ('visitor_cart_pi.c','visitor_cart_encode.c','visitor_cart_encode.h',
@@ -123,6 +123,7 @@ def main():
     names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard'.split()
     names += ['visitor_cart_pi','visitor_cart_encode','visitor_cart_reader'] if a.cart_tokenizer else ['visitor_tokenizer']
     extra=('CFLAGS += -DVISITOR_CART_TOKENIZER=1\nDFS_FILES += visitor_tok.bin\n' if a.cart_tokenizer else '')
+    if superbpe: extra+='CFLAGS += -DVISITOR_SUPERBPE=1\n'
     if a.validate_128: extra+='CFLAGS += -DVISITOR_VALIDATE_128=1\n'
     if a.cart_tokenizer_trace: extra+='CFLAGS += -DVISITOR_CART_TRACE=1\n'
     extra+='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'

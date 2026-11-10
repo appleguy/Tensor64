@@ -20,8 +20,14 @@ def stage(path, expected, out, id_map=None, id_map_expected=None, cart_asset=Non
         raise ValueError('tokenizer SHA-256 mismatch')
     doc = json.loads(data)
     model, pre = doc['model'], doc['pre_tokenizer']
+    super_pre = {'type':'Sequence', 'pretokenizers':[
+        {'type':'Split','pattern':{'Regex':r'\p{N}{1,3}| ?[^\s\p{L}\p{N}]{2,}[\r\n/]*| +(?!\S)'},
+         'behavior':'Isolated','invert':False},
+        {'type':'ByteLevel','add_prefix_space':False,'trim_offsets':True,'use_regex':False}]}
+    superbpe = pre == super_pre
     if (model['type'] != 'BPE' or (cart_asset is None and len(model['vocab']) != 16384) or
-        pre != {'type':'ByteLevel','add_prefix_space':False,'trim_offsets':True,'use_regex':True} or
+        (pre != {'type':'ByteLevel','add_prefix_space':False,'trim_offsets':True,'use_regex':True} and
+         not (cart_asset is not None and superbpe)) or
         doc['decoder']['type'] != 'ByteLevel' or doc.get('normalizer') is not None or
         model.get('dropout') is not None or model.get('continuing_subword_prefix') is not None or
         model.get('end_of_word_suffix') is not None or model.get('ignore_merges') is not False):
@@ -54,7 +60,7 @@ def stage(path, expected, out, id_map=None, id_map_expected=None, cart_asset=Non
         if control_header is not None:
             (out/'visitor_controls.h').write_text(control_header)
         cart_asset.write_bytes(build_cart(doc))
-        return
+        return superbpe
     vocab = model['vocab']
     if set(vocab.values()) != set(range(16384)):
         raise ValueError('non-contiguous vocabulary')
