@@ -1,3 +1,4 @@
+import copy
 import sys
 import unittest
 from pathlib import Path
@@ -13,6 +14,12 @@ class LedgerTests(unittest.TestCase):
         rows = rdram_ledger.ledger(alloc, part, 42, total)
         doc = dict(rows=rows, total_bytes=8388608, sampled_heap_used_bytes=42, sampled_heap_free_bytes=total-42, unaccounted_bytes=0)
         self.assertEqual(check_ledger(doc)['verdict'], 'PASS_PARTITION_ONLY')
+        sample = copy.deepcopy(doc); sample['sampled_rdram_highwater_bytes'] = 0
+        self.assertEqual(check_ledger(sample)['verdict'], 'FAIL')
+        sample = copy.deepcopy(doc); heap = next(r for r in sample['rows'] if r['name'] == 'HEAP')
+        heap['sampled_used_bytes'] = sample['sampled_heap_used_bytes'] = -1
+        heap['sampled_free_bytes'] = sample['sampled_heap_free_bytes'] = total + 1
+        self.assertEqual(check_ledger(sample)['verdict'], 'FAIL')
         doc['rows'][0]['end'] += 1
         self.assertEqual(check_ledger(doc)['verdict'], 'FAIL')
 

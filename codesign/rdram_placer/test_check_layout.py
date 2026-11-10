@@ -51,4 +51,47 @@ class LayoutTests(unittest.TestCase):
         r['alignment_bytes'] = 2; r['offset_bytes'] += 2
         self.assertIn('E_DMA_ALIGNMENT', {e['code'] for e in check(f)['errors']})
 
+    def test_rsp_ownership_and_kv_alias(self):
+        original = json.loads((FIXTURES / 'good_l110.json').read_text())['layout']
+        def codes(layout): return {e['code'] for e in check(layout)['errors']}
+        f = copy.deepcopy(original)
+        f['rsp_commands'][0]['output_transfer_ids'] = ['upload_body']
+        self.assertIn('E_REFERENCE', codes(f))
+        f = copy.deepcopy(original)
+        next(t for t in f['transfers'] if t['id'] == 'upload_body')['transfer_bytes'] = 8
+        self.assertIn('E_DMA_SOURCE', codes(f))
+        f = copy.deepcopy(original)
+        k = f['kv_cache']; k['max_staged_steps'] = 1
+        k['staged_bytes'] = k['undo_bytes'] = k['bytes_per_position']
+        f['kv_regions'].extend([{'kind':'staged','region_id':'kv'}, {'kind':'undo','region_id':'kv'}])
+        self.assertIn('E_KV_CACHE', codes(f))
+
+    def test_cache_call_edge_pressure_is_reported_not_certified(self):
+        f = json.loads((FIXTURES / 'good_l110.json').read_text())['layout']
+        r = f['icache'][0]['report']
+        conflict = {'a':'a','b':'b','shared_lines':1,'call_edge':True}
+        r.update(hot_functions=2, hot_bytes=64, distinct_lines=1, footprint_bytes=32,
+                 footprint_fraction=0.002, lines_with_conflict=1, conflicts=[conflict],
+                 call_edge_conflicts=[conflict],
+                 functions={'a':{'addr':'0x80010000','size':32,'why':'root'},
+                            'b':{'addr':'0x80014000','size':32,'why':'callee of a'}})
+        result = check(f)
+        self.assertEqual(result['verdict'], 'PASS_PARTIAL')
+        self.assertEqual(result['warnings'][0]['code'], 'W_ICACHE_CALL_EDGE')
+
+    def test_overlay_binding_uniqueness_and_size(self):
+        f = json.loads((FIXTURES / 'good_l110.json').read_text())['layout']
+        binding = {'layout_id':'part', 'semantic_op_id':'op', 'tensor_id':'tensor',
+                   'pack':{'format':'test','sha256':'0'*64}, 'byte_range':{'offset':0,'length':32768},
+                   'quantization':{'representation':'int8','group_size':1},
+                   'packing':{'slab_rows':1,'slab_count':1,'slab_bytes':32768,'code_bytes_per_slab':32768,'order':'row'}}
+        f['layout_overlay'] = {'schema_version':1,'model_id':'m','model_revision':'v1','bindings':[binding]}
+        f['regions'][0]['layout_binding_ids'] = ['part']
+        self.assertEqual(check(f)['verdict'], 'PASS_PARTIAL')
+        binding['byte_range']['length'] += 1
+        self.assertIn('E_REFERENCE', {e['code'] for e in check(f)['errors']})
+        binding['byte_range']['length'] -= 1
+        f['layout_overlay']['bindings'].append(copy.deepcopy(binding))
+        self.assertIn('E_REFERENCE', {e['code'] for e in check(f)['errors']})
+
 if __name__ == '__main__': unittest.main()

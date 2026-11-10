@@ -26,10 +26,16 @@ def check_ledger(ledger):
         bad('expected one aggregate HEAP')
     else:
         h = heaps[0]
+        if (h['sampled_used_bytes'] < 0 or h['sampled_free_bytes'] < 0 or
+            h['sampled_used_bytes'] > h['size_bytes'] or h['sampled_free_bytes'] > h['size_bytes']):
+            bad('heap sample outside aggregate heap')
         if h['sampled_used_bytes'] + h['sampled_free_bytes'] != h['size_bytes']:
             bad('heap sample does not sum to heap size')
         if ledger['sampled_heap_used_bytes'] != h['sampled_used_bytes'] or ledger['sampled_heap_free_bytes'] != h['sampled_free_bytes']:
             bad('heap sample disagrees with aggregate')
+        if ('sampled_rdram_highwater_bytes' in ledger and
+            ledger['sampled_rdram_highwater_bytes'] != SIZE - h['sampled_free_bytes']):
+            bad('sampled RDRAM high-water disagrees with aggregate heap sample')
     if ledger.get('unaccounted_bytes') != 0:
         bad('unaccounted total is nonzero')
     return {'verdict': 'FAIL' if errors else 'PASS_PARTITION_ONLY', 'errors': errors,

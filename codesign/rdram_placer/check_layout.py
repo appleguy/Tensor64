@@ -28,6 +28,7 @@ def schema_validator():
 
 def check(layout):
     errors = []
+    warnings = []
     def bad(code, detail):
         errors.append({'code': code, 'detail': detail})
     schema_errors = list(schema_validator().iter_errors(layout))
@@ -78,11 +79,16 @@ def check(layout):
                 bad('E_TIER_BOUNDS', tier['id'] + ': exceeds manifest capacity')
             if ('alignment_bytes' in constraints and tier['alignment_bytes'] % constraints['alignment_bytes']):
                 bad('E_ALIGNMENT', tier['id'] + ': manifest alignment')
-    bindings = {b['layout_id'] for b in layout.get('layout_overlay', {}).get('bindings', [])}
+    overlay = layout.get('layout_overlay', {}).get('bindings', [])
+    bindings = {b['layout_id']: b for b in overlay}
+    if len(bindings) != len(overlay):
+        bad('E_REFERENCE', 'duplicate layout binding ID')
     for r in layout['regions']:
         for binding in r.get('layout_binding_ids', []):
             if binding not in bindings:
                 bad('E_REFERENCE', r['id'] + ': missing layout binding ' + binding)
+            elif bindings[binding]['byte_range']['length'] > r['size_bytes']:
+                bad('E_REFERENCE', r['id'] + ': binding exceeds usable region')
     def live(r):
         return phases if r['lifetime']['kind'] == 'static' else set(r['lifetime']['phases'])
     def offset(r):
@@ -171,9 +177,24 @@ def check(layout):
                 bad('E_REFERENCE', c['id'] + ': invalid SP transfer ' + tid)
             elif not active <= set(t['live_phases']):
                 bad('E_DMA_LIFETIME', c['id'] + ': ' + tid)
+        for tid in c['input_transfer_ids']:
+            t = transfers.get(tid)
+            if t and t['destination_region'] not in [c['imem_region'], *c['dmem_regions']]:
+                bad('E_REFERENCE', c['id'] + ': input does not target owned RSP region ' + tid)
+        for tid in c['output_transfer_ids']:
+            t = transfers.get(tid)
+            if t and t['source_region'] not in c['dmem_regions']:
+                bad('E_REFERENCE', c['id'] + ': output does not originate in owned DMEM ' + tid)
         if not any(transfers.get(tid, {}).get('destination_region') == c['imem_region']
                    for tid in c['input_transfer_ids']):
             bad('E_REFERENCE', c['id'] + ': missing IMEM upload')
+        imem = regions.get(c['imem_region'])
+        if (imem and imem['tier'] == 'rsp_imem' and
+            offset(imem) + imem['reserved_bytes'] <= tiers.get('rsp_imem', {}).get('capacity_bytes', 0) and
+            not any(transfers.get(tid, {}).get('destination_region') == c['imem_region'] and
+                            transfers[tid]['transfer_bytes'] >= imem['size_bytes']
+                            for tid in c['input_transfer_ids'] if tid in transfers)):
+            bad('E_DMA_SOURCE', c['id'] + ': IMEM upload does not cover image')
     for w in layout['stream_windows']:
         t = transfers.get(w['transfer_id'])
         if (not t or w['backing_region'] not in regions or w['staging_region'] not in regions or
@@ -181,6 +202,9 @@ def check(layout):
             bad('E_REFERENCE', 'invalid stream window ' + w['id'])
     if 'kv_cache' in layout:
         k = layout['kv_cache']
+        bound_regions = [b['region_id'] for b in layout['kv_regions']]
+        if len(bound_regions) != len(set(bound_regions)):
+            bad('E_KV_CACHE', 'KV roles cannot share an unpartitioned region')
         row = k['heads'] * (k['head_dim'] * k['code_bytes'] +
               ((k['head_dim'] + k['scale_group_elements'] - 1) // k['scale_group_elements']) * k['scale_bytes'])
         per = 2 * k['layers'] * row
@@ -222,6 +246,11 @@ def check(layout):
                 pairs[a, b] = pairs.get((a, b), 0) + 1
         stated = {(c['a'], c['b']): c['shared_lines'] for c in report['conflicts']}
         edge = [c for c in report['conflicts'] if c['call_edge']]
+        for conflict in edge:
+            warnings.append({'code': 'W_ICACHE_CALL_EDGE', 'phase': audit['phase'],
+                             'a': conflict['a'], 'b': conflict['b'],
+                             'shared_lines': conflict['shared_lines'],
+                             'note': 'static index pressure; not a measured slowdown'})
         if (report['missing_roots'] or report['hot_functions'] != len(report['functions']) or
             report['hot_bytes'] != sum(f['size'] for f in report['functions'].values()) or
             report['distinct_lines'] != len(occ) or report['footprint_bytes'] != len(occ)*32 or
@@ -230,7 +259,7 @@ def check(layout):
             len(stated) != len(report['conflicts']) or stated != pairs or
             report['call_edge_conflicts'] != edge):
             bad('E_ICACHE_REPORT', audit['phase'] + ': inconsistent audit or missing roots')
-    return {'verdict': 'FAIL' if errors else 'PASS_PARTIAL', 'errors': errors, 'tiers': totals,
+    return {'verdict': 'FAIL' if errors else 'PASS_PARTIAL', 'errors': errors, 'warnings': warnings, 'tiers': totals,
             'coverage': 'partial: allocation and selected DMA/output/cache checks; not deployment certification'}
 
 
