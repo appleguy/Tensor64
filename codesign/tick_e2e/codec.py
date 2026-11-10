@@ -1,0 +1,64 @@
+"""Canonical JSON representation of the shared Tick/CP-SAT event IR.
+
+Decoding validates graph topology and region lifetime constraints. A serialized
+coverage flag is a claim, not independent certification of runtime fidelity.
+"""
+from dataclasses import asdict
+import json
+
+from .event_ir import Event, Graph, Lease
+from .inventory import Quantity
+
+SCHEMA = 't64.tick.event.v1'
+
+
+def dumps(graph: Graph) -> str:
+    if not isinstance(graph, Graph):
+        raise TypeError('expected Graph')
+    return json.dumps({'schema': SCHEMA, 'complete': graph.complete,
+                       'events': [asdict(e) for e in graph.events],
+                       'leases': [asdict(x) for x in graph.leases]},
+                      sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
+def loads(data: str) -> Graph:
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('duplicate field: ' + key)
+            result[key] = value
+        return result
+    try:
+        doc = json.loads(data, object_pairs_hook=unique)
+        if (not isinstance(doc, dict) or set(doc) != {'schema', 'complete', 'events', 'leases'}
+                or doc['schema'] != SCHEMA or type(doc['complete']) is not bool
+                or not isinstance(doc['events'], list) or not isinstance(doc['leases'], list)):
+            raise ValueError('invalid event graph envelope')
+        events = []
+        fields = set(Event.__dataclass_fields__)
+        for row in doc['events']:
+            if not isinstance(row, dict) or set(row) != fields:
+                raise ValueError('invalid event fields')
+            row = dict(row)
+            for key in ('prerequisites', 'resources', 'reads', 'writes'):
+                if not isinstance(row[key], list) or any(not isinstance(x, str) or not x for x in row[key]):
+                    raise ValueError('invalid event references')
+                row[key] = tuple(row[key])
+            if any(not isinstance(row[key], str) or not row[key].strip() for key in ('id', 'operation', 'source')):
+                raise ValueError('invalid event identity')
+            if row['service_ref'] is not None and (not isinstance(row['service_ref'], str) or not row['service_ref'].strip()):
+                raise ValueError('invalid service reference')
+            if row['size'] is not None:
+                row['size'] = Quantity(**row['size'])
+            events.append(Event(**row))
+        leases = []
+        for row in doc['leases']:
+            if not isinstance(row, dict) or set(row) != set(Lease.__dataclass_fields__):
+                raise ValueError('invalid lease fields')
+            if any(not isinstance(row[k], str) or not row[k].strip() for k in ('region', 'acquire', 'release')):
+                raise ValueError('invalid lease identity')
+            leases.append(Lease(**row))
+        return Graph(tuple(events), tuple(leases), doc['complete'])
+    except (json.JSONDecodeError, TypeError, KeyError) as exc:
+        raise ValueError('invalid event graph document') from exc

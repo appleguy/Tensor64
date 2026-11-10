@@ -1,0 +1,41 @@
+"""Fail-closed architecture-to-reference-IR entry point.
+
+Only the exact G3 operation geometry and declared execution contract have a
+recipe. The returned graph is explicitly partial, so it cannot be priced and
+replayed as a full token until remaining runtime semantics are represented.
+"""
+from .g3_recipe import compile_g3_reference
+from .spec import Spec, UnpricedService, compile_inventory
+
+
+def compile_token_graph(spec: Spec, *, first_token: bool = False):
+    if not isinstance(spec, Spec):
+        raise TypeError('expected validated architecture Spec')
+    inventory = compile_inventory(spec)
+    doc = spec.to_dict()
+    model, execution = doc['model'], doc['execution']
+    required = {
+        'routing_policy': 'g3-trained-prior-token-v1',
+        'prefetch_policy': 'g3-ring3-v1',
+        'tokenizer_mode': 'external-token-id',
+        'output_mode': 't75-q6-v1',
+    }
+    for key, value in required.items():
+        if execution[key] != value:
+            raise UnpricedService(f'g3 {key}: {execution[key]}')
+    if execution['kernel_variants'] != ['g3-pass26-v1'] or execution['ring_modes'] != ['split3']:
+        raise UnpricedService('g3 kernel or ring mode')
+    if doc['engram']['implementation'] != 'g3-sd-v1':
+        raise UnpricedService('engram implementation')
+    if ((model['groups'], model['layers_per_group'], model['visits']) != (5, 2, 2)
+            or model['vocab_size'] != 16384 or not model['kv_share_visits']
+            or model['head']['kind'] != 'rank' or model['head']['rank'] != 128
+            or model['head']['packing'] != 'g3-int4-fp16'):
+        raise UnpricedService('g3 token graph geometry')
+    graph = compile_g3_reference(first_token=first_token)
+    transfers = [event for event in graph.events if event.operation == 'pi_weight']
+    # Reconcile independently produced graph and ledger, per load and phase.
+    expected = [item.size.value for item in inventory.transfers]
+    if [item.size.value for item in transfers] != expected:
+        raise ValueError('inventory and graph transfer geometry disagree')
+    return graph

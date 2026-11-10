@@ -14,29 +14,16 @@ from codesign.event_sim import g3_sim as g3
 
 from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
+from .kernels import Kernel, KernelRegistry
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
 STREAM_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize'
 INPUT_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input'
 ENGRAM_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real'
+HEAD_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head'
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 
-
-class KernelRegistry:
-    """Recipe registry: plugins expand operations, never choose service costs."""
-    def __init__(self):
-        self._recipes = {}
-
-    def register(self, name, recipe):
-        if not name or name in self._recipes or not callable(recipe):
-            raise ValueError('invalid or duplicate kernel')
-        self._recipes[name] = recipe
-
-    def expand(self, name, *args, **kwargs):
-        if name not in self._recipes:
-            raise ValueError('unknown kernel: ' + name)
-        return self._recipes[name](*args, **kwargs)
 
 
 class _Builder:
@@ -110,12 +97,12 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         raise ValueError('first_token must be boolean')
     cfg = g3.PASS26
     registry = KernelRegistry()
-    registry.register('g3.pass', _runtime_pass)
-    registry.register('g3.gemv', g3._gemv)
+    registry.register(Kernel('g3.pass', '1', SOURCE, 'g3-layer-v1', _runtime_pass))
+    registry.register(Kernel('g3.gemv', '1', SOURCE, 'g3-tiled-gemv-v1', g3._gemv))
     b = _Builder()
     begin = b.add('token.begin', (), deps=(), kind='fence')
     if first_token:
-        setup = b.external('token.setup_routes_published', INPUT_SOURCE)
+        setup = b.external('token.setup_routes_published', 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_setup')
         initial = b.add('token.initial_router', 'cpu', deps=(begin,), kind='trained_router', source=ROUTE_SOURCE)
         routes = b.add('token.initial_routes_published', 'cpu', deps=(initial, setup), kind='route_publish', source=ROUTE_SOURCE)
     else:
@@ -155,10 +142,12 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
                 shared, prior = registry.expand('g3.pass', b, idx, ready, cfg)
                 if visit == 1 and k + 3 < g3.GROUPS * 2:
                     schedule_load(k + 3, shared, prior)
-    head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, prior, cfg)
+    token_end = b.add('token.runtime_end', 'cpu', deps=(prior,), kind='runtime_token_end', source='benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end')
+    final_norm = b.add('token.final_norm_quant', 'cpu', deps=(token_end,), kind='norm_quant', source=HEAD_SOURCE)
+    head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, final_norm, cfg)
     prep = b.add('token.head_rank_quant', 'cpu', deps=(head_a,), kind='cpu')
     head_b = registry.expand('g3.gemv', b, 'token.rank_b', 16384, 128, prep, cfg)
-    head = b.add('token.head_cpu', 'cpu', deps=(head_b,), kind='cpu')
+    head = b.add('token.logits_and_argmax', 'cpu', deps=(head_b,), kind='logits_conversion', source=HEAD_SOURCE)
     sample = b.add('token.sample_t75', 'cpu', deps=(head,), kind='sampler', source=SAMPLER_SOURCE)
     b.add('token.bookkeeping_and_sync', (), deps=(sample, 'token.next_routes_published'), kind='fence')
     leases = []

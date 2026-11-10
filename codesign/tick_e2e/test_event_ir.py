@@ -3,7 +3,8 @@ from dataclasses import replace
 
 from codesign.tick_e2e.event_ir import Event, Graph, IncompleteGraphError
 from codesign.tick_e2e.inventory import Quantity
-from codesign.tick_e2e.g3_recipe import KernelRegistry, compile_g3_reference
+from codesign.tick_e2e.g3_recipe import compile_g3_reference
+from codesign.tick_e2e.kernels import Kernel, KernelRegistry
 from codesign.tick_e2e.spec import UnpricedService
 
 
@@ -53,6 +54,9 @@ class EventIRTest(unittest.TestCase):
         self.assertNotIn('p02.k.rsp0', self.events)
         self.assertNotIn('p02.v.rsp0', self.events)
         self.assertIn('token.sample_t75', self.events['token.bookkeeping_and_sync'].prerequisites)
+        self.assertIn('token.final_norm_quant', self.events['token.rank_a.rsp0'].prerequisites)
+        self.assertIn('token.runtime_end', self.events['token.final_norm_quant'].prerequisites)
+        self.assertIn('token.logits_and_argmax', self.events['token.sample_t75'].prerequisites)
 
     def test_reuse_leases_are_verified(self):
         self.assertEqual(len(self.graph.leases), 20)
@@ -83,10 +87,15 @@ class EventIRTest(unittest.TestCase):
             Graph((a, b))
         with self.assertRaises(ValueError):
             Graph((replace(a, prerequisites=('missing',)),))
-        registry = KernelRegistry(); registry.register('x', lambda: 1)
+        registry = KernelRegistry(); kernel = Kernel('x', '1', 'source', 'shape', lambda: 1)
+        registry.register(kernel)
+        self.assertEqual(registry.expand('x'), 1)
+        self.assertEqual(registry.get('x').source, 'source')
         with self.assertRaises(ValueError):
-            registry.register('x', lambda: 2)
+            registry.register(kernel)
         with self.assertRaises(ValueError):
+            Kernel('x', '1', '', 'shape', lambda: 1)
+        with self.assertRaises(UnpricedService):
             registry.expand('missing')
 
 
