@@ -66,6 +66,7 @@ def main():
     p.add_argument('--cart-tokenizer-trace',action='store_true',help='log raw pieces, token IDs and PI timings')
     p.add_argument('--diagnostic-telemetry',action='store_true',help='retain full benchmark text log')
     p.add_argument('--compact-group4-gap',type=int,default=0,metavar='BYTES')
+    p.add_argument('--stack-paint',action='store_true',help='instrument the visitor stack write watermark')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
     if a.cart_tokenizer_trace and not a.cart_tokenizer: raise ValueError('cart trace requires --cart-tokenizer')
     if out.exists(): raise ValueError('output must not already exist')
@@ -96,7 +97,17 @@ def main():
         shutil.copyfile(HERE/name,c/name)
     for name in ('demo.h','tokenizer.h'): shutil.copyfile(SHELL/name,c/name)
     shutil.copyfile(HERE/'visitor_assets.h',c/'assets.h')
-    (c/'visitor_ui.c').write_text(stage_ui((SHELL/'main.c').read_text()))
+    ui = stage_ui((SHELL/'main.c').read_text())
+    if a.stack_paint:
+        shutil.copyfile(HERE/'visitor_stack_paint.h',c/'visitor_stack_paint.h')
+        anchor='    debugf("VISITOR,READY,synthetic=1\\n");\n    for(;;) {'
+        if ui.count(anchor)!=1: raise ValueError('visitor stack paint start drift')
+        ui=ui.replace(anchor,'    if (!visitor_stack_paint()) { debugf("VISITOR,STACK_ERROR\\n"); return; }\n'+anchor,1)
+        anchor='            debugf("VISITOR,DONE,reason=%s,tokens=%u,wall_ticks=%llu,ticks_per_sec=%u,rdram_highwater=%u\\n",'
+        if ui.count(anchor)!=1: raise ValueError('visitor stack paint dump drift')
+        ui=ui.replace(anchor,'            visitor_stack_paint_dump();\n'+anchor,1)
+        ui=ui.replace('void visitor_ui_run(void) {','#include "visitor_stack_paint.h"\nvoid visitor_ui_run(void) {',1)
+    (c/'visitor_ui.c').write_text(ui)
     (c/'demo.c').write_text(stage_demo((SHELL/'demo.c').read_text()))
     stage_tokenizer(a.tokenizer,a.tokenizer_sha256,c,a.id_map,a.id_map_sha256,
                     fs/'visitor_tok.bin' if a.cart_tokenizer else None)
@@ -145,7 +156,7 @@ def main():
         'cart_tokenizer_sha256':digest(fs/'visitor_tok.bin') if a.cart_tokenizer else None,
         'telemetry_log_bytes':32768 if a.diagnostic_telemetry else 4096,
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
-        'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
+        'stack_paint':a.stack_paint, 'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
     print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
     print('ROM',rom,digest(rom),flush=True)
 if __name__=='__main__': main()

@@ -25,6 +25,16 @@ Linker script and memory map
         self.assertEqual(next(r for r in rows if r['name'] == '.text.foo')['size_bytes'], 8)
         self.assertEqual(next(r for r in rows if r['name'] == 'HEAP')['sampled_free_bytes'], total-42)
 
+    def test_visitor_residency_decisions(self):
+        names = ('.rodata.demo_merges', '.rodata.demo_byte_ids',
+                 '.rodata.demo_token_offsets', '.rodata.demo_token_pool')
+        rows = [dict(name=name, section='.rodata') for name in names]
+        l.annotate_visitor(rows)
+        self.assertTrue(all(r['criterion'] == 'MOVE:cart-sdram' and
+                            r['criterion_reason'] and r['touches_per_token'] for r in rows))
+        with self.assertRaises(ValueError): l.annotate_visitor([dict(name='unclassified')])
+        with self.assertRaises(ValueError): l.annotate_visitor([dict(name='UNACCOUNTED')])
+
     def test_missing_and_overlap_fail_closed(self):
         parts = l.contributions(self.map, self.sec)
         total = l.END-65536-64-0x80000420

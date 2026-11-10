@@ -103,11 +103,16 @@ def main():
                 lines=[s for s in text.splitlines() if 'VISITOR,' in s]
                 done=re.search(r'VISITOR,DONE,reason=([^,\n]+),tokens=(\d+),wall_ticks=(\d+),ticks_per_sec=(\d+),rdram_highwater=(\d+)',text)
                 tokens=re.findall(r'VISITOR,TOKEN,index=(\d+),id=(\d+),answer=',text)
+                stack=re.findall(r'VISITOR,STACK,initial_bytes=(\d+),painted_bytes=(\d+),observed_bytes=(\d+),paint_hit=(\d+)',text)
+                if identity.get('stack_paint') and len(stack)!=1: raise RuntimeError('missing or ambiguous visitor stack paint')
                 valid=(done is not None and done.group(1) in ('EOS','Token cap','Context limit') and
                        int(done.group(2))==len(tokens)>0 and int(done.group(3))>0 and int(done.group(4))>0 and
                        [int(t[0]) for t in tokens]==list(range(len(tokens))) and 'VISITOR,PROMPT,'+a.prompt+'\n' in text)
                 result={'passed':bool(valid),'synthetic_untrained':True,'prompt':a.prompt,'lines':lines,
                         'rom_sha256':identity['rom_sha256']}
+                if stack:
+                    initial,painted,observed,hit=map(int,stack[0])
+                    result['stack_paint']={'initial_bytes':initial,'painted_bytes':painted,'observed_bytes':observed,'paint_hit':bool(hit)}
                 if done:
                     ticks,rate=int(done.group(3)),int(done.group(4))
                     result.update(reason=done.group(1),tokens=int(done.group(2)),wall_ticks=ticks,
