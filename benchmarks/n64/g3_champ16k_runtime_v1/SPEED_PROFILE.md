@@ -188,3 +188,40 @@ serial segments in ms/token. Per-command start/end and SP-DMA issue/completion
 records, real CPU running/ISR/spin attribution, a full per-token resource
 timeline, ranked idle spans, and two exact tests of an overlap change remain
 outstanding. Do not feed these samples to Tick as lossless edge data.
+
+### Pass 28: same-ROM minimal-timer ABBA
+
+Image L `660aaef3a0a4d5a198c2517961c16a6b17bbbb4face2a6d6eac3a120019fcc43`,
+text pad 22528, `--g3-edge-trace`; timer selected at boot by a checked SRAM
+configuration, not a ROM rebuild. A 2 ms timer callback has no logging. Four
+independent synthetic bank-verified, parked SC64 sessions, in ABBA order:
+
+| Timer | ms/token | observed chain inactive ms/token | sampled RDRAM B |
+|---|---:|---:|---:|
+| OFF | 785.843447 | 71.612 | 7,592,952 |
+| ON | 787.329389 | 73.030 | 7,592,984 |
+| ON | 787.312675 | 73.010 | 7,592,984 |
+| OFF | 785.843650 | 71.620 | 7,592,952 |
+
+Each passed 128/128 IDs and full-logit CRCs, 255/255 guards, and the same
+1,761,963,264 chain PI bytes and 5,100 transfers. Sampled high-water is
+4,496 B or more below strict, not a stack/heap peak proof. ON was **1.477 ms
+slower** on average, not >=20 ms faster, on this instrumented image; a
+minimal timer alone here does not reproduce the prior apparent 31-ms change.
+It does not establish the cause of the previous differently linked,
+SIG0/sampling ROM: code placement and logging perturbations remain different.
+Chain-inactive is not physical bus idle or eligible-but-unissued time.
+
+| PI-idle segment rank | ms/token | cause |
+|---|---:|---|
+| Not recoverable | unknown | Main trace lost 6,074–6,080 records and IRQ trace lost 6–12 per run; readiness transitions are incomplete. |
+
+The first token's partial CP0-observed instant events are in
+`t75_pass28_v4_abba_1_off/edges.perfetto.json` beside its physical receipt.
+No span or causal ranking should be inferred across a loss. The ring captures
+existing x5t sites plus two-phase chain callbacks, not every RSPQ command or
+true bus/RSP execution edge. Cache and no-issue event frequency swamped its
+capacity; a lossless capture requires filtering/aggregation or reclaimed space.
+The first physical attempt used synchronous `dma_read`, which maps addresses
+into ROM space; boot control failed closed. The corrected image above uses
+`dma_read_async` for SRAM, and all four reported runs use that same image.
