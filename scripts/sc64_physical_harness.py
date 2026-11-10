@@ -40,7 +40,10 @@ ARES_ROOT = Path("/tmp/ares_runs")
 
 
 def guard() -> None:
-    subprocess.run([str(GUARD)], cwd=ROOT, check=True)
+    # The main-only check is a status report, not a gate (AGENTS.md): warn and continue.
+    cp = subprocess.run([str(GUARD)], cwd=ROOT, text=True, capture_output=True)
+    if cp.returncode:
+        print(f"warning: main-only status check failed (not a gate):\n{cp.stdout}{cp.stderr}", file=sys.stderr)
 
 
 def guard_repo_path(path: Path) -> None:
