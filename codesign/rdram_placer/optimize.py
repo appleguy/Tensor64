@@ -74,10 +74,70 @@ def solve(spec):
                 h.addConstr(address[j,tier] + b['size_bytes'] <= address[i,tier] + M*(2-x[i,tier]-x[j,tier]+order))
     costs = [o['requests_per_token'] * SETUP_TICKS + o['bytes_per_token'] * BYTE_TICKS for o in objects]
     events = spec.get('events')
+    if events is None and ('stages' in spec or 'stage_holds' in spec):
+        raise ValueError('stage constraints require an event schedule')
     if events is not None:
         if not isinstance(events, list) or not events:
             raise ValueError('events must be a nonempty topologically ordered list')
         indices = {o['id']: i for i, o in enumerate(objects)}
+        stages = spec.get('stages')
+        holds = spec.get('stage_holds')
+        stage_dependencies = {}
+        if stages is not None or holds is not None:
+            if not isinstance(stages, list) or not stages or not isinstance(holds, list):
+                raise ValueError('stage validation requires nonempty stages and stage_holds')
+            stage_map = {}
+            stage_objects = set()
+            for stage in stages:
+                sid, oid = stage['id'], stage['object']
+                if not isinstance(sid, str) or not sid or sid in stage_map or oid not in indices:
+                    raise ValueError('invalid stage ID or storage object')
+                if oid in stage_objects:
+                    raise ValueError('stage storage object cannot back multiple rings')
+                stage_objects.add(oid)
+                obj = objects[indices[oid]]
+                count, stride, slot = stage['slot_count'], stage['slot_stride_bytes'], stage['slot_bytes']
+                if (any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (count, stride, slot)) or
+                    not obj.get('pinned') or obj['alignment_bytes'] % 64 or stride % 64 or slot % 8 or slot > stride or
+                    (count - 1) * stride + slot > obj['size_bytes']):
+                    raise ValueError(sid + ': invalid pinned, aligned stage geometry')
+                stage_map[sid] = stage
+            event_positions = {e['id']: i for i, e in enumerate(events)}
+            if len(event_positions) != len(events):
+                raise ValueError('duplicate event ID')
+            acquisitions, slot_releases = set(), {}
+            for hold in holds:
+                sid, slot = hold['stage'], hold['slot']
+                acquire, release = hold['acquire'], hold['release']
+                if (sid not in stage_map or isinstance(slot, bool) or not isinstance(slot, int) or
+                    not 0 <= slot < stage_map[sid]['slot_count'] or acquire not in event_positions or
+                    release not in event_positions or event_positions[release] < event_positions[acquire] or
+                    acquire in acquisitions):
+                    raise ValueError('invalid or duplicate stage hold')
+                acquisition = events[event_positions[acquire]]
+                chunk = acquisition.get('chunk_bytes')
+                if (acquisition.get('resource') != 'pi' or 'pi_object' not in acquisition or
+                    isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 1 or chunk % 8 or
+                    chunk > stage_map[sid]['slot_bytes'] or
+                    acquisition.get('bytes', 0) > chunk * acquisition.get('requests', 0)):
+                    raise ValueError(acquire + ': transfer does not fit its stage slot')
+                storage = objects[indices[stage_map[sid]['object']]]
+                covered = {e['phase'] for e in events[event_positions[acquire]:event_positions[release] + 1]}
+                if not covered <= set(storage['live_phases']):
+                    raise ValueError(sid + ': stage lifetime excludes an in-flight phase')
+                previous = slot_releases.get((sid, slot))
+                if previous is not None:
+                    if event_positions[previous] >= event_positions[acquire]:
+                        raise ValueError(sid + ': slot reuse precedes previous release')
+                    stage_dependencies.setdefault(acquire, set()).add(previous)
+                if acquire != release:
+                    stage_dependencies.setdefault(release, set()).add(acquire)
+                slot_releases[sid, slot] = release
+                acquisitions.add(acquire)
+            if acquisitions != {e['id'] for e in events if e.get('resource') == 'pi'}:
+                raise ValueError('each PI event needs exactly one stage hold')
+        elif 'stage_holds' in spec or 'stages' in spec:
+            raise ValueError('both stages and stage_holds are required')
         counts = {o['id']: [0, 0] for o in objects}
         ends, resource_end = {}, {}
         makespan = h.addVariable(lb=0, name='makespan')
@@ -85,7 +145,10 @@ def solve(spec):
             eid, resource = event['id'], event['resource']
             if not isinstance(eid, str) or not eid or eid in ends or not isinstance(resource, str) or not resource:
                 raise ValueError('invalid or duplicate event ID/resource')
-            dependencies = event.get('after', [])
+            explicit = event.get('after', [])
+            if not isinstance(explicit, list) or any(not isinstance(dep, str) for dep in explicit):
+                raise ValueError(eid + ': after must be a list of event IDs')
+            dependencies = list(explicit) + sorted(stage_dependencies.get(eid, set()) - set(explicit))
             if not isinstance(dependencies, list) or len(dependencies) != len(set(dependencies)) or any(dep not in ends for dep in dependencies):
                 raise ValueError(eid + ': dependencies must be distinct earlier events')
             fixed = event['duration_ticks']
@@ -152,8 +215,9 @@ def solve(spec):
         placement = {r['id']: r['tier'] for r in result}
         finished, resource_finished, schedule = {}, {}, []
         for event in events:
+            dependencies = list(event.get('after', [])) + sorted(stage_dependencies.get(event['id'], set()) - set(event.get('after', [])))
             start = max([0, resource_finished.get(event['resource'], 0)] +
-                        [finished[dep] for dep in event.get('after', [])])
+                        [finished[dep] for dep in dependencies])
             duration = event['duration_ticks']
             if 'pi_object' in event and placement[event['pi_object']] == 'cart_rom':
                 duration += event['requests'] * SETUP_TICKS + event['bytes'] * BYTE_TICKS
@@ -165,6 +229,8 @@ def solve(spec):
         output.update(event_schedule=schedule, critical_path_ticks=total,
                       critical_path_ms=total * 1000 / COUNT_HZ,
                       warning='EXTRAPOLATED critical path for supplied ordered DAG only; not verified runtime behavior or deployable layout')
+        if stages is not None:
+            output['stage_holds'] = holds
     return output
 
 

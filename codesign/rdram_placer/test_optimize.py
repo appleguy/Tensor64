@@ -60,4 +60,41 @@ class OptimizerTests(unittest.TestCase):
         spec['events'][0]['resource'] = 'cpu'
         with self.assertRaises(ValueError): solve(spec)
 
+    def stage_spec(self):
+        def obj(name, **kwargs):
+            d = dict(id=name, size_bytes=64, alignment_bytes=64, live_phases=['decode'],
+                     bytes_per_token=0, requests_per_token=0, access_evidence='STATIC')
+            d.update(kwargs)
+            return d
+        return {'phases':['decode'], 'capacities':{'rdram':64, 'cart_rom':1024},
+                'objects':[obj('ring', pinned=True),
+                           obj('a', fixed_tier='cart_rom', bytes_per_token=64, requests_per_token=1),
+                           obj('b', fixed_tier='cart_rom', bytes_per_token=64, requests_per_token=1)],
+                'events':[dict(id='load_a', resource='pi', phase='decode', duration_ticks=0, pi_object='a', bytes=64, requests=1, chunk_bytes=64),
+                          dict(id='consume_a', resource='cpu', phase='decode', duration_ticks=1000, after=['load_a']),
+                          dict(id='load_b', resource='pi', phase='decode', duration_ticks=0, pi_object='b', bytes=64, requests=1, chunk_bytes=64)],
+                'stages':[dict(id='ring', object='ring', slot_count=1, slot_stride_bytes=64, slot_bytes=64)],
+                'stage_holds':[dict(stage='ring',slot=0,acquire='load_a',release='consume_a'),
+                               dict(stage='ring',slot=0,acquire='load_b',release='load_b')]}
+
+    def test_stage_slot_waits_for_last_consumer(self):
+        r = solve(self.stage_spec())
+        e = {e['id']:e for e in r['event_schedule']}
+        self.assertGreaterEqual(e['load_b']['start_ticks'], e['consume_a']['end_ticks'])
+        self.assertGreater(e['load_b']['start_ticks'], e['load_a']['end_ticks'])
+
+    def test_invalid_stage_schedules_fail_closed(self):
+        spec = self.stage_spec(); spec['stage_holds'].pop()
+        with self.assertRaises(ValueError): solve(spec)
+        spec = self.stage_spec(); spec['events'][0]['chunk_bytes'] = 72
+        with self.assertRaises(ValueError): solve(spec)
+        spec = self.stage_spec(); spec['stage_holds'][0]['release'] = 'load_b'
+        with self.assertRaises(ValueError): solve(spec)
+        spec = self.stage_spec(); spec['objects'][0]['alignment_bytes'] = 8
+        with self.assertRaises(ValueError): solve(spec)
+        spec = self.stage_spec(); spec['stages'][0]['slot_count'] = 2
+        with self.assertRaises(ValueError): solve(spec)
+        spec = self.stage_spec(); del spec['events']
+        with self.assertRaises(ValueError): solve(spec)
+
 if __name__ == '__main__': unittest.main()

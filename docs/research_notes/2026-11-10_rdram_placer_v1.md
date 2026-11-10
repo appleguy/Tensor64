@@ -75,3 +75,6 @@ identical PI-v2 event durations: both critical paths are 5,000 Count ticks; PI
 completion is 2,465.732 versus Tick's integer-rounded 2,466. The older default
 Tick PI parameters still disagree as documented above. This is a host-only
 synthetic consistency check, not a visitor or physical prediction.
+Optional `stages` and `stage_holds` add pinned aligned ring slots and enforce
+transfer-to-release and same-slot release-before-reuse event edges. Slot sizes,
+counts and stated lifetimes are checked, not inferred from the runtime.
