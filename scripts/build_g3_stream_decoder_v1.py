@@ -55,6 +55,7 @@ INPUT_CACHE_WAYS = 1
 TRAINED_ROUTER_ONLY = False
 NO_TRACE_BUFFER = False
 TWO_SLOT_RING = False
+RSP_ATTN_SCHED = False
 ROUTER_PAYLOAD = None
 
 # The upstream manifest assumes the historical fixed LBA; rewrite the in-memory
@@ -128,6 +129,13 @@ upstream.generate_inputs = generate
 old_stage = upstream.staged_source
 def staged(source, *args, **kwargs):
     hashes = old_stage(source, *args, **kwargs)
+    if RSP_ATTN_SCHED:
+        target = source / upstream.CORE / 'rsp_attention_kv.S'
+        if hashlib.sha256(target.read_bytes()).hexdigest() != 'a4c7f3c0d6456b5582393906d964e4b63ba892e832d2d3a4ab87f6cf985969f0':
+            raise ValueError('pinned attention overlay drift')
+        blob = (HERE / 'rsp_attention_kv_sched.S').read_bytes()
+        target.write_bytes(blob)
+        hashes['g3_source:rsp_attention_kv_sched.S'] = hashlib.sha256(blob).hexdigest()
     stage.stage(source)
     if ROUTER_PAYLOAD is not None:
         spec = importlib.util.spec_from_file_location('g3_trained_router_stage', HERE / 'stage_trained_router.py')
@@ -290,6 +298,8 @@ def main_bytes(*args, **kwargs):
 upstream.staged_main_bytes = main_bytes
 
 if __name__ == '__main__':
+    RSP_ATTN_SCHED = '--g3-rsp-attention-sched' in sys.argv[1:]
+    if RSP_ATTN_SCHED: sys.argv.remove('--g3-rsp-attention-sched')
     router_args = [i for i, arg in enumerate(sys.argv[1:], 1) if arg == '--g3-router-intermediate']
     if len(router_args) > 1: raise SystemExit('duplicate --g3-router-intermediate')
     if router_args:
