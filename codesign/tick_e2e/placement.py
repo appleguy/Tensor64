@@ -19,6 +19,7 @@ class Buffer:
     movable: bool = False
     fixed_address: int | None = None
     code: bool = False
+    storage: str | None = None
 
 
 def _validate(graph, order, buffers, capacity):
@@ -31,6 +32,7 @@ def _validate(graph, order, buffers, capacity):
     if type(capacity) is not int or capacity <= 0:
         raise ValueError('invalid capacity')
     names = set()
+    geometries = {}
     for b in buffers:
         if not isinstance(b, Buffer) or not b.name or b.name in names:
             raise ValueError('invalid or duplicate buffer')
@@ -42,6 +44,13 @@ def _validate(graph, order, buffers, capacity):
         if b.fixed_address is not None and (type(b.fixed_address) is not int or b.fixed_address < 0
                                              or b.fixed_address % b.align):
             raise ValueError('invalid fixed address')
+        if b.storage is not None:
+            if not isinstance(b.storage, str) or not b.storage or b.movable:
+                raise ValueError('storage identity requires a mandatory buffer')
+            geometry = (b.size, b.align)
+            if b.storage in geometries and geometries[b.storage] != geometry:
+                raise ValueError('storage geometry changes between generations')
+            geometries[b.storage] = geometry
         # No checked linker layout is accepted by this interface: fail closed.
         if b.code and (b.movable or b.fixed_address is None):
             raise ValueError('code relocation requires a checked linker layout')
@@ -53,6 +62,7 @@ def solve(graph, order, buffers, capacity):
     pos = _validate(graph, order, buffers, capacity)
     m = cp_model.CpModel()
     xs, ys, addresses, resident = [], [], {}, {}
+    storage_addresses = {}
     for i, b in enumerate(buffers):
         present = m.new_bool_var(f'resident_{i}')
         if not b.movable:
@@ -60,6 +70,11 @@ def solve(graph, order, buffers, capacity):
         q = m.new_int_var(0, capacity // b.align, f'align_{i}')
         a = m.new_int_var(0, capacity, f'address_{i}')
         m.add(a == q * b.align)
+        if b.storage is not None:
+            if b.storage in storage_addresses:
+                m.add(a == storage_addresses[b.storage])
+            else:
+                storage_addresses[b.storage] = a
         m.add(a + b.size <= capacity).only_enforce_if(present)
         if b.fixed_address is not None:
             m.add(a == b.fixed_address).only_enforce_if(present)
@@ -84,6 +99,7 @@ def verify(graph, order, buffers, capacity, placement):
     pos = _validate(graph, order, buffers, capacity)
     if set(placement) != {b.name for b in buffers}:
         raise ValueError('placement buffer set mismatch')
+    storage_addresses = {}
     for i, a in enumerate(buffers):
         x = placement[a.name]
         if x is None:
@@ -93,6 +109,10 @@ def verify(graph, order, buffers, capacity, placement):
         if (type(x) is not int or x < 0 or x % a.align or x + a.size > capacity
                 or (a.fixed_address is not None and x != a.fixed_address)):
             raise ValueError('invalid address: ' + a.name)
+        if a.storage is not None:
+            if a.storage in storage_addresses and storage_addresses[a.storage] != x:
+                raise ValueError('storage address changes between generations: ' + a.storage)
+            storage_addresses[a.storage] = x
         for b in buffers[:i]:
             y = placement[b.name]
             if (y is not None and pos[a.birth] <= pos[b.last_use] and pos[b.birth] <= pos[a.last_use]
@@ -105,7 +125,7 @@ def buffers_from_leases(graph, geometry):
     """Bind explicitly supplied region geometry to IR leases, by generation.
 
     geometry maps region names to (size, alignment). No size is inferred from
-    traffic, and different generations are separate ownership intervals.
+    traffic. Generations use the same physical address for each region.
     """
     regions = {lease.region for lease in graph.leases}
     if not set(geometry) <= regions:
@@ -115,16 +135,17 @@ def buffers_from_leases(graph, geometry):
         if lease.region in geometry:
             size, align = geometry[lease.region]
             result.append(Buffer(f'{lease.region}@{lease.generation}', size, align,
-                                 lease.acquire, lease.release))
+                                 lease.acquire, lease.release, storage=lease.region))
     return result
 
 
-def visitor_static_buffers(ledger, birth, last_use):
+def visitor_static_buffers(ledger, birth, last_use, *, reserve_heap=False):
     """Bind the resolved visitor partition; report aggregate HEAP separately.
 
     The partition checker proves the input coverage, not runtime heap layouts.
     Existing linked addresses are preserved; MOVE annotations are hypotheses,
-    not permission to relocate code or static data.
+    not permission to relocate code or static data. If reserve_heap is true,
+    the whole opaque heap is also reserved as an obstacle, not placed as arenas.
     """
     from codesign.rdram_placer.check_ledger import BASE, check_ledger
     if check_ledger(ledger)['verdict'] != 'PASS_PARTITION_ONLY':
@@ -136,6 +157,9 @@ def visitor_static_buffers(ledger, birth, last_use):
             heap = {'name': 'HEAP', 'size_bytes': row['size_bytes'],
                     'sampled_used_bytes': row['sampled_used_bytes'],
                     'reason': 'aggregate heap; individual arena addresses unresolved'}
+            if reserve_heap:
+                buffers.append(Buffer('ledger.opaque_heap', row['size_bytes'], 1,
+                                      birth, last_use, fixed_address=row['start'] - BASE))
             continue
         buffers.append(Buffer(f'ledger.{i}.{row["name"]}', row['size_bytes'], 1,
                               birth, last_use, fixed_address=row['start'] - BASE))
@@ -171,7 +195,10 @@ def attach_residency_alternative(graph, *, name, consumer, size, source):
                  alt_group=group, alt_choice='cart')
     target = replace(target, prerequisites=target.prerequisites + (r, c))
     new_events = tuple(target if e.id == consumer else e for e in graph.events) + (resident, cart)
-    return Graph(new_events, graph.leases, graph.complete, graph.omissions)
+    # An external asset's staging buffer is not represented by these events.
+    # Never allow this helper to turn that omission into a schedulable graph.
+    omission = 'placement cart fetch destination lease unresolved: ' + name
+    return Graph(new_events, graph.leases, False, graph.omissions + (omission,))
 
 
 def residency_choices(buffers, placement):

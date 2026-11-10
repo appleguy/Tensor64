@@ -89,6 +89,53 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(ring)
         self.assertEqual(ring[0].birth, first.acquire)
         self.assertEqual(ring[0].last_use, first.release)
+        ring_witness = solve(g, order, ring, event.size.value)
+        self.assertEqual(len(set(ring_witness.values())), 1)
+        self.assertEqual(verify(g, order, ring, event.size.value, ring_witness), 0)
+
+    def test_generations_share_storage_address(self):
+        from codesign.tick_e2e.event_ir import Lease
+        from codesign.tick_e2e.placement import buffers_from_leases
+        g = Graph(graph().events, (Lease('ring', 0, '0', '1'), Lease('ring', 1, '2', '3')))
+        order = ['0', '1', '2', '3']
+        b = buffers_from_leases(g, {'ring': (8, 8)})
+        witness = solve(g, order, b, 16)
+        self.assertEqual(witness['ring@0'], witness['ring@1'])
+        with self.assertRaisesRegex(ValueError, 'storage address changes'):
+            verify(g, order, b, 16, {'ring@0': 0, 'ring@1': 8})
+        # Without a stable address, the two generations could evade the two
+        # fixed claims, but no single physical ring address is feasible.
+        b += [Buffer('left', 8, 8, '0', '1', fixed_address=0),
+              Buffer('right', 8, 8, '2', '3', fixed_address=8)]
+        with self.assertRaisesRegex(ValueError, 'not proven optimal'):
+            solve(g, order, b, 16)
+
+    def test_alternative_cannot_mark_unmodelled_fetch_complete(self):
+        from codesign.tick_e2e.placement import attach_residency_alternative
+        from codesign.tick_e2e.event_ir import IncompleteGraphError
+        g = Graph(graph().events, complete=True)
+        g = attach_residency_alternative(g, name='x', consumer='2', size=4, source='test')
+        self.assertFalse(g.complete)
+        self.assertTrue(any('destination lease unresolved' in x for x in g.omissions))
+        from codesign.tick_e2e.replay import replay
+        with self.assertRaises(IncompleteGraphError):
+            replay(g, {})
+
+    def test_reserve_opaque_visitor_heap(self):
+        import json, os
+        from codesign.tick_e2e.placement import visitor_static_buffers
+        path = os.environ.get('T64_VISITOR_LEDGER')
+        if not path:
+            self.skipTest('set T64_VISITOR_LEDGER to regenerated visitor ledger')
+        with open(path) as f:
+            ledger = json.load(f)
+        g = graph(); order = ['0', '1', '2', '3']
+        buffers, heap = visitor_static_buffers(ledger, '0', '3', reserve_heap=True)
+        self.assertEqual(sum(b.size for b in buffers), ledger['total_bytes'])
+        self.assertEqual(next(b.size for b in buffers if b.name == 'ledger.opaque_heap'), heap['size_bytes'])
+        solve(g, order, buffers, ledger['total_bytes'])
+        with self.assertRaisesRegex(ValueError, 'not proven optimal'):
+            solve(g, order, buffers + [Buffer('unknown_arena', 1, 1, '0', '3')], ledger['total_bytes'])
 
 
 if __name__ == '__main__': unittest.main()
