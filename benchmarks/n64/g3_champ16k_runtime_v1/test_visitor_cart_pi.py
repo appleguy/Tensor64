@@ -10,12 +10,18 @@ void dma_read(void *, unsigned long, unsigned long);
 void data_cache_hit_invalidate(void *, unsigned long);
 uint32_t dfs_rom_addr(const char *);
 int dfs_rom_size(const char *);
+int debugf(const char *, ...);
+unsigned fake_tick(void);
+#define TICKS_READ() fake_tick()
+#define TICKS_PER_SECOND 46875000u
 '''
 HARNESS = r'''
 #include <assert.h>
 #include <stdint.h>
 #include "visitor_cart_pi.c"
 static unsigned calls;
+unsigned fake_tick(void) { static unsigned t; return ++t; }
+int debugf(const char *fmt, ...) { (void)fmt; return 0; }
 void data_cache_hit_invalidate(void *p, unsigned long n) { (void)p; (void)n; }
 void dma_read(void *p, unsigned long a, unsigned long n) {
     assert(((uintptr_t)p & 63)==0 && !(a&1) && !(n&1));
@@ -47,10 +53,11 @@ def main():
         tmp = Path(tmp)
         (tmp/'libdragon.h').write_text(HEADER)
         (tmp/'test.c').write_text(HARNESS)
-        subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror',f'-I{tmp}',f'-I{HERE}',
-                        str(tmp/'test.c'),str(HERE/'visitor_cart_reader.c'),
-                        str(HERE/'visitor_cart_encode.c'),'-o',str(tmp/'test')],check=True)
-        subprocess.run([str(tmp/'test')],check=True)
+        for flags in ([], ['-DVISITOR_CART_TRACE=1']):
+            subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror',*flags,f'-I{tmp}',f'-I{HERE}',
+                            str(tmp/'test.c'),str(HERE/'visitor_cart_reader.c'),
+                            str(HERE/'visitor_cart_encode.c'),'-o',str(tmp/'test')],check=True)
+            subprocess.run([str(tmp/'test')],check=True)
     print('visitor PI bounce/window test PASS')
 
 

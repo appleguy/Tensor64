@@ -13,6 +13,9 @@ static visitor_cart cart;
 static uint32_t asset_base, asset_size;
 static uint8_t bounce[512] __attribute__((aligned(64)));
 static uint8_t piece[128];
+#ifdef VISITOR_CART_TRACE
+static uint64_t pi_ticks, pi_reads, pi_bytes;
+#endif
 
 /* PI requires even cart addresses and lengths, and aligned RDRAM. The bounce
  * also isolates adjacent dirty cache lines from DMA invalidation. */
@@ -29,9 +32,15 @@ static int cart_read(void *opaque, uint32_t off, void *dst, size_t n) {
         size_t dma=(skip+take+1u)&~1u;
         if (!take || aligned<CART_BASE || (uint64_t)aligned+dma>CART_END ||
             (aligned<USB_END && (uint64_t)aligned+dma>USB_BEGIN)) return 0;
+#ifdef VISITOR_CART_TRACE
+        uint32_t start=TICKS_READ();
+#endif
         data_cache_hit_invalidate(bounce,sizeof bounce);
         dma_read(bounce,aligned,dma);
         data_cache_hit_invalidate(bounce,sizeof bounce);
+#ifdef VISITOR_CART_TRACE
+        pi_ticks+=(uint32_t)(TICKS_READ()-start); pi_reads++; pi_bytes+=dma;
+#endif
         memcpy(out,bounce+skip,take);
         out+=take; off+=(uint32_t)take; n-=take;
     }
@@ -48,10 +57,38 @@ int visitor_tokenizer_init(void) {
 }
 unsigned visitor_encode_ascii(const uint8_t *s,size_t n,unsigned *out,unsigned capacity) {
     _Static_assert(sizeof(unsigned)==sizeof(uint32_t),"token ID ABI");
-    return visitor_cart_encode(&cart,s,n,(uint32_t *)out,capacity);
+#ifdef VISITOR_CART_TRACE
+    uint64_t ticks=pi_ticks, reads=pi_reads, bytes=pi_bytes;
+    uint32_t start=TICKS_READ();
+#endif
+    unsigned count=visitor_cart_encode(&cart,s,n,(uint32_t *)out,capacity);
+#ifdef VISITOR_CART_TRACE
+    uint32_t elapsed=TICKS_READ()-start;
+    debugf("VISITOR,TOK_ENCODE,bytes=%u,ids=%u,pi_ticks=%llu,pi_reads=%llu,pi_bytes=%llu,wall_ticks=%u,ticks_per_sec=%u\n",
+           (unsigned)n,count,(unsigned long long)(pi_ticks-ticks),
+           (unsigned long long)(pi_reads-reads),(unsigned long long)(pi_bytes-bytes),
+           (unsigned)elapsed,(unsigned)TICKS_PER_SECOND);
+    for (unsigned i=0;i<count;i++) debugf("VISITOR,TOK_ENCODE_ID,index=%u,id=%u\n",i,out[i]);
+#endif
+    return count;
 }
 size_t demo_token_bytes(unsigned id,const uint8_t **p) {
     size_t n;
+#ifdef VISITOR_CART_TRACE
+    uint64_t ticks=pi_ticks, reads=pi_reads, bytes=pi_bytes;
+    uint32_t start=TICKS_READ();
+#endif
     if (!p || !visitor_cart_piece(&cart,id,piece,sizeof piece,&n)) return 0;
+#ifdef VISITOR_CART_TRACE
+    uint32_t elapsed=TICKS_READ()-start;
+    char hex[sizeof piece*2+1];
+    static const char digits[]="0123456789abcdef";
+    for (size_t i=0;i<n;i++) { hex[2*i]=digits[piece[i]>>4]; hex[2*i+1]=digits[piece[i]&15]; }
+    hex[2*n]=0;
+    debugf("VISITOR,TOK_DECODE,id=%u,bytes=%u,pi_ticks=%llu,pi_reads=%llu,pi_bytes=%llu,wall_ticks=%u,ticks_per_sec=%u,hex=%s\n",
+           id,(unsigned)n,(unsigned long long)(pi_ticks-ticks),
+           (unsigned long long)(pi_reads-reads),(unsigned long long)(pi_bytes-bytes),
+           (unsigned)elapsed,(unsigned)TICKS_PER_SECOND,hex);
+#endif
     *p=piece; return n;
 }
