@@ -66,6 +66,15 @@ class LayoutTests(unittest.TestCase):
         f['kv_regions'].extend([{'kind':'staged','region_id':'kv'}, {'kind':'undo','region_id':'kv'}])
         self.assertIn('E_KV_CACHE', codes(f))
 
+    def test_sp_input_requires_entire_backing_payload(self):
+        f = json.loads((FIXTURES / 'good_l110.json').read_text())['layout']
+        transfer = next(t for t in f['transfers'] if t['id'] == 'sp_in')
+        source = next(r for r in f['regions'] if r['id'] == transfer['source_region'])
+        transfer['transfer_bytes'] = source['size_bytes'] + 1
+        self.assertIn('E_DMA_SOURCE', {e['code'] for e in check(f)['errors']})
+        transfer['transfer_bytes'] = source['size_bytes']
+        self.assertNotIn('E_DMA_SOURCE', {e['code'] for e in check(f)['errors']})
+
     def test_cache_call_edge_pressure_is_reported_not_certified(self):
         f = json.loads((FIXTURES / 'good_l110.json').read_text())['layout']
         r = f['icache'][0]['report']

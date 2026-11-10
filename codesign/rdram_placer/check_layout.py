@@ -156,7 +156,10 @@ def check(layout):
         allowed = {'PI': {('cart_rom','rdram')}, 'SD': {('sd','rdram')}, 'SP': {('rdram','rsp_dmem'),('rdram','rsp_imem'),('rsp_dmem','rdram')}}
         if (src['tier'], dst['tier']) not in allowed[t['engine']]:
             bad('E_DMA_TIER', t['id'])
-        source_need = n if t['engine'] == 'SP' else ((t['transfer_bytes'] + alignment - 1) // alignment) * alignment
+        # SP output recipes repeatedly drain a produced DMEM slot. SP inputs,
+        # like PI/SD, read through the backing payload, including padded tail.
+        source_need = (n if t['engine'] == 'SP' and src['tier'] == 'rsp_dmem' else
+                       ((t['transfer_bytes'] + alignment - 1) // alignment) * alignment)
         if source_need > src['size_bytes']:
             bad('E_DMA_SOURCE', t['id'])
         if 'rate_ref' in t and (t['engine'] != 'PI' or t['rate_ref'] != layout['pi_rate']['id']):
