@@ -1,0 +1,11 @@
+# SC64 profiler build: experimental trace only
+
+**NO FLASH.** No integrated bitstream, ROM, verified readout ABI, unchanged-PI regression, Diamond build, package or chunk comparison exists. The baseline cart image and recovery path are not yet established. This is not physical evidence.
+
+An isolated copy of SC64 source `f4eeadbf` is in `/Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/src` (never committed). Its `fw/profiler_experimental/trace.sv` is a standalone, unintegrated design experiment, not a flashable implementation. It records simple window/stats pairs in a freezeable ring and has a nominal 64-bit clock and idle sync. It does not yet implement or validate the required complete capture contract, PI integration, overflow corner cases, PI register readout, or all simultaneous event cases. Do not connect or package it as-is.
+
+Narrow host simulation: `iverilog -g2012 -s trace_tb -o /Volumes/NVM/AI_Agent_Runtime/tmp/sc64-trace-test /Volumes/NVM/Tensor64-Private/working/sc64_fpga_profiler_v1/src/fw/profiler_experimental/{trace.sv,trace_tb.sv} && vvp /Volumes/NVM/AI_Agent_Runtime/tmp/sc64-trace-test` passed a basic two-strobe window, stats, idle-sync, and freeze test; this does not test the existing PI path.
+
+Yosys `synth_lattice -family xo2 -top trace` on the standalone experiment estimates 625 LUT4, 1,150 FF and 15 DP8KC. This is not a complete-design estimate or Diamond result; 15 EBRs is too many relative to the old historical baseline's seven free, which is not itself a current measurement. The full baseline pre-check failed parsing the named modport expressions in `n64_reg_bus.sv:43`; no baseline comparison is available. The prototype's wide synchronous dual-record memory is a resource red flag, and requires redesign and exhaustive tests before integration.
+
+Recovery analysis and a blocked runbook are in the lane directory under `recovery.md` and `FLASH-RUNBOOK.md`. FPGA failure is not generally recoverable through USB: the USB data path is in FPGA fabric and stock MCU waits for FPGA ID. UART/MCU primer and J3 routes are conditional, untested on this board, and are not permission to flash. Diamond requires a personal MAC-bound license; none was available during this experiment. Console acquisition was queued separately; see lane results for its final status.
