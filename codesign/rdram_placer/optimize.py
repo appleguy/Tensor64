@@ -258,7 +258,7 @@ def solve(spec):
         # Reconstruct the earliest schedule for the selected placement; unlike
         # solver slack variables it has a deterministic, directly auditable start.
         placement = {r['id']: r['tier'] for r in result}
-        finished, resource_finished, schedule = {}, {}, []
+        finished, resource_finished, schedule, pi_schedule = {}, {}, [], []
         current_phase = None
         phase_floor, current_phase_end = 0, 0
         for event in events:
@@ -269,15 +269,23 @@ def solve(spec):
             start = max([phase_floor, resource_finished.get(event['resource'], 0)] +
                         [finished[dep] for dep in dependencies])
             duration = event['duration_ticks']
-            if 'pi_object' in event and placement[event['pi_object']] == 'cart_rom':
-                duration += event['requests'] * SETUP_TICKS + event['bytes'] * BYTE_TICKS
+            transferred = 'pi_object' in event and placement[event['pi_object']] == 'cart_rom'
+            service = (event['requests'] * SETUP_TICKS + event['bytes'] * BYTE_TICKS) if transferred else 0
+            duration += service
             end = start + duration
             current_phase_end = max(current_phase_end, end)
             finished[event['id']] = resource_finished[event['resource']] = end
             schedule.append({'id': event['id'], 'resource': event['resource'], 'phase': event['phase'],
                              'start_ticks': start, 'end_ticks': end})
+            if event['resource'] == 'pi':
+                pi_schedule.append({'id': event['id'], 'object': event['pi_object'],
+                                    'phase': event['phase'], 'start_ticks': start, 'end_ticks': end,
+                                    'source_tier': placement[event['pi_object']],
+                                    'bytes': event['bytes'] if transferred else 0,
+                                    'requests': event['requests'] if transferred else 0,
+                                    'ticks': service, 'fixed_ticks': event['duration_ticks']})
         total = max(finished.values())
-        output.update(event_schedule=schedule, critical_path_ticks=total,
+        output.update(event_schedule=schedule, pi_serial_schedule=pi_schedule, critical_path_ticks=total,
                       critical_path_ms=total * 1000 / COUNT_HZ,
                       warning='EXTRAPOLATED supplied ordered DAG with conservative phase barriers; not verified runtime behavior or deployable layout')
         if stages is not None:

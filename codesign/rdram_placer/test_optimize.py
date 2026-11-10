@@ -62,6 +62,24 @@ class OptimizerTests(unittest.TestCase):
         self.assertLessEqual(result['event_schedule'][1]['end_ticks'], result['event_schedule'][2]['start_ticks'])
         self.assertEqual(result, solve(spec))
 
+    def test_pi_schedule_tracks_events_not_object_order(self):
+        spec = self.stage_spec()
+        # Reverse object order: output must follow events, preserve the slot
+        # wait, and distinguish a skipped load from fixed event overhead.
+        spec['objects'][1:] = reversed(spec['objects'][1:])
+        spec['objects'][1]['fixed_tier'] = 'rdram'
+        spec['capacities']['rdram'] = 128
+        spec['events'][2]['duration_ticks'] = 10
+        r = solve(spec)
+        rows = r['pi_serial_schedule']
+        self.assertEqual([row['id'] for row in rows], ['load_a', 'load_b'])
+        self.assertEqual([row['object'] for row in rows], ['a', 'b'])
+        self.assertEqual([row['bytes'] for row in rows], [64, 0])
+        self.assertEqual(rows[1]['source_tier'], 'rdram')
+        self.assertEqual(rows[1]['end_ticks'] - rows[1]['start_ticks'], 10)
+        self.assertGreaterEqual(rows[1]['start_ticks'], r['event_schedule'][1]['end_ticks'])
+        self.assertAlmostEqual(sum(row['ticks'] for row in rows), r['pi_ticks_per_token'])
+
     def test_schedule_requires_all_loads_and_acyclic_dependencies(self):
         spec = {'phases':['decode'], 'capacities':{'rdram':64,'cart_rom':1024},
                 'objects':[dict(id='x', size_bytes=64, alignment_bytes=64, live_phases=['decode'],
