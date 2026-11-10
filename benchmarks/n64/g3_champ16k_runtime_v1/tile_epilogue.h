@@ -15,7 +15,8 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     uint64_t waited=0;
     rspq_write(scaled_overlay,2,0);
     rspq_syncpoint_t init=w7_sp_new();
-    if (!G3_TILE_SP_WAIT(init,&waited) || *G3_TILE_COUNTER != 0) return false;
+    if (!G3_TILE_SP_WAIT(init,&waited)) { X5_STEP_FAIL("tile_init_timeout", "rows=%u",m->rows); return false; }
+    if (*G3_TILE_COUNTER != 0) { X5_STEP_FAIL("tile_init_counter", "rows=%u,value=%u",m->rows,*G3_TILE_COUNTER); return false; }
     kernel_cache_wb(q->act,m->cols*sizeof(q->act[0]));
     kernel_cache_wb(q->sums,(m->cols/64)*sizeof(q->sums[0]));
     rspq_write(scaled_overlay,1,w7_phys24(m->codes),w7_phys24(q->act),w7_phys24(raw),m->rows,
@@ -27,7 +28,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
         G3_TILE_WAIT_BEGIN();
         while (*G3_TILE_COUNTER < tile+1) {
             if (w7_expired(start,(uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) {
-                G3_TILE_WAIT_END(); return false;
+                G3_TILE_WAIT_END(); X5_STEP_FAIL("tile_wait_timeout", "rows=%u,tile=%u,value=%u",m->rows,tile,*G3_TILE_COUNTER); return false;
             }
         }
         G3_TILE_WAIT_END();
@@ -39,7 +40,7 @@ static bool g3_tile_epilogue(void *ctx, const e_mat *m, const e_quant *q, float 
     /* The output DMA finished, but keep the overlay live until the command
      * itself has returned before another overlay can reuse its DMEM. */
     rspq_syncpoint_t done=w7_sp_new();
-    if (!G3_TILE_SP_WAIT(done,&waited)) return false;
+    if (!G3_TILE_SP_WAIT(done,&waited)) { X5_STEP_FAIL("tile_done_timeout", "rows=%u",m->rows); return false; }
     if (stream.policy == POL_SD_SCHED && sd_pending &&
         w7_chain_sd_gap_ready(&chain) && !sd_service(false)) return false;
     return true;
