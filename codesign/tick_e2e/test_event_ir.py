@@ -68,7 +68,10 @@ class EventIRTest(unittest.TestCase):
         self.assertIn('token.logits_and_argmax', self.events['token.sample_t75'].prerequisites)
 
     def test_reuse_leases_are_verified(self):
-        self.assertEqual(len(self.graph.leases), 20)
+        self.assertEqual(len([lease for lease in self.graph.leases if lease.region.startswith('ring')]), 20)
+        self.assertIn('p00.wg.tile0.dma', self.events)
+        self.assertIn('p00.wg.tile0.counter', self.events)
+        self.assertIn('ring0.shared@0', self.events['p00.wg.tile0.compute'].reads)
         self.assertTrue(self.graph.omissions)
         self.assertEqual(self.events['load00.shared'].writes, ('ring0.shared@0',))
         self.assertEqual(self.events['p00.q.rsp0'].reads, ('ring0.shared@0',))

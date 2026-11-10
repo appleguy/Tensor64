@@ -80,9 +80,9 @@ class Graph:
                     raise ValueError(f'missing prerequisite: {dep}')
                 children[dep].append(event.id)
         ready = deque(k for k, n in indegree.items() if n == 0)
-        visited = 0
+        visited = 0; rank = {}
         while ready:
-            key = ready.popleft(); visited += 1
+            key = ready.popleft(); rank[key] = visited; visited += 1
             for child in children[key]:
                 indegree[child] -= 1
                 if indegree[child] == 0:
@@ -95,7 +95,7 @@ class Graph:
                 current = todo.pop()
                 if current == before:
                     return True
-                if current not in seen:
+                if current not in seen and rank[current] >= rank[before]:
                     seen.add(current)
                     todo.extend(by_id[current].prerequisites)
             return False
@@ -131,6 +131,14 @@ class Graph:
         # final-consumer fence, without inferring safety from declaration order.
         for key, lease in lease_ids.items():
             if not accesses[key]:
+                continue
+            # Fine-grained scratch leases typically have only one or two
+            # readers; walking the entire remaining token for each such lease
+            # is quadratic in tile count. Use short predecessor walks instead.
+            if len(accesses[key]) <= 4:
+                if any(not precedes(lease.acquire, node) or not precedes(node, lease.release)
+                       for node in accesses[key]):
+                    raise ValueError(f'access outside lease lifetime: {key}')
                 continue
             after = set(); pending = [lease.acquire]
             while pending:

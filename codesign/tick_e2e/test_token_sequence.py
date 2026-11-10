@@ -20,7 +20,7 @@ class TokenSequenceTest(unittest.TestCase):
                                ('token.prior_routes_published', 'token.next_routes_published')]:
             self.assertIn('t0.' + prior, self.events['t1.' + current].prerequisites)
         self.assertEqual(len([e for e in self.graph.events if e.operation == 'pi_weight']), 40)
-        self.assertEqual(len(self.graph.leases), 40)
+        self.assertEqual(len([lease for lease in self.graph.leases if lease.region.startswith('ring')]), 40)
         self.assertFalse(self.graph.complete)
 
     def test_ring_rotation_and_safety(self):

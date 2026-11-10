@@ -20,7 +20,9 @@ LOADS_PER_TOKEN = 10  # 5 groups x 2 source-backed layers
 def _region(ref: str, token: int) -> str:
     match = _RING.fullmatch(ref)
     if not match:
-        raise ValueError('unknown ring reference: ' + ref)
+        # Kernel-local activation/raw/DMEM lifetimes are namespaced rather
+        # than accidentally aliased to another token's scratch allocation.
+        return f't{token}.{ref}'
     slot, phase, generation = int(match[1]), match[2], int(match[3])
     absolute_load = token * LOADS_PER_TOKEN + generation * 3 + slot
     return f'ring{absolute_load % 3}.{phase}@{absolute_load // 3}'

@@ -15,6 +15,7 @@ from codesign.event_sim import g3_sim as g3
 from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 from .kernels import Kernel, KernelRegistry
+from .tile_kernel import tiled_gemv
 
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
@@ -30,6 +31,7 @@ class _Builder:
     def __init__(self):
         self.events = []
         self.names = set()
+        self.extra_leases = []
 
     def add(self, name, resources, duration_ms=0, deps=(), kind='', size=0, source=SOURCE):
         # duration_ms is required by the legacy recipe interface but discarded:
@@ -64,6 +66,20 @@ class _Builder:
 
 
 
+def _inline_tiled(builder, prefix, rows, cols, dependency):
+    """Insert the actual fenced FFN recipe and its kernel-local lifetimes."""
+    graph = tiled_gemv(prefix, rows, cols)
+    for event in graph.events:
+        if event.id == prefix + '.input':
+            event = replace(event, operation='fence', prerequisites=(dependency,))
+        if event.id in builder.names or any(dep not in builder.names for dep in event.prerequisites):
+            raise ValueError('invalid tiled kernel insertion: ' + event.id)
+        builder.events.append(event)
+        builder.names.add(event.id)
+    builder.extra_leases.extend(graph.leases)
+    return prefix + '.complete'
+
+
 def _runtime_pass(builder, idx, load, cfg):
     """G3 pass with second-visit KV reuse and the source FFN overlap order."""
     prefix = f'p{idx:02d}'
@@ -79,8 +95,8 @@ def _runtime_pass(builder, idx, load, cfg):
     c = g3._gemv(builder, prefix + '.o', 512, 512, c, cfg)
     c = builder.add(prefix + '.attention_residual', 'cpu', deps=(c,), kind='residual_add')
     c = builder.add(prefix + '.norm_ffn', 'cpu', deps=(c,), kind='norm_quant')
-    c = g3._gemv(builder, prefix + '.wg', g3.F, 512, c, cfg)
-    c = g3._gemv(builder, prefix + '.wu', g3.F, 512, c, cfg)
+    c = _inline_tiled(builder, prefix + '.wg', g3.F, 512, c)
+    c = _inline_tiled(builder, prefix + '.wu', g3.F, 512, c)
     expert_q = builder.add(prefix + '.expert_snapshot', 'cpu', deps=(c,), kind='quantized_input_snapshot',
                            source='benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap')
     eg = g3._gemv(builder, prefix + '.eg', g3.EXPERT_F, g3.D, expert_q, replace(cfg, tile_fence=False))
@@ -174,6 +190,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
             ('expert', f'load{k:02d}.expert', f'p{last_pass:02d}.retired'),
         ):
             leases.append(Lease(f'ring{k % 3}.{part}', k // 3, acquire, release))
+    leases.extend(b.extra_leases)
     # Attach versioned ring-region accesses to the DMA writes and RSP weight
     # reads. Other runtime buffers remain deliberately unmodelled.
     events = []
@@ -183,10 +200,12 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
             k, part = int(match.group(1)), match.group(2)
             event = replace(event, writes=(f'ring{k % 3}.{part}@{k // 3}',))
         match = re.fullmatch(r'p(\d+)\.(q|k|v|o|wg|wu|wd|eg|eu|ed)\.rsp\d+', event.id)
+        if not match:
+            match = re.fullmatch(r'p(\d+)\.(wg|wu)\.tile\d+\.compute', event.id)
         if match:
             idx = int(match.group(1)); part = 'expert' if match.group(2) in ('eg', 'eu', 'ed') else 'shared'
             k = (idx // 4) * 2 + (idx % 2)
-            event = replace(event, reads=(f'ring{k % 3}.{part}@{k // 3}',))
+            event = replace(event, reads=event.reads + (f'ring{k % 3}.{part}@{k // 3}',))
         events.append(event)
     return Graph(tuple(events), tuple(leases), omissions=(
         'kernel DMA/cache coherency and activation buffer lifetimes',
