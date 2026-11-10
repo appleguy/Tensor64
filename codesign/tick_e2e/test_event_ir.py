@@ -47,6 +47,14 @@ class EventIRTest(unittest.TestCase):
 
     def test_reuse_leases_are_verified(self):
         self.assertEqual(len(self.graph.leases), 20)
+        self.assertEqual(self.events['load00.shared'].writes, ('ring0.shared@0',))
+        self.assertEqual(self.events['p00.q.rsp0'].reads, ('ring0.shared@0',))
+        self.assertEqual(self.events['p00.eg.rsp0'].reads, ('ring0.expert@0',))
+        bad_read = list(self.graph.events)
+        ridx = next(i for i, event in enumerate(bad_read) if event.id == 'p03.q.rsp0')
+        bad_read[ridx] = replace(bad_read[ridx], reads=('ring0.shared@0',))
+        with self.assertRaisesRegex(ValueError, 'outside lease lifetime'):
+            Graph(tuple(bad_read), self.graph.leases)
         altered = list(self.graph.events)
         idx = next(i for i, event in enumerate(altered) if event.id == 'load03.shared')
         altered[idx] = replace(altered[idx], prerequisites=('token.input_decode',))

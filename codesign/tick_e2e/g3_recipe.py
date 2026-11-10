@@ -162,4 +162,18 @@ def compile_g3_reference() -> Graph:
             ('expert', f'load{k:02d}.expert', f'p{last_pass:02d}.retired'),
         ):
             leases.append(Lease(f'ring{k % 3}.{part}', k // 3, acquire, release))
-    return Graph(tuple(b.events), tuple(leases))
+    # Attach versioned ring-region accesses to the DMA writes and RSP weight
+    # reads. Other runtime buffers remain deliberately unmodelled.
+    events = []
+    for event in b.events:
+        match = re.fullmatch(r'load(\d+)\.(shared|expert)', event.id)
+        if match:
+            k, part = int(match.group(1)), match.group(2)
+            event = replace(event, writes=(f'ring{k % 3}.{part}@{k // 3}',))
+        match = re.fullmatch(r'p(\d+)\.(q|k|v|o|wg|wu|wd|eg|eu|ed)\.rsp\d+', event.id)
+        if match:
+            idx = int(match.group(1)); part = 'expert' if match.group(2) in ('eg', 'eu', 'ed') else 'shared'
+            k = (idx // 4) * 2 + (idx % 2)
+            event = replace(event, reads=(f'ring{k % 3}.{part}@{k // 3}',))
+        events.append(event)
+    return Graph(tuple(events), tuple(leases))

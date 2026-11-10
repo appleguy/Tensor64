@@ -25,6 +25,8 @@ class Event:
     source: str
     service_ref: str | None = None
     size: Quantity | None = None
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,12 +84,17 @@ class Graph:
                     todo.extend(by_id[current].prerequisites)
             return False
         regions = defaultdict(list)
+        lease_ids = {}
         for lease in self.leases:
             if (not lease.region or type(lease.generation) is not int or lease.generation < 0
                     or lease.acquire not in by_id or lease.release not in by_id):
                 raise ValueError('invalid lease')
             if not precedes(lease.acquire, lease.release):
                 raise ValueError('lease release does not follow acquisition')
+            key = f'{lease.region}@{lease.generation}'
+            if key in lease_ids:
+                raise ValueError('duplicate lease identity')
+            lease_ids[key] = lease
             regions[lease.region].append(lease)
         for leases in regions.values():
             leases.sort(key=lambda x: x.generation)
@@ -96,6 +103,30 @@ class Graph:
             for earlier, later in zip(leases, leases[1:]):
                 if not precedes(earlier.release, later.acquire):
                     raise ValueError('region reused before prior release')
+
+        accesses = defaultdict(list)
+        for event in self.events:
+            for key in set(event.reads + event.writes):
+                if key not in lease_ids:
+                    raise ValueError(f'access to unknown lease: {key}')
+                accesses[key].append(event.id)
+        # Check all accesses in a generation against its acquisition and
+        # final-consumer fence, without inferring safety from declaration order.
+        for key, lease in lease_ids.items():
+            if not accesses[key]:
+                continue
+            after = set(); pending = [lease.acquire]
+            while pending:
+                node = pending.pop()
+                if node not in after:
+                    after.add(node); pending.extend(children[node])
+            before = set(); pending = [lease.release]
+            while pending:
+                node = pending.pop()
+                if node not in before:
+                    before.add(node); pending.extend(by_id[node].prerequisites)
+            if any(node not in after or node not in before for node in accesses[key]):
+                raise ValueError(f'access outside lease lifetime: {key}')
 
     def bind_services(self, prices: Mapping[str, Quantity]) -> dict[str, Quantity]:
         """No scheduling is allowed when any required service is unpriced."""
