@@ -59,3 +59,32 @@ func ScoreSourceContent(text string) ContentScores {
 	}
 	return ContentScores{Retro: score(retroSignals), Narrative: score(narrativeSignals)}
 }
+
+// HighPrecisionSource is a conservative retrieval filter, not a licence,
+// truthfulness, fiction, or training-admission determination. Callers must
+// retain the source binding and perform the independent admission checks.
+func HighPrecisionSource(pool, text string, score ContentScores) bool {
+	headline := []rune(text)
+	if len(headline) > 400 {
+		headline = headline[:400]
+	}
+	if sourceBoilerplate.MatchString(string(headline)) {
+		return false
+	}
+	switch pool {
+	case "retro":
+		return score.Retro >= 3
+	case "story":
+		lead := []rune(text)
+		if len(lead) > 1000 {
+			lead = lead[:1000]
+		}
+		return score.Narrative >= 5 && fictionLead.MatchString(string(lead)) && narrativeAction.MatchString(text)
+	default:
+		return false
+	}
+}
+
+var sourceBoilerplate = regexp.MustCompile(`(?i)\b(?:book review|literary analysis|newspaper|news report|stock market|press release|scientific study|medical journal|recipe|ingredients|customer reviews|news today)\b`)
+var fictionLead = regexp.MustCompile(`(?i)\b(?:once upon a time|fairy tale|fairytale|fable|folktale|folk tale|bedtime story|children.s story)\b`)
+var narrativeAction = regexp.MustCompile(`(?i)\b(?:said|asked|replied|walked|ran|thought|looked|went|lived|called|told|came|saw)\b`)
