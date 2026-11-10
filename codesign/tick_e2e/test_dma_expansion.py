@@ -1,6 +1,6 @@
 import unittest
 
-from .dma_expansion import expand_g3_gemv, expand_g3_tiled
+from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
 from .g3_recipe import compile_g3_reference
 from .compiler import compile_token_graph
 from .spec import Spec
@@ -55,6 +55,23 @@ class DmaExpansionTest(unittest.TestCase):
         self.assertEqual(graph, compiled)
         both = compile_token_graph(spec, expand_dma=('p00.wg', 'p00.wu'))
         self.assertIn('p00.wu.sp.chunk0.weight0', {event.id for event in both.events})
+
+    def test_expert_queue_expansion_and_overlap(self):
+        graph = expand_g3_expert(self.original, 'p00.eg')
+        graph = expand_g3_expert(graph, 'p00.eu')
+        e = {event.id: event for event in graph.events}
+        self.assertEqual(('p00.eg.submit',), e['p00.eg.sp.begin'].prerequisites)
+        self.assertEqual(('p00.eu.submit', 'p00.eg.execute'), e['p00.eu.sp.begin'].prerequisites)
+        self.assertEqual(('p00.expert_syncpoint',), e['p00.swiglu_shared'].prerequisites)
+        self.assertIn('ring0.expert@0', e['p00.eg.sp.chunk0.weight0'].reads)
+        self.assertIn('p00.expert_activation@0', e['p00.eu.sp.activation_cached'].reads)
+        self.assertIn('p00.eg.raw@0', e['p00.eg.sp.chunk0.output'].writes)
+        self.assertEqual(20 * 8, sum(x.operation == 'sp_input_dma_weight' and x.id.startswith('p00.eg.sp.') for x in graph.events))
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            expand_g3_expert(graph, 'p00.eg')
+        spec = Spec.from_dict(supported())
+        self.assertEqual(graph, compile_token_graph(spec, expand_dma=('p00.eg', 'p00.eu')))
 
     def test_refuses_unknown_or_duplicate_expansion(self):
         for graph, name in ((self.original, 'p00.wg'), (self.original, 'p00.eg'),

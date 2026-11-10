@@ -25,15 +25,17 @@ class PendingExpert:
 
 def submit(builder, prefix: str, snapshot: str) -> PendingExpert:
     gate_raw, up_raw = prefix + '.eg.raw@0', prefix + '.eu.raw@0'
-    wb = builder.add(prefix + '.expert_wb_act', 'cpu', deps=(snapshot,), kind='cache_writeback', source=SOURCE)
-    sums = builder.add(prefix + '.expert_wb_sums', 'cpu', deps=(wb,), kind='cache_writeback', source=SOURCE)
+    activation = prefix + '.expert_activation@0'
+    wb = builder.add(prefix + '.expert_wb_act', 'cpu', deps=(snapshot,), kind='cache_writeback', source=SOURCE, reads=(activation,))
+    sums = builder.add(prefix + '.expert_wb_sums', 'cpu', deps=(wb,), kind='cache_writeback', source=SOURCE, reads=(activation,))
     prepare = builder.add(prefix + '.expert_raw_prepare', 'cpu', deps=(sums,), kind='cache_writeback_invalidate', source=SOURCE)
     eg = builder.add(prefix + '.eg.submit', 'cpu', deps=(prepare,), kind='rsp_submit', source=SOURCE)
     eg_done = builder.add(prefix + '.eg.execute', 'rsp', deps=(eg,), kind='rsp_command_opaque',
-                          source=SOURCE, writes=(gate_raw,))
+                          source=SOURCE, reads=(activation,), writes=(gate_raw,))
     eu = builder.add(prefix + '.eu.submit', 'cpu', deps=(eg,), kind='rsp_submit', source=SOURCE)
     eu_done = builder.add(prefix + '.eu.execute', 'rsp', deps=(eu, eg_done), kind='rsp_command_opaque',
-                          source=SOURCE, writes=(up_raw,))
+                          source=SOURCE, reads=(activation,), writes=(up_raw,))
+    builder.extra_leases.append(Lease(prefix + '.expert_activation', 0, wb, eu_done))
     sync = builder.add(prefix + '.expert_syncpoint', 'cpu', deps=(eu,), kind='rsp_syncpoint_issue', source=SOURCE)
     return PendingExpert(prefix, gate_raw, up_raw, prepare, sync, eg_done, eu_done)
 

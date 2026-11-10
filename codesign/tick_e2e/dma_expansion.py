@@ -121,3 +121,46 @@ def expand_g3_tiled(graph: Graph, prefix: str) -> Graph:
                               resources=(), service_ref=None))
     return replace(graph, events=tuple(result), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))
+
+
+def expand_g3_expert(graph: Graph, prefix: str) -> Graph:
+    """Expand either queued expert command, preserving the CPU/RSP overlap."""
+    if not isinstance(graph, Graph) or not isinstance(prefix, str):
+        raise TypeError('graph and kernel prefix required')
+    if not re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(eg|eu)', prefix):
+        raise ValueError('unknown G3 expert GEMV')
+    layer = prefix.rsplit('.', 1)[0]
+    by_id = {e.id: e for e in graph.events}
+    target = prefix + '.execute'
+    original = by_id.get(target)
+    activation = layer + '.expert_activation@0'
+    raw = prefix + '.raw@0'
+    if (original is None or original.operation != 'rsp_command_opaque'
+            or activation not in original.reads or raw not in original.writes):
+        raise ValueError('missing or already expanded expert command')
+    inner = sp_gemv.expand(prefix + '.sp', g3_sim.EXPERT_F, g3_sim.D)
+    weights = tuple(x for x in original.reads if x.startswith('ring'))
+    if len(weights) != 1:
+        raise ValueError('missing expert ring ownership')
+    nested = []
+    for e in inner.events:
+        if e.id == prefix + '.sp.begin':
+            e = replace(e, operation='fence', prerequisites=original.prerequisites)
+        if e.operation in ('sp_input_dma_activation', 'sp_input_dma_sums'):
+            e = replace(e, reads=(activation,))
+        if e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d'):
+            e = replace(e, reads=weights)
+        if e.operation == 'sp_output_dma':
+            e = replace(e, writes=(raw,))
+        nested.append(e)
+    done = replace(original, operation='fence', prerequisites=(prefix + '.sp.complete',),
+                   resources=(), service_ref=None)
+    events = []
+    for e in graph.events:
+        if e.id == target:
+            events.extend(nested)
+            events.append(done)
+        else:
+            events.append(e)
+    return replace(graph, events=tuple(events), complete=False,
+                   omissions=tuple(dict.fromkeys(graph.omissions + inner.omissions)))

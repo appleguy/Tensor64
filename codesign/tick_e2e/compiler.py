@@ -43,8 +43,12 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if [item.size.value for item in transfers] != expected:
         raise ValueError('inventory and graph transfer geometry disagree')
     if expand_dma:
-        from .dma_expansion import expand_g3_gemv, expand_g3_tiled
+        from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:
-            graph = (expand_g3_tiled(graph, prefix) if prefix.endswith(('.wg', '.wu'))
-                     else expand_g3_gemv(graph, prefix))
+            if prefix.endswith(('.wg', '.wu')):
+                graph = expand_g3_tiled(graph, prefix)
+            elif prefix.endswith(('.eg', '.eu')):
+                graph = expand_g3_expert(graph, prefix)
+            else:
+                graph = expand_g3_gemv(graph, prefix)
     return graph
