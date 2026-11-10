@@ -108,16 +108,28 @@ static uint32_t g3_stage_sd_begin, g3_stage_sd_overlap;''')
         uint64_t w=g3_prof_rsp_wait[layer][st];
         if (t || w) w7_log("T64BENCH,G3_PROFILE_STAGE,layer=%u,stage=%u,ticks=%llu,rsp_wait_ticks=%llu\n",layer,st,(unsigned long long)t,(unsigned long long)w);
     }
-    w7_log("T64BENCH,G3_PROFILE_TOTAL,tokens=128,total_ticks=%llu\n",(unsigned long long)(g3_busy_bins[0]+g3_busy_bins[1]+g3_busy_bins[2]+g3_busy_bins[3]));
+    uint64_t total=0,sd_total=0,eng=0,model_total=0;
+    for(unsigned j=0;j<128;j++) { total+=rec[j].total; sd_total+=rec[j].sd_job+rec[j].sd_pi_wait; eng+=rec[j].engram; model_total+=rec[j].model_stages; }
+    w7_log("T64BENCH,G3_PROFILE_TOTAL,tokens=128,total_ticks=%llu,sd_ticks=%llu,engram_ticks=%llu,model_ticks=%llu\n",(unsigned long long)total,(unsigned long long)sd_total,(unsigned long long)eng,(unsigned long long)model_total);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
     body = once(body, '    w7_log("T64BENCH,G3_SUSTAINED_DONE,', r'''    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned op=0;op<7;op++)
         if (g3_prof_op_ticks[layer][op]) w7_log("T64BENCH,G3_PROFILE_OP,layer=%u,op=%u,ticks=%llu,rsp_wait_ticks=%llu\n",layer,op,(unsigned long long)g3_prof_op_ticks[layer][op],(unsigned long long)g3_prof_op_wait[layer][op]);
     w7_log("T64BENCH,G3_SUSTAINED_DONE,''')
+    if not compact:
+        # Preserve the detailed profiler's compact token records so its
+        # per-stage rows continue to fit the fixed SRAM telemetry receipt.
+        start = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        end = '    w7_log("T64BENCH,G3_BUSY_CHAIN,'
+        if body.count(start) != 1 or body.count(end) != 1: raise ValueError('profile token telemetry drift')
+        a, r = body.split(start, 1); _, b = r.split(end, 1)
+        body = a + r'''    for (unsigned j=0;j<128;j++)
+        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,index=%u,input=%u,id=%u,crc=%08x\n",j,rec[j].in,rec[j].id,rec[j].crc);
+''' + end + b
     if compact:
         # Keep the full 128 timed token rows needed by the physical runner;
         # the 32 KiB SRAM receipt cannot also hold every per-layer profile row.
         start = '    for (unsigned layer=0;layer<=E_LAYERS;layer++) for (unsigned st=0;st<=S_NSTAGE;st++) {'
-        end = '    w7_log("T64BENCH,G3_PROFILE_TOTAL,'
+        end = '    uint64_t total=0,sd_total=0,eng=0,model_total=0;'
         if body.count(start) != 1 or body.count(end) != 1: raise ValueError('compact stage telemetry drift')
         a, r = body.split(start, 1); _, b = r.split(end, 1)
         body = a + end + b
