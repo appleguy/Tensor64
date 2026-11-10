@@ -110,6 +110,21 @@ func TestCriticPassRouteChoice(t *testing.T) {
 	if _, err := criticPassRoute("local/w680-sabi-noema", "bad"); err == nil {
 		t.Fatal("unknown critic accepted")
 	}
+	// Owner-approved same-family review stays labelled as same-family.
+	r, err := criticPassRoute("local/w680-sabi-noema", "sabi")
+	if err != nil || r.ID() != "local-sabi-author/sabi-critic-owner-approved" || r.ReviewClass() != "same-family" {
+		t.Fatalf("sabi self-review: %+v %v", r, err)
+	}
+	if r, err := criticPassRoute("codex/gpt-6-luna", "sabi"); err != nil || r.Critic.Model != "local/w680-sabi-noema" || r.ReviewClass() != "cross-family" {
+		t.Fatalf("luna/sabi calibration: %+v %v", r, err)
+	}
+	if _, err := NewRouteBinding("local/deepseek-v4.1-flash", "local/deepseek-v4.1-flash-maya-s-4090"); err == nil {
+		t.Fatal("other same-family local review accepted")
+	}
+	l := LocalChatInvoker{SabiBase: "http://sabi.test/v1"}
+	if ep, role, _, err := l.endpoint(ModelRequest{Model: "local/w680-sabi-noema", Role: "critic"}); err != nil || role != "critic-sabi" || ep != "http://sabi.test/v1/chat/completions" {
+		t.Fatalf("sabi critic endpoint: %s %s %v", ep, role, err)
+	}
 }
 
 func TestCriticPassRouterBusyWait(t *testing.T) {

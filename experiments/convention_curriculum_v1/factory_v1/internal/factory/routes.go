@@ -61,18 +61,28 @@ func (r RouteBinding) Validate() error {
 	if a != r.Author || c != r.Critic {
 		return errors.New("model/family binding differs from catalog")
 	}
-	if a.Family == c.Family && !(a.Model == "codex/gpt-6-luna" && c.Model == "codex/gpt-6.1-terra") {
+	if a.Family == c.Family && !(a.Model == "codex/gpt-6-luna" && c.Model == "codex/gpt-6.1-terra") && !r.sabiSelfReview() {
 		return errors.New("same-family review prohibited except labelled Luna/Terra fallback")
 	}
 	if a.Route == "local/deepseek" || a.Route == "local/w680-sabi" || a.Route == "local/deepseek-maya-s" || c.Route == "local/glm" || c.Route == "local/deepseek-maya-s" {
 		if !((a.Model == "local/deepseek-v4.1-flash" || a.Model == "local/w680-sabi-noema") &&
-			(c.Model == "local/glm-5.3-flash" || (a.Model == "local/w680-sabi-noema" && c.Model == "local/deepseek-v4.1-flash-maya-s-4090"))) {
+			(c.Model == "local/glm-5.3-flash" || (a.Model == "local/w680-sabi-noema" && c.Model == "local/deepseek-v4.1-flash-maya-s-4090") || r.sabiSelfReview())) {
 			return errors.New("local models require a DeepSeek or Sabi author and a permitted cross-family critic")
 		}
 	}
 	return nil
 }
+
+// Owner selector 2026-11-10 ("Sabi reviews Sabi"): with WRX DeepSeek drained
+// and Mac GLM unloaded, W680 Sabi may review its own drafts after it passes
+// blind calibration. It stays labelled same-family in every receipt.
+func (r RouteBinding) sabiSelfReview() bool {
+	return r.Author.Model == "local/w680-sabi-noema" && r.Critic.Model == "local/w680-sabi-noema"
+}
 func (r RouteBinding) ID() string {
+	if r.sabiSelfReview() {
+		return "local-sabi-author/sabi-critic-owner-approved"
+	}
 	if r.ReviewClass() == "same-family" {
 		return "luna-terra"
 	}

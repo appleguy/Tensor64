@@ -89,6 +89,15 @@ func (l LocalChatInvoker) endpoint(r ModelRequest) (string, string, int, error) 
 			base = defaultSabi
 		}
 		return strings.TrimRight(base, "/") + "/chat/completions", "author-sabi", sabiSlots(), nil
+	case r.Model == "local/w680-sabi-noema" && r.Role == "critic":
+		base := l.SabiBase
+		if base == "" {
+			base = os.Getenv("T64_SABI_BASE")
+		}
+		if base == "" {
+			base = defaultSabi
+		}
+		return strings.TrimRight(base, "/") + "/chat/completions", "critic-sabi", sabiSlots(), nil
 	case r.Model == "local/deepseek-v4.1-flash-maya-s-4090" && r.Role == "critic":
 		base := l.AuthorBase
 		if base == "" {
@@ -141,7 +150,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 	if role == "critic-maya-s" {
 		wireModel = "deepseek-v4.1-flash-maya-s-4090"
 	}
-	if role == "author-sabi" {
+	if role == "author-sabi" || role == "critic-sabi" {
 		wireModel = sabiWireModel()
 		maxTokens = sabiFirstMaxTokens
 	}
@@ -248,7 +257,7 @@ func (l LocalChatInvoker) Invoke(ctx context.Context, r ModelRequest) (ModelResu
 				return ModelResult{}, fmt.Errorf("local chat content is not text: %w", err)
 			}
 			if strings.TrimSpace(content) == "" {
-				if role == "author-sabi" && response.Choices[0].FinishReason == "length" && !lengthRetried {
+				if (role == "author-sabi" || role == "critic-sabi") && response.Choices[0].FinishReason == "length" && !lengthRetried {
 					// Completed, known-effect response with only reasoning. A fresh
 					// request with a larger token ceiling is safe; never expose
 					// reasoning_content as the assistant answer.

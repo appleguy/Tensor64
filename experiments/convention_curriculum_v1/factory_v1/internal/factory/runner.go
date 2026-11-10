@@ -84,7 +84,8 @@ func ValidateModelRequest(r ModelRequest) error {
 	if r.Role == "author" && r.Family != r.AuthorFamily {
 		return errors.New("author must run in the assigned author family")
 	}
-	if r.Role == "critic" && r.Family == r.AuthorFamily && !(r.AuthorModel == "codex/gpt-6-luna" && r.Model == "codex/gpt-6.1-terra") {
+	if r.Role == "critic" && r.Family == r.AuthorFamily && !(r.AuthorModel == "codex/gpt-6-luna" && r.Model == "codex/gpt-6.1-terra") &&
+		!(r.AuthorModel == "local/w680-sabi-noema" && r.Model == "local/w680-sabi-noema") {
 		return errors.New("self-critique pairing prohibited")
 	}
 	if r.Prompt == "" || r.WorkingDirectory == "" || r.SchemaPath == "" || r.ResponsePath == "" {

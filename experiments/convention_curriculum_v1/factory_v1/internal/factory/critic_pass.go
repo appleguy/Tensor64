@@ -232,6 +232,8 @@ func criticPassRoute(author, selection string) (RouteBinding, error) {
 	model := "local/glm-5.3-flash"
 	switch selection {
 	case "glm":
+	case "sabi":
+		model = "local/w680-sabi-noema"
 	case "deepseek-4090":
 		if author != "local/deepseek-v4.1-flash" {
 			model = "local/deepseek-v4.1-flash-maya-s-4090"
