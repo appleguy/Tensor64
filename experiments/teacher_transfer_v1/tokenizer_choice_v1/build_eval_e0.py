@@ -25,7 +25,12 @@ def add_source(sources, doc_id, digest, offset, length, family):
 
 def inventory(qa):
     sources = {}
-    files = sorted(qa.glob('shard1*/**/source.jsonl'))
+    shard1 = sorted(qa.glob('shard1*/**/source.jsonl'))
+    p2_roots = ('p2-luna-terra-v1', 'p2-luna-terra-clean-v1')
+    p2_files = [sorted((qa / root).glob('units/*/source.jsonl')) for root in p2_roots]
+    if not shard1 or any(not group for group in p2_files):
+        raise ValueError('missing shard1 or p2-luna-terra source records')
+    files = shard1 + [path for group in p2_files for path in group]
     plans = sorted(qa.glob('shard2-plan-*/plan-s2.json'))
     if not files or not plans:
         raise ValueError('missing shard1 source records or shard2 plans')

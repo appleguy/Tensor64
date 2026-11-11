@@ -50,6 +50,25 @@ class FactoryInventoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 persona_cards(qa)
 
+    def test_p2_roots_are_required_and_included(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p2 = {'doc_id': 'a', 'document_sha256': 'a' * 64,
+                  'document_offset': 0, 'document_length': 10, 'source_family': 'f'}
+            for folder in ('shard1-x/run/units/a', 'p2-luna-terra-v1/units/a'):
+                d = root / folder
+                d.mkdir(parents=True)
+                (d / 'source.jsonl').write_text(json.dumps({'p2': p2}) + '\n')
+            (root / 'shard2-plan-v1').mkdir()
+            (root / 'shard2-plan-v1/plan-s2.json').write_text('{"units": []}')
+            with self.assertRaises(ValueError):
+                inventory(root)
+            d = root / 'p2-luna-terra-clean-v1/units/b'
+            d.mkdir(parents=True)
+            p2['doc_id'] = 'b'
+            (d / 'source.jsonl').write_text(json.dumps({'p2': p2}) + '\n')
+            self.assertEqual(set(inventory(root)), {'a', 'b'})
+
     def test_missing_inventory_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
