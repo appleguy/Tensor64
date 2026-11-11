@@ -172,8 +172,15 @@ class EngramV2(nn.Module):
                 rows.append(r)
         mem = torch.cat(rows, dim=-1)
         q = getattr(self, "_qat_quantize", _fq4) if qat else (lambda w: w)
-        k = F.linear(mem, q(self.k_proj.weight))
-        v = F.linear(mem, q(self.v_proj.weight))
+        shared_linear = getattr(self, "_shared_c_engram_linear", None)
+        if shared_linear is not None:
+            if not qat:
+                raise ValueError("shared-C engram requires QAT")
+            k = shared_linear(mem, self.k_proj.weight)
+            v = shared_linear(mem, self.v_proj.weight)
+        else:
+            k = F.linear(mem, q(self.k_proj.weight))
+            v = F.linear(mem, q(self.v_proj.weight))
         gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
         if self.training:
             with torch.no_grad():

@@ -13,6 +13,7 @@ import torch.nn.functional as F
 from codesign.numerics_v1.shared_qat import kv_ste, linear_ste_from_weight
 from experiments.t64_quality.model import RMSNorm, T64Q1Attention, apply_rotary_pos_emb
 from experiments.t64_quality.t64cs_hybrid import SwiGLU, StreamedExpertPool, T64CSHybrid
+from experiments.t64_quality.engram_v2 import EngramV2
 
 
 def _shared_ffn(self, x, qat=False):
@@ -94,7 +95,7 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False):
     compiled, or contain another installed attention optimization. Nested use
     is rejected. Gradients are dense/identity STEs, not integer derivatives.
     g3_attention also uses the runtime attention reduction, only for G3
-    geometry. g3_ops enables shared-C RMSNorm and SwiGLU references.
+    geometry. g3_ops enables shared-C RMSNorm, SwiGLU and engram projections.
     g3_head enables Q6 on the untied low-rank output head. Other operations
     remain unmatched; this is not ROM parity.
     """
@@ -109,6 +110,9 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False):
         from experiments.t64_quality.runtime_qat import runtime_swiglu_reference
         targets += [(m, 'forward', MethodType(_g3_norm, m)) for m in modules if isinstance(m, RMSNorm)]
         targets += [(m, '_shared_c_swiglu', runtime_swiglu_reference) for m in modules if isinstance(m, StreamedExpertPool)]
+        if any(getattr(m, '_shared_c_engram_linear', None) is not None for m in modules if isinstance(m, EngramV2)):
+            raise ValueError('engram optimization already installed')
+        targets += [(m, '_shared_c_engram_linear', linear_ste_from_weight) for m in modules if isinstance(m, EngramV2)]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
     if g3_head:
         heads = [m for m in modules if isinstance(m, T64CSHybrid)]

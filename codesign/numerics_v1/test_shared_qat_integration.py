@@ -48,6 +48,26 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_g3_engram_projection_hook(self):
+        from experiments.t64_quality.engram_v2 import EngramV2
+        from experiments.t64_quality.qat_scales import set_qat_scale
+        from unittest.mock import patch
+        torch.manual_seed(11)
+        en = EngramV2(64, 64, dict(orders=[2, 3], heads=1, d_head=32, rows=[17, 19], table_bits=4))
+        nn.init.normal_(en.v_proj.weight, std=0.02)
+        set_qat_scale(en, 'q15'); en.eval(); en.collect_stats = False
+        x = torch.randn(1, 2, 64, requires_grad=True); ids = torch.tensor([[2, 3]])
+        with patch('codesign.numerics_v1.shared_qat_integration.linear_ste_from_weight', wraps=linear_ste_from_weight) as linear:
+            with shared_c_qat(en, g3_ops=True):
+                out, _ = en(x, ids, qat=True)
+                self.assertEqual(linear.call_count, 2)
+                with self.assertRaisesRegex(ValueError, 'requires QAT'):
+                    en(x, ids, qat=False)
+                out.sum().backward()
+                self.assertTrue(torch.isfinite(en.k_proj.weight.grad).all())
+                self.assertTrue(torch.isfinite(en.v_proj.weight.grad).all())
+        self.assertNotIn('_shared_c_engram_linear', en.__dict__)
+
     def test_g3_low_rank_head_context(self):
         from experiments.t64_quality.t64cs_hybrid import build_model
         torch.manual_seed(10)
