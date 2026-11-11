@@ -45,19 +45,28 @@ static unsigned fixture_id;
 static uint8_t pi_buf[PI_BUFFER_BYTES] __attribute__((aligned(64)));
 static uint8_t shared_record[PI_BYTES] __attribute__((aligned(64)));
 static uint8_t expert_record[PI_EXPERT] __attribute__((aligned(64)));
+static uint8_t ring_record1[PI_BUFFER_BYTES] __attribute__((aligned(64)));
+static uint8_t ring_record2[PI_BUFFER_BYTES] __attribute__((aligned(64)));
+static uint8_t *const record_ring[3]={pi_buf,ring_record1,ring_record2};
+static const uint8_t *record_source[2]={shared_record,expert_record};
 static uint32_t pi_reference[2];
 typedef struct { uint32_t start, end, bytes; } pi_event;
 static volatile pi_event pi_events[64];
 static volatile unsigned pi_count, pi_active;
+static volatile unsigned ring_mode, ring_inflight, ring_state[3];
 static void pi_issue(void) {
     unsigned i=pi_count++, bytes=(i&1) ? PI_EXPERT : PI_BYTES;
     pi_events[i].start=TICKS_READ(); pi_events[i].end=0; pi_events[i].bytes=bytes;
-    PI_DRAM=PhysicalAddr(pi_buf); PI_CART=0x10200000u + ((i&1) ? PI_EXPERT_OFFSET : 0); PI_WRITE=bytes-1;
+    if (ring_mode) { ring_state[i%3]=1; ring_inflight=1; }
+    PI_DRAM=PhysicalAddr(ring_mode ? record_ring[i%3] : pi_buf); PI_CART=0x10200000u + ((i&1) ? PI_EXPERT_OFFSET : 0); PI_WRITE=bytes-1;
 }
 static void pi_isr(void) {
     if (!pi_active || (T64_PI_STATUS & 3u)) return;
     pi_events[pi_count-1].end=TICKS_READ();
-    if (pi_count<64) pi_issue();
+    if (ring_mode) {
+        ring_state[(pi_count-1)%3]=2; ring_inflight=0;
+        if (pi_count<4 && !ring_state[pi_count%3]) pi_issue();
+    } else if (pi_count<64) pi_issue();
 }
 
 
@@ -240,7 +249,7 @@ static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned 
     const unsigned rows=matrix_rows[record][matrix_id], cols=matrix_cols[record][matrix_id];
     if (groups!=1 && groups!=2 && groups!=cols/64) return false;
     const unsigned bytes=record ? PI_EXPERT : PI_BYTES;
-    const uint8_t *source=record ? expert_record : shared_record;
+    const uint8_t *source=record_source[record];
     if (memcmp(source,"T64REC01",8)) return false;
     /* Each matrix is followed by its scale and padding section. */
     const uint8_t *matrix_entry=source+16+20*(1+2*matrix_id);
@@ -333,6 +342,40 @@ static bool check_trained_record(unsigned record, unsigned matrix)
     return errors==0;
 }
 
+/* A PI slot is held through the consumer's final RSP syncpoint.  The ISR
+ * pauses on a full ring; the foreground restarts it after releasing a slot. */
+static bool check_record_ring(void)
+{
+    for (unsigned i=0;i<3;i++) {
+        data_cache_hit_writeback_invalidate(record_ring[i],PI_BUFFER_BYTES);
+        ring_state[i]=0;
+    }
+    disable_interrupts();
+    pi_count=0; ring_mode=1; ring_inflight=0; pi_active=1;
+    T64_PI_STATUS=2u; set_PI_interrupt(1); pi_issue();
+    enable_interrupts();
+    bool ok=true;
+    for (unsigned i=0;i<4;i++) {
+        unsigned slot=i%3, record=i%2, bytes=record ? PI_EXPERT : PI_BYTES;
+        while (ring_state[slot]!=2) { }
+        data_cache_hit_invalidate(record_ring[slot],bytes);
+        uint32_t crc=hash32(record_ring[slot],bytes);
+        record_source[record]=record_ring[slot];
+        bool valid=check_trained_record(record,0);
+        record_source[record]=record ? expert_record : shared_record;
+        ok &= valid && crc==pi_reference[record];
+        debugf("T64IRQ,RING,index=%u,slot=%u,record=%u,crc=%08" PRIx32 ",ok=%u\n",i,slot,record,crc,(unsigned)(valid && crc==pi_reference[record]));
+        disable_interrupts();
+        ring_state[slot]=0;
+        if (!ring_inflight && pi_count<4 && !ring_state[pi_count%3]) pi_issue();
+        enable_interrupts();
+    }
+    disable_interrupts();
+    pi_active=0; set_PI_interrupt(0); ring_mode=0; T64_PI_STATUS=2u;
+    enable_interrupts();
+    return ok;
+}
+
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
@@ -362,6 +405,7 @@ int main(void)
     for (unsigned record=0;record<2;record++)
         for (unsigned matrix=0;matrix<matrix_counts[record];matrix++)
             ok &= check_trained_record(record,matrix);
+    ok &= check_record_ring();
     const unsigned lens[]={2,4,8,16};
     const unsigned group_counts[3][3]={{1,2,8},{1,2,8},{1,2,11}};
     for (unsigned fixture=0;fixture<3;fixture++) {

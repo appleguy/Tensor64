@@ -45,6 +45,13 @@ immutable records plus the PI destination lease 2,262,848 / 1,888,512 /
 1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively. The trained check
 uses 39,168 bytes for its three command slots, plus a 13,056-byte scratch slot
 and output state; this command ring is not the production PI record ring.
+An additional four-record test alternates the two layer-0 records in a
+three-slot PI ring. The ISR pauses when the next slot is leased; the foreground
+releases it after checking the CRC and fencing the RSP consumer. It checks
+128 outputs of matrix 0 per record and wraps slot 0 once. PI can overlap the
+consumer, but this is not the production cross-layer schedule or a timed
+end-to-end codec pipeline. The ring adds two PI_BUFFER_BYTES buffers to the
+existing PI buffer: 1,767,296 / 1,484,672 / 1,333,120 bytes respectively.
 **Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.

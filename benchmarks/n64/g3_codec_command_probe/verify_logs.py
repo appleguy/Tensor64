@@ -25,17 +25,29 @@ def read(path, expected_format, rom_path):
     chain_fields = dict(part.split("=",1) for part in chain.split(",")[2:])
     assert chain_fields == {"transfers":"2", "crc":fields["expert_crc"], "ok":"1"}
     trained = {}
+    ring_trained = []
     for line in text.splitlines():
         if line.startswith("T64IRQ,TRAINED,"):
             item = dict(part.split("=",1) for part in line.split(",")[2:])
             record, matrix = int(item["record"]), int(item["matrix"])
             key=(record,matrix)
-            assert record in (0,1) and matrix in range((7,3)[record]) and key not in trained
+            assert record in (0,1) and matrix in range((7,3)[record])
             groups=11 if key==(0,6) else 10 if key==(1,2) else 8
             assert item["rows"]=="128" and int(item["groups"])==groups and item["errors"]=="0"
             assert item["slots"]=="3" and item["reuses"]=="1"
-            trained[key] = item["crc"]
+            if key in trained:
+                assert len(trained)==10 and matrix==0 and item["crc"]==trained[key]
+                ring_trained.append(record)
+            else:
+                trained[key] = item["crc"]
     assert len(trained)==10
+    assert ring_trained==[0,1,0,1]
+    ring = [dict(part.split('=',1) for part in line.split(',')[2:])
+            for line in text.splitlines() if line.startswith('T64IRQ,RING,')]
+    assert len(ring)==4
+    for i, item in enumerate(ring):
+        assert item=={'index':str(i), 'slot':str(i%3), 'record':str(i%2),
+                      'crc':fields['expert_crc' if i%2 else 'shared_crc'], 'ok':'1'}
     rows=[]
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
@@ -68,4 +80,4 @@ assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c[0].values())
-print('PASS: legacy Run initialize/accumulate; mixed raw/compressed lossless; 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 10 x 128 trained outputs per format; PI record CRCs and event geometry valid')
+print('PASS: legacy Run; mixed lossless; 3 x 144 samples; Q4/lossless CRCs equal; Q3 integer oracle; trained outputs; 3-slot PI ring reuse; PI CRCs and event geometry')
