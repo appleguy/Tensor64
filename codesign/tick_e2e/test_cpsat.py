@@ -48,6 +48,26 @@ class CPSATTest(unittest.TestCase):
             verify_joint_placement(g, prices, concurrent.witness, buffers, 8, {'a': 0, 'b': 0})
         self.assertEqual(solve(g, prices, buffers=buffers, capacity=7).status, 'INFEASIBLE')
 
+    def test_joint_distinct_storage_spaces(self):
+        from .placement import Buffer, verify_joint_placement
+        g = Graph((Event('a', 'work', (), ('cpu',), 'test', 'a'),
+                   Event('b', 'work', (), ('pi',), 'test', 'b')), complete=True)
+        prices = {k: Quantity(3, 'cp0_tick', 'test', 'test') for k in ('a', 'b')}
+        buffers = [Buffer('a', 8, 8, 'a', 'a'), Buffer('b', 8, 8, 'b', 'b')]
+        spaces = {'a': 'rdram', 'b': 'dmem'}
+        capacities = {'rdram': 8, 'dmem': 8}
+        result = solve(g, prices, buffers=buffers, capacity=capacities, memory_spaces=spaces)
+        self.assertEqual(result.makespan, 3)
+        self.assertEqual(result.placement, {'a': 0, 'b': 0})
+        self.assertEqual(verify_joint_placement(g, prices, result.witness, buffers, capacities,
+                                               result.placement, memory_spaces=spaces), 3)
+        with self.assertRaisesRegex(ValueError, 'memory spaces'):
+            solve(g, prices, buffers=buffers, capacity={'tmem': 8},
+                  memory_spaces={'a': 'tmem', 'b': 'tmem'})
+        with self.assertRaisesRegex(ValueError, 'invalid address'):
+            verify_joint_placement(g, prices, result.witness, buffers,
+                                   {'rdram': 8, 'dmem': 7}, result.placement, memory_spaces=spaces)
+
     def test_joint_priced_real_tile_epilogue_subset(self):
         from dataclasses import replace
         from .g3_recipe import compile_g3_reference

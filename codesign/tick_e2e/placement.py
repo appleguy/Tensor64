@@ -621,7 +621,31 @@ def verify_static_subleases(graph, order, buffers, capacity, placement, bindings
                 raise ValueError('static sublease overlap: ' + key + ', ' + other_key)
 
 
-def verify_joint_placement(graph, prices, witness, buffers, capacity, placement, *, event_prices=None):
+def _joint_spaces(graph, order, buffers, capacity, memory_spaces):
+    """Validate explicitly assigned disjoint physical address spaces."""
+    if memory_spaces is None:
+        _validate(graph, order, buffers, capacity)
+        return {b.name: 'rdram' for b in buffers}, {'rdram': capacity}
+    if (not isinstance(capacity, dict) or not capacity or
+            any(k not in ('rdram', 'dmem', 'imem') or type(v) is not int or v <= 0
+                for k, v in capacity.items()) or not isinstance(memory_spaces, dict) or
+            set(memory_spaces) != {b.name for b in buffers} or
+            any(v not in capacity for v in memory_spaces.values())):
+        raise ValueError('invalid joint memory spaces')
+    _validate(graph, order, buffers, max(capacity.values()))
+    identities = {}
+    for b in buffers:
+        space = memory_spaces[b.name]
+        if space != 'rdram' and (b.code_evidence is not None or b.data_evidence is not None):
+            raise ValueError('linked RDRAM evidence cannot establish another memory space')
+        if b.storage is not None:
+            if b.storage in identities and identities[b.storage] != space:
+                raise ValueError('storage changes memory space between generations')
+            identities[b.storage] = space
+    return memory_spaces, capacity
+
+
+def verify_joint_placement(graph, prices, witness, buffers, capacity, placement, *, event_prices=None, memory_spaces=None):
     """Verify a fixed-choice schedule and address leases without solver state."""
     from graphlib import TopologicalSorter
     from .verify_schedule import verify_schedule
@@ -633,7 +657,7 @@ def verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
                         if e.service_ref is not None else e for e in graph.events))
         prices = event_prices
     order = tuple(TopologicalSorter({e.id: e.prerequisites for e in graph.events}).static_order())
-    _validate(graph, order, buffers, capacity)
+    spaces, capacities = _joint_spaces(graph, order, buffers, capacity, memory_spaces)
     if any(e.alt_group is not None for e in graph.events) or any(b.movable for b in buffers):
         raise ValueError('joint verification requires fixed choices and resident buffers')
     if set(placement) != {b.name for b in buffers}:
@@ -642,7 +666,7 @@ def verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
     storage = {}
     for i, a in enumerate(buffers):
         x = placement[a.name]
-        if (type(x) is not int or x < 0 or x % a.align or x + a.size > capacity or
+        if (type(x) is not int or x < 0 or x % a.align or x + a.size > capacities[spaces[a.name]] or
                 (a.fixed_address is not None and x != a.fixed_address)):
             raise ValueError('invalid address: ' + a.name)
         if witness[a.birth].start > witness[a.last_use].end:
@@ -653,7 +677,7 @@ def verify_joint_placement(graph, prices, witness, buffers, capacity, placement,
             storage[a.storage] = x
         for b in buffers[:i]:
             y = placement[b.name]
-            if (x < y + b.size and y < x + a.size and
+            if (spaces[a.name] == spaces[b.name] and x < y + b.size and y < x + a.size and
                     witness[a.birth].start <= witness[b.last_use].end and
                     witness[b.birth].start <= witness[a.last_use].end):
                 raise ValueError('timed live address alias: ' + a.name + ', ' + b.name)
