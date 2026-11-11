@@ -21,6 +21,7 @@
       "mode": "4k",
       "observed_record_bytes": 0,
       "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-4k-20261111T190713Z-t64-probe-console",
+      "record_buffer_limit": 4,
       "records_jsonl": "/Volumes/NVM/Tensor64-Private/working/profiler-4k-20261111T190713Z-t64-probe-console/records.jsonl",
       "session_log": "/Volumes/NVM/Tensor64-Private/working/profiler-4k-20261111T190713Z-t64-probe-console/session.log",
       "t64prof_done": false,
@@ -47,6 +48,7 @@
       "mode": "64k",
       "observed_record_bytes": 0,
       "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-64k-20261111T191041Z-t64-probe-console",
+      "record_buffer_limit": 4,
       "records_jsonl": "/Volumes/NVM/Tensor64-Private/working/profiler-64k-20261111T191041Z-t64-probe-console/records.jsonl",
       "session_log": "/Volumes/NVM/Tensor64-Private/working/profiler-64k-20261111T191041Z-t64-probe-console/session.log",
       "t64prof_done": false,
@@ -62,6 +64,8 @@
       "decode_status": "/Volumes/NVM/Tensor64-Private/working/profiler-small-20261111T191226Z-t64-probe-console/decode_status.txt",
       "decoded_record_address_range": null,
       "decoded_record_count": 0,
+      "expected_bytes_per_dma": 64,
+      "expected_dma_count": 8,
       "expected_transfer_bytes": 512,
       "failures": null,
       "first_tick": null,
@@ -73,6 +77,7 @@
       "mode": "small",
       "observed_record_bytes": 0,
       "output_dir": "/Volumes/NVM/Tensor64-Private/working/profiler-small-20261111T191226Z-t64-probe-console",
+      "record_buffer_limit": 4,
       "records_jsonl": "/Volumes/NVM/Tensor64-Private/working/profiler-small-20261111T191226Z-t64-probe-console/records.jsonl",
       "session_log": "/Volumes/NVM/Tensor64-Private/working/profiler-small-20261111T191226Z-t64-probe-console/session.log",
       "t64prof_done": false,
@@ -122,5 +127,9 @@
       "upload_log": "/Volumes/NVM/Tensor64-Private/working/profiler-sd-guest-20261111T191632Z-t64-probe-console/upload.log"
     }
   },
-  "status": "incomplete_no_guest_data"
+  "status": "incomplete_no_guest_data",
+  "stock_pi_reference": {
+    "64k_bytes_per_second": 19400000,
+    "measurement_comparison": "Unavailable for all modes because no profiler records or timestamps were emitted."
+  }
 }
