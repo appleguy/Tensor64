@@ -24,13 +24,23 @@ page timing and real bus turnarounds are not modeled.
 
 The bench also models 10 ns extra delay on both /RD edges (a digital sensitivity
 case, not an analog metastability model), and a single stalled-prefetch wait and
-recovery followed by eight words, and four register-bank reads. It checks that
+recovery followed by eight words, four register-bank reads, and 800
+combinations of /RD phase and memory-release offset around a second read.
+Those 800 cases match stock and return the next word with the immediate-address
+memory model. A wait/flush/nonsequential-restart case exposes a pre-existing
+stock hazard in an alternative model: if the backend latches the first request
+and returns it after the new-window FIFO flush, **both** controllers return the
+old word instead of the new one. The stock SC64 memory arbiter registers the
+selected request address (`fw/rtl/memory/memory_arbiter.sv`); this simplified
+model does not establish whether the exact scenario is reachable in the real
+system. It must be resolved or ruled out before deployment, not counted as a
+correctness pass. The bench checks that
 an ideal /RD edge first passes through both synchronizer stages before the read
 event and early output capture. The two-flop synchronizer is unchanged. Digital simulation cannot
 represent metastability: the first flop is assumed to resolve before the second
 samples it, and phase or delay coverage does not establish MTBF. Overlapping
-pending waits with new strobes/flushes, real N64 setup and multiple memory-bank
-cases require further tests.
+pending waits with other strobe/flush patterns, a realistic memory backend,
+real N64 setup and multiple memory-bank cases require further tests.
 
 The PI v2 model uses 13,786,880 weight bytes and **20** requests per G3 token,
 from `docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md`.
@@ -44,7 +54,9 @@ validated five-cycle result, and ignores extra input/SD traffic and contention.
 
 * FIFO-empty/wait remains handled by the stock path; bypass is inhibited while
   waiting, so it offers no early-data guarantee when prefetch cannot keep up.
-  Overlapping a pending wait, a new strobe or FIFO flush needs explicit testing.
+  An old backend response arriving after a new FIFO flush can produce stale
+  data in a latched-request model on both paths; real-arbiter reachability and
+  other overlapping waits/strobes need explicit testing.
 * Output enable and /RD synchronization are unchanged, but data changes earlier.
   Digital simulation excludes output pad delays, contention, hold time, and
   metastability; timing closure alone cannot establish console compatibility.
