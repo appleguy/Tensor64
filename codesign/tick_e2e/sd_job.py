@@ -59,11 +59,19 @@ def expand_sd_job(graph: Graph) -> Graph:
     previous = (start.id,)
     reads = []
     for i in range(LOOKUPS):
+        # The loop traces and snapshots CP0 before and after each blocking
+        # call, and checks its return value before advancing to the next row.
+        prepare = f'token.sd_read_prepare{i}'
         key = f'token.sd_read{i}'
-        reads.append(Event(key, 'sd_sector_read_opaque', previous, old.resources + ('cpu',),
+        finish = f'token.sd_read_finish{i}'
+        reads.append(Event(prepare, 'sd_read_prepare', previous, ('cpu',),
+                           SOURCE, 'g3.sd_read_prepare'))
+        reads.append(Event(key, 'sd_sector_read_opaque', (prepare,), old.resources + ('cpu',),
                            SOURCE, 'g3.sd_sector_read',
                            Quantity(SECTOR_BYTES, 'byte', 'SOURCE-CODE', SOURCE), writes=(refs[i],)))
-        previous = (key,)
+        reads.append(Event(finish, 'sd_read_finish', (key,), ('cpu',),
+                           SOURCE, 'g3.sd_read_finish'))
+        previous = (finish,)
     invalidate = Event('token.sd_cache_invalidate', 'sd_cache_invalidate', previous,
                        ('cpu',), SOURCE, 'g3.sd_cache_invalidate',
                        Quantity(LOOKUPS * SECTOR_BYTES, 'byte', 'SOURCE-CODE', SOURCE), reads=refs)
