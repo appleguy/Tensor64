@@ -3,6 +3,7 @@
 These are end-to-end CPU issue/poll timings, not isolated DMA service times.
 """
 import json
+import re
 import sys
 from pathlib import Path
 from verify import verify
@@ -22,5 +23,24 @@ def compare(raw_captures):
             for i, (size, direction) in enumerate(keys)]
 
 
+def compare_sessions(paths):
+    """Require successful receipts with the same *uploaded* ROM hash.
+
+    Receipt hashes describe the uploaded file, not a console ROM readback.
+    """
+    if len(paths) < 2:
+        raise ValueError('at least two sessions required')
+    dirs = [Path(path) for path in paths]
+    receipts = [json.loads((path / 'receipt.json').read_text()) for path in dirs]
+    hashes = [r.get('rom_sha256') for r in receipts]
+    if (any(r.get('status') != 'transcript_crc_verified' for r in receipts)
+            or any(not isinstance(h, str) or not re.fullmatch(r'[0-9a-f]{64}', h) for h in hashes)
+            or len(set(hashes)) != 1):
+        raise ValueError('unsuccessful or incompatible session receipts')
+    return {'rom_sha256': hashes[0], 'rom_readback': 'not established by comparison',
+            'captures': [str(path) for path in dirs],
+            'rows': compare([(path / 'raw.log').read_bytes() for path in dirs])}
+
+
 if __name__ == '__main__':
-    print(json.dumps(compare([Path(path).read_bytes() for path in sys.argv[1:]]), indent=2))
+    print(json.dumps(compare_sessions(sys.argv[1:]), indent=2))
