@@ -10,6 +10,7 @@ from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 
 SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:sd_run_job'
+LOOKUP_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:sd_compute_lbas,sd_token_start'
 SECTOR_BYTES = 512
 LOOKUPS = 8
 
@@ -28,7 +29,21 @@ def expand_sd_job(graph: Graph) -> Graph:
     if consumer is None or final_consumer is None or any(l.region.startswith('sd.row') for l in graph.leases):
         raise ValueError('expected unowned SD rows and Engram consumer')
     refs = tuple(f'sd.row{i}@0' for i in range(LOOKUPS))
-    previous = old.prerequisites
+    # sd_token_start computes the lookup addresses before e_step calls the
+    # input callback; on a miss the callback subsequently quiesces the chain.
+    quiesce = by.get('token.input_chain_quiesce')
+    lookup_deps = quiesce.prerequisites if quiesce else old.prerequisites
+    lookup = Event('token.sd_compute_lbas', 'sd_compute_lbas', lookup_deps,
+                   ('cpu',), LOOKUP_SOURCE, 'g3.sd_compute_lbas')
+    changed = {}
+    if quiesce:
+        changed[quiesce.id] = replace(quiesce, prerequisites=(lookup.id,))
+        previous = old.prerequisites
+    else:
+        previous = (lookup.id,)
+    cached = by.get('token.input_cached_row')
+    if cached:
+        changed[cached.id] = replace(cached, prerequisites=cached.prerequisites + (lookup.id,))
     reads = []
     for i in range(LOOKUPS):
         key = f'token.sd_read{i}'
@@ -44,11 +59,11 @@ def expand_sd_job(graph: Graph) -> Graph:
     consumer = replace(consumer, reads=consumer.reads + refs)
     # Timed real-Engram runs also snapshot the SD rows after projection.
     final_consumer = replace(final_consumer, reads=final_consumer.reads + refs)
-    replacements = {old.id: fence, consumer.id: consumer, final_consumer.id: final_consumer}
+    replacements = {old.id: fence, consumer.id: consumer, final_consumer.id: final_consumer, **changed}
     leases = tuple(Lease(f'sd.row{i}', 0, f'token.sd_read{i}', final_consumer.id)
                    for i in range(LOOKUPS))
     return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events)
-                   + tuple(reads) + (invalidate,), leases=graph.leases + leases, complete=False,
+                   + (lookup,) + tuple(reads) + (invalidate,), leases=graph.leases + leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
                        'SD cart read internals, failures and policy alternatives',
                        'SD buffer cross-token reuse and chain/IRQ handoff certification',

@@ -33,7 +33,8 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
     by = {e.id: e for e in graph.events}
     names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
              'token.input_cache_invalidate', 'token.input_decode')
-    if any(n not in by for n in names) or 'token.input_chain_quiesce' in by:
+    if (any(n not in by for n in names) or 'token.input_chain_quiesce' in by
+            or by['token.sd_usb'].operation != 'sd_usb'):
         raise ValueError('expected unexpanded G3 input path')
     pi = by['token.input_pi']
     if pi.operation != 'input_pi' or pi.size is None or pi.size.value != ROW_BYTES:
@@ -93,7 +94,8 @@ def expand_cache_hit(graph: Graph) -> Graph:
     by = {e.id: e for e in graph.events}
     names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
              'token.input_cache_invalidate', 'token.input_decode')
-    if (any(n not in by for n in names) or by['token.input_pi'].operation != 'input_pi'
+    if (any(n not in by for n in names) or by['token.sd_usb'].operation != 'sd_usb'
+            or by['token.input_pi'].operation != 'input_pi'
             or any(l.region == 'input.row' for l in graph.leases)):
         raise ValueError('expected unexpanded G3 input path')
     present = Event('token.input_cached_row', 'external_input',

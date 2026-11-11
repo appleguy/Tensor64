@@ -1,7 +1,7 @@
 import unittest
 from .codec import dumps, loads
 from .g3_recipe import compile_g3_reference
-from .input_row import expand_cache_miss
+from .input_row import expand_cache_miss, expand_cache_hit
 from .sd_job import expand_sd_job
 from .compiler import compile_token_graph
 from .spec import Spec
@@ -14,6 +14,8 @@ class SDJobTest(unittest.TestCase):
         graph = expand_sd_job(base)
         e = {x.id: x for x in graph.events}
         self.assertEqual(('token.input_chain_quiesce',), e['token.sd_read0'].prerequisites)
+        self.assertEqual(('token.sd_compute_lbas',), e['token.input_chain_quiesce'].prerequisites)
+        self.assertEqual(('cpu',), e['token.sd_compute_lbas'].resources)
         for i in range(8):
             read = e[f'token.sd_read{i}']
             self.assertEqual(512, read.size.value)
@@ -35,3 +37,19 @@ class SDJobTest(unittest.TestCase):
             compile_token_graph(Spec.from_dict(supported()), sd_job=1)
         with self.assertRaises(ValueError):
             expand_sd_job(graph)
+
+    def test_reject_wrong_expansion_order(self):
+        graph = expand_sd_job(compile_g3_reference())
+        with self.assertRaises(ValueError):
+            expand_cache_miss(graph, rom_base=0x10000000, token=0)
+        with self.assertRaises(ValueError):
+            expand_cache_hit(graph)
+
+    def test_cache_hit_follows_sd_address_calculation_not_sd_drain(self):
+        graph = compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True, sd_job=True)
+        e = {x.id: x for x in graph.events}
+        self.assertIn('token.sd_compute_lbas', e['token.input_cached_row'].prerequisites)
+        self.assertEqual(('token.sd_compute_lbas',), e['token.sd_read0'].prerequisites)
+        self.assertNotIn('token.sd_usb', e['token.input_cached_row'].prerequisites)
+        self.assertIn('token.sd_usb', e['token.engram_cpu'].prerequisites)
+        self.assertEqual(graph, loads(dumps(graph)))
