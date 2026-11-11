@@ -10,11 +10,12 @@ from __future__ import annotations
 from dataclasses import replace
 import re
 
+from . import g3_recipe
 from .compiler import compile_token_graph
 from .event_ir import Graph, Lease
 from .spec import Spec
 
-_RING = re.compile(r'ring([0-2])\.(shared|expert)@(\d+)')
+_RING = re.compile(r'ring(\d+)\.(shared|expert)@(\d+)')
 LOADS_PER_TOKEN = 10  # 5 groups x 2 source-backed layers
 
 
@@ -30,8 +31,8 @@ def _region(ref: str, token: int, scratch_base: dict[str, int]) -> str:
         # than accidentally aliased to another token's scratch allocation.
         return f't{token}.{ref}'
     slot, phase, generation = int(match[1]), match[2], int(match[3])
-    absolute_load = token * LOADS_PER_TOKEN + generation * 3 + slot
-    return f'ring{absolute_load % 3}.{phase}@{absolute_load // 3}'
+    absolute_load = token * LOADS_PER_TOKEN + generation * g3_recipe.RING_SLOTS + slot
+    return f'ring{absolute_load % g3_recipe.RING_SLOTS}.{phase}@{absolute_load // g3_recipe.RING_SLOTS}'
 
 
 def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job: bool = False,
@@ -121,9 +122,9 @@ def compile_sequence(spec: Spec, count: int, *, first_token: bool = True, sd_job
                     # the exact slots reused by this token's first three.
                     # Weight addressing needs prior published routes, not this
                     # token's sampled input; each phase waits for its own slot.
-                    m = re.fullmatch(r'load0([0-2])\.(shared|expert_allowed)', event.id)
-                    if m:
-                        previous_load = LOADS_PER_TOKEN - 3 + int(m[1])
+                    m = re.fullmatch(r'load(\d\d)\.(shared|expert_allowed)', event.id)
+                    if m and int(m[1]) < g3_recipe.RING_SLOTS:
+                        previous_load = LOADS_PER_TOKEN - g3_recipe.RING_SLOTS + int(m[1])
                         previous_pass = 4 * (previous_load // 2) + 2 + previous_load % 2
                         release = ('shared_retired' if m[2] == 'shared' else 'retired')
                         dependencies = tuple(x for x in dependencies if x != prefix + 'token.input_decode')

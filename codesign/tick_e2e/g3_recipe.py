@@ -19,6 +19,8 @@ from .tile_kernel import tiled_gemv
 from .gemv_kernel import gemv
 from . import ffn_overlap, attention, shared_scratch, dmem_ownership
 
+RING_SLOTS = 3  # weight ring slot count; the 4-slot/2-slot sweeps set this before compiling
+
 SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
 ROUTE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage'
 STREAM_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize'
@@ -166,7 +168,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         load[k] = b.add(f'load{k:02d}.cache_finalize', 'cpu', deps=(expert,),
                         kind='cache_invalidate', source=STREAM_SOURCE)
 
-    for k in range(3):
+    for k in range(min(RING_SLOTS, g3.GROUPS * 2)):
         schedule_load(k, inp, inp)
     prior = inp
     for group in range(g3.GROUPS):
@@ -182,8 +184,8 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
                 if visit == 0:
                     ready = b.add(f'pass{idx:02d}.map', 'cpu', deps=(ready,), kind='cpu')
                 shared, prior = registry.expand('g3.pass', b, idx, ready, cfg)
-                if visit == 1 and k + 3 < g3.GROUPS * 2:
-                    schedule_load(k + 3, shared, prior)
+                if visit == 1 and k + RING_SLOTS < g3.GROUPS * 2:
+                    schedule_load(k + RING_SLOTS, shared, prior)
     token_end = b.add('token.runtime_end', 'cpu', deps=(prior,), kind='runtime_token_end', source='benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end')
     final_norm = b.add('token.final_norm_quant', 'cpu', deps=(token_end,), kind='norm_quant', source=HEAD_SOURCE)
     head_a = registry.expand('g3.gemv', b, 'token.rank_a', 128, g3.D, final_norm, cfg)
@@ -201,7 +203,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
             ('shared', f'load{k:02d}.shared', f'p{last_pass:02d}.shared_retired'),
             ('expert', f'load{k:02d}.expert', f'p{last_pass:02d}.retired'),
         ):
-            leases.append(Lease(f'ring{k % 3}.{part}', k // 3, acquire, release))
+            leases.append(Lease(f'ring{k % RING_SLOTS}.{part}', k // RING_SLOTS, acquire, release))
     leases.extend(b.extra_leases)
     # Attach versioned ring-region accesses to the DMA writes and RSP weight
     # reads. Other runtime buffers remain deliberately unmodelled.
@@ -210,7 +212,7 @@ def compile_g3_reference(*, first_token: bool = False) -> Graph:
         match = re.fullmatch(r'load(\d+)\.(shared|expert)', event.id)
         if match:
             k, part = int(match.group(1)), match.group(2)
-            event = replace(event, writes=(f'ring{k % 3}.{part}@{k // 3}',))
+            event = replace(event, writes=(f'ring{k % RING_SLOTS}.{part}@{k // RING_SLOTS}',))
         match = re.fullmatch(r'p(\d+)\.(q|k|v|o|wg|wu|wd|eg|eu|ed)\.rsp\d+', event.id)
         if not match:
             match = re.fullmatch(r'p(\d+)\.(wg|wu)\.tile\d+\.compute', event.id)
