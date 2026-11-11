@@ -108,13 +108,70 @@ def parse_group_log(text, expected=27232):
                       'under-one-wrap bound. Status is sampled after each clock read. '
                       'No cross-group time origin or DMA issue/completion edge is provided.')}
 
+def unwrap_command_windows(groups, commands, cpu_hz, dp_hz):
+    """Unwrap within independently bounded commands, without inventing a clock phase.
+
+    Each command must bracket execution in the *same capture*, with a CPU
+    observation before enqueue and another after completion. Groups must be
+    partitioned in execution order. Clock rates are positive integer Hz; the
+    DP clock must independently be known to run continuously in this mode.
+    """
+    if any(type(x) is not int or x <= 0 for x in (cpu_hz, dp_hz)):
+        raise ValueError('invalid clock rates')
+    if not isinstance(commands, list) or not commands:
+        raise ValueError('command windows missing')
+    cursor = 0
+    result = []
+    for command in commands:
+        count = command.get('groups')
+        start, end = command.get('cpu_start'), command.get('cpu_end')
+        if (type(count) is not int or count <= 0 or
+                any(type(x) is not int or not 0 <= x <= 0xffffffff for x in (start, end))):
+            raise ValueError('invalid command window')
+        if cursor + count > len(groups):
+            raise ValueError('command groups exceed capture')
+        cpu_delta = (end - start) & 0xffffffff
+        if not cpu_delta or cpu_delta * dp_hz >= MODULUS * cpu_hz:
+            raise ValueError('CPU command window is empty or at least one DP wrap')
+        # Ceiling allows a fractional clock phase at the two observations.
+        bound = (cpu_delta * dp_hz + cpu_hz - 1) // cpu_hz
+        if bound >= MODULUS:
+            raise ValueError('rounded command bound reaches a DP wrap')
+        first = groups[cursor]['start_clock']
+        previous = 0
+        rows = []
+        for group in groups[cursor:cursor + count]:
+            s = (group['start_clock'] - first) % MODULUS
+            e = (group['end_clock'] - first) % MODULUS
+            if s < previous or e < s or e > bound:
+                raise ValueError('group order or duration exceeds CPU command window')
+            rows.append({**group, 'start_relative_ticks': s,
+                         'end_relative_ticks': e, 'duration_ticks': e - s})
+            previous = e
+        result.append({'cpu_start': start, 'cpu_end': end, 'cpu_ticks': cpu_delta,
+                       'dp_window_upper_ticks': bound, 'groups': rows})
+        cursor += count
+    if cursor != len(groups):
+        raise ValueError('unassigned group records')
+    return {'commands': result, 'dp_wrap_seconds': MODULUS / dp_hz,
+            'scope': ('Relative to each command first group only; CPU/DP phase is unknown. '
+                      'Requires same-capture pre-enqueue/post-completion windows, a continuous '
+                      'DP clock, correct rates, and fewer than 2^32 CPU ticks per window.')}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--group-log', action='store_true', help='read experimental T64RSPTRACE USB log')
+    parser.add_argument('--command-windows', type=Path, help='JSON: cpu_hz, dp_hz, commands with cpu_start, cpu_end and groups')
     args = parser.parse_args()
     result = parse_group_log(args.input.read_text(errors='replace')) if args.group_log else analyze(json.loads(args.input.read_text()))
+    if args.command_windows:
+        if not args.group_log:
+            parser.error('--command-windows requires --group-log')
+        windows = json.loads(args.command_windows.read_text())
+        result = unwrap_command_windows(result['groups'], windows['commands'], windows['cpu_hz'], windows['dp_hz'])
     args.output.write_text(json.dumps(result, indent=2) + '\n')
 
 

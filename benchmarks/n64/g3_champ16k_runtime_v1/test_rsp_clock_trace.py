@@ -1,9 +1,22 @@
 import unittest
 
-from rsp_clock_trace import analyze, parse_group_log, MODULUS
+from rsp_clock_trace import analyze, parse_group_log, unwrap_command_windows, MODULUS
 
 
 class ClockTraceTest(unittest.TestCase):
+    def test_command_bounds_allow_wrap_and_reject_ambiguity(self):
+        groups = [{'start_clock': MODULUS - 4, 'end_clock': 1},
+                  {'start_clock': 3, 'end_clock': 8}]
+        window = [{'cpu_start': 0xfffffff8, 'cpu_end': 12, 'groups': 2}]
+        result = unwrap_command_windows(groups, window, 3, 4)
+        self.assertEqual([g['duration_ticks'] for g in result['commands'][0]['groups']], [5, 5])
+        self.assertEqual(result['commands'][0]['groups'][1]['start_relative_ticks'], 7)
+        for bad in ([{'cpu_start': 0, 'cpu_end': MODULUS, 'groups': 2}],
+                    [{'cpu_start': 0, 'cpu_end': 2, 'groups': 2}],
+                    [{'cpu_start': 0, 'cpu_end': 20, 'groups': 1}]):
+            with self.assertRaises(ValueError):
+                unwrap_command_windows(groups, bad, 3, 4)
+
     def test_group_log_rejects_loss_and_decodes_wrap(self):
         log = ('T64RSPTRACE,META,count=1,capacity=2,expected=1\n'
                'T64RSPTRACE,GROUP,index=0,start=01fffffe,end=00000003\n')
