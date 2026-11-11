@@ -23,12 +23,12 @@ for root in "$@"; do
         elif ($e | contains("unknown/duplicate reviewed candidate")) then "missing_or_duplicate_candidate_id"
         elif ($e | contains("rejected draft has no reason")) then "reject_missing_reason"
         elif ($e | contains("intent but no completion receipt")) then "unknown_effect_missing_receipt"
-        elif ($e | contains("timeout") or contains("deadline exceeded") or contains("connection reset") or contains("EOF")) then "unknown_effect_transport"
-        elif ($e | contains("host is down") or contains("no route to host") or contains("connection refused")) then "unreachable_before_completion"
+        elif ($e | contains("host is down") or contains("no route to host") or contains("connection refused") or contains("connect: operation timed out")) then "unreachable_before_completion"
+        elif ($e | contains("timeout") or contains("timed out") or contains("deadline exceeded") or contains("connection reset") or contains("EOF")) then "incomplete_critic_response"
         else "unclassified"
         end;
       def retryable($c):
-        ["model_loading_503","malformed_critic_json","accept_contradicts_rubric","candidate_hash_mismatch","missing_or_duplicate_candidate_id","reject_missing_reason","unreachable_before_completion"] | index($c) != null;
+        ["model_loading_503","malformed_critic_json","accept_contradicts_rubric","candidate_hash_mismatch","missing_or_duplicate_candidate_id","reject_missing_reason","unreachable_before_completion","incomplete_critic_response"] | index($c) != null;
       (.error // "<missing error>") as $e |
       cause($e) as $c |
       {record_path:$path,call_directory_pattern:(($path | sub("/qa-critic-held-v4.*\\.json$"; "/calls/qa-critic-pass-v4-sabi*"))),outcome:.outcome,cause:$c,retryable:retryable($c),error:$e,candidates:(.drafts|length),candidate_ids:([.drafts[]?.candidate_id])}
