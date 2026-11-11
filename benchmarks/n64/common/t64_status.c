@@ -60,6 +60,18 @@ static t64_font_t font_reg;
 static t64_font_t font_bold;
 static bool font_loaded;
 
+/* Palette constants: calm, high-contrast, uncluttered */
+#define COLOR_BG          0x0001 /* Deep black */
+#define COLOR_TEXT_WHITE  0xffff /* Primary white */
+#define COLOR_TEXT_MUTED  0xce79 /* Neutral light grey (~80%) */
+#define COLOR_TEXT_DIM    0x94b3 /* Secondary grey (~55%) */
+#define COLOR_TRACK_BG    0x2109 /* Subtle dark grey bar track */
+
+/* Accent colours (strictly 1 accent per phase) */
+#define ACCENT_PASS       0x07e1 /* Calm soft green */
+#define ACCENT_RUN        0xfd20 /* Warm golden amber */
+#define ACCENT_FAIL       0xf801 /* Signal red */
+
 static void beat(int overflow) {
     (void)overflow;
     ++heartbeat;
@@ -127,6 +139,7 @@ static void draw_glyph(int x, int y, char c, uint16_t color, const t64_font_t *f
     }
 }
 
+/* Draws text strictly bounded within title-safe margin (clamp right edge at 294) */
 static void draw_text(int x, int y, const char *str, uint16_t color, bool bold) {
     if (!font_loaded) {
         graphics_set_color(((uint32_t)color << 16) | color, 0);
@@ -134,7 +147,13 @@ static void draw_text(int x, int y, const char *str, uint16_t color, bool bold) 
         return;
     }
     const t64_font_t *f = (bold && font_bold.data) ? &font_bold : &font_reg;
+    const int max_right = 294;
     while (*str) {
+        if (x + f->hdr.cell_width > max_right) {
+            if (x + f->hdr.cell_width <= (int)screen_w - 6)
+                draw_glyph(x, y, '.', color, f);
+            break;
+        }
         draw_glyph(x, y, *str, color, f);
         x += f->hdr.cell_width;
         str++;
@@ -165,6 +184,14 @@ static void draw_bar(int x, int y, int w, int h, unsigned cur, unsigned total, u
     }
 }
 
+static uint16_t get_phase_color(const char *ph) {
+    if (!ph) return COLOR_TEXT_WHITE;
+    if (strstr(ph, "IDLE") || strstr(ph, "PASS") || strstr(ph, "DONE")) return ACCENT_PASS;
+    if (strstr(ph, "RUN") || strstr(ph, "VERIFY")) return ACCENT_RUN;
+    if (strstr(ph, "FAIL") || strstr(ph, "ERR") || strstr(ph, "CRASH")) return ACCENT_FAIL;
+    return COLOR_TEXT_WHITE;
+}
+
 static void draw_beat(void) {
     volatile uint16_t *pixels = UncachedAddr(screen->buffer);
     unsigned stride = screen->stride / 2;
@@ -172,11 +199,11 @@ static void draw_beat(void) {
     unsigned bx = screen_w - (mode_is_park ? 34 : 32);
     unsigned by = mode_is_park ? 22 : 6;
     unsigned bsz = mode_is_park ? 8 : 6;
-    uint16_t col = (n & 1u) ? 0x07e1 : 0x0201; /* Flashing green indicator inside safe area */
+    uint16_t col = (n & 1u) ? ACCENT_PASS : COLOR_TRACK_BG;
     for (unsigned y = 0; y < bsz; ++y)
         for (unsigned x = 0; x < bsz; ++x)
             pixels[(by + y) * stride + bx + x] =
-                (y == 0 || y == bsz - 1 || x == 0 || x == bsz - 1 || (n & 1u)) ? col : 0x0001;
+                (y == 0 || y == bsz - 1 || x == 0 || x == bsz - 1 || (n & 1u)) ? col : COLOR_BG;
 }
 
 unsigned t64_status_framebuffer_bytes(void) {
@@ -189,15 +216,19 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     screen_w = 320;
     screen_h = is_park ? 240 : 64;
     
+    /* VI Settings:
+     * Full Park mode: standard 320x240 NTSC active field (lines 34..274).
+     * Workload mode: 320x64 compact HUD band. Libdragon configures VI_V_VIDEO
+     * to scan only active lines (122..186); scanlines outside the band remain in
+     * hardware blanking (0/7.5 IRE pure black), preventing stale memory artifacts on TV.
+     */
     const resolution_t res = {screen_w, screen_h, false};
     display_init(res, DEPTH_16_BPP, 1, GAMMA_NONE, FILTERS_RESAMPLE);
     screen = display_get();
-    graphics_fill_screen(screen, 0x0001); /* Dark background */
+    graphics_fill_screen(screen, COLOR_BG);
     
-    /* Initialize SDFS for SD card font loading */
     debug_init_sdfs("sd:/", -1);
     
-    /* Try loading SF Mono atlases from SD card */
     const char *reg_name = is_park ? "sd:/fonts/sf-mono/sf_mono_regular_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_regular_7x14.bin";
     const char *bold_name = is_park ? "sd:/fonts/sf-mono/sf_mono_semibold_8x16.bin" : "sd:/fonts/sf-mono/sf_mono_semibold_7x14.bin";
     
@@ -211,24 +242,23 @@ void t64_status_init_mode(const char *rom, const char *sha8, bool is_park) {
     if (workload_hdr.magic[0] == 'T' && workload_hdr.magic[7] == '1' && workload_hdr.deploy_time[0] != '0') {
         snprintf(deploy_stamp, sizeof(deploy_stamp), "%.19s", workload_hdr.deploy_time);
     } else {
-        snprintf(deploy_stamp, sizeof(deploy_stamp), "2026-11-11 14:20");
+        snprintf(deploy_stamp, sizeof(deploy_stamp), "2026-11-11 14:20:00");
     }
     
     snprintf(heading, sizeof(heading), "%.14s  %.8s", rom, sha8);
     snprintf(phase_str, sizeof(phase_str), "BOOT");
     
-    /* Render initial screen */
-    int margin_x = 26; /* 8.1% of 320 */
-    int margin_y = is_park ? 20 : 6;
+    int margin_x = 26;
+    int margin_y = is_park ? 20 : 5;
     
-    draw_text(margin_x, margin_y, heading, 0xffff, true);
-    draw_text(margin_x + (is_park ? 130 : 130), margin_y, deploy_stamp, 0xbdff, false);
-    
+    draw_text(margin_x, margin_y, heading, COLOR_TEXT_WHITE, true);
     if (is_park) {
-        draw_text(margin_x, margin_y + 24, "PHASE:", 0xbdff, false);
-        draw_text(margin_x + 56, margin_y + 24, "BOOT", 0x07e1, true);
+        draw_text(margin_x + 130, margin_y, deploy_stamp, COLOR_TEXT_MUTED, false);
+        draw_text(margin_x, margin_y + 26, "STATUS:", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x + 64, margin_y + 26, "BOOT", COLOR_TEXT_WHITE, true);
     } else {
-        draw_text(margin_x, margin_y + 14, "BOOT", 0x07e1, true);
+        draw_text(margin_x, margin_y + 15, "BOOT", COLOR_TEXT_WHITE, true);
+        draw_text(margin_x + 140, margin_y + 15, deploy_stamp, COLOR_TEXT_MUTED, false);
     }
     
     draw_beat();
@@ -259,7 +289,6 @@ int t64_status_screenshot(void) {
     uint32_t height = screen_h;
     uint32_t stride = screen->stride;
     
-    /* Four big-endian u32s: DATATYPE_SCREENSHOT, 2 bpp, width, height */
     uint32_t header[4];
     header[0] = __builtin_bswap32(DATATYPE_SCREENSHOT);
     header[1] = __builtin_bswap32(2);
@@ -277,15 +306,6 @@ int t64_status_screenshot(void) {
 #endif
 }
 
-static uint16_t get_phase_color(const char *ph) {
-    if (!ph) return 0xffff;
-    if (strstr(ph, "IDLE") || strstr(ph, "PASS") || strstr(ph, "DONE")) return 0x07e1; /* Bright green */
-    if (strstr(ph, "RUN")) return 0x03ff; /* Cyan */
-    if (strstr(ph, "VERIFY")) return 0xfd20; /* Gold */
-    if (strstr(ph, "FAIL") || strstr(ph, "ERR") || strstr(ph, "CRASH")) return 0xf801; /* Red */
-    return 0xffff; /* White */
-}
-
 void t64_status_update(const t64_status_data *d) {
     if (!screen_ready || !screen) return;
     
@@ -293,67 +313,68 @@ void t64_status_update(const t64_status_data *d) {
     uint16_t ph_color = get_phase_color(d->phase);
     
     int margin_x = 26;
-    int margin_y = mode_is_park ? 20 : 6;
     
-    /* Clear client area */
-    draw_rect(margin_x, margin_y + (mode_is_park ? 20 : 12), screen_w - margin_x - 36, screen_h - margin_y - (mode_is_park ? 22 : 12), 0x0001);
-    
-    char s[64];
     if (mode_is_park) {
-        draw_text(margin_x, margin_y + 24, "PHASE:", 0xbdff, false);
-        draw_text(margin_x + 56, margin_y + 24, phase_str, ph_color, true);
+        int margin_y = 20;
+        draw_rect(margin_x, margin_y + 24, screen_w - margin_x - 36, screen_h - margin_y - 28, COLOR_BG);
+        
+        char s[64];
+        draw_text(margin_x, margin_y + 26, "STATUS:", COLOR_TEXT_MUTED, false);
+        draw_text(margin_x + 64, margin_y + 26, phase_str, ph_color, true);
         if (d->reason && d->reason[0])
-            draw_text(margin_x + 160, margin_y + 24, d->reason, 0xbdff, false);
+            draw_text(margin_x + 160, margin_y + 26, d->reason, COLOR_TEXT_MUTED, false);
             
         snprintf(s, sizeof(s), "Tokens:  %u / %u", d->token, d->tokens);
-        draw_text(margin_x, margin_y + 48, s, 0xffff, false);
-        draw_bar(margin_x + 160, margin_y + 50, 90, 8, d->token, d->tokens, ph_color, 0x2109);
+        draw_text(margin_x, margin_y + 50, s, COLOR_TEXT_WHITE, false);
+        draw_bar(margin_x + 160, margin_y + 53, 100, 8, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
         
         snprintf(s, sizeof(s), "Prompts: %u / %u", d->prompt, d->prompts);
-        draw_text(margin_x, margin_y + 68, s, 0xffff, false);
-        draw_bar(margin_x + 160, margin_y + 70, 90, 8, d->prompt, d->prompts, 0x03ff, 0x2109);
+        draw_text(margin_x, margin_y + 70, s, COLOR_TEXT_WHITE, false);
+        draw_bar(margin_x + 160, margin_y + 73, 100, 8, d->prompt, d->prompts, ph_color, COLOR_TRACK_BG);
         
         if (d->measured_tokens > 0 && d->total_ticks > 0) {
             double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
             double tok_s = ms_tok > 0 ? (1000.0 / ms_tok) : 0.0;
             snprintf(s, sizeof(s), "Speed:   %.1f ms/tok (%.1f tok/s)", ms_tok, tok_s);
-            draw_text(margin_x, margin_y + 96, s, 0x03ff, false);
+            draw_text(margin_x, margin_y + 98, s, COLOR_TEXT_MUTED, false);
         }
         
         if (d->pi_bytes > 0 && d->measured_tokens > 0) {
             double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
             snprintf(s, sizeof(s), "PI:      %.2f MB/tok", pi_mb);
-            draw_text(margin_x, margin_y + 116, s, 0x03ff, false);
+            draw_text(margin_x, margin_y + 118, s, COLOR_TEXT_MUTED, false);
         }
         
         if (d->verification && d->verification[0]) {
             uint16_t vcol = get_phase_color(d->verification);
-            snprintf(s, sizeof(s), "Verify:  %s", d->verification);
-            draw_text(margin_x, margin_y + 144, s, vcol, true);
+            snprintf(s, sizeof(s), "Verify:  %.24s", d->verification);
+            draw_text(margin_x, margin_y + 146, s, vcol, true);
         }
     } else {
-        draw_text(margin_x, margin_y + 14, phase_str, ph_color, true);
-        snprintf(s, sizeof(s), "%u/%u", d->token, d->tokens);
-        draw_text(margin_x + 80, margin_y + 14, s, 0xffff, false);
-        draw_bar(margin_x + 140, margin_y + 16, 110, 6, d->token, d->tokens, ph_color, 0x2109);
+        /* Workload 320x64 strip: non-overlapping fixed pitch with dedicated bar row */
+        draw_rect(margin_x, 19, screen_w - margin_x - 32, 45, COLOR_BG);
         
+        /* Row 1 (y = 20): Phase + Tokens + Deploy time */
+        char s[64];
+        draw_text(margin_x, 20, phase_str, ph_color, true);
+        snprintf(s, sizeof(s), "Tokens %u/%u", d->token, d->tokens);
+        draw_text(margin_x + 35, 20, s, COLOR_TEXT_MUTED, false);
+        draw_text(margin_x + 140, 20, deploy_stamp, COLOR_TEXT_DIM, false);
+        
+        /* Row 2 (y = 35): Dedicated full-width progress bar */
+        draw_bar(margin_x, 37, 268, 6, d->token, d->tokens, ph_color, COLOR_TRACK_BG);
+        
+        /* Row 3 (y = 47): Metrics & verify result */
         if (d->measured_tokens > 0 && d->total_ticks > 0) {
             double ms_tok = (double)d->total_ticks / (d->measured_tokens * (TICKS_PER_SECOND / 1000.0));
-            double tok_s = ms_tok > 0 ? (1000.0 / ms_tok) : 0.0;
-            snprintf(s, sizeof(s), "P:%u/%u  %.1fms/t (%.1ft/s)", d->prompt, d->prompts, ms_tok, tok_s);
+            double pi_mb = (d->pi_bytes > 0) ? (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0)) : 0.0;
+            snprintf(s, sizeof(s), "P:%u/%u  %.1fms/t  PI:%.1fM/t  %.7s",
+                     d->prompt, d->prompts, ms_tok, pi_mb, d->verification ? d->verification : "PENDING");
         } else {
-            snprintf(s, sizeof(s), "Prompts: %u/%u", d->prompt, d->prompts);
+            snprintf(s, sizeof(s), "P:%u/%u  Verify: %.12s",
+                     d->prompt, d->prompts, d->verification ? d->verification : "PENDING");
         }
-        draw_text(margin_x, margin_y + 27, s, 0x03ff, false);
-        
-        if (d->pi_bytes > 0 && d->measured_tokens > 0) {
-            double pi_mb = (double)d->pi_bytes / (d->measured_tokens * (1024.0 * 1024.0));
-            snprintf(s, sizeof(s), "PI:%.1fM/t  Verify:%s", pi_mb, d->verification ? d->verification : "-");
-        } else {
-            snprintf(s, sizeof(s), "Verify: %s", d->verification ? d->verification : "-");
-        }
-        uint16_t vcol = d->verification ? get_phase_color(d->verification) : 0xffff;
-        draw_text(margin_x, margin_y + 40, s, vcol, false);
+        draw_text(margin_x, 47, s, COLOR_TEXT_MUTED, false);
     }
     
     draw_beat();
@@ -366,25 +387,26 @@ void t64_status_idle(const char *park_time, const char *rom, const char *sha8, c
         
     snprintf(phase_str, sizeof(phase_str), "IDLE");
     int margin_x = 26;
-    int margin_y = mode_is_park ? 20 : 6;
+    int margin_y = mode_is_park ? 20 : 5;
     
-    draw_rect(0, 0, screen_w, screen_h, 0x0001);
+    draw_rect(0, 0, screen_w, screen_h, COLOR_BG);
     
     snprintf(heading, sizeof(heading), "%.14s  %.8s", rom ? rom : "park", sha8 ? sha8 : "");
-    draw_text(margin_x, margin_y, heading, 0xffff, true);
+    draw_text(margin_x, margin_y, heading, COLOR_TEXT_WHITE, true);
     if (park_time && park_time[0])
-        draw_text(margin_x + 130, margin_y, park_time, 0xbdff, false);
+        draw_text(margin_x + 130, margin_y, park_time, COLOR_TEXT_MUTED, false);
     else
-        draw_text(margin_x + 130, margin_y, deploy_stamp, 0xbdff, false);
+        draw_text(margin_x + 130, margin_y, deploy_stamp, COLOR_TEXT_MUTED, false);
         
-    draw_text(margin_x, margin_y + 28, "STATUS:", 0xbdff, false);
-    draw_text(margin_x + 64, margin_y + 28, "IDLE", 0x07e1, true);
+    draw_text(margin_x, margin_y + 26, "STATUS:", COLOR_TEXT_MUTED, false);
+    draw_text(margin_x + 64, margin_y + 26, "IDLE", ACCENT_PASS, true);
     
     char s[48];
     if (result && result[0]) {
-        snprintf(s, sizeof(s), "Last Result: %s", result);
+        snprintf(s, sizeof(s), "Last Result: %.24s", result);
         draw_text(margin_x, margin_y + 54, s, get_phase_color(result), false);
     }
+    draw_text(margin_x, margin_y + 76, "Standby: ready for workload run", COLOR_TEXT_DIM, false);
     
     draw_beat();
     display_show(screen);
@@ -398,14 +420,14 @@ void t64_status_crash(const char *kind, int code, uint32_t epc) {
     crash_busy = 1;
     snprintf(phase_str, sizeof(phase_str), "CRASH");
     int margin_x = 26;
-    int margin_y = mode_is_park ? 20 : 6;
+    int margin_y = mode_is_park ? 20 : 5;
     
     draw_rect(margin_x, margin_y + 16, screen_w - margin_x - 30, screen_h - margin_y - 18, 0x8001);
     char s[48];
     snprintf(s, sizeof(s), "CRASH: %s code=%d", kind ? kind : "EXC", code);
-    draw_text(margin_x + 4, margin_y + 20, s, 0xffff, true);
+    draw_text(margin_x + 4, margin_y + 20, s, COLOR_TEXT_WHITE, true);
     snprintf(s, sizeof(s), "EPC: 0x%08X", (unsigned)epc);
-    draw_text(margin_x + 4, margin_y + 36, s, 0xffff, false);
+    draw_text(margin_x + 4, margin_y + 36, s, COLOR_TEXT_WHITE, false);
     
     display_show(screen);
 #ifndef T64_STATUS_NO_SCREENSHOTS
