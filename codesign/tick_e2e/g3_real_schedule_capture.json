@@ -34,6 +34,16 @@
       "total_ticks": 4665291265,
       "ticks_per_second": 46875000,
       "ms_per_token": 777.5485441666667
+    },
+    {
+      "run": "B2",
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_real_schedule_prepared/runB2",
+      "rom_sha256": "21e8b016b31b69f4f42f72f9a74e1d1b537a5ddcddead4749cc6f9f9b1257c47",
+      "guest_log_sha256": "200bfcadcdab4149d266eebbcb78ea822350f55388eacea6e88ba9e04958664c",
+      "tokens_exact": 128,
+      "total_ticks": 4665194883,
+      "ticks_per_second": 46875000,
+      "ms_per_token": 777.5324805
     }
   ],
   "per_token_boundaries": {
