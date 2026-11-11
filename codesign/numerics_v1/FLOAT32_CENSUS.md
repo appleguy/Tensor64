@@ -208,3 +208,24 @@ argmax/unique check plus all handoffs. `solve_allowed` lets a caller restrict
 eligible alternatives before cost comparison; neither route preservation nor
 an optimal synthetic schedule establishes exact gate arithmetic or deployment
 safety. No eligible alternative has fully calibrated real prices yet.
+
+### Route-preserving hybrid forward
+
+`/Volumes/NVM/Tensor64-Private/working/numerics_v1/hybrid_preserve_quality.py`
+and `.json` repeat the earlier three-token CPU hybrid experiment, substituting
+the f32 winner from the **hybrid's own current logits** for the quantized
+argmax. Gate and other integer-emulated intermediates are unchanged. On eight
+teacher-forced DEV windows, maximum logit difference versus the float trainer
+was **0.086730480**, with 0/8 raw or sampler top-1 changes. Independent greedy
+generation matched 24/24 tokens across three steps. There were 2,800 router,
+11,760 RMS and 44,800 attention candidate vectors and no observed clipping.
+This is not proof the hybrid takes the same route as the float model: upstream
+interventions may change its logits. It is neither all-integer inference nor a
+guest/ROM test; float dots, weights, attention value multiply and head remain.
+
+`route_preserving.h` is a standalone C reference for the split (not deployed):
+it rejects nonfinite f32, equal f32 maxima and quantized inputs where the
+original winner is not a quantized maximum. Its caller owns quantization and
+clipping policy. Randomized C/Python tests compare ID and gate exactly and
+check failure leaves outputs intact. It does not prove the RSP implementation
+or the numerical equivalence of the approximate gate.

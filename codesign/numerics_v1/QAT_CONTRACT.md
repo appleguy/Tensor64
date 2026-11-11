@@ -84,3 +84,12 @@ excludes f32 evaluation, scale outside the range, upstream dot error and the
 weight/requantization consumers. Randomized C/PyTorch agreement, exact tie and
 overflow cases, the rational bound, and STE gradient are covered by
 `test_epilogue_reference.py`.
+
+The optional route-preserving variant is also defined by
+`route_preserving.h`/`route_preserving.py`: retain the unique f32 maximum ID,
+require that it remains a maximum of the supplied Q8.8 codes, and return the
+same integer Q16 gate. C rejects NaNs, ties and inconsistent codes without
+writing outputs; the caller owns float-to-fixed conversion. Python's helper
+rounds nearest-even and rejects clipping. C/Python randomized tests are in
+`test_route_preserving.py`. This preserves the ID for the same input logits,
+not the float gate bits or upstream logits, and is not a shared guest oracle.
