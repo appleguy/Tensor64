@@ -7,7 +7,7 @@
 #include "../../sc64aux.h"
 
 enum { REPS=9, SIZES=10, WORDS=1024, LIMIT=100000 };
-typedef struct { uint32_t size, rep, direction, start, end, base_start, base_end, ok; } sample_t;
+typedef struct { uint32_t size, rep, direction, lower, upper, ok; } sample_t;
 static sample_t rows[REPS*SIZES*2];
 static uint32_t src[WORDS] __attribute__((aligned(16)));
 static uint32_t dest[WORDS+8] __attribute__((aligned(16)));
@@ -30,21 +30,32 @@ int main(void) {
     unsigned errors=0, seq=0;
     for (unsigned rep=0;rep<REPS && !errors;rep++) for (unsigned k=0;k<SIZES && !errors;k++) for (unsigned dir=0;dir<2 && !errors;dir++) {
         unsigned bytes=8u<<k, words=bytes/4; sample_t *r=&rows[seq++]; r->size=bytes; r->rep=rep; r->direction=dir;
-        for (unsigned j=0;j<WORDS;j++) { src[j]=pattern(j,rep); dmem[j]=dir ? pattern(j,rep) : 0xdeadbeefu; }
-        for (unsigned j=0;j<WORDS+8;j++) dest[j]=0x9a6b4c3du;
-        data_cache_hit_writeback(src,sizeof(src)); data_cache_hit_writeback_invalidate(dest,sizeof(dest));
-        if (!idle()) { errors++; break; }
-        disable_interrupts(); *SP_DMA_SPADDR=0; *SP_DMA_RAMADDR=(uint32_t)(uintptr_t)(dir ? dest+4 : src) & 0x00ffffffu;
-        r->base_start=count(); bool baseline_done=idle(); r->base_end=count();
-        r->start=count(); if (dir) *SP_DMA_WRLEN=bytes-1; else *SP_DMA_RDLEN=bytes-1;
-        bool done=idle(); r->end=count(); enable_interrupts();
-        data_cache_hit_invalidate(dest,sizeof(dest)); bool ok=done && baseline_done;
-        if (!dir) { for (unsigned j=0;j<WORDS;j++) if (dmem[j] != (j<words ? pattern(j,rep) : 0xdeadbeefu)) ok=false; }
-        else { for (unsigned j=0;j<WORDS+8;j++) if (dest[j] != (j>=4 && j<4+words ? pattern(j-4,rep) : 0x9a6b4c3du)) ok=false; }
-        r->ok=ok; if (!ok) errors++;
+        uint32_t low=0, high=2048, last_busy=0, first_done=0xffffffffu;
+        bool ok=true;
+        for (unsigned trial=0;trial<12 && ok;trial++) {
+            for (unsigned j=0;j<WORDS;j++) { src[j]=pattern(j,rep); dmem[j]=dir ? pattern(j,rep) : 0xdeadbeefu; }
+            for (unsigned j=0;j<WORDS+8;j++) dest[j]=0x9a6b4c3du;
+            data_cache_hit_writeback(src,sizeof(src)); data_cache_hit_writeback_invalidate(dest,sizeof(dest));
+            if (!idle()) { ok=false; break; }
+            uint32_t delay = trial==0 ? high : (low+high)/2;
+            disable_interrupts();
+            *SP_DMA_SPADDR=0; *SP_DMA_RAMADDR=(uint32_t)(uintptr_t)(dir ? dest+4 : src) & 0x00ffffffu;
+            uint32_t start=count(); if (dir) *SP_DMA_WRLEN=bytes-1; else *SP_DMA_RDLEN=bytes-1;
+            uint32_t before; do { before=count(); } while ((uint32_t)(before-start)<delay);
+            uint32_t busy=*SP_DMA_BUSY; uint32_t after=count();
+            bool done=idle(); enable_interrupts();
+            if (!done) { ok=false; break; }
+            if (busy) { low=delay+1; if ((uint32_t)(before-start)>last_busy) last_busy=before-start; }
+            else { high=delay; if ((uint32_t)(after-start)<first_done) first_done=after-start; }
+            data_cache_hit_invalidate(dest,sizeof(dest));
+            if (!dir) { for (unsigned j=0;j<WORDS;j++) if (dmem[j] != (j<words ? pattern(j,rep) : 0xdeadbeefu)) ok=false; }
+            else { for (unsigned j=0;j<WORDS+8;j++) if (dest[j] != (j>=4 && j<4+words ? pattern(j-4,rep) : 0x9a6b4c3du)) ok=false; }
+        }
+        r->lower=last_busy; r->upper=first_done; r->ok=ok && first_done!=0xffffffffu;
+        if (!r->ok) errors++;
     }
     emit("T64DMA,START,reps=%u,sizes=%u\n",REPS,SIZES);
-    for (unsigned i=0;i<seq;i++) { sample_t *r=&rows[i]; emit("T64DMA,SAMPLE,seq=%u,rep=%" PRIu32 ",size=%" PRIu32 ",dir=%" PRIu32 ",start=%" PRIu32 ",end=%" PRIu32 ",base_start=%" PRIu32 ",base_end=%" PRIu32 ",ok=%" PRIu32 "\n",i,r->rep,r->size,r->direction,r->start,r->end,r->base_start,r->base_end,r->ok); }
+    for (unsigned i=0;i<seq;i++) { sample_t *r=&rows[i]; emit("T64DMA,SAMPLE,seq=%u,rep=%" PRIu32 ",size=%" PRIu32 ",dir=%" PRIu32 ",lower=%" PRIu32 ",upper=%" PRIu32 ",ok=%" PRIu32 "\n",i,r->rep,r->size,r->direction,r->lower,r->upper,r->ok); }
     debugf("T64DMA,DONE,samples=%u,errors=%u,crc32=%08" PRIx32 "\n",seq,errors,crc);
     crc=0; errors=0; unsigned completed=0;
     for (unsigned rep=0;rep<31 && !errors;rep++) {
