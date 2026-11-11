@@ -24,6 +24,7 @@ PI_MIN_BYTES, PI_MAX_BYTES = 512, 1048576
 SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 CACHE_RECORD = json.loads(Path(__file__).with_name('cache_wrapper_calibration.json').read_text())
+TILE_EPI_RECORD = json.loads(Path(__file__).with_name('tile_epilogue_calibration.json').read_text())
 TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue'
 
 
@@ -43,11 +44,14 @@ class Pricing:
     omissions: tuple[str, ...]
 
 
-def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None) -> Pricing:
+def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
+                tile_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
         raise ValueError('unsupported cache profile')
+    if tile_profile not in (None, 'synthetic-cold'):
+        raise ValueError('unsupported tile profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -84,6 +88,19 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         model['max_relative_error'], CACHE_RECORD['limitation'],
                                         CACHE_RECORD['heldout_log']))
+        elif (tile_profile is not None and e.operation == 'tile_epilogue' and
+              e.source == TILE_SOURCE and e.resources == ('cpu',) and
+              re.fullmatch(r'.+\.tile[0-9]+\.epilogue', e.id)):
+            # Fixed 32-row tiles; synthetic inputs/layout and cache state are
+            # explicit assumptions, not measurements of production traffic.
+            ticks = (Fraction(str(TILE_EPI_RECORD['intercept_ticks'])) +
+                     32 * Fraction(str(TILE_EPI_RECORD['slope_ticks_per_row'])))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', TILE_EPI_RECORD['train_log'],
+                                    TILE_EPI_RECORD['domain'] + '; explicit profile=' + tile_profile,
+                                    'held-out max relative error %.6f; %s; held-out: %s' % (
+                                        TILE_EPI_RECORD['max_relative_error'], TILE_EPI_RECORD['limitation'],
+                                        TILE_EPI_RECORD['heldout_log']))
         else:
             missing.append({'event_id': e.id, 'service_ref': e.service_ref,
                             'operation': e.operation, 'resources': list(e.resources),
@@ -134,8 +151,9 @@ def main() -> None:
     from .g3_recipe import compile_g3_reference
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cache-profile', choices=('cold-traced', 'hot-traced'))
+    parser.add_argument('--tile-profile', choices=('synthetic-cold',))
     args = parser.parse_args()
-    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile)
+    result = price_graph(compile_g3_reference(), cache_profile=args.cache_profile, tile_profile=args.tile_profile)
     groups = {}
     for item in result.unpriced:
         key = (item['operation'], tuple(item['resources']), item['source'])

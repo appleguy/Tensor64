@@ -94,6 +94,26 @@ class CatalogTest(unittest.TestCase):
         graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
         self.assertNotIn(event.id, price_graph(graph, cache_profile='cold-traced').prices)
 
+    def test_tile_epilogue_requires_explicit_profile(self):
+        base = price_graph(self.graph)
+        event = next(e for e in self.graph.events if e.operation == 'tile_epilogue')
+        self.assertNotIn(event.id, base.prices)
+        priced = price_graph(self.graph, tile_profile='synthetic-cold')
+        self.assertEqual(len(base.unpriced) - len(priced.unpriced), 880)
+        q = priced.prices[event.id]
+        self.assertEqual(q.value, 563)
+        self.assertIn('synthetic-cold', q.calibration_domain)
+        self.assertIn('guest-0.log', q.source)
+        self.assertIn('guest-1.log', q.uncertainty)
+        self.assertIn('synthetic', q.uncertainty)
+        both = price_graph(self.graph, tile_profile='synthetic-cold', cache_profile='cold-traced')
+        self.assertEqual(len(base.unpriced) - len(both.unpriced), 1760)
+        with self.assertRaisesRegex(ValueError, 'tile profile'):
+            price_graph(self.graph, tile_profile='guessed')
+        changed = replace(event, source='other')
+        graph = replace(self.graph, events=tuple(changed if e.id == event.id else e for e in self.graph.events))
+        self.assertNotIn(event.id, price_graph(graph, tile_profile='synthetic-cold').prices)
+
     def test_sampler_binding_is_strict(self):
         event = next(e for e in self.graph.events if e.id == 'token.sample_t75')
         for changed in (replace(event, size=None), replace(event, source='other'),

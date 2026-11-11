@@ -1,0 +1,132 @@
+{
+  "domain": "isolated tile unpack/float-scale, cold aligned synthetic input; two simple exact scales",
+  "heldout": [
+    {
+      "capture": "guest-0",
+      "measured_ticks": 166.0,
+      "pattern": 1,
+      "predicted_ticks": 167.51162790697674,
+      "relative_error": 0.009106192210703279,
+      "rows": 8
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 302.0,
+      "pattern": 1,
+      "predicted_ticks": 299.06976744186045,
+      "relative_error": 0.009702756815031572,
+      "rows": 16
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 563.5,
+      "pattern": 0,
+      "predicted_ticks": 562.1860465116279,
+      "relative_error": 0.0023317719403231464,
+      "rows": 32
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 563.5,
+      "pattern": 1,
+      "predicted_ticks": 562.1860465116279,
+      "relative_error": 0.0023317719403231464,
+      "rows": 32
+    },
+    {
+      "capture": "guest-0",
+      "measured_ticks": 1088.0,
+      "pattern": 1,
+      "predicted_ticks": 1088.4186046511627,
+      "relative_error": 0.0003847469220246238,
+      "rows": 64
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 165.5,
+      "pattern": 0,
+      "predicted_ticks": 167.51162790697674,
+      "relative_error": 0.01215485140167217,
+      "rows": 8
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 166.0,
+      "pattern": 1,
+      "predicted_ticks": 167.51162790697674,
+      "relative_error": 0.009106192210703279,
+      "rows": 8
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 302.0,
+      "pattern": 0,
+      "predicted_ticks": 299.06976744186045,
+      "relative_error": 0.009702756815031572,
+      "rows": 16
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 302.0,
+      "pattern": 1,
+      "predicted_ticks": 299.06976744186045,
+      "relative_error": 0.009702756815031572,
+      "rows": 16
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 564.0,
+      "pattern": 0,
+      "predicted_ticks": 562.1860465116279,
+      "relative_error": 0.0032162295893122216,
+      "rows": 32
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 564.0,
+      "pattern": 1,
+      "predicted_ticks": 562.1860465116279,
+      "relative_error": 0.0032162295893122216,
+      "rows": 32
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 1088.0,
+      "pattern": 0,
+      "predicted_ticks": 1088.4186046511627,
+      "relative_error": 0.0003847469220246238,
+      "rows": 64
+    },
+    {
+      "capture": "guest-1",
+      "measured_ticks": 1088.0,
+      "pattern": 1,
+      "predicted_ticks": 1088.4186046511627,
+      "relative_error": 0.0003847469220246238,
+      "rows": 64
+    }
+  ],
+  "heldout_log": "/Volumes/NVM/Tensor64-Private/working/g3_tile_epilogue_probe/run-1/guest-1.log",
+  "heldout_rows": 32,
+  "heldout_sha256": "77b3010c667d4ed8e323109c132bb25bb4d9c9e94436c5920a24d86aff6d74b1",
+  "intercept_ticks": 35.95348837209303,
+  "limitation": "includes clock-read overhead; synthetic inputs, code layout and isolated CPU; excludes concurrent RSP DMA, ISR and cache invalidation",
+  "max_relative_error": 0.01215485140167217,
+  "model": "affine least squares on warm per-size medians",
+  "operation": "tile_epilogue",
+  "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_tile_epilogue_probe/run-1/g3_tile_epilogue_probe.z64",
+  "rom_sha256": "eedbde8270fe51d3951cf755bdd61ae8b0968c68c791cbe2af251a0e57cc0fdb",
+  "slope_ticks_per_row": 16.444767441860463,
+  "source_sha256": {
+    "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h": "102897ed43d3a448d5653f0a4fa9ff64b93eb5191b00c92acd989c7732c0e271",
+    "benchmarks/n64/heldout_x5_v6/x5v6_common.h": "58cd9dcad48f9ab32c6aac6ba31f7ca70dab0d6ee9fc44c65070a4db1d9b78fc"
+  },
+  "train_log": "/Volumes/NVM/Tensor64-Private/working/g3_tile_epilogue_probe/run-1/guest-0.log",
+  "train_pattern": 0,
+  "train_sha256": "6ae7940632390212a2c6f58ad5fb4a734a09f719379a56d9eef1107b729b7e01",
+  "training_rows": [
+    8,
+    16,
+    64
+  ]
+}
