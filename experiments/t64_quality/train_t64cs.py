@@ -710,7 +710,7 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
     for name in sampler.val:
         tot, cnt = 0.0, 0
         for x, y, left in sampler.val_batches(name, n_seqs, batch_size, device):
-            with bf16_autocast(device):
+            with (contextlib.nullcontext() if getattr(model, "_g3_cuda_qat", False) else bf16_autocast(device)):
                 logits, _ = model(x, left_ctx=left)
             tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]),
                                    y.reshape(-1), ignore_index=-100, reduction="sum").item()
@@ -969,6 +969,10 @@ def main() -> None:
                     help="MoE dispatch implementation; static uses fixed-shape sync-free routing")
     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
+    ap.add_argument("--g3-cuda-qat-export", type=Path, default=None,
+                    help="Experimental FP32 G3 parity QAT: exported G3 asset directory")
+    ap.add_argument("--g3-cuda-qat-rope-sha256", default=None,
+                    help="Required SHA256 of exported x5_resident.bin for G3 parity QAT")
     ap.add_argument("--torch-profile-dir", type=Path, default=None,
                     help="Opt-in: write a torch.profiler trace + kernel/module summary for a window of optimizer steps")
     ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
@@ -1503,6 +1507,25 @@ def main() -> None:
     if active_opt_flags:
         from experiments.t64_quality import kernel_optimizations as kopt
         opt_ctx = kopt.apply_optimizations(model, cfg, active_opt_flags, device=device, compile_mode=args.compile)
+    g3_qat_context = None
+    g3_rope_sha = None
+    if args.g3_cuda_qat_export is not None:
+        if device.type != "cuda" or is_distributed or args.qat_scale != "q15" or args.qat_bits != 4:
+            raise ValueError("G3 CUDA QAT requires single-process CUDA and INT4 Q15")
+        if args.moe_dispatch != "static" or args.kd_head_chunk_size or args.jit_eltwise:
+            raise ValueError("G3 CUDA QAT requires static MoE and no chunked KD or JIT elementwise")
+        unsafe = set(active_opt_flags) - {"defer_telemetry", "moe_telemetry_log_only", "s2_no_sync", "pinned_prefetch"}
+        if unsafe:
+            raise ValueError("G3 CUDA QAT incompatible optimizations: " + ", ".join(sorted(unsafe)))
+        g3_rope_sha = hashlib.sha256((args.g3_cuda_qat_export / "x5_resident.bin").read_bytes()).hexdigest()
+        if g3_rope_sha != args.g3_cuda_qat_rope_sha256:
+            raise ValueError("G3 resident RoPE SHA mismatch")
+        from codesign.numerics_v1.g3_cuda_qat import g3_cuda_qat
+        g3_qat_context = g3_cuda_qat(model, args.g3_cuda_qat_export)
+        g3_qat_context.__enter__()
+        model._g3_cuda_qat = True
+    elif args.g3_cuda_qat_rope_sha256 is not None:
+        raise ValueError("G3 resident SHA requires --g3-cuda-qat-export")
     fwd_model = None
     if args.compile == "block":
         model.enable_compile_block()
@@ -1954,6 +1977,8 @@ def main() -> None:
             nf_cov_start = start_step
         if is_main:
             print(f"[*] Resumed from {resume_path} at step {start_step}")
+        if ck.get("g3_cuda_qat_rope_sha256") is not None and ck["g3_cuda_qat_rope_sha256"] != g3_rope_sha:
+            raise ValueError("G3 CUDA QAT resident binding changed on resume")
         del ck  # Release temporary model weights and any discarded optimizer state.
     if production and sft and scaled is not None and scaled["plan"]["status"] == "skipped":
         (save / "g2b_sft_skipped.json").write_text(json.dumps({
@@ -1985,6 +2010,8 @@ def main() -> None:
             "finite_guard": args.finite_guard,
             "finite_guard_start_step": nf_cov_start if args.finite_guard != "off" else None,
         }
+        if g3_rope_sha is not None:
+            d["g3_cuda_qat_rope_sha256"] = g3_rope_sha
         if args.g2b_window_replay_sha is not None:
             from experiments.g2b_sft_design.g2b_window_replay_binding import sha as replay_file_sha
             d["g2b_replay_binding_sha256"] = args.g2b_window_replay_sha
@@ -2144,6 +2171,8 @@ def main() -> None:
 
     log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
     qat_step = (0 if sft else fixture_boundaries.branch_step) if (fixture or production) else int(args.steps * args.qat_start_frac)
+    if g3_qat_context is not None and not model.qat_enabled and start_step < qat_step:
+        raise ValueError("G3 CUDA QAT requires QAT enabled at continuation start")
     model.train()
     t0, tok0 = time.time(), tokens_seen
     last_latest_step, last_latest_t, paused = start_step, time.monotonic(), False
@@ -2234,10 +2263,10 @@ def main() -> None:
             with sync_context:
                 with opt_ctx.get("sdpa_ctx_fn", contextlib.nullcontext)():
                     if chunked_kd:
-                        with bf16_autocast(device):
+                        with (contextlib.nullcontext() if g3_qat_context is not None else bf16_autocast(device)):
                             hidden, aux, head_weights = model(x, left_ctx=left, return_head_features=True)
                         from experiments.t64_quality.kd_chunked_head_v1 import kd_position_chunked_head_loss
-                        with bf16_autocast(device):
+                        with (contextlib.nullcontext() if g3_qat_context is not None else bf16_autocast(device)):
                             mixed, nll, kd, kd_cov = kd_position_chunked_head_loss(
                                 hidden, y, kd_topi, kd_q, kd_tail, kd_valid, step_kd_lambda,
                                 head_weights, args.kd_head_chunk_size)
@@ -2247,7 +2276,7 @@ def main() -> None:
                         kd_step_stats += torch.stack((nll.detach() * labelled, kd.detach() * usable,
                                                       usable, labelled, mixed.detach() * labelled))
                     else:
-                        with bf16_autocast(device):
+                        with (contextlib.nullcontext() if g3_qat_context is not None else bf16_autocast(device)):
                             logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                             loss_fn_opt = opt_ctx.get("loss_fn")
                             if loss_fn_opt is not None:

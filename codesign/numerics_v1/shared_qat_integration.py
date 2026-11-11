@@ -6,6 +6,7 @@ or another attention optimization while this context is active.
 """
 from contextlib import contextmanager
 from types import MethodType
+from functools import partial
 
 import torch
 import torch.nn.functional as F
@@ -24,13 +25,13 @@ def _shared_ffn(self, x, qat=False):
     return linear_ste_from_weight(F.silu(gate) * up, self.down_proj.weight)
 
 
-def _g3_ffn(self, x, qat=False):
+def _g3_ffn(self, x, qat=False, *, linear=linear_ste_from_weight):
     from experiments.t64_quality.runtime_qat import runtime_swiglu_reference
     if not qat:
         raise ValueError('shared-C QAT context requires qat=True')
-    gate = linear_ste_from_weight(x, self.gate_proj.weight)
-    up = linear_ste_from_weight(x, self.up_proj.weight)
-    return linear_ste_from_weight(runtime_swiglu_reference(gate, up), self.down_proj.weight)
+    gate = linear(x, self.gate_proj.weight)
+    up = linear(x, self.up_proj.weight)
+    return linear(runtime_swiglu_reference(gate, up), self.down_proj.weight)
 
 
 def _g3_norm(self, x):
@@ -61,34 +62,35 @@ def _shared_attention(attn, x, cos, sin, qat, kv, gate):
     return out, (k, v)
 
 
-def _rom_attention(attn, x, cos, sin, qat, kv, gate):
+def _rom_attention(attn, x, cos, sin, qat, kv, gate, *, linear=linear_ste_from_weight):
     """G3-only eager CPU attention, including the quantized reduction."""
     from experiments.t64_quality.runtime_qat import runtime_attention_reference
     if not qat or gate is not None:
         raise ValueError('G3 attention requires QAT and no head gate')
     b, s, _ = x.shape
-    q = linear_ste_from_weight(x, attn.q_proj.weight).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+    q = linear(x, attn.q_proj.weight).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
     if kv is None:
-        k = linear_ste_from_weight(x, attn.k_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
-        v = linear_ste_from_weight(x, attn.v_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        k = linear(x, attn.k_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = linear(x, attn.v_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
         q, k = apply_rotary_pos_emb(q, k, cos, sin)
     else:
         k, v = kv
         q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
     out = runtime_attention_reference(q, k, v)
-    out = linear_ste_from_weight(out.transpose(1, 2).contiguous().view(b, s, -1), attn.o_proj.weight)
+    out = linear(out.transpose(1, 2).contiguous().view(b, s, -1), attn.o_proj.weight)
     # Raw K/V are retained for repeated use; the reference quantizes each time.
     return out, (k, v)
 
 
-def _expert_linear(x, weights):
+def _expert_linear(x, weights, *, linear=linear_ste_from_weight):
     # Each expert owns an independent (input, output) weight matrix.
-    return torch.stack([linear_ste_from_weight(x[i], weights[i].transpose(0, 1))
+    return torch.stack([linear(x[i], weights[i].transpose(0, 1))
                         for i in range(x.shape[0])])
 
 
 @contextmanager
-def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_engram_epilogue=False, g3_router=False):
+def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_engram_epilogue=False, g3_router=False,
+                 _linear=None, _device="cpu"):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
@@ -99,20 +101,24 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_e
     g3_head enables Q6 on the untied low-rank output head. Other operations
     remain unmatched; this is not ROM parity.
     """
-    if any(p.device.type != "cpu" or p.dtype != torch.float32 for p in model.parameters()):
-        raise ValueError("shared-C QAT requires CPU float32 model parameters")
+    if _linear is None:
+        _linear = linear_ste_from_weight
+    if any(p.device.type != _device or p.dtype != torch.float32 for p in model.parameters()):
+        raise ValueError(f"shared-C QAT requires {_device.upper()} float32 model parameters")
+    if _device != "cpu" and not (g3_attention and g3_ops):
+        raise ValueError("alternate linear requires G3 attention and operations")
     modules = list(model.modules())
-    targets = [(m, '_opt_attention', _rom_attention if g3_attention else _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
+    targets = [(m, '_opt_attention', partial(_rom_attention, linear=_linear) if g3_attention else _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
     if g3_ops and any(m.eps != 1e-6 for m in modules if isinstance(m, RMSNorm)):
         raise ValueError("G3 RMSNorm requires eps=1e-6")
-    targets += [(m, 'forward', MethodType(_g3_ffn if g3_ops else _shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
+    targets += [(m, 'forward', MethodType(partial(_g3_ffn, linear=_linear) if g3_ops else _shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
     if g3_ops:
         from experiments.t64_quality.runtime_qat import runtime_swiglu_reference
         targets += [(m, 'forward', MethodType(_g3_norm, m)) for m in modules if isinstance(m, RMSNorm)]
         targets += [(m, '_shared_c_swiglu', runtime_swiglu_reference) for m in modules if isinstance(m, StreamedExpertPool)]
         if any(getattr(m, '_shared_c_engram_linear', None) is not None for m in modules if isinstance(m, EngramV2)):
             raise ValueError('engram optimization already installed')
-        targets += [(m, '_shared_c_engram_linear', linear_ste_from_weight) for m in modules if isinstance(m, EngramV2)]
+        targets += [(m, '_shared_c_engram_linear', _linear) for m in modules if isinstance(m, EngramV2)]
     if g3_engram_epilogue:
         from experiments.t64_quality.runtime_qat import runtime_engram_epilogue_reference
         engrams = [m for m in modules if isinstance(m, EngramV2)]
@@ -121,7 +127,7 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_e
         if any(getattr(m, '_shared_c_engram_epilogue', None) is not None for m in engrams):
             raise ValueError('engram epilogue already installed')
         targets += [(m, '_shared_c_engram_epilogue', runtime_engram_epilogue_reference) for m in engrams]
-    targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
+    targets += [(m, '_shared_c_expert_linear', partial(_expert_linear, linear=_linear)) for m in modules if isinstance(m, StreamedExpertPool)]
     if g3_router:
         from experiments.t64_quality.runtime_qat import runtime_router_reference
         models = [m for m in modules if isinstance(m, T64CSHybrid)]
@@ -136,7 +142,7 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_e
             raise ValueError('G3 head requires untied low-rank output head')
         if any(getattr(m, '_shared_c_head_linear', None) is not None for m in heads):
             raise ValueError('head optimization already installed')
-        targets += [(m, '_shared_c_head_linear', linear_ste_from_weight) for m in heads]
+        targets += [(m, '_shared_c_head_linear', _linear) for m in heads]
     if any(getattr(m, '_shared_c_expert_linear', None) is not None for m in modules if isinstance(m, StreamedExpertPool)):
         raise ValueError('expert optimization already installed')
     if not targets:

@@ -2,20 +2,10 @@ import struct
 from types import SimpleNamespace
 
 import numpy as np
-import importlib.util
-import sys
-import types
 from pathlib import Path
 import torch
 
-package = types.ModuleType('scripts')
-package.__path__ = [str(Path(__file__).parent)]
-sys.modules['scripts'] = package
-spec = importlib.util.spec_from_file_location('g3_cpu_equivalence', Path(__file__).with_name('g3_cpu_equivalence.py'))
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-exported_rope_context = module.exported_rope_context
-
+from codesign.numerics_v1.g3_rope import exported_rope_context
 
 def test_exported_rope_binding_and_cleanup(tmp_path):
     cos = np.arange(64, dtype=np.float32).reshape(2, 32)
