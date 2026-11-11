@@ -48,6 +48,23 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_g3_attention_reference_opt_in_and_reuse(self):
+        from experiments.t64_quality.runtime_qat import runtime_attention_block_reference
+        torch.manual_seed(7)
+        cfg = T64CSConfig(d_model=512, n_heads=8, n_kv_heads=2, head_dim=64)
+        attn = T64Q1Attention(cfg.attention_config())
+        x = torch.randn(1, 2, 512, requires_grad=True)
+        cos, sin = torch.ones(2, 64), torch.zeros(2, 64)
+        with shared_c_qat(attn, g3_attention=True):
+            out, kv = attention(attn, x, cos, sin, True)
+            expected = runtime_attention_block_reference(attn, x, cos, sin)
+            torch.testing.assert_close(out, expected, rtol=0, atol=0)
+            reused, _ = attention(attn, x, cos, sin, True, kv=kv)
+            torch.testing.assert_close(out, reused, rtol=0, atol=0)
+            out.sum().backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+        self.assertNotIn('_opt_attention', attn.__dict__)
+
     def test_kv_reuse_and_reject_existing_optimization(self):
         torch.manual_seed(3)
         cfg = T64CSConfig(d_model=32, n_heads=4, n_kv_heads=2, head_dim=8)

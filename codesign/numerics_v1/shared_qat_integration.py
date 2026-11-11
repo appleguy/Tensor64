@@ -46,6 +46,26 @@ def _shared_attention(attn, x, cos, sin, qat, kv, gate):
     return out, (k, v)
 
 
+def _rom_attention(attn, x, cos, sin, qat, kv, gate):
+    """G3-only eager CPU attention, including the quantized reduction."""
+    from experiments.t64_quality.runtime_qat import runtime_attention_reference
+    if not qat or gate is not None:
+        raise ValueError('G3 attention requires QAT and no head gate')
+    b, s, _ = x.shape
+    q = linear_ste_from_weight(x, attn.q_proj.weight).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+    if kv is None:
+        k = linear_ste_from_weight(x, attn.k_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = linear_ste_from_weight(x, attn.v_proj.weight).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        q, k = apply_rotary_pos_emb(q, k, cos, sin)
+    else:
+        k, v = kv
+        q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
+    out = runtime_attention_reference(q, k, v)
+    out = linear_ste_from_weight(out.transpose(1, 2).contiguous().view(b, s, -1), attn.o_proj.weight)
+    # Raw K/V are retained for repeated use; the reference quantizes each time.
+    return out, (k, v)
+
+
 def _expert_linear(x, weights):
     # Each expert owns an independent (input, output) weight matrix.
     return torch.stack([linear_ste_from_weight(x[i], weights[i].transpose(0, 1))
@@ -53,17 +73,19 @@ def _expert_linear(x, weights):
 
 
 @contextmanager
-def shared_c_qat(model):
+def shared_c_qat(model, *, g3_attention=False):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
     compiled, or contain another installed attention optimization. Nested use
     is rejected. Gradients are dense/identity STEs, not integer derivatives.
+    g3_attention also uses the runtime attention reduction, only for G3
+    geometry. Other model operations remain unmatched; this is not ROM parity.
     """
     if any(p.device.type != "cpu" or p.dtype != torch.float32 for p in model.parameters()):
         raise ValueError("shared-C QAT requires CPU float32 model parameters")
     modules = list(model.modules())
-    targets = [(m, '_opt_attention', _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
+    targets = [(m, '_opt_attention', _rom_attention if g3_attention else _shared_attention) for m in modules if isinstance(m, T64Q1Attention)]
     targets += [(m, 'forward', MethodType(_shared_ffn, m)) for m in modules if isinstance(m, SwiGLU)]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
     if any(getattr(m, '_shared_c_expert_linear', None) is not None for m in modules if isinstance(m, StreamedExpertPool)):
