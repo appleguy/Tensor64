@@ -1,0 +1,1 @@
+{"complete_record_roundtrips": 110, "records": 110, "rom_sha256": "f0678839e34e079b73d3302139c7a671095fc46e55789f47219559c172da816e", "scope": "Host record parts; includes all original code, scales, norms and padding bytes. No hardware ABI.", "tiles": 56480}
