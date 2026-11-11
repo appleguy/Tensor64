@@ -4570,6 +4570,1479 @@
       "scope": "partial steady-state Tick graph"
     }
   ],
+  "tick_graph": {
+    "graph_complete": false,
+    "omissions": [
+      "GEMV and attention internal SP DMA and shared scratch ownership",
+      "expert queued-command internal SP DMA",
+      "cross-token ring ownership and scheduling",
+      "optional UI and tokenizer execution"
+    ],
+    "total_events": 8975,
+    "priced_events": 21,
+    "semantics": "steady-state partial Tick DAG; event counts are not primitive instruction counts",
+    "groups": [
+      {
+        "operation": "activation_quant",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 80,
+        "event_examples": [
+          "p00.o_quant",
+          "p00.shared_down_quant",
+          "p00.expert_requant"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 80,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "attention_finish",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.attention.finish",
+          "p01.attention.finish",
+          "p02.attention.finish"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 200,
+        "event_examples": [
+          "p00.attention.key0.invalidate",
+          "p00.attention.key1.invalidate",
+          "p00.attention.key2.invalidate"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 200,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.eg.invalidate",
+          "p00.eu.invalidate",
+          "p01.eg.invalidate"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.input_cache_invalidate"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 880,
+        "event_examples": [
+          "p00.wg.tile0.invalidate",
+          "p00.wg.tile1.invalidate",
+          "p00.wg.tile2.invalidate"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 880,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 10,
+        "event_examples": [
+          "load00.cache_finalize",
+          "load01.cache_finalize",
+          "load02.cache_finalize"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 10,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 103,
+        "event_examples": [
+          "p00.q.invalidate",
+          "p00.k.invalidate",
+          "p00.v.invalidate"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 103,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache -> RDRAM",
+        "count_per_token": 160,
+        "event_examples": [
+          "p00.attention.weights0.writeback",
+          "p00.attention.weights1.writeback",
+          "p00.attention.weights2.writeback"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 160,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache -> RDRAM",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.expert_wb_act",
+          "p00.expert_wb_sums",
+          "p01.expert_wb_act"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache -> RDRAM",
+        "count_per_token": 80,
+        "event_examples": [
+          "p00.wg.activation_writeback",
+          "p00.wg.sums_writeback",
+          "p00.wu.activation_writeback"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 80,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache -> RDRAM",
+        "count_per_token": 206,
+        "event_examples": [
+          "p00.q.activation_writeback",
+          "p00.q.sums_writeback",
+          "p00.k.activation_writeback"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 206,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.expert_raw_prepare",
+          "p01.expert_raw_prepare",
+          "p02.expert_raw_prepare"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cache_writeback_invalidate",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": "VR4300 cache management",
+        "format": "not applicable",
+        "operand_location": "CPU cache / RDRAM",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.input_cache_prepare"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "checked_ordered_add",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 160,
+        "event_examples": [
+          "p00.attention.value0.reduce",
+          "p00.attention.value1.reduce",
+          "p00.attention.value2.reduce"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 160,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "counter_init_complete",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.wg.init_done",
+          "p00.wu.init_done",
+          "p01.wg.init_done"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "counter_init_issue",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.wg.init_issue",
+          "p00.wu.init_issue",
+          "p01.wg.init_issue"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cpu",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.engram_cpu"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "cpu",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 52,
+        "event_examples": [
+          "token.input_decode",
+          "pass00.map",
+          "p00.swiglu_shared"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 52,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "engram_apply",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_prepare_layer,engram_real",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.engram_apply"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "expert_address",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:chain_cache_finalize",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 10,
+        "event_examples": [
+          "load00.expert_address",
+          "load01.expert_address",
+          "load02.expert_address"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 10,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "external_input",
+        "resources": [],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.input_id"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 1
+      },
+      {
+        "operation": "external_input",
+        "resources": [],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.prior_routes_published"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 1
+      },
+      {
+        "operation": "external_input",
+        "resources": [],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.input_history"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 1
+      },
+      {
+        "operation": "fence",
+        "resources": [],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 80,
+        "event_examples": [
+          "p00.wg.input",
+          "p00.wg.complete",
+          "p00.wu.input"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 80
+      },
+      {
+        "operation": "fence",
+        "resources": [],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 206,
+        "event_examples": [
+          "p00.q.input",
+          "p00.q.complete",
+          "p00.k.input"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 206
+      },
+      {
+        "operation": "fence",
+        "resources": [],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 22,
+        "event_examples": [
+          "token.begin",
+          "pass00.ready",
+          "pass01.ready"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 22
+      },
+      {
+        "operation": "input_pi",
+        "resources": [
+          "pi"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.input_pi"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "kv_store",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 10,
+        "event_examples": [
+          "p00.kv_store",
+          "p01.kv_store",
+          "p04.kv_store"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 10,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "logits_conversion",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.logits_and_argmax"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "norm_quant",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/rank_head.h:g3_rank_head",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.final_norm_quant"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "norm_quant",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.norm_q",
+          "p00.norm_ffn",
+          "p01.norm_q"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "ordered_softmax_quant",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "VR4300 FPU and integer",
+        "format": "f32 -> s16",
+        "operand_location": "CPU weights buffer; cache state unknown",
+        "count_per_token": 160,
+        "event_examples": [
+          "p00.attention.softmax0",
+          "p00.attention.softmax1",
+          "p00.attention.softmax2"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 160,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "pi_weight",
+        "resources": [
+          "pi"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "PI DMA",
+        "format": "packed weights; exact format varies",
+        "operand_location": "cart SDRAM -> RDRAM",
+        "count_per_token": 20,
+        "event_examples": [
+          "load00.shared",
+          "load00.expert",
+          "load01.shared"
+        ],
+        "priced_event_count": 20,
+        "unpriced_event_count": 0,
+        "cost_kind": "conditional Tick service predictions",
+        "sum_priced_cp0_ticks": 33196740,
+        "price_provenance": [
+          [
+            "ANALYTIC-from-MEASURED-PHYS",
+            "docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md",
+            "fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention",
+            "single-session fit; rounded upward; extrapolation possible"
+          ]
+        ],
+        "no_service_count": 0
+      },
+      {
+        "operation": "q6_to_float",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/e2e_decoder_v1/e2e_core.c:gemv_with_quant",
+        "unit": "VR4300 FPU and integer",
+        "format": "s32 Q6 -> f32",
+        "operand_location": "CPU buffers; cache state unknown",
+        "count_per_token": 100,
+        "event_examples": [
+          "p00.q.convert",
+          "p00.k.convert",
+          "p00.v.convert"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 100,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "quantized_input_snapshot",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.expert_snapshot",
+          "p01.expert_snapshot",
+          "p02.expert_snapshot"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "residual_add",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.attention_residual",
+          "p01.attention_residual",
+          "p02.attention_residual"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "ring_fence",
+        "resources": [],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 50,
+        "event_examples": [
+          "load00.expert_allowed",
+          "load01.expert_allowed",
+          "load02.expert_allowed"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 50
+      },
+      {
+        "operation": "rope",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.rope_kv",
+          "p01.rope_kv",
+          "p02.rope_kv"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "route_publish",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.next_routes_published"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "routed_residual_add",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.ffn_residual",
+          "p01.ffn_residual",
+          "p02.ffn_residual"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "router_input",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.router_input"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_command_done",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.wg.rsp_done",
+          "p00.wu.rsp_done",
+          "p01.wg.rsp_done"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_command_opaque",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 640,
+        "event_examples": [
+          "p00.attention.key0.half0",
+          "p00.attention.key0.execute",
+          "p00.attention.key1.half0"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 640,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_command_opaque",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.eg.execute",
+          "p00.eu.execute",
+          "p01.eg.execute"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_command_opaque",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 103,
+        "event_examples": [
+          "p00.q.execute",
+          "p00.k.execute",
+          "p00.v.execute"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 103,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_flush",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 160,
+        "event_examples": [
+          "p00.attention.value0.flush",
+          "p00.attention.value1.flush",
+          "p00.attention.value2.flush"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 160,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_submit",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "VR4300 integer",
+        "format": "command words",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 320,
+        "event_examples": [
+          "p00.attention.key0.submit",
+          "p00.attention.key1.submit",
+          "p00.attention.key2.submit"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 320,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_submit",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "VR4300 integer",
+        "format": "command words",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.eg.submit",
+          "p00.eu.submit",
+          "p01.eg.submit"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_submit",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "VR4300 integer",
+        "format": "command words",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.wg.submit",
+          "p00.wu.submit",
+          "p01.wg.submit"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_submit",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "VR4300 integer",
+        "format": "command words",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 103,
+        "event_examples": [
+          "p00.q.submit",
+          "p00.k.submit",
+          "p00.v.submit"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 103,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_syncpoint_issue",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "VR4300 integer",
+        "format": "synchronization",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 180,
+        "event_examples": [
+          "p00.attention.key0.syncpoint",
+          "p00.attention.key1.syncpoint",
+          "p00.attention.key2.syncpoint"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 180,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_syncpoint_issue",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "VR4300 integer",
+        "format": "synchronization",
+        "operand_location": "command queue; cache state unknown",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.expert_syncpoint",
+          "p01.expert_syncpoint",
+          "p02.expert_syncpoint"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "rsp_syncpoint_wait",
+        "resources": [],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "synchronization",
+        "operand_location": "syncpoint; cache state unknown",
+        "count_per_token": 180,
+        "event_examples": [
+          "p00.attention.key0.wait",
+          "p00.attention.key1.wait",
+          "p00.attention.key2.wait"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 180
+      },
+      {
+        "operation": "rsp_syncpoint_wait",
+        "resources": [],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "synchronization",
+        "operand_location": "syncpoint; cache state unknown",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.expert_sync_done",
+          "p01.expert_sync_done",
+          "p02.expert_sync_done"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 0,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 20
+      },
+      {
+        "operation": "rsp_tile_compute",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 880,
+        "event_examples": [
+          "p00.wg.tile0.compute",
+          "p00.wg.tile1.compute",
+          "p00.wg.tile2.compute"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 880,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "runtime_token_end",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:stream_token_end",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.runtime_end"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "sampler",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+        "unit": "VR4300 integer",
+        "format": "s32 logits, s64 ranking",
+        "operand_location": "CPU logits and seen bitmap; cache state unknown",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.sample_t75"
+        ],
+        "priced_event_count": 1,
+        "unpriced_event_count": 0,
+        "cost_kind": "conditional Tick service predictions",
+        "sum_priced_cp0_ticks": 299951,
+        "price_provenance": [
+          [
+            "ANALYTIC-from-MEASURED-PHYS",
+            "/Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-0.log",
+            "synthetic one positive winner, other logits nonpositive, approximately one-third seen; isolated CPU",
+            "held-out max relative error 0.000700; all probed sizes used for fit; held-out input patterns are similar; data-dependent branches; not a bound or validation on real logits/history; held-out: /Volumes/NVM/Tensor64-Private/working/g3_sampler_tick_probe/run-2/guest-1.log"
+          ]
+        ],
+        "no_service_count": 0
+      },
+      {
+        "operation": "sampler_history",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.history_observe"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "sd_usb",
+        "resources": [
+          "pi",
+          "sd_usb"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.sd_usb"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "sp_output_dma",
+        "resources": [
+          "sp_dma"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "SP DMA",
+        "format": "s32 Q6",
+        "operand_location": "DMEM -> RDRAM",
+        "count_per_token": 880,
+        "event_examples": [
+          "p00.wg.tile0.dma",
+          "p00.wg.tile1.dma",
+          "p00.wg.tile2.dma"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 880,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "step_embedding",
+        "resources": [
+          "cpu"
+        ],
+        "source": "codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 20,
+        "event_examples": [
+          "p00.step_embedding",
+          "p01.step_embedding",
+          "p02.step_embedding"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 20,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "tile_counter_publish",
+        "resources": [
+          "rsp"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 880,
+        "event_examples": [
+          "p00.wg.tile0.counter",
+          "p00.wg.tile1.counter",
+          "p00.wg.tile2.counter"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 880,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "tile_epilogue",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epilogue",
+        "unit": "VR4300 FPU and integer",
+        "format": "s32 Q6 -> f32",
+        "operand_location": "RDRAM raw buffer; cache state after invalidate not modeled",
+        "count_per_token": 880,
+        "event_examples": [
+          "p00.wg.tile0.epilogue",
+          "p00.wg.tile1.epilogue",
+          "p00.wg.tile2.epilogue"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 880,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "trained_router",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/stage_trained_router.py:stage",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 1,
+        "event_examples": [
+          "token.router_next"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 1,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "unpack_and_scale",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/ffn_overlap.h:g3_ffn_overlap,g3_ffn_expert_cached",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 40,
+        "event_examples": [
+          "p00.eg.unpack",
+          "p00.eu.unpack",
+          "p01.eg.unpack"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 40,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "unpack_dots",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/g3_champ16k_runtime_v1/attention_pipeline.h:g3_attention_pipeline",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 480,
+        "event_examples": [
+          "p00.attention.key0.unpack",
+          "p00.attention.key1.unpack",
+          "p00.attention.key2.unpack"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 480,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      },
+      {
+        "operation": "unpack_dots",
+        "resources": [
+          "cpu"
+        ],
+        "source": "benchmarks/n64/heldout_x5_v6/x5v6_main.c:rsp_gemv",
+        "unit": "UNKNOWN",
+        "format": "UNKNOWN",
+        "operand_location": "UNKNOWN",
+        "count_per_token": 103,
+        "event_examples": [
+          "p00.q.unpack",
+          "p00.k.unpack",
+          "p00.v.unpack"
+        ],
+        "priced_event_count": 0,
+        "unpriced_event_count": 103,
+        "cost_kind": "UNPRICED",
+        "sum_priced_cp0_ticks": null,
+        "price_provenance": [],
+        "no_service_count": 0
+      }
+    ]
+  },
   "tick_omissions": [
     "GEMV and attention internal SP DMA and shared scratch ownership",
     "expert queued-command internal SP DMA",

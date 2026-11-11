@@ -16,6 +16,16 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(json.loads((HERE / 'inventory.json').read_text()), doc)
         self.assertEqual((HERE / 'inventory.md').read_text(), inv.markdown(doc))
 
+    def test_tick_counts_and_pricing(self):
+        tick = inv.generate()['tick_graph']
+        self.assertEqual(sum(g['count_per_token'] for g in tick['groups']), tick['total_events'])
+        self.assertEqual(sum(g['priced_event_count'] for g in tick['groups']), tick['priced_events'])
+        self.assertFalse(tick['graph_complete'])
+        sampler = next(g for g in tick['groups'] if g['operation'] == 'sampler')
+        self.assertEqual(sampler['count_per_token'], 1)
+        self.assertEqual(sampler['priced_event_count'], 1)
+        self.assertEqual(sampler['unit'], 'VR4300 integer')
+
     def test_new_sightings_and_comment_mask(self):
         with tempfile.TemporaryDirectory(dir='/Volumes/NVM/AI_Agent_Runtime/tmp') as d:
             root = Path(d)

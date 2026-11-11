@@ -5,7 +5,6 @@ Lexical sightings are NOT dynamic operations. Unresolved counts, placements,
 and costs remain unknown rather than being inferred from source spelling.
 """
 import argparse
-from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -48,6 +47,7 @@ def scan(root=ROOT):
 
 
 def generate(root=ROOT):
+    from codesign.numerics_v1.tick_inventory import summarize
     data = json.loads((root / TICK).read_text())
     events = []
     for entry in data['unpriced']:
@@ -60,6 +60,7 @@ def generate(root=ROOT):
                             'Test, host, dead and conditional code are not distinguished from active guest code.',
                             'Tick graph is incomplete; prices and physical trace linkage are not inferred.'],
             'source_rows': scan(root), 'tick_unpriced_events': events,
+            'tick_graph': summarize(),
             'tick_omissions': data['omissions']}
 
 
@@ -72,6 +73,13 @@ def markdown(doc):
     out += ['', '## Unpriced Tick operation groups', '', '| Operation | Resources | Events/token in partial graph | Cost |', '|---|---|---:|---|']
     for e in doc['tick_unpriced_events']:
         out.append(f"| {e['operation']} | {', '.join(e['resources'])} | {e['count_per_token']} | UNPRICED |")
+    tick = doc['tick_graph']
+    out += ['', '## Partial Tick event inventory (not exclusive wall time)', '',
+            f"{tick['total_events']} events, {tick['priced_events']} conditional service predictions; no total latency or time coverage is implied.", '',
+            '| Operation | Unit | Format | Operand location | Events/token | Priced | Predicted CP0 ticks |', '|---|---|---|---|---:|---:|---:|']
+    for r in tick['groups']:
+        cost = r['sum_priced_cp0_ticks'] if r['sum_priced_cp0_ticks'] is not None else 'UNPRICED'
+        out.append(f"| {r['operation']} | {r['unit']} | {r['format']} | {r['operand_location']} | {r['count_per_token']} | {r['priced_event_count']} | {cost} |")
     return '\n'.join(out) + '\n'
 
 

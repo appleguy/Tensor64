@@ -354,3 +354,78 @@
 | unpack_and_scale | cpu | 40 | UNPRICED |
 | unpack_dots | cpu | 480 | UNPRICED |
 | unpack_dots | cpu | 103 | UNPRICED |
+
+## Partial Tick event inventory (not exclusive wall time)
+
+8975 events, 21 conditional service predictions; no total latency or time coverage is implied.
+
+| Operation | Unit | Format | Operand location | Events/token | Priced | Predicted CP0 ticks |
+|---|---|---|---|---:|---:|---:|
+| activation_quant | UNKNOWN | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
+| attention_finish | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 200 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 40 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 1 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 880 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 10 | 0 | UNPRICED |
+| cache_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 103 | 0 | UNPRICED |
+| cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 160 | 0 | UNPRICED |
+| cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 40 | 0 | UNPRICED |
+| cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 80 | 0 | UNPRICED |
+| cache_writeback | VR4300 cache management | not applicable | CPU cache -> RDRAM | 206 | 0 | UNPRICED |
+| cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 20 | 0 | UNPRICED |
+| cache_writeback_invalidate | VR4300 cache management | not applicable | CPU cache / RDRAM | 1 | 0 | UNPRICED |
+| checked_ordered_add | UNKNOWN | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
+| counter_init_complete | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| counter_init_issue | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| cpu | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| cpu | UNKNOWN | UNKNOWN | UNKNOWN | 52 | 0 | UNPRICED |
+| engram_apply | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| expert_address | UNKNOWN | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
+| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| external_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| fence | UNKNOWN | UNKNOWN | UNKNOWN | 80 | 0 | UNPRICED |
+| fence | UNKNOWN | UNKNOWN | UNKNOWN | 206 | 0 | UNPRICED |
+| fence | UNKNOWN | UNKNOWN | UNKNOWN | 22 | 0 | UNPRICED |
+| input_pi | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| kv_store | UNKNOWN | UNKNOWN | UNKNOWN | 10 | 0 | UNPRICED |
+| logits_conversion | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| norm_quant | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| norm_quant | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| ordered_softmax_quant | VR4300 FPU and integer | f32 -> s16 | CPU weights buffer; cache state unknown | 160 | 0 | UNPRICED |
+| pi_weight | PI DMA | packed weights; exact format varies | cart SDRAM -> RDRAM | 20 | 20 | 33196740 |
+| q6_to_float | VR4300 FPU and integer | s32 Q6 -> f32 | CPU buffers; cache state unknown | 100 | 0 | UNPRICED |
+| quantized_input_snapshot | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| residual_add | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| ring_fence | UNKNOWN | UNKNOWN | UNKNOWN | 50 | 0 | UNPRICED |
+| rope | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| route_publish | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| routed_residual_add | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| router_input | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| rsp_command_done | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 640 | 0 | UNPRICED |
+| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| rsp_command_opaque | UNKNOWN | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
+| rsp_flush | UNKNOWN | UNKNOWN | UNKNOWN | 160 | 0 | UNPRICED |
+| rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 320 | 0 | UNPRICED |
+| rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 40 | 0 | UNPRICED |
+| rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 40 | 0 | UNPRICED |
+| rsp_submit | VR4300 integer | command words | command queue; cache state unknown | 103 | 0 | UNPRICED |
+| rsp_syncpoint_issue | VR4300 integer | synchronization | command queue; cache state unknown | 180 | 0 | UNPRICED |
+| rsp_syncpoint_issue | VR4300 integer | synchronization | command queue; cache state unknown | 20 | 0 | UNPRICED |
+| rsp_syncpoint_wait | UNKNOWN | synchronization | syncpoint; cache state unknown | 180 | 0 | UNPRICED |
+| rsp_syncpoint_wait | UNKNOWN | synchronization | syncpoint; cache state unknown | 20 | 0 | UNPRICED |
+| rsp_tile_compute | UNKNOWN | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
+| runtime_token_end | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| sampler | VR4300 integer | s32 logits, s64 ranking | CPU logits and seen bitmap; cache state unknown | 1 | 1 | 299951 |
+| sampler_history | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| sd_usb | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| sp_output_dma | SP DMA | s32 Q6 | DMEM -> RDRAM | 880 | 0 | UNPRICED |
+| step_embedding | UNKNOWN | UNKNOWN | UNKNOWN | 20 | 0 | UNPRICED |
+| tile_counter_publish | UNKNOWN | UNKNOWN | UNKNOWN | 880 | 0 | UNPRICED |
+| tile_epilogue | VR4300 FPU and integer | s32 Q6 -> f32 | RDRAM raw buffer; cache state after invalidate not modeled | 880 | 0 | UNPRICED |
+| trained_router | UNKNOWN | UNKNOWN | UNKNOWN | 1 | 0 | UNPRICED |
+| unpack_and_scale | UNKNOWN | UNKNOWN | UNKNOWN | 40 | 0 | UNPRICED |
+| unpack_dots | UNKNOWN | UNKNOWN | UNKNOWN | 480 | 0 | UNPRICED |
+| unpack_dots | UNKNOWN | UNKNOWN | UNKNOWN | 103 | 0 | UNPRICED |
