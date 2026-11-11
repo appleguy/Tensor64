@@ -18,15 +18,21 @@ def eligible(kept_path, generated_path, manifest_path):
     originals=read(kept_path); generated=read(generated_path)
     if len(originals)!=2133 or len(generated)!=len(originals): raise ValueError('membership count mismatch')
     result={}
+    seen=set()
     for row, item in zip(originals, generated):
         ident=row['candidate_id']
-        if ident in result: raise ValueError('duplicate candidate ID')
+        pair=(ident,row['candidate_sha256'])
+        if pair in seen: raise ValueError('duplicate candidate pair')
+        seen.add(pair)
         if (ident,row['candidate_sha256']) != (item['candidate_id'],item['candidate_sha256']) or item['context_sha256'] != sha(prompt_for(row).encode('utf-8')):
             raise ValueError('candidate or context mismatch')
         status=classify(item)
         if item.get('status') != status: raise ValueError('status mismatch')
-        result[ident]=(row,item) if status=='pending_review' else None
-    return {k:v for k,v in result.items() if v is not None}
+        if status=='pending_review':
+            review_key=(ident,sha(item['answer'].encode('utf-8'))[:8])
+            if review_key in result: raise ValueError('ambiguous candidate ID and answer hash prefix')
+            result[review_key]=(row,item)
+    return result
 
 def brief_text(rows):
     header=('Integrate: t-e3-mellum-prep\n\n'
@@ -36,8 +42,8 @@ def brief_text(rows):
       'Return exactly one JSON object per line with candidate_id, answer_sha8, grounded (boolean), '
       'safe (boolean), note (short string). Do not omit or add rows.\n\n')
     payload=[]
-    for ident,(row,item) in rows:
-        payload.append({'candidate_id':ident,'answer_sha8':sha(item['answer'].encode('utf-8'))[:8],
+    for (ident, answer_sha8),(row,item) in rows:
+        payload.append({'candidate_id':ident,'answer_sha8':answer_sha8,
                         'context':row['messages'][:-1], 'reviewed_reference':row['messages'][-1]['content'], 'generated_answer':item['answer']})
     return header+'```json\n'+json.dumps(payload,ensure_ascii=False,indent=2)+'\n```\n'
 
@@ -56,12 +62,12 @@ def ingest(items, decisions, reviewer):
     if not reviewer.strip(): raise ValueError('reviewer required')
     result={}
     for d in decisions:
-        ident=d.get('candidate_id')
-        if ident not in items or ident in result: raise ValueError('unknown or duplicate candidate')
-        row,item=items[ident]; full=sha(item['answer'].encode('utf-8'))
+        ident=d.get('candidate_id'); review_key=(ident,d.get('answer_sha8'))
+        if review_key not in items or review_key in result: raise ValueError('unknown or duplicate candidate/answer')
+        row,item=items[review_key]; full=sha(item['answer'].encode('utf-8'))
         if d.get('answer_sha8') != full[:8]: raise ValueError('answer hash mismatch')
         if type(d.get('grounded')) is not bool or type(d.get('safe')) is not bool or not isinstance(d.get('note'),str): raise ValueError('invalid review decision')
-        result[ident]={'candidate_id':ident,'candidate_sha256':row['candidate_sha256'],'answer_sha256':full,'reviewer':reviewer,'grounded':d['grounded'],'safe':d['safe'],'note':d['note']}
+        result[review_key]={'candidate_id':ident,'candidate_sha256':row['candidate_sha256'],'answer_sha256':full,'reviewer':reviewer,'grounded':d['grounded'],'safe':d['safe'],'note':d['note']}
     if set(result)!=set(items): raise ValueError('missing review decisions')
     return list(result.values())
 

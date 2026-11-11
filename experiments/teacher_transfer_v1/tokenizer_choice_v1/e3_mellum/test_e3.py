@@ -73,16 +73,25 @@ class TestWebReview(unittest.TestCase):
         from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.web_review import write_briefs, ingest
         t=TestE3(); t.setUp(); items={}
         for i in range(101):
-            ident=f'x{i}'; items[ident]=({**t.row,'candidate_id':ident},{**t.gen,'candidate_id':ident})
+            ident=f'x{i}'; items[(ident,answer_sha('Teacher')[:8])]=({**t.row,'candidate_id':ident},{**t.gen,'candidate_id':ident})
         with tempfile.TemporaryDirectory() as tmp:
             paths=write_briefs(items,Path(tmp))
             self.assertEqual(len(paths),2)
             self.assertTrue(paths[0].read_text().startswith('Integrate: t-e3-mellum-prep\n'))
             text=paths[0].read_text(); payload=json.loads(text.split('```json\n',1)[1].split('\n```',1)[0]); self.assertEqual(len(payload),100)
-            decisions=[{'candidate_id':i,'answer_sha8':answer_sha(g['answer'])[:8],'grounded':True,'safe':True,'note':'ok'} for i,(_,g) in items.items()]
+            decisions=[{'candidate_id':i,'answer_sha8':answer_sha(g['answer'])[:8],'grounded':True,'safe':True,'note':'ok'} for (i,_),(_,g) in items.items()]
             result=ingest(items,decisions,'web-independent'); self.assertEqual(len(result),101)
             self.assertEqual(result[0]['answer_sha256'],answer_sha('Teacher'))
             with self.assertRaises(ValueError): ingest(items,decisions[:-1],'reviewer')
             with self.assertRaises(ValueError): ingest(items,decisions+[decisions[0]],'reviewer')
             with self.assertRaises(ValueError): ingest(items,[{**decisions[0],'answer_sha8':'00000000'}]+decisions[1:],'reviewer')
             with self.assertRaises(FileExistsError): write_briefs(items,Path(tmp))
+
+    def test_duplicate_candidate_ids_bind_to_answer_and_candidate_hash(self):
+        from experiments.teacher_transfer_v1.tokenizer_choice_v1.e3_mellum.web_review import ingest, brief_text
+        t=TestE3(); t.setUp(); other={**t.gen,'answer':'Different'}
+        items={('x',answer_sha('Teacher')[:8]):(t.row,t.gen),('x',answer_sha('Different')[:8]):({**t.row,'candidate_sha256':'b'*64},other)}
+        decisions=[{'candidate_id':'x','answer_sha8':k[1],'grounded':True,'safe':True,'note':'ok'} for k in items]
+        result=ingest(items,decisions,'web-reviewer')
+        self.assertEqual({r['candidate_sha256'] for r in result},{'a'*64,'b'*64})
+        self.assertEqual(brief_text(items.items()).count('"candidate_id": "x"'),2)
