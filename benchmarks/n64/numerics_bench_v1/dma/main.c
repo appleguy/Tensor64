@@ -1,0 +1,47 @@
+#include <libdragon.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include "../../crash_recovery.h"
+#include "../../sc64aux.h"
+
+enum { REPS=9, SIZES=10, WORDS=1024, LIMIT=100000 };
+typedef struct { uint32_t size, rep, direction, start, end, ok; } sample_t;
+static sample_t rows[REPS*SIZES*2];
+static uint32_t src[WORDS] __attribute__((aligned(16)));
+static uint32_t dest[WORDS+8] __attribute__((aligned(16)));
+static uint32_t crc;
+static inline uint32_t count(void) { uint32_t v; __asm__ volatile("mfc0 %0,$9":"=r"(v)::"memory"); return v; }
+static bool idle(void) { for (unsigned i=0;i<LIMIT;i++) if (!*SP_DMA_BUSY && !*SP_DMA_FULL) return true; return false; }
+static void emit(const char *fmt, ...) {
+    char line[300]; va_list ap; va_start(ap,fmt); int n=vsnprintf(line,sizeof(line),fmt,ap); va_end(ap);
+    if (n<0 || n>=(int)sizeof(line)) return;
+    uint32_t c=~crc; for (const unsigned char *p=(unsigned char *)line;*p;p++) { c^=*p; for (unsigned j=0;j<8;j++) c=(c>>1)^(0xedb88320u & (uint32_t)-(int32_t)(c&1u)); }
+    crc=~c; debugf("%s",line);
+}
+static uint32_t pattern(unsigned i, unsigned rep) { return 0x1f2e3d4cu ^ (i*0x01020305u) ^ rep; }
+int main(void) {
+    t64_crash_recovery_install();
+    debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL); wait_ms(3000); rsp_init();
+    volatile uint32_t *dmem=(volatile uint32_t *)0xa4000000u;
+    unsigned errors=0, seq=0;
+    for (unsigned rep=0;rep<REPS && !errors;rep++) for (unsigned k=0;k<SIZES && !errors;k++) for (unsigned dir=0;dir<2 && !errors;dir++) {
+        unsigned bytes=8u<<k, words=bytes/4; sample_t *r=&rows[seq++]; r->size=bytes; r->rep=rep; r->direction=dir;
+        for (unsigned j=0;j<WORDS;j++) { src[j]=pattern(j,rep); dmem[j]=dir ? pattern(j,rep) : 0xdeadbeefu; }
+        for (unsigned j=0;j<WORDS+8;j++) dest[j]=0x9a6b4c3du;
+        data_cache_hit_writeback(src,sizeof(src)); data_cache_hit_writeback_invalidate(dest,sizeof(dest));
+        if (!idle()) { errors++; break; }
+        disable_interrupts(); *SP_DMA_SPADDR=0; *SP_DMA_RAMADDR=(uint32_t)(uintptr_t)(dir ? dest+4 : src) & 0x00ffffffu;
+        r->start=count(); if (dir) *SP_DMA_WRLEN=bytes-1; else *SP_DMA_RDLEN=bytes-1;
+        bool done=idle(); r->end=count(); enable_interrupts();
+        data_cache_hit_invalidate(dest,sizeof(dest)); bool ok=done;
+        if (!dir) { for (unsigned j=0;j<WORDS;j++) if (dmem[j] != (j<words ? pattern(j,rep) : 0xdeadbeefu)) ok=false; }
+        else { for (unsigned j=0;j<WORDS+8;j++) if (dest[j] != (j>=4 && j<4+words ? pattern(j-4,rep) : 0x9a6b4c3du)) ok=false; }
+        r->ok=ok; if (!ok) errors++;
+    }
+    emit("T64DMA,START,reps=%u,sizes=%u\n",REPS,SIZES);
+    for (unsigned i=0;i<seq;i++) { sample_t *r=&rows[i]; emit("T64DMA,SAMPLE,seq=%u,rep=%" PRIu32 ",size=%" PRIu32 ",dir=%" PRIu32 ",start=%" PRIu32 ",end=%" PRIu32 ",ok=%" PRIu32 "\n",i,r->rep,r->size,r->direction,r->start,r->end,r->ok); }
+    debugf("T64DMA,DONE,samples=%u,errors=%u,crc32=%08" PRIx32 "\n",seq,errors,crc);
+    for (;;) { uint32_t m=sc64aux_poll(); if (m==T64_AUX_REBOOT_ALT || m==SC64_AUX_REBOOT) sc64aux_reboot(); wait_ms(5); }
+}
