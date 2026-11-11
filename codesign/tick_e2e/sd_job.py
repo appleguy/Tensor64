@@ -1,7 +1,7 @@
 """Optional successful synchronous eight-sector SD job refinement.
 
-This retains the baseline's chosen handoff order; it does not model alternate
-poll points, failures, BRAM, or the internal cart protocol.  Each cart read
+This retains the baseline's successful pending-job handoff order; it does not
+model alternate poll points, failures, BRAM, or the internal cart protocol.  Each cart read
 is deliberately opaque and unpriced rather than a fabricated PI timing. The
 synchronous call conservatively occupies CPU as well as the existing PI/SD
 resources; exclusive subservice and transport overlap are not claimed.
@@ -12,6 +12,7 @@ from .event_ir import Event, Graph, Lease
 from .inventory import Quantity
 
 SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:sd_run_job'
+SERVICE_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:sd_service,sd_token_start'
 LOOKUP_SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_main.c:sd_compute_lbas,sd_token_start'
 SECTOR_BYTES = 512
 LOOKUPS = 8
@@ -48,6 +49,9 @@ def expand_sd_job(graph: Graph) -> Graph:
     cached = by.get('token.input_cached_row')
     if cached:
         changed[cached.id] = replace(cached, prerequisites=cached.prerequisites + (lookup.id,))
+    start = Event('token.sd_job_begin', 'sd_job_begin', previous, ('cpu',), SOURCE,
+                  'g3.sd_job_begin')
+    previous = (start.id,)
     reads = []
     for i in range(LOOKUPS):
         key = f'token.sd_read{i}'
@@ -58,7 +62,11 @@ def expand_sd_job(graph: Graph) -> Graph:
     invalidate = Event('token.sd_cache_invalidate', 'sd_cache_invalidate', previous,
                        ('cpu',), SOURCE, 'g3.sd_cache_invalidate',
                        Quantity(LOOKUPS * SECTOR_BYTES, 'byte', 'SOURCE-CODE', SOURCE), reads=refs)
-    fence = replace(old, operation='fence', prerequisites=(invalidate.id,),
+    end = Event('token.sd_job_end', 'sd_job_end', (invalidate.id,), ('cpu',), SOURCE,
+                'g3.sd_job_end')
+    release = Event('token.sd_release_poll', 'sd_release_poll', (end.id,), ('cpu',),
+                    SERVICE_SOURCE, 'g3.sd_release_poll')
+    fence = replace(old, operation='fence', prerequisites=(release.id,),
                     resources=(), service_ref=None, size=None)
     consumer = replace(consumer, reads=consumer.reads + refs)
     # Timed real-Engram runs also snapshot the SD rows after projection.
@@ -67,7 +75,7 @@ def expand_sd_job(graph: Graph) -> Graph:
     leases = tuple(Lease(f'sd.row{i}', 0, f'token.sd_read{i}', final_consumer.id)
                    for i in range(LOOKUPS))
     return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events)
-                   + (lookup,) + tuple(reads) + (invalidate,), leases=graph.leases + leases, complete=False,
+                   + (lookup, start) + tuple(reads) + (invalidate, end, release), leases=graph.leases + leases, complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
                        'SD cart read internals, CPU/PI exclusive service decomposition, failures and policy alternatives',
                        'SD buffer cross-token reuse and chain/IRQ handoff certification',

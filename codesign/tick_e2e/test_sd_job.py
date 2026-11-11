@@ -14,7 +14,8 @@ class SDJobTest(unittest.TestCase):
         base = expand_cache_miss(compile_g3_reference(), rom_base=0x1000fff0, token=0)
         graph = expand_sd_job(base)
         e = {x.id: x for x in graph.events}
-        self.assertEqual(('token.input_chain_quiesce',), e['token.sd_read0'].prerequisites)
+        self.assertEqual(('token.input_chain_quiesce',), e['token.sd_job_begin'].prerequisites)
+        self.assertEqual(('token.sd_job_begin',), e['token.sd_read0'].prerequisites)
         self.assertEqual(('token.sd_compute_lbas',), e['token.input_chain_quiesce'].prerequisites)
         self.assertEqual(('cpu',), e['token.sd_compute_lbas'].resources)
         for i in range(8):
@@ -30,7 +31,10 @@ class SDJobTest(unittest.TestCase):
             if i:
                 self.assertEqual((f'token.sd_read{i-1}',), read.prerequisites)
         self.assertEqual(('token.sd_read7',), e['token.sd_cache_invalidate'].prerequisites)
-        self.assertEqual(('token.sd_cache_invalidate',), e['token.sd_usb'].prerequisites)
+        self.assertEqual(('token.sd_cache_invalidate',), e['token.sd_job_end'].prerequisites)
+        self.assertEqual(('token.sd_job_end',), e['token.sd_release_poll'].prerequisites)
+        self.assertEqual(('token.sd_release_poll',), e['token.sd_usb'].prerequisites)
+        self.assertEqual(('cpu',), e['token.sd_release_poll'].resources)
         self.assertFalse(graph.complete)
         self.assertEqual(graph, loads(dumps(graph)))
         self.assertEqual(graph, compile_token_graph(Spec.from_dict(supported()), input_row=(0x1000fff0, 0), sd_job=True))
@@ -57,7 +61,8 @@ class SDJobTest(unittest.TestCase):
         graph = compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True, sd_job=True)
         e = {x.id: x for x in graph.events}
         self.assertIn('token.sd_compute_lbas', e['token.input_cached_row'].prerequisites)
-        self.assertEqual(('token.sd_compute_lbas',), e['token.sd_read0'].prerequisites)
+        self.assertEqual(('token.sd_compute_lbas',), e['token.sd_job_begin'].prerequisites)
+        self.assertEqual(('token.sd_job_begin',), e['token.sd_read0'].prerequisites)
         self.assertNotIn('token.sd_usb', e['token.input_cached_row'].prerequisites)
         self.assertIn('token.sd_usb', e['token.engram_cpu'].prerequisites)
         self.assertEqual(graph, loads(dumps(graph)))
