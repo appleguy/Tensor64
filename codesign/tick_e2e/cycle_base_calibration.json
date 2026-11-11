@@ -2,15 +2,49 @@
   "schema": "tensor64-cycle-base-v1",
   "label": "PHYSICAL-CONSOLE-CAPTURE; diagnostic",
   "cycles_per_count_tick": 2.0,
-  "observed_paired_spread_cycles_per_count": [2.0, 2.0],
-  "short_stream_count_ticks": [132, 132, 132, 132, 132, 132, 132, 132, 132, 132, 132],
-  "long_stream_count_ticks": [260, 260, 260, 260, 260, 260, 260, 260, 260, 260, 260],
+  "observed_paired_spread_cycles_per_count": [
+    2.0,
+    2.0
+  ],
+  "short_stream_count_ticks": [
+    154,
+    133,
+    133,
+    133,
+    133,
+    133,
+    133,
+    133,
+    133,
+    133,
+    133
+  ],
+  "long_stream_count_ticks": [
+    282,
+    261,
+    261,
+    261,
+    261,
+    261,
+    261,
+    261,
+    261,
+    261,
+    261
+  ],
   "instruction_count_difference": 256,
   "assumptions": "One dependent ADDIU issued per VR4300 pipeline cycle; identical overhead in paired streams. No ROM readback; spread does not include systematic error.",
-  "vi_count_ticks_120_fields": 94023326,
+  "vi_count_ticks_120_fields": 94023346,
   "nominal_field_hz_assumed": 59.94,
-  "count_hz_against_nominal_vi": 46964651.337,
-  "vi_caveat": "VI timing is configured by display mode; nominal 59.94 Hz is not a measured or traceable wall clock. VI cross-check and fixed stream are sequential, not simultaneous.",
-  "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cycle-base-console-1/",
-  "rom_sha256": "66f90f0e84d0a430e1575b905b128db43d6ad615fab919095b67fea237904e4b"
+  "count_hz_against_nominal_vi": 46964661.327,
+  "vi_caveat": "Fixed loop is observed simultaneously by Count and VI; its VI duration has field quantization. Nominal 59.94 Hz is not a measured or traceable wall clock. Paired instruction streams are a separate measurement.",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/numerics_bench_v1/cycle-base-overlap-console-1/",
+  "rom_sha256": "68f1a39f9f35fcb43e11e43c5f44a1b99efc645cec9096f7d8ea2dfb1cd14928",
+  "fixed_loop_count_ticks": 27395384,
+  "fixed_loop_vi_wraps": 34,
+  "fixed_loop_adds": 51200000,
+  "fixed_loop_vi_seconds_bounds": [
+    0.5505505505505506,
+    0.5839172505839173
+  ]
 }
