@@ -18,10 +18,12 @@ def same(a, b):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dev-rows')
+    parser.add_argument('--methods', nargs='+', choices=('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'), default=['linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'])
+    parser.add_argument('--cols', nargs='+', type=int, default=[64, 68, 512, 704])
     args = parser.parse_args()
     if not torch.cuda.is_available(): raise RuntimeError('CUDA unavailable')
     torch.manual_seed(1996)
-    cases = [(f'random-{cols}', torch.randn(32, cols)) for cols in (64, 68, 512, 704)]
+    cases = [(f'random-{cols}', torch.randn(32, cols)) for cols in args.cols]
     if args.dev_rows:
         x = torch.load(args.dev_rows, map_location='cpu', weights_only=True)
         if x.ndim != 2 or x.dtype != torch.float32: raise ValueError('expected 2D f32 DEV activations')
@@ -33,7 +35,8 @@ def main():
         expected = shared_qat.linear_ste_from_weight(x, w)
         gx = x.cuda().requires_grad_()
         gw = w.cuda().requires_grad_()
-        for method in ('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'):
+        for method in args.methods:
+            print(json.dumps(dict(event='start', case=name, method=method)), flush=True)
             fn = getattr(cuda_qat, method)
             compiled = torch.compile(fn, fullgraph=True)
             for mode, func in (('eager', fn), ('compiled', compiled)):
@@ -48,11 +51,15 @@ def main():
             torch.cuda.synchronize(); start = time.perf_counter()
             for _ in range(20): compiled(gx, gw)
             torch.cuda.synchronize()
-            records.append(dict(case=name, method=method, milliseconds=(time.perf_counter()-start)*50))
+            record = dict(case=name, method=method, milliseconds=(time.perf_counter()-start)*50)
+            records.append(record)
+            print(json.dumps(dict(event='pass', **record)), flush=True)
+        print(json.dumps(dict(event='start', case=name, method='kv')), flush=True)
         kv = cuda_qat.kv_ste(gx)
         if not same(kv, shared_qat.kv_ste(x)): raise AssertionError(f'{name} KV eager bit mismatch')
         if not same(torch.compile(cuda_qat.kv_ste, fullgraph=True)(gx), shared_qat.kv_ste(x)):
             raise AssertionError(f'{name} KV compiled bit mismatch')
+        print(json.dumps(dict(event='pass', case=name, method='kv')), flush=True)
     print(json.dumps(dict(device=torch.cuda.get_device_name(0), dev_rows=bool(args.dev_rows), records=records)), flush=True)
 
 
