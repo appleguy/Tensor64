@@ -74,14 +74,14 @@ def pack_record(raw, shapes, fmt):
     return bytes(result)
 
 
-def trained_oracle(raw, rows, fmt):
+def trained_oracle(raw, rows, fmt, groups):
     """Independent scalar GEMV oracle from the original uncompressed codes."""
     scales = align(rows*512//2)
     out = []
     for row in range(128):
         chunk, lane = divmod(row, 32)
         total = 0
-        for group in range(8):
+        for group in range(groups):
             base = group*rows*32 + chunk*1024
             dot = 0
             for col in range(64):
@@ -109,11 +109,12 @@ def main():
     shared, shared_len, expert, expert_len = struct.unpack_from('>IIII',blob,16)
     a = pack_record(blob[shared:shared+shared_len], source.SHARED, fmt)
     b = pack_record(blob[expert:expert+expert_len], source.EXPERT, fmt)
-    oracle = [trained_oracle(blob[shared:shared+shared_len],512,fmt),
-              trained_oracle(blob[expert:expert+expert_len],640,fmt)]
+    oracle = [[trained_oracle(raw, rows, fmt, groups) for groups in (1,2,8)]
+              for raw,rows in ((blob[shared:shared+shared_len],512),
+                               (blob[expert:expert+expert_len],640))]
     out.mkdir(parents=True, exist_ok=True)
     (out/'pi_payload.bin').write_bytes(a+b)
-    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][128] = {\n'+''.join(' {'+','.join(map(str,row))+'},\n' for row in oracle)+'};\n')
+    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][3][128] = {\n'+''.join(' {\n'+''.join('  {'+','.join(map(str,row))+'},\n' for row in record)+' },\n' for record in oracle)+'};\n')
     (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(len(a),len(b))}u\n')
     print(f'format={fmt} shared={len(a)} expert={len(b)}; directory/scale/code verification PASS')
 

@@ -45,15 +45,13 @@ $(BUILD_DIR)/rsp_scaled_i4.o: rsp_scaled_i4.S
 	cd $(BUILD_DIR) && $(N64_LD) -relocatable rsp_scaled_i4_text.o rsp_scaled_i4_data.o -o rsp_scaled_i4.o
 	$(N64_SIZE) -G $(BUILD_DIR)/rsp_scaled_i4.elf
 $(BUILD_DIR)/g3_codec_command_probe.elf: $(OBJS)
-fixtures.h: gen_fixtures.py ../g3_codec_probe/codec.py
-	python3 gen_fixtures.py
 $(PI_DIR)/pi_payload.bin: pack_pi_records.py ../g3_codec_probe/codec.py
 	python3 pack_pi_records.py $(FORMAT) $(PI_DIR)
 $(PI_DIR)/pi_manifest.h: $(PI_DIR)/pi_payload.bin
 	@test -f $@
 $(PI_DIR)/trained_oracle.h: $(PI_DIR)/pi_payload.bin
 	@test -f $@
-$(BUILD_DIR)/main.o: main.c fixtures.h $(PI_DIR)/pi_manifest.h $(PI_DIR)/trained_oracle.h
+$(BUILD_DIR)/main.o: main.c $(PI_DIR)/pi_manifest.h $(PI_DIR)/trained_oracle.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h

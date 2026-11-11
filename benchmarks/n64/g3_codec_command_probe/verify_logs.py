@@ -34,8 +34,9 @@ def read(path, expected_format, rom_path):
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
             entry=dict(part.split('=',1) for part in line.split(',')[2:])
-            for key in ('fixture','mode','trial','tiles','groups','errors','transfers'): entry[key]=int(entry[key])
+            for key in ('fixture','record','chunk','mode','trial','tiles','groups','errors','transfers'): entry[key]=int(entry[key])
             assert entry['errors']==0
+            assert entry['record']==entry['fixture']%2 and entry['chunk']==entry['fixture']
             entry['events']=[]; rows.append(entry)
         elif line.startswith('T64IRQ,PI,'):
             assert rows

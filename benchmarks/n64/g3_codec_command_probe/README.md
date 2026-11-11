@@ -11,9 +11,9 @@ big-endian payload length, raw flag and seven-byte codebook; the payload is
 16-byte padded. The RSP DMAs the header into W1, then DMAs the variable-length
 payload into W1+16 and decodes into W0. A raw fallback instead DMAs 1024 bytes
 directly to W0. A group completes its GEMV before either buffer is reused;
-compressed transfers are serialized, not overlapped with GEMV. The fixture
-alternates distinct group inputs, two codebooks, a raw fallback and 768-byte
-Q3 payloads. This slot ABI is experimental and is not the production matrix directory. Actual command words,
+compressed transfers are serialized, not overlapped with GEMV. Earlier
+synthetic runs covered two codebooks and raw fallback. This slot ABI is
+experimental and is not the production matrix directory. Actual command words,
 DMA setup, CPU enqueue, Count polling and PI ISR are included in wall
 observations, which are not exclusive RSP service measurements.
 
@@ -28,8 +28,14 @@ roundtrips, and Q3 integer codes. A separate check fetches each complete record
 through PI, reads its first matrix directory and scales, and marshals eight
 groups into four 32-row commands. All 128 outputs per record are compared to an
 independent integer oracle generated from the original Q4 codes and scales.
-The record is held until those commands finish; the compressed slot copies are
-serialized and the timed ABBA commands still use separate synthetic inputs.
+The timed ABBA cases use 32-row stripes of those same two PI-fetched records
+and 1, 2, or 8 groups, checked against the host oracle for that group count.
+Immutable record copies and marshalled command slots are held until the RSP
+completion fence. The interrupt chain writes a separate PI buffer. Marshalling
+is outside the timed window; compressed SP transfers are serialized. The two
+immutable records plus the PI destination lease 2,262,848 / 1,888,512 /
+1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively, plus 8,320 bytes
+of command-weight slots and activation/scale/output state; this is not a ring.
 **Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
 DMA overlap observations, and physical acceptance remain open.
