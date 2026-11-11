@@ -1,0 +1,12 @@
+    [RSP] rsp_fine_vec2.S
+      text       data        bss      total filename
+      1216        552       3488       5256 build/v29_480i_group4_checked/rsp_fine_vec2.elf
+    [DFS] build/v29_480i_group4_checked/neural_life_v29_480i_group4_checked.dfs
+    [LD] build/v29_480i_group4_checked/neural_life_v29_480i_group4_checked.elf
+      text       data        bss      total filename
+    147768      31748    1441100    1620616 build/v29_480i_group4_checked/neural_life_v29_480i_group4_checked.elf
+    [Z64] neural_life_v29_480i_group4_checked.z64
+[01m[Kmain.c:[m[K In function '[01m[Kwrite_fine_texture_band[m[K':
+[01m[Kmain.c:787:13:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Knext_y[m[K' [[01;35m[K-Wunused-variable[m[K]
+  787 |         int [01;35m[Knext_y[m[K=(macro_y+1)&31;
+      |             [01;35m[K^~~~~~[m[K
