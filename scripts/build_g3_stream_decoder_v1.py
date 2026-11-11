@@ -74,6 +74,7 @@ SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
 EDGE_GROUP_COUNT = False
+EDGE_TOKEN_SUMMARY = False
 INSITU_GROUP = False
 ATTN_ALIGN_1024 = False
 ROUTER_PAYLOAD = None
@@ -399,6 +400,8 @@ def staged(source, *args, **kwargs):
             content = (HERE / src).read_bytes()
             if src == 'edge_capture.h' and EDGE_GROUP_COUNT:
                 content = b'#define G3_EDGE_GROUP_COUNT 1\n' + content
+            if src == 'edge_capture.h' and EDGE_TOKEN_SUMMARY:
+                content = b'#define G3_EDGE_TOKEN_SUMMARY 1\n' + content
             (cdir / dst).write_bytes(content)
             hashes['g3_source:' + src] = hashlib.sha256(content).hexdigest()
         path = cdir / 'x5v6_trace.h'
@@ -502,6 +505,7 @@ def write_json(path, data):
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
+        data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['attention_alignment_bytes'] = 1024 if EDGE_TRACE or ATTN_ALIGN_1024 else 4096
         data['g3_runtime']['resource_sample'] = RESOURCE_SAMPLE
         data['g3_runtime']['guard_profile'] = GUARD_PROFILE
@@ -723,10 +727,12 @@ def main_bytes(*args, **kwargs):
         s = s.replace(anchor, anchor + '\n#include "g3_edge_capture.h"', 1)
         anchor = '        uint32_t t0=TICKS_READ();'
         if s.count(anchor) != 1: raise ValueError('edge start drift')
-        s = s.replace(anchor, '        g3_edge_capture=g3_edge_enabled && (pos==127); g3_edge_active=g3_edge_enabled && (pos>=127);\n' + anchor, 1)
+        token_begin = '        if (g3_edge_enabled && pos>=127) g3_token_begin(pos-127);\n' if EDGE_TOKEN_SUMMARY else ''
+        s = s.replace(anchor, token_begin + '        g3_edge_capture=g3_edge_enabled && (pos==127); g3_edge_active=g3_edge_enabled && (pos>=127);\n' + anchor, 1)
         anchor = '        uint32_t elapsed=TICKS_READ()-t0;'
         if s.count(anchor) != 1: raise ValueError('edge stop drift')
-        s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false;', 1)
+        token_end = '\n        if (g3_edge_enabled && pos>=127) g3_token_end(pos-127);' if EDGE_TOKEN_SUMMARY else ''
+        s = s.replace(anchor, anchor + '\n        g3_edge_active=false; g3_edge_capture=false;' + token_end, 1)
         anchor = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
         if s.count(anchor) != 1: raise ValueError('edge dump drift')
         s = s.replace(anchor, '    g3_edge_dump();\n' + anchor, 1)
@@ -838,6 +844,10 @@ if __name__ == '__main__':
     if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
     if EDGE_GROUP_COUNT and not EDGE_TRACE:
         raise SystemExit('--g3-edge-group-count requires --g3-edge-trace')
+    EDGE_TOKEN_SUMMARY = '--g3-edge-token-summary' in sys.argv[1:]
+    if EDGE_TOKEN_SUMMARY: sys.argv.remove('--g3-edge-token-summary')
+    if EDGE_TOKEN_SUMMARY and not EDGE_TRACE:
+        raise SystemExit('--g3-edge-token-summary requires --g3-edge-trace')
     RESOURCE_SAMPLE = '--g3-resource-sample' in sys.argv[1:]
     if RESOURCE_SAMPLE: sys.argv.remove('--g3-resource-sample')
     GUARD_PROFILE = '--g3-guard-profile' in sys.argv[1:]

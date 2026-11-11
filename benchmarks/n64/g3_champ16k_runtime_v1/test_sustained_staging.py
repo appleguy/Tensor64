@@ -98,6 +98,11 @@ builder.EDGE_GROUP_COUNT = True
 count_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert count_trace.count('g3_edge_group_observe(m, 1);') == 1
 assert 'static void g3_edge_group_observe(const e_mat *m, unsigned path);' in count_trace
+builder.EDGE_TOKEN_SUMMARY = True
+token_trace = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert token_trace.count('g3_token_begin(pos-127)') == 1
+assert token_trace.count('g3_token_end(pos-127)') == 1
+builder.EDGE_TOKEN_SUMMARY = False
 builder.EDGE_GROUP_COUNT = False
 builder.EDGE_TRACE = False
 builder.TILE_EPILOGUE = False

@@ -14,6 +14,8 @@ LINE = re.compile(r'T64EDGE,EVENT,tick=(\d+),event=(\d+),id=(\d+),detail=(\d+),i
 META = re.compile(r'T64EDGE,META,timer=(\d+),main=(\d+),irq=(\d+),lost_main=(\d+),lost_irq=(\d+)')
 GROUP_META = re.compile(r'T64EDGE,GROUP_META,shapes=(\d+),lost=(\d+),coverage=tile_sync_expert_pair,event_filter=pi_rsp')
 GROUP_ROW = re.compile(r'T64EDGE,GROUP_MATRIX,shape=(\d+),matrix=(\d+),layer=(\d+),path=(\d+),rows=(\d+),cols=(\d+),commands=(\d+),groups=(\d+)')
+TOKEN = re.compile(r'T64EDGE,TOKEN,index=(\d+),start=(\d+),elapsed=(\d+)')
+TOKEN_EVENT = re.compile(r'T64EDGE,TOKEN_EVENT,index=(\d+),src=(\d+),event=(\d+),first=(\d+),last=(\d+),count=(\d+)')
 NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI IRQ exit',
          5:'SD read begin', 6:'SD read end', 9:'RSPQ submit', 10:'RSPQ wait begin',
          11:'RSPQ wait end', 12:'CPU phase begin', 13:'CPU phase end',
@@ -25,12 +27,39 @@ NAMES = {1:'shared PI issue', 2:'logical PI complete', 3:'PI IRQ enter', 4:'PI I
          68:'expert completion observed', 69:'no-issue decision',
          120:'GEMV enqueue observed', 121:'GEMV sync completion observed'}
 
+def parse_token_summary(text):
+    """Return per-token CPU observations, rejecting missing or corrupt rows."""
+    tokens = {}
+    for line in text.splitlines():
+        if line.startswith('T64EDGE,TOKEN,'):
+            match = TOKEN.fullmatch(line)
+            if not match: raise ValueError('invalid token row')
+            index, start, elapsed = map(int, match.groups())
+            if index >= 128 or index in tokens or not elapsed or start > 0xffffffff or elapsed > 0xffffffff:
+                raise ValueError('invalid token index or duration')
+            tokens[index] = {'index':index, 'start_tick':start, 'elapsed_ticks':elapsed, 'events':[]}
+        elif line.startswith('T64EDGE,TOKEN_EVENT,'):
+            match = TOKEN_EVENT.fullmatch(line)
+            if not match: raise ValueError('invalid token event row')
+            index, src, event, first, last, count = map(int, match.groups())
+            if index not in tokens or src not in (0,1) or event not in (1,2,9,10,11,65,66,67,68) or not count or first > last or last > tokens[index]['elapsed_ticks']:
+                raise ValueError('invalid token event')
+            events = tokens[index]['events']
+            if any(e['src']==src and e['event']==event for e in events):
+                raise ValueError('duplicate token event')
+            events.append({'src':src,'event':event,'first_offset_ticks':first,'last_offset_ticks':last,'count':count})
+    if set(tokens) != set(range(128)): raise ValueError('expected 128 token rows')
+    return [tokens[i] for i in range(128)]
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log',type=Path); ap.add_argument('output',type=Path)
+    ap.add_argument('--token-summary',type=Path, help='write strict per-token CPU observation summaries as JSON')
     ap.add_argument('--require-complete', action='store_true',
                     help='reject loss or inconsistent producer counts; does not imply all event kinds are instrumented')
     a=ap.parse_args(); text=a.log.read_text(); metas=META.findall(text); rows=LINE.findall(text)
+    if a.token_summary:
+        a.token_summary.write_text(json.dumps(parse_token_summary(text),indent=2)+'\n')
     if len(metas)!=1 or not rows: raise SystemExit('missing or ambiguous edge capture')
     mode,main_n,irq_n,lost_main,lost_irq=map(int,metas[0]); rows=[tuple(map(int,r)) for r in rows]
     if len(rows)!=main_n+irq_n: raise SystemExit('truncated edge output')

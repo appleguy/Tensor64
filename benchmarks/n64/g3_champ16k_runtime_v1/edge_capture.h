@@ -7,6 +7,42 @@ static uint32_t g3_edge_counts[2][128];
 static volatile bool g3_edge_active, g3_edge_capture;
 static unsigned g3_edge_timer_on, g3_edge_enabled;
 static uint32_t g3_edge_last_noissue=UINT32_MAX;
+#ifdef G3_EDGE_TOKEN_SUMMARY
+/* Separate main/IRQ accumulators avoid interrupted read-modify-write updates.
+ * Offsets are relative to each token start and use unsigned CP0 wraparound. */
+typedef struct { uint32_t first, last, count; } g3_token_edge;
+static g3_token_edge g3_token_edges[128][2][9];
+static uint32_t g3_token_start[128], g3_token_elapsed[128];
+static volatile unsigned g3_token_index;
+static void g3_token_begin(unsigned index) {
+    g3_token_index=index;
+    g3_token_start[index]=TICKS_READ();
+}
+static void g3_token_end(unsigned index) {
+    g3_token_elapsed[index]=TICKS_READ()-g3_token_start[index];
+}
+static void g3_token_observe(unsigned event, unsigned irq) {
+    unsigned slot;
+    switch (event) {
+    case EV_PI_ISSUE: slot=0; break;
+    case EV_PI_COMPLETE: slot=1; break;
+    case EV_RSP_SUBMIT: slot=2; break;
+    case EV_RSP_WAIT_BEG: slot=3; break;
+    case EV_RSP_WAIT_END: slot=4; break;
+    case 64+W7_EDGE_SHARED_ISSUE: slot=5; break;
+    case 64+W7_EDGE_EXPERT_ISSUE: slot=6; break;
+    case 64+W7_EDGE_SHARED_COMPLETE: slot=7; break;
+    case 64+W7_EDGE_EXPERT_COMPLETE: slot=8; break;
+    default: return;
+    }
+    unsigned index=g3_token_index;
+    g3_token_edge *e=&g3_token_edges[index][irq][slot];
+    uint32_t tick=TICKS_READ()-g3_token_start[index];
+    if (!e->count) e->first=tick;
+    e->last=tick;
+    ++e->count;
+}
+#endif
 #ifdef G3_EDGE_GROUP_COUNT
 /* First traced token. IDs 0..6 are WQ..WD, 7..9 routed EG/EU/ED,
  * 10/11 rank factors, 12 Engram, 13 other; layer 255 is global.
@@ -41,6 +77,9 @@ static void g3_edge_group_record(unsigned i, uint32_t groups) {
 static void g3_edge_event(unsigned event, unsigned id, unsigned detail) {
     if (!g3_edge_active || event>=128) return;
     unsigned irq=x5t_in_isr != 0;
+#ifdef G3_EDGE_TOKEN_SUMMARY
+    g3_token_observe(event,irq);
+#endif
     if (g3_edge_counts[irq][event]!=UINT32_MAX) ++g3_edge_counts[irq][event];
     if (!g3_edge_capture || event==EV_CACHE_BEG || event==EV_CACHE_END) return;
 #ifdef G3_EDGE_GROUP_COUNT
@@ -91,6 +130,17 @@ static bool g3_edge_startup(void) {
     return !g3_edge_timer_on || new_timer(TIMER_TICKS(2000),TF_CONTINUOUS,g3_edge_timer)!=NULL;
 }
 static void g3_edge_dump(void) {
+#ifdef G3_EDGE_TOKEN_SUMMARY
+    static const unsigned events[9]={EV_PI_ISSUE,EV_PI_COMPLETE,EV_RSP_SUBMIT,EV_RSP_WAIT_BEG,EV_RSP_WAIT_END,
+        64+W7_EDGE_SHARED_ISSUE,64+W7_EDGE_EXPERT_ISSUE,64+W7_EDGE_SHARED_COMPLETE,64+W7_EDGE_EXPERT_COMPLETE};
+    for (unsigned t=0;t<128;t++) {
+        debugf("T64EDGE,TOKEN,index=%u,start=%u,elapsed=%u\n",t,(unsigned)g3_token_start[t],(unsigned)g3_token_elapsed[t]);
+        for (unsigned s=0;s<2;s++) for (unsigned k=0;k<9;k++) {
+            const g3_token_edge *e=&g3_token_edges[t][s][k];
+            if (e->count) debugf("T64EDGE,TOKEN_EVENT,index=%u,src=%u,event=%u,first=%u,last=%u,count=%u\n",t,s,events[k],(unsigned)e->first,(unsigned)e->last,(unsigned)e->count);
+        }
+    }
+#endif
 #ifdef G3_EDGE_GROUP_COUNT
     debugf("T64EDGE,GROUP_META,shapes=%u,lost=%u,coverage=tile_sync_expert_pair,event_filter=pi_rsp\n",g3_group_shape_count,g3_group_lost);
     for (unsigned j=0;j<g3_group_shape_count;j++) {

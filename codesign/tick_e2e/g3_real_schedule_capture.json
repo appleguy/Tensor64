@@ -1,0 +1,26 @@
+{
+  "schema": "g3_real_schedule_capture_v1",
+  "status": "prepared_not_captured",
+  "console_reservation": "t64-ring-sweep",
+  "builds": {
+    "instrumented": {
+      "build_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_real_schedule_prepared/A/g5l2",
+      "rom_sha256": "f3b47d3f76c05d46cb06d087416cbcb882e50b91dfc40bc3192b295b46018494",
+      "elf_sha256": "29792aeb195a0dde70cae3f6b51567b069303285448d2ee176e66ce9b88a81d5"
+    },
+    "plain": {
+      "build_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_real_schedule_prepared/B/g5l2",
+      "rom_sha256": "21e8b016b31b69f4f42f72f9a74e1d1b537a5ddcddead4749cc6f9f9b1257c47",
+      "elf_sha256": "6aec213785c2e9c7744c59a24e95d93f33bfcedc20dcfaddbe0dcdfaf83b3ae6"
+    }
+  },
+  "runs": [],
+  "per_token_boundaries": null,
+  "instrumented_vs_plain_ms_per_token": null,
+  "observations": "Optional summaries capture first/last and count per token for CPU-observed PI and RSP queue events, split by main/IRQ; they do not timestamp individual RSP group or SP DMA execution boundaries.",
+  "remaining": [
+    "ABBA physical runs and 128 ID/logit CRC comparisons",
+    "RSP group and SP DMA execution boundaries",
+    "8/128/256-byte and unmatched-stride SP DMA geometry probes"
+  ]
+}
