@@ -98,8 +98,24 @@ module pi_integration_tb;
   if (dut.read_fifo_wait || base.read_fifo_wait) $fatal(1,"FIFO wait not cleared");
   if (ad0 !== (16'h2468 ^ 16'h95a7) || ad1 !== (16'h2468 ^ 16'h95a7))
    $fatal(1,"FIFO wait recovery fast=%h stock=%h",ad0,ad1);
-  rd=1; done_window();
-  $display("starvation recovery PASS");
+  rd=1; #32;
+  for(integer i=1;i<9;i=i+1) begin
+   rd=0; #79;
+   if(ad0 !== ((16'h2468 + 2*i) ^ 16'h95a7) || ad1 !== ((16'h2468 + 2*i) ^ 16'h95a7))
+    $fatal(1,"post-wait word %0d fast=%h stock=%h",i,ad0,ad1);
+   #1; rd=1; #16;
+  end
+  done_window();
+  $display("starvation recovery and follow-up PASS");
+  address(32'h1fff000c); drive=0; clocks(16);
+  for(integer i=0;i<4;i=i+1) begin
+   rd=0; #79;
+   if(ad0 !== 16'h5aa5 || ad1 !== 16'h5aa5)
+    $fatal(1,"register port mismatch fast=%h stock=%h",ad0,ad1);
+   #1; rd=1; #16;
+  end
+  done_window();
+  $display("register port PASS");
   $finish;
  end
 endmodule

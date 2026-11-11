@@ -24,7 +24,7 @@ page timing and real bus turnarounds are not modeled.
 
 The bench also models 10 ns extra delay on both /RD edges (a digital sensitivity
 case, not an analog metastability model), and a single stalled-prefetch wait and
-recovery. The two-flop synchronizer is unchanged. Digital simulation cannot
+recovery followed by eight words, and four register-bank reads. The two-flop synchronizer is unchanged. Digital simulation cannot
 represent metastability: the first flop is assumed to resolve before the second
 samples it, and phase or delay coverage does not establish MTBF. Overlapping
 pending waits with new strobes/flushes, real N64 setup and multiple memory-bank
