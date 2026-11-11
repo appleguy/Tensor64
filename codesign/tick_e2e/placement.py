@@ -103,7 +103,9 @@ def _validate(graph, order, buffers, capacity):
                                          map_sha256=evidence.map_sha256, symbol=evidence.symbol,
                                          map_source=evidence.map_source, alignment=evidence.alignment,
                                          birth=b.birth, last_use=b.last_use)
-            if b != checked:
+            if (b.size, b.align, b.fixed_address) != (checked.size, checked.align, checked.fixed_address):
+                raise ValueError('data buffer differs from checked linker layout')
+            if b.storage is None and b != checked:
                 raise ValueError('data buffer differs from checked linker layout')
     for name, lease in leases.items():
         if lease.region in geometries and name not in names:
@@ -562,3 +564,18 @@ def bind_ledger_data_buffers(ledger, buffers, replacements):
         del by_name[old_name]
         by_name[b.name] = b
     return list(by_name.values())
+
+
+def bind_linked_data_to_lease(lease_buffer, linked_buffer):
+    """Bind a full linked static object to one graph-validated lease generation.
+
+    If a region has multiple generations, bind every one to the same symbol.
+    This does not prove reuse outside those declared lifetimes is safe.
+    """
+    from dataclasses import replace
+    if (not isinstance(lease_buffer, Buffer) or not lease_buffer.storage or lease_buffer.movable or
+            not isinstance(linked_buffer, Buffer) or not isinstance(linked_buffer.data_evidence, LinkedDataEvidence) or
+            (lease_buffer.size, lease_buffer.align) != (linked_buffer.size, linked_buffer.align)):
+        raise ValueError('linked data does not match lease geometry')
+    return replace(lease_buffer, fixed_address=linked_buffer.fixed_address,
+                   data_evidence=linked_buffer.data_evidence)

@@ -352,5 +352,49 @@ class IntegrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'does not exactly match'):
                 bind_ledger_data_buffers(ledger, static, [('.bss.bounce', b[0])])
 
+    def test_cart_piece_expansion_matches_physical_trace_geometry(self):
+        import json, os, re
+        from graphlib import TopologicalSorter
+        from pathlib import Path
+        from codesign.tick_e2e.g3_recipe import compile_g3_reference
+        from codesign.tick_e2e.visitor import attach_visitor
+        from codesign.tick_e2e.visitor_piece import piece_transfers, expand_piece
+        from codesign.tick_e2e.placement import buffers_from_leases, linked_data_buffer, bind_linked_data_to_lease
+        build = os.environ.get('T64_CART_VISITOR_BUILD')
+        trace = os.environ.get('T64_CART_VISITOR_TRACE')
+        if not build or not trace:
+            self.skipTest('set cart visitor build and trace')
+        root = Path(build)
+        identity = json.loads((root / 'build_identity.json').read_text())
+        asset = (root / 'build/obj/fsroot/visitor_tok.bin').read_bytes()
+        layout = identity['cart_layout']['visitor_tok.bin']
+        lines = re.findall(r'VISITOR,TOK_DECODE,id=(\d+),bytes=(\d+),pi_ticks=\d+,pi_reads=(\d+),pi_bytes=(\d+),wall_ticks=\d+,ticks_per_sec=\d+,hex=([0-9a-f]*)', Path(trace).read_text())
+        self.assertTrue(lines)
+        for token, length, reads, nbytes, raw in lines:
+            piece, transfers = piece_transfers(asset, identity['cart_tokenizer_sha256'], layout['rom_offset'], int(token))
+            self.assertEqual(piece.hex(), raw)
+            self.assertEqual(len(piece), int(length))
+            self.assertEqual(len(transfers), int(reads))
+            self.assertEqual(sum(t['dma_bytes'] for t in transfers), int(nbytes))
+        g = attach_visitor(compile_g3_reference(), encode_prompt=False, eos=False, redraw=False)
+        g = expand_piece(g, transfers)
+        self.assertFalse(g.complete)
+        order = tuple(TopologicalSorter({e.id: e.prerequisites for e in g.events}).static_order())
+        stage = buffers_from_leases(g, {'visitor.piece_dma.bounce': (512, 64)})
+        import hashlib
+        obj = root / 'build/obj'
+        elf, mp = obj / 'e2e_decoder_v1.elf', obj / 'e2e_decoder_v1.map'
+        linked = linked_data_buffer(elf=elf, map_file=mp,
+                   elf_sha256=identity['elf_sha256'], map_sha256=hashlib.sha256(mp.read_bytes()).hexdigest(),
+                   tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
+                   symbol='bounce', map_source='obj/visitor_cart_pi.o', alignment=64,
+                   birth=stage[0].birth, last_use=stage[0].last_use)
+        stage = [bind_linked_data_to_lease(stage[0], linked)]
+        p = solve(g, order, stage, 8388608)
+        self.assertEqual(p[stage[0].name], linked.fixed_address)
+        self.assertEqual(verify(g, order, stage, 8388608, p), 0)
+        with self.assertRaisesRegex(ValueError, 'hash mismatch'):
+            piece_transfers(asset, '0' * 64, layout['rom_offset'], int(token))
+
 
 if __name__ == '__main__': unittest.main()
