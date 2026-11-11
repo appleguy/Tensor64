@@ -26,13 +26,17 @@ def gemv(prefix: str, rows: int, cols: int, *, convert: bool = True) -> Graph:
         events.append(Event(key, op, tuple(ident(x) for x in deps), resources, source,
                             f'g3gemv.{key}' if resources else None, size, reads, writes))
     add('input', 'external_input')
-    add('activation_writeback', 'cache_writeback', ('input',), ('cpu',), reads=(activation,))
-    add('sums_writeback', 'cache_writeback', ('activation_writeback',), ('cpu',), reads=(activation,))
+    add('activation_writeback', 'cache_writeback', ('input',), ('cpu',), reads=(activation,),
+        size=Quantity(cols * 2, 'byte', 'SOURCE-CODE', SOURCE))
+    add('sums_writeback', 'cache_writeback', ('activation_writeback',), ('cpu',), reads=(activation,),
+        size=Quantity((cols // 64) * 4, 'byte', 'SOURCE-CODE', SOURCE))
     add('submit', 'rsp_submit', ('sums_writeback',), ('cpu',))
     add('execute', 'rsp_command_opaque', ('submit',), ('rsp',), reads=(activation,), writes=(raw,),
         size=Quantity(rows * 4, 'byte', 'SOURCE-CODE', SOURCE))
-    add('invalidate', 'cache_invalidate', ('execute',), ('cpu',), reads=(raw,))
-    add('unpack', 'unpack_dots', ('invalidate',), ('cpu',), reads=(raw,))
+    add('invalidate', 'cache_invalidate', ('execute',), ('cpu',), reads=(raw,),
+        size=Quantity(rows * 4, 'byte', 'SOURCE-CODE', SOURCE))
+    add('unpack', 'unpack_dots', ('invalidate',), ('cpu',), reads=(raw,),
+        size=Quantity(rows * 4, 'byte', 'SOURCE-CODE', SOURCE))
     last = 'unpack'
     if convert:
         add('convert', 'q6_to_float', ('unpack',), ('cpu',), source=EPI_SOURCE)

@@ -14,6 +14,9 @@ class GemvKernelTest(unittest.TestCase):
         self.assertIn('q.invalidate', events['q.unpack'].prerequisites)
         self.assertIn('q.unpack', events['q.convert'].prerequisites)
         self.assertEqual(events['q.execute'].size.value, 2048)
+        self.assertEqual([events['q.' + x].size.value for x in
+                          ('activation_writeback', 'sums_writeback', 'invalidate', 'unpack')],
+                         [1024, 32, 2048, 2048])
         self.assertFalse(graph.complete)
         self.assertNotIn('q.convert', {e.id for e in gemv('q', 512, 512, convert=False).events})
 
