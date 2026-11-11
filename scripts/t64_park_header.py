@@ -1,4 +1,6 @@
-"""Patch idle-screen metadata into a temporary, uncompressed park ROM image."""
+"""Patch idle-screen and workload metadata into uncompressed ROM images."""
+
+import datetime as dt
 
 MAGIC = b"T64PARK1"
 WIDTHS = (16, 16, 9, 9)

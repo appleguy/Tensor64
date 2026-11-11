@@ -2,7 +2,7 @@ N64_INST ?= /Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain
 export N64_INST
 SOURCE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILD_DIR := obj
-CFLAGS += -I$(BUILD_DIR) -I$(SOURCE_DIR) -I$(SOURCE_DIR)/../q6_integrated_probe -O2 -fno-fast-math -ffp-contract=off
+CFLAGS += -I$(BUILD_DIR) -I$(SOURCE_DIR) -I$(SOURCE_DIR)/../q6_integrated_probe -O2 -fno-fast-math -ffp-contract=off -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD 2>/dev/null || echo 00000000)\"
 include $(N64_INST)/include/n64.mk
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "T64 synthetic token"

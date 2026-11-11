@@ -45,6 +45,20 @@ class SC64DeviceError(RuntimeError):
 STATUS_MARKER = b"T64STATUS1"
 
 
+def patch_workload_rom(rom_path: Path, rom_name: str | None = None, sha8: str | None = None, result: str = "RUN") -> Path:
+    """Patch T64WORK1 in a temporary copy of the ROM if present and return path."""
+    rom_path = Path(rom_path)
+    data = bytearray(rom_path.read_bytes())
+    stamp = dt.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    name = rom_name or rom_path.stem
+    sha = sha8 or hashlib.sha256(data).hexdigest()[:8]
+    if patch_workload_header(data, deploy_time=stamp, rom_name=name, sha8=sha, result=result):
+        with tempfile.NamedTemporaryFile(prefix="t64-work-", suffix=".z64", delete=False) as f:
+            f.write(data)
+            return Path(f.name)
+    return rom_path
+
+
 def require_rom_status(rom_path: Path) -> None:
     """Reject an unmarked ROM unless the explicit experiment override is set."""
     rom_path = Path(rom_path)

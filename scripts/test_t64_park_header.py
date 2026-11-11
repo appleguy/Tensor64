@@ -1,5 +1,5 @@
 import unittest
-from t64_park_header import MAGIC, WIDTHS, patch_park_header
+from t64_park_header import MAGIC, WIDTHS, patch_park_header, patch_workload_header, WORKLOAD_HEADER_MAGIC, WORKLOAD_HEADER_SIZE
 
 
 class ParkHeaderTest(unittest.TestCase):
@@ -21,6 +21,19 @@ class ParkHeaderTest(unittest.TestCase):
                 patch_park_header(image, "", "", "", "OK")
         with self.assertRaises(ValueError):
             patch_park_header(MAGIC + bytes(sum(WIDTHS)), "", "", "", "SUCCESS")
+
+    def test_workload_header_patch(self):
+        template = bytearray(b"prefix" + WORKLOAD_HEADER_MAGIC + bytes(WORKLOAD_HEADER_SIZE - len(WORKLOAD_HEADER_MAGIC)) + b"suffix")
+        ok = patch_workload_header(template, "2026-11-11 14:00:00", "test_rom", "12345678", "RUN")
+        self.assertTrue(ok)
+        self.assertTrue(template.startswith(b"prefix"))
+        self.assertTrue(template.endswith(b"suffix"))
+        offset = 6
+        self.assertEqual(template[offset:offset+8], WORKLOAD_HEADER_MAGIC)
+        self.assertEqual(template[offset+8:offset+28], b"2026-11-11 14:00:00\0")
+        self.assertEqual(template[offset+28:offset+52], b"test_rom".ljust(24, b"\0"))
+        self.assertEqual(template[offset+52:offset+60], b"12345678")
+        self.assertEqual(template[offset+60:offset+72], b"RUN".ljust(12, b"\0"))
 
 
 if __name__ == "__main__":
