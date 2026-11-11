@@ -34,6 +34,7 @@ def main():
     linear = getattr(cuda_qat, args.method)
     def forward(x, gate, up, down):
         return ffn_forward(x, gate, up, down, linear)
+    torch.cuda.reset_peak_memory_stats()
     print(json.dumps(dict(event='compile', **vars(args))), flush=True)
     compiled = torch.compile(forward, fullgraph=True)
     params = (x, *weights)
@@ -51,6 +52,7 @@ def main():
     if not all(bool(torch.isfinite(g).all()) for g in grads): raise RuntimeError('nonfinite gradient')
     print(json.dumps(dict(event='pass', device=torch.cuda.get_device_name(0),
                           elapsed_seconds=elapsed, layer_tokens_per_second=args.steps * args.batch / elapsed,
+                          peak_allocated_bytes=torch.cuda.max_memory_allocated(),
                           **vars(args))), flush=True)
 
 
