@@ -1,0 +1,52 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "w680/w680/sabi-noema-native",
+  "permission": {
+    "*": "deny",
+    "sc64-run": "allow"
+  },
+  "tools": {
+    "*": false,
+    "sc64-run": true
+  },
+  "mcp": {
+    "servers": {
+      "one-memory": {
+        "type": "local",
+        "command": [
+          "/usr/bin/false"
+        ],
+        "disabled": true
+      },
+      "paperclip-run": {
+        "type": "local",
+        "command": [
+          "/usr/bin/false"
+        ],
+        "disabled": true
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "permission": {
+        "*": "deny",
+        "sc64-run": "allow"
+      }
+    }
+  },
+  "provider": {
+    "w680": {
+      "models": {
+        "w680/sabi-noema-native": {
+          "options": {
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "reasoning_effort": "xhigh"
+            }
+          }
+        }
+      }
+    }
+  }
+}
