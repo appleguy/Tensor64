@@ -21,6 +21,18 @@ class LinkedCodeEvidence:
 
 
 @dataclass(frozen=True)
+class LinkedDataEvidence:
+    elf: str
+    map_file: str
+    tool_prefix: str
+    elf_sha256: str
+    map_sha256: str
+    symbol: str
+    map_source: str
+    alignment: int
+
+
+@dataclass(frozen=True)
 class Buffer:
     name: str
     size: int
@@ -32,6 +44,7 @@ class Buffer:
     code: bool = False
     storage: str | None = None
     code_evidence: LinkedCodeEvidence | None = None
+    data_evidence: LinkedDataEvidence | None = None
 
 
 def _validate(graph, order, buffers, capacity):
@@ -81,6 +94,17 @@ def _validate(graph, order, buffers, capacity):
                 raise ValueError('code buffer differs from checked linker layout')
         elif b.code_evidence is not None:
             raise ValueError('code evidence requires a code buffer')
+        if b.data_evidence is not None:
+            evidence = b.data_evidence
+            if not isinstance(evidence, LinkedDataEvidence) or b.code or b.movable:
+                raise ValueError('linked data requires fixed non-code buffer')
+            checked = linked_data_buffer(elf=evidence.elf, map_file=evidence.map_file,
+                                         tool_prefix=evidence.tool_prefix, elf_sha256=evidence.elf_sha256,
+                                         map_sha256=evidence.map_sha256, symbol=evidence.symbol,
+                                         map_source=evidence.map_source, alignment=evidence.alignment,
+                                         birth=b.birth, last_use=b.last_use)
+            if b != checked:
+                raise ValueError('data buffer differs from checked linker layout')
     for name, lease in leases.items():
         if lease.region in geometries and name not in names:
             raise ValueError('missing graph lease buffer: ' + name)
@@ -405,6 +429,11 @@ def visitor_move_bindings(graph, ledger):
         result.append({'ledger_row': name, 'legacy_bytes': row['size_bytes'],
                        'events': tuple(event for event in events if event in ids),
                        'consumer': consumer, 'staging': buffers,
+                       # cart.block is an interior member of the full static
+                       # cart object; stack scratch is not statically placed.
+                       'static_symbols': (('bounce', 'cart') if consumer == 'visitor_cart_pair' else
+                                          ('bounce', 'cart', 'piece') if consumer == 'visitor_cart_piece' else
+                                          ('bounce', 'cart')),
                        'source': ('benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_reader.c',
                                   'benchmarks/n64/g3_champ16k_runtime_v1/visitor_cart_pi.c'),
                        'transfer_bytes': None,
@@ -457,3 +486,44 @@ def verify_placement_alternatives(graph, order, buffers, capacity, placement, ch
     cart_bytes = verify(graph, order, buffers, capacity, placement)
     verify_residency_choices(graph, buffers, placement, choices)
     return cart_bytes
+
+
+def linked_data_buffer(*, elf, map_file, tool_prefix, elf_sha256, map_sha256,
+                       symbol, map_source, alignment, birth, last_use):
+    """Bind a static data object to a hash-pinned ELF and ld-map contribution.
+
+    This binds only the full symbol, never interior pointers or dynamic heap
+    allocations. The requested alignment must agree with the linked address.
+    """
+    import hashlib
+    import subprocess
+    from pathlib import Path
+    from benchmarks.n64.g3_champ16k_runtime_v1.rdram_ledger import sections, contributions
+    elf, map_file = Path(elf), Path(map_file)
+    if (hashlib.sha256(elf.read_bytes()).hexdigest() != elf_sha256 or
+            hashlib.sha256(map_file.read_bytes()).hexdigest() != map_sha256):
+        raise ValueError('ELF or map hash mismatch')
+    if (not isinstance(symbol, str) or not symbol or not isinstance(map_source, str) or not map_source or
+            type(alignment) is not int or alignment <= 0):
+        raise ValueError('invalid linked data identity')
+    sec = sections(subprocess.check_output([tool_prefix + 'readelf', '-W', '-S', str(elf)], text=True))
+    rows = contributions(map_file.read_text(), sec)
+    nm = subprocess.check_output([tool_prefix + 'nm', '-S', '--defined-only', str(elf)], text=True)
+    found = []
+    for line in nm.splitlines():
+        fields = line.split()
+        if len(fields) == 4 and fields[3] == symbol and fields[2] in ('b', 'B', 'd', 'D', 'r', 'R', 's', 'S'):
+            found.append((int(fields[0], 16), int(fields[1], 16)))
+    if len(found) != 1:
+        raise ValueError('missing or ambiguous data symbol')
+    address, size = found[0]
+    if not 0x80000000 <= address < 0x80800000 or size <= 0 or address % alignment:
+        raise ValueError('invalid linked data location or alignment')
+    covering = [r for r in rows if r['source'] == map_source and r['start'] <= address and
+                address + size <= r['end'] and r['section'] not in ('.text', '.intvectors')]
+    if len(covering) != 1:
+        raise ValueError('map lacks unique data contribution from expected source')
+    evidence = LinkedDataEvidence(str(elf), str(map_file), tool_prefix, elf_sha256, map_sha256,
+                                  symbol, map_source, alignment)
+    return Buffer('data.' + symbol, size, alignment, birth, last_use,
+                  fixed_address=address - 0x80000000, data_evidence=evidence)

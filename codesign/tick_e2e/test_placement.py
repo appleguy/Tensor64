@@ -270,8 +270,10 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(sum(b['legacy_bytes'] for b in bindings.values()), ledger['move_candidate_bytes'])
         self.assertEqual(bindings['.rodata.demo_merges']['events'], ('visitor.prompt_encode',))
         self.assertIn('cart.block[512]', bindings['.rodata.demo_merges']['staging'])
+        self.assertEqual(bindings['.rodata.demo_merges']['static_symbols'], ('bounce', 'cart'))
         self.assertEqual(bindings['.rodata.demo_token_pool']['events'], ('visitor.prompt_encode', 'visitor.piece_lookup'))
         self.assertIn('piece[128]', bindings['.rodata.demo_token_pool']['staging'])
+        self.assertEqual(bindings['.rodata.demo_token_pool']['static_symbols'], ('bounce', 'cart', 'piece'))
         self.assertIsNone(bindings['.rodata.demo_token_pool']['transfer_bytes'])
         self.assertEqual(bindings['.bss.hw_log']['transfer_bytes'], 0)
 
@@ -304,6 +306,36 @@ class IntegrationTests(unittest.TestCase):
                                          name='asset', consumer='2', size=9,
                                          source='test', staging=stage)
         self.assertFalse(g.complete)
+
+    def test_cart_visitor_static_staging_symbols(self):
+        import hashlib, os
+        from dataclasses import replace
+        from graphlib import TopologicalSorter
+        from pathlib import Path
+        from codesign.tick_e2e.g3_recipe import compile_g3_reference
+        from codesign.tick_e2e.visitor import attach_visitor
+        from codesign.tick_e2e.placement import linked_data_buffer
+        root = os.environ.get('T64_CART_VISITOR_BUILD')
+        if not root:
+            self.skipTest('set T64_CART_VISITOR_BUILD to captured cart visitor build')
+        obj = Path(root) / 'build/obj'
+        elf, mp = obj / 'e2e_decoder_v1.elf', obj / 'e2e_decoder_v1.map'
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        g = attach_visitor(compile_g3_reference(), encode_prompt=True, eos=False, redraw=False)
+        order = tuple(TopologicalSorter({e.id: e.prerequisites for e in g.events}).static_order())
+        args = dict(elf=elf, map_file=mp, elf_sha256=sha(elf), map_sha256=sha(mp),
+                    tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
+                    map_source='obj/visitor_cart_pi.o', birth=order[0], last_use=order[-1])
+        b = [linked_data_buffer(**args, symbol=symbol, alignment=align)
+             for symbol, align in (('bounce', 64), ('piece', 1), ('cart', 1))]
+        self.assertEqual({x.name: x.size for x in b},
+                         {'data.bounce': 512, 'data.piece': 128, 'data.cart': 564})
+        placement = solve(g, order, b, 8388608)
+        self.assertEqual(verify(g, order, b, 8388608, placement), 0)
+        with self.assertRaisesRegex(ValueError, 'differs from checked linker layout'):
+            solve(g, order, [replace(b[0], fixed_address=b[0].fixed_address + 64)], 8388608)
+        with self.assertRaisesRegex(ValueError, 'expected source'):
+            linked_data_buffer(**dict(args, map_source='wrong.o'), symbol='bounce', alignment=64)
 
 
 if __name__ == '__main__': unittest.main()
