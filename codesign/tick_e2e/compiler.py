@@ -8,7 +8,11 @@ from .g3_recipe import compile_g3_reference
 from .spec import Spec, UnpricedService, compile_inventory
 
 
-def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False):
+def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False):
+    if type(full_dma) is not bool:
+        raise TypeError('full_dma must be boolean')
+    if full_dma and (expand_dma or dma_overlap):
+        raise ValueError('full_dma cannot be combined with selective DMA options')
     if type(dma_overlap) is not bool:
         raise TypeError('dma_overlap must be boolean')
     if dma_overlap and not expand_dma:
@@ -46,6 +50,9 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     expected = [item.size.value for item in inventory.transfers]
     if [item.size.value for item in transfers] != expected:
         raise ValueError('inventory and graph transfer geometry disagree')
+    if full_dma:
+        from .full_expansion import expand_all
+        graph = expand_all(graph)
     if expand_dma:
         from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:

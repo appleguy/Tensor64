@@ -23,7 +23,20 @@ class InterruptSolverTest(unittest.TestCase):
         self.assertEqual(result.makespan, 120)
         self.assertEqual(result.objective_bound, 120)
         self.assertEqual(result.makespan, max(x.end for x in replay(graph, self.prices)))
-        self.assertEqual([(x.start, x.end) for x in result.witness['main']], [(0,30), (50,120)])
+        # Makespan minimization alone does not fix the PI start: multiple
+        # optimal schedules may issue PI later while still finishing at 120.
+        # Check preemption at the actual arrival, not an arbitrary optimum.
+        pi = result.witness['pi'][0]
+        irq = result.witness['irq'][0]
+        segments = result.witness['main']
+        self.assertEqual(irq.start, pi.end)
+        self.assertEqual(sum(x.end - x.start for x in segments), 100)
+        if len(segments) == 2:
+            self.assertEqual(segments[0].end, irq.start)
+            self.assertEqual(segments[1].start, irq.end)
+        else:
+            self.assertEqual(len(segments), 1)
+            self.assertTrue(segments[0].end <= irq.start or segments[0].start >= irq.end)
 
     def test_atomic_wait(self):
         events = (replace(self.events[0], interruptible_at=()),) + self.events[1:]
