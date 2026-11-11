@@ -32,6 +32,12 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(1, report['lease_regions']['resident.head_a'])
         self.assertFalse(report['complete'])
 
+    def test_overlapping_dfs_images_rejected(self):
+        with patch('sys.argv', ['coverage', '--resident-assets', '--input-row', '0x10000000', '0',
+                                '--head-setup', '0x10000000']), patch('sys.stderr', StringIO()):
+            with self.assertRaises(SystemExit):
+                main()
+
     def test_resident_staging_scenario(self):
         out = StringIO()
         contract = json.dumps(dict(asset='head_a', size=33024, source='scenario'))

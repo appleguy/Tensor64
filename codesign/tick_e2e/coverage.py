@@ -46,6 +46,22 @@ def main():
         parser.error('--router-setup requires --head-setup')
     if (args.resident_stage or args.head_setup is not None or args.engram_setup is not None) and not args.resident_assets:
         parser.error('resident setup options require --resident-assets')
+    # Distinct DFS files cannot occupy overlapping ROM image ranges.
+    from .resident_assets import ASSET_EXTENTS, ROUTER_BYTES
+    from .input_row import ROW_BYTES, VOCAB
+    images = []
+    if args.input_row:
+        images.append(('input rows', args.input_row[0], ROW_BYTES * VOCAB))
+    if args.head_setup is not None:
+        images.append(('head', args.head_setup, ASSET_EXTENTS['head_a'][0] + ASSET_EXTENTS['head_b'][0]))
+    if args.engram_setup is not None:
+        images.append(('Engram', args.engram_setup, ASSET_EXTENTS['engram'][0]))
+    if args.router_setup is not None:
+        images.append(('router', args.router_setup, ROUTER_BYTES))
+    for i, (name, start, size) in enumerate(images):
+        for other, other_start, other_size in images[:i]:
+            if start < other_start + other_size and other_start < start + size:
+                parser.error(f'ROM images overlap: {name} and {other}')
     graph = compile_g3_reference()
     if args.expanded:
         from .full_expansion import expand_all

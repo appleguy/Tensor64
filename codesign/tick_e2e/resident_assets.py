@@ -9,6 +9,7 @@ from dataclasses import replace
 from .event_ir import Event, Graph, Lease
 
 # Full logical code + scale extents in the pinned guest layouts.
+ROUTER_BYTES = 208896  # validate_export.py pinned g3_router.bin extent
 HEAD_LAYOUT = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:G3_AC,G3_AS,G3_BC,G3_BS'
 ENGRAM_LAYOUT = 'benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h:X5R_KV_BYTES'
 ASSET_EXTENTS = {

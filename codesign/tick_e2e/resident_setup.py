@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from .event_ir import Event, Graph
 from .inventory import Quantity
-from .resident_assets import ASSET_EXTENTS
+from .resident_assets import ASSET_EXTENTS, ROUTER_BYTES
 
 SOURCE = 'benchmarks/n64/heldout_x5_v6/x5v6_common.h:load_asset'
 
@@ -141,7 +141,7 @@ def stage_router(graph: Graph, *, rom_base: int) -> Graph:
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
     # Pinned G3 export validation checks this exact file extent.
-    size = 208896
+    size = ROUTER_BYTES
     extent_source = 'benchmarks/n64/g3_champ16k_runtime_v1/validate_export.py:validate'
     if type(rom_base) is not int or rom_base <= 0 or rom_base + size > 0x100000000:
         raise ValueError('invalid router DFS image address')
