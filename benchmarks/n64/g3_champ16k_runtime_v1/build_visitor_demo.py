@@ -70,6 +70,7 @@ def main():
     p.add_argument('--cart-tokenizer-trace',action='store_true',help='log raw pieces, token IDs and PI timings')
     p.add_argument('--diagnostic-telemetry',action='store_true',help='retain full benchmark text log')
     p.add_argument('--compact-group4-gap',type=int,default=0,metavar='BYTES')
+    p.add_argument('--superbpe-heap', action='store_true', help='experimental indexed SuperBPE merge heap')
     p.add_argument('--stack-paint',action='store_true',help='instrument the visitor stack write watermark')
     a=p.parse_args(); base=a.base.resolve(); out=a.out.resolve()
     if a.cart_tokenizer_trace and not a.cart_tokenizer: raise ValueError('cart trace requires --cart-tokenizer')
@@ -123,7 +124,9 @@ def main():
     names='visitor_ui demo visitor_backend visitor_template visitor_demo_bridge visitor_keyboard'.split()
     names += ['visitor_cart_pi','visitor_cart_encode','visitor_cart_reader'] if a.cart_tokenizer else ['visitor_tokenizer']
     extra=('CFLAGS += -DVISITOR_CART_TOKENIZER=1\nDFS_FILES += visitor_tok.bin\n' if a.cart_tokenizer else '')
+    if a.superbpe_heap and not superbpe: raise ValueError('heap requires SuperBPE')
     if superbpe: extra+='CFLAGS += -DVISITOR_SUPERBPE=1\n'
+    if a.superbpe_heap: extra+='CFLAGS += -DVISITOR_SUPERBPE_HEAP=1\n'
     if a.validate_128: extra+='CFLAGS += -DVISITOR_VALIDATE_128=1\n'
     if a.cart_tokenizer_trace: extra+='CFLAGS += -DVISITOR_CART_TRACE=1\n'
     extra+='OBJS += '+ ' '.join('$(BUILD_DIR)/'+n+'.o' for n in names)+'\n'
@@ -162,7 +165,7 @@ def main():
         'cart_tokenizer_sha256':digest(fs/'visitor_tok.bin') if a.cart_tokenizer else None,
         'telemetry_log_bytes':32768 if a.diagnostic_telemetry else 4096,
         'moe_shared':meta['moe_shared'],'moe_expert':meta['moe_expert'],'cart_layout':layout,
-        'stack_paint':a.stack_paint, 'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
+        'stack_paint':a.stack_paint, 'superbpe_heap':a.superbpe_heap, 'label':'synthetic untrained; physical fit not established'},indent=2)+'\n')
     print('STAGED: alias/cart passed; physical fit and live behavior not established', flush=True)
     print('ROM',rom,digest(rom),flush=True)
 if __name__=='__main__': main()
