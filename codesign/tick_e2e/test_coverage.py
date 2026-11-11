@@ -40,6 +40,18 @@ class CoverageTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 main()
 
+    def test_priority_hit_scenario(self):
+        out = StringIO()
+        with patch('sys.argv', ['coverage', '--input-cache-hit', '--input-priority', '--sd-job']), \
+             patch('sys.stdout', out):
+            main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(1, report['operations']['input_priority_release'])
+        self.assertEqual(8, report['operations']['sd_sector_read_opaque'])
+        with patch('sys.argv', ['coverage', '--input-priority']), patch('sys.stderr', StringIO()):
+            with self.assertRaises(SystemExit):
+                main()
+
     def test_resident_staging_scenario(self):
         out = StringIO()
         contract = json.dumps(dict(asset='head_a', size=33024, source='scenario'))

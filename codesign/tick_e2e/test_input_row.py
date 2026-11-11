@@ -37,6 +37,19 @@ class InputRowTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             expand_cache_miss(graph, rom_base=0x1000fff0, token=0)
 
+    def test_priority_hit_finishes_callback_before_load_and_sd_job(self):
+        graph = compile_token_graph(Spec.from_dict(supported()), input_cache_hit=True,
+                                    input_priority=True, sd_job=True)
+        e = {x.id: x for x in graph.events}
+        self.assertEqual(('token.input_decode',), e['token.input_priority_release'].prerequisites)
+        self.assertIn('token.input_priority_release', e['load00.shared'].prerequisites)
+        self.assertIn('token.input_priority_release', e['token.sd_job_begin'].prerequisites)
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            compile_token_graph(Spec.from_dict(supported()), input_priority=True)
+        with self.assertRaises(TypeError):
+            expand_cache_hit(compile_g3_reference(), input_priority=1)
+
     def test_primary_cache_hit_does_not_drain_sd_or_use_pi(self):
         graph = expand_cache_hit(compile_g3_reference())
         e = {x.id: x for x in graph.events}

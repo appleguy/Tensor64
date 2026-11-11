@@ -53,7 +53,8 @@ def expand_sd_job(graph: Graph) -> Graph:
         # returns; on a hit, decoding is inside that callback.
         if 'token.input_decode' not in by:
             raise ValueError('cache hit missing input decode')
-        previous = previous + ('token.input_decode',)
+        previous = previous + (('token.input_priority_release' if 'token.input_priority_release' in by
+                                else 'token.input_decode'),)
     start = Event('token.sd_job_begin', 'sd_job_begin', previous, ('cpu',), SOURCE,
                   'g3.sd_job_begin')
     previous = (start.id,)

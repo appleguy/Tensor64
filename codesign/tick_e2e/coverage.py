@@ -30,6 +30,7 @@ def main():
     group.add_argument('--input-row', nargs=2, metavar=('ROM_BASE', 'TOKEN'),
                        type=lambda x: int(x, 0), help='successful cache-miss scenario')
     group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
+    parser.add_argument('--input-priority', action='store_true', help='model priority release on a primary cache hit')
     parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
     parser.add_argument('--router-setup', type=lambda x: int(x, 0), metavar='ROM_BASE',
                         help='successful router setup; requires --head-setup')
@@ -42,6 +43,8 @@ def main():
     parser.add_argument('--resident-stage', metavar='JSON', help='JSON object: asset, size, source; requires --resident-assets')
     parser.add_argument('--cart-stage', metavar='JSON', help='JSON object: name, consumers, release, size, source')
     args = parser.parse_args()
+    if args.input_priority and not args.input_cache_hit:
+        parser.error('--input-priority requires --input-cache-hit')
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
     if args.norms_setup is not None and args.engram_setup is None:
@@ -77,7 +80,7 @@ def main():
         graph = expand_cache_miss(graph, rom_base=args.input_row[0], token=args.input_row[1])
     if args.input_cache_hit:
         from .input_row import expand_cache_hit
-        graph = expand_cache_hit(graph)
+        graph = expand_cache_hit(graph, input_priority=args.input_priority)
     if args.sd_job:
         from .sd_job import expand_sd_job
         graph = expand_sd_job(graph)

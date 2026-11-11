@@ -9,7 +9,11 @@ from .spec import Spec, UnpricedService, compile_inventory
 
 
 def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
-                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False, resident_assets: bool = False):
+                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False, resident_assets: bool = False, input_priority: bool = False):
+    if type(input_priority) is not bool:
+        raise TypeError('input_priority must be boolean')
+    if input_priority and not input_cache_hit:
+        raise ValueError('input_priority scenario requires an input cache hit')
     if type(resident_assets) is not bool:
         raise TypeError('resident_assets must be boolean')
     if type(input_cache_hit) is not bool:
@@ -81,7 +85,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
         graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1])
     if input_cache_hit:
         from .input_row import expand_cache_hit
-        graph = expand_cache_hit(graph)
+        graph = expand_cache_hit(graph, input_priority=input_priority)
     if sd_job:
         from .sd_job import expand_sd_job
         graph = expand_sd_job(graph)

@@ -85,14 +85,14 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
                    ))))
 
 
-def expand_cache_hit(graph: Graph) -> Graph:
+def expand_cache_hit(graph: Graph, *, input_priority: bool = False) -> Graph:
     """Model a caller-certified hit in the primary row cache, not cache policy.
 
     The cached row is an external state assumption; no SD drain or PI transfer
     is imposed on the hit. The pending SD job remains required by Engram.
     """
-    if not isinstance(graph, Graph):
-        raise TypeError('graph required')
+    if not isinstance(graph, Graph) or type(input_priority) is not bool:
+        raise TypeError('graph and boolean input_priority required')
     by = {e.id: e for e in graph.events}
     names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
              'token.input_cache_invalidate', 'token.input_decode')
@@ -110,7 +110,16 @@ def expand_cache_hit(graph: Graph) -> Graph:
     inv = replace(inv, operation='fence', resources=(), service_ref=None, size=None)
     decode = replace(decode, reads=decode.reads + (ref,))
     replacements = {e.id: e for e in (prepare, pi, inv, decode)}
-    return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events) + (present,),
+    extra = (present,)
+    if input_priority:
+        release = Event('token.input_priority_release', 'input_priority_release', (decode.id,),
+                        ('cpu',), SOURCE, 'g3.input_priority_release')
+        for event in graph.events:
+            if event.id not in replacements and decode.id in event.prerequisites:
+                replacements[event.id] = replace(event, prerequisites=tuple(
+                    release.id if dep == decode.id else dep for dep in event.prerequisites))
+        extra += (release,)
+    return replace(graph, events=tuple(replacements.get(e.id, e) for e in graph.events) + extra,
                    leases=graph.leases + (Lease('input.row', 0, present.id, decode.id),),
                    complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
                        'input cache hit state and replacement policy certification',
