@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
@@ -247,13 +247,15 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
 def run_single_capture(run_idx: int, parent_dir: Path, timeout: float, wait_lock: float) -> dict:
     ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S")
     out_dir = parent_dir / f"run_{run_idx}_{ts}"
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     rom_path = ROOT / "benchmarks/n64/sd_engram_probe.z64"
     elf_path = ROOT / "benchmarks/n64/build/tensor64_bench.elf"
 
     if not rom_path.is_file():
         raise SystemExit(f"ROM missing: {rom_path}. Run make first.")
+
+    require_rom_status(rom_path)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     lock_action = f"sd-engram-probe physical run {run_idx}"
     lock_log_path = out_dir / "lock_acquisition.log"

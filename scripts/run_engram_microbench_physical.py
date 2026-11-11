@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
@@ -142,13 +142,15 @@ def main():
 
     ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S")
     out_dir = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware") / f"engram_microbench_{ts}"
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     rom_path = ROOT / "benchmarks/n64/engram_microbench.z64"
     elf_path = ROOT / "benchmarks/n64/build/engram_microbench.elf"
 
     if not rom_path.is_file() or not elf_path.is_file():
         raise SystemExit("ROM/ELF missing. Run make first.")
+
+    require_rom_status(rom_path)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     with sc64_session("engram-microbench physical run", wait_timeout=args.wait_lock, hold_timeout=args.timeout + 120.0):
         proc = None

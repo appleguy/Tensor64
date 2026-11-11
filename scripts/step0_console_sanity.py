@@ -24,7 +24,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, require_rom_status
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 AUX_CTRL = ROOT / "scripts/sc64_aux_control.py"
@@ -96,6 +96,8 @@ def main() -> int:
     if not KNOWN_GOOD_ROM.is_file():
         print(f"ERROR: Known good ROM not found: {KNOWN_GOOD_ROM}", file=sys.stderr)
         return 1
+
+    require_rom_status(KNOWN_GOOD_ROM)
 
     report = {
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),

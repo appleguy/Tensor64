@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -15,6 +16,40 @@ import sc64_live
 
 
 class StatusGuardTest(unittest.TestCase):
+    def test_other_direct_uploads_reject_before_console_access(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {}, clear=True):
+            root = Path(d)
+            bench = root / 'benchmarks/n64'
+            (bench / 'build').mkdir(parents=True)
+            (bench / 'engram_microbench.z64').write_bytes(b'unmarked')
+            (bench / 'sd_engram_probe.z64').write_bytes(b'unmarked')
+            (bench / 'build/engram_microbench.elf').write_bytes(b'elf')
+            for name in ('run_engram_microbench_physical', 'run_sd_measured_physical'):
+                with self.subTest(runner=name):
+                    runner = importlib.import_module(name)
+                    with mock.patch.object(runner, 'ROOT', root), \
+                         mock.patch.object(runner, 'sc64_session') as session, \
+                         mock.patch.object(sys, 'argv', [name]):
+                        with self.assertRaises(sc64_lock.SC64LockError):
+                            if name == 'run_sd_measured_physical':
+                                runner.run_single_capture(1, root / 'captures', 1, 1)
+                            else:
+                                runner.main()
+                        session.assert_not_called()
+            runner = importlib.import_module('step0_console_sanity')
+            with mock.patch.object(runner, 'KNOWN_GOOD_ROM', bench / 'sd_engram_probe.z64'), \
+                 mock.patch.object(runner, 'sc64_session') as session, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.main()
+                session.assert_not_called()
+            runner = importlib.import_module('sc64_physical_harness')
+            with mock.patch.object(runner, 'guard'), \
+                 mock.patch.object(runner, 'require_sc64_port_free') as port:
+                with self.assertRaises(sc64_lock.SC64LockError):
+                    runner.cmd_upload(SimpleNamespace(rom=bench / 'sd_engram_probe.z64'))
+                port.assert_not_called()
+
     def test_probe_direct_uploads_reject_before_session(self):
         pi_runners = ('run_pi_timing_sweep_physical', 'run_pi_timing_v2_physical',
                       'run_pi_timing_v2_warm_physical', 'run_pi_timing_v2_write_physical')

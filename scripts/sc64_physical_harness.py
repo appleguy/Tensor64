@@ -24,7 +24,7 @@ from sc64_capture_status import (classify_extractor, classify_raw_sram,
                                  rom_build_ids_from_bytes,
                                  rom_build_ids_from_telemetry,
                                  rom_telemetry_association)
-from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock, require_rom_status
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ROOT / "benchmarks" / "n64"
@@ -425,6 +425,7 @@ def cmd_upload(args: argparse.Namespace) -> int:
     rom = Path(args.rom).expanduser().resolve()
     if not rom.is_file():
         raise SystemExit(f"ROM not found: {rom}")
+    require_rom_status(rom)
     if not DEPLOYER.exists():
         raise SystemExit(f"Missing {DEPLOYER}")
 
