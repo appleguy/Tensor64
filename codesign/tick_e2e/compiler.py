@@ -9,7 +9,9 @@ from .spec import Spec, UnpricedService, compile_inventory
 
 
 def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
-                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False):
+                        input_row: tuple[int, int] | None = None, sd_job: bool = False, input_cache_hit: bool = False, resident_assets: bool = False):
+    if type(resident_assets) is not bool:
+        raise TypeError('resident_assets must be boolean')
     if type(input_cache_hit) is not bool:
         raise TypeError('input_cache_hit must be boolean')
     if input_cache_hit and input_row is not None:
@@ -83,4 +85,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if sd_job:
         from .sd_job import expand_sd_job
         graph = expand_sd_job(graph)
+    if resident_assets:
+        from .resident_assets import attach
+        graph = attach(graph)
     return graph
