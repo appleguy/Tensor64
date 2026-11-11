@@ -56,11 +56,11 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
     if expand_dma:
         from .dma_expansion import expand_g3_gemv, expand_g3_tiled, expand_g3_expert
         for prefix in expand_dma:
-            if dma_overlap and ('.attention.' in prefix or prefix.endswith(('.wg', '.wu', '.eg', '.eu'))):
-                raise ValueError('overlap expansion only supports non-tiled GEMV')
+            if dma_overlap and prefix.endswith(('.wg', '.wu', '.eg', '.eu')):
+                raise ValueError('overlap expansion supports non-tiled GEMV and attention')
             if '.attention.' in prefix:
                 from .sp_attention import expand_half
-                graph = expand_half(graph, prefix)
+                graph = expand_half(graph, prefix, overlap=dma_overlap)
             elif prefix.endswith(('.wg', '.wu')):
                 graph = expand_g3_tiled(graph, prefix)
             elif prefix.endswith(('.eg', '.eu')):
