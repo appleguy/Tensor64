@@ -535,7 +535,7 @@ class T64CSHybrid(nn.Module):
             w = w / w.detach().clamp_min(1e-9)
         e = self.cfg.num_experts
         if valid is not None:
-            nv = int(valid.sum())
+            nv = valid.sum().clamp_min(1).to(dtype=torch.float32)
             frac = F.one_hot(idx, e)[valid].sum(0).float() / (nv * self.cfg.top_k)
             balance = e * (frac * probs[valid].mean(0)).sum()
             z = torch.logsumexp(logits, dim=-1)[valid].pow(2).mean()
@@ -559,7 +559,15 @@ class T64CSHybrid(nn.Module):
             return k
         if self.training and cfg.train_loops_min > 0:
             if cfg.train_loops_mean > 0:
-                k = int(torch.poisson(torch.tensor(float(cfg.train_loops_mean))).item())
+                # Sampling is host RNG work; do not create a device scalar only to
+                # synchronize it back to Python inside a compiled forward.
+                mean = cfg.train_loops_mean
+                limit = math.exp(-mean)
+                product, k = 1.0, 0
+                while product > limit:
+                    k += 1
+                    product *= random.random()
+                k -= 1
                 return max(cfg.train_loops_min, min(cfg.loops, k))
             return random.randint(cfg.train_loops_min, cfg.loops)
         return self.active_loops
@@ -627,7 +635,9 @@ class T64CSHybrid(nn.Module):
         aux = x.new_zeros((), dtype=torch.float32)
         n = b * s
         valid = input_ids.reshape(n) != 1 if cfg.mask_padding_in_routing else None
-        n_route = int(valid.sum()) if valid is not None else n
+        # Routing capacity uses the static token extent. Using valid.sum() here
+        # introduced a device-to-host synchronization and Dynamo graph break.
+        n_route = n
         # Flag off passes no extra kwarg: call signatures stay byte-identical to legacy
         # (monkeypatch wrappers that forward fixed signatures keep working).
         extra = {"valid": valid} if valid is not None else {}
@@ -770,25 +780,23 @@ class T64CSHybrid(nn.Module):
                     logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         if stats_enabled:
-            self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
+            self.last_stats = {"loops": loops, "effective_steps_executed": t}
         if cfg.use_moe:
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
             aux = balance + 0.1 * zloss
             if self.collect_stats:
                 self.last_stats.update({
-                    "router_balance": float(balance.detach()),
-                    "router_z": float(zloss.detach()),
-                    "expert_drop_frac": float(torch.stack(drops).mean().detach()) if drops else 0.0,
-                    "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
-                    "moe_ptop_mean": float(torch.stack(ptops).mean().detach()) if ptops else 0.0,
-                    "moe_expert_out_rms": float(torch.stack(rmss).mean().detach()) if rmss else 0.0,
+                    "router_balance": balance.detach(),
+                    "router_z": zloss.detach(),
+                    "expert_drop_frac": torch.stack(drops).mean().detach() if drops else 0.0,
+                    "loop_expert_reuse": torch.stack(reuse).mean() if reuse else 1.0,
+                    "moe_ptop_mean": torch.stack(ptops).mean().detach() if ptops else 0.0,
+                    "moe_expert_out_rms": torch.stack(rmss).mean().detach() if rmss else 0.0,
                 })
         if gate_mean is not None and self.collect_stats:
             if not getattr(self.engram, "device_telemetry", False):
-                self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
-                if getattr(self.engram, "stats", None):
-                    self.last_stats.update(self.engram.stats)
+                self.last_stats["engram_gate_mean"] = gate_mean.detach()
         if (cfg.use_moe and cfg.moe_telemetry and rctx is not None
                 and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             self._record_moe_telemetry(rctx, b, s)
@@ -823,13 +831,14 @@ class T64CSHybrid(nn.Module):
 
     def stats_for_log(self) -> Dict[str, float]:
         """Return Python scalars for the trainer log, reading device telemetry once."""
-        stats = dict(self.last_stats)
+        stats = {k: (float(v.detach().cpu()) if isinstance(v, torch.Tensor) else v)
+                 for k, v in self.last_stats.items()}
         if (self.cfg.use_moe and self.cfg.moe_telemetry and self.expert_cos_every
                 and self._stats_calls % self.expert_cos_every == 0
                 and (not (self.moe_telemetry_log_only or self.s2_no_sync) or self.collect_stats)):
             stats["moe_expert_cos_mean"] = self.expert_cosine_mean()
         self._stats_calls += 1
-        if self.device_telemetry and self.engram is not None and hasattr(self.engram, "read_device_stats"):
+        if self.engram is not None and hasattr(self.engram, "read_device_stats"):
             stats.update(self.engram.read_device_stats())
             if "engram_v2_gate_mean" in stats:
                 stats["engram_gate_mean"] = stats["engram_v2_gate_mean"]

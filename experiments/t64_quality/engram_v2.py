@@ -189,17 +189,13 @@ class EngramV2(nn.Module):
         hist = torch.histc(g, bins=_GATE_BINS, min=0.0, max=1.0) / g.numel()
         per_table = [getattr(self, f"touched{i}").float().mean() for i in range(len(self.tables))]
         vec_t = torch.cat([hist, torch.stack(per_table), g.mean().view(1)])
-        if self.device_telemetry:
-            self._device_stats.copy_(vec_t)
-            return
-        vec = vec_t.cpu().tolist()
-        self._set_stats_from_values(vec)
+        # Keep telemetry on device during forward; materialize only when the
+        # trainer asks for a log record outside the compiled step.
+        self._device_stats.copy_(vec_t)
 
     @torch.no_grad()
     def read_device_stats(self) -> Dict[str, float]:
         """Materialize deferred telemetry once, after the model forward/log step."""
-        if not self.device_telemetry:
-            return self.stats
         return self._set_stats_from_values(self._device_stats.detach().cpu().tolist())
 
     def _set_stats_from_values(self, vec: List[float]) -> Dict[str, float]:

@@ -110,24 +110,30 @@ def route_telemetry(idx_steps: Sequence[torch.Tensor], b: int, s: int, num_exper
     n = b * s
     cap = max(1, math.ceil(capacity_factor * n * top_k / num_experts))
     ent, ovf, reuse = [], [], []
-    miss_bytes = {c: 0.0 for c in cache_slots}
+    miss_bytes = {c: torch.zeros((), device=idx_steps[0].device) for c in cache_slots} if idx_steps else {
+        c: torch.zeros(()) for c in cache_slots
+    }
     for idx in idx_steps:
         i3 = idx.view(b, s, top_k)
         counts = torch.bincount(i3.reshape(-1), minlength=num_experts).float()
         p = counts / counts.sum()
-        ent.append(float(-(p * torch.log(p.clamp_min(1e-12))).sum() / math.log(num_experts)))
-        ovf.append(float((counts - cap).clamp_min(0).sum() / counts.sum()))
+        ent.append(-(p * torch.log(p.clamp_min(1e-12))).sum() / math.log(num_experts))
+        ovf.append((counts - cap).clamp_min(0).sum() / counts.sum().clamp_min(1))
         if s > 1:
-            reuse.append(float(_window_hits(i3, 1).float().mean()))
+            reuse.append(_window_hits(i3, 1).float().mean())
             for c in cache_slots:
                 m = c // top_k
-                hit = _window_hits(i3, m).float().mean() if m >= 1 else torch.zeros(())
-                miss_bytes[c] += top_k * (1.0 - float(hit)) * expert_bytes
+                hit = _window_hits(i3, m).float().mean() if m >= 1 else torch.zeros((), device=i3.device)
+                miss_bytes[c] = miss_bytes[c] + top_k * (1.0 - hit) * expert_bytes
+    zero = torch.zeros((), device=idx_steps[0].device) if idx_steps else torch.zeros(())
+    ent_mean = torch.stack(ent).mean() if ent else zero
+    ent_min = torch.stack(ent).min() if ent else zero
+    ovf_mean = torch.stack(ovf).mean() if ovf else zero
+    reuse_mean = torch.stack(reuse).mean() if reuse else zero
     out: Dict[str, object] = {
         "entropy_per_step": ent, "overflow_per_step": ovf, "consecutive_reuse_per_step": reuse,
-        "entropy_mean": sum(ent) / max(1, len(ent)), "entropy_min": min(ent) if ent else 0.0,
-        "overflow_mean": sum(ovf) / max(1, len(ovf)),
-        "consecutive_reuse_mean": sum(reuse) / max(1, len(reuse)) if reuse else 0.0,
+        "entropy_mean": ent_mean, "entropy_min": ent_min,
+        "overflow_mean": ovf_mean, "consecutive_reuse_mean": reuse_mean,
         "routed_steps": len(idx_steps),
     }
     for c in cache_slots:

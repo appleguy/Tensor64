@@ -970,8 +970,10 @@ def main() -> None:
     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
     ap.add_argument("--torch-profile-dir", type=Path, default=None,
-                    help="Opt-in: write a torch.profiler trace + kernel/module summary for one optimizer step, then continue unchanged")
+                    help="Opt-in: write a torch.profiler trace + kernel/module summary for a window of optimizer steps")
     ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
+    ap.add_argument("--torch-profile-steps", type=int, default=1,
+                    help="Number of consecutive optimizer steps in the profiler window (default 1)")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
     ap.add_argument("--qat-scale", choices=("fp32", "q15"), default="fp32",
                     help="QAT dequantization scales: legacy FP32 or deployed Q15/FP16 storage")
@@ -1067,6 +1069,8 @@ def main() -> None:
         ap.error("--kd-head-chunk-size requires --kd-cache and --kd-semantics per-position")
     if args.kd_head_chunk_size and args.compile != "off":
         ap.error("--kd-head-chunk-size currently requires --compile off")
+    if args.torch_profile_steps < 1:
+        ap.error("--torch-profile-steps must be >= 1")
     if args.kd_head_chunk_size and args.fused_ce != "off":
         ap.error("--kd-head-chunk-size owns the KD loss path and cannot be combined with --fused-ce")
     requested_opt_flags = {flag.strip() for flag in args.opt_flags.split(",") if flag.strip()}
@@ -2167,6 +2171,7 @@ def main() -> None:
             if hasattr(signal, name):
                 previous_handlers[getattr(signal, name)] = signal.signal(getattr(signal, name), lambda *_: stop_signal.append(1))
 
+    active_profiler = None
     for step in range(start_step, args.steps):
         step_started = time.perf_counter()
         step_kd_lambda = (kd_lambda_at(step, args.steps, args.kd_lambda, args.kd_lambda_schedule)
@@ -2186,11 +2191,11 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
-        prof = None
-        if args.torch_profile_dir is not None and step == args.torch_profile_step and device.type == "cuda":
+        if (args.torch_profile_dir is not None and step == args.torch_profile_step
+                and device.type == "cuda"):
             from experiments.t64_quality.step_profiler import StepProfiler
-            prof = StepProfiler(model, opt, args.torch_profile_dir)
-            prof.start()
+            active_profiler = StepProfiler(model, opt, args.torch_profile_dir)
+            active_profiler.start()
         opt.zero_grad(set_to_none=True)
         kd_step_stats = torch.zeros(5, device=device) if kd_cache is not None else None
         active_microbatches = 0
@@ -2293,8 +2298,10 @@ def main() -> None:
         if args.finite_guard != "off":
             nf_dev += (~torch.isfinite(gnorm.detach())).long()
         opt.step()
-        if prof is not None:
-            prof.stop(step)
+        if (active_profiler is not None
+                and step + 1 == args.torch_profile_step + args.torch_profile_steps):
+            active_profiler.stop(step)
+            active_profiler = None
         tokens_seen += tok_per_step
         done = step + 1
         # Gate before *any* checkpoint at this step, so failure preserves the
