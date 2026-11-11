@@ -72,3 +72,43 @@ def stage(graph: Graph, *, name: str, consumers: tuple[str, ...], release: str,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
                        'cart placement scenario and transfer service not certified against guest',
                    ))))
+
+
+def stage_resident(graph: Graph, *, asset: str, size: int, source: str) -> Graph:
+    """Replace a resident setup witness with a hypothetical cart load.
+
+    The transfer writes the existing resident allocation, rather than inventing
+    a second scratch buffer. This models setup before its token consumers; it
+    does not assert that the guest uses this placement or certify its cost.
+    """
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    if (asset not in ('head_a', 'head_b', 'engram') or type(size) is not int or size <= 0
+            or not isinstance(source, str) or not source.strip()):
+        raise ValueError('invalid resident staging contract')
+    region = 'resident.' + asset
+    leases = [l for l in graph.leases if l.region == region]
+    if len(leases) != 1:
+        raise ValueError('expected a single resident asset lease')
+    lease = leases[0]
+    by = {e.id: e for e in graph.events}
+    old = by[lease.acquire]
+    if old.operation != 'external_input' or old.resources or old.reads or old.writes:
+        raise ValueError('expected an unstaged resident setup witness')
+    prefix = 'cart_stage.resident_' + asset
+    ids = tuple(prefix + '.' + part for part in ('prepare', 'transfer', 'invalidate'))
+    if any(key in by for key in ids):
+        raise ValueError('duplicate resident staging')
+    ref = f'{region}@{lease.generation}'
+    prep = Event(ids[0], 'cache_writeback_invalidate', old.prerequisites, ('cpu',), source,
+                 ids[0], reads=(ref,))
+    dma = Event(ids[1], 'cart_stage_pi', (ids[0],), ('pi',), source, ids[1],
+                Quantity(size, 'byte', 'SOURCE-CODE', source), writes=(ref,))
+    inv = Event(ids[2], 'cache_invalidate', (ids[1],), ('cpu',), source, ids[2], reads=(ref,))
+    ready = replace(old, operation='fence', prerequisites=(inv.id,))
+    return replace(graph, events=tuple(ready if e.id == old.id else e for e in graph.events)
+                   + (prep, dma, inv),
+                   leases=tuple(replace(l, acquire=prep.id) if l == lease else l for l in graph.leases),
+                   complete=False, omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'cart placement scenario and transfer service not certified against guest',
+                   ))))

@@ -30,10 +30,14 @@ def main():
     group.add_argument('--input-row', nargs=2, metavar=('ROM_BASE', 'TOKEN'),
                        type=lambda x: int(x, 0), help='successful cache-miss scenario')
     group.add_argument('--input-cache-hit', action='store_true', help='caller-certified primary cache hit')
+    parser.add_argument('--resident-assets', action='store_true', help='annotate resident matrix setup witnesses')
+    parser.add_argument('--resident-stage', metavar='JSON', help='JSON object: asset, size, source; requires --resident-assets')
     parser.add_argument('--cart-stage', metavar='JSON', help='JSON object: name, consumers, release, size, source')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
+    if args.resident_stage and not args.resident_assets:
+        parser.error('--resident-stage requires --resident-assets')
     graph = compile_g3_reference()
     if args.expanded:
         from .full_expansion import expand_all
@@ -47,6 +51,15 @@ def main():
     if args.sd_job:
         from .sd_job import expand_sd_job
         graph = expand_sd_job(graph)
+    if args.resident_assets:
+        from .resident_assets import attach
+        graph = attach(graph)
+    if args.resident_stage:
+        from .cart_staging import stage_resident
+        contract = json.loads(args.resident_stage)
+        if not isinstance(contract, dict):
+            parser.error('--resident-stage must be an object')
+        graph = stage_resident(graph, **contract)
     if args.cart_stage:
         from .cart_staging import stage
         contract = json.loads(args.cart_stage)

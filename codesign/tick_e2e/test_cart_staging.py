@@ -1,10 +1,14 @@
 import unittest
 
-from .cart_staging import stage
+from .cart_staging import stage, stage_resident
 from .codec import dumps, loads
 from .event_ir import Event, Graph
 from .g3_recipe import compile_g3_reference
 from .dma_expansion import expand_g3_gemv, expand_g3_expert, expand_g3_tiled
+from .resident_assets import attach
+from .spec import Spec
+from .test_compiler import supported
+from .token_sequence import compile_sequence
 
 
 class CartStagingTest(unittest.TestCase):
@@ -60,6 +64,31 @@ class CartStagingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage(compile_g3_reference(), name='bad', consumers=('p00.wg.tile1.compute',),
                   release='p00.wg.complete', size=512, source='scenario source')
+
+    def test_stage_existing_resident_allocation_across_tokens(self):
+        base = compile_sequence(Spec.from_dict(supported()), 2, resident_assets=True)
+        graph = stage_resident(base, asset='head_a', size=33024, source='scenario source')
+        events = {e.id: e for e in graph.events}
+        leases = [l for l in graph.leases if l.region == 'resident.head_a']
+        self.assertEqual(1, len(leases))
+        self.assertEqual('cart_stage.resident_head_a.prepare', leases[0].acquire)
+        self.assertEqual('t1.token.rank_a.execute', leases[0].release)
+        self.assertEqual(('resident.head_a@0',), events['cart_stage.resident_head_a.transfer'].writes)
+        self.assertEqual(('cart_stage.resident_head_a.invalidate',), events['t0.token.asset_ready.head_a'].prerequisites)
+        self.assertIn('resident.head_a@0', events['t1.token.rank_a.execute'].reads)
+        self.assertEqual(graph, loads(dumps(graph)))
+        with self.assertRaises(ValueError):
+            stage_resident(graph, asset='head_a', size=33024, source='src')
+        with self.assertRaises(ValueError):
+            stage_resident(compile_g3_reference(), asset='head_a', size=33024, source='src')
+
+    def test_stage_resident_expanded_dma(self):
+        graph = stage_resident(attach(expand_g3_gemv(compile_g3_reference(), 'token.rank_a')),
+                               asset='head_a', size=33024, source='scenario source')
+        readers = [e for e in graph.events if e.id.startswith('token.rank_a.sp.') and
+                   e.operation in ('sp_input_dma_weight', 'sp_input_dma_scales_2d')]
+        self.assertTrue(readers)
+        self.assertTrue(all('resident.head_a@0' in e.reads for e in readers))
 
     def test_invalid_release_and_duplicate(self):
         e = (Event('a', 'compute', (), (), 'src'), Event('b', 'compute', (), (), 'src'))
