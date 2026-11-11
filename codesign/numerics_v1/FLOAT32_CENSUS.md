@@ -11,7 +11,7 @@ routing and requires DEV quality evaluation.
 |---|---|---|
 | Router logits and selected softmax gate, `trained_router.h` | CPU or RSP signed Q8.8 logits, Q0.24 exponential lookup on nonpositive differences, u32 Q16.16 reciprocal gate | See experiment below. This is not an end-to-end router: its input logits are float trainer logits. |
 | RMS normalization, `trained_router.h`, shared decoder | per-row power-of-two scale, signed 11-bit codes, s32 sum of squares and integer reciprocal-square-root | Observed trainer RMS inputs -2215.231 to 2036.201; fixed Q8.8 input is inappropriate: 3,072 values saturated. Preliminary block-scaled result below. |
-| Attention score/softmax/weights, `attention_pipeline.h` | scaled integer dot products, Q0.24 exp lookup and integer division | Range, whole-kernel error and clipping bound unmeasured. |
+| Attention score/softmax/weights, `attention_pipeline.h` | Q8.8 scores, Q0.24 exp lookup and Q16 integer division | Eight-token DEV score range and softmax-only error below; quantized dot and whole-kernel error unmeasured. |
 | Q6 epilogue and requantization, `tile_epilogue.h`, `ffn_overlap.h`, `rank_head.h` | integer product with explicit scale and rounded shift | Range, overflow proof and whole-kernel error unmeasured. |
 | Input-row dequantization, `input_row.h` | signed integer code times Q0.15 scale; preserve scale into consumers | Input weights bounded by asset format, activation range and whole-pipeline error unmeasured. |
 | Engram decode/norm/gating, `heldout_x5_v6/x5v6_engram_real.h` | integer row scales and RMS, LUT sigmoid | Range and whole-kernel error unmeasured. |
@@ -55,3 +55,26 @@ was 112372157, and the largest output absolute error against trainer RMS was
 0.014155433. This covers neither integer weight quantization nor downstream
 argmax/top-1 changes. A complete s32/s64 error bound and a table/Newton
 implementation are still needed; no hardware price is claimed.
+
+## Attention softmax intermediate experiment
+
+The private DEV script intercepts the CPU trainer QAT forward's causal SDPA
+inputs and recomputes float32 `Q K^T / sqrt(64)` with the same causal mask.
+It compares that reconstructed softmax with a Q8.8-score/Q0.24-exp/u32-Q16.16
+probability candidate, using the router experiment's table and cutoff. It does
+**not** alter the trainer forward, quantize Q/K, instrument the SDPA kernel's
+internal arithmetic, or model the guest's quantized dot and value-weight scale.
+
+Across eight length-8 windows, 46,080 unmasked reconstructed scores ranged
+from -14.3341971 to 24.0788804; none clipped. Maximum probability error was
+0.000907004 over 10,240 query/head vectors, and the highest-probability
+position changed in four vectors. No downstream token top-1 comparison was
+performed. These short contexts do not constrain longer-context ranges.
+
+With at most eight valid keys, representable scores, and an exact exp table
+with error at most 2^-25 per entry, a conservative **real-arithmetic**
+per-probability bound is `1/256 + 9*(exp(-16)+2^-25) + 2^-17`, approximately
+0.003915161, accounting for score rounding, numerator/denominator table and
+cutoff errors, and final probability rounding. This does not bound float
+evaluation error, prior Q/K quantization, value aggregation, or the guest
+pipeline. A physical or Tick price is not available.
