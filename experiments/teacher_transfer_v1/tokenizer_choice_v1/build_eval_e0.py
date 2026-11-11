@@ -4,6 +4,7 @@
 This is only the source-inventory stage: it does not build or certify an eval set.
 """
 import argparse
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -49,6 +50,44 @@ def inventory(qa):
                 raise ValueError(f"missing source: {unit.get('unit_id')}")
             add_source(sources, src['doc_id'], src['sha256'], src['offset'], src['length'], src['source_family'])
     return sources
+
+
+def kept_exclusions(qa):
+    """Pin every current kept list and resolve each unit to its source family."""
+    paths = sorted(qa.glob('filter*/kept.tsv'))
+    names = {p.parent.name for p in paths}
+    if not {'filter-v1', 'filter-v1b'} <= names or not any(n.startswith('filter-v2.partial-') for n in names):
+        raise ValueError('missing required kept lists')
+    pins, units = [], set()
+    for path in paths:
+        data = path.read_bytes()
+        pins.append({'path': str(path), 'sha256': hashlib.sha256(data).hexdigest()})
+        for row in csv.reader(data.decode('utf-8').splitlines(), delimiter='\t'):
+            if len(row) != 5 or not row[0] or not row[1] or '/' in row[1] or row[1] in ('.', '..'):
+                raise ValueError(f'invalid kept row in {path}')
+            root = Path(row[0]).resolve()
+            if not root.is_relative_to(qa.resolve()):
+                raise ValueError(f'kept root outside QA directory: {root}')
+            units.add((str(root), row[1]))
+    documents = {}
+    for root, unit in sorted(units):
+        source = Path(root) / 'units' / unit / 'source.jsonl'
+        raw = source.read_bytes()
+        rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        if not rows:
+            raise ValueError(f'empty unit source: {source}')
+        for row in rows:
+            p2 = row['p2']
+            key = (p2['doc_id'], p2['document_sha256'], p2['source_family'])
+            if not all(key):
+                raise ValueError(f'incomplete source: {source}')
+            documents[key] = {'doc_id': key[0], 'sha256': key[1], 'source_family': key[2]}
+    if not units or not documents:
+        raise ValueError('empty kept exclusion union')
+    return {'schema': 't64-e0-kept-exclusions-v1', 'kept_files': pins,
+            'unit_count': len(units), 'units': [{'root': a, 'unit': b} for a, b in sorted(units)],
+            'documents': [documents[key] for key in sorted(documents)],
+            'future_filter_v2_rule': 'Recheck final filter-v2 when available; only remove items.'}
 
 
 def persona_cards(qa):
@@ -109,13 +148,19 @@ def main():
     p.add_argument('--store', type=Path, default=STORE)
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--persona-out', type=Path, required=True)
+    p.add_argument('--exclusions-out', type=Path, required=True)
     args = p.parse_args()
     sources = inventory(args.qa)
     cards = persona_cards(args.qa)
-    if args.out.exists() or args.persona_out.exists() or args.out == args.persona_out:
+    exclusions = kept_exclusions(args.qa)
+    outputs = [args.out, args.persona_out, args.exclusions_out]
+    if len(set(outputs)) != len(outputs) or any(p.exists() for p in outputs):
         raise FileExistsError('refusing to overwrite output')
     export(sources, args.store, args.out)
     export_cards(cards, args.persona_out)
+    with args.exclusions_out.open('x', encoding='utf-8') as f:
+        json.dump(exclusions, f, indent=2, ensure_ascii=False, sort_keys=True)
+        f.write('\n')
     print(f'exported {len(sources)} verified documents and {len(cards)} verified persona cards')
 
 

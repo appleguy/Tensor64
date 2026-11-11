@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_eval_e0 import add_source, export, inventory, persona_cards
+from build_eval_e0 import add_source, export, inventory, persona_cards, kept_exclusions
 
 
 class FactoryInventoryTest(unittest.TestCase):
@@ -68,6 +68,27 @@ class FactoryInventoryTest(unittest.TestCase):
             p2['doc_id'] = 'b'
             (d / 'source.jsonl').write_text(json.dumps({'p2': p2}) + '\n')
             self.assertEqual(set(inventory(root)), {'a', 'b'})
+
+    def test_kept_union_and_missing_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            run = root / 'p2-luna-terra-v1'
+            source = run / 'units/u/source.jsonl'
+            source.parent.mkdir(parents=True)
+            source.write_text(json.dumps({'p2': {'doc_id': 'd', 'document_sha256': 'a' * 64,
+                                                    'source_family': 'f'}}) + '\n')
+            row = f'{run}\tu\tstyle\tpair\tdigest\n'
+            for name in ('filter-v1', 'filter-v1b', 'filter-v2.partial-x'):
+                p = root / name
+                p.mkdir()
+                (p / 'kept.tsv').write_text(row)
+            result = kept_exclusions(root)
+            self.assertEqual(result['unit_count'], 1)
+            self.assertEqual(len(result['kept_files']), 3)
+            self.assertEqual(result['documents'][0]['source_family'], 'f')
+            source.unlink()
+            with self.assertRaises(FileNotFoundError):
+                kept_exclusions(root)
 
     def test_missing_inventory_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
