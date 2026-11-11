@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "fixtures.h"
 #ifndef CODEC_FORMAT
 #define CODEC_FORMAT 0
@@ -207,6 +208,7 @@ static bool sample(unsigned mode, unsigned tiles, unsigned trial)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("codec irq", T64_BUILD_SHA);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel, not physical timing evidence. */
     sc64aux_init(NULL);

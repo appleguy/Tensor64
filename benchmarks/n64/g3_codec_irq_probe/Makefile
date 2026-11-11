@@ -9,7 +9,7 @@ $(error FORMAT must be 0, 1 or 2)
 endif
 BUILD_DIR := obj$(FORMAT)
 ROM := probe$(FORMAT).z64
-CFLAGS += -DCODEC_FORMAT=$(FORMAT)
+CFLAGS += -DCODEC_FORMAT=$(FORMAT) -DT64_BUILD_SHA=\"$(shell git rev-parse --short=8 HEAD 2>/dev/null || printf unknown)\"
 RSPASFLAGS += -DCODEC_FORMAT=$(FORMAT)
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_SAVETYPE = sram256k
@@ -20,7 +20,7 @@ LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
 UCODES = rsp_stopwatch_baseline rsp_stopwatch_empty
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/t64_status.o \
        $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(UCODES)))
 
 .PHONY: all
@@ -43,6 +43,9 @@ $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/t64_status.o: ../common/t64_status.c ../common/t64_status.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 clean:
