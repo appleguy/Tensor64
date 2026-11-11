@@ -115,7 +115,7 @@ def route_telemetry(idx_steps: Sequence[torch.Tensor], b: int, s: int, num_exper
     }
     for idx in idx_steps:
         i3 = idx.view(b, s, top_k)
-        counts = torch.bincount(i3.reshape(-1), minlength=num_experts).float()
+        counts = F.one_hot(i3.reshape(-1), num_classes=num_experts).sum(0).float()
         p = counts / counts.sum()
         ent.append(-(p * torch.log(p.clamp_min(1e-12))).sum() / math.log(num_experts))
         ovf.append((counts - cap).clamp_min(0).sum() / counts.sum().clamp_min(1))
