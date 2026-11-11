@@ -16,6 +16,10 @@ SOURCE=r"""
 static uint8_t texture[W*H],badge[W*H],phase0[W*H],phase1[W*H],energy[W*H];
 static uint16_t framebuffer[SW*H+64],control[SW*H],colors[256];
 int main(void){
+ for(unsigned n=0;n<65536;n++){
+   unsigned r=life_seed_isqrt(n);
+   FAIL_IF(r*r>n || (r+1)*(r+1)<=n);
+ }
  FAIL_IF(LIFE_FINE_W!=W || LIFE_FINE_H!=H || LIFE_CUR_SCREEN_W!=SW);
  FAIL_IF(LIFE_CTL_W!=W || LIFE_CUR_XS!=1 || LIFE_CUR_YS!=1);
  for(int i=0;i<256;i++)

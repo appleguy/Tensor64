@@ -784,12 +784,12 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
         }
 #endif
         int fy=((y*32)%TEX_H)*256/TEX_H;
-        int next_y=(macro_y+1)&31;
         for(int x=0;x<TEX_W;x++){
 #if LIFE_LIGHT_ROW_CACHE
             int base=life_light_interpolate_row(upper_row,lower_row,x,fy);
 #else
             int macro_x=(x*32)/TEX_W, next_x=(macro_x+1)&31;
+            int next_y=(macro_y+1)&31;
             int macro_sub=TEX_W/32;
             int fx=(x%macro_sub)*256/macro_sub;
             int a=light[macro_y*32+macro_x];
@@ -805,13 +805,21 @@ static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
 #endif
 #endif
             int idx=y*TEX_W+x;
-            int level=base+((int)(phase[idx]&15)-7)*4+
-#if LIFE_RIDGE_GLOW
-                life_energy_ridge(fine_energy[idx])+
-#else
-                (int)fine_energy[idx]/3+
+            int level=base;
+#if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 2
+            level+=((int)(phase[idx]&15)-7)*4;
 #endif
-                (int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 3
+#if LIFE_RIDGE_GLOW
+            level+=life_energy_ridge(fine_energy[idx]);
+#else
+            level+=(int)fine_energy[idx]/3;
+#endif
+#endif
+#if LIFE_ART_LAYER == 0 || LIFE_ART_LAYER == 4
+            level+=(int)mote_trail[idx]*2+(int)mote_density[idx]/4;
+#endif
+            (void)phase;(void)idx;
             dst[x]=(uint8_t)(level<0?0:(level>255?255:level));
         }
     }
@@ -1030,22 +1038,28 @@ static void update_palette(void) {
 }
 #if LIFE_CAPTURE_PIXELS
 static void __attribute__((noreturn)) capture_pixels(const surface_t *fb) {
-    /* Actual RDP RGB5551 framebuffer samples, NOT VI/HDMI recording. */
+    /* Sample the complete 480i CPU framebuffer, or the legacy 320x240 RDP framebuffer. */
+#if LIFE_CPU_ART && LIFE_VIDEO_480I
+    const int width=128, height=120, spacing=4;
+    data_cache_hit_writeback(CachedAddr(fb->buffer),fb->stride*LIFE_SCREEN_H);
+#else
+    const int width=80, height=60, spacing=4;
     data_cache_hit_invalidate(fb->buffer,fb->stride*240u);
+#endif
     static const char hex[]="0123456789abcdef";
-    char line[161]; uint32_t signature=0;
-    debugf("LIFE,PIX_BEGIN,width=80,height=60,stride=4,format=RGBA16,frame=%lu\n",
-           (unsigned long)frame);
-    for(int y=0;y<60;y++) {
-        const uint16_t *src=(const uint16_t*)((const uint8_t*)fb->buffer+4*y*fb->stride);
+    char line[257]; uint32_t signature=0;
+    debugf("LIFE,PIX_BEGIN,width=%d,height=%d,stride=%d,format=RGBA16,frame=%lu\n",
+           width,height,spacing,(unsigned long)frame);
+    for(int y=0;y<height;y++) {
+        const uint16_t *src=(const uint16_t*)((const uint8_t*)UncachedAddr(fb->buffer)+spacing*y*fb->stride);
         for(int half=0;half<2;half++) {
-            for(int x=0;x<40;x++) {
-                int col=half*40+x;
-                unsigned pix=src[4*col];
+            for(int x=0;x<width/2;x++) {
+                int col=half*(width/2)+x;
+                unsigned pix=src[spacing*col];
                 signature^=(pix+(unsigned)(col*257+y*13));
                 for(int k=0;k<4;k++)line[4*x+k]=hex[(pix>>(12-4*k))&15];
             }
-            line[160]=0;
+            line[4*(width/2)]=0;
             debugf("LIFE,PIX,row=%d,half=%d,data=%s\n",y,half,line);
         }
     }
@@ -1633,6 +1647,9 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
             life_vi_status(visible,state_line,(unsigned)frame,LIFE_STATUS_OK);
         }
 #endif
+        #if LIFE_CAPTURE_PIXELS && LIFE_VIDEO_480I
+        if(frame==LIFE_CAPTURE_AT)capture_pixels(visible);
+        #endif
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
                 (unsigned long)frame,(unsigned long)life_steps,mode,LIFE_SCREEN_W,LIFE_SCREEN_H);
         if(LIFE_WAIT_MS)wait_ms(LIFE_WAIT_MS);

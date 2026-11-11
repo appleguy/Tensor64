@@ -9,6 +9,20 @@
 #define T64_LIFE_SEEDING_H
 #include <stdint.h>
 #include <stddef.h>
+#ifndef LIFE_ROUND_SEEDS
+#define LIFE_ROUND_SEEDS 0
+#endif
+/* Integer square root keeps the opt-in Euclidean seed deterministic. */
+static inline unsigned life_seed_isqrt(unsigned n){
+    unsigned root=0,bit=1u<<30;
+    while(bit>n)bit>>=2;
+    while(bit){
+        if(n>=root+bit){n-=root+bit;root=(root>>1)+bit;}
+        else root>>=1;
+        bit>>=2;
+    }
+    return root;
+}
 static inline int life_seed_abs(int v){return v<0?-v:v;}
 static inline int life_seed_wrap_delta(int x,int center,int size){
     int d=x-center;
@@ -35,8 +49,12 @@ static inline void life_seed_colonies(
             /* Normalize x to 256-coordinate biological aspect ratio. */
             int ax=life_seed_abs(dx)*256/width;
             int ay=life_seed_abs(dy);
+#if LIFE_ROUND_SEEDS
+            int radius=(int)life_seed_isqrt((unsigned)(ax*ax+ay*ay));
+#else
             int hi=ax>ay?ax:ay,lo=ax<ay?ax:ay;
             int radius=hi+(lo>>1);
+#endif
             int limit=(biome==1?24:(biome==2?17:29));
             if(radius>=limit)continue;
             unsigned strength=(unsigned)((limit-radius)*6);

@@ -5,18 +5,18 @@ import parse_framebuffer
 from parse_series import parse_series
 
 
-def fixture():
-    words=np.empty((60,80),dtype=np.uint16)
-    for y in range(60):
-        for x in range(80):
+def fixture(width=80, stride=4, height=60):
+    words=np.empty((height,width),dtype=np.uint16)
+    for y in range(height):
+        for x in range(width):
             words[y,x]=(((x*3+y)%32)<<11)|(((y*7+x)%32)<<6)|(((x+y*5)%32)<<1)|1
-    h="LIFE,PIX_BEGIN,width=80,height=60,stride=4,format=RGBA16,frame=179\n"
+    h=f"LIFE,PIX_BEGIN,width={width},height={height},stride={stride},format=RGBA16,frame=179\n"
     sig=0
-    for y in range(60):
+    for y in range(height):
         for half in range(2):
-            row=words[y,half*40:(half+1)*40]
+            row=words[y,half*(width//2):(half+1)*(width//2)]
             for x,value in enumerate(row):
-                sig^=int(value)+((half*40+x)*257+y*13)
+                sig^=int(value)+((half*(width//2)+x)*257+y*13)
             h+=f"LIFE,PIX,row={y},half={half},data="+"".join(f"{int(v):04x}" for v in row)+"\n"
     h+=f"LIFE,PIX_END,frame=179,xor={sig&0xffffffff:08x}\n"
     return h
@@ -63,6 +63,11 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(rgb.shape,(240,320,3))
         self.assertGreater(info["unique_colors"],24)
         self.assertEqual(info["frame"],179)
+
+    def test_complete_480i_frame(self):
+        rgb,info=parse_framebuffer.parse(fixture(128,4,120))
+        self.assertEqual(rgb.shape,(480,512,3))
+        self.assertEqual(info["sample_spacing_px"],4)
 
     def test_reject_missing_half_row(self):
         lines=fixture().splitlines()

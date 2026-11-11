@@ -37,6 +37,23 @@
 #endif
 #define LIFE_FINE_CELLS (LIFE_FINE_W*LIFE_FINE_H)
 
+#ifndef LIFE_MIX_NUCLEATION
+#define LIFE_MIX_NUCLEATION 0
+#endif
+/* Mix high coordinate bits into the tested low bits before thresholding.
+ * The original linear hash repeats every 1024 cells, i.e. two 512-wide rows. */
+static inline uint32_t life_fine_nucleation_hash(uint32_t value){
+    value^=0xa70c0a1du;
+#if LIFE_MIX_NUCLEATION
+    value^=value>>16;
+    value*=0x7feb352du;
+    value^=value>>15;
+    value*=0x846ca68bu;
+    value^=value>>16;
+#endif
+    return value;
+}
+
 static inline int life_fine_clamp(int v,int lo,int hi){
     return v<lo?lo:(v>hi?hi:v);
 }
@@ -70,8 +87,8 @@ static inline void life_fine_step_band(const uint8_t *oldphase,
             int driver=macro_driver[macro_y*32+(x*32/LIFE_FINE_W)];
             /* Sparse chemical nucleation, reproducible under any band order;
                high-activity colonies produce more wavefronts. */
-            uint32_t hash=((uint32_t)i*747796405u+
-                           generation*2891336453u)^0xa70c0a1du;
+            uint32_t hash=life_fine_nucleation_hash((uint32_t)i*747796405u+
+                           generation*2891336453u);
             int nucleate=(driver>56 && (hash&1023u)<(unsigned)(driver>>5));
             newphase[i]=(uint8_t)((matches||nucleate)?ahead:phase);
             /* Local wavefront intensity, not an arbitrary pixel-edge line.

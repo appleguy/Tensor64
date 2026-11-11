@@ -12,6 +12,15 @@ static uint8_t old[2][LIFE_FINE_CELLS],dst[2][LIFE_FINE_CELLS],
 static lf2_input_t slow,fast;
 static lf2_output_t calc;
 int main(void){
+#if LIFE_MIX_NUCLEATION
+  int differing=0;
+  for(uint32_t x=0;x<512;x++){
+    uint32_t a=life_fine_nucleation_hash(x*747796405u+86u*2891336453u);
+    uint32_t b=life_fine_nucleation_hash((x+1024u)*747796405u+86u*2891336453u);
+    differing+=((a&1023u)<4u)!=((b&1023u)<4u);
+  }
+  VERIFY(differing>0);
+#endif
   uint32_t rng=0x9182374f;
   for(int i=0;i<LIFE_FINE_CELLS;i++){
     rng=rng*1664525u+1013904223u;
@@ -44,17 +53,18 @@ class V20NativeTests(unittest.TestCase):
         cc=shutil.which("clang") or shutil.which("cc")
         if not cc: self.skipTest("No C compiler")
         with tempfile.TemporaryDirectory(prefix="lf20-") as td:
-            for is_full in (0,1,2):
-                source=Path(td)/f"source{is_full}.c";binary=Path(td)/f"binary{is_full}"
+            for is_full,mix in ((0,0),(1,0),(2,0),(0,1),(1,1),(2,1)):
+                source=Path(td)/f"source{is_full}_{mix}.c";binary=Path(td)/f"binary{is_full}_{mix}"
                 source.write_text(SRC)
                 args=[cc,"-std=c11","-O2","-Wall","-Wextra","-Werror","-pedantic",
-                      "-DLIFE_FINE_DOUBLE="+str(is_full==1),
-                      "-DLIFE_FINE_WIDE="+str(is_full==2)]
+                      "-DLIFE_FINE_DOUBLE="+str(int(is_full==1)),
+                      "-DLIFE_FINE_WIDE="+str(int(is_full==2)),
+                      "-DLIFE_MIX_NUCLEATION="+str(mix)]
                 if "clang" in Path(cc).name:args+=["-fno-vectorize","-fno-slp-vectorize"]
                 args+=["-I",str(Path(__file__).parent),str(source),"-o",str(binary)]
                 p=subprocess.run(args,capture_output=True,text=True,timeout=25)
                 self.assertEqual(p.returncode,0,p.stderr)
                 r=subprocess.run([str(binary)],capture_output=True,text=True,timeout=30)
                 self.assertEqual(r.returncode,0,r.stderr)
-                self.assertIn("PASS full-width=",r.stdout)
+                self.assertIn(f"PASS full-width={512 if is_full==2 else (256 if is_full==1 else 128)}",r.stdout)
 if __name__=="__main__": unittest.main()

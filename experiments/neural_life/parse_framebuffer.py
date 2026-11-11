@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify and render synchronized N64 RDP framebuffer telemetry.
+"""Verify and render synchronized N64 framebuffer telemetry.
 This validates rendered RGBA16 memory, NOT analog/video/HDMI correctness.
 No console access. Raw log and private capture must stay outside Git.
 """
@@ -19,7 +19,7 @@ def parse(text):
     headers=[x for x in HDR.finditer(text)]
     if len(headers)!=1: raise ValueError(f"expected one complete framebuffer header; got {len(headers)}")
     w,h,stride,frame=map(int,headers[0].groups())
-    if (w,h,stride)!=(80,60,4): raise ValueError("framebuffer schema mismatch")
+    if (w,h,stride) not in ((80,60,4),(64,60,8),(128,120,4)): raise ValueError("framebuffer schema mismatch")
     tail=text[headers[0].end():]
     ends=list(END.finditer(tail))
     if len(ends)!=1: raise ValueError("missing or duplicated framebuffer terminator")
@@ -34,7 +34,7 @@ def parse(text):
         if row<0 or row>=h or half not in (0,1) or (row,half) in rows or len(hexd)!=4*(w//2):
             raise ValueError(f"invalid or duplicate half row: {row},{half}")
         rows.add((row,half))
-        words[row,half*40:(half+1)*40]=np.array([int(hexd[i*4:i*4+4],16) for i in range(40)],dtype=np.uint16)
+        words[row,half*(w//2):(half+1)*(w//2)]=np.array([int(hexd[i*4:i*4+4],16) for i in range(w//2)],dtype=np.uint16)
     if rows!={(y,half) for y in range(h) for half in (0,1)}: raise ValueError("missing framebuffer half rows")
     xor=0
     for y in range(h):
@@ -54,7 +54,7 @@ def parse(text):
         "black_fraction":float(np.mean(np.all(rgb<16,axis=-1))),
         "white_fraction":float(np.mean(np.all(rgb>239,axis=-1))),
         "frame_telemetry":samples,
-        "meaning":"N64 RDP rendered-framebuffer sampling; not external video capture",
+        "meaning":"N64 framebuffer memory sampling; not external video capture",
     }
     if metrics["unique_colors"]<24 or max(metrics["rgb_std"])<20:
         raise ValueError("rendered framebuffer lacks color diversity")

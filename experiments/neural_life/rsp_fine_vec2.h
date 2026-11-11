@@ -38,8 +38,8 @@ static inline void lf2_pack(lf2_input_t *dst,
     for(int y=0;y<LF2_H;y++)for(int x=0;x<LF2_W;x++){
         int gx=tx+x,gy=ty+y,i=gy*LIFE_FINE_W+gx;
         unsigned drv=driver[(gy*32/LIFE_FINE_H)*32+(gx*32/LIFE_FINE_W)];
-        uint32_t hash=((uint32_t)i*747796405u +
-                       generation*2891336453u)^0xa70c0a1du;
+        uint32_t hash=life_fine_nucleation_hash((uint32_t)i*747796405u +
+                       generation*2891336453u);
         unsigned seed=(drv>56 && (hash&1023u)<(drv>>5));
         dst->meta[y*LF2_W+x]=(uint16_t)((seed<<8)|energy[i]);
     }
@@ -67,7 +67,7 @@ static inline void lf2_pack_fast(lf2_input_t *dst,
         uint32_t hash=(uint32_t)base*747796405u+genbase;
         for(int x=0;x<LF2_W;x++){
             unsigned drv=macrorow[(tx+x)*32/LIFE_FINE_W];
-            unsigned seed=(drv>56 && ((hash^0xa70c0a1du)&1023u)<(drv>>5));
+            unsigned seed=(drv>56 && (life_fine_nucleation_hash(hash)&1023u)<(drv>>5));
             dst->meta[y*LF2_W+x]=(uint16_t)((seed<<8)|energy[base+x]);
             hash+=747796405u;
         }

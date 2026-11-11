@@ -57,8 +57,8 @@ static inline void life_rsp_pack_tile(life_rsp_input_t *in,
             int idx=yy*LIFE_FINE_W+xx;
             int local=y*LIFE_RSP_W+x;
             int driver=macro_driver[(yy*32/LIFE_FINE_H)*32+(xx>>2)];
-            uint32_t hash=((uint32_t)idx*747796405u+
-                generation*2891336453u)^0xa70c0a1du;
+            uint32_t hash=life_fine_nucleation_hash((uint32_t)idx*747796405u+
+                generation*2891336453u);
             in->seed[local]=(uint8_t)(driver>56 &&
                 (hash&1023u)<(unsigned)(driver>>5));
             in->prev_energy[local]=energy[idx];
