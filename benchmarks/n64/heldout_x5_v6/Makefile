@@ -15,6 +15,10 @@ X5V6_SD_BRAM ?= 0
 X5V6_CTX ?= 128
 X5V6_VOCAB ?= 8192
 X5V6_FFN_DATA_PAD ?= 0
+# Opt-in verification scratch reuse for physical comparison; default unchanged.
+ifeq ($(X5V6_SD_VERIFY_REUSE),1)
+CFLAGS += -DX5V6_SD_VERIFY_REUSE=1
+endif
 # Opt-in dense data-layout probe. The default has no added compiler flag.
 ifneq ($(X5V6_FFN_DATA_PAD),0)
 CFLAGS += -DX5V6_FFN_DATA_PAD=$(X5V6_FFN_DATA_PAD)

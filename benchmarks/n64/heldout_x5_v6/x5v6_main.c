@@ -178,8 +178,16 @@ static uint8_t *engram_proj;               /* stand-in: engram_proj.bin; real: e
 static e_mat engram_mat;
 static float *engram_norms;                /* real: h_norm then k_norm, 512 f32 each (host-endian after load) */
 /* ---- SD / Engram stand-in state ---- */
+#ifndef X5V6_SD_VERIFY_REUSE
+#define X5V6_SD_VERIFY_REUSE 0
+#endif
 static uint8_t sd_buf[X5E_LOOKUPS][512] __attribute__((aligned(64)));
+#if X5V6_SD_VERIFY_REUSE
+/* Each verification read is compared before the next read is issued. */
+static uint8_t sd_buf2[1][512] __attribute__((aligned(64)));
+#else
 static uint8_t sd_buf2[X5E_LOOKUPS][512] __attribute__((aligned(64)));
+#endif
 static uint32_t sd_lba[X5E_LOOKUPS], sd_ent[X5E_LOOKUPS], sd_rd_ticks[X5E_LOOKUPS];
 static float eng_x[X5E_VEC] __attribute__((aligned(16)));
 static e_quant eng_q __attribute__((aligned(16)));
@@ -1776,8 +1784,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         uint32_t cpu_crc = cpu_ok ? x5e_crc32_i32be(cpu_dots, dots_n) : 0u;
         bool reread = true;
         for (unsigned j = 0; j < X5E_LOOKUPS && reread; ++j) {
-            if (cart_card_rd_dram(sd_buf2[j], sd_lba[j], 1u) != 0) reread = false;
-            else { data_cache_hit_invalidate(sd_buf2[j], 512); reread = !memcmp(sd_buf[j], sd_buf2[j], 512); }
+            unsigned verify_slot = X5V6_SD_VERIFY_REUSE ? 0u : j;
+            if (cart_card_rd_dram(sd_buf2[verify_slot], sd_lba[j], 1u) != 0) reread = false;
+            else { data_cache_hit_invalidate(sd_buf2[verify_slot], 512); reread = !memcmp(sd_buf[j], sd_buf2[verify_slot], 512); }
         }
         char lbas[128], ents[32], rds[160], crcs[128]; int a = 0, b = 0, c = 0, d = 0;
         for (unsigned j = 0; j < X5E_LOOKUPS; ++j) {
