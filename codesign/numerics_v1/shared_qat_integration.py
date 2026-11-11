@@ -88,7 +88,7 @@ def _expert_linear(x, weights):
 
 
 @contextmanager
-def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False):
+def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False, g3_engram_epilogue=False):
     """Temporarily enable projection and KV QAT on hybrid attention/shared FFNs.
 
     Pass qat=True through the model. The model must not be used concurrently,
@@ -113,6 +113,14 @@ def shared_c_qat(model, *, g3_attention=False, g3_ops=False, g3_head=False):
         if any(getattr(m, '_shared_c_engram_linear', None) is not None for m in modules if isinstance(m, EngramV2)):
             raise ValueError('engram optimization already installed')
         targets += [(m, '_shared_c_engram_linear', linear_ste_from_weight) for m in modules if isinstance(m, EngramV2)]
+    if g3_engram_epilogue:
+        from experiments.t64_quality.runtime_qat import runtime_engram_epilogue_reference
+        engrams = [m for m in modules if isinstance(m, EngramV2)]
+        if not g3_ops or not engrams or any(m.h_norm.eps != 1e-6 or m.k_norm.eps != 1e-6 or m.h_norm.weight.numel() != 512 for m in engrams):
+            raise ValueError('G3 engram epilogue requires g3_ops and 512-wide eps=1e-6 engram')
+        if any(getattr(m, '_shared_c_engram_epilogue', None) is not None for m in engrams):
+            raise ValueError('engram epilogue already installed')
+        targets += [(m, '_shared_c_engram_epilogue', runtime_engram_epilogue_reference) for m in engrams]
     targets += [(m, '_shared_c_expert_linear', _expert_linear) for m in modules if isinstance(m, StreamedExpertPool)]
     if g3_head:
         heads = [m for m in modules if isinstance(m, T64CSHybrid)]

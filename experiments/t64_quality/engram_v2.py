@@ -181,14 +181,19 @@ class EngramV2(nn.Module):
         else:
             k = F.linear(mem, q(self.k_proj.weight))
             v = F.linear(mem, q(self.v_proj.weight))
-        gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
+        epilogue = getattr(self, "_shared_c_engram_epilogue", None)
+        if epilogue is None:
+            gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
+            result = x + gate * v
+        else:
+            result, gate = epilogue(x, k, v, self.h_norm.weight, self.k_norm.weight)
         if self.training:
             with torch.no_grad():
                 for i, ix in enumerate(flat):
                     getattr(self, f"touched{i}")[ix.reshape(-1)] = True
         if getattr(self, "collect_stats", True):
             self._telemetry(gate)
-        return x + gate * v, gate.mean()
+        return result, gate.mean()
 
     @torch.no_grad()
     def _telemetry(self, gate: torch.Tensor) -> None:

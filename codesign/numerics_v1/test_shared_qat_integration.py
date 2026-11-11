@@ -48,6 +48,21 @@ class IntegrationTest(unittest.TestCase):
                 raise RuntimeError('abort')
         self.assertNotIn('_opt_attention', attn.__dict__)
 
+    def test_g3_engram_epilogue_hook(self):
+        from experiments.t64_quality.engram_v2 import EngramV2
+        from experiments.t64_quality.qat_scales import set_qat_scale
+        en = EngramV2(512, 64, dict(orders=[2, 3], heads=1, d_head=32, rows=[17, 19], table_bits=4))
+        nn.init.normal_(en.v_proj.weight, std=0.02)
+        set_qat_scale(en, 'q15'); en.eval(); en.collect_stats = False
+        x = torch.randn(1, 2, 512, requires_grad=True); ids = torch.tensor([[2, 3]])
+        with shared_c_qat(en, g3_ops=True, g3_engram_epilogue=True):
+            self.assertIn('_shared_c_engram_epilogue', en.__dict__)
+            out, gate = en(x, ids, qat=True)
+            (out.sum() + gate).backward()
+            self.assertTrue(torch.isfinite(x.grad).all())
+            self.assertTrue(torch.isfinite(en.h_norm.weight.grad).all())
+        self.assertNotIn('_shared_c_engram_epilogue', en.__dict__)
+
     def test_g3_engram_projection_hook(self):
         from experiments.t64_quality.engram_v2 import EngramV2
         from experiments.t64_quality.qat_scales import set_qat_scale

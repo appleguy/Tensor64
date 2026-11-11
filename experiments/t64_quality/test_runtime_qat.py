@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference, runtime_rmsnorm_reference, runtime_swiglu_block_reference
+from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference, runtime_rmsnorm_reference, runtime_swiglu_block_reference, runtime_engram_epilogue_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 class Quant(ctypes.Structure):
@@ -93,6 +93,27 @@ class RuntimeQATTest(unittest.TestCase):
         got.sum().backward()
         self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(w.grad).all())
         self.assertGreater(w.grad.abs().sum().item(),0)
+
+    def test_engram_epilogue_matches_c_and_ste(self):
+        wrapper = Path(self.tmp.name) / 'engram_probe.c'
+        lib = Path(self.tmp.name) / 'engram_probe.so'
+        header = ROOT / 'benchmarks/n64/heldout_x5_v6/x5v6_engram_real.h'
+        wrapper.write_text('#include "' + str(header) + '"\nvoid probe(const float *x,const int32_t *q,float s,const float *h,const float *k,float *o){x5r_epilogue(x,q,s,h,k,o); }\n')
+        subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-ffp-contract=off', str(wrapper), str(ROOT/'benchmarks/n64/kernels/norm_quant.c'), '-lm', '-o', str(lib)], check=True)
+        dll = ctypes.CDLL(str(lib)); pf = ctypes.POINTER(ctypes.c_float); pi = ctypes.POINTER(ctypes.c_int32)
+        dll.probe.argtypes = [pf, pi, ctypes.c_float, pf, pf, pf]
+        rng = np.random.default_rng(1996)
+        x = rng.normal(size=512).astype(np.float32)
+        q = rng.integers(-100000, 100000, size=1024, dtype=np.int32)
+        h = rng.normal(size=512).astype(np.float32); k = rng.normal(size=512).astype(np.float32)
+        scale = np.float32(.005); out = np.empty(512, dtype=np.float32)
+        dll.probe(x.ctypes.data_as(pf), q.ctypes.data_as(pi), scale, h.ctypes.data_as(pf), k.ctypes.data_as(pf), out.ctypes.data_as(pf))
+        xt = torch.tensor(x, requires_grad=True); ht = torch.tensor(h, requires_grad=True); kt = torch.tensor(k, requires_grad=True)
+        kv = torch.tensor(q.astype(np.float32) * (scale / np.float32(64)), requires_grad=True)
+        result, gate = runtime_engram_epilogue_reference(xt, kv[:512], kv[512:], ht, kt)
+        np.testing.assert_array_equal(result.detach().numpy(), out)
+        (result.sum() + gate.sum()).backward()
+        for v in (xt, ht, kt, kv): self.assertTrue(torch.isfinite(v.grad).all())
 
     def test_rmsnorm_matches_c_and_ste(self):
         rng = np.random.default_rng(101)
