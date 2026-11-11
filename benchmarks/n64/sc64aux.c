@@ -55,6 +55,7 @@
 #define AUX_PI_RESET    0x00000001u
 #define AUX_PI_CLR_INTR 0x00000002u
 
+#define AUX_VI_CTRL   ((volatile uint32_t *)0xA4400000u)
 #define AUX_VI_V_INTR ((volatile uint32_t *)0xA440000Cu)
 #define AUX_AI_LEN    ((volatile uint32_t *)0xA4500004u)
 
@@ -103,6 +104,8 @@ static void sc64aux_quiesce_for_halt(void)
      */
     *AUX_SP_STATUS = AUX_SP_SET_HALT;
     sc64aux_prepare_recovery_io();
+    /* Blank scanout: a display ROM leaves VI reading its framebuffer, which the next ROM would overwrite (garbage) and which steals RDRAM bandwidth. */
+    *AUX_VI_CTRL = 0;
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
 }
@@ -352,6 +355,8 @@ void sc64aux_reboot(void)
     while (*AUX_SP_DMA_BUSY)
         ;
 
+    /* Blank scanout: a display ROM leaves VI reading its framebuffer, which the next ROM would overwrite (garbage) and which steals RDRAM bandwidth. */
+    *AUX_VI_CTRL = 0;
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
 
