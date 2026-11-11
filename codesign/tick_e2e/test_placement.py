@@ -358,7 +358,7 @@ class IntegrationTests(unittest.TestCase):
         from pathlib import Path
         from codesign.tick_e2e.g3_recipe import compile_g3_reference
         from codesign.tick_e2e.visitor import attach_visitor
-        from codesign.tick_e2e.visitor_piece import piece_transfers, expand_piece
+        from codesign.tick_e2e.visitor_piece import piece_transfers, expand_piece, piece_from_capture
         from codesign.tick_e2e.placement import buffers_from_leases, linked_data_buffer, bind_linked_data_to_lease
         build = os.environ.get('T64_CART_VISITOR_BUILD')
         trace = os.environ.get('T64_CART_VISITOR_TRACE')
@@ -376,9 +376,19 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(len(piece), int(length))
             self.assertEqual(len(transfers), int(reads))
             self.assertEqual(sum(t['dma_bytes'] for t in transfers), int(nbytes))
+        record = piece_from_capture(root, Path(trace).parent, len(lines)-1)
+        self.assertEqual(record['token_id'], int(token))
+        self.assertEqual(record['transfers'], transfers)
+        self.assertTrue(record['synthetic_untrained'])
+        with self.assertRaisesRegex(ValueError, 'inconsistent physical token trace'):
+            piece_from_capture(root, Path(trace).parent, len(lines))
         g = attach_visitor(compile_g3_reference(), encode_prompt=False, eos=False, redraw=False)
-        g = expand_piece(g, transfers)
+        g = expand_piece(g, record['transfers'])
         self.assertFalse(g.complete)
+        from codesign.tick_e2e.service_catalog import price_graph
+        pricing = price_graph(g)
+        unpriced = {x['event_id'] for x in pricing.unpriced}
+        self.assertTrue(all(e.id in unpriced for e in g.events if e.operation == 'cart_piece_pi'))
         order = tuple(TopologicalSorter({e.id: e.prerequisites for e in g.events}).static_order())
         stage = buffers_from_leases(g, {'visitor.piece_dma.bounce': (512, 64)})
         import hashlib

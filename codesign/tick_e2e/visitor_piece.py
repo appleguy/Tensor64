@@ -94,3 +94,63 @@ def expand_piece(graph, transfers):
     original = tuple(target if e.id == target.id else e for e in graph.events)
     return Graph(original + tuple(events), graph.leases + (Lease(prefix + '.bounce', 0, acquire, release),),
                  omissions=graph.omissions + ('conditional piece CPU/cache service and buffer integration',))
+
+
+def piece_from_capture(build_dir, capture_dir, token_index):
+    """Bind a physical capture's chosen output to the actual ROM and asset.
+
+    Transfer splits are source-derived and checked against aggregate counters;
+    counters do not establish per-transfer times, addresses, or runtime overlap.
+    """
+    import json
+    import re
+    from pathlib import Path
+    build, capture = Path(build_dir), Path(capture_dir)
+    identity = json.loads((build / 'build_identity.json').read_text())
+    inputs = json.loads((capture / 'inputs.json').read_text())
+    result = json.loads((capture / 'result.json').read_text())
+    if (result.get('passed') is not True or identity.get('cart_tokenizer') is not True or
+            identity.get('cart_tokenizer_trace') is not True or
+            inputs.get('rom') != identity.get('rom_sha256') or
+            result.get('rom_sha256') != identity.get('rom_sha256') or
+            inputs.get('elf') != identity.get('elf_sha256')):
+        raise ValueError('capture and cart build identities disagree')
+    def file_hash(path):
+        h = hashlib.sha256()
+        with path.open('rb') as f:
+            for block in iter(lambda: f.read(1024 * 1024), b''):
+                h.update(block)
+        return h.hexdigest()
+    elf = build / 'build/obj/e2e_decoder_v1.elf'
+    rom = build / 'build/e2e_decoder_v1.z64'
+    if file_hash(elf) != identity['elf_sha256'] or file_hash(rom) != identity['rom_sha256']:
+        raise ValueError('build artifact hash mismatch')
+    asset = (build / 'build/obj/fsroot/visitor_tok.bin').read_bytes()
+    layout = identity['cart_layout']['visitor_tok.bin']
+    offset, size = layout['rom_offset'], layout['bytes']
+    if type(offset) is not int or offset < 0 or type(size) is not int or size != len(asset):
+        raise ValueError('invalid tokenizer layout')
+    with rom.open('rb') as f:
+        f.seek(offset)
+        if f.read(size) != asset:
+            raise ValueError('ROM does not contain asset at declared offset')
+    decode_re = re.compile(r'^VISITOR,TOK_DECODE,id=(\d+),bytes=(\d+),pi_ticks=(\d+),pi_reads=(\d+),pi_bytes=(\d+),wall_ticks=(\d+),ticks_per_sec=(\d+),hex=([0-9a-f]*)$')
+    token_re = re.compile(r'^VISITOR,TOKEN,index=(\d+),id=(\d+),answer=')
+    lines = result.get('lines')
+    if not isinstance(lines, list) or any(not isinstance(line, str) for line in lines):
+        raise ValueError('invalid capture transcript')
+    decoded = [m.groups() for line in lines if (m := decode_re.match(line))]
+    tokens = [tuple(map(int, m.groups())) for line in lines if (m := token_re.match(line))]
+    if (type(token_index) is not int or token_index < 0 or len(decoded) != len(tokens) or
+            len(tokens) != result.get('tokens') or token_index >= len(tokens) or
+            any(i != index or int(row[0]) != ident for index, (row, (i, ident)) in enumerate(zip(decoded, tokens)))):
+        raise ValueError('missing or inconsistent physical token trace')
+    ident, length, ticks, reads, nbytes, wall, rate = map(int, decoded[token_index][:7])
+    piece, transfers = piece_transfers(asset, identity['cart_tokenizer_sha256'], offset, ident)
+    if (rate <= 0 or piece.hex() != decoded[token_index][7] or len(piece) != length or
+            len(transfers) != reads or sum(item['dma_bytes'] for item in transfers) != nbytes):
+        raise ValueError('source-derived transfers disagree with physical capture')
+    return {'token_index': token_index, 'token_id': ident, 'piece': piece,
+            'transfers': transfers, 'observed_pi_ticks': ticks, 'observed_wall_ticks': wall,
+            'ticks_per_second': rate, 'rom_sha256': identity['rom_sha256'],
+            'capture': str(capture), 'synthetic_untrained': result.get('synthetic_untrained')}
