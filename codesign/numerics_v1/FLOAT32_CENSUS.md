@@ -15,7 +15,7 @@ routing and requires DEV quality evaluation.
 | Q6 epilogue and requantization, `tile_epilogue.h`, `ffn_overlap.h`, `rank_head.h` | integer product with explicit scale and rounded shift | Range, overflow proof and whole-kernel error unmeasured. |
 | Input-row dequantization, `input_row.h` | signed integer code times Q0.15 scale; preserve scale into consumers | Input weights bounded by asset format, activation range and whole-pipeline error unmeasured. |
 | Engram decode/norm/gating, `heldout_x5_v6/x5v6_engram_real.h` | integer row scales and RMS, LUT sigmoid | Range and whole-kernel error unmeasured. |
-| Sampler `t75_sampler.c` | Already integer ranking on int32 input, int64 product; no float in selection itself | Quantization before sampler is outside this observation. |
+| Sampler `t75_sampler.c` | Already integer ranking on int32 input, int64 product; no float in selection itself | Block-s16 input quantization experiment and bounded score error below; not guest Q6 equivalence. |
 | Other decoder float arithmetic (RoPE, residual, SwiGLU, final head) | fixed-point with explicitly bounded accumulators and function tables | Uncharacterized; no error or quality claim. |
 
 ## CPU trainer QAT experiment
@@ -78,3 +78,24 @@ per-probability bound is `1/256 + 9*(exp(-16)+2^-25) + 2^-17`, approximately
 cutoff errors, and final probability rounding. This does not bound float
 evaluation error, prior Q/K quantization, value aggregation, or the guest
 pipeline. A physical or Tick price is not available.
+
+## Head and sampler input experiment
+
+For each of the eight windows, the private script applies the checkpoint QAT
+head weights to the last-position trainer hidden state. The intermediate head
+rank range was [-12.252772, 5.241103] and logits ranged [-12.872119,
+13.906450]. A candidate chooses one power-of-two scale per logit vector, rounds
+to signed 16-bit codes in [-32767,32767], and applies `t64_t75_select`'s exact
+integer factors and lowest-index argmax using the eight prompt tokens as seen
+history. This is **not** the guest's actual Q6 output or a replacement for its
+shared-C epilogue.
+
+The eight scales were 1/2048; there was no saturation. Compared with ranking
+the float trainer logits with the same repetition factors, there were zero
+top-1 changes and the maximum absolute weighted-score error was 0.037069321.
+The smallest float top-two weighted margin was 4.13880825. For any finite,
+unclipped input using nearest rounding and the sampler's factors 100, 130 and
+169, weighted-score absolute error is at most `169*scale/2` (0.041259765625
+for these scales), even when rounding changes the sign at zero. A float top
+margin greater than `169*scale` guarantees unchanged integer top-1 for that
+vector. This is a quantization-boundary result, not an end-to-end quality bound.
