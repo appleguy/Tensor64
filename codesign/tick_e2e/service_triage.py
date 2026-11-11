@@ -13,6 +13,8 @@ from .service_catalog import PI_SOURCE, price_graph
 
 def _unpriced_reason(op: str, resources: tuple[str, ...], source: str) -> tuple[str, str, str | None, str | None]:
     """Return candidate, inapplicability, evidence source and evidence class."""
+    if op == 'pi_weight' and resources == ('pi',):
+        return ('PI-v2 raw transfer', 'source, size or alignment not in the G3 weight calibration binding', PI_SOURCE, 'ANALYTIC-from-MEASURED-PHYS')
     if op == 'input_pi' and resources == ('pi',):
         return ('PI-v2 raw transfer', '272-byte row can split at 64KiB; chunks and sub-512-byte domain are not represented or validated', PI_SOURCE, 'ANALYTIC-from-MEASURED-PHYS')
     if 'sp_dma' in resources or op.startswith('sp_'):

@@ -18,6 +18,8 @@ from .inventory import Quantity
 
 PI_SOURCE = 'docs/research_notes/2026-11-10_pi_timing_v2_physical_results.md'
 PI_DOMAIN = 'fast raw PI DMA, isolated issue/poll; excludes ISR, cache and contention'
+G3_PI_SOURCE = 'codesign/event_sim/g3_sim.py:_simulate,_pass,_gemv,_attention'
+PI_MIN_BYTES, PI_MAX_BYTES = 512, 1048576
 SAMPLER_RECORD = json.loads(Path(__file__).with_name('sampler_calibration.json').read_text())
 SAMPLER_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/t75_sampler.c:t64_t75_select'
 
@@ -45,10 +47,12 @@ def price_graph(graph: Graph, *, contention: str = 'none') -> Pricing:
     for e in graph.events:
         if e.service_ref is None:
             continue
-        if e.operation == 'pi_weight' and e.resources == ('pi',) and e.size and e.size.unit == 'byte':
+        if (e.operation == 'pi_weight' and e.resources == ('pi',) and
+                e.source == G3_PI_SOURCE and e.size and e.size.unit == 'byte' and
+                PI_MIN_BYTES <= e.size.value <= PI_MAX_BYTES and e.size.value % 16 == 0):
             prices[e.id] = Quantity(pi_v2_ticks(e.size.value), 'cp0_tick',
                                     'ANALYTIC-from-MEASURED-PHYS', PI_SOURCE,
-                                    PI_DOMAIN, 'single-session fit; rounded upward; extrapolation possible')
+                                    PI_DOMAIN, 'single-session fit; rounded upward; alignment and idle fast bus assumed')
         elif (e.id == 'token.sample_t75' and e.operation == 'sampler' and
               e.source == SAMPLER_SOURCE and e.resources == ('cpu',) and e.size and
               e.size.unit == 'byte' and e.size.value == 16384 * 4):

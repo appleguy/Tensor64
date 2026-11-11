@@ -9,6 +9,7 @@ from codesign.tick_e2e.spec import Spec
 from codesign.tick_e2e.test_compiler import supported
 from codesign.tick_e2e.service_catalog import pi_v2_ticks, price_graph, join_edges, PI_SOURCE, SAMPLER_RECORD
 from codesign.tick_e2e.fit_sampler import predict, leave_one_out_prediction
+from codesign.tick_e2e.inventory import Quantity
 
 
 class CatalogTest(unittest.TestCase):
@@ -38,6 +39,19 @@ class CatalogTest(unittest.TestCase):
         self.assertTrue(all(q.source == PI_SOURCE and q.unit == 'cp0_tick' for k, q in result.prices.items() if k != 'token.sample_t75'))
         self.assertTrue(all(x['reason'] == 'UNPRICED_SERVICE' for x in result.unpriced))
         with self.assertRaisesRegex(ValueError, 'contention'): price_graph(self.graph, contention='stress')
+
+    def test_pi_reuse_requires_matching_source_and_measured_size_domain(self):
+        e = next(e for e in self.graph.events if e.operation == 'pi_weight')
+        def sized(n):
+            return Quantity(n, 'byte', 'test', 'fixture')
+        for changed in (replace(e, source='unknown'), replace(e, size=None),
+                        replace(e, size=sized(0)), replace(e, size=sized(272)),
+                        replace(e, size=sized(513)), replace(e, size=sized(1048592))):
+            graph = replace(self.graph, events=tuple(changed if x.id == e.id else x for x in self.graph.events))
+            result = price_graph(graph)
+            self.assertNotIn(e.id, result.prices)
+            self.assertTrue(any(item['event_id'] == e.id for item in result.unpriced))
+        self.assertIn(e.id, price_graph(self.graph).prices)
 
     def test_sampler_refit_validation_scope(self):
         record = SAMPLER_RECORD

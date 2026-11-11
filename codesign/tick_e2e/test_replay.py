@@ -5,7 +5,7 @@ from .event_ir import Event, Graph
 from .inventory import Quantity
 from .replay import replay, perfetto_json
 from .spec import UnpricedService
-from .service_catalog import price_graph, pi_v2_ticks
+from .service_catalog import price_graph, pi_v2_ticks, G3_PI_SOURCE
 
 
 class ReplayTest(unittest.TestCase):
@@ -25,8 +25,8 @@ class ReplayTest(unittest.TestCase):
     def test_catalog_event_prices_preserve_distinct_shared_service(self):
         byte = lambda n: Quantity(n, 'byte', 'test', 'fixture')
         graph = Graph((
-            Event('small', 'pi_weight', (), ('pi',), 'test', 'shared', byte(512)),
-            Event('large', 'pi_weight', ('small',), ('pi',), 'test', 'shared', byte(1024)),
+            Event('small', 'pi_weight', (), ('pi',), G3_PI_SOURCE, 'shared', byte(512)),
+            Event('large', 'pi_weight', ('small',), ('pi',), G3_PI_SOURCE, 'shared', byte(1024)),
         ), complete=True)
         catalog = price_graph(graph)
         spans = replay(graph, {}, event_prices=catalog.prices)
