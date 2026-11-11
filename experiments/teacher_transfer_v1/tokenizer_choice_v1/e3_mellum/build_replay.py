@@ -29,7 +29,9 @@ def main():
     p.add_argument('--reference-conditioned',action='store_true')
     p.add_argument('--ce-only',action='store_true', help='duplicate reviewed references; match the SeqKD schedule and padded geometry')
     p.add_argument('--positions',type=int,default=5_000_000)
+    p.add_argument('--target-steps',type=int,help='stop at this exact paired update boundary')
     a=p.parse_args()
+    if a.target_steps is not None and a.target_steps < 1: raise ValueError('target steps must be positive')
     if sha(a.kept)!=KEPT_SHA: raise ValueError('kept SHA mismatch')
     if json.loads(a.p16_arch.read_text()) != json.loads(a.c16_arch.read_text()) or json.loads(a.p16_arch.read_text())['vocab_size'] != 16384: raise ValueError('architectures must match 16K')
     if a.reference_conditioned:
@@ -81,7 +83,10 @@ def main():
                             actual[arm]+=n; labels[arm]+=lab
                         windows+=aligned; positions+=schedule_positions; docs+=1; size+=byte_count
                         order.write(json.dumps([*k,kind],separators=(',',':'))+'\n')
-                    if positions>=a.positions and windows%(B*ACC)==0:
+                    if a.target_steps is not None:
+                        if windows > a.target_steps*B*ACC: raise ValueError('target steps not reachable at document boundary')
+                        if windows == a.target_steps*B*ACC: done=True; break
+                    elif positions>=a.positions and windows%(B*ACC)==0:
                         done=True; break
                 if done: break
             if not done: raise ValueError('cannot reach paired update boundary')
@@ -94,7 +99,7 @@ def main():
             src=np.memmap(root/(name+'.raw'),mode='r',dtype='<u2',shape=shape)
             dest=np.lib.format.open_memmap(root/(name+'.npy'),mode='w+',dtype='<u2',shape=(micro,B,*shape[1:])); dest[:]=src.reshape(dest.shape); dest.flush()
         x=np.load(root/'x.npy',mmap_mode='r'); np.save(root/'sha.npy',np.stack([np.frombuffer(micro_sha(row),dtype='u1') for row in x])); np.savez(root/'val.npz')
-        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':('CE-only reviewed references, paired and repeated; matched SeqKD geometry' if a.ce_only else '1:1 CE:verified SeqKD, paired and repeated'),'reference_conditioned':a.reference_conditioned,'ce_only':a.ce_only,'warning':'UNCLEAN diagnostic; no validation data'}
+        meta={'n_micro':micro,'B':B,'S':S,'grad_accum':ACC,'steps':micro//ACC,'seed':a.seed,'kept_sha256':sha(a.kept),'generated_sha256':sha(a.generated),'reviews_sha256':sha(a.reviews),'order_sha256':sha(a.out/'order.jsonl'),'documents':docs,'raw_bytes':size,'input_positions':actual[arm],'labels':labels[arm],'schedule':('CE-only reviewed references, paired and repeated; matched SeqKD geometry' if a.ce_only else '1:1 CE:verified SeqKD, paired and repeated'),'reference_conditioned':a.reference_conditioned,'ce_only':a.ce_only,'target_steps':a.target_steps,'verified_prompt_count':len(encoded)//2,'epoch_equivalents':docs/len(encoded),'warning':'UNCLEAN diagnostic; no validation data'}
         (root/'record_meta.json').write_text(json.dumps(meta,indent=2)+'\n')
         meta['replay_manifest_sha256']=create(root,[a.p16,a.c16][arm],[a.p16_arch,a.c16_arch][arm]); (root/'summary.json').write_text(json.dumps(meta,indent=2)+'\n')
     (a.out/'manifest.json').write_text(json.dumps({'seed':a.seed,'arms':{r.name:json.loads((r/'summary.json').read_text()) for r in roots}},indent=2)+'\n')

@@ -59,6 +59,11 @@ class TestReplayWriter(unittest.TestCase):
             args[args.index(str(out))]=str(control)
             args.append('--ce-only')
             with patch.object(sys,'argv',args), patch.object(build_replay,'KEPT_SHA',sha(d/'kept')), patch.object(build_replay,'B',2), patch.object(build_replay,'ACC',1): build_replay.main()
+            target=d/'target'
+            target_args=args[:-1]; target_args[target_args.index(str(control))]=str(target)
+            target_args.extend(['--target-steps','2'])
+            with patch.object(sys,'argv',target_args), patch.object(build_replay,'KEPT_SHA',sha(d/'kept')), patch.object(build_replay,'B',2), patch.object(build_replay,'ACC',1): build_replay.main()
+            self.assertEqual(json.loads((target/'p16/summary.json').read_text())['steps'],2)
             for arm in ('p16','c16'):
                 x=np.load(control/arm/'x.npy'); y=np.load(control/arm/'y.npy')
                 self.assertTrue(np.array_equal(x[0,0],x[0,1])); self.assertTrue(np.array_equal(y[0,0],y[0,1]))
