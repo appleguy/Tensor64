@@ -74,9 +74,9 @@ def pack_record(raw, shapes, fmt):
     return bytes(result)
 
 
-def trained_oracle(raw, rows, fmt, groups):
+def trained_oracle(raw, rows, cols, fmt, groups):
     """Independent scalar GEMV oracle from the original uncompressed codes."""
-    scales = align(rows*512//2)
+    scales = align(rows*cols//2)
     out = []
     for row in range(128):
         chunk, lane = divmod(row, 32)
@@ -109,12 +109,23 @@ def main():
     shared, shared_len, expert, expert_len = struct.unpack_from('>IIII',blob,16)
     a = pack_record(blob[shared:shared+shared_len], source.SHARED, fmt)
     b = pack_record(blob[expert:expert+expert_len], source.EXPERT, fmt)
-    oracle = [[trained_oracle(raw, rows, fmt, groups) for groups in (1,2,8)]
-              for raw,rows in ((blob[shared:shared+shared_len],512),
-                               (blob[expert:expert+expert_len],640))]
+    records = ((blob[shared:shared+shared_len], source.SHARED),
+               (blob[expert:expert+expert_len], source.EXPERT))
+    oracle = []
+    for raw, shapes in records:
+        pos=0; matrices=[]
+        for _, rows, cols in shapes:
+            matrices.append([trained_oracle(raw[pos:], rows, cols, fmt, groups)
+                             for groups in (1,2,cols//64)])
+            pos=align(pos+rows*cols//2)
+            pos=align(pos+(rows//8)*(cols//64)*2)
+        while len(matrices)<7: matrices.append([[0]*128 for _ in range(3)])
+        oracle.append(matrices)
     out.mkdir(parents=True, exist_ok=True)
     (out/'pi_payload.bin').write_bytes(a+b)
-    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][3][128] = {\n'+''.join(' {\n'+''.join('  {'+','.join(map(str,row))+'},\n' for row in record)+' },\n' for record in oracle)+'};\n')
+    def c_matrix(record):
+        return ' {\n'+''.join('  {\n'+''.join('   {'+','.join(map(str,row))+'},\n' for row in matrix)+'  },\n' for matrix in record)+' },\n'
+    (out/'trained_oracle.h').write_text('static const int32_t trained_expected[2][7][3][128] = {\n'+''.join(map(c_matrix,oracle))+'};\n')
     (out/'pi_manifest.h').write_text(f'#define PI_BYTES {len(a)}u\n#define PI_EXPERT {len(b)}u\n#define PI_EXPERT_OFFSET {len(a)}u\n#define PI_BUFFER_BYTES {max(len(a),len(b))}u\n')
     print(f'format={fmt} shared={len(a)} expert={len(b)}; directory/scale/code verification PASS')
 

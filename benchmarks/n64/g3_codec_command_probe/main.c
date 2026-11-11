@@ -15,10 +15,10 @@
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 static uint32_t overlay;
-static uint8_t command_weights[8*1040] __attribute__((aligned(64)));
-static int16_t command_act[8*64] __attribute__((aligned(64)));
-static uint16_t command_scales[8*4] __attribute__((aligned(64)));
-static int32_t command_sum[8] __attribute__((aligned(64)));
+static uint8_t command_weights[11*1040] __attribute__((aligned(64)));
+static int16_t command_act[11*64] __attribute__((aligned(64)));
+static uint16_t command_scales[11*4] __attribute__((aligned(64)));
+static int32_t command_sum[11] __attribute__((aligned(64)));
 
 enum { NROWS = 32, NCOLS = 64 };
 static uint8_t output[128] __attribute__((aligned(16)));
@@ -95,14 +95,17 @@ static unsigned compare_output(void)
     return errors;
 }
 
-static bool prepare_trained_chunk(unsigned record, unsigned chunk, unsigned groups);
+static const unsigned matrix_counts[2]={7,3};
+static const unsigned matrix_rows[2][7]={{512,128,128,512,704,704,512},{640,640,512,0,0,0,0}};
+static const unsigned matrix_cols[2][7]={{512,512,512,512,512,512,704},{512,512,640,0,0,0,0}};
+static bool prepare_trained_chunk(unsigned record, unsigned matrix, unsigned chunk, unsigned groups);
 
 static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned groups)
 {
-    const unsigned record=fixture_id%2, chunk=fixture_id;
+    const unsigned record=fixture_id==1, matrix=fixture_id==2 ? 6 : 0, chunk=fixture_id;
     const unsigned group_index=groups==1 ? 0 : groups==2 ? 1 : 2;
-    if (!prepare_trained_chunk(record,chunk,groups)) return false;
-    for (unsigned r=0;r<NROWS;r++) expected_sum[r]=trained_expected[record][group_index][chunk*32+r];
+    if (!prepare_trained_chunk(record,matrix,chunk,groups)) return false;
+    for (unsigned r=0;r<NROWS;r++) expected_sum[r]=trained_expected[record][matrix][group_index][chunk*32+r];
     data_cache_hit_writeback(command_weights,sizeof(command_weights));
     data_cache_hit_writeback(command_act,sizeof(command_act));
     data_cache_hit_writeback(command_scales,sizeof(command_scales));
@@ -137,7 +140,7 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned gr
         data_cache_hit_invalidate(pi_buf,bytes); pi_crc=hash32(pi_buf,bytes);
         if (!pi_count || pi_crc!=pi_reference[(pi_count-1)&1]) ++errors;
     }
-    debugf("T64IRQ,SAMPLE,fixture=%u,record=%u,chunk=%u,mode=%u,trial=%u,tiles=%u,groups=%u,start=%" PRIu32 ",end=%" PRIu32 ",ticks=%" PRIu32 ",transfers=%u,crc=%08" PRIx32 ",pi_crc=%08" PRIx32 ",errors=%u\n",fixture_id,record,chunk,mode,trial,commands,groups,t0,t1,t1-t0,pi_count,hash32(output,sizeof(output)),pi_crc,errors);
+    debugf("T64IRQ,SAMPLE,fixture=%u,record=%u,matrix=%u,chunk=%u,mode=%u,trial=%u,tiles=%u,groups=%u,start=%" PRIu32 ",end=%" PRIu32 ",ticks=%" PRIu32 ",transfers=%u,crc=%08" PRIx32 ",pi_crc=%08" PRIx32 ",errors=%u\n",fixture_id,record,matrix,chunk,mode,trial,commands,groups,t0,t1,t1-t0,pi_count,hash32(output,sizeof(output)),pi_crc,errors);
     for (unsigned i=0;i<pi_count;i++) debugf("T64IRQ,PI,index=%u,bytes=%lu,start=%lu,end=%lu\n",i,(unsigned long)pi_events[i].bytes,(unsigned long)pi_events[i].start,(unsigned long)pi_events[i].end);
     return errors==0;
 }
@@ -167,24 +170,25 @@ static bool check_pi_chain(void)
 
 /* PI fills immutable record buffers before the timed chain starts. Each
  * marshalled slot stays leased until the RSP command's completion fence. */
-static bool prepare_trained_chunk(unsigned record, unsigned chunk, unsigned groups)
+static bool prepare_trained_chunk(unsigned record, unsigned matrix_id, unsigned chunk, unsigned groups)
 {
-    if (record>1 || chunk>=4 || (groups!=1 && groups!=2 && groups!=8)) return false;
+    if (record>1 || matrix_id>=matrix_counts[record] || chunk>=4) return false;
+    const unsigned rows=matrix_rows[record][matrix_id], cols=matrix_cols[record][matrix_id];
+    if (groups!=1 && groups!=2 && groups!=cols/64) return false;
     const unsigned bytes=record ? PI_EXPERT : PI_BYTES;
-    const unsigned rows=record ? 640 : 512;
     const uint8_t *source=record ? expert_record : shared_record;
     if (memcmp(source,"T64REC01",8)) return false;
-    /* Entry 1 is the first matrix; entry 2 starts at its scale span. */
-    const uint8_t *matrix_entry=source+16+20;
-    const uint8_t *scale_entry=source+16+40;
+    /* Each matrix is followed by its scale and padding section. */
+    const uint8_t *matrix_entry=source+16+20*(1+2*matrix_id);
+    const uint8_t *scale_entry=matrix_entry+20;
     unsigned matrix_offset=read32(matrix_entry+12), matrix_bytes=read32(matrix_entry+16);
     unsigned scale_offset=read32(scale_entry+12), scale_bytes=read32(scale_entry+16);
     if (read32(matrix_entry)!=1 || read32(scale_entry)!=0 ||
         matrix_offset>bytes || matrix_bytes>bytes-matrix_offset ||
-        scale_offset>bytes || scale_bytes>bytes-scale_offset || scale_bytes<8*(rows/8)*2) return false;
+        scale_offset>bytes || scale_bytes>bytes-scale_offset || scale_bytes<(cols/64)*(rows/8)*2) return false;
     const uint8_t *matrix=source+matrix_offset, *scales=source+scale_offset;
 #if CODEC_FORMAT == 1
-    const unsigned tiles=rows*512/2/1024;
+    const unsigned tiles=rows*cols/2/1024;
 #endif
     for (unsigned g=0;g<groups;g++) {
         command_sum[g]=0;
@@ -229,13 +233,14 @@ static bool prepare_trained_chunk(unsigned record, unsigned chunk, unsigned grou
     return true;
 }
 
-static bool check_trained_record(unsigned record)
+static bool check_trained_record(unsigned record, unsigned matrix)
 {
+    const unsigned groups=matrix_cols[record][matrix]/64;
     data_cache_hit_writeback_invalidate(trained_output,sizeof(trained_output));
     for (unsigned chunk=0;chunk<4;chunk++) {
-        if (!prepare_trained_chunk(record,chunk,8)) return false;
+        if (!prepare_trained_chunk(record,matrix,chunk,groups)) return false;
         rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
-                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),8,0);
+                   PhysicalAddr(trained_output+chunk*128),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),groups,0);
         rspq_wait();
     }
     data_cache_hit_invalidate(trained_output,sizeof(trained_output));
@@ -244,12 +249,12 @@ static bool check_trained_record(unsigned record)
         unsigned chunk=r/32, tile=(r%32)/8, lane=r%8;
         const uint8_t *p=trained_output+chunk*128+tile*32;
         uint32_t value=((uint32_t)read16(p+16+lane*2)<<16)|read16(p+lane*2);
-        if ((int32_t)value!=trained_expected[record][2][r]) {
-            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,r,(int32_t)value,trained_expected[record][2][r]);
+        if ((int32_t)value!=trained_expected[record][matrix][2][r]) {
+            if (errors<3) debugf("T64IRQ,TRAINED_DIFF,record=%u,matrix=%u,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",record,matrix,r,(int32_t)value,trained_expected[record][matrix][2][r]);
             errors++;
         }
     }
-    debugf("T64IRQ,TRAINED,record=%u,rows=128,groups=8,crc=%08" PRIx32 ",errors=%u\n",record,hash32(trained_output,sizeof(trained_output)),errors);
+    debugf("T64IRQ,TRAINED,record=%u,matrix=%u,rows=128,groups=%u,crc=%08" PRIx32 ",errors=%u\n",record,matrix,groups,hash32(trained_output,sizeof(trained_output)),errors);
     return errors==0;
 }
 
@@ -275,15 +280,16 @@ int main(void)
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
     bool ok=check_pi_chain();
-    ok &= check_trained_record(0);
-    ok &= check_trained_record(1);
+    for (unsigned record=0;record<2;record++)
+        for (unsigned matrix=0;matrix<matrix_counts[record];matrix++)
+            ok &= check_trained_record(record,matrix);
     const unsigned lens[]={2,4,8,16};
-    const unsigned group_counts[]={1,2,8};
+    const unsigned group_counts[3][3]={{1,2,8},{1,2,8},{1,2,11}};
     for (unsigned fixture=0;fixture<3;fixture++) {
         fixture_id=fixture;
         for (unsigned group=0;group<3;group++) for (unsigned length=0;length<4;length++) {
             const unsigned abba[]={0,1,1,0};
-            for (unsigned trial=0;trial<4;trial++) { ok &= sample(abba[trial],lens[length],trial,group_counts[group]); sc64aux_poll(); }
+            for (unsigned trial=0;trial<4;trial++) { ok &= sample(abba[trial],lens[length],trial,group_counts[fixture][group]); sc64aux_poll(); }
         }
     }
     debugf("T64IRQ,DONE,ok=%u\n",(unsigned)ok);

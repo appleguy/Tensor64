@@ -25,18 +25,20 @@ def read(path, expected_format, rom_path):
     for line in text.splitlines():
         if line.startswith("T64IRQ,TRAINED,"):
             item = dict(part.split("=",1) for part in line.split(",")[2:])
-            record = int(item["record"])
-            assert record in (0,1) and record not in trained
-            assert item["rows"]=="128" and item["groups"]=="8" and item["errors"]=="0"
-            trained[record] = item["crc"]
-    assert len(trained)==2
+            record, matrix = int(item["record"]), int(item["matrix"])
+            key=(record,matrix)
+            assert record in (0,1) and matrix in range((7,3)[record]) and key not in trained
+            groups=11 if key==(0,6) else 10 if key==(1,2) else 8
+            assert item["rows"]=="128" and int(item["groups"])==groups and item["errors"]=="0"
+            trained[key] = item["crc"]
+    assert len(trained)==10
     rows=[]
     for line in text.splitlines():
         if line.startswith('T64IRQ,SAMPLE,'):
             entry=dict(part.split('=',1) for part in line.split(',')[2:])
-            for key in ('fixture','record','chunk','mode','trial','tiles','groups','errors','transfers'): entry[key]=int(entry[key])
+            for key in ('fixture','record','matrix','chunk','mode','trial','tiles','groups','errors','transfers'): entry[key]=int(entry[key])
             assert entry['errors']==0
-            assert entry['record']==entry['fixture']%2 and entry['chunk']==entry['fixture']
+            assert entry['record']==(entry['fixture']==1) and entry['matrix']==(6 if entry['fixture']==2 else 0) and entry['chunk']==entry['fixture']
             entry['events']=[]; rows.append(entry)
         elif line.startswith('T64IRQ,PI,'):
             assert rows
@@ -50,16 +52,16 @@ def read(path, expected_format, rom_path):
             assert event['index']==i and event['bytes']==sizes[i%2]
             assert (event['end']-event['start'])&0xffffffff
     for fixture in range(3):
-        for groups in (1,2,8):
+        for groups in (1,2,11 if fixture==2 else 8):
           for tiles in (2,4,8,16):
             selected=[r for r in rows if r['fixture']==fixture and r['tiles']==tiles and r['groups']==groups]
             assert [r['mode'] for r in selected]==[0,1,1,0]
             assert [r['trial'] for r in selected]==[0,1,2,3]
             assert len({r['crc'] for r in selected})==1
-    return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,8)}, trained)
+    return ({(fixture,groups):{r['crc'] for r in rows if r['fixture']==fixture and r['groups']==groups} for fixture in range(3) for groups in (1,2,11 if fixture==2 else 8)}, trained)
 
 assert len(sys.argv)==7, "usage: verify_logs.py log0 log1 log2 rom0 rom1 rom2"
 a,b,c=[read(sys.argv[i+1],i,sys.argv[i+4]) for i in range(3)]
 assert a==b, (a,b)
 assert all(len(x)==1 for x in c[0].values())
-print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 2 x 128 trained outputs per format; PI record CRCs and event geometry valid')
+print('PASS: 3 x 144 Ares samples; Q4/lossless CRCs equal; Q3 matches integer oracle; 10 x 128 trained outputs per format; PI record CRCs and event geometry valid')

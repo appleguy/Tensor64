@@ -1,7 +1,7 @@
 # Multi-group paired RSPQ codec experiment
 
 This experimental probe executes the production paired batch GEMV body for
-32 output rows and 1, 2, or 8 K groups per command, alongside an
+32 output rows and 1, 2, 8, 10, or 11 K groups per command, alongside an
 interrupt-chained PI stream of trained records. Its overlay removes the legacy
 Run command and is not a drop-in production overlay or a full ring schedule.
 
@@ -25,16 +25,17 @@ directory format. Record sizes in bytes are 883648/495552 (Q4),
 742336/403840 (lossless), and 666560/372672 (Q3); they include directory and
 alignment overhead. The packer verifies all non-code bytes, lossless matrix
 roundtrips, and Q3 integer codes. A separate check fetches each complete record
-through PI, reads its first matrix directory and scales, and marshals eight
-groups into four 32-row commands. All 128 outputs per record are compared to an
-independent integer oracle generated from the original Q4 codes and scales.
+through PI, reads the directories and scales for all seven shared and three
+expert matrices, and marshals the full 8, 10 or 11 groups into four 32-row
+commands. The first 128 outputs per matrix are compared to an independent
+integer oracle generated from the original Q4 codes and scales.
 The timed ABBA cases use 32-row stripes of those same two PI-fetched records
-and 1, 2, or 8 groups, checked against the host oracle for that group count.
+and 1, 2, 8, or 11 groups, checked against the host oracle for that group count.
 Immutable record copies and marshalled command slots are held until the RSP
 completion fence. The interrupt chain writes a separate PI buffer. Marshalling
 is outside the timed window; compressed SP transfers are serialized. The two
 immutable records plus the PI destination lease 2,262,848 / 1,888,512 /
-1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively, plus 8,320 bytes
+1,705,792 bytes of RDRAM in Q4 / lossless / Q3 respectively, plus 11,440 bytes
 of command-weight slots and activation/scale/output state; this is not a ring.
 **Not console-ready**: production matrix scheduling and PI-to-GEMV overlap, the
 production overlapping multi-group pipeline and last-reader ring leases, SP
@@ -45,7 +46,7 @@ ROMs are in private `t64_codec_pi_build/formatN/`. Run Ares with
 `python3 run_ares.py --rom <private-ROM> --log <private-log>` for each format;
 `python3 verify_logs.py ares0.log ares1.log ares2.log probe0.z64 probe1.z64 probe2.z64`
 verifies 144 samples per format, Q4/lossless equality, Q3 against the guest
-integer oracle, 128 trained outputs per record and PI record CRCs against the
+integer oracle, 128 trained outputs per matrix and PI record CRCs against the
 corresponding ROM bytes. Ares is
 functional evidence, not console timing. Keep ROMs, packed PI payloads and
 logs in private storage. `pack_pi_records.py` requires the SHA-bound private
