@@ -1,0 +1,246 @@
+/* Paired GEMV ABBA probe with interrupt-chained PI transfers. CPU Count
+ * measures wall time; the group inputs remain resident in DMEM.
+ */
+#include <libdragon.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <string.h>
+#include "../crash_recovery.h"
+#include "fixtures.h"
+#ifndef CODEC_FORMAT
+#define CODEC_FORMAT 0
+#endif
+#include "../sc64aux.h"
+#include "../probe_rom1a/oracle_contract.h"
+
+DEFINE_RSP_UCODE(rsp_scaled_i4);
+static uint32_t overlay;
+static uint8_t command_weights[1024] __attribute__((aligned(64)));
+static int16_t command_act[64] __attribute__((aligned(64)));
+static uint16_t command_scales[4] __attribute__((aligned(64)));
+static int32_t command_sum __attribute__((aligned(64)));
+
+enum { DMEM_SIZE = 4096, WEIGHT = 0x400, OUT = 0x0c0, NROWS = 32, NCOLS = 64 };
+static uint8_t dmem[DMEM_SIZE] __attribute__((aligned(16)));
+static uint8_t output[128] __attribute__((aligned(16)));
+static int16_t act[NCOLS];
+static uint8_t codes[NROWS][NCOLS];
+static int32_t expected[NROWS];
+static unsigned fixture_id;
+#define PI_DRAM (*(volatile uint32_t *)0xA4600000u)
+#define PI_CART (*(volatile uint32_t *)0xA4600004u)
+#define PI_WRITE (*(volatile uint32_t *)0xA460000Cu)
+#define T64_PI_STATUS (*(volatile uint32_t *)0xA4600010u)
+#define T64_SP_STATUS (*(volatile uint32_t *)0xA4040010u)
+#define PI_BYTES 883328u
+#define PI_EXPERT 495360u
+#define PI_LAT (*(volatile uint32_t *)0xA4600014u)
+#define PI_PWD (*(volatile uint32_t *)0xA4600018u)
+#define PI_PGS (*(volatile uint32_t *)0xA460001Cu)
+#define PI_RLS (*(volatile uint32_t *)0xA4600020u)
+static uint8_t pi_buf[PI_BYTES] __attribute__((aligned(64)));
+static uint32_t pi_reference[2];
+typedef struct { uint32_t start, end, bytes; } pi_event;
+static volatile pi_event pi_events[64];
+static volatile unsigned pi_count, pi_active;
+static void pi_issue(void) {
+    unsigned i=pi_count++, bytes=(i&1) ? PI_EXPERT : PI_BYTES;
+    pi_events[i].start=TICKS_READ(); pi_events[i].end=0; pi_events[i].bytes=bytes;
+    PI_DRAM=PhysicalAddr(pi_buf); PI_CART=0x10200000u; PI_WRITE=bytes-1;
+}
+static void pi_isr(void) {
+    if (!pi_active || (T64_PI_STATUS & 3u)) return;
+    pi_events[pi_count-1].end=TICKS_READ();
+    if (pi_count<64) pi_issue();
+}
+
+
+
+static void be16(unsigned off, uint16_t v)
+{
+    dmem[off] = (uint8_t)(v >> 8);
+    dmem[off + 1] = (uint8_t)v;
+}
+
+static void be32(unsigned off, uint32_t v)
+{
+    dmem[off] = (uint8_t)(v >> 24);
+    dmem[off + 1] = (uint8_t)(v >> 16);
+    dmem[off + 2] = (uint8_t)(v >> 8);
+    dmem[off + 3] = (uint8_t)v;
+}
+
+static uint16_t read16(const uint8_t *p)
+{
+    return ((uint16_t)p[0] << 8) | p[1];
+}
+
+static uint32_t hash32(const void *buf, unsigned count)
+{
+    const uint8_t *p = buf;
+    uint32_t h = 0xffffffffu;
+    for (unsigned i = 0; i < count; ++i) {
+        h ^= p[i];
+        for (unsigned b = 0; b < 8; ++b)
+            h = (h >> 1) ^ (0xedb88320u & -(h & 1u));
+    }
+    return ~h;
+}
+
+static void init_fixture(unsigned mode)
+{
+    fixture_id = mode;
+    const uint16_t scale = mode == 0 ? 512u : mode == 1 ? 1u :
+                           mode == 2 ? 32767u : 512u;
+    memset(dmem, 0, sizeof(dmem));
+    int32_t sum = 0;
+    for (unsigned c = 0; c < NCOLS; ++c) {
+        int16_t x = mode == 3 ? (int16_t)((c & 1u) ? 8191 : -8191) :
+                    (int16_t)((int)((c * 173u + 41u) % 4093u) - 2046);
+        act[c] = x;
+        sum += x;
+        be16(2 * c, (uint16_t)x);
+    }
+    be32(0x90, (uint32_t)sum);
+    for (unsigned r = 0; r < NROWS; ++r) {
+        int32_t centered[NCOLS];
+        for (unsigned c = 0; c < NCOLS; ++c) {
+            unsigned n = (mode != 1u && (r+c)%10u<8u) ? 8u : (((r * 7u + c * 11u + (r ^ c) * 3u + 5u) >> 1) & 15u);
+#if CODEC_FORMAT == 2
+            n &= 14u; /* floor to the even Q4 code represented by Q3 */
+#endif
+            codes[r][c] = (uint8_t)n;
+            centered[c] = (int32_t)n - 8;
+            /* Paired production layout: low row 0..7, high row 8..15;
+             * high nibble is centered by flipping its sign bit. */
+            unsigned off = WEIGHT + (r / 16u) * 512u + c * 8u + (r % 8u);
+            if ((r % 16u) < 8u) dmem[off] |= (uint8_t)n;
+            else dmem[off] |= (uint8_t)((n ^ 8u) << 4);
+        }
+        expected[r] = t64_probe_grouped_contribution(
+            t64_probe_dot_i32_i16(centered, act, NCOLS), scale);
+    }
+#if CODEC_FORMAT == 1
+    if (mode == 1) {
+        memcpy(dmem+0x800, lossless_raw, sizeof(lossless_raw));
+        memcpy(dmem+0xc00, book_raw, sizeof(book_raw));
+        dmem[0xc10]=1;
+    } else {
+        memcpy(dmem+0x800, lossless_encoded, sizeof(lossless_encoded));
+        memcpy(dmem+0xc00, book_encoded, sizeof(book_encoded));
+    }
+#elif CODEC_FORMAT == 2
+    if (mode == 1) memcpy(dmem+0x800, q3_raw, sizeof(q3_raw));
+    else memcpy(dmem+0x800, q3_encoded, sizeof(q3_encoded));
+#endif
+    /* Scales are one signed-safe unsigned Q0.15 16-bit scalar per row tile. */
+    for (unsigned i = 0; i < 4; ++i)
+        be16(0x80 + 2 * i, scale);
+    const uint16_t paired_constants[8] = { 0, 0x0f00, 256, (uint16_t)-512, 8, 0, 0, 0 };
+    for (unsigned lane = 0; lane < 8; ++lane)
+        be16(0x350 + lane * 2, paired_constants[lane]);
+    const uint16_t constants[4] = { 15, 4096, 256, 16 };
+    for (unsigned i = 0; i < 4; ++i)
+        for (unsigned lane = 0; lane < 8; ++lane)
+            be16(0x300 + i * 16 + lane * 2, constants[i]);
+}
+
+static unsigned compare_output(void)
+{
+    unsigned errors = 0;
+    for (unsigned r = 0; r < NROWS; ++r) {
+        unsigned tile = r / 8, lane = r % 8;
+        uint16_t low = read16(&output[tile * 32 + lane * 2]);
+        int16_t high = (int16_t)read16(&output[tile * 32 + 16 + lane * 2]);
+        uint32_t raw = ((uint32_t)(uint16_t)high << 16) | low;
+        int32_t actual;
+        memcpy(&actual, &raw, sizeof(actual));
+        if (actual != expected[r]) {
+            if (errors < 3) debugf("T64RSP,DIFF,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",
+                                   r, actual, expected[r]);
+            ++errors;
+        }
+    }
+    return errors;
+}
+
+static bool sample(unsigned mode, unsigned commands, unsigned trial)
+{
+#if CODEC_FORMAT == 0
+    memcpy(command_weights,dmem+0x400,1024);
+#else
+    memcpy(command_weights,dmem+0x800,1024);
+#endif
+    memcpy(command_act,act,sizeof(command_act));
+    for (unsigned i=0;i<4;i++) command_scales[i]=read16(dmem+0x80+2*i);
+    data_cache_hit_writeback(command_weights,sizeof(command_weights));
+    data_cache_hit_writeback(command_act,sizeof(command_act));
+    data_cache_hit_writeback(command_scales,sizeof(command_scales));
+    data_cache_hit_writeback_invalidate(output,sizeof(output));
+    if (mode) data_cache_hit_writeback_invalidate(pi_buf,sizeof(pi_buf));
+    pi_count=0; pi_active=0;
+    disable_interrupts();
+    if (mode) { T64_PI_STATUS=2u; pi_active=1; set_PI_interrupt(1); pi_issue(); }
+    uint32_t t0=TICKS_READ();
+    enable_interrupts();
+    command_sum=0; for (unsigned c=0;c<64;c++) command_sum+=act[c];
+    data_cache_hit_writeback(&command_sum,sizeof(command_sum));
+    for (unsigned i=0;i<commands;i++)
+        rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
+                   PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),PhysicalAddr(&command_sum),1,
+                   fixture_id==1);
+    rspq_syncpoint_t done=rspq_syncpoint_new(); rspq_flush();
+    while (!rspq_syncpoint_check(done)) { }
+    disable_interrupts();
+    uint32_t t1=TICKS_READ();
+    pi_active=0; set_PI_interrupt(0);
+    if (mode) {
+        while (T64_PI_STATUS & 3u) { }
+        if (!pi_events[pi_count-1].end) pi_events[pi_count-1].end=TICKS_READ();
+        T64_PI_STATUS=2u;
+    }
+    enable_interrupts();
+    data_cache_hit_invalidate(output,sizeof(output));
+    unsigned errors=compare_output();
+    uint32_t pi_crc=0;
+    if (mode) {
+        unsigned bytes=pi_events[pi_count-1].bytes;
+        data_cache_hit_invalidate(pi_buf,bytes); pi_crc=hash32(pi_buf,bytes);
+        if (!pi_count || pi_crc!=pi_reference[(pi_count-1)&1]) ++errors;
+    }
+    debugf("T64IRQ,SAMPLE,fixture=%u,mode=%u,trial=%u,tiles=%u,start=%" PRIu32 ",end=%" PRIu32 ",ticks=%" PRIu32 ",transfers=%u,crc=%08" PRIx32 ",pi_crc=%08" PRIx32 ",errors=%u\n",fixture_id,mode,trial,commands,t0,t1,t1-t0,pi_count,hash32(output,sizeof(output)),pi_crc,errors);
+    for (unsigned i=0;i<pi_count;i++) debugf("T64IRQ,PI,index=%u,bytes=%lu,start=%lu,end=%lu\n",i,(unsigned long)pi_events[i].bytes,(unsigned long)pi_events[i].start,(unsigned long)pi_events[i].end);
+    return errors==0;
+}
+
+int main(void)
+{
+    t64_crash_recovery_install(); /* First executable line, mandatory. */
+    debug_init_usblog();
+    debug_init_emulog(); /* Ares channel, not physical timing evidence. */
+    sc64aux_init(NULL);
+    rspq_init();
+    overlay=rspq_overlay_register(&rsp_scaled_i4);
+    wait_ms(3000);
+    for (unsigned i=0;i<2;i++) {
+        unsigned bytes=i ? PI_EXPERT : PI_BYTES;
+        data_cache_hit_writeback_invalidate(pi_buf,bytes);
+        dma_read(pi_buf,0x10200000u,bytes);
+        data_cache_hit_invalidate(pi_buf,bytes);
+        pi_reference[i]=hash32(pi_buf,bytes);
+    }
+    PI_LAT=5; PI_PWD=4; PI_PGS=15; PI_RLS=0;
+    register_PI_handler(pi_isr);
+    debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
+    debugf("T64IRQ,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
+    bool ok=true; const unsigned lens[]={8,32,128,512};
+    for (unsigned fixture=0;fixture<3;fixture++) {
+        init_fixture(fixture);
+        for (unsigned length=0;length<4;length++) {
+            const unsigned abba[]={0,1,1,0};
+            for (unsigned trial=0;trial<4;trial++) { ok &= sample(abba[trial],lens[length],trial); sc64aux_poll(); }
+        }
+    }
+    debugf("T64IRQ,DONE,ok=%u\n",(unsigned)ok);
+    for(;;) { sc64aux_poll(); wait_ms(10); }
+}
