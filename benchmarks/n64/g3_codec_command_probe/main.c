@@ -1,5 +1,5 @@
 /* Paired GEMV ABBA probe with interrupt-chained PI transfers. CPU Count
- * measures wall time; the group inputs remain resident in DMEM.
+ * measures wall time, including command and observation overhead.
  */
 #include <libdragon.h>
 #include <inttypes.h>
@@ -15,10 +15,10 @@
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 static uint32_t overlay;
-static uint8_t command_weights[1024] __attribute__((aligned(64)));
-static int16_t command_act[64] __attribute__((aligned(64)));
-static uint16_t command_scales[4] __attribute__((aligned(64)));
-static int32_t command_sum __attribute__((aligned(64)));
+static uint8_t command_weights[8*1040] __attribute__((aligned(64)));
+static int16_t command_act[8*64] __attribute__((aligned(64)));
+static uint16_t command_scales[8*4] __attribute__((aligned(64)));
+static int32_t command_sum[8] __attribute__((aligned(64)));
 
 enum { DMEM_SIZE = 4096, WEIGHT = 0x400, OUT = 0x0c0, NROWS = 32, NCOLS = 64 };
 static uint8_t dmem[DMEM_SIZE] __attribute__((aligned(16)));
@@ -26,6 +26,7 @@ static uint8_t output[128] __attribute__((aligned(16)));
 static int16_t act[NCOLS];
 static uint8_t codes[NROWS][NCOLS];
 static int32_t expected[NROWS];
+static int32_t expected_sum[NROWS];
 static unsigned fixture_id;
 #define PI_DRAM (*(volatile uint32_t *)0xA4600000u)
 #define PI_CART (*(volatile uint32_t *)0xA4600004u)
@@ -159,27 +160,42 @@ static unsigned compare_output(void)
         uint32_t raw = ((uint32_t)(uint16_t)high << 16) | low;
         int32_t actual;
         memcpy(&actual, &raw, sizeof(actual));
-        if (actual != expected[r]) {
+        if (actual != expected_sum[r]) {
             if (errors < 3) debugf("T64RSP,DIFF,row=%u,got=%" PRId32 ",want=%" PRId32 "\n",
-                                   r, actual, expected[r]);
+                                   r, actual, expected_sum[r]);
             ++errors;
         }
     }
     return errors;
 }
 
-static bool sample(unsigned mode, unsigned commands, unsigned trial)
+static bool sample(unsigned mode, unsigned commands, unsigned trial, unsigned groups)
 {
+    const unsigned base_fixture=fixture_id;
+    memset(command_weights,0,sizeof(command_weights));
+    memset(expected_sum,0,sizeof(expected_sum));
+    for (unsigned g=0; g<groups; ++g) {
+        init_fixture((base_fixture+g)%3);
+        for (unsigned r=0; r<NROWS; ++r) expected_sum[r]+=expected[r];
 #if CODEC_FORMAT == 0
-    memcpy(command_weights,dmem+0x400,1024);
+        memcpy(command_weights+g*1024,dmem+0x400,1024);
 #else
-    memcpy(command_weights,dmem+0x800,1024);
+        uint8_t *slot=command_weights+g*1040;
 #if CODEC_FORMAT == 1
-    if (fixture_id != 1) memcpy(command_weights+1016,dmem+0xc00,7);
+        unsigned length=fixture_id==1 ? sizeof(lossless_raw) : fixture_id==2 ? sizeof(lossless_encoded2) : sizeof(lossless_encoded);
+        slot[2]=fixture_id==1;
+        memcpy(slot+3,dmem+0xc00,7);
+#else
+        unsigned length=sizeof(q3_encoded);
 #endif
+        slot[0]=(uint8_t)(length>>8); slot[1]=(uint8_t)length;
+        memcpy(slot+16,dmem+0x800,length);
 #endif
-    memcpy(command_act,act,sizeof(command_act));
-    for (unsigned i=0;i<4;i++) command_scales[i]=read16(dmem+0x80+2*i);
+        memcpy(command_act+g*64,act,sizeof(act));
+        for (unsigned i=0;i<4;i++) command_scales[g*4+i]=read16(dmem+0x80+2*i);
+        command_sum[g]=0; for (unsigned c=0;c<64;c++) command_sum[g]+=act[c];
+    }
+    fixture_id=base_fixture;
     data_cache_hit_writeback(command_weights,sizeof(command_weights));
     data_cache_hit_writeback(command_act,sizeof(command_act));
     data_cache_hit_writeback(command_scales,sizeof(command_scales));
@@ -190,11 +206,10 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial)
     if (mode) { T64_PI_STATUS=2u; pi_active=1; set_PI_interrupt(1); pi_issue(); }
     uint32_t t0=TICKS_READ();
     enable_interrupts();
-    command_sum=0; for (unsigned c=0;c<64;c++) command_sum+=act[c];
-    data_cache_hit_writeback(&command_sum,sizeof(command_sum));
+    data_cache_hit_writeback(command_sum,sizeof(command_sum));
     for (unsigned i=0;i<commands;i++)
         rspq_write(overlay,0,PhysicalAddr(command_weights),PhysicalAddr(command_act),
-                   PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),PhysicalAddr(&command_sum),1,
+                   PhysicalAddr(output),NROWS,PhysicalAddr(command_scales),PhysicalAddr(command_sum),groups,
                    fixture_id==1);
     rspq_syncpoint_t done=rspq_syncpoint_new(); rspq_flush();
     while (!rspq_syncpoint_check(done)) { }
@@ -215,7 +230,7 @@ static bool sample(unsigned mode, unsigned commands, unsigned trial)
         data_cache_hit_invalidate(pi_buf,bytes); pi_crc=hash32(pi_buf,bytes);
         if (!pi_count || pi_crc!=pi_reference[(pi_count-1)&1]) ++errors;
     }
-    debugf("T64IRQ,SAMPLE,fixture=%u,mode=%u,trial=%u,tiles=%u,start=%" PRIu32 ",end=%" PRIu32 ",ticks=%" PRIu32 ",transfers=%u,crc=%08" PRIx32 ",pi_crc=%08" PRIx32 ",errors=%u\n",fixture_id,mode,trial,commands,t0,t1,t1-t0,pi_count,hash32(output,sizeof(output)),pi_crc,errors);
+    debugf("T64IRQ,SAMPLE,fixture=%u,mode=%u,trial=%u,tiles=%u,groups=%u,start=%" PRIu32 ",end=%" PRIu32 ",ticks=%" PRIu32 ",transfers=%u,crc=%08" PRIx32 ",pi_crc=%08" PRIx32 ",errors=%u\n",fixture_id,mode,trial,commands,groups,t0,t1,t1-t0,pi_count,hash32(output,sizeof(output)),pi_crc,errors);
     for (unsigned i=0;i<pi_count;i++) debugf("T64IRQ,PI,index=%u,bytes=%lu,start=%lu,end=%lu\n",i,(unsigned long)pi_events[i].bytes,(unsigned long)pi_events[i].start,(unsigned long)pi_events[i].end);
     return errors==0;
 }
@@ -240,12 +255,13 @@ int main(void)
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
-    bool ok=true; const unsigned lens[]={8,32,128,512};
+    bool ok=true; const unsigned lens[]={2,4,8,16};
+    const unsigned group_counts[]={1,2,8};
     for (unsigned fixture=0;fixture<3;fixture++) {
         init_fixture(fixture);
-        for (unsigned length=0;length<4;length++) {
+        for (unsigned group=0;group<3;group++) for (unsigned length=0;length<4;length++) {
             const unsigned abba[]={0,1,1,0};
-            for (unsigned trial=0;trial<4;trial++) { ok &= sample(abba[trial],lens[length],trial); sc64aux_poll(); }
+            for (unsigned trial=0;trial<4;trial++) { ok &= sample(abba[trial],lens[length],trial,group_counts[group]); sc64aux_poll(); }
         }
     }
     debugf("T64IRQ,DONE,ok=%u\n",(unsigned)ok);

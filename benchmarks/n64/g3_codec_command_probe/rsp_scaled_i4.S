@@ -1,5 +1,5 @@
-/* SOL5 cached ACT candidate: retain fixed cache mode in Batch a3.
- * ABI and Q6 per-tile floor are unchanged. Original Run remains available. */
+/* Cached ACT paired Batch with experimental codec input slots.
+ * Q6 per-tile floor is unchanged; the legacy Run command is omitted. */
 #include <rsp_queue.inc>
 /* INT4 K64 full-width dots with Q0.15 tile scales and in-RSP Q6 accumulation.
  * Kernel contract: scalar signed dot D, S>0 signed Q15; tile=floor(D*S/512).
@@ -142,10 +142,6 @@ ScaledGemv_Batch:
  sw t3, 20(t4)
  sw t1, 24(t4)
  sw s6, 28(t4)
-#if CODEC_FORMAT == 1
- lw t2,CMD_ADDR(28,32)
- sw t2,36(t4)
-#endif
  sltiu a3, t1, 9             # a3 is dead after saving row geometry
  sw a3, 32(t4)
  beqz a3, .Lcache_sums_wide
@@ -218,16 +214,15 @@ ScaledGemv_Batch:
 .Lcache_chunk_ready:
  lw s6, 24(t4)
 
- move s0, s5
+ # Control keeps the production ping-pong prefetch.
 #if CODEC_FORMAT == 0
+ move s0, s5
  li s4, GV_W0
-#else
- li s4, GV_W1
-#endif
  li t0, 1023
  move t1, zero
  jal DMAInAsync
  nop
+#endif
 
  # One 2D DMA fetches four row scales for every K group.
  # SDK t1 is RDRAM pitch (rows/4 bytes), not hardware skip.
@@ -241,8 +236,10 @@ ScaledGemv_Batch:
  jal DMAInAsync
  nop
 
+#if CODEC_FORMAT == 0
  lw t2, 16(t4)
  addu s5, s5, t2
+#endif
 
  li s3, GV_W0
  li k0, GV_W1
@@ -277,6 +274,7 @@ ScaledGemv_Batch:
  andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
  bnez t2, .Lbatch_group_wait_idle
  nop
+#if CODEC_FORMAT == 0
  beqz t0, .Lbatch_no_prefetch
  move s4, k0
  li t0, 1023
@@ -287,32 +285,34 @@ ScaledGemv_Batch:
  lw t2, 16(t4)
  addu s5, s5, t2
 
-
 .Lbatch_no_prefetch:
-
-#if CODEC_FORMAT != 0
- # One group and 32 output rows only; W1's DMA has completed and W0 is
- # free. The production paired body consumes W0 after this in-place phase.
-#if CODEC_FORMAT == 1
- li t0,GV_PARAM
- lw t0,36(t0)
- beqz t0,.Lcodec_packed
+#else
+ # Fixed 1040-byte slots: 16-byte header, then a padded variable payload.
+ # The header survives payload DMA in W1; raw payload DMA goes directly to W0.
+ move s0,s5
+ li s4,GV_W1
+ li t0,15
+ move t1,zero
+ jal DMAIn
  nop
+ li t4,GV_W1
+ lhu t0,0(t4)
+ lbu t2,2(t4)
+ addiu s0,s5,16
+ addiu s5,s5,1040
+ li s4,GV_W1
+ addiu s4,s4,16
+ beqz t2,.Lcodec_target_ready
+ addiu t0,t0,-1
  li s4,GV_W0
- li t0,GV_W1
- li t5,1024
-.Lcodec_raw:
- lbu t1,0(t0)
- addiu t0,t0,1
- sb t1,0(s4)
- addiu s4,s4,1
- addiu t5,t5,-1
- bnez t5,.Lcodec_raw
+.Lcodec_target_ready:
+ move t1,zero
+ jal DMAIn
  nop
- b .Lcodec_done
+ li t4,GV_W1
+ lbu t2,2(t4)
+ bnez t2,.Lcodec_done
  nop
-.Lcodec_packed:
-#endif
  li t0,0
  li s4,GV_W0
  li t7,GV_W1
@@ -605,9 +605,11 @@ ScaledGemv_Batch:
  .word 0x1440ff07
  .word 0xe8cb207f
 
+#if CODEC_FORMAT == 0
  move t0, s3
  move s3, k0
  move k0, t0
+#endif
 
  addiu v1, v1, 8             # next K group in the strided-DMA slab
  addiu s6, -1
@@ -641,6 +643,7 @@ ScaledGemv_Batch:
 .Ldecode_symbol:
  srl t1,t0,3
  li t5,GV_W1
+ addiu t5,t5,16
  addu t1,t1,t5
  lbu t2,0(t1)
  lbu t3,1(t1)
@@ -661,7 +664,7 @@ ScaledGemv_Batch:
  beq t2,t4,.Ldecode_escape
  nop
  li t5,GV_W1
- addiu t5,t5,1016
+ addiu t5,t5,3
  addu t2,t2,t5
  lbu v0,0(t2)
  jr ra
@@ -669,6 +672,7 @@ ScaledGemv_Batch:
 .Ldecode_escape:
  srl t1,t0,3
  li t5,GV_W1
+ addiu t5,t5,16
  addu t1,t1,t5
  lbu t2,0(t1)
  lbu t3,1(t1)
