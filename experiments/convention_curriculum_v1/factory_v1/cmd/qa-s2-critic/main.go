@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"tensor64/curriculum-factory-v1/internal/factory"
 	"tensor64/curriculum-factory-v1/internal/panel"
@@ -181,7 +182,7 @@ func writeNew(path string, data []byte) error {
 	return f.Sync()
 }
 
-func review1(out, header string, u unit, inv factory.ModelInvoker) (*receipt, bool, error) {
+func review1(out, header string, u unit, inv factory.ModelInvoker, timeout time.Duration) (*receipt, bool, error) {
 	dir := filepath.Join(out, "units", u.ID)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return nil, false, e
@@ -205,7 +206,9 @@ func review1(out, header string, u unit, inv factory.ModelInvoker) (*receipt, bo
 	}
 	_ = writeNew(filepath.Join(dir, "prompt.txt"), []byte(prompt))
 	req := factory.ModelRequest{Model: "local/w680-sabi-noema", Route: "local/w680-sabi", Family: "qwen", Role: "critic", AuthorFamily: "qwen", AuthorModel: "local/w680-sabi-noema", Prompt: prompt, WorkingDirectory: dir, SchemaPath: filepath.Join(dir, "schema.json"), ResponsePath: filepath.Join(dir, "response.json"), FreshContext: true, DynamicToolsDisabled: true, WebSearchDisabled: true, ReadOnlySandbox: true}
-	result, e := inv.Invoke(context.Background(), req)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	result, e := inv.Invoke(ctx, req)
 	if e != nil {
 		msg, _ := json.Marshal(map[string]string{"error": e.Error(), "state": "held_unknown_or_failed"})
 		_ = writeNew(filepath.Join(dir, "held.json"), append(msg, '\n'))
@@ -235,8 +238,9 @@ func run() error {
 	extra := flag.String("extra", "", "optional directive file appended to the critic prompt (calibrated retry directive)")
 	out := flag.String("out-root", "", "private review root")
 	slots := flag.Int("slots", 2, "concurrent Sabi critic calls")
+	timeout := flag.Duration("timeout", 25*time.Minute, "maximum time per critic request")
 	flag.Parse()
-	if *critic == "" || *persona == "" || *out == "" || flag.NArg() == 0 || *slots < 1 || *slots > 8 {
+	if *critic == "" || *persona == "" || *out == "" || flag.NArg() == 0 || *slots < 1 || *slots > 8 || *timeout <= 0 {
 		return errors.New("usage: qa-s2-critic --critic-prompt F --persona F --out-root D ROOT=UNIT_PREFIX...")
 	}
 	c, e := os.ReadFile(*critic)
@@ -304,7 +308,7 @@ func run() error {
 		go func() {
 			defer wg.Done()
 			for u := range jobs {
-				r, old, e := review1(*out, header, u, inv)
+				r, old, e := review1(*out, header, u, inv, *timeout)
 				mu.Lock()
 				if e != nil {
 					held++
