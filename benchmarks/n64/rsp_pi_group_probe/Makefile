@@ -31,5 +31,5 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 clean:
-	rm -rf obj rsp_pi_group_probe.z64 rsp_stopwatch_probe.*elf $(addsuffix .S,$(UCODES))
+	rm -rf obj rsp_pi_group_probe.z64 rsp_stopwatch_probe.*elf
 -include $(wildcard $(BUILD_DIR)/*.d)

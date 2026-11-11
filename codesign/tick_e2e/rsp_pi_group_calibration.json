@@ -2,11 +2,13 @@
   "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_pi_group_probe/t64-probe-console-20261110",
   "evidence": "PHYSICAL-CONSOLE-CAPTURE",
   "heldout_iterations": 256,
+  "kernel_source": "benchmarks/n64/kernels/rsp_scaled_i4.S",
+  "kernel_variant": "legacy; the default G3 runtime uses rsp_scaled_i4_paired.S",
   "log_sha256": [
     "1ca273e2951bfd78a85ee7d1e41d50ea188cccae9ca5c17cf49b15fc43135dd0",
     "a19f2bc7b830a9af9cc5c62648089d3816d25eeb2caaa46dc14d6cfc2b7a36dd"
   ],
-  "method": "Alternating idle/64 KiB cartridge-to-RDRAM PI reads during isolated production-derived resident group body; CPU polls RSP halt and PI busy, interrupts disabled. Count wall includes polling and observation, not a direct RSP cycle counter. This does not reproduce real G3 scheduling or SD issue cadence.",
+  "method": "Alternating idle/64 KiB cartridge-to-RDRAM PI reads during an isolated resident legacy group body; CPU polls RSP halt and PI busy, interrupts disabled. Count wall includes polling and observation, not a direct RSP cycle counter. This does not reproduce real G3 scheduling or SD issue cadence.",
   "models": {
     "idle": {
       "heldout": [
