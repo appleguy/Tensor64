@@ -11,7 +11,7 @@ import time
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import sc64_live
-from sc64_lock import sc64_session
+from sc64_lock import sc64_session, reserve_console, release_reservation, live_reservations
 from verify import verify
 from verify_cache import verify_cache
 from verify_irq import verify_irq
@@ -29,12 +29,20 @@ def main():
     a.out.mkdir(parents=True, exist_ok=False)
     receipt = {'rom_sha256': a.sha, 'status': 'started', 'clock_calibration': 'unknown',
                'console_identity': 'unknown', 'rom_readback': 'not performed'}
+    reservation = 't-numerics-bench'
+    reserved = False
+    old_name = os.environ.get('T64_SC64_RESERVATION_NAME')
     try:
         sc64_live.guard()
         receipt['pin'] = sc64_live.pin_record()
         receipt['deployer_sha256'] = hashlib.sha256(sc64_live.DEPLOYER.read_bytes()).hexdigest()
+        if any(r.get('who') == reservation for r in live_reservations()):
+            raise RuntimeError('reservation name already in use')
+        reserve_console(reservation, 31)
+        reserved = True
+        os.environ['T64_SC64_RESERVATION_NAME'] = reservation
         with (a.out / 'raw.log').open('xb') as raw:
-            with sc64_session('numerics-coord', wait_timeout=30, hold_timeout=120, preflight_ping=True, teardown_reboot=True):
+            with sc64_session('numerics-coord', wait_timeout=1800, hold_timeout=120, preflight_ping=True, teardown_reboot=True):
                 port = sc64_live.choose_port()
                 receipt['port'] = port
                 cp = sc64_live.deployer_cmd(port, ['upload', '--reboot', '--save-type', 'sram', '--no-shadow', str(a.rom)], timeout=30)
@@ -65,6 +73,12 @@ def main():
         receipt['status'] = 'failed'; receipt['error'] = repr(exc)
         raise
     finally:
+        if reserved:
+            release_reservation(reservation)
+        if old_name is None:
+            os.environ.pop('T64_SC64_RESERVATION_NAME', None)
+        else:
+            os.environ['T64_SC64_RESERVATION_NAME'] = old_name
         (a.out / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
 
 
