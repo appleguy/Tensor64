@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from .codec import dumps, loads
 from .compiler import compile_token_graph
 from .g3_recipe import compile_g3_reference
@@ -34,7 +35,20 @@ class AttentionDmaTest(unittest.TestCase):
         self.assertEqual(k + '.sp.vector_load', leases[k + '.sp.vector'].release)
         self.assertEqual(v + '.sp.compute7', leases[v + '.sp.vector'].release)
         self.assertEqual(v + '.sp.result_init', leases[v + '.sp.result'].acquire)
+        for cmd, count in ((k, 16), (v, 8)):
+            bank_leases = [l for l in graph.leases if l.region.startswith(cmd + '.sp.bank')]
+            self.assertEqual(count, len(bank_leases))
+            for i in range(count):
+                ref = f'{cmd}.sp.bank{i % 2}@{i // 2}'
+                self.assertIn(ref, events[f'{cmd}.sp.bank{i}'].writes)
+                self.assertIn(ref, events[f'{cmd}.sp.compute{i}'].reads)
+                if i + 2 < count:
+                    self.assertTrue(precedes(events, f'{cmd}.sp.compute{i}', f'{cmd}.sp.bank{i+2}'))
         self.assertEqual(graph, loads(dumps(graph)))
+        bank0 = next(l for l in graph.leases if l.region == k + '.sp.bank0' and l.generation == 0)
+        invalid = tuple(replace(l, release=k + '.sp.bank0') if l == bank0 else l for l in graph.leases)
+        with self.assertRaisesRegex(ValueError, 'access outside lease lifetime'):
+            replace(graph, leases=invalid)
         spec = Spec.from_dict(supported())
         self.assertEqual(graph, compile_token_graph(spec, expand_dma=(k, v)))
         with self.assertRaises(ValueError):

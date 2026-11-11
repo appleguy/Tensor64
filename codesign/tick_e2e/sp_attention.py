@@ -39,11 +39,16 @@ def expand_half(graph: Graph, command: str, *, overlap: bool = False) -> Graph:
     # Key query input has no guest-buffer lease yet. Value weights do.
     if not overlap:
         add('input', 'sp_input_dma_attention_vector', 'sp_dma', input_bytes, reads=original.reads)
-        add('bank0', 'sp_input_dma_attention_bank', 'sp_dma', bank_bytes)
+        refs = [command + '.sp.bank0@0']
+        banks = [add('bank0', 'sp_input_dma_attention_bank', 'sp_dma', bank_bytes, writes=(refs[0],))]
         for i in range(count):
             if i + 1 < count:
-                add(f'bank{i+1}', 'sp_input_dma_attention_bank', 'sp_dma', bank_bytes)
-            add(f'compute{i}', 'rsp_attention_chunk', 'rsp')
+                ref = f'{command}.sp.bank{(i + 1) % 2}@{(i + 1) // 2}'
+                refs.append(ref)
+                banks.append(add(f'bank{i+1}', 'sp_input_dma_attention_bank', 'sp_dma', bank_bytes,
+                                 writes=(ref,)))
+            compute = add(f'compute{i}', 'rsp_attention_chunk', 'rsp', reads=(refs[i],))
+            inner_leases.append(Lease(f'{command}.sp.bank{i % 2}', i // 2, banks[i], compute))
         output = add('output', 'sp_output_dma', 'sp_dma', output_bytes, writes=original.writes)
     else:
         # DMAInAsync starts the next bank before current-bank computation.
