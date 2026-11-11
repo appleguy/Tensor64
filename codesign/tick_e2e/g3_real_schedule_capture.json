@@ -22737,8 +22737,7 @@
   },
   "observations": "Optional summaries capture first/last and count per token for CPU-observed PI and RSP queue events, split by main/IRQ; they do not timestamp individual RSP group or SP DMA execution boundaries.",
   "remaining": [
-    "RSP group and SP DMA execution boundaries",
-    "physical 8/128/256-byte and unmatched-stride SP DMA geometry probes"
+    "Individual RSP group and SP DMA execution boundaries; per-token tables contain CPU-observed first/last/count summaries only"
   ],
   "geometry_preparation": {
     "rom_path": "/Volumes/NVM/Tensor64-Private/working/g3_sp_dma_occupancy_probe/t64-probe-console-20261111-sp-geometry/g3_sp_dma_geometry_probe.z64",
@@ -22797,6 +22796,10 @@
         128
       ]
     ],
-    "physical_runs": []
-  }
+    "physical_runs": [
+      "guest-0.log",
+      "guest-1.log"
+    ]
+  },
+  "geometry_calibration": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json"
 }
