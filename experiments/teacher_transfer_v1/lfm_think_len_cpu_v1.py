@@ -191,15 +191,29 @@ def run_main_arm(arm, prompts, system, base, key, markers, out, workers):
             'file_bytes': path.stat().st_size}
 
 
-def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source_out=None):
+def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source_out=None,
+                     resume=False):
     source_out = source_out or out
     paths = {arm: (out / f'full-vocab-{arm}.f32le', out / f'full-vocab-{arm}.jsonl')
              for arm in ('bare', 'ultra')}
-    for data, meta in paths.values():
-        if data.exists() or meta.exists():
-            raise FileExistsError(data)
-        data.touch(exist_ok=False)
-        meta.touch(exist_ok=False)
+    completed = {arm: set() for arm in ('bare', 'ultra')}
+    for arm, (data, meta) in paths.items():
+        if resume:
+            data.touch(exist_ok=True)
+            meta.touch(exist_ok=True)
+            with meta.open(encoding='utf-8') as f:
+                for line in f:
+                    item = json.loads(line)
+                    completed[arm].add((item['prompt_id'], item['position']))
+            expected_bytes = len(completed[arm]) * VOCAB * 4
+            if data.stat().st_size != expected_bytes:
+                raise RuntimeError(f'Full-vocab resume checkpoint size mismatch for {arm}: '
+                                   f'{data.stat().st_size} != {expected_bytes}')
+        else:
+            if data.exists() or meta.exists():
+                raise FileExistsError(data)
+            data.touch(exist_ok=False)
+            meta.touch(exist_ok=False)
     seen = 0
     mismatches = []
     for row in prompts:
@@ -221,6 +235,9 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source
             generated = [t['id'] for t in target['tokens']]
             with paths[arm][0].open('ab') as binary, paths[arm][1].open('a', encoding='utf-8') as meta:
                 for pos, expected in enumerate(generated):
+                    if (row['id'], pos) in completed[arm]:
+                        prefix = prefix + [expected]
+                        continue
                     head = gen_request(base, key, prefix, VOCAB)
                     parsed = token_rows(head, VOCAB)
                     if len(parsed) != 1:
@@ -249,6 +266,7 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source
                                           separators=(',', ':')) + '\n')
                     meta.flush()
                     binary.flush()
+                    completed[arm].add((row['id'], pos))
                     prefix = prefix + [expected]
                     seen += 1
                     if seen % 10 == 0:
@@ -256,6 +274,7 @@ def full_head_subset(base, key, prompts, systems, markers, out, full_ids, source
     return {'heads': seen, 'bytes_per_head': VOCAB * 4,
             'encoding': 'max-centered float32 log probabilities, little-endian',
             'replay_mismatch_count': len(mismatches), 'replay_mismatches': mismatches,
+            'total_heads': sum(len(entries) for entries in completed.values()),
             'bare_bytes': paths['bare'][0].stat().st_size,
             'ultra_bytes': paths['ultra'][0].stat().st_size,
             'bare_metadata_bytes': paths['bare'][1].stat().st_size,
@@ -275,6 +294,7 @@ def main():
     p.add_argument('--full-head-smoke', action='store_true')
     p.add_argument('--full-only', action='store_true')
     p.add_argument('--source-out', type=Path)
+    p.add_argument('--resume', action='store_true')
     args = p.parse_args()
     if args.model.stat().st_size != MODEL_BYTES or sha256(args.model) != MODEL_SHA:
         raise RuntimeError('Vendor Q4 model size or SHA256 does not match pinned LiquidAI artifact')
@@ -285,7 +305,7 @@ def main():
     system = args.persona.read_text(encoding='utf-8')
     if shutil.disk_usage('E:\\').free < RESERVE:
         raise RuntimeError('E: reserve floor was violated before starting inference')
-    args.out.mkdir(parents=True, exist_ok=False)
+    args.out.mkdir(parents=True, exist_ok=args.resume)
     key = secrets.token_urlsafe(32)
     base = f'http://127.0.0.1:{PORT}'
     cmd = [str(args.runtime / 'llama-server.exe'), '--model', str(args.model), '--host', '127.0.0.1',
@@ -293,8 +313,9 @@ def main():
            '--n-gpu-layers', '0', '--ctx-size', '32768', '--kv-unified-per-slot', '8192',
            '--parallel', str(args.parallel), '--threads', '4', '--threads-batch', '16',
            '--batch-size', '512', '--ubatch-size', '128', '--no-warmup', '--jinja']
-    server_out = args.out / 'server.stdout.log'
-    server_err = args.out / 'server.stderr.log'
+    log_suffix = '-resume' if args.resume else ''
+    server_out = args.out / f'server{log_suffix}.stdout.log'
+    server_err = args.out / f'server{log_suffix}.stderr.log'
     child = None
     try:
         with server_out.open('xb') as stdout, server_err.open('xb') as stderr:
@@ -383,7 +404,7 @@ def main():
                     raise ValueError('--source-out is required with --full-only')
                 full_ids = {row['id'] for row in prompts[:10]} | {row['id'] for row in prompts[120:130]}
                 full_stats = full_head_subset(base, key, prompts, system, markers, args.out,
-                                              full_ids, args.source_out)
+                                              full_ids, args.source_out, args.resume)
                 log_text = server_err.read_text(encoding='utf-8', errors='replace')
                 if re.search(r'offloaded\s+[1-9]\d*/', log_text, re.IGNORECASE):
                     raise RuntimeError('llama-server log shows one or more GPU-offloaded layers')
