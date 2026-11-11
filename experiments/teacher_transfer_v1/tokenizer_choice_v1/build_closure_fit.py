@@ -30,7 +30,12 @@ TEACHERS = {
     'Nemotron3.5': P / 'teacher_instruction_transfer_20261101/nemotron-post/tokenizer.json',
     'LFM2.5': P / 'teacher_instruction_transfer_20261101/lfm-post/tokenizer.json',
     'Qwen3.6': TP / 'teacher_landscape_20261023/downloads/qwen3.6-35B-A3B/tokenizer.json',
+    'Mellum2': P / 'teacher_tokenizers_20261110/Mellum2-12B-A2.5B-Instruct.tokenizer.json',
+    'Ling3.0': TP / 'lfm24_teacher_public_tokenizers_v1/Ling3tiny_ORIGINAL.tokenizer.json',
 }
+# Certified non-ByteLevel / dummy-prefix teachers skipped:
+# Gemma4: normalizer space->▁, SPM piece-to-byte / dummy-prefix semantics, lacks 256 byte bases
+# Xing4.0: SentencePiece model_type=2 BPE lacks ByteLevel BPE byte alphabet and merges json
 SIZES = [4096, 8192, 16384]
 FIT_V3_PATH = V / 'tokenizer_choice_v3/fit_v3.jsonl'
 PANEL_PATH = V / 'tokenizer_choice_v2/lockbox.jsonl'

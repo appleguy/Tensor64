@@ -28,6 +28,12 @@ P1_PATH = ROOT / 'g2b_tokenizer/p1_v1/tokenizer.json'
 if not P1_PATH.exists() and (ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json').exists():
     P1_PATH = ROOT / 'experiments/g2b_tokenizer/p1_v1/tokenizer.json'
 STUDENTS = {
+    'Mellum2-4096': V4 / 'Mellum2-4096/tokenizer.json',
+    'Mellum2-8192': V4 / 'Mellum2-8192/tokenizer.json',
+    'Mellum2-16384': V4 / 'Mellum2-16384/tokenizer.json',
+    'Ling3.0-4096': V4 / 'Ling3.0-4096/tokenizer.json',
+    'Ling3.0-8192': V4 / 'Ling3.0-8192/tokenizer.json',
+    'Ling3.0-16384': V4 / 'Ling3.0-16384/tokenizer.json',
     'p1-16K': P1_PATH,
     'bpe-12K': V / 'tokenizer_choice_v3/bpe-12288/tokenizer.json',
     'superbpe-16K': V / 'tokenizer_choice_v3/superbpe-16384/stage2/tokenizer.json',
