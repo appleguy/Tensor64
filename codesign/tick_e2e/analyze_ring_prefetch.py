@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 from types import SimpleNamespace
 
+from . import g3_recipe
 from .event_ir import Graph
 from .inventory import Quantity
 from .replay import replay
@@ -28,9 +29,9 @@ def main():
                                    f't{token-1}.load09.expert' if token else None)
                     if predecessor:
                         deps = tuple(x for x in deps if x != predecessor)
-                    if token and k < 3:
+                    if token and k < g3_recipe.RING_SLOTS:
                         deps = (f't{token}.token.input_decode', f't{token}.load{k:02d}.expert_address')
-                if token and k < 3 and event.id == f't{token}.load{k:02d}.expert_allowed':
+                if token and k < g3_recipe.RING_SLOTS and event.id == f't{token}.load{k:02d}.expert_allowed':
                     deps = (f't{token}.load{k:02d}.shared', f't{token}.token.input_decode',
                             f't{token}.load{k:02d}.expert_address')
         events.append(replace(event, prerequisites=deps))
