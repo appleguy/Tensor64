@@ -22802,5 +22802,17 @@
     ]
   },
   "geometry_calibration": "codesign/tick_e2e/g3_sp_dma_geometry_calibration.json",
-  "full_per_token_events": "codesign/tick_e2e/g3_real_schedule_event_capture.json"
+  "full_per_token_events": "codesign/tick_e2e/g3_real_schedule_event_capture.json",
+  "full_per_token_events_abba": {
+    "artifact": "codesign/tick_e2e/g3_real_schedule_event_capture.json",
+    "all_runs_exact": 128,
+    "all_ids_and_crc_match": true,
+    "instrumented_ring_loss": 0,
+    "timings_ms_per_token": {
+      "instrumented_mean": 789.98407275,
+      "plain_mean": 777.5408769999999,
+      "difference": 12.443195750000086,
+      "relative_overhead_percent": 1.600326891881232
+    }
+  }
 }
