@@ -6,6 +6,7 @@ Requires the staged sustained-host build; does not change runtime arithmetic.
 """
 from __future__ import annotations
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -117,10 +118,19 @@ def compare(ref, candidate, prompts):
                 top1_agreement=float(np.mean(rt==ct)),divergences=divergences)
 
 
+def cpu_qat_context(model, enabled):
+    """Use partial eager CPU arithmetic only when explicitly requested."""
+    if not enabled:
+        return contextlib.nullcontext(model)
+    from codesign.numerics_v1.shared_qat_integration import shared_c_qat
+    return shared_c_qat(model, g3_attention=True, g3_ops=True, g3_head=True)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for n in ('build','export','checkpoint','architecture','prompts','dev-root','tokenizer','out'): p.add_argument('--'+n,type=Path,required=True)
     p.add_argument('--threads',type=int,default=8)
+    p.add_argument('--cpu-g3-qat-reference', action='store_true', help='slow partial CPU QAT arithmetic reference; not full ROM parity')
     a=p.parse_args()
     if not a.out.is_absolute() or not Path(os.path.abspath(a.out)).is_relative_to(Path('/Volumes/NVM/Tensor64-Private')):
         raise ValueError('output must be an absolute private Tensor64 path')
@@ -183,7 +193,7 @@ def main():
     model=exp.read_checkpoint(a.checkpoint,CK,json.loads(a.architecture.read_text()))
     model.s2_no_sync=True; model.eval()
     ref=np.lib.format.open_memmap(a.out/'trainer_teacher.npy',mode='w+',dtype='float32',shape=(16,128,16384))
-    with torch.inference_mode():
+    with cpu_qat_context(model, a.cpu_g3_qat_reference), torch.inference_mode():
         for i,row in enumerate(rows):
             logits,_=model(torch.tensor([row['tokens']],dtype=torch.long)); ref[i]=logits[0].float().numpy()
             print('trainer teacher',i,flush=True)
@@ -215,7 +225,7 @@ def main():
     greedy=compare(rg,og,rows)
     match=rg.argmax(-1)==og.argmax(-1)
     greedy['sequence_agreement']=float(np.mean(np.all(match,axis=1)))
-    result={'schema':'g3-cpu-equivalence-v1','teacher':teacher,'greedy':greedy,
+    result={'schema':'g3-cpu-equivalence-v1','cpu_g3_qat_reference':a.cpu_g3_qat_reference,'teacher':teacher,'greedy':greedy,
             'checkpoint_sha256':CK,'export_manifest_sha256':EXPORT,'dev_sha256':DEV}
     (a.out/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps({k:{kk:v for kk,v in val.items() if kk!='divergences'} for k,val in [('teacher',teacher),('greedy',greedy)]}),flush=True)
