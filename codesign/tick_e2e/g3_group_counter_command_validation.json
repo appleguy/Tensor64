@@ -1,0 +1,23 @@
+{
+  "ares_log_sha256": "7504bf667015f8c1c214f3edc133a9064acb2e51094fed33ed819e6001a6f8d7",
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_group_counter_probe/t64-probe-console-20261111-full-command-final",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "fixtures": 4,
+  "groups": [
+    1,
+    2,
+    8,
+    9,
+    16
+  ],
+  "overlay_sha256": "81faf57426649a39d3d28c6e89d874de4563237d1a8c52a687664791cbf1a341",
+  "physical_log_sha256": [
+    "3cf8e1327883f09365fc683b620bd4f3e9d3f4ab20cf6dd4037bdfc1b2ede599",
+    "3cf8e1327883f09365fc683b620bd4f3e9d3f4ab20cf6dd4037bdfc1b2ede599"
+  ],
+  "physical_runs": 2,
+  "rom_sha256": "cbba5d8f61009ae095f33ea964724100c8d4f0da048c04198553d2e5daccd4e0",
+  "samples_per_run": 20,
+  "schema": "tensor64-g3-group-counter-command-v1",
+  "scope": "One 32-row paired GEMV command with repeated inputs; exercises full overlay DMA and cached/wide activation paths. Not a real G3 schedule or per-matrix trace."
+}

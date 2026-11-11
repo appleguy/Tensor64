@@ -17,6 +17,15 @@ try:
     raise AssertionError('missing assembly anchor accepted')
 except ValueError:
     pass
+fenced = paired.replace(' RSPQ_DefineCommand ScaledGemv_Batch, 32\n',
+                        ' RSPQ_DefineCommand ScaledGemv_Batch, 32\n RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n', 1)
+fenced = fenced.replace(' bnez t2, .Lbatch_chunk_wait_idle\n nop\n vxor $v00',
+                        ' bnez t2, .Lbatch_chunk_wait_idle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n vxor $v00', 1)
+fenced = fenced.replace(' jal DMAWaitIdle\n nop\n move ra, s7\n jr ra\n nop',
+                        ' jal DMAWaitIdle\n nop\n li t4, GV_PARAM\n sw s2, 36(t4)\n move ra, s7\n jr ra\n nop', 1)
+fenced += '\nScaledGemv_FenceInit:\n li t0, GV_PARAM\n sw zero, 36(t0)\n jr ra\n nop\n'
+probe_overlay = Path(__file__).parent.parent / 'g3_group_counter_probe/rsp_scaled_i4.S'
+assert builder.instrument_group_counter(fenced) == probe_overlay.read_text()
 
 builder.PHYSICAL = True
 builder.SUSTAINED = True
