@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "../crash_recovery.h"
+#include "../common/t64_status.h"
 #include "pi_manifest.h"
 #include "trained_oracle.h"
 #ifndef CODEC_FORMAT
@@ -403,6 +404,9 @@ static bool check_record_ring(void)
 int main(void)
 {
     t64_crash_recovery_install(); /* First executable line, mandatory. */
+    t64_status_init("codec cmd", T64_BUILD_SHA);
+    t64_status_data status = {.phase="LOAD"};
+    t64_status_update(&status);
     debug_init_usblog();
     debug_init_emulog(); /* Ares channel, not physical timing evidence. */
     sc64aux_init(NULL);
@@ -421,6 +425,7 @@ int main(void)
     register_PI_handler(pi_isr);
     debugf("T64IRQ,FORMAT,format=%u\n", (unsigned)CODEC_FORMAT);
     debugf("T64IRQ,START,shared_bytes=%u,expert_bytes=%u,shared_crc=%08" PRIx32 ",expert_crc=%08" PRIx32 ",lat=%lu,pwd=%lu,pgs=%lu,rls=%lu\n",(unsigned)PI_BYTES,(unsigned)PI_EXPERT,pi_reference[0],pi_reference[1],(unsigned long)PI_LAT,(unsigned long)PI_PWD,(unsigned long)PI_PGS,(unsigned long)PI_RLS);
+    status.phase="VERIFY"; t64_status_update(&status);
     bool ok=check_legacy_run();
 #if CODEC_FORMAT == 1
     ok &= check_mixed_slots();
@@ -440,5 +445,10 @@ int main(void)
         }
     }
     debugf("T64IRQ,DONE,ok=%u\n",(unsigned)ok);
-    for(;;) { sc64aux_poll(); wait_ms(10); }
+    status.phase=ok ? "DONE" : "FAILED";
+    status.reason=ok ? "" : "MISMATCH";
+    status.verification=ok ? "MATCH" : "MISMATCH";
+    t64_status_update(&status);
+    unsigned heartbeat=0;
+    for(;;) { sc64aux_poll(); wait_ms(10); if (++heartbeat == 100) { t64_status_update(&status); heartbeat=0; } }
 }
