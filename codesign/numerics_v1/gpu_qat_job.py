@@ -14,6 +14,10 @@ def render(root, files, cases, methods, cols, dev_name=None):
     if any(not x.replace('_', '').replace('-', '').isalnum() for x in cases + methods):
         raise ValueError('unsafe argument')
     if (dev_name is None) != ('dev' not in cases): raise ValueError('DEV case mismatch')
+    if cases != [f'random-{c}' for c in cols] + (['dev'] if dev_name is not None else []):
+        raise ValueError('case list must match requested columns')
+    supported = {'linear_fp64_ste', 'linear_batched_fp64_ste', 'linear_int8_ste', 'linear_chunk_ste'}
+    if not set(methods) <= supported: raise ValueError('unknown method')
     lines = ['# GPU0_QUEUE_NEED_BYTES=1073741824',
              "$ErrorActionPreference='Stop'; $env:CUDA_VISIBLE_DEVICES='0'; $env:CUDA_DEVICE_ORDER='PCI_BUS_ID'",
              f"$root='{root}'; $mod=\"$root\\codesign\\numerics_v1\"; New-Item -ItemType Directory -Force $mod | Out-Null"]
