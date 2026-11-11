@@ -1,0 +1,18 @@
+--- a/fw/rtl/n64/n64_pi.sv
++++ b/fw/rtl/n64/n64_pi.sv
+@@ -120,7 +120,14 @@
+ 
+     always_ff @(posedge clk) begin
+         n64_pi_ad_oe <= pi_reset && (pi_mode == PI_MODE_VALID) && !last_read && (read_port != PORT_NONE);
+-        n64_pi_ad_out <= n64_pi_dq_out;
++        // Speculatively capture the pre-fetched word when the synchronized
++        // falling edge is detected.  Keep the registered value until the
++        // stock FIFO consumer has copied the same word into dq_out.
++        if (pi_reset && (pi_mode == PI_MODE_VALID) && (read_port == PORT_MEM)
++                && last_read && !pi_read && !read_fifo_empty && !read_fifo_wait)
++            n64_pi_ad_out <= read_fifo_rdata;
++        else if (!(read_op && read_port == PORT_MEM && !read_fifo_wait))
++            n64_pi_ad_out <= n64_pi_dq_out;
+         n64_pi_dq_in <= n64_pi_ad;
+     end
+ 
