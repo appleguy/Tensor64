@@ -579,3 +579,43 @@ def bind_linked_data_to_lease(lease_buffer, linked_buffer):
         raise ValueError('linked data does not match lease geometry')
     return replace(lease_buffer, fixed_address=linked_buffer.fixed_address,
                    data_evidence=linked_buffer.data_evidence)
+
+
+def verify_static_subleases(graph, order, buffers, capacity, placement, bindings):
+    """Verify leases backed by permanent linked objects, without double counting.
+
+    bindings maps region -> (linked buffer name, byte offset, size, alignment).
+    The permanent object remains reserved for its full declared lifetime; only
+    explicitly supplied regions are checked. This validates an event order,
+    not concurrent timed execution.
+    """
+    verify(graph, order, buffers, capacity, placement)
+    pos = {name: i for i, name in enumerate(order)}
+    by_name = {b.name: b for b in buffers}
+    by_region = {}
+    for lease in graph.leases:
+        by_region.setdefault(lease.region, []).append(lease)
+    claims = []
+    for region, binding in bindings.items():
+        if region not in by_region or not isinstance(binding, (tuple, list)) or len(binding) != 4:
+            raise ValueError('invalid or unknown static sublease')
+        name, offset, size, align = binding
+        b = by_name.get(name)
+        if (b is None or b.data_evidence is None or b.storage is not None or b.movable or
+                type(offset) is not int or offset < 0 or type(size) is not int or size <= 0 or
+                type(align) is not int or align <= 0 or offset + size > b.size or
+                (placement[name] + offset) % align):
+            raise ValueError('invalid linked static sublease geometry')
+        for lease in by_region[region]:
+            if pos[b.birth] > pos[lease.acquire] or pos[b.last_use] < pos[lease.release]:
+                raise ValueError('static backing does not cover sublease lifetime')
+            key = f'{region}@{lease.generation}'
+            for event in graph.events:
+                if key in event.writes and event.size is not None and event.size.value > size:
+                    raise ValueError('sublease too small for write')
+            claims.append((placement[name] + offset, size, pos[lease.acquire], pos[lease.release], key))
+    for i, (addr, size, birth, end, key) in enumerate(claims):
+        for other_addr, other_size, other_birth, other_end, other_key in claims[:i]:
+            if (birth <= other_end and other_birth <= end and addr < other_addr + other_size and
+                    other_addr < addr + size):
+                raise ValueError('static sublease overlap: ' + key + ', ' + other_key)

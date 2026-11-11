@@ -393,6 +393,29 @@ class IntegrationTests(unittest.TestCase):
         p = solve(g, order, stage, 8388608)
         self.assertEqual(p[stage[0].name], linked.fixed_address)
         self.assertEqual(verify(g, order, stage, 8388608, p), 0)
+        ledger_path = os.environ.get('T64_CART_VISITOR_LEDGER')
+        if ledger_path:
+            from codesign.tick_e2e.placement import (visitor_static_buffers, bind_ledger_data_buffers,
+                                                      verify_static_subleases)
+            with open(ledger_path) as f:
+                ledger = json.load(f)
+            static, heap = visitor_static_buffers(ledger, order[0], order[-1], reserve_heap=True)
+            permanent = linked_data_buffer(elf=elf, map_file=mp,
+                       elf_sha256=identity['elf_sha256'], map_sha256=hashlib.sha256(mp.read_bytes()).hexdigest(),
+                       tool_prefix='/Volumes/NVM/AI_Agent_Runtime/tools/n64-toolchain/bin/mips64-elf-',
+                       symbol='bounce', map_source='obj/visitor_cart_pi.o', alignment=64,
+                       birth=order[0], last_use=order[-1])
+            static = bind_ledger_data_buffers(ledger, static, [('.bss.bounce', permanent)])
+            full = solve(g, order, static, ledger['total_bytes'])
+            bindings = {'visitor.piece_dma.bounce': ('data.bounce', 0, 512, 64)}
+            verify_static_subleases(g, order, static, ledger['total_bytes'], full, bindings)
+            with self.assertRaisesRegex(ValueError, 'geometry'):
+                verify_static_subleases(g, order, static, ledger['total_bytes'], full,
+                    {'visitor.piece_dma.bounce': ('data.bounce', 64, 512, 64)})
+            with self.assertRaisesRegex(ValueError, 'too small'):
+                verify_static_subleases(g, order, static, ledger['total_bytes'], full,
+                    {'visitor.piece_dma.bounce': ('data.bounce', 0, 1, 64)})
+            self.assertEqual(heap['size_bytes'], 6944424)
         with self.assertRaisesRegex(ValueError, 'hash mismatch'):
             piece_transfers(asset, '0' * 64, layout['rom_offset'], int(token))
 
