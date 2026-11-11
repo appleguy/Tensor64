@@ -16,7 +16,7 @@ from .inventory import Quantity
 from .replay import replay
 from .service_catalog import (price_graph, CACHE_RECORD, ATTENTION_CACHE_RECORD,
                               WB_RECORD, UNPACK_RECORD, TILE_EPI_RECORD, SCALED_GROUP_RECORD,
-                              WHOLE_NUMERICS_RECORD, TILE_COUNTER_RECORD)
+                              WHOLE_NUMERICS_RECORD, TILE_COUNTER_RECORD, DMA_OCCUPANCY_RECORD)
 
 TICKS_PER_MS = 46875
 MEASURED_MS = 777.092261
@@ -93,6 +93,8 @@ def main():
     parser.add_argument('--bounds', help='JSON file mapping operation to {ticks, source}; caller asserts conditional bounds')
     parser.add_argument('--conservative', action='store_true',
                         help='load labeled conservative bounds from physical evidence')
+    parser.add_argument('--dma-profile', choices=('pi_idle_lower', 'pi_stream_lower', 'pi_idle_upper', 'pi_stream_upper'), default='pi_idle_lower', help='conditional CPU-polled DMA scenario (with --conservative)')
+    parser.add_argument('--numerics-profile', choices=('synthetic-warm', 'synthetic-pi-idle', 'synthetic-pi-stream'), default='synthetic-warm')
     args = parser.parse_args()
     if args.overlap and not args.expanded:
         parser.error('--overlap requires --expanded')
@@ -112,10 +114,15 @@ def main():
         bounds = {k: v for k, v in all_bounds.items() if k in operations}
     profiles = (dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
                      unpack_profile='synthetic-cold', wb_profile='dirty-traced',
-                     scaled_group_profile='synthetic-resident', numerics_profile='synthetic-warm')
+                     scaled_group_profile='synthetic-resident', numerics_profile=args.numerics_profile,
+                     dma_profile=args.dma_profile)
                 if args.conservative else None)
     result = diagnose(graph, bounds, pricing_profiles=profiles)
     if profiles:
+        result['dma_heldout_half_max_busy_median_difference_ticks'] = max(
+            abs(x['heldout_half_median_lower_ticks'] - x['median_busy_lower_ticks'])
+            for x in DMA_OCCUPANCY_RECORD['occupancy'])
+        result['dma_scope'] = DMA_OCCUPANCY_RECORD['scope']
         result['whole_numerics_heldout_max_absolute_error_ticks'] = {k: v['max_heldout_absolute_error_ticks'] for k, v in WHOLE_NUMERICS_RECORD['cases'].items()}
         result['tile_counter_heldout_max_absolute_error_ticks'] = TILE_COUNTER_RECORD['max_heldout_absolute_error_ticks']
         result['scaled_group_heldout_max_absolute_error_ticks'] = SCALED_GROUP_RECORD['max_heldout_absolute_error_ticks']

@@ -34,6 +34,20 @@ class TokenTriageTest(unittest.TestCase):
         self.assertEqual({'p00.norm_q', 'p00.o_quant', 'p00.wg.tile0.counter'}, set(pricing.prices))
         self.assertEqual('p00.shared_down_quant', pricing.unpriced[0]['event_id'])
 
+    def test_conditional_dma_profiles(self):
+        from .service_catalog import price_graph, SCALED_GROUP_SOURCE, SP_ATTENTION_SOURCE
+        from .inventory import Quantity
+        q = lambda n: Quantity(n, 'byte', 'SOURCE-CODE', 'test')
+        graph = Graph((Event('a', 'sp_input_dma_weight', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'a', q(1024)),
+                       Event('b', 'sp_output_dma', (), ('sp_dma',), SP_ATTENTION_SOURCE, 'b', q(512)),
+                       Event('c', 'sp_input_dma_scales_2d', (), ('sp_dma',), SCALED_GROUP_SOURCE, 'c', q(128))), (), False, ('partial',))
+        lower = price_graph(graph, dma_profile='pi_idle_lower')
+        upper = price_graph(graph, dma_profile='pi_idle_upper')
+        self.assertEqual({'a', 'b'}, set(lower.prices))
+        self.assertEqual('c', lower.unpriced[0]['event_id'])
+        self.assertGreater(upper.prices['a'].value, lower.prices['a'].value)
+        self.assertGreater(upper.prices['b'].value, lower.prices['b'].value)
+
     def test_command_expands_and_reports_gap(self):
         graph = Graph((Event('op', 'unknown', (), ('cpu',), 'source', 'service'),),
                       (), False, ('missing',))

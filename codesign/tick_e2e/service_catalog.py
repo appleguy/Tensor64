@@ -34,6 +34,7 @@ TILE_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/tile_epilogue.h:g3_tile_epi
 SCALED_GROUP_RECORD = json.loads(Path(__file__).with_name('scaled_group_calibration.json').read_text())
 WHOLE_NUMERICS_RECORD = json.loads(Path(__file__).with_name('cpu_whole_numerics_calibration.json').read_text())
 TILE_COUNTER_RECORD = json.loads(Path(__file__).with_name('rsp_tile_counter_calibration.json').read_text())
+DMA_OCCUPANCY_RECORD = json.loads(Path(__file__).with_name('g3_sp_dma_occupancy_calibration.json').read_text())
 SCALED_GROUP_SOURCE = 'benchmarks/n64/kernels/rsp_scaled_i4.S:ScaledGemv_Batch'
 
 
@@ -71,7 +72,8 @@ class Pricing:
 
 def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | None = None,
                 tile_profile: str | None = None, unpack_profile: str | None = None, wb_profile: str | None = None,
-                scaled_group_profile: str | None = None, numerics_profile: str | None = None) -> Pricing:
+                scaled_group_profile: str | None = None, numerics_profile: str | None = None,
+                dma_profile: str | None = None) -> Pricing:
     if contention != 'none':
         raise ValueError('unsupported contention: no calibrated runtime model')
     if cache_profile not in (None, 'cold-traced', 'hot-traced'):
@@ -84,8 +86,10 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
         raise ValueError('unsupported writeback profile')
     if scaled_group_profile not in (None, 'synthetic-resident'):
         raise ValueError('unsupported scaled group profile')
-    if numerics_profile not in (None, 'synthetic-warm'):
+    if numerics_profile not in (None, 'synthetic-warm', 'synthetic-pi-idle', 'synthetic-pi-stream'):
         raise ValueError('unsupported numerics profile')
+    if dma_profile not in (None, 'pi_idle_lower', 'pi_stream_lower', 'pi_idle_upper', 'pi_stream_upper'):
+        raise ValueError('unsupported DMA profile')
     prices, missing = {}, []
     for e in graph.events:
         if e.service_ref is None:
@@ -174,6 +178,35 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
                                     'held-out max relative error %.6f; %s; held-out: %s' % (
                                         UNPACK_RECORD['max_relative_error'], UNPACK_RECORD['limitation'],
                                         UNPACK_RECORD['heldout_log']))
+        elif (dma_profile is not None and e.resources == ('sp_dma',) and e.size is not None and
+              e.size.unit == 'byte' and e.size.value == 64 and e.source == SCALED_GROUP_SOURCE and
+              e.operation == 'sp_input_dma_scales_2d' and
+              re.fullmatch(r'token\.engram_projection\.sp\.chunk[0-9]+\.scales', e.id)):
+            # This command has 1024 rows and 512 columns: width 8, height 8, pitch 256.
+            mode, edge = dma_profile.rsplit('_', 1)
+            row = next(x for x in DMA_OCCUPANCY_RECORD['occupancy'] if x['direction'] == 'read_to_sp'
+                       and x['mode'] == mode and x['width'] == 8 and x['height'] == 8 and x['pitch'] == 256)
+            key = 'median_busy_lower_ticks' if edge == 'lower' else 'median_issue_to_observed_idle_upper_ticks'
+            ticks = Fraction(str(row[key]))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS', 'codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json',
+                                    'conditional strided synthetic CPU-issued DMA, ' + dma_profile,
+                                    'poll observations, not exact edges; held-out half median lower %.1f ticks' % row['heldout_half_median_lower_ticks'])
+        elif (dma_profile is not None and e.resources == ('sp_dma',) and e.size is not None and
+              e.size.unit == 'byte' and e.size.value in (512, 1024) and
+              ((e.source == SCALED_GROUP_SOURCE and e.operation in ('sp_input_dma_weight', 'sp_input_dma_activation')) or
+               (e.source == SP_ATTENTION_SOURCE and e.operation in ('sp_input_dma_attention_bank', 'sp_output_dma')))):
+            direction = 'write_to_rdram' if e.operation == 'sp_output_dma' else 'read_to_sp'
+            mode, edge = dma_profile.rsplit('_', 1)
+            row = next(x for x in DMA_OCCUPANCY_RECORD['occupancy']
+                       if x['direction'] == direction and x['mode'] == mode and x['height'] == 1 and x['width'] == e.size.value)
+            key = 'median_busy_lower_ticks' if edge == 'lower' else 'median_issue_to_observed_idle_upper_ticks'
+            ticks = Fraction(str(row[key]))
+            prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
+                                    'ANALYTIC-from-MEASURED-PHYS',
+                                    'codesign/tick_e2e/g3_sp_dma_occupancy_calibration.json',
+                                    'conditional synthetic CPU-issued DMA, paired RSP, ' + dma_profile,
+                                    'poll observations, not exact edges; held-out half median lower %.1f ticks; real G3 issue and contention differ' % row['heldout_half_median_lower_ticks'])
         elif (numerics_profile is not None and e.source == G3_PI_SOURCE and
               e.resources == ('cpu',) and e.size is None and
               ((e.operation == 'norm_quant' and re.fullmatch(r'p(?:0[0-9]|1[0-9])\.(norm_q|norm_ffn)', e.id)) or
@@ -181,10 +214,15 @@ def price_graph(graph: Graph, *, contention: str = 'none', cache_profile: str | 
             # The source recipe fixes these model-width vectors at 512 elements.
             model = WHOLE_NUMERICS_RECORD['cases'][e.operation]
             ticks = Fraction(str(model['intercept_ticks'])) + 512 * Fraction(str(model['ticks_per_element']))
+            if numerics_profile != 'synthetic-warm':
+                mode = numerics_profile.removeprefix('synthetic-').replace('-', '_')
+                ratio = next(x['ratio_to_prior_warm'] for x in DMA_OCCUPANCY_RECORD['numerics']
+                             if x['operation'] == e.operation and x['elements'] == 512 and x['mode'] == 'rsp_' + mode)
+                ticks *= Fraction(str(ratio))
             prices[e.id] = Quantity(-(-ticks.numerator // ticks.denominator), 'cp0_tick',
                                     'ANALYTIC-from-MEASURED-PHYS',
                                     'codesign/tick_e2e/cpu_whole_numerics_calibration.json',
-                                    '512 elements; synthetic warm inputs; conditional profile',
+                                    '512 elements; conditional profile=' + numerics_profile,
                                     'held-out max absolute error %.1f ticks; excludes runtime cache and contention differences' % model['max_heldout_absolute_error_ticks'])
         elif (numerics_profile is not None and e.operation == 'tile_counter_publish' and
               e.source == TILE_SOURCE and e.resources == ('rsp',) and e.size is None and
