@@ -31,8 +31,13 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
                 or set(bound) != {'ticks', 'source'} or type(bound['ticks']) is not int
                 or bound['ticks'] < 0 or not isinstance(bound['source'], str) or not bound['source'].strip()):
             raise ValueError('each bound needs nonnegative integral ticks and a source')
+    operations = {event.operation for event in graph.events if event.service_ref is not None}
+    unknown_bounds = set(bounds) - operations
+    if unknown_bounds:
+        raise ValueError('bounds reference unknown operations: ' + ', '.join(sorted(unknown_bounds)))
     pricing = price_graph(graph)
     groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
+    source_groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     diagnostic_prices = dict(pricing.prices)
     missing_ops = set()
     upper_ticks = 0
@@ -41,9 +46,11 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
             continue
         if event.id in pricing.prices:
             groups[event.operation]['priced'] += 1
+            source_groups[(event.operation, event.source, event.resources)]['priced'] += 1
             upper_ticks += pricing.prices[event.id].value
         else:
             groups[event.operation]['unpriced'] += 1
+            source_groups[(event.operation, event.source, event.resources)]['unpriced'] += 1
             diagnostic_prices[event.id] = Quantity(0, 'cp0_tick', 'DIAGNOSTIC-ASSUMPTION',
                                                     'token_triage:unpriced_zero')
             bound = bounds.get(event.operation)
@@ -61,10 +68,13 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
             'reference_ms': MEASURED_MS, 'events': len(graph.events),
             'priced_events': len(pricing.prices), 'unpriced_events': len(pricing.unpriced),
             'groups': dict(sorted(groups.items())),
+            'source_groups': [dict(operation=op, source=source, resources=list(resources), **counts)
+                              for (op, source, resources), counts in sorted(source_groups.items())],
             'priced_only_replay_ms': elapsed / TICKS_PER_MS,
             'priced_only_gap_to_reference_ms': elapsed / TICKS_PER_MS - MEASURED_MS,
             'priced_only_warning': 'unpriced events set to zero for diagnostic replay; fitted prices and incomplete coverage prevent a certified lower bound',
             'conditional_serial_upper_ms': None if missing_ops else upper_ticks / TICKS_PER_MS,
+            'conditional_serial_upper_gap_ms': None if missing_ops else upper_ticks / TICKS_PER_MS - MEASURED_MS,
             'upper_warning': 'not a full-token bound unless the graph is complete, prices and supplied bounds are valid upper bounds, and all relevant waits are represented',
             'missing_bound_operations': sorted(missing_ops), 'supplied_bounds': bounds}
 

@@ -42,15 +42,20 @@ class TokenTriageTest(unittest.TestCase):
         self.assertFalse(report['graph_complete'])
         self.assertEqual(1, report['unpriced_events'])
         self.assertEqual({'priced': 0, 'unpriced': 1}, report['groups']['unknown'])
+        self.assertEqual([{'operation': 'unknown', 'source': 'source', 'resources': ['cpu'],
+                           'priced': 0, 'unpriced': 1}], report['source_groups'])
         self.assertEqual(0, report['priced_only_replay_ms'])
         self.assertIsNone(report['conditional_serial_upper_ms'])
         report = diagnose(graph, {'unknown': {'ticks': 46875, 'source': 'scenario'}})
         self.assertEqual(1, report['conditional_serial_upper_ms'])
+        self.assertAlmostEqual(1 - 777.092261, report['conditional_serial_upper_gap_ms'])
         self.assertIn('not a full-token bound', report['upper_warning'])
         with self.assertRaises(ValueError):
             diagnose(graph, {'unknown': {'ticks': 1}})
         with self.assertRaises(ValueError):
             diagnose(graph, {'unknown': {'ticks': True, 'source': 'bad'}})
+        with self.assertRaisesRegex(ValueError, 'unknown operations'):
+            diagnose(graph, {'typo': {'ticks': 1, 'source': 'scenario'}})
 
 
 if __name__ == '__main__':
