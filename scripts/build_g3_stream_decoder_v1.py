@@ -73,6 +73,7 @@ SD_VERIFY_REUSE = False
 RESOURCE_SAMPLE = False
 EDGE_TRACE = False
 EDGE_GROUP_COUNT = False
+RSP_GROUP_TRACE = False
 EDGE_TOKEN_SUMMARY = False
 EDGE_TOKEN_EVENTS = False
 INSITU_GROUP = False
@@ -251,6 +252,12 @@ def staged(source, *args, **kwargs):
             # GV_PARAM+36 belongs to the tile fence; +40/+44 hold current/previous counts.
             # s5 is the live next-weight pointer, so count in saved DMEM.
             asm = instrument_group_counter(asm)
+        if RSP_GROUP_TRACE:
+            from benchmarks.n64.g3_champ16k_runtime_v1.rsp_group_trace_build import instrument
+            asm = instrument(asm)
+            content = (HERE / 'rsp_group_trace_capture.h').read_bytes()
+            (source / upstream.CORE / 'g3_rsp_group_trace_capture.h').write_bytes(content)
+            hashes['g3_source:rsp_group_trace_capture'] = hashlib.sha256(content).hexdigest()
         target.write_text(asm)
         hashes['g3_source:tile_fence'] = hashlib.sha256(asm.encode()).hexdigest()
         cdir = source / upstream.CORE
@@ -506,6 +513,7 @@ def write_json(path, data):
         data['g3_runtime']['sampler'] = 't75-q6-rep13-full-history-v1' if T75 and SUSTAINED else 'greedy-q6'
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
+        data['g3_runtime']['rsp_group_trace_experimental'] = RSP_GROUP_TRACE
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
@@ -737,6 +745,20 @@ def main_bytes(*args, **kwargs):
         s = s.replace(anchor, '    debug_init_usblog(); sc64aux_init(NULL);\n'
             '    if (!g3_edge_startup()) goto failed;\n'
             '    t64_hwtelemetry_init(); sol5_video_init();', 1)
+    if RSP_GROUP_TRACE:
+        marker = 'static case_result run_case('
+        if s.count(marker) != 1: raise ValueError('RSP trace include drift')
+        s = s.replace(marker, '#include "g3_rsp_group_trace_capture.h"\n' + marker, 1)
+        marker = '    for (unsigned pos=0; pos<255; ++pos) {'
+        if s.count(marker) != 1: raise ValueError('RSP trace prepare drift')
+        s = s.replace(marker, '    g3_rsp_trace_prepare();\n' + marker, 1)
+        marker = '        uint32_t t0=TICKS_READ();'
+        if s.count(marker) != 1: raise ValueError('RSP trace start drift')
+        s = s.replace(marker, '        if (pos==127) g3_rsp_trace_set(true);\n'
+                      '        else if (pos==128) g3_rsp_trace_set(false);\n' + marker, 1)
+        marker = '    for (unsigned j=0;j<128;j++)\n        w7_log("T64BENCH,G3_SUSTAINED_TOKEN,'
+        if s.count(marker) != 1: raise ValueError('RSP trace dump drift')
+        s = s.replace(marker, '    g3_rsp_trace_dump();\n' + marker, 1)
     if RESOURCE_SAMPLE:
         s = s.replace('static bool g3_busy_on, g3_busy_pi, g3_busy_wait;',
                       'static bool g3_busy_on, g3_busy_pi; static volatile bool g3_busy_wait;', 1)
@@ -836,6 +858,8 @@ if __name__ == '__main__':
     if INSITU_GROUP: sys.argv.remove('--g3-insitu-group')
     EDGE_TRACE = '--g3-edge-trace' in sys.argv[1:]
     if EDGE_TRACE: sys.argv.remove('--g3-edge-trace')
+    RSP_GROUP_TRACE = '--g3-rsp-group-trace' in sys.argv[1:]
+    if RSP_GROUP_TRACE: sys.argv.remove('--g3-rsp-group-trace')
     EDGE_GROUP_COUNT = '--g3-edge-group-count' in sys.argv[1:]
     if EDGE_GROUP_COUNT: sys.argv.remove('--g3-edge-group-count')
     if EDGE_GROUP_COUNT and not EDGE_TRACE:
@@ -880,6 +904,8 @@ if __name__ == '__main__':
     if RING_REGIONS: sys.argv.remove('--g3-ring-regions')
     if RING_REGIONS and not RUNTIME_GUARD: raise SystemExit('--g3-ring-regions requires guarded physical sustained mode')
     if GUARD_PROFILE and not RUNTIME_GUARD: raise SystemExit('--g3-guard-profile requires guarded physical sustained mode')
+    if RSP_GROUP_TRACE and (not RUNTIME_GUARD or EDGE_GROUP_COUNT or RESOURCE_SAMPLE):
+        raise SystemExit('--g3-rsp-group-trace requires guarded mode without group count or resource sampling')
     if INSITU_GROUP and (not RUNTIME_GUARD or EDGE_TRACE or RESOURCE_SAMPLE): raise SystemExit('--g3-insitu-group requires guarded sustained mode without edge or resource sampling')
     if EDGE_TRACE and (not RUNTIME_GUARD or RESOURCE_SAMPLE): raise SystemExit('--g3-edge-trace requires guarded sustained mode without resource sampling')
     if RESOURCE_SAMPLE and not RUNTIME_GUARD: raise SystemExit('--g3-resource-sample requires guarded physical sustained mode')
@@ -904,6 +930,8 @@ if __name__ == '__main__':
     if paired_requested and legacy_only:
         raise SystemExit('paired GEMV is incompatible with CPU split and legacy --overlap')
     RSP_GEMV_PAIRED = not (legacy_requested or legacy_only)
+    if RSP_GROUP_TRACE and (not RSP_GEMV_PAIRED or not TILE_EPILOGUE):
+        raise SystemExit('--g3-rsp-group-trace requires paired GEMV and tile epilogue')
     if EDGE_GROUP_COUNT and not RSP_GEMV_PAIRED:
         raise SystemExit('--g3-edge-group-count requires paired GEMV')
     RSP_GEMV_SCHED = '--g3-rsp-gemv-sched' in sys.argv[1:] or RSP_GEMV_PAIRED

@@ -1,9 +1,21 @@
 import unittest
 
-from rsp_clock_trace import analyze, MODULUS
+from rsp_clock_trace import analyze, parse_group_log, MODULUS
 
 
 class ClockTraceTest(unittest.TestCase):
+    def test_group_log_rejects_loss_and_decodes_wrap(self):
+        log = ('T64RSPTRACE,META,count=1,capacity=2,expected=1\n'
+               'T64RSPTRACE,GROUP,index=0,start=01fffffe,end=00000003\n')
+        row = parse_group_log(log, expected=1)['groups'][0]
+        self.assertEqual(row['duration_mod_ticks'], 5)
+        self.assertTrue(row['start_busy'])
+        self.assertFalse(row['end_busy'])
+        with self.assertRaises(ValueError):
+            parse_group_log(log.replace('count=1', 'count=0'), expected=1)
+        with self.assertRaises(ValueError):
+            parse_group_log(log.replace('index=0', 'index=1'), expected=1)
+
     def test_wrap_and_sampled_transition(self):
         data = {'clock_bits': 24, 'max_gap_ticks': 20, 'lost': 0, 'events': [
             {'kind': 'group_start', 'group': 3, 'tick': MODULUS - 5},

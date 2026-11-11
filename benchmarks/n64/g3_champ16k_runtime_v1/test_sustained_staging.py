@@ -29,6 +29,17 @@ assert builder.instrument_group_counter(fenced) == probe_overlay.read_text()
 
 builder.PHYSICAL = True
 builder.SUSTAINED = True
+builder.RUNTIME_GUARD = True
+builder.TILE_EPILOGUE = True
+builder.RSP_GROUP_TRACE = True
+trace_main = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
+assert trace_main.count('g3_rsp_trace_prepare();') == 1
+assert trace_main.count('g3_rsp_trace_set(true);') == 1
+assert trace_main.count('g3_rsp_trace_set(false);') == 1
+assert trace_main.count('g3_rsp_trace_dump();') == 1
+builder.RSP_GROUP_TRACE = False
+builder.TILE_EPILOGUE = False
+builder.RUNTIME_GUARD = False
 s = builder.main_bytes(vi_off=False, a2=True, router_defer=True, emu=False).decode()
 assert 'LOADS_PER_STEP * 255u' in s
 assert 'pos<255' in s and 'pos>=127' in s

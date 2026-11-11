@@ -11,6 +11,7 @@ This reader does not provide a ROM producer or establish a clock frequency.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 
 MODULUS = 1 << 24
@@ -74,12 +75,46 @@ def analyze(data):
                       'Unwrapping requires the producer gap guarantee.')}
 
 
+
+def parse_group_log(text, expected=27232):
+    """Read experimental GROUP records without inventing cross-group wraps."""
+    meta = re.findall(r'^T64RSPTRACE,META,count=(\d+),capacity=(\d+),expected=(\d+)$',
+                      text, re.MULTILINE)
+    if len(meta) != 1:
+        raise ValueError('missing or duplicate RSP trace metadata')
+    count, capacity, declared = map(int, meta[0])
+    if declared != expected or count != expected or count > capacity:
+        raise ValueError('incomplete or unexpected group trace')
+    lines = [line for line in text.splitlines() if line.startswith('T64RSPTRACE,GROUP,')]
+    if len(lines) != count:
+        raise ValueError('group record count mismatch')
+    records = []
+    for index, line in enumerate(lines):
+        m = re.fullmatch(r'T64RSPTRACE,GROUP,index=(\d+),start=([0-9a-fA-F]{8}),end=([0-9a-fA-F]{8})', line)
+        if not m or int(m[1]) != index:
+            raise ValueError('invalid or out-of-order group record')
+        start, end = int(m[2], 16), int(m[3], 16)
+        if (start | end) & 0xfc000000:
+            raise ValueError('invalid status or incomplete record')
+        records.append({'index': index, 'start_clock': start & 0xffffff,
+                        'end_clock': end & 0xffffff,
+                        'duration_mod_ticks': (end - start) & 0xffffff,
+                        'start_busy': bool(start & 0x1000000),
+                        'start_full': bool(start & 0x2000000),
+                        'end_busy': bool(end & 0x1000000),
+                        'end_full': bool(end & 0x2000000)})
+    return {'groups': records, 'count': count,
+            'scope': ('24-bit duration modulo one wrap; true duration requires an independent '
+                      'under-one-wrap bound. Status is sampled after each clock read. '
+                      'No cross-group time origin or DMA issue/completion edge is provided.')}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--group-log', action='store_true', help='read experimental T64RSPTRACE USB log')
     args = parser.parse_args()
-    result = analyze(json.loads(args.input.read_text()))
+    result = parse_group_log(args.input.read_text(errors='replace')) if args.group_log else analyze(json.loads(args.input.read_text()))
     args.output.write_text(json.dumps(result, indent=2) + '\n')
 
 
