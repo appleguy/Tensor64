@@ -15,6 +15,7 @@ from sc64_lock import sc64_session
 from verify import verify
 from verify_cache import verify_cache
 from verify_irq import verify_irq
+from verify_crc import verify_crc
 
 
 def main():
@@ -56,9 +57,10 @@ def main():
                 finally:
                     sc64_live.terminate_child(child)
         raw_bytes = (a.out / 'raw.log').read_bytes()
+        verify_crc(raw_bytes)
         result = {'coord': verify(raw_bytes), 'cache_dma_4k': verify_cache(raw_bytes), 'request_to_sp_irq_handler': verify_irq(raw_bytes)}
         (a.out / 'verified.json').write_text(json.dumps(result, indent=2) + '\n')
-        receipt['status'] = 'transcript_verified_no_crc'
+        receipt['status'] = 'transcript_crc_verified'
     except Exception as exc:
         receipt['status'] = 'failed'; receipt['error'] = repr(exc)
         raise

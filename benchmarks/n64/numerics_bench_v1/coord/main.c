@@ -2,6 +2,7 @@
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include "../../crash_recovery.h"
 #include "../../sc64aux.h"
 
@@ -15,6 +16,19 @@ typedef struct { uint32_t base0, base1, wb0, wb1, in0, in1, out0, out1, inv0, in
 static cache_sample_t cache_samples[REPS];
 static uint32_t src[1024] __attribute__((aligned(16)));
 static uint32_t dst_storage[1032] __attribute__((aligned(16)));
+static uint32_t transcript_crc;
+static void emit(const char *fmt, ...) {
+    char line[512];
+    va_list ap; va_start(ap, fmt); int n=vsnprintf(line, sizeof(line), fmt, ap); va_end(ap);
+    if (n<0 || n>=(int)sizeof(line)) return;
+    uint32_t c=~transcript_crc;
+    for (const unsigned char *p=(const unsigned char *)line; *p; p++) {
+        c^=*p;
+        for (unsigned j=0; j<8; j++) c=(c>>1) ^ (0xedb88320u & (uint32_t)-(int32_t)(c&1u));
+    }
+    transcript_crc=~c;
+    debugf("%s", line);
+}
 static bool dma_idle(void) { for (unsigned i=0; i<LIMIT; i++) if (!*SP_DMA_BUSY && !*SP_DMA_FULL) return true; return false; }
 
 static inline uint32_t count(void) { uint32_t v; __asm__ volatile("mfc0 %0,$9" : "=r"(v) :: "memory"); return v; }
@@ -30,10 +44,10 @@ int main(void) {
     bool emu = debug_init_emulog();
     sc64aux_init(NULL);
     wait_ms(3000);
-    debugf("T64COORD,BOOT\n");
+    emit("T64COORD,BOOT\n");
     rsp_init();
     rsp_load(&rsp_coord);
-    debugf("T64COORD,LOADED\n");
+    emit("T64COORD,LOADED\n");
     unsigned errors=0;
     for (unsigned i=0;i<REPS;i++) {
         sample_t *s=&samples[i];
@@ -101,19 +115,19 @@ int main(void) {
     }
     set_SP_interrupt(0);
     unregister_SP_handler(irq_handler);
-    debugf("T64COORD,START,reps=%u,polls=%u,usb=%u,emu=%u\n", REPS, POLLS, usb, emu);
+    emit("T64COORD,START,reps=%u,polls=%u,usb=%u,emu=%u\n", REPS, POLLS, usb, emu);
     for (unsigned i=0;i<REPS;i++) {
         sample_t *s=&samples[i];
-        debugf("T64COORD,SAMPLE,rep=%u,baseline=%" PRIu32 ":%" PRIu32 ",launch=%" PRIu32 ":%" PRIu32 ",signal=%" PRIu32 ":%" PRIu32 ",poll=%" PRIu32 ":%" PRIu32 ",empty=%" PRIu32 ":%" PRIu32 ",status=%" PRIu32 ",ok=%" PRIu32 "\n",i,s->baseline_start,s->baseline_end,s->launch_start,s->launch_end,s->signal_start,s->signal_end,s->poll_start,s->poll_end,s->empty_start,s->empty_end,s->status,s->ok);
+        emit("T64COORD,SAMPLE,rep=%u,baseline=%" PRIu32 ":%" PRIu32 ",launch=%" PRIu32 ":%" PRIu32 ",signal=%" PRIu32 ":%" PRIu32 ",poll=%" PRIu32 ":%" PRIu32 ",empty=%" PRIu32 ":%" PRIu32 ",status=%" PRIu32 ",ok=%" PRIu32 "\n",i,s->baseline_start,s->baseline_end,s->launch_start,s->launch_end,s->signal_start,s->signal_end,s->poll_start,s->poll_end,s->empty_start,s->empty_end,s->status,s->ok);
     }
     for (unsigned i=0; i<REPS; i++) {
         cache_sample_t *s=&cache_samples[i];
-        debugf("T64CACHE,SAMPLE,rep=%u,base=%" PRIu32 ":%" PRIu32 ",wb=%" PRIu32 ":%" PRIu32 ",in=%" PRIu32 ":%" PRIu32 ",out=%" PRIu32 ":%" PRIu32 ",inv=%" PRIu32 ":%" PRIu32 ",ok=%" PRIu32 "\n",i,s->base0,s->base1,s->wb0,s->wb1,s->in0,s->in1,s->out0,s->out1,s->inv0,s->inv1,s->ok);
+        emit("T64CACHE,SAMPLE,rep=%u,base=%" PRIu32 ":%" PRIu32 ",wb=%" PRIu32 ":%" PRIu32 ",in=%" PRIu32 ":%" PRIu32 ",out=%" PRIu32 ":%" PRIu32 ",inv=%" PRIu32 ":%" PRIu32 ",ok=%" PRIu32 "\n",i,s->base0,s->base1,s->wb0,s->wb1,s->in0,s->in1,s->out0,s->out1,s->inv0,s->inv1,s->ok);
     }
     for (unsigned i=0; i<REPS; i++) {
         irq_sample_t *s=&irq_samples[i];
-        debugf("T64IRQ,SAMPLE,rep=%u,start=%" PRIu32 ",end=%" PRIu32 ",ready=%" PRIu32 ",seen=%" PRIu32 ",halted=%" PRIu32 "\n",i,s->start,s->end,s->ready,s->seen,s->halted);
+        emit("T64IRQ,SAMPLE,rep=%u,start=%" PRIu32 ",end=%" PRIu32 ",ready=%" PRIu32 ",seen=%" PRIu32 ",halted=%" PRIu32 "\n",i,s->start,s->end,s->ready,s->seen,s->halted);
     }
-    debugf("T64COORD,DONE,errors=%u\n",errors);
+    debugf("T64COORD,DONE,errors=%u,crc32=%08" PRIx32 "\n",errors,transcript_crc);
     for (;;) { uint32_t m=sc64aux_poll(); if (m==T64_AUX_REBOOT_ALT || m==SC64_AUX_REBOOT) sc64aux_reboot(); wait_ms(5); }
 }

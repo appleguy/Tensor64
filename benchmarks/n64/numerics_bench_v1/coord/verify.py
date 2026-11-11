@@ -12,7 +12,7 @@ def verify(raw):
         raise ValueError('missing records')
     if not re.fullmatch(r'T64COORD,START,reps=31,polls=256,usb=[01],emu=[01]', lines[2]):
         raise ValueError('bad start')
-    if lines[-1] != 'T64COORD,DONE,errors=0':
+    if not re.fullmatch(r'T64COORD,DONE,errors=0,crc32=[0-9a-f]{8}', lines[-1]):
         raise ValueError('guest failure')
     pattern = re.compile(r'T64COORD,SAMPLE,rep=(\d+),baseline=(\d+):(\d+),launch=(\d+):(\d+),signal=(\d+):(\d+),poll=(\d+):(\d+),empty=(\d+):(\d+),status=(\d+),ok=1')
     values = {'launch_raw': [], 'signal_raw': [], 'baseline_raw': [], 'poll_minus_empty': []}
