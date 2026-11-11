@@ -47,13 +47,19 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
     by['token.sd_usb'] = replace(by['token.sd_usb'], prerequisites=(quiesce.id,))
     prepare = by['token.input_cache_prepare']
     by[prepare.id] = replace(prepare, reads=prepare.reads + (ref,))
+    reset_snapshot = Event('token.input_reset_snapshot', 'pi_reset_snapshot', (by['token.sd_usb'].id,),
+                           ('cpu',), SOURCE, 'g3.input_reset_snapshot')
+    by[prepare.id] = replace(by[prepare.id], prerequisites=(reset_snapshot.id,))
     previous = prepare.id
     transfers = []
     for index, n in enumerate(sizes):
         key = f'token.input_pi_chunk{index}'
         transfers.append(Event(key, 'input_pi_chunk', (previous,), ('pi',), CHUNK_SOURCE,
                                'g3.' + key, Quantity(n, 'byte', 'SOURCE-CODE', CHUNK_SOURCE), writes=(ref,)))
-        previous = key
+        check = f'token.input_reset_check{index}'
+        transfers.append(Event(check, 'pi_reset_check', (key,), ('cpu',), SOURCE,
+                               'g3.input_reset_check'))
+        previous = check
     by[pi.id] = replace(pi, operation='fence', prerequisites=(previous,), resources=(), service_ref=None, size=None)
     inv = by['token.input_cache_invalidate']
     by[inv.id] = replace(inv, reads=inv.reads + (ref,))
@@ -67,7 +73,7 @@ def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
         if e.id not in names and decode.id in e.prerequisites:
             e = replace(e, prerequisites=tuple(restore.id if d == decode.id else d for d in e.prerequisites))
         result.append(e)
-    result.extend((quiesce, *transfers, restore))
+    result.extend((quiesce, reset_snapshot, *transfers, restore))
     lease = Lease(region, 0, prepare.id, decode.id)
     return replace(graph, events=tuple(result), leases=graph.leases + (lease,), complete=False,
                    omissions=tuple(dict.fromkeys(graph.omissions + (
