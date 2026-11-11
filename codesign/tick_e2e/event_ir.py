@@ -33,6 +33,8 @@ class Event:
     priority: int = 0
     alt_group: str | None = None
     alt_choice: str | None = None
+    unit: str | None = None
+    number_format: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,8 @@ class Graph:
             if ((event.alt_group is None) != (event.alt_choice is None) or
                     any(not isinstance(x, str) or not x.strip() for x in (event.alt_group, event.alt_choice) if x is not None)):
                 raise ValueError('invalid alternative')
+            if any(not isinstance(x, str) or not x.strip() for x in (event.unit, event.number_format) if x is not None):
+                raise ValueError('invalid unit or number format')
             if event.service_ref is not None and (not isinstance(event.service_ref, str) or not event.service_ref.strip()):
                 raise ValueError('invalid service reference')
             if event.size is not None and (not isinstance(event.size, Quantity) or event.size.unit != 'byte'):

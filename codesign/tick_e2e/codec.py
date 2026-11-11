@@ -39,7 +39,7 @@ def loads(data: str) -> Graph:
             raise ValueError('invalid event graph envelope')
         events = []
         fields = set(Event.__dataclass_fields__)
-        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice'}
+        optional = {'kind', 'triggered_by', 'interruptible_at', 'priority', 'alt_group', 'alt_choice', 'unit', 'number_format'}
         for row in doc['events']:
             if not isinstance(row, dict) or not (fields - optional <= set(row) <= fields):
                 raise ValueError('invalid event fields')
