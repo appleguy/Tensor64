@@ -1,4 +1,5 @@
 import unittest
+import zlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +15,14 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rows[0]['paired_idle_adjusted_median_counts'], [None, None])
         self.assertTrue(all(row['delta_vs_8b_median_counts'] == [0, 0] for row in rows))
         self.assertEqual((rows[0]['sample_min_count'], rows[0]['sample_max_count']), (11, 11))
+
+    def test_repeat_idle_controls(self):
+        lines = log().splitlines(keepends=True)
+        body = b''.join(line.replace(b',ok=1', b',base_start=0,base_end=6,ok=1') for line in lines[:-1])
+        raw = body + f'T64DMA,DONE,samples=180,errors=0,crc32={zlib.crc32(body):08x}\n'.encode()
+        rows = compare([raw, raw])
+        self.assertEqual(rows[0]['idle_control_median_counts'], [6, 6])
+        self.assertEqual(rows[0]['paired_idle_adjusted_median_counts'], [5, 5])
 
     def test_reject_bad_capture(self):
         for captures in ([log()], [log(), log()[:-1]]):
