@@ -1,0 +1,90 @@
+{
+  "capture_path": "/Volumes/NVM/Tensor64-Private/working/rsp_pi_group_probe/t64-probe-console-20261110",
+  "evidence": "PHYSICAL-CONSOLE-CAPTURE",
+  "heldout_iterations": 256,
+  "log_sha256": [
+    "1ca273e2951bfd78a85ee7d1e41d50ea188cccae9ca5c17cf49b15fc43135dd0",
+    "a19f2bc7b830a9af9cc5c62648089d3816d25eeb2caaa46dc14d6cfc2b7a36dd"
+  ],
+  "method": "Alternating idle/64 KiB cartridge-to-RDRAM PI reads during isolated production-derived resident group body; CPU polls RSP halt and PI busy, interrupts disabled. Count wall includes polling and observation, not a direct RSP cycle counter. This does not reproduce real G3 scheduling or SD issue cadence.",
+  "models": {
+    "idle": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 3.1999999999825377,
+          "iterations": 256,
+          "measured_ticks": 166730.0,
+          "predicted_ticks": 166726.80000000002,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 7.5,
+          "iterations": 64,
+          "measured_ticks": 41726.5,
+          "predicted_ticks": 41734.0,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 2.6999999999825377,
+          "iterations": 256,
+          "measured_ticks": 166729.5,
+          "predicted_ticks": 166726.80000000002,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 6.0,
+          "iterations": 1024,
+          "measured_ticks": 666692.0,
+          "predicted_ticks": 666698.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 69.73333333332994,
+      "max_heldout_absolute_error_ticks": 7.5,
+      "ticks_per_group": 651.0041666666667
+    },
+    "stream": {
+      "heldout": [
+        {
+          "absolute_error_ticks": 14.200000000011642,
+          "iterations": 256,
+          "measured_ticks": 166735.0,
+          "predicted_ticks": 166720.8,
+          "run": 0
+        },
+        {
+          "absolute_error_ticks": 22.5,
+          "iterations": 64,
+          "measured_ticks": 41748.0,
+          "predicted_ticks": 41725.5,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 12.700000000011642,
+          "iterations": 256,
+          "measured_ticks": 166733.5,
+          "predicted_ticks": 166720.8,
+          "run": 1
+        },
+        {
+          "absolute_error_ticks": 1.0,
+          "iterations": 1024,
+          "measured_ticks": 666701.0,
+          "predicted_ticks": 666702.0,
+          "run": 1
+        }
+      ],
+      "intercept_ticks": 60.400000000001455,
+      "max_heldout_absolute_error_ticks": 22.5,
+      "ticks_per_group": 651.0171875
+    }
+  },
+  "rom_sha256": "7351014f20bc19f38b68afe63dd03ee69861359ef9a279f3a55f0eee0669d268",
+  "schema": "tensor64-rsp-pi-group-v1",
+  "stream_minus_idle_ticks_per_group": 0.013020833333257542,
+  "training_iterations": [
+    64,
+    1024
+  ],
+  "transfer_bytes": 65536
+}
