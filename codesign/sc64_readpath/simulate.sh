@@ -7,6 +7,8 @@ tmp=$(mktemp -d /Volumes/NVM/AI_Agent_Runtime/tmp/sc64-read.XXXXXX)
 python3 - "$root" "$tmp" "$here/fast-read.patch" <<'PY'
 import hashlib, pathlib, subprocess, sys
 root, tmp, patch = map(pathlib.Path, sys.argv[1:])
+arbiter = root/'fw/rtl/memory/memory_arbiter.sv'
+assert hashlib.sha256(arbiter.read_bytes()).hexdigest() == '494b84c2f6c1eca07315f79f576df7dea6fab3e20b0ef401d98cac4b71697c4e', 'unexpected memory arbiter'
 source = root/'fw/profiler_experimental/baseline_pi.sv'
 assert hashlib.sha256(source.read_bytes()).hexdigest() == 'cd856c47e00191edf0473df8380ecebd97706832d1d09fe41d3dce3d21633104', 'unexpected stock baseline'
 stock = source.read_text()
@@ -29,3 +31,8 @@ PY
 sv2v --top=pi_integration_tb "$root/fw/rtl/memory/mem_bus.sv" "$root/fw/rtl/n64/n64_reg_bus.sv" "$root/fw/rtl/n64/n64_scb.sv" "$root/fw/rtl/n64/n64_pi_fifo.sv" "$tmp/fast.sv" "$tmp/stock.sv" "$here/pi_read_tb.sv" > "$tmp/flat.v"
 verilator --binary --timing -Wno-fatal --top-module pi_integration_tb --Mdir "$tmp/obj" "$tmp/flat.v" > "$tmp/build.log" 2>&1
 "$tmp/obj/Vpi_integration_tb"
+
+# The actual stock arbiter is used with a deliberately held SDRAM response.
+sv2v --top=pi_arbiter_tb "$root/fw/rtl/memory/mem_bus.sv" "$root/fw/rtl/n64/n64_reg_bus.sv" "$root/fw/rtl/n64/n64_scb.sv" "$root/fw/rtl/n64/n64_pi_fifo.sv" "$root/fw/rtl/memory/memory_arbiter.sv" "$tmp/fast.sv" "$tmp/stock.sv" "$here/pi_arbiter_tb.sv" > "$tmp/arbiter.v"
+verilator --binary --timing -Wno-fatal --top-module pi_arbiter_tb --Mdir "$tmp/arbiter-obj" "$tmp/arbiter.v" > "$tmp/arbiter-build.log" 2>&1
+"$tmp/arbiter-obj/Vpi_arbiter_tb"

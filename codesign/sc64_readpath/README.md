@@ -30,11 +30,13 @@ Those 800 cases match stock and return the next word with the immediate-address
 memory model. A wait/flush/nonsequential-restart case exposes a pre-existing
 stock hazard in an alternative model: if the backend latches the first request
 and returns it after the new-window FIFO flush, **both** controllers return the
-old word instead of the new one. The stock SC64 memory arbiter registers the
-selected request address (`fw/rtl/memory/memory_arbiter.sv`); this simplified
-model does not establish whether the exact scenario is reachable in the real
-system. It must be resolved or ruled out before deployment, not counted as a
-correctness pass. The bench checks that
+old word instead of the new one. The separate `pi_arbiter_tb.sv` connects both real PI controllers to the stock
+SC64 `memory_arbiter.sv`, holds an SDRAM response across the address change,
+and reproduces the same stale word; an unstalled control returns the correct
+new word. The downstream SDRAM responder is deliberately held by the bench;
+actual SDRAM service time, PI abort/restart timing and physical reachability
+remain unverified. This hazard must be resolved or ruled out before deployment,
+not counted as a data-integrity pass. The bench checks that
 an ideal /RD edge first passes through both synchronizer stages before the read
 event and early output capture. The two-flop synchronizer is unchanged. Digital simulation cannot
 represent metastability: the first flop is assumed to resolve before the second
@@ -55,8 +57,8 @@ validated five-cycle result, and ignores extra input/SD traffic and contention.
 * FIFO-empty/wait remains handled by the stock path; bypass is inhibited while
   waiting, so it offers no early-data guarantee when prefetch cannot keep up.
   An old backend response arriving after a new FIFO flush can produce stale
-  data in a latched-request model on both paths; real-arbiter reachability and
-  other overlapping waits/strobes need explicit testing.
+  data in the real arbiter simulation with a deliberately stalled SDRAM
+  responder on both paths; physical reachability and other overlaps need testing.
 * Output enable and /RD synchronization are unchanged, but data changes earlier.
   Digital simulation excludes output pad delays, contention, hold time, and
   metastability; timing closure alone cannot establish console compatibility.
