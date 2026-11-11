@@ -1,0 +1,76 @@
+"""Source-backed cache-miss input-row PI handoff for a concrete token.
+
+This represents the successful, cache-miss/chain-quiesce path. An address is a
+scenario input, not a calibrated timing or evidence that a ROM asset is valid.
+"""
+from dataclasses import replace
+
+from .event_ir import Event, Graph, Lease
+from .inventory import Quantity
+
+SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/guest_binding.h:g3_read_input'
+CHUNK_SOURCE = 'benchmarks/n64/g3_champ16k_runtime_v1/input_row.h:g3_input_chunk'
+ROW_BYTES = 272
+ROW_BUFFER_BYTES = 320
+VOCAB = 16384
+
+
+def chunks(rom_base: int, token: int) -> tuple[int, ...]:
+    if (type(rom_base) is not int or type(token) is not int or not 0 <= token < VOCAB
+            or rom_base % 16 or not 0x10000000 <= rom_base
+            or rom_base + VOCAB * ROW_BYTES > 0x13fe0000
+            or (rom_base < 0x13900000 and rom_base + VOCAB * ROW_BYTES > 0x13800000)):
+        raise ValueError('invalid G3 row image address or token')
+    address = rom_base + token * ROW_BYTES
+    first = min(ROW_BYTES, 65536 - (address & 65535))
+    return (first,) if first == ROW_BYTES else (first, ROW_BYTES - first)
+
+
+def expand_cache_miss(graph: Graph, *, rom_base: int, token: int) -> Graph:
+    if not isinstance(graph, Graph):
+        raise TypeError('graph required')
+    sizes = chunks(rom_base, token)
+    by = {e.id: e for e in graph.events}
+    names = ('token.sd_usb', 'token.input_cache_prepare', 'token.input_pi',
+             'token.input_cache_invalidate', 'token.input_decode')
+    if any(n not in by for n in names) or 'token.input_chain_quiesce' in by:
+        raise ValueError('expected unexpanded G3 input path')
+    pi = by['token.input_pi']
+    if pi.operation != 'input_pi' or pi.size is None or pi.size.value != ROW_BYTES:
+        raise ValueError('invalid input transfer')
+    region = 'input.row'
+    ref = region + '@0'
+    if any(l.region == region for l in graph.leases):
+        raise ValueError('duplicate input row ownership')
+    quiesce = Event('token.input_chain_quiesce', 'chain_quiesce', by['token.sd_usb'].prerequisites,
+                    ('cpu',), SOURCE, 'g3.token.input_chain_quiesce')
+    by['token.sd_usb'] = replace(by['token.sd_usb'], prerequisites=(quiesce.id,))
+    prepare = by['token.input_cache_prepare']
+    by[prepare.id] = replace(prepare, reads=prepare.reads + (ref,))
+    previous = prepare.id
+    transfers = []
+    for index, n in enumerate(sizes):
+        key = f'token.input_pi_chunk{index}'
+        transfers.append(Event(key, 'input_pi_chunk', (previous,), ('pi',), CHUNK_SOURCE,
+                               'g3.' + key, Quantity(n, 'byte', 'SOURCE-CODE', CHUNK_SOURCE), writes=(ref,)))
+        previous = key
+    by[pi.id] = replace(pi, operation='fence', prerequisites=(previous,), resources=(), service_ref=None, size=None)
+    inv = by['token.input_cache_invalidate']
+    by[inv.id] = replace(inv, reads=inv.reads + (ref,))
+    decode = by['token.input_decode']
+    by[decode.id] = replace(decode, reads=decode.reads + (ref,))
+    restore = Event('token.input_chain_restore', 'chain_restore', (decode.id,), ('cpu',), SOURCE,
+                    'g3.token.input_chain_restore')
+    result = []
+    for e in graph.events:
+        e = by[e.id]
+        if e.id not in names and decode.id in e.prerequisites:
+            e = replace(e, prerequisites=tuple(restore.id if d == decode.id else d for d in e.prerequisites))
+        result.append(e)
+    result.extend((quiesce, *transfers, restore))
+    lease = Lease(region, 0, prepare.id, decode.id)
+    return replace(graph, events=tuple(result), leases=graph.leases + (lease,), complete=False,
+                   omissions=tuple(dict.fromkeys(graph.omissions + (
+                       'input row cache and SD/IRQ policy alternatives',
+                       'input image address and successful PI/reset scenario certification',
+                   ))))

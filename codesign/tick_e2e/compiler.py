@@ -8,7 +8,10 @@ from .g3_recipe import compile_g3_reference
 from .spec import Spec, UnpricedService, compile_inventory
 
 
-def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False):
+def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tuple[str, ...] = (), dma_overlap: bool = False, full_dma: bool = False,
+                        input_row: tuple[int, int] | None = None):
+    if input_row is not None and (not isinstance(input_row, tuple) or len(input_row) != 2):
+        raise TypeError('input_row must be a (ROM base, token) tuple')
     if type(full_dma) is not bool:
         raise TypeError('full_dma must be boolean')
     if full_dma and (expand_dma or dma_overlap):
@@ -67,4 +70,7 @@ def compile_token_graph(spec: Spec, *, first_token: bool = False, expand_dma: tu
                 graph = expand_g3_expert(graph, prefix)
             else:
                 graph = expand_g3_gemv(graph, prefix, overlap=dma_overlap)
+    if input_row is not None:
+        from .input_row import expand_cache_miss
+        graph = expand_cache_miss(graph, rom_base=input_row[0], token=input_row[1])
     return graph
