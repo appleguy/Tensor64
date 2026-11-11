@@ -8,11 +8,16 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFilter(t *testing.T) {
 	var sent string
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slots" {
+			_, _ = io.WriteString(w, `[{"id":0,"is_processing":true},{"id":1,"is_processing":true},{"id":2,"is_processing":true},{"id":3,"is_processing":false}]`)
+			return
+		}
 		b, _ := io.ReadAll(r.Body)
 		sent = string(b)
 		w.WriteHeader(200)
@@ -33,4 +38,55 @@ func TestFilter(t *testing.T) {
 			t.Fatalf("expected rejection: %d", w.Code)
 		}
 	}
+}
+
+func TestBusyFailsBeforeSubmission(t *testing.T) {
+	submitted := false
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slots" {
+			_, _ = io.WriteString(w, `[{"id":0,"is_processing":true},{"id":1,"is_processing":true},{"id":2,"is_processing":true},{"id":3,"is_processing":true}]`)
+			return
+		}
+		submitted = true
+	}))
+	defer up.Close()
+	u, _ := url.Parse(up.URL)
+	req := `{"model":"w680/sabi-noema-native","chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"xhigh"}}`
+	w := httptest.NewRecorder()
+	handler(u).ServeHTTP(w, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(req)))
+	if w.Code != 503 || submitted {
+		t.Fatalf("status %d submitted %v", w.Code, submitted)
+	}
+}
+func TestConcurrentRequestsUseOneSlot(t *testing.T) {
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slots" {
+			_, _ = io.WriteString(w, `[{"id":0,"is_processing":true},{"id":1,"is_processing":true},{"id":2,"is_processing":true},{"id":3,"is_processing":false}]`)
+			return
+		}
+		started <- struct{}{}
+		<-release
+	}))
+	defer up.Close()
+	u, _ := url.Parse(up.URL)
+	h := handler(u)
+	req := `{"model":"w680/sabi-noema-native","chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"xhigh"}}`
+	done := make(chan struct{}, 2)
+	call := func() {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(req)))
+		done <- struct{}{}
+	}
+	go call()
+	<-started
+	go call()
+	select {
+	case <-started:
+		t.Fatal("second request reached upstream while first active")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	<-done
+	<-done
 }

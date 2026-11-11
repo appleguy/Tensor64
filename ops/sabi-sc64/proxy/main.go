@@ -3,18 +3,24 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"time"
 )
 
 const allowed = "sc64_sc64-run"
 
 func handler(target *url.URL) http.Handler {
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	// Includes streaming response lifetime, preventing a simultaneous title
+	// request from consuming a second slot.
+	one := make(chan struct{}, 1)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/v1/models" {
 			proxy.ServeHTTP(w, r)
@@ -89,11 +95,66 @@ func handler(target *url.URL) http.Handler {
 			http.Error(w, "request encoding failed", 500)
 			return
 		}
+		select {
+		case one <- struct{}{}:
+			defer func() { <-one }()
+		case <-r.Context().Done():
+			return
+		}
+		if err := idleSlot(r.Context(), target); err != nil {
+			http.Error(w, "W680 slot unavailable; request not submitted", http.StatusServiceUnavailable)
+			return
+		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
 		r.ContentLength = int64(len(b))
 		r.Header.Set("Content-Length", jsonNumber(len(b)))
 		proxy.ServeHTTP(w, r)
 	})
+}
+
+// Slot observation is an additional fail-closed preflight, not a reservation:
+// the actual budget comes from inherited existing author-pool locks.
+func idleSlot(ctx context.Context, target *url.URL) error {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	u := *target
+	u.Path = "/slots"
+	u.RawQuery = ""
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("slots status %d", resp.StatusCode)
+	}
+	var slots []struct {
+		ID   *int  `json:"id"`
+		Busy *bool `json:"is_processing"`
+	}
+	if err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&slots); err != nil {
+		return err
+	}
+	if len(slots) != 4 {
+		return fmt.Errorf("unexpected slot count")
+	}
+	seen := map[int]bool{}
+	idle := false
+	for _, slot := range slots {
+		if slot.ID == nil || slot.Busy == nil || *slot.ID < 0 || *slot.ID > 3 || seen[*slot.ID] {
+			return fmt.Errorf("invalid slot status")
+		}
+		seen[*slot.ID] = true
+		idle = idle || !*slot.Busy
+	}
+	if !idle {
+		return fmt.Errorf("all slots busy")
+	}
+	return nil
 }
 func jsonNumber(n int) string { b, _ := json.Marshal(n); return string(b) }
 func main() {
