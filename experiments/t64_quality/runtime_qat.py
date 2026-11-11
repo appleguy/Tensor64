@@ -172,3 +172,29 @@ def runtime_attention_block_reference(attn, x, cos, sin):
         out = runtime_attention_reference(q, k, v)
         out = out.transpose(1, 2).contiguous().view(b, s, -1)
         return runtime_linear_reference(out, attn.o_proj.weight)
+
+
+def runtime_rmsnorm_reference(x: torch.Tensor, gamma: torch.Tensor):
+    """Serial FP32 t64_rmsnorm forward with analytical RMSNorm gradients."""
+    if (x.dtype != torch.float32 or gamma.dtype != torch.float32 or gamma.ndim != 1
+            or x.shape[-1] != gamma.numel() or gamma.numel() == 0):
+        raise ValueError('expected float32 vectors and matching gamma')
+    with torch.no_grad():
+        torch._assert_async(torch.isfinite(x).all() & torch.isfinite(gamma).all(), 'nonfinite norm input')
+        total = torch.zeros_like(x[..., :1])
+        for i in range(gamma.numel()):
+            total = total + x[..., i:i+1] * x[..., i:i+1]
+        inv = 1.0 / torch.sqrt(total / gamma.numel() + 1e-6)
+        actual = (x * inv) * gamma
+    surrogate = x * torch.rsqrt(x.square().mean(dim=-1, keepdim=True) + 1e-6) * gamma
+    return actual + (surrogate - surrogate.detach())
+
+
+def runtime_swiglu_block_reference(ffn, x: torch.Tensor):
+    """CPU reference for the G3 shared FFN's gate, up and down projections."""
+    if x.device.type != 'cpu' or x.dtype != torch.float32:
+        raise ValueError('CPU float32 reference only')
+    with torch.autocast(device_type='cpu', enabled=False):
+        gate = runtime_linear_reference(x, ffn.gate_proj.weight)
+        up = runtime_linear_reference(x, ffn.up_proj.weight)
+        return runtime_linear_reference(runtime_swiglu_reference(gate, up), ffn.down_proj.weight)

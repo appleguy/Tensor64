@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference
+from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference, runtime_rmsnorm_reference, runtime_swiglu_block_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 class Quant(ctypes.Structure):
@@ -93,6 +93,32 @@ class RuntimeQATTest(unittest.TestCase):
         got.sum().backward()
         self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(w.grad).all())
         self.assertGreater(w.grad.abs().sum().item(),0)
+
+    def test_rmsnorm_matches_c_and_ste(self):
+        rng = np.random.default_rng(101)
+        values = rng.normal(size=(3, 512)).astype(np.float32)
+        gamma = rng.normal(size=512).astype(np.float32)
+        expected = np.empty_like(values)
+        pf = ctypes.POINTER(ctypes.c_float)
+        self.lib.t64_rmsnorm.argtypes = [pf, pf, ctypes.c_uint, pf]
+        for x, y in zip(values, expected):
+            self.lib.t64_rmsnorm(x.ctypes.data_as(pf), gamma.ctypes.data_as(pf), 512, y.ctypes.data_as(pf))
+        x, g = torch.tensor(values, requires_grad=True), torch.tensor(gamma, requires_grad=True)
+        result = runtime_rmsnorm_reference(x, g)
+        np.testing.assert_array_equal(result.detach().numpy(), expected)
+        result.sum().backward()
+        self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(g.grad).all())
+
+    def test_swiglu_block_gradients(self):
+        from experiments.t64_quality.t64cs_hybrid import SwiGLU
+        ffn = SwiGLU(64, 128)
+        x = torch.randn(2, 64, requires_grad=True)
+        result = runtime_swiglu_block_reference(ffn, x)
+        self.assertEqual(result.shape, x.shape)
+        result.sum().backward()
+        for p in (x, *ffn.parameters()):
+            self.assertTrue(torch.isfinite(p.grad).all())
+            self.assertGreater(p.grad.abs().sum().item(), 0)
 
     def test_swiglu_matches_c_and_ste(self):
         rng = np.random.default_rng(1996)
