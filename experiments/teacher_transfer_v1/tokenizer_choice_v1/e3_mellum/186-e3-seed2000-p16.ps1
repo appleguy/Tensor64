@@ -1,4 +1,4 @@
-# GPU1_QUEUE_NEED_BYTES=21474836480
+# GPU1_QUEUE_NEED_BYTES=2147483648
 $ErrorActionPreference='Stop'
 $env:CUDA_DEVICE_ORDER='PCI_BUS_ID'
 $env:CUDA_VISIBLE_DEVICES='1'
@@ -27,6 +27,10 @@ Write-Output "Prior CE baseline tok/s: $baselineTokS"
 Set-Location $repo
 & $python $trainer --data-dir $replay --save-dir $save --tokenizer $tok --arch-file $arch --window-replay $replay --g2b-window-replay-sha $m.replay_manifest_sha256 --seed $seed --steps $m.steps --batch-size 16 --seq-len 256 --grad-accum 32 --mix general=1 --no-persona-eval --device cuda --lr 0.002 --lr-schedule wsd --wsd-cooldown-frac 0.15 --min-lr-frac 0.1 --warmup 100 --qat-start-frac 0.85 --qat-bits 4 --qat-scale q15 --log-every 1 --val-every 999999 --ckpt-every 999999 --finite-guard abort --step-timing --torch-profile-dir (Join-Path $save 'profile') --torch-profile-step 20 --compile model --defer-telemetry --fused-ce chunked --pinned-prefetch --moe-fast compact --engram-vector-hash --device-telemetry --defer-stats --moe-telemetry-log-only --s2-no-sync --moe-dispatch static
 if ($LASTEXITCODE -ne 0) { throw "Training failed: $LASTEXITCODE" }
+$final=Join-Path $save 'final.pt'
+if (-not (Test-Path -LiteralPath $final -PathType Leaf) -or (Get-Item -LiteralPath $final).Length -eq 0) { throw 'Final checkpoint missing or empty' }
+$latest=Join-Path $save 'latest.pt'
+if (Test-Path -LiteralPath $latest -PathType Leaf) { Remove-Item -LiteralPath $latest }
 $progress=Join-Path $save 'progress.jsonl'
 if (Test-Path -LiteralPath $progress) { $last=Get-Content -LiteralPath $progress -Tail 1 | ConvertFrom-Json; Write-Output "Throughput comparison: current=$($last.tok_s) tok/s prior=$baselineTokS tok/s" }
 exit 0
