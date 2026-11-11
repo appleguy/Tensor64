@@ -20,6 +20,17 @@ def _div32(a, b):
     return (a.to(torch.float64) / (b.to(torch.float64) if isinstance(b, torch.Tensor) else b)).to(torch.float32)
 
 
+def _check_geometry(x, weight):
+    # Static checks only; no device-to-host value reads under torch.compile.
+    if x.dtype != torch.float32 or weight.dtype != torch.float32 or x.device != weight.device:
+        raise ValueError('matching float32 tensors required')
+    if x.ndim < 1 or weight.ndim != 2 or x.numel() == 0 or weight.numel() == 0:
+        raise ValueError('nonempty vector and matrix required')
+    rows, cols = weight.shape
+    if rows % 8 or cols % 4 or cols > 4096 or x.shape[-1] != cols:
+        raise ValueError('unsupported Q6 matrix geometry')
+
+
 def _checked_q6(total):
     # The shared-C checked GEMV rejects accumulators outside signed int32.
     # Async assertion stays inside fullgraph instead of synchronizing the host.
@@ -29,6 +40,7 @@ def _checked_q6(total):
 
 
 def linear_fp64_ste(x, weight):
+    _check_geometry(x, weight)
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
@@ -62,6 +74,7 @@ def linear_int8_ste(x, weight):
     M is padded to 16 and K to 64 for the int8 GEMM backend. Gradients use
     dense float linear STE; no data-dependent host checks or graph breaks.
     """
+    _check_geometry(x, weight)
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
@@ -94,6 +107,7 @@ def linear_batched_fp64_ste(x, weight):
     Each group's integer dot remains separate until after its own Q15 scaling
     and floor. Valid input and numerical bounds match linear_fp64_ste.
     """
+    _check_geometry(x, weight)
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)
@@ -114,6 +128,7 @@ def linear_batched_fp64_ste(x, weight):
 
 def linear_chunk_ste(x, weight):
     """Int32 8-column chunk candidate, with independent per-group floor."""
+    _check_geometry(x, weight)
     rows, cols = weight.shape
     groups = (cols + 63) // 64
     tiles = F.pad(weight.detach(), (0, groups * 64 - cols)).reshape(rows // 8, 8, groups, 64).permute(0, 2, 1, 3)

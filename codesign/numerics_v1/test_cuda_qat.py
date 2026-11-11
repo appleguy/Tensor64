@@ -28,6 +28,15 @@ class TestCandidate(unittest.TestCase):
             with self.subTest(method=method), self.assertRaisesRegex(RuntimeError, 'Q6 accumulator overflow'):
                 getattr(cuda_qat, method)(x, w)
 
+    def test_reject_unsupported_geometry(self):
+        for method in ('linear_fp64_ste', 'linear_int8_ste', 'linear_batched_fp64_ste', 'linear_chunk_ste'):
+            fn = getattr(cuda_qat, method)
+            for x, w in ((torch.randn(2, 4), torch.randn(7, 4)),
+                         (torch.randn(2, 5), torch.randn(8, 5)),
+                         (torch.randn(2, 8), torch.randn(8, 4)),
+                         (torch.randn(2, 4, dtype=torch.float64), torch.randn(8, 4))):
+                with self.subTest(method=method, shape=x.shape), self.assertRaises(ValueError): fn(x, w)
+
     def test_cpu_exact_and_gradients(self):
         torch.manual_seed(17)
         for cols in (4, 64, 68, 128):

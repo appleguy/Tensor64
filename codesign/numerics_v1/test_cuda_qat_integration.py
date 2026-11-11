@@ -46,6 +46,29 @@ class TestIntegration(unittest.TestCase):
             actual, _ = pool(x, idx, weights, 1, qat=True)
             self.assertTrue(torch.equal(actual, expected))
 
+    def test_attention_fullgraph(self):
+        torch.manual_seed(11)
+        cfg = T64CSConfig(d_model=32, n_heads=4, n_kv_heads=2, head_dim=8)
+        attn = T64Q1Attention(cfg.attention_config())
+        x = torch.randn(1, 3, 32)
+        cos, sin = torch.ones(3, 8), torch.zeros(3, 8)
+        with _install(attn, cuda_qat.linear_batched_fp64_ste, cuda_qat.kv_ste):
+            def forward(x): return attention(attn, x, cos, sin, True)[0]
+            compiled = torch.compile(forward, backend='eager', fullgraph=True)
+            self.assertTrue(torch.equal(compiled(x), forward(x)))
+
+    def test_static_expert_fullgraph(self):
+        torch.manual_seed(12)
+        pool = StreamedExpertPool(16, 16, 2)
+        torch.nn.init.normal_(pool.w_gate_up, std=.1)
+        torch.nn.init.normal_(pool.w_down, std=.1)
+        pool.dispatch_mode = 'static'
+        x = torch.randn(2, 16); idx = torch.tensor([[0], [1]]); weights = torch.ones(2, 1)
+        with _install(pool, cuda_qat.linear_batched_fp64_ste, cuda_qat.kv_ste):
+            def forward(x): return pool(x, idx, weights, 1, qat=True, collect_stats=False)[0]
+            compiled = torch.compile(forward, backend='eager', fullgraph=True)
+            self.assertTrue(torch.equal(compiled(x), forward(x)))
+
     def test_rejects_cpu(self):
         with self.assertRaisesRegex(ValueError, 'CUDA float32'):
             with experimental_cuda_qat(SwiGLU(16, 16)): pass
