@@ -45,11 +45,14 @@ def q6_gemv_codes(act_codes: torch.Tensor, weight_codes: torch.Tensor, scales_q1
     if rows % 8 or cols % 64 or act_codes.shape[-1] != cols or scales_q15.shape != (rows // 8, cols // 64):
         raise ValueError('invalid Q6 tile geometry')
     groups = cols // 64
-    a = act_codes.to(torch.int64).reshape(*act_codes.shape[:-1], 1, groups, 64)
-    w = weight_codes.to(torch.int64).reshape(rows, groups, 64)
-    dots = (a * w).sum(dim=-1)
-    scale = scales_q15.to(torch.int64).repeat_interleave(8, dim=0)
-    return torch.div(dots * scale, 512, rounding_mode='floor').sum(dim=-1)
+    # All 64 products and their sum are exactly representable in FP64 for
+    # Q13 x int4 inputs. Batched GEMM avoids materializing [..., rows, cols].
+    a = act_codes.to(torch.float64).reshape(-1, groups, 64).transpose(0, 1)
+    w = weight_codes.to(torch.float64).reshape(rows, groups, 64).permute(1, 2, 0)
+    dots = torch.bmm(a, w).to(torch.int64)
+    scale = scales_q15.to(torch.int64).repeat_interleave(8, dim=0).T[:, None, :]
+    result = torch.div(dots * scale, 512, rounding_mode='floor').sum(dim=0)
+    return result.reshape(*act_codes.shape[:-1], rows)
 
 
 def runtime_linear_reference(x: torch.Tensor, weight: torch.Tensor):
@@ -57,8 +60,8 @@ def runtime_linear_reference(x: torch.Tensor, weight: torch.Tensor):
 
     QAT codes use the *unrounded* tile scale, as in the exporter. Each group
     is floored before accumulation, then the C float32 Q6 epilogue is applied.
-    This is intentionally not enabled in model.forward: the naive broadcasted
-    integer implementation is too expensive for the production GPU workload.
+    This is intentionally not enabled in model.forward: the eager FP64 batched
+    implementation is too expensive for the production GPU workload.
     """
     import torch.nn.functional as F
     from experiments.t64_quality.model import fake_quantize_tile_int4
@@ -84,3 +87,68 @@ def runtime_linear_reference(x: torch.Tensor, weight: torch.Tensor):
     # Surrogate gradient uses the trainer's INT4 Q15 weight STE.
     surrogate = F.linear(x, fake_quantize_tile_int4(weight, scale_mode='q15'))
     return result + (surrogate - surrogate.detach())
+
+
+def runtime_exp_reference(x: torch.Tensor):
+    """C t64_expf's FP32 polynomial; deliberately keep each operation separate."""
+    under = x < -86.0
+    x = x.clamp(-86.0, 87.0)
+    y = x * float.fromhex('0x1.715476p+0')
+    n = torch.round(y)
+    r = (y - n) * float.fromhex('0x1.62e43p-1')
+    p = torch.full_like(r, float.fromhex('0x1.a01a02p-13'))
+    for c in ('0x1.6c16c2p-10', '0x1.111112p-7', '0x1.555556p-5', '0x1.555556p-3', '0x1p-1', '0x1p+0', '0x1p+0'):
+        p = p * r + float.fromhex(c)
+    bits = (n.to(torch.int32) + 127) << 23
+    return torch.where(under, torch.zeros_like(p), p * bits.view(torch.float32))
+
+
+def runtime_attention_reference(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor):
+    """G3 attention arithmetic, causal full sequence, with SDPA STE gradients.
+
+    q is [batch,8,time,64], k and v are [batch,2,time,64], already RoPE'd.
+    This reference uses eager integer tensors and a serial FP32 softmax sum; it
+    is not the optimized GPU implementation required for continuation.
+    """
+    import torch.nn.functional as F
+    if (q.dtype != torch.float32 or k.dtype != torch.float32 or v.dtype != torch.float32
+        or q.ndim != 4 or k.ndim != 4 or v.shape != k.shape or q.shape[0] != k.shape[0]
+        or q.shape[1] != 8 or k.shape[1] != 2 or q.shape[-1] != 64 or k.shape[-1] != 64
+        or q.shape[-2] != k.shape[-2] or not 1 <= q.shape[-2] <= 256):
+        raise ValueError('unsupported G3 attention geometry')
+    with torch.no_grad():
+        torch._assert_async(torch.isfinite(q).all() & torch.isfinite(k).all() & torch.isfinite(v).all(), 'nonfinite attention input')
+        qs = q.abs().amax(-1, keepdim=True).clamp_min(1e-8) / 8191.0
+        # Unlike t64_quantize_act, attention divides by its scale directly.
+        qc = torch.round(q / qs).clamp(-8191,8191).to(torch.int64)
+        kc, ks = kv_int8(k); vc, vs = kv_int8(v)
+        kc, ks = kc.repeat_interleave(4, 1).to(torch.int64), ks.repeat_interleave(4, 1)
+        vc, vs = vc.repeat_interleave(4, 1).to(torch.int64), vs.repeat_interleave(4, 1)
+        scores = torch.matmul(qc, kc.transpose(-1,-2)).to(torch.float32) * qs
+        scores = (scores * ks.transpose(-1,-2)) * 0.125
+        n = q.shape[-2]; causal = torch.ones(n,n,dtype=torch.bool,device=q.device).tril()
+        scores = scores.masked_fill(~causal, float('-inf'))
+        probs = runtime_exp_reference(scores - scores.amax(-1, keepdim=True))
+        # C accumulates left to right, not a parallel reduction.
+        total = torch.zeros_like(probs[..., :1])
+        for t in range(n):
+            total = total + probs[..., t:t+1]
+        weighted = (probs / total) * vs.transpose(-1,-2)
+        ws = (weighted.amax(-1,keepdim=True) / 32767.0).clamp_min(1e-12)
+        wc = torch.round(weighted / ws).clamp(0,32767).to(torch.int64)
+        dots = torch.matmul(wc,vc).to(torch.float32)
+        actual = dots * ws
+    surrogate = F.scaled_dot_product_attention(q, k.repeat_interleave(4,1), v.repeat_interleave(4,1), is_causal=True)
+    return actual + (surrogate - surrogate.detach())
+
+
+def runtime_swiglu_reference(gate: torch.Tensor, up: torch.Tensor):
+    """C t64_swiglu forward with ordinary SiLU backward."""
+    import torch.nn.functional as F
+    if gate.dtype != torch.float32 or up.dtype != torch.float32 or gate.shape != up.shape:
+        raise ValueError('expected equal-shaped float32 tensors')
+    with torch.no_grad():
+        torch._assert_async(torch.isfinite(gate).all() & torch.isfinite(up).all(), 'nonfinite SwiGLU input')
+        actual = (gate / (1.0 + runtime_exp_reference(-gate))) * up
+    surrogate = F.silu(gate) * up
+    return actual + (surrogate - surrogate.detach())

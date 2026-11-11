@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 import torch
-from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference
+from experiments.t64_quality.runtime_qat import act_q13, kv_int8, ste_dequant, q6_gemv_codes, runtime_linear_reference, runtime_swiglu_reference
 
 ROOT = Path(__file__).resolve().parents[2]
 class Quant(ctypes.Structure):
@@ -23,7 +23,7 @@ class RuntimeQATTest(unittest.TestCase):
         lib = Path(cls.tmp.name) / 'kernels.so'
         src = ROOT / 'benchmarks/n64/kernels'
         subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-ffp-contract=off', str(src/'norm_quant.c'),
-                        str(src/'kv_store.c'), str(src/'gemv_i4.c'), '-lm', '-o', str(lib)], check=True)
+                        str(src/'kv_store.c'), str(src/'gemv_i4.c'), str(src/'swiglu.c'), '-lm', '-o', str(lib)], check=True)
         cls.lib = ctypes.CDLL(str(lib))
         cls.lib.t64_quantize_act.argtypes = [ctypes.POINTER(ctypes.c_float), ctypes.c_uint, ctypes.POINTER(Quant)]
         cls.lib.t64_quantize_act.restype = ctypes.c_bool
@@ -93,6 +93,20 @@ class RuntimeQATTest(unittest.TestCase):
         got.sum().backward()
         self.assertTrue(torch.isfinite(x.grad).all() and torch.isfinite(w.grad).all())
         self.assertGreater(w.grad.abs().sum().item(),0)
+
+    def test_swiglu_matches_c_and_ste(self):
+        rng = np.random.default_rng(1996)
+        gate = rng.uniform(-100, 100, size=257).astype(np.float32)
+        up = rng.normal(size=257).astype(np.float32)
+        output = np.empty_like(gate)
+        pf = ctypes.POINTER(ctypes.c_float)
+        self.lib.t64_swiglu.argtypes = [pf, pf, ctypes.c_uint, pf]
+        self.lib.t64_swiglu(gate.ctypes.data_as(pf), up.ctypes.data_as(pf), 257, output.ctypes.data_as(pf))
+        g, u = torch.tensor(gate, requires_grad=True), torch.tensor(up, requires_grad=True)
+        result = runtime_swiglu_reference(g, u)
+        np.testing.assert_array_equal(result.detach().numpy(), output)
+        result.sum().backward()
+        self.assertTrue(torch.isfinite(g.grad).all() and torch.isfinite(u.grad).all())
 
     def test_kv_matches_c_and_ste(self):
         rng = np.random.default_rng(3); k = rng.normal(size=(2,64)).astype(np.float32); v = rng.normal(size=(2,64)).astype(np.float32)
