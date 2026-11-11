@@ -13,8 +13,8 @@ def log():
 class VerifyTest(unittest.TestCase):
     def test_wrap(self):
         x=verify(log())
-        self.assertEqual(x['launch_minus_baseline']['median'],19)
-        self.assertEqual(x['signal_minus_baseline']['median'],29)
+        self.assertEqual(x['launch_raw']['median'],30)
+        self.assertEqual(x['signal_raw']['median'],40)
         self.assertEqual(x['poll_minus_empty']['median'],70)
 
     def test_bad_status_order_or_done(self):

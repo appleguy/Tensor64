@@ -15,7 +15,7 @@ def verify(raw):
     if lines[-1] != 'T64COORD,DONE,errors=0':
         raise ValueError('guest failure')
     pattern = re.compile(r'T64COORD,SAMPLE,rep=(\d+),baseline=(\d+):(\d+),launch=(\d+):(\d+),signal=(\d+):(\d+),poll=(\d+):(\d+),empty=(\d+):(\d+),status=(\d+),ok=1')
-    values = {'launch_minus_baseline': [], 'signal_minus_baseline': [], 'poll_minus_empty': []}
+    values = {'launch_raw': [], 'signal_raw': [], 'baseline_raw': [], 'poll_minus_empty': []}
     for i, line in enumerate(lines[3:-1]):
         m = pattern.fullmatch(line)
         if not m:
@@ -26,7 +26,7 @@ def verify(raw):
         delta = [((n[j+1]-n[j]) & 0xffffffff) for j in (1,3,5,7,9)]
         if any(x >= 0x40000000 for x in delta):
             raise ValueError('invalid Count delta')
-        for key, value in zip(values, (delta[1]-delta[0], delta[2]-delta[0], delta[3]-delta[4])):
+        for key, value in zip(values, (delta[1], delta[2], delta[0], delta[3]-delta[4])):
             values[key].append(value)
     return {k: {'median': statistics.median(v), 'min': min(v), 'max': max(v), 'samples': v} for k,v in values.items()}
 
