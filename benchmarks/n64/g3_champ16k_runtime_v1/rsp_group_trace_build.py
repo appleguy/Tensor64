@@ -18,27 +18,28 @@ def instrument(asm):
     replace(' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n',
             ' RSPQ_DefineCommand ScaledGemv_FenceInit, 4\n'
             ' RSPQ_DefineCommand ScaledGemv_TraceInit, 8\n')
-    # 88-byte staging area for eleven pairs, then two saved pointer words.
-    replace('GV_STATE: .ds.b 0xD10', 'GV_STATE: .ds.b 0xD70')
+    # Eleven pairs, trace pointers, then one sampled prefetch and group count.
+    replace('GV_STATE: .ds.b 0xD10', 'GV_STATE: .ds.b 0xD80')
     replace('#define GV_PARAM (%lo(GV_STATE)+0xCE0)',
             '#define GV_PARAM (%lo(GV_STATE)+0xCE0)\n'
             '#define GV_GROUP_TRACE (%lo(GV_STATE)+0xD10)\n'
             '#define GV_TRACE_NEXT (%lo(GV_STATE)+0xD68)\n'
-            '#define GV_TRACE_END (%lo(GV_STATE)+0xD6C)')
+            '#define GV_TRACE_END (%lo(GV_STATE)+0xD6C)\n'
+            '#define GV_TRACE_ISSUE (%lo(GV_STATE)+0xD70)\n'
+            '#define GV_TRACE_GROUPS (%lo(GV_STATE)+0xD74)')
 
-    def sample(offset, label):
-        # Group index = command K groups minus remaining groups. Skip indexes
-        # outside the fixed staging area; the flush also rejects K > 11.
-        return (f' li t0, GV_PARAM\n lw t1, 24(t0)\n subu t1, t1, s6\n'
-                f' sltiu t2, t1, 11\n beqz t2, {label}\n sll t1, t1, 3\n'
-                f' addiu t1, t1, GV_GROUP_TRACE\n mfc0 t0, COP0_DP_CLOCK\n'
-                f' mfc0 t2, COP0_SP_STATUS\n sll t0, t0, 8\n srl t0, t0, 8\n'
-                f' andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)\n'
-                f' sll t2, t2, 22\n or t0, t0, t2\n sw t0, {offset}(t1)\n{label}:\n')
-
-    replace('.Lbatch_group_loop:\n', '.Lbatch_group_loop:\n' + sample(0, '.Ltrace_start_skip'))
+    # Share the sample code to recover IMEM for the DMA stamp.  Calls add a
+    # branch and return at each edge, and hence perturb measured intervals.
+    replace('.Lbatch_group_loop:\n', '.Lbatch_group_loop:\n jal .Ltrace_sample\n li t3, 0\n')
     replace('\n move t0, s3\n move s3, k0\n',
-            '\n' + sample(4, '.Ltrace_end_skip') + ' move t0, s3\n move s3, k0\n')
+            '\n jal .Ltrace_sample\n li t3, 4\n move t0, s3\n move s3, k0\n')
+    # This particular transfer is 1024 contiguous bytes, after a full-idle
+    # wait, and its DMEM address is not used after issue. Inline the SDK's
+    # register writes so the clock read is immediately before the issue.
+    replace(' li t0, 1023\n move t1, zero\n jal DMAInAsync\n nop\n li t4, GV_PARAM',
+            ' li t0, 1023\n mtc0 s0, COP0_DMA_RAMADDR\n mtc0 s4, COP0_DMA_SPADDR\n'
+            ' mfc0 t2, COP0_DP_CLOCK\n mtc0 t0, COP0_DMA_READ\n'
+            ' sw t2, GV_TRACE_ISSUE(zero)\n li t4, GV_PARAM')
     # Output DMA is already queued. Add a second DMA; the next chunk waits
     # for DMA idle before overwriting this staging area. If bounds or shape
     # are invalid, disable further trace output rather than writing out of bounds.
@@ -49,9 +50,10 @@ def instrument(asm):
  lw t0, 24(t4)
  sltiu t2, t0, 12
  beqz t2, .Ltrace_disable
- sll t0, t0, 3
+ sw t0, GV_TRACE_GROUPS(zero)
  beqz t0, .Ltrace_disable
  nop
+ li t0, 104
  li t4, GV_TRACE_NEXT
  lw s0, 0(t4)
  beqz s0, .Ltrace_flushed
@@ -77,6 +79,27 @@ def instrument(asm):
  lw t0, 28(t4)'''
     replace(old, new)
     asm += '''
+.Ltrace_sample:
+ li t0, GV_PARAM
+ lw t1, 24(t0)
+ subu t1, t1, s6
+ sltiu t2, t1, 11
+ beqz t2, .Ltrace_sample_return
+ sll t1, t1, 3
+ addiu t1, t1, GV_GROUP_TRACE
+ addu t1, t1, t3
+ mfc0 t0, COP0_DP_CLOCK
+ mfc0 t2, COP0_SP_STATUS
+ sll t0, t0, 8
+ srl t0, t0, 8
+ andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
+ sll t2, t2, 22
+ or t0, t0, t2
+ sw t0, 0(t1)
+.Ltrace_sample_return:
+ jr ra
+ nop
+
 # a0/a1: 8-byte-aligned physical start/end, or a0=0 to disable.
 ScaledGemv_TraceInit:
  li t0, GV_TRACE_NEXT

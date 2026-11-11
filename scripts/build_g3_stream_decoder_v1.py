@@ -262,6 +262,13 @@ def staged(source, *args, **kwargs):
         hashes['g3_source:tile_fence'] = hashlib.sha256(asm.encode()).hexdigest()
         cdir = source / upstream.CORE
         content = (HERE / 'tile_epilogue.h').read_bytes()
+        if RSP_GROUP_TRACE:
+            old = b'    rspq_write(scaled_overlay,1,w7_phys24(m->codes)'
+            if content.count(old) != 1: raise ValueError('RSP trace tile enqueue drift')
+            content = content.replace(old, b'    unsigned g3_cmd=g3_rsp_command_begin(m->rows,m->cols);\n' + old, 1)
+            old = b'    if (stream.policy == POL_SD_SCHED && sd_pending &&'
+            if content.count(old) != 1: raise ValueError('RSP trace tile completion drift')
+            content = content.replace(old, b'    g3_rsp_command_end(g3_cmd);\n' + old, 1)
         if EDGE_GROUP_COUNT:
             content = b'#define G3_EDGE_GROUP_COUNT 1\n' + content
         (cdir / 'g3_tile_epilogue.h').write_bytes(content)
@@ -312,6 +319,13 @@ def staged(source, *args, **kwargs):
         hashes['g3_source:attention_tail_clear'] = hashlib.sha256(path.read_bytes()).hexdigest()
     if FFN_OVERLAP:
         content = (HERE / 'ffn_overlap.h').read_bytes()
+        if RSP_GROUP_TRACE:
+            old = b'    for (unsigned k=0;k<2;k++) {\n        rspq_write(scaled_overlay,1,'
+            if content.count(old) != 1: raise ValueError('RSP trace expert enqueue drift')
+            content = content.replace(old, b'    unsigned g3_cmd[2];\n    for (unsigned k=0;k<2;k++) {\n        g3_cmd[k]=g3_rsp_command_begin(ex[k].rows,ex[k].cols);\n        rspq_write(scaled_overlay,1,', 1)
+            old = b'    g3_expert_pending=true;'
+            if content.count(old) != 1: raise ValueError('RSP trace expert completion drift')
+            content = content.replace(old, b'    g3_rsp_command_end(g3_cmd[0]); g3_rsp_command_end(g3_cmd[1]);\n' + old, 1)
         (cdir / 'g3_ffn_overlap.h').write_bytes(content)
         hashes['g3_source:ffn_overlap'] = hashlib.sha256(content).hexdigest()
         path = cdir / 'e2e_core.h'
@@ -514,6 +528,9 @@ def write_json(path, data):
         data['g3_runtime']['host_replay_sampler'] = 't75-q6-rep13-full-history-v1' if T75 else 'greedy-q6'
         data['g3_runtime']['runtime_guard'] = RUNTIME_GUARD
         data['g3_runtime']['rsp_group_trace_experimental'] = RSP_GROUP_TRACE
+        if RSP_GROUP_TRACE:
+            data['g3_runtime']['rsp_group_trace_status'] = ('INCOMPLETE: only last weight prefetch per chunk; '
+                'CPU windows and DP clock continuity unverified; guest A/B exactness unverified; not console-ready')
         data['g3_runtime']['edge_group_count_tile_sync_expert_second'] = EDGE_GROUP_COUNT
         data['g3_runtime']['edge_token_summary'] = EDGE_TOKEN_SUMMARY
         data['g3_runtime']['edge_token_events'] = EDGE_TOKEN_EVENTS
@@ -746,9 +763,18 @@ def main_bytes(*args, **kwargs):
             '    if (!g3_edge_startup()) goto failed;\n'
             '    t64_hwtelemetry_init(); sol5_video_init();', 1)
     if RSP_GROUP_TRACE:
-        marker = 'static case_result run_case('
+        marker = 'static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {'
         if s.count(marker) != 1: raise ValueError('RSP trace include drift')
         s = s.replace(marker, '#include "g3_rsp_group_trace_capture.h"\n' + marker, 1)
+        old = '    rspq_write(scaled_overlay, 1, w7_phys24(m->codes)'
+        if s.count(old) != 1: raise ValueError('RSP trace GEMV enqueue drift')
+        s = s.replace(old, '    unsigned g3_cmd=g3_rsp_command_begin(m->rows,m->cols);\n' + old, 1)
+        left, body = s.split(marker, 1)
+        body, right = body.split('static bool rsp_key(', 1)
+        old = 'x5t(EV_RSP_WAIT_END, id);'
+        if body.count(old) != 1: raise ValueError('RSP trace GEMV completion drift')
+        body = body.replace(old, old + ' g3_rsp_command_end(g3_cmd);', 1)
+        s = left + marker + body + 'static bool rsp_key(' + right
         marker = '    for (unsigned pos=0; pos<255; ++pos) {'
         if s.count(marker) != 1: raise ValueError('RSP trace prepare drift')
         s = s.replace(marker, '    g3_rsp_trace_prepare();\n' + marker, 1)

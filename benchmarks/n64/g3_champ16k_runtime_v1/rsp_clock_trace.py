@@ -159,12 +159,55 @@ def unwrap_command_windows(groups, commands, cpu_hz, dp_hz):
                       'DP clock, correct rates, and fewer than 2^32 CPU ticks per window.')}
 
 
+def parse_captured_windows(text, groups, cpu_hz=46875000, dp_hz=62500000):
+    """Parse same-run command brackets and last weight-prefetch stamp per chunk."""
+    metas = re.findall(r'^T64RSPTRACE,COMMAND_META,count=(\d+),lost=(\d+)$', text, re.MULTILINE)
+    if len(metas) != 1 or int(metas[0][1]):
+        raise ValueError('missing or lost command windows')
+    commands = []
+    for row in re.findall(r'^T64RSPTRACE,COMMAND,index=(\d+),start=(\d+),end=(\d+),groups=(\d+)$', text, re.MULTILINE):
+        index, start, end, count = map(int, row)
+        if index != len(commands):
+            raise ValueError('out-of-order command windows')
+        if not end:
+            raise ValueError('unset or ambiguous command completion')
+        commands.append({'cpu_start': start, 'cpu_end': end, 'groups': count})
+    if (len(commands) != int(metas[0][0]) or
+            len(commands) != sum(line.startswith('T64RSPTRACE,COMMAND,') for line in text.splitlines())):
+        raise ValueError('incomplete command windows')
+    result = unwrap_command_windows(groups, commands, cpu_hz, dp_hz)
+    chunks = re.findall(r'^T64RSPTRACE,CHUNK,index=(\d+),groups=(\d+),prefetch=([0-9a-fA-F]{8})$', text, re.MULTILINE)
+    if len(chunks) != sum(line.startswith('T64RSPTRACE,CHUNK,') for line in text.splitlines()):
+        raise ValueError('invalid chunk row')
+    cursor = 0
+    issues = []
+    for i, (index, n, stamp) in enumerate(chunks):
+        n = int(n)
+        if int(index) != i or not 1 <= n <= 11 or cursor + n > len(groups):
+            raise ValueError('invalid chunk')
+        if n > 1:
+            group = groups[cursor + n - 2]
+            tick = int(stamp, 16) & (MODULUS - 1)
+            offset = (tick - group['start_clock']) % MODULUS
+            if offset > group['duration_mod_ticks']:
+                raise ValueError('prefetch stamp outside group')
+            issues.append({'group': cursor + n - 2, 'clock': tick,
+                           'offset_from_group_start': offset, 'class': 'weight_prefetch_1024',
+                           'semantics': 'clock read immediately before SP DMA read-length issue'})
+        cursor += n
+    if cursor != len(groups):
+        raise ValueError('chunk/group count mismatch')
+    result['weight_prefetch_issues'] = issues
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--group-log', action='store_true', help='read experimental T64RSPTRACE USB log')
     parser.add_argument('--command-windows', type=Path, help='JSON: cpu_hz, dp_hz, commands with cpu_start, cpu_end and groups')
+    parser.add_argument('--captured-windows', action='store_true', help='validate CPU windows and DMA stamps from the same group log')
     args = parser.parse_args()
     result = parse_group_log(args.input.read_text(errors='replace')) if args.group_log else analyze(json.loads(args.input.read_text()))
     if args.command_windows:
@@ -172,6 +215,10 @@ def main():
             parser.error('--command-windows requires --group-log')
         windows = json.loads(args.command_windows.read_text())
         result = unwrap_command_windows(result['groups'], windows['commands'], windows['cpu_hz'], windows['dp_hz'])
+    if args.captured_windows:
+        if not args.group_log or args.command_windows:
+            parser.error('--captured-windows requires --group-log and excludes --command-windows')
+        result = parse_captured_windows(args.input.read_text(errors='replace'), result['groups'])
     args.output.write_text(json.dumps(result, indent=2) + '\n')
 
 

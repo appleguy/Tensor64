@@ -1,9 +1,25 @@
 import unittest
 
-from rsp_clock_trace import analyze, parse_group_log, unwrap_command_windows, MODULUS
+from rsp_clock_trace import analyze, parse_group_log, parse_captured_windows, unwrap_command_windows, MODULUS
 
 
 class ClockTraceTest(unittest.TestCase):
+    def test_same_capture_windows_and_prefetch(self):
+        log = ('T64RSPTRACE,CHUNK,index=0,groups=2,prefetch=00ffffff\n'
+               'T64RSPTRACE,GROUP,index=0,start=00fffffe,end=00000003\n'
+               'T64RSPTRACE,GROUP,index=1,start=00000004,end=00000008\n'
+               'T64RSPTRACE,META,count=2,capacity=11,expected=2\n'
+               'T64RSPTRACE,COMMAND_META,count=1,lost=0\n'
+               'T64RSPTRACE,COMMAND,index=0,start=100,end=120,groups=2\n')
+        groups = parse_group_log(log, expected=2)['groups']
+        result = parse_captured_windows(log, groups, 3, 4)
+        self.assertEqual(result['weight_prefetch_issues'][0]['offset_from_group_start'], 1)
+        self.assertEqual(result['commands'][0]['groups'][1]['duration_ticks'], 4)
+        for bad in (log.replace('lost=0', 'lost=1'), log.replace('groups=2,prefetch', 'groups=3,prefetch'),
+                    log.replace('prefetch=00ffffff', 'prefetch=00000009')):
+            with self.assertRaises(ValueError):
+                parse_captured_windows(bad, groups, 3, 4)
+
     def test_command_bounds_allow_wrap_and_reject_ambiguity(self):
         groups = [{'start_clock': MODULUS - 4, 'end_clock': 1},
                   {'start_clock': 3, 'end_clock': 8}]
