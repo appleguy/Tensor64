@@ -7,7 +7,7 @@ The following candidates are hypotheses; none changes the shared C oracle or
 has established QAT/ROM bit-exactness. In particular, quantization can change
 routing and requires DEV quality evaluation.
 
-| Class / source | Candidate (not implemented) | Range and error status |
+| Class / source | Candidate (not deployed) | Range and error status |
 |---|---|---|
 | Router logits and selected softmax gate, `trained_router.h` | CPU or RSP signed Q8.8 logits, Q0.24 exponential lookup on nonpositive differences, u32 Q16.16 reciprocal gate | See experiment below. This is not an end-to-end router: its input logits are float trainer logits. |
 | RMS normalization, `trained_router.h`, shared decoder | per-row power-of-two scale, signed 11-bit codes, s32 sum of squares and integer reciprocal-square-root | Observed trainer RMS inputs -2215.231 to 2036.201; fixed Q8.8 input is inappropriate: 3,072 values saturated. Preliminary block-scaled result below. |
@@ -24,15 +24,40 @@ Private reproducible script and results: `/Volumes/NVM/Tensor64-Private/working/
 
 Router input range was [-10.868114, 11.773361], router logits [-10.665526, 1.947116], selected gate [0.1165165, 0.9988601]. RMS output range was [-13.188173, 12.350389]. Scalar Q8.8 roundtrip error for router logits was at most 0.001952887 on these samples with no clipping; this is a boundary error, not accumulated kernel error.
 
-The experimental router gate rounds each float logit to Q8.8, subtracts the quantized max, uses a nearest-integer Q0.24 table for exp(-k/256) up to k=4096 (zero past that), sums in int64 and rounds the quotient to u32 Q16.16. Its maximum selected-gate absolute error versus trainer float softmax was **0.000684321** over 640 router vectors, with **one changed argmax** and no clipped logits. The changed case was router 4, DEV prompt `g1-1386911`, offset 7: float chose expert 6, quantized chose expert 4; the float top-two logit margin was 0.000026464462280273438. This is unacceptable as a route-exact replacement without further treatment. The table is generated using host `exp` in the experiment and is not yet a pinned ROM table.
+The experimental router gate rounds each float logit to Q8.8, subtracts the
+quantized max and linearly interpolates a pinned 257-entry Q24 exp(-i/16)
+table, truncating differences beyond 16. It rounds the integer quotient to
+u32 Q16.16. `fixed_gate.h` and `fixed_gate.py` implement the same candidate C
+and integer-emulation arithmetic, but neither is integrated into the runtime or
+trainer forward. The table occupies 1,028 bytes (1,032 with SP DMA padding),
+versus 16,388 bytes for the previous direct table, which cannot fit in 4 KiB
+DMEM. Fitting it alongside a real overlay and live scratch is not established.
+The C routine supports 1..255 logits: at most 255 * 2^24 fits u32, and its
+normalization numerator requires u64.
 
-For real arithmetic, at most 10 logits, representable input logits and an exact table whose entry error is at most 2^-25, a conservative absolute gate error bound is `1/256 + 10*(exp(-16)+2^-25) + 2^-17`, about 0.00391531: logit quantization, omitted/rounded terms, and quotient rounding respectively. This is not a bound against all floating-point implementations, on upstream router dot errors, clipping, or on expert choice. No Tick cost has been attached.
+The maximum selected-gate absolute error versus trainer float softmax was
+**0.000775874** over 640 router vectors, with **one changed argmax** and no
+clipped logits. The changed case was router 4, DEV prompt `g1-1386911`, offset
+7: float chose expert 6, quantized chose expert 4; the float top-two logit
+margin was 0.000026464462280273438. This is not route-exact. The private
+experiment uses the pinned table; it still evaluates float trainer logits, not
+an emulated fixed-point router or complete QAT forward.
+
+For real arithmetic, at most 10 representable logits, table and interpolation
+rounding bounded by 2^-24, and linear interpolation error bounded by h^2/8
+with h=1/16, a conservative absolute gate error bound is
+`1/256 + 10*(exp(-16)+1/2048+2^-24) + 2^-17`, about 0.00879842.
+This excludes float evaluation, upstream router dot errors and clipping; it
+does not guarantee expert choice. No Tick cost has been measured.
 
 ## Tick choice slice
 
 `router_gate.router_gate_slice()` models an isolated gate with CPU f32 and a
 prospective RSP fixed-point path, including conversion, cache operations,
-submission, input/output SP DMA and synchronization. Its graph is complete
+submission, cold table and input/output SP DMA and synchronization. It assumes
+coherent, padded RDRAM buffers and no resident table; DMEM occupancy is not
+proven. The 1,032/24/8-byte DMA sizes are multiples of eight as required by
+the SGI Ultra64 RSP Programmer's Guide, pp. 96–97 (SP DMA). Its graph is complete
 only for that hypothetical slice, not for the token. No services have measured
 or calibrated prices; CP-SAT requires the caller to supply every price and
 fails closed otherwise. `test_router_gate.py` uses synthetic prices solely to
@@ -67,14 +92,14 @@ internal arithmetic, or model the guest's quantized dot and value-weight scale.
 
 Across eight length-8 windows, 46,080 unmasked reconstructed scores ranged
 from -14.3341971 to 24.0788804; none clipped. Maximum probability error was
-0.000907004 over 10,240 query/head vectors, and the highest-probability
+0.000937522 over 10,240 query/head vectors, and the highest-probability
 position changed in four vectors. No downstream token top-1 comparison was
 performed. These short contexts do not constrain longer-context ranges.
 
 With at most eight valid keys, representable scores, and an exact exp table
-with error at most 2^-25 per entry, a conservative **real-arithmetic**
-per-probability bound is `1/256 + 9*(exp(-16)+2^-25) + 2^-17`, approximately
-0.003915161, accounting for score rounding, numerator/denominator table and
+with interpolation plus rounding error at most 1/2048 + 2^-24 per entry, a conservative **real-arithmetic**
+per-probability bound is `1/256 + 9*(exp(-16)+1/2048+2^-24) + 2^-17`, approximately
+0.008309960, accounting for score rounding, numerator/denominator table and
 cutoff errors, and final probability rounding. This does not bound float
 evaluation error, prior Q/K quantization, value aggregation, or the guest
 pipeline. A physical or Tick price is not available.
