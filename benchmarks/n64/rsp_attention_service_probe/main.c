@@ -9,6 +9,11 @@ DEFINE_RSP_UCODE(rsp_attn_ko); DEFINE_RSP_UCODE(rsp_attn_out256); DEFINE_RSP_UCO
 static uint8_t dmem[4096] __attribute__((aligned(64)));
 static uint8_t observed[512] __attribute__((aligned(64)));
 static uint8_t target[512] __attribute__((aligned(64)));
+static uint32_t crc32(const uint8_t *p, unsigned n) {
+    uint32_t crc=0xffffffffu;
+    while(n--) { crc^=*p++; for(unsigned b=0;b<8;b++) crc=(crc>>1)^(0xedb88320u & -(crc&1u)); }
+    return ~crc;
+}
 static void put32(unsigned off, uint32_t x) { dmem[off]=x>>24; dmem[off+1]=x>>16; dmem[off+2]=x>>8; dmem[off+3]=x; }
 static int run(unsigned arm, unsigned n, unsigned pattern, unsigned block, unsigned rep) {
     rsp_ucode_t *ucodes[] = {&rsp_attn_control,&rsp_attn_ka,&rsp_attn_ko,&rsp_attn_out256,&rsp_attn_out512};
@@ -21,10 +26,12 @@ static int run(unsigned arm, unsigned n, unsigned pattern, unsigned block, unsig
     if (arm==1) { rsp_read_data(observed,128,0x400); data_cache_hit_invalidate(observed,128); for(unsigned i=0;i<128;i++) if(observed[i]!=dmem[i]) return 0; }
     if (arm==2) { rsp_read_data(observed,256,0x200); data_cache_hit_invalidate(observed,256); for(unsigned i=0;i<256;i++) if(observed[i]) return 0; }
     if (arm>=3) { data_cache_hit_invalidate(target,sizeof target); unsigned size=arm==3?256:512; for(unsigned i=0;i<size;i++) if(target[i]!=dmem[0x200+i]) return 0; for(unsigned i=size;i<512;i++) if(target[i]) return 0; }
-    debugf("T64BENCH,ATTNSVC,block=%u,n=%u,pattern=%u,arm=%u,rep=%u,ticks=%" PRIu32 "\n",block,n,pattern,arm,rep,ticks); return 1;
+    const uint8_t *result=arm==1||arm==2?observed:target;
+    unsigned bytes=arm==1?128:arm==2||arm==3?256:512;
+    debugf("T64BENCH,ATTNSVC,block=%u,n=%u,pattern=%u,arm=%u,rep=%u,ticks=%" PRIu32 ",crc=%08" PRIx32 "\n",block,n,pattern,arm,rep,ticks,crc32(result,bytes)); return 1;
 }
 int main(void) {
- t64_crash_recovery_install(); debug_init_usblog(); sc64aux_init(NULL);
+ t64_crash_recovery_install(); debug_init_usblog(); debug_init_emulog(); sc64aux_init(NULL);
  static const unsigned sizes[]={32,64,128,256,256,128,64,32}; int ok=1;
  for(unsigned b=0;b<8;b++) for(unsigned p=0;p<2;p++) for(unsigned a=0;a<5;a++) for(unsigned r=0;r<9;r++) { if(!run(a,sizes[b],p,b,r)) { debugf("T64BENCH,ATTNSVC_FAIL,block=%u,arm=%u\n",b,a); ok=0; } sc64aux_poll(); }
  debugf("T64BENCH,ATTNSVC_DONE,%d\n",ok); for(;;){sc64aux_poll();wait_ms(10);}
