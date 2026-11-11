@@ -48,6 +48,7 @@ void usb_write(int, const void *, int);
 ''')
             (tmp / 'harness.c').write_text('''
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 #include "libdragon.h"
 #include "t64_status.h"
@@ -56,6 +57,8 @@ static surface_t screen = { pixels, 160 * 2 };
 static timer_link_t timer;
 static void (*tick)(int);
 static int packets;
+static char lines[15][21];
+static int reenter;
 void usb_write(int datatype, const void *data, int size) {
     static const unsigned char expected[] = {0,0,0,4, 0,0,0,2, 0,0,0,160, 0,0,0,120};
     if (packets % 2 == 0) {
@@ -65,6 +68,7 @@ void usb_write(int datatype, const void *data, int size) {
         assert(datatype == 4 && data == pixels && size == sizeof pixels);
     }
     packets++;
+    if (reenter) { reenter = 0; t64_status_crash("CPU", 9, 0x12345678); }
 }
 int debug_init_usblog(void) {return 1;}
 void debugf(const char *fmt, ...) {(void)fmt;}
@@ -76,13 +80,15 @@ void display_close(void) {}
 void graphics_fill_screen(surface_t *s,unsigned c) {(void)s;assert(c == 0);}
 void graphics_set_default_font(void) {}
 void graphics_set_color(unsigned a,unsigned b) {assert(a == 0xffffffff && b == 0);}
-void graphics_draw_text(surface_t *s,int x,int y,const char *t) {(void)s;(void)x;(void)y;(void)t;}
+void graphics_draw_text(surface_t *s,int x,int y,const char *t) {(void)s;(void)x;snprintf(lines[y/8],21,"%s",t);}
 void timer_init(void) {}
 timer_link_t *new_timer(int n,int f,void (*cb)(int)) {(void)n;(void)f;tick=cb;return &timer;}
 void delete_timer(timer_link_t *t) {(void)t;}
 void timer_close(void) {}
 int main(void) {
     t64_status_data data = {.phase="DECODE"};
+    t64_status_crash("CPU", 9, 0x12345678);
+    assert(packets == 0);
     t64_status_init("test", "12345678");
     assert(packets == 2);
     uint16_t before[160 * 120];
@@ -98,7 +104,15 @@ int main(void) {
     t64_status_update(&data);
     assert(packets == 4);
     assert(memcmp(before, pixels, sizeof before) != 0);
+    reenter = 1;
+    t64_status_crash("CPU", 9, 0x12345678);
+    assert(packets == 6);
+    assert(strncmp(lines[2], "FAILED CPU", 10) == 0);
+    assert(strncmp(lines[4], "Code 9", 6) == 0);
+    assert(strncmp(lines[5], "EPC 12345678", 12) == 0);
     t64_status_close();
+    t64_status_crash("CPU", 9, 0x12345678);
+    assert(packets == 6);
 }
 ''')
             binary = tmp / 'test'

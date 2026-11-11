@@ -18,6 +18,12 @@ extern t64_assert_func_t __assert_func_ptr;
 /* rspq's ucode is exported by libdragon even though it is not in rspq.h.
  * Keep this weak so builds without rspq still use abort/assert recovery. */
 extern rsp_ucode_t rsp_queue __attribute__((weak));
+extern void t64_status_crash(const char *, int, uint32_t) __attribute__((weak));
+
+static void status_crash(const char *kind, int code, uint32_t epc)
+{
+    if (t64_status_crash) t64_status_crash(kind, code, epc);
+}
 
 /* With -Wl,--wrap=debug_assert_func_f the linker resolves this to libdragon's
  * original; without the flag it stays a null weak reference. */
@@ -414,6 +420,7 @@ static void t64_assert_failure(const char *file, int line, const char *func,
      * use the same interrupt-independent AUX polling path as CPU exceptions. */
     disable_interrupts();
     run_pre_crash_cleanup();
+    status_crash("ASSERT", line, 0);
     debugf("T64BENCH,CRASH,kind=assert,file=%s,line=%d,func=%s,expr=%s\n",
         file ? file : "?", line, func ? func : "?",
         failedexpr ? failedexpr : "?");
@@ -432,6 +439,7 @@ void __wrap_debug_assert_func_f(const char *file, int line, const char *func,
 {
     disable_interrupts();
     run_pre_crash_cleanup();
+    status_crash("ASSERT", line, 0);
     debugf("T64BENCH,CRASH,kind=assertf,file=%s,line=%d,func=%s,expr=%s\n",
         file ? file : "?", line, func ? func : "?",
         failedexpr ? failedexpr : "?");
@@ -457,6 +465,7 @@ static void t64_abort_recovery(void)
     run_pre_crash_cleanup();
     ++crash_depth;
     if (crash_depth == 1u) {
+        status_crash(rspq_crash_pending ? "RSP" : "ABORT", 0, 0);
         debugf("T64BENCH,CRASH,kind=%s\n",
             rspq_crash_pending ? "rsp" : "abort");
     } else {
@@ -496,6 +505,8 @@ static void t64_exception_handler(exception_t *ex)
          * debug output.
          */
         bool capsule_saved = t64_hwtelemetry_crash_record(ex);
+        status_crash("CPU", ex ? (int)ex->code : -1,
+            ex && ex->regs ? ex->regs->epc : 0);
         debugf("CRASH: CPU Exception: type=%ld, code=%d (%s), epc=0x%08lx, badvaddr=0x%08lx\n",
             (long)(ex ? ex->type : -1),
             (int)(ex ? ex->code : -1),

@@ -12,6 +12,9 @@ static volatile unsigned heartbeat;
 static char heading[21];
 static char phase[21];
 static int usb_ready;
+static int screen_ready;
+static volatile int screenshot_busy;
+static volatile int crash_busy;
 
 static void beat(int overflow) {
     (void)overflow;
@@ -48,6 +51,7 @@ void t64_status_init(const char *rom, const char *sha8) {
     line(0, heading);
     line(2, "BOOT");
     display_show(screen);
+    screen_ready = 1;
     timer_init();
     beat_timer = new_timer(TIMER_TICKS(1000000), TF_CONTINUOUS, beat);
     snprintf(phase, sizeof(phase), "BOOT");
@@ -61,7 +65,8 @@ int t64_status_screenshot(void) {
 #ifdef T64_STATUS_NO_SCREENSHOTS
     return 0;
 #else
-    if (!screen || !usb_ready || screen->stride != 160 * 2) return 0;
+    if (!screen_ready || !usb_ready || screenshot_busy || screen->stride != 160 * 2) return 0;
+    screenshot_busy = 1;
     /* SC64 deployer debug.rs: four big-endian u32s (datatype, bpp, width, height). */
     static const uint8_t header[16] = {0,0,0,DATATYPE_SCREENSHOT, 0,0,0,2,
                                        0,0,0,160, 0,0,0,120};
@@ -71,6 +76,7 @@ int t64_status_screenshot(void) {
     usb_write(DATATYPE_SCREENSHOT, screen->buffer, screen->stride * 120);
     debugf("T64STATUS,SCREEN,phase=%s,ticks=%u,ticks_per_sec=%u\n",
            phase, (unsigned)(TICKS_READ() - start), (unsigned)TICKS_PER_SECOND);
+    screenshot_busy = 0;
     return 1;
 #endif
 }
@@ -110,7 +116,21 @@ void t64_status_idle(const char *park_time, const char *rom, const char *sha8, c
     snprintf(s, sizeof(s), "%.8s %.8s", sha8, result); line(7, s);
 }
 
+void t64_status_crash(const char *kind, int code, uint32_t epc) {
+    char s[32];
+    if (!screen_ready || crash_busy) return;
+    crash_busy = 1;
+    snprintf(phase, sizeof(phase), "FAILED");
+    snprintf(s, sizeof(s), "FAILED %.10s", kind ? kind : "UNKNOWN"); line(2, s);
+    snprintf(s, sizeof(s), "Code %d", code); line(4, s);
+    snprintf(s, sizeof(s), "EPC %08lx", (unsigned long)epc); line(5, s);
+    data_cache_hit_writeback(screen->buffer, screen->stride * 120);
+    t64_status_screenshot();
+    crash_busy = 0;
+}
+
 void t64_status_close(void) {
+    screen_ready = 0;
     if (beat_timer) { delete_timer(beat_timer); beat_timer = NULL; }
     timer_close();
     display_close();
