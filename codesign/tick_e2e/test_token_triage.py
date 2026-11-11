@@ -91,6 +91,8 @@ class TokenTriageTest(unittest.TestCase):
             main()
         report = json.loads(out.getvalue())
         self.assertIsNotNone(report['conditional_serial_upper_ms'])
+        self.assertEqual('hot-traced', report['pricing_profiles']['cache_profile'])
+        self.assertGreater(report['pricing_heldout_max_relative_error']['tile_epilogue'], 0)
 
 
 if __name__ == '__main__':

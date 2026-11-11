@@ -14,13 +14,14 @@ from .event_ir import Graph
 from .g3_recipe import compile_g3_reference
 from .inventory import Quantity
 from .replay import replay
-from .service_catalog import price_graph
+from .service_catalog import (price_graph, CACHE_RECORD, ATTENTION_CACHE_RECORD,
+                              WB_RECORD, UNPACK_RECORD, TILE_EPI_RECORD)
 
 TICKS_PER_MS = 46875
 MEASURED_MS = 777.092261
 
 
-def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
+def diagnose(graph: Graph, bounds: dict | None = None, *, pricing_profiles: dict | None = None) -> dict:
     if not isinstance(graph, Graph):
         raise TypeError('graph required')
     if bounds is None:
@@ -36,7 +37,7 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
     unknown_bounds = set(bounds) - operations
     if unknown_bounds:
         raise ValueError('bounds reference unknown operations: ' + ', '.join(sorted(unknown_bounds)))
-    pricing = price_graph(graph)
+    pricing = price_graph(graph, **(pricing_profiles or {}))
     groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     source_groups = defaultdict(lambda: {'priced': 0, 'unpriced': 0})
     diagnostic_prices = dict(pricing.prices)
@@ -67,6 +68,7 @@ def diagnose(graph: Graph, bounds: dict | None = None) -> dict:
     elapsed = max((span.end for span in spans), default=0)
     return {'graph_complete': graph.complete, 'omissions': list(graph.omissions),
             'reference_ms': MEASURED_MS, 'events': len(graph.events),
+            'pricing_profiles': pricing_profiles or {},
             'priced_events': len(pricing.prices), 'unpriced_events': len(pricing.unpriced),
             'zero_service_events': sum(event.service_ref is None for event in graph.events),
             'groups': dict(sorted(groups.items())),
@@ -107,7 +109,18 @@ def main():
             all_bounds = json.load(stream)
         operations = {event.operation for event in graph.events if event.service_ref is not None}
         bounds = {k: v for k, v in all_bounds.items() if k in operations}
-    result = diagnose(graph, bounds)
+    profiles = (dict(cache_profile='hot-traced', tile_profile='synthetic-cold',
+                     unpack_profile='synthetic-cold', wb_profile='dirty-traced')
+                if args.conservative else None)
+    result = diagnose(graph, bounds, pricing_profiles=profiles)
+    if profiles:
+        result['pricing_heldout_max_relative_error'] = {
+            'tile_cache_invalidate': CACHE_RECORD['models']['1:1']['max_relative_error'],
+            'attention_cache_invalidate': ATTENTION_CACHE_RECORD['models']['1:1']['max_relative_error'],
+            'attention_cache_writeback': WB_RECORD['models']['1:1']['max_relative_error'],
+            'tile_epilogue': TILE_EPI_RECORD['max_relative_error'],
+            'attention_unpack': UNPACK_RECORD['max_relative_error'],
+        }
     print(json.dumps(result, indent=2, sort_keys=True))
     if args.require_bounds and (not result['graph_complete'] or result['conditional_serial_upper_ms'] is None):
         raise SystemExit(2)
