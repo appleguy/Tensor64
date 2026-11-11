@@ -24,6 +24,16 @@
       "total_ticks": 4709298494,
       "ticks_per_second": 46875000,
       "ms_per_token": 784.8830823333333
+    },
+    {
+      "run": "B1",
+      "capture_path": "/Volumes/NVM/Tensor64-Private/working/g3_synth_champion_v1/runtime_binding/t64_real_schedule_prepared/runB1",
+      "rom_sha256": "21e8b016b31b69f4f42f72f9a74e1d1b537a5ddcddead4749cc6f9f9b1257c47",
+      "guest_log_sha256": "1d89b0a35ac94d780ba193c815f9a69a55c9f91bb5e98c31b07617ebafa16b1b",
+      "tokens_exact": 128,
+      "total_ticks": 4665291265,
+      "ticks_per_second": 46875000,
+      "ms_per_token": 777.5485441666667
     }
   ],
   "per_token_boundaries": {
@@ -11342,7 +11352,11 @@
       }
     ]
   },
-  "instrumented_vs_plain_ms_per_token": null,
+  "instrumented_vs_plain_ms_per_token": {
+    "instrumented_first": 784.8830823333333,
+    "plain_first": 777.5485441666667,
+    "difference_first": 7.334538166666562
+  },
   "observations": "Optional summaries capture first/last and count per token for CPU-observed PI and RSP queue events, split by main/IRQ; they do not timestamp individual RSP group or SP DMA execution boundaries.",
   "remaining": [
     "ABBA physical runs and 128 ID/logit CRC comparisons",
